@@ -130,7 +130,7 @@ export function situationOf(shown: Shown | null | undefined): Situation | null {
   if (!shown) return null;
   if ("off" in shown) return "holding";
   if (shown.landing) return "landing";
-  if (shown.focus && shown.focus !== shown.scope) return "world";
+  if (shown.selected && shown.selected !== shown.scope) return "world";
   return /\/sys:[^/]+$/.test(shown.scope) ? "system" : /\/sys:/.test(shown.scope) ? "world" : "sector";
 }
 

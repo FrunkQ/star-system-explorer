@@ -14,10 +14,10 @@ export function subjectOf(s: Pick<SceneSubject, "kind" | "tags">): MarkSubject {
 /** A player subject as a symbology reads it: kind and classes come from facts the audience was given. */
 export function playerSubjectOf(s: PlayerSubject): MarkSubject {
   const fact = (f: string) => s.facts.find((x) => x.field === f)?.value;
-  const k = String(fact("kind") ?? "");
+  const k = String(fact("body.kind") ?? "");
   const kind = k === "planetary-body" ? "planet" : k;
   const c = fact("class");
   const classes = Array.isArray(c) ? c.map(String) : c === undefined || c === null ? [] : [String(c)];
-  const size = fact("size_class");
+  const size = fact("body.size_label");
   return { kind, classes, tags: [...s.tags, ...(typeof size === "string" ? [`size:${size}`] : [])] };
 }

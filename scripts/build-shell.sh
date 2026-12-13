@@ -54,8 +54,6 @@ cp packs/base-tech/pack.json packages/shell/public/packs/base-tech.json
 cp packs/base-manifest/pack.json packages/shell/public/packs/base-manifest.json
 # The holding cards a held screen shows (PB5), read by the share; not on the stack, so no state hash changes.
 cp packs/base-presentation/pack.json packages/shell/public/packs/base-presentation.json
-# The universe's present to the second (present_s), read by the shell when it first tells the kernel the campaign's now (TP3b); not on the stack.
-cp packs/base-cosmology/pack.json packages/shell/public/packs/base-cosmology.json
 # The base postcard set (PC6): one recorded world per card, kept beside the pack.
 cp packs/base-presentation/postcards.json packages/shell/public/packs/base-postcards.json
 # The class gallery's pre-drawn globes (V14i part 2), fetched when the Classes page first shows a page.
@@ -71,6 +69,8 @@ cp packs/base-hooks/pack.json packages/shell/public/packs/samples/base-hooks.jso
 cp packs/intrigue/pack.json packages/shell/public/packs/samples/intrigue.json
 cp packs/world-hooks/pack.json packages/shell/public/packs/samples/world-hooks.json
 cp packs/base-resources/pack.json packages/shell/public/packs/samples/base-resources.json
+# Ships that fly themselves (ships-by-role RO2): the route program; a GM or a world pack adds it.
+cp packs/base-ship-roles/pack.json packages/shell/public/packs/samples/base-ship-roles.json
 rm -rf packages/shell/public/samples && mkdir -p packages/shell/public/samples
 # The sample save the Make a system dialog offers: the importer fixture with names that say "(sample)", so nobody takes it for the real Sol (Alex, 21 Nov).
 cp packages/shell/src/documents/sample-sol.v3.json packages/shell/public/samples/synthetic-sol.json

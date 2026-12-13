@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface atlas.rs `plains_tone_at`, ice_ground.rs `basalt_pale_ratio` (L5, maria) | Each lava unit takes a tone drawn from its own id, between the measured mature high-titanium mare soil (10084, 0.057 at 550 nm) and the mature low-titanium mare soil (15041, 0.065); the unit's own TiO2 is not known | Mare units differ in brightness mostly by their ilmenite (TiO2) share (Lucey et al. 2000); the kernel carries no TiO2 per lava unit, so a seeded place within the measured span stands in so no two maria are one exact tone | TiO2 per unit from its melt (melt and heat design), reflectance from FeO and TiO2 (Lucey et al. 2000) | Stand-in (L5) |

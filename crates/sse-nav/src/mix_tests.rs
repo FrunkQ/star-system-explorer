@@ -53,6 +53,20 @@ fn deuterium_tritium_gives_17_6_mev() {
 }
 
 #[test]
+fn proton_lithium_6_gives_4_0_mev() {
+    // p + Li-6 -> He-3 + He-4 releases 4.02 MeV (AME2020 masses); the fuel of
+    // Atomic Rockets' hydrogen-lithium-6 fusor.
+    let i = ideal_in(&base(), "proton-lithium-6").unwrap();
+    let per_kg = 4.0216 * MEV_J / ((1.007825032 + 6.015122887) * U_KG);
+    assert!(
+        (i.j_per_kg / per_kg - 1.0).abs() < 2e-3,
+        "{} vs {per_kg}",
+        i.j_per_kg
+    );
+    assert!(!i.stated);
+}
+
+#[test]
 fn antimatter_is_all_its_mass() {
     let i = ideal_in(&base(), "antimatter").unwrap();
     let c = 299_792_458.0_f64;

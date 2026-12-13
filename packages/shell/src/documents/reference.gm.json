@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "Look up is the game master's reference shelf.", "instead": "sse.workspace.gm.atlas"},
   "items": [
     {
       "view": "sse.view.reference",

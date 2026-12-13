@@ -46,10 +46,10 @@ try {
   await earth.locator(".hit").click();
 
   // A plain bookmark of the chart, then a postcard kept from the globe.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await gm.locator("[data-bookmark-add]").click();
   await gm.keyboard.press("Enter");
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await go(gm, "body");
   await gm.waitForSelector(
     "[data-body] [data-tier]:not([data-tier='']):not([data-frames='0'])",
@@ -60,7 +60,7 @@ try {
   await gm.locator("[data-kept-postcard]").waitFor();
 
   // The Bookmarks list: the postcard has its stamp; the plain bookmark cannot be one yet and says why.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   const rows = gm.locator("[data-bookmarks-list] li[data-bookmark]");
   assert.equal(await rows.count(), 2, "two bookmarks");
   const plainId = await rows.nth(0).getAttribute("data-bookmark");
@@ -108,6 +108,30 @@ try {
   const tvId = await box.getAttribute("data-screen");
   await gm.locator("[data-send-live]").click();
   await tv.locator("main.grid .area").first().waitFor({ timeout: 30000 });
+
+  // An imported world arrives with its name shown to the table (the name tier is "obvious"), so the GM
+  // first hides Earth from the table: the hold below must start from a world the table does not know.
+  await go(gm, "system");
+  await gm
+    .locator('.area-chart .body[aria-label^="Earth"]')
+    .first()
+    .locator(".hit")
+    .click();
+  const hide = gm
+    .locator("span.known[data-known]:not([data-known-field])")
+    .first();
+  await hide.locator("[data-known-open]").waitFor({ timeout: 20000 });
+  await hide.locator("[data-known-open]").click();
+  await gm
+    .locator(
+      '[data-known-pop] [data-known-audience] [data-known-step="gm_only"]',
+    )
+    .first()
+    .click();
+  await gm.keyboard.press("Escape");
+  await gm.waitForTimeout(2600);
+  await go(gm, "switchboard");
+  await gm.locator("[data-switchboard]").waitFor();
 
   // A campaign postcard goes only to a role that knows its place: held now, the table is shown no picture.
   await gm.locator(`[data-hold="screen:${tvId}"]`).click();

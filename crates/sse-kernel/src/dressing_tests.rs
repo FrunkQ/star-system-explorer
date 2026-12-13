@@ -49,8 +49,13 @@ fn campaign(dressing: serde_json::Value) -> crate::Kernel {
         (3, 6.0e24, 1.0, true),
         (4, 5.7e26, 1.0, false),
     ] {
-        set(&mut k, &body(n), "mass_kg", serde_json::json!(mass));
-        set(&mut k, &body(n), "orbit.a_au", serde_json::json!(au));
+        set(&mut k, &body(n), "body.mass", serde_json::json!(mass));
+        set(
+            &mut k,
+            &body(n),
+            "orbit.semi_major_axis",
+            serde_json::json!(au * sse_core::quantity::consts::AU),
+        );
         if port {
             set(&mut k, &body(n), "tag.port", serde_json::json!(true));
         }
@@ -100,7 +105,7 @@ fn a_depot_goes_on_every_giant_with_a_port_within_2_au_and_nowhere_else() {
         .map(|x| x["field"].as_str().unwrap())
         .collect();
     assert!(
-        read.contains(&"mass_kg") && read.contains(&"orbit.a_au"),
+        read.contains(&"body.mass") && read.contains(&"orbit.semi_major_axis"),
         "{read:?}"
     );
     // Beacons roll per world and copy: some, not all twelve.

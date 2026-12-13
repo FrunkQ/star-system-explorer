@@ -40,7 +40,7 @@ test("a V3 save imports as a preview scene; the open universe does not move", as
     const sum = reportSummary(r.result.report);
     assert.equal(sum.outside.length, 1);
     // 88: GZ13 keeps the starmap's mapMode (and scale, when it has one) as authored, for its systems' star slots.
-    assert.match(sum.line, /1 system, 3 bodies, 1 constructs, 88 facts/);
+    assert.match(sum.line, /1 system, 3 bodies, 1 constructs, 85 facts/);
     // The Sun's temperature from the save gives it light.
     assert.ok(!describeLight(litFromSystem(scene)).missing.includes("Sun"));
     const bad = await s.importV3("not json");

@@ -12,6 +12,8 @@ import type { ChartEvent, ChartTrack, FormationChart, TrackSeg } from "./formati
 import { chartTime } from "./formation-chart.ts";
 import type { LookedAhead, PlanetSpec, SystemSpec } from "./fate.ts";
 import { sayNumber } from "./figures.ts";
+import { fromYears } from "./clock.ts";
+import { PRESENT_S } from "./present.ts";
 
 /**
  * How far ahead the screen looks: 100 billion years, about seven times the universe's age. A star that lives longer
@@ -62,7 +64,7 @@ export function fatePlan(run: FormationRan, c: FormationChart): FatePlan {
   const assumed = ["orbits coplanar, periapses aligned"];
   if (h.stars.length > 1) assumed.push("the companion stars left out: only the primary ages");
   // The ageing model names the star in its reasons by the system's name: "the star" reads right in every one.
-  const spec: SystemSpec = { name: "the star", system: systemOf(star.address), star_address: star.address, star_mass: star.mass, z: star.life?.z ?? h.inheritance.z ?? 0.02, age_myr: c.now, birth_year: 0, planets, sources: "the system's formation record" };
+  const spec: SystemSpec = { name: "the star", system: systemOf(star.address), star_address: star.address, star_mass: star.mass, z: star.life?.z ?? h.inheritance.z ?? 0.02, age_myr: c.now, birth_s: String(PRESENT_S - fromYears(c.now * 1e6)), planets, sources: "the system's formation record" };
   return { kind: "ahead", spec, target_myr: Math.max(c.now * 1.01, end * PAST_END), end_myr: end, remnant, assumed };
 }
 const systemOf = (a: string) => a.replace(/\/star:[^/]*$/, "");

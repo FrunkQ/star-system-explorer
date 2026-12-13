@@ -27,10 +27,10 @@ try {
   await gm.locator("[role=button][aria-label^='Tarn'] circle.hit").first().click();
   await gm.waitForSelector("section[aria-label='Tarn']");
   const screenNow = await gm.locator("main.stage").getAttribute("data-screen");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const list = gm.locator("[data-bookmarks-list]");
   await list.waitFor();
-  assert.match(await list.innerText(), /A bookmark keeps where you are/);
+  assert.match(await list.innerText(), /A postcard keeps where you are/);
   await list.locator("[data-bookmark-add]").click();
   const name = list.locator("[data-bookmark-name]");
   await name.waitFor();
@@ -56,7 +56,7 @@ try {
   await gm.waitForTimeout(2500);
   await gm.reload();
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await list.waitFor();
   assert.equal(await list.locator("[data-bookmark-go]").count(), 1);
   assert.equal(await list.locator("[data-bookmark-go]").first().innerText(), "Tarn, the approach");
@@ -69,7 +69,7 @@ try {
   await gm.locator('[data-door="sol"]').click();
   const bodyNamed = (re) => [...document.querySelectorAll(".area-chart .body")].some((b) => new RegExp(re).test(b.getAttribute("aria-label") ?? ""));
   await gm.waitForFunction(bodyNamed, "^Earth\\b", { timeout: 30000 });
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await list.waitFor();
   await list.locator("[data-bookmark-go]").first().click();
   await list.waitFor({ state: "detached" });
@@ -79,7 +79,7 @@ try {
 
   // A second, then drag it to the top, then remove the first.
   await gm.locator("[role=button][aria-label^='Kestrel'] circle.hit").first().click();
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   await list.waitFor();
   await list.locator("[data-bookmark-add]").click();
   await list.locator("[data-bookmark-name]").press("Enter");

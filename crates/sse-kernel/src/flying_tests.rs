@@ -250,8 +250,14 @@ fn the_packs_recorded_flights_are_held_and_drawn() {
     let mut k = open();
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
+    // The pack's dates count from J2000.0 (its `dates` declaration); the nav
+    // fixture "sol" keeps its own clock with J2000.0 at T0, so the logs are
+    // moved onto it here.
     let read = |f: &str| -> J {
-        serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap()
+        let mut l: sse_nav::flightlog::FlightLog =
+            serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap();
+        l.moved_by(T0).unwrap();
+        serde_json::to_value(l).unwrap()
     };
     let logs = vec![
         read("voyager-2.json"),
@@ -575,7 +581,7 @@ fn open_with_tanks() -> Kernel {
 
 /// A planned leg between two worlds of the Sol fixture, with what it leaves in the tank.
 fn leg_with(from: &str, to: &str, from_s: i64, to_s: i64, left_t: f64) -> J {
-    json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "tanks": { "fuel.propellant_t": left_t },
+    json!({ "from_s": from_s, "to_s": to_s, "mark": "planned", "tanks": { "fuel.propellant": left_t },
         "state": { "kind": "course", "course": { "kind": "planned",
         "course": { "from": from, "to": to, "course": "torch", "wait_days": 20.0, "home_days": (to_s - from_s) as f64 / 86400.0, "means": "course" } } } })
 }
@@ -588,7 +594,7 @@ fn fuel_at(k: &mut Kernel, t: i64) -> Option<f64> {
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["kind"] == "fuel.propellant_t")
+        .find(|v| v["kind"] == "fuel.propellant")
         .and_then(|v| v["value"].as_f64())
 }
 
@@ -597,7 +603,7 @@ fn commit_two_legs(k: &mut Kernel) -> (J, [i64; 3]) {
     parked_at_earth(k);
     let r = ask(
         k,
-        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant_t", "value": 100.0, "at_s": T0}),
+        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant", "value": 100.0, "at_s": T0}),
     );
     assert_eq!(r["type"], "kept_set", "{r}");
     let (a, b, c) = (T0 + 10 * D, T0 + 33 * D, T0 + 70 * D);
@@ -693,7 +699,7 @@ fn a_cancel_or_put_back_takes_back_the_fuel_never_burned() {
 fn a_flight_between_the_stars_commits_through_the_same_door() {
     let mut k = open_with_tanks();
     let (a, b) = (T0 + 10 * D, T0 + 400 * D);
-    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned", "tanks": { "fuel.jump": 0.0 },
         "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "jump", "home_days": 390.0 } } });
     // No system named: legs between the stars keep their own numbers.
     let r = ask(
@@ -729,7 +735,7 @@ fn a_flight_between_the_stars_commits_through_the_same_door() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|v| v["kind"] == "fuel.jump_t")
+        .find(|v| v["kind"] == "fuel.jump")
         .map(|v| v["value"].clone());
     assert_eq!(jump, Some(json!(0.0)), "{r}");
     // A leg that is neither is refused, and nothing is written.
@@ -783,7 +789,7 @@ fn a_craft_stranded_between_the_stars_drifts_off_any_system() {
         );
     }
     // A craft adrift arrives nowhere, so it leaves no tank levels.
-    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump": 0.0 },
         "state": { "kind": "adrift", "at_pc": [1.0, 0.5, 0.0], "epoch_s": b } });
     let r = ask(
         &mut k,
@@ -807,6 +813,59 @@ fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     assert_eq!(risk, "deadly", "{does}");
     assert!(does.contains("meets the ground"), "{does}");
     assert!(p.is_some());
+}
+
+/// A cancel on the very second a torch leg begins: nothing of it is flown
+/// (the torch starts at rest, with no path to drift on), so it cancels the
+/// piece before it. The screens' now sits on a departure second whenever the
+/// GM flies at the campaign's now and cancels before the clock moves.
+#[test]
+fn cancelling_on_a_legs_first_second_cancels_the_piece_before_it() {
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [
+            { "from_s": T0, "to_s": T0 + D, "mark": "planned",
+              "state": { "kind": "landed", "body": "Earth", "lat_deg": 0.0, "lon_deg": 0.0 } },
+            { "from_s": T0 + D, "to_s": T0 + 30 * D, "mark": "planned",
+              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
+                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }]
+    }))
+    .unwrap();
+    let (_, does, risk) = crate::flights::cancel_outcome(&log, T0 + D, &eph);
+    assert_eq!(risk, "safe", "{does}");
+    assert!(does.contains("does not take off"), "{does}");
+    // A second later the torch has flown: it drifts on.
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + D + 1, &eph);
+    assert_eq!(risk, "high", "{does}");
+    assert!(p.is_some(), "{does}");
+}
+
+/// The same second on a log whose first piece is the torch (a ship flown
+/// from a place the log has never held, as after a put back): nothing is
+/// flown and there is nothing before it, so it stays where the flight's
+/// depart stop says it leaves from.
+#[test]
+fn cancelling_on_the_first_second_of_a_log_stays_where_it_leaves_from() {
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [
+            { "from_s": T0, "to_s": T0 + 30 * D, "mark": "planned", "src": "flight:1",
+              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
+                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }],
+        "events": [{ "at_s": T0, "kind": "stop", "type": "depart", "place_id": "Earth", "mark": "planned", "src": "flight:1" }]
+    }))
+    .unwrap();
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0, &eph);
+    assert_eq!(
+        (risk, does.as_str()),
+        ("safe", "does not leave: stays at Earth")
+    );
+    assert!(p.is_none());
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + 1, &eph);
+    assert_eq!(risk, "high", "{does}");
+    assert!(p.is_some(), "{does}");
 }
 
 // ---------------------------------------------------------------- TV14

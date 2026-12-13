@@ -21,7 +21,7 @@ test("a fixture sends its own elements, its drawn phases as places at the epoch,
   const ember = bodies.find((b) => b.address === "u:kestrel/sys:1/body:1")!;
   assert.equal(ember.facts["orbit.host"], "u:kestrel/sys:1/body:0");
   assert.ok(Math.abs(Number(ember.facts["orbit.semi_major_axis"]) - 0.21 * AU_M) < 1);
-  assert.equal(ember.facts["orbit.epoch_s"], 1000n);
+  assert.equal(ember.facts["orbit.epoch"], 1000n);
   assert.equal(orbitBodies({ ...kestrel, fixture: false }, 0n), undefined, "a system the kernel holds sends nothing");
 });
 

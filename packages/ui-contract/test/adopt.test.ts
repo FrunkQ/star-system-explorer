@@ -152,7 +152,7 @@ test("look ahead from the resolved spec, keep with write-back: the star read bac
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     assert.ok((await s.adopt({ import_v3: text("tests/fixtures/v3/synthetic-sol.json") })).ok);
-    const sys = (await s.resolvedSystem("u:kestrel/sys:@1"));
+    const sys = (await s.resolvedSystem("u:kestrel/sys:@sn-sol"));
     assert.ok(sys.ok && sys.result.spec, JSON.stringify(sys).slice(0, 300));
     const before = sceneFromResolved(sys.result);
     const lum = (x: typeof before) => Number(x.subjects.find((b) => b.kind === "star")!.facts.find((f) => f.field === "luminosity_sun")?.value ?? 1);
@@ -161,7 +161,7 @@ test("look ahead from the resolved spec, keep with write-back: the star read bac
     const snap = la.result.snapshots.find((x) => x.age_myr >= 8000) ?? la.result.snapshots.at(-1)!;
     const kept = await s.commitLookAhead(la.result.branch, snap.age_myr, true);
     assert.ok(kept.ok && kept.aged_event, JSON.stringify(kept));
-    const after = await s.resolvedSystem("u:kestrel/sys:@1");
+    const after = await s.resolvedSystem("u:kestrel/sys:@sn-sol");
     assert.ok(after.ok);
     const aged = sceneFromResolved(after.result);
     assert.ok(lum(aged) > lum(before) * 1.2, `${lum(before)} -> ${lum(aged)}`);

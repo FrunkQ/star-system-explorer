@@ -35,7 +35,8 @@ fn sol_today_stacks_and_its_calendar_is_the_campaigns() {
     assert_eq!(c["type"], "calendar_is", "{c}");
     let cal = &c["calendar"];
     assert_eq!(cal["name"], "Gregorian (UTC days, read on TT)");
-    assert_eq!(cal["epoch_s"], 63_115_156_800_i64);
+    // Seconds from the universe's present, which is J2000.0 for the real Sol.
+    assert_eq!(cal["epoch_s"], -43_200);
     assert_eq!(cal["months"].as_array().unwrap().len(), 12);
     assert_eq!(cal["leap"]["but_every"], 400);
     assert!(

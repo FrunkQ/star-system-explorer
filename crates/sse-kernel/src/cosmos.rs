@@ -22,9 +22,19 @@ pub const HALOES: [(&str, f64); 3] = [
     ("group", 1.0e13),
 ];
 
-/// The cosmology's present, Gyr after the origin (DM6's dated calls).
+/// The cosmology's present, Gyr after the origin: `present_s` divided.
 pub(crate) fn now_gyr() -> Result<f64, Response> {
     Ok(settings()?.params.now_gyr)
+}
+
+/// The universe's present, whole seconds from the origin (time design
+/// ruling 12A.1), stated once in base-cosmology. Read once per thread: the
+/// pack is compiled in and its present never changes.
+pub(crate) fn present_s() -> i64 {
+    thread_local! {
+        static PRESENT: i64 = settings().map(|c| c.present_s).expect("base cosmology states present_s");
+    }
+    PRESENT.with(|p| *p)
 }
 
 fn settings() -> Result<CosmologyPack, Response> {
@@ -1315,9 +1325,9 @@ pub(crate) fn reconstruct_origin(
     Ok(sse_cosmos::origin::reconstruct(&env, &cp.origin, &ask))
 }
 
-/// Event kind and fact of a promoted star (night sky design, Y7a): the
-/// whole drawn description is stored, so later fill rules never move it.
-pub const STAR_PIN_KIND: &str = "star.pin";
+/// The fact of a kept star (night sky design, Y7a): the whole drawn
+/// description is stored, so later fill rules never move it. Kept through
+/// the one engine (`levels.rs`), event kind `thing.keep`.
 pub const STAR_DESCRIPTION: &str = "star.description";
 
 /// Every promoted star in a chronicle state: the stored descriptions, read

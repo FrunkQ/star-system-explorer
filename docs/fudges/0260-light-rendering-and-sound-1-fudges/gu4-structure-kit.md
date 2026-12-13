@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-materials.ts` `structureHeight`, `STRUCTURES` tile and relief (GU4, "Ground structure kit recipes") | The small-scale shape of each structure is a hand-written recipe of keyed value noise and cells (clasts per repeat, plate and crack sizes, ripple asymmetry 72/28, relief as a share of a repeat) | the kernel knows grain sizes and crack spacings but not the shape of a clast or a lava rope; generated pictures cost no download and carry no colour | structures from measured surface roughness and grain shape statistics (rover and lander close-ups), or physically generated (packing, fracture, lava cooling) | Picture choice |

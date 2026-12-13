@@ -47,12 +47,29 @@ test("the curve and the horizon are the world's own", () => {
   assert.equal(holed.indices.length, (16 - 4) * 6, "the four inner cells are left to the finer ring");
 });
 
-test("a point's reflectance is the kernel's albedo; water reads as water", () => {
+// Pure water's optics at 650, 550 and 450 nm as the kernel works them out from the sheet (sea.rs `optics`: Pope and Fry
+// 1997 absorption, Morel and Prieur 1977 backscatter, R = 0.33 b_b / (a + b_b)).
+const WATER = { liquid: "water", absorb_per_m: [0.36, 0.0547, 0.0081], deep_rgb: [0.000335, 0.00447, 0.0588], refractive_index: 1.335 };
+
+test("a point's reflectance is the kernel's albedo; a sea reads as its own liquid", () => {
   const rock = groundColours({ z: 100, cover: 0, material: 0, albedo: 0.2, depth: 0 });
   const lum = 0.2126 * rock.albedo[0] + 0.7152 * rock.albedo[1] + 0.0722 * rock.albedo[2];
   near(lum, 0.2, 0.01, "luminance is the albedo");
-  const sea = groundColours({ z: 0, cover: 1, material: 0, albedo: 0.06, depth: 500 });
-  assert.ok(sea.chart[2] > sea.chart[0], "the sea is blue on the chart");
+  const sea = groundColours({ z: 0, cover: 1, material: 0, albedo: 0.06, depth: 500, liquid: WATER });
+  assert.ok(sea.chart[2] > sea.chart[0] && sea.albedo[2] > 3 * sea.albedo[0], "deep water is blue, from water's own optics");
+  near(sea.albedo[2], 0.02 + 0.98 * 0.0588, 0.002, "its reflectance: the surface's (Fresnel, n 1.335) and the deep water's");
+  // Shallow water shows its floor through it.
+  const shallow = groundColours({ z: 0, cover: 1, material: 0, albedo: 0.06, depth: 0.5, liquid: WATER });
+  assert.ok(shallow.albedo[0] > 3 * sea.albedo[0], "the floor's red shows through half a metre");
+});
+
+test("a liquid the sheet has no optics for is drawn clear, never blue (Alex 6 Dec, 'Liquid may not be blue!')", () => {
+  for (const cover of [1, 3]) {
+    const sea = groundColours({ z: 0, cover, material: 0, albedo: 0.06, depth: 500 });
+    const floor = groundColours({ z: 0, cover: 0, material: 0, albedo: 0.06, depth: 0 });
+    assert.deepEqual(sea.chart.map((v) => Math.round(v * 50)), floor.chart.map((v) => Math.round(v * 50)), `cover ${cover}: the floor's own hue`);
+    assert.ok(!(sea.chart[2] > sea.chart[0] + 0.05), `cover ${cover}: not blue`);
+  }
 });
 
 test("the flown track ends on the site and starts back along the way in", () => {

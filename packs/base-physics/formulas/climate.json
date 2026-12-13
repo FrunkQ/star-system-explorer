@@ -112,13 +112,13 @@
      "description": "1/4 when heat spreads round the whole world, 1/2 for the day side only, 2/3 with no spreading at the substellar point"
     }
    ],
-   "positive": [
+   "checks": [
     {
      "port": "flux",
-     "says": "flux"
-    }
-   ],
-   "checks": [
+     "min": 0,
+     "finite": true,
+     "says": "starlight must be zero or more, got {}"
+    },
     {
      "port": "albedo",
      "max": 1,

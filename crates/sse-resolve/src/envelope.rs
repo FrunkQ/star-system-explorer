@@ -202,7 +202,10 @@ pub enum EnvelopeError {
 impl fmt::Display for EnvelopeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            EnvelopeError::BadName(n) => write!(f, "{n:?} must be lowercase letters, digits and _"),
+            EnvelopeError::BadName(n) => write!(
+                f,
+                "{n:?} must be lowercase letters, digits and _ (a field: dotted parts of those)"
+            ),
             EnvelopeError::BadDistribution { field, reason } => {
                 write!(f, "field {field}: {reason}")
             }
@@ -236,9 +239,18 @@ pub(crate) fn check_name(n: &str) -> Result<(), EnvelopeError> {
     }
 }
 
+/// A field is written onto each child as a fact, so it carries a fact
+/// name (`star.feh`; the fact table, sse-record facts.rs): dotted parts, each
+/// a plain name.
+fn check_field_name(n: &str) -> Result<(), EnvelopeError> {
+    n.split('.')
+        .try_for_each(check_name)
+        .map_err(|_| EnvelopeError::BadName(n.into()))
+}
+
 fn check_fields(fields: &BTreeMap<String, FieldSpec>) -> Result<(), EnvelopeError> {
     for (name, f) in fields {
-        check_name(name)?;
+        check_field_name(name)?;
         if let FieldSpec::Draw { dist, .. } = f {
             dist.validate()
                 .map_err(|e| EnvelopeError::BadDistribution {

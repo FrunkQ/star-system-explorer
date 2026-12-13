@@ -7,6 +7,7 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
+  "players": {"seat": "gm", "why": "The screen composer makes players' screens; it is not one.", "instead": "sse.workspace.gm"},
   "items": [
     {
       "view": "sse.view.screen-composer",

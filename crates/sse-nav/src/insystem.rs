@@ -29,6 +29,10 @@ pub struct InSystemSettings {
     pub snow_line_au: f64,
     /// Kept labels per place (NAV courses are dearer than jumps).
     pub labels_per_place: usize,
+    /// One leg straight to the goal, no stops between (an asker's choice,
+    /// never a pack's: `fly` judges the legs it will commit).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub direct: bool,
 }
 
 impl Default for InSystemSettings {
@@ -38,6 +42,7 @@ impl Default for InSystemSettings {
             skim_min_mass_earth: 10.0,
             snow_line_au: 2.7,
             labels_per_place: 2,
+            direct: false,
         }
     }
 }
@@ -355,7 +360,7 @@ pub fn plan_in_system(
     o: &Options,
 ) -> Result<(Voyage, Vec<VoyageSystem>), Vec<String>> {
     let set = &o.settings.in_system;
-    let ps = places(sys, set);
+    let mut ps = places(sys, set);
     // Accept a body's name for convenience, as plan_route does.
     let resolve = |x: &str| -> String {
         sys.body(x)
@@ -375,6 +380,19 @@ pub fn plan_in_system(
             home: *home,
         },
     };
+    if set.direct {
+        // Only the two ends: the search can find nothing but the one leg.
+        let ends = [
+            resolve(from),
+            match &goal {
+                Goal::To(t) => t.clone(),
+                Goal::NearestUnvisited { .. } => String::new(),
+            },
+        ];
+        if !ends[1].is_empty() {
+            ps.retain(|p| ends.contains(&p.id));
+        }
+    }
     let prefer = match o.minimise {
         crate::voyage::Minimise::Fuel => Prefer::SaveFuel,
         crate::voyage::Minimise::HomeTime | crate::voyage::Minimise::ShipTime => Prefer::Fastest,

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
-import { gmSeat, sharedTableSeat, decide } from "../src/seat.ts";
+import { gmSeat, sharedTableSeat } from "../src/seat.ts";
 import { checkIntent } from "../src/intent.ts";
 import { copyClip, placeClip } from "../src/clip.ts";
 import { placeBodies, withdrawBodies, undoEdit, redoEdit, PRESENCE } from "../src/edit.ts";
@@ -90,13 +90,19 @@ test("impossible values go in their own batch, still one Undo", async () => {
   }
 });
 
-test("batches are checked before the kernel, and only the GM places or withdraws", () => {
+test("batches are checked before the kernel, and only the GM places or withdraws", async () => {
   const e = { address: TARN, field: "body.mass", value: 1 };
   assert.match(checkIntent({ kind: "set_values", edits: [], at_yr: 0 })!, /at least one/);
   assert.match(checkIntent({ kind: "set_values", edits: [e, { ...e, impossible: true }], at_yr: 0 })!, /separate/);
   assert.match(checkIntent({ kind: "set_values", edits: [e], at_yr: 0, evidence: "catalogued" })!, /source/);
   assert.equal(checkIntent({ kind: "set_values", edits: [e], at_yr: 0, evidence: "catalogued", source: "doi:10.1/x" }), null);
   assert.match(checkIntent({ kind: "withdraw", address: "tarn", at_yr: 0 })!, /u:/);
-  assert.equal(decide(gmSeat(), { kind: "withdraw", address: TARN, at_yr: 0 }).action, "apply");
-  assert.equal(decide(sharedTableSeat(), { kind: "set_values", edits: [e], at_yr: 0 }).action, "refuse");
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    assert.equal((await s.judge({ kind: "withdraw", address: TARN, at_yr: 0 })).action, "apply");
+    assert.equal((await s.judge({ kind: "set_values", edits: [e], at_yr: 0 }, sharedTableSeat())).action, "refuse");
+  } finally {
+    await k.close();
+  }
 });

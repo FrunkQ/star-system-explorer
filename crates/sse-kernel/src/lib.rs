@@ -8,6 +8,8 @@
 mod adopt;
 #[cfg(test)]
 mod adopt_bary_tests;
+#[cfg(test)]
+mod adopt_v3_record_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -52,6 +54,10 @@ mod dust_tests;
 mod eclipse_tests;
 #[cfg(test)]
 mod faces_tests;
+#[cfg(test)]
+mod fact_table_ts_tests;
+#[cfg(test)]
+mod fact_units_tests;
 mod fields;
 mod flight_figures;
 #[cfg(test)]
@@ -59,6 +65,8 @@ mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod fly_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
@@ -100,6 +108,9 @@ mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
 pub mod lane;
+mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -144,12 +155,17 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
+#[cfg(test)]
+mod sea_mixture_tests;
 mod settings_door;
 #[cfg(test)]
 mod settings_door_tests;
+mod ship_states;
 mod ship_sums;
 #[cfg(test)]
 mod ship_sums_tests;
@@ -204,6 +220,10 @@ mod trust_tests;
 #[cfg(test)]
 mod universe_pack_tests;
 mod voyage;
+#[cfg(test)]
+mod wake_tests;
+#[cfg(test)]
+mod warmth_tests;
 mod weather;
 mod withdraw;
 #[cfg(test)]
@@ -308,6 +328,28 @@ fn pack_refs(s: &ResolvedStack) -> Vec<sse_chronicle::PackRef> {
         .collect()
 }
 
+/// The kernel's own fact names (`crates/sse-record/fact-table.json`).
+fn builtin_fact_rows() -> Result<serde_json::Value, Vec<String>> {
+    serde_json::from_str(sse_builtin::text("crates/sse-record/fact-table.json"))
+        .map_err(|e| vec![format!("the built-in fact table: {e}")])
+}
+
+/// The fact table of a stack: the built-in names under every stack, each
+/// pack's `provides.other.facts`, and the stack's kept kinds.
+fn fact_table(
+    ms: &[sse_pack::PackManifest],
+    record: &sse_record::Registry,
+) -> Result<sse_record::facts::FactTable, Vec<String>> {
+    let mut found = vec![("sse.kernel".to_string(), builtin_fact_rows()?)];
+    for p in ms {
+        if let Some(v) = p.provides.other.get("facts") {
+            let j = serde_json::to_value(v).map_err(|e| vec![format!("{}: facts: {e}", p.id)])?;
+            found.push((p.id.clone(), j));
+        }
+    }
+    sse_record::facts::FactTable::from_packs(&found)?.with_kept(record)
+}
+
 /// Data views, disclosure and tag rules from a pack stack.
 fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
     let mut found = Vec::new();
@@ -329,6 +371,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         }
     }
     let record = sse_record::Registry::from_packs(&kept)?;
+    let facts = std::sync::Arc::new(fact_table(ms, &record)?);
     let mut found = Vec::new();
     for p in ms {
         if let Some(v) = p.provides.other.get("triggers") {
@@ -541,6 +584,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         rules,
         sifters,
         record,
+        facts,
         triggers,
         calendar,
         intents,
@@ -656,9 +700,15 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
 
 /// Add a freely typed tag to the campaign's own declarations.
 fn declare_campaign_tag(u: &mut Universe, tag: &str) -> Result<(), Response> {
+    declare_campaign_tag_as(u, tag, tag)
+}
+
+/// Add a tag to the campaign's own declarations under the label the GM
+/// knew it by (a V3 import keeps V3's label).
+fn declare_campaign_tag_as(u: &mut Universe, tag: &str, label: &str) -> Result<(), Response> {
     let d = tags::TagDecl {
         id: tag.to_string(),
-        label: tag.to_string(),
+        label: label.to_string(),
         about: None,
         group: None,
         source: tags::Source::Authored,
@@ -790,6 +840,9 @@ struct Observe {
     sifters: Vec<sse_sift::Sifter>,
     /// Kept kinds (`provides.other.record`, J1).
     record: sse_record::Registry,
+    /// The fact table (launch review 3.5): the built-in names, the stack's
+    /// `provides.other.facts` and the kept kinds.
+    facts: std::sync::Arc<sse_record::facts::FactTable>,
     /// Triggers and effects (`provides.other.triggers`, J4).
     triggers: sse_trigger::Rules,
     /// The top pack's calendar (`provides.other.calendar`).
@@ -857,6 +910,8 @@ pub struct Kernel {
     /// Who asks (`sse_core::access`): the GM's until a player's session
     /// lowers it (`set_caller`); every request is let in as it (`admit`).
     caller: sse_core::access::Caller,
+    /// The caller's intent rules (`set_caller`'s `rules`), for `send_intent`.
+    rules: Option<caller::SeatRules>,
     /// BK1: the flows and boxes the stack has under the campaign's own
     /// physics pack, with who provides each, so drafted change sets are
     /// laid over the base, in order, by one composer (`try_changes`).
@@ -880,6 +935,36 @@ fn err(code: &str, message: impl Into<String>) -> Response {
     Response::Error {
         code: code.into(),
         message: message.into(),
+        kind: error_kind(code).into(),
+        op: None,
+        arg: None,
+    }
+}
+
+/// The kind of an error code, for callers that branch: codes stay free to
+/// name the fault exactly, kinds are few and fixed. `other` is never given
+/// (`every_error_code_has_a_kind`).
+pub fn error_kind(code: &str) -> &'static str {
+    match code {
+        "no_universe" | "no_stack" | "no_time_settings" | "no_habitats" | "no_formation"
+        | "needs_files" => "needs_setup",
+        "not_found" | "not_provided" => "not_found",
+        "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
+        | "not_a_giant" => "bad_argument",
+        "already_adopted" | "already_imported" | "already_made" | "taken" | "grown_from_star" => {
+            "conflict"
+        }
+        "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
+        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" | "out_of_range" => {
+            "refused"
+        }
+        "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
+        // A pack catalogue that breaks its own rules (sse-catalogue's codes).
+        c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
+        c if c.starts_with("unknown_") || c.starts_with("no_") => "not_found",
+        c if c.ends_with("_refused") => "refused",
+        c if c.ends_with("_failed") => "failed",
+        _ => "other",
     }
 }
 
@@ -897,9 +982,9 @@ fn record_err(e: sse_record::RecordError) -> Response {
     err(code, e.to_string())
 }
 
-/// A ship's mining rate, kg of a resource an hour (an authored fact on the
+/// A ship's mining rate, kg of a resource a second (an authored fact on the
 /// ship or its template): what `mine` moves per hour, capped by what is there.
-const MINING_RATE: &str = "mining.rate_kg_h";
+const MINING_RATE: &str = "mining.rate";
 
 /// The conserving move behind `transfer` and `mine` (X3j, record-logic
 /// design 2.4): the source gives its stock first, then its natural amount
@@ -1070,12 +1155,56 @@ fn natural_kg(
     }
 }
 
+/// A request that would not parse: named by the argument it got wrong when
+/// one can be found (`nav: missing field `bodies``), else serde's own words.
+fn parse_error(req: &str, e: serde_json::Error) -> Response {
+    let named = serde_json::from_str::<serde_json::Value>(req)
+        .ok()
+        .and_then(|v| Request::arg_error(&v));
+    match named {
+        Some(a) => match err(a.code, a.message) {
+            Response::Error {
+                code,
+                message,
+                kind,
+                ..
+            } => Response::Error {
+                code,
+                message,
+                kind,
+                op: Some(a.op.into()),
+                arg: Some(a.arg.into()),
+            },
+            other => other,
+        },
+        None => err("bad_request", e.to_string()),
+    }
+}
+
 fn in_universe(root: &Address, a: &str) -> Result<Address, Response> {
     let a: Address = a.parse().map_err(|e| err("bad_address", format!("{e}")))?;
     if !root.contains(&a) {
         return Err(err("bad_address", format!("{a} is not in universe {root}")));
     }
     Ok(a)
+}
+
+/// May `value` be stored under fact name `field`? Refusals name the table.
+fn check_fact(
+    facts: &sse_record::facts::FactTable,
+    field: &str,
+    value: &Value,
+) -> Result<(), Response> {
+    facts.check(field, value).map_err(|m| {
+        err(
+            if facts.knows(field) {
+                "bad_value"
+            } else {
+                "unknown_fact"
+            },
+            m,
+        )
+    })
 }
 
 /// Rebuild a chronicle from an export's `[{id, kind, cbor}]`, checking ids.
@@ -1123,13 +1252,11 @@ fn territory_world(
     if !systems.is_empty() {
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let pins = cosmos::star_pins(&state)?;
-        let start = clock::campaign_span_s(&u.chronicle).map(|(a, _)| a);
         positions = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
-            let t_myr = match start {
-                Some(s0) if at.s != i64::MAX => {
-                    now + (at.s - s0) as f64 / sse_core::sheet::YR_JULIAN / 1.0e6
-                }
-                _ => now + clock::elapsed_myr(&u.chronicle),
+            let t_myr = if at.s != i64::MAX {
+                clock::galaxy_myr(now, at.s)
+            } else {
+                clock::galaxy_myr_now(&u.chronicle, now)
             };
             let mut out = BTreeMap::new();
             for a in &systems {
@@ -1382,7 +1509,7 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// sure of). The one copy of the "one of three" rule every NAV op shares.
 pub(crate) enum NavAsk<'r> {
     Fixture(&'r str),
-    Inline(&'r serde_json::Value),
+    Inline(&'r sse_nav::NavSystem),
     System {
         system: &'r str,
         a: Address,
@@ -1396,7 +1523,7 @@ impl<'r> NavAsk<'r> {
     fn resolve(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Option<Self>, Response> {
@@ -1418,7 +1545,7 @@ impl<'r> NavAsk<'r> {
     fn need(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Self, Response> {
@@ -1472,6 +1599,7 @@ impl Kernel {
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
             caller: sse_core::access::Caller::gm(),
+            rules: None,
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1535,9 +1663,17 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them. L7: a real world's land and sea are
+        // its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
         let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
-            &s, &env, &u.seed, epoch_gyr, b.oceans,
+            &s,
+            &env,
+            &u.seed,
+            epoch_gyr,
+            b.oceans,
+            measured.as_ref().map(|m| m.world.as_str()),
         )))
         .clone();
         let mut x = x;
@@ -1560,7 +1696,7 @@ impl Kernel {
     pub fn handle_json(&mut self, req: &str) -> String {
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
-            Err(e) => err("bad_request", e.to_string()),
+            Err(e) => parse_error(req, e),
         };
         serde_json::to_string(&resp).expect("responses serialise")
     }
@@ -1597,12 +1733,81 @@ impl Kernel {
             stamp: self.stamp.clone(),
             physics: sse_kept::Key(physics.hash().0),
         };
-        sse_physics::with(&physics, c, || {
+        // An imported save brings events this kernel did not write: the
+        // gate holds the kernel's own writes, so it skips an import.
+        #[cfg(debug_assertions)]
+        let gate = !matches!(req, Request::ImportChronicle { .. });
+        #[cfg(debug_assertions)]
+        let before = self.event_counts();
+        let asked = req.op();
+        let r = sse_physics::with(&physics, c, || {
             sse_kept::with(&kept, ctx, || match self.dispatch(req) {
                 Ok(r) => r,
+                // Every error says which op it answers.
+                Err(Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op,
+                    arg,
+                }) => Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op: op.or_else(|| Some(asked.into())),
+                    arg,
+                },
                 Err(r) => r,
             })
-        })
+        });
+        #[cfg(debug_assertions)]
+        if gate {
+            self.gate_fact_names(before);
+        }
+        r
+    }
+
+    /// Where each chronicle of the open universe ends (its root, main and
+    /// record lengths), for the debug fact-name gate.
+    #[cfg(debug_assertions)]
+    fn event_counts(&self) -> Option<(Address, u64, u64)> {
+        self.universe
+            .as_ref()
+            .map(|u| (u.root.clone(), u.chronicle.len(), u.record.len()))
+    }
+
+    /// Debug builds (every test): every fact name a call wrote into the
+    /// universe's chronicles is in the fact table, so the whole test suite
+    /// holds the kernel's own writes to the table, not only authored ones.
+    #[cfg(debug_assertions)]
+    fn gate_fact_names(&self, before: Option<(Address, u64, u64)>) {
+        let Some(u) = self.universe.as_ref() else {
+            return;
+        };
+        let (main_from, record_from) = match before {
+            Some((root, m, r)) if root == u.root && m <= u.chronicle.len() => (m, r),
+            _ => (0, 0),
+        };
+        let facts = self.facts();
+        let from_record = (record_from as usize).min(u.record.events().len());
+        let new = u.chronicle.events()[main_from as usize..]
+            .iter()
+            .chain(&u.record.events()[from_record..]);
+        for e in new {
+            let p = &e.body.payload;
+            let names = p
+                .set
+                .values()
+                .flat_map(|m| m.keys())
+                .chain(p.unset.values().flatten());
+            for f in names {
+                assert!(
+                    facts.knows(f),
+                    "{} event wrote the fact {f:?}, which no pack declares: add it to crates/sse-record/fact-table.json (or the pack's provides.other.facts), or use a declared name",
+                    e.body.kind
+                );
+            }
+        }
     }
 
     /// KR2: the kept-results store (its mode, budget and counts by stage).
@@ -1623,9 +1828,8 @@ impl Kernel {
     /// DM6: the date a call is asked at, Gyr after the origin, when any
     /// constant on the stack's sheet has a history (otherwise none, so the
     /// call reads the plain handle and nothing moves by a bit). The date is
-    /// the request's `at_s` on the campaign clock (the far future meaning
-    /// "now"), else the campaign's now; the clock's first setting is the
-    /// cosmology's present (`now_gyr`), as every system's age counts from it.
+    /// the request's `at_s` (the far future meaning "now"), else the
+    /// campaign's now: a date on the one axis, read as Gyr by dividing.
     fn dated(&self, req: &Request) -> Option<f64> {
         let r = &self.observe.reference;
         if !sse_core::constants::Constants::IDS
@@ -1634,17 +1838,15 @@ impl Kernel {
         {
             return None;
         }
-        let now_gyr = cosmos::now_gyr().ok()?;
-        let (first, latest) = self
+        let now = self
             .universe
             .as_ref()
-            .and_then(|u| clock::campaign_span_s(&u.chronicle))
-            .unwrap_or((0, 0));
+            .map_or_else(clock::present_s, |u| clock::campaign_now_s(&u.chronicle));
         let at = match req.at_s() {
             Some(s) if s < i64::MAX => s,
-            _ => latest,
+            _ => now,
         };
-        Some(now_gyr + (at - first) as f64 / clock::JULIAN_YEAR_S / 1.0e9)
+        Some(at as f64 / clock::JULIAN_YEAR_S / 1.0e9)
     }
 
     /// Carry out an applied intent: a built-in becomes its kernel request
@@ -1663,9 +1865,26 @@ impl Kernel {
         Ok(match k.applied_by {
             AppliedBy::Session => ("session".into(), None),
             AppliedBy::Kernel => {
-                let req = si::to_request(intent, seat, at_s).expect("a kernel kind");
+                let req = si::to_request(intent, seat, at_s)
+                    .ok_or_else(|| err("bad_intent", "this intent has no kernel request"))?;
                 let req: Request =
                     serde_json::from_value(req).map_err(|e| err("bad_intent", e.to_string()))?;
+                // A `write` names any shared write by op: never a read, and never a door op itself.
+                let d = req.def();
+                if d.reads
+                    || matches!(
+                        req,
+                        Request::SendIntent { .. }
+                            | Request::IntentDecide { .. }
+                            | Request::SetCaller { .. }
+                            | Request::Replay { .. }
+                    )
+                {
+                    return Err(err(
+                        "bad_intent",
+                        format!("{} is not a write an intent can carry", d.op),
+                    ));
+                }
                 let r = self.dispatch(req)?;
                 (
                     "kernel".into(),
@@ -1755,8 +1974,10 @@ impl Kernel {
                 cosmos::OriginAt {
                     age_gyr: age_myr / 1000.0,
                     elapsed_gyr: clock::elapsed_myr(&u.chronicle) / 1000.0,
-                    r_now_kpc: place("system.galactic_r_kpc"),
-                    phi_now_deg: place("system.galactic_phi_deg"),
+                    r_now_kpc: place("system.galactic_r").map(|r| {
+                        r / (1e3 * sse_physics::constant_or_base("pc").expect("sheet row pc"))
+                    }),
+                    phi_now_deg: place("system.galactic_phi").map(f64::to_degrees),
                     keep_feh: keep.then_some(feh_before),
                     slot: slot::slot_of(&all, a).and_then(|(s, _)| slot::pinned(&all, &s)),
                 },
@@ -1769,7 +1990,10 @@ impl Kernel {
         };
         let z_after = adopt::DEFAULT_Z * sse_core::math::pow(10.0, feh_after);
         let mut f = BTreeMap::new();
-        f.insert(clock::AGE_SHIFT.to_string(), Value::Float(shift));
+        f.insert(
+            clock::AGE_SHIFT.to_string(),
+            Value::Float(shift * clock::MYR_S),
+        );
         match &impossible {
             Some(why) => {
                 f.insert(clock::AGE_IMPOSSIBLE.to_string(), Value::Text(why.clone()));
@@ -1806,12 +2030,18 @@ impl Kernel {
             let mut g = BTreeMap::new();
             let fl = |x: f64| Value::Float(x);
             g.insert("origin.label".to_string(), Value::Text(o.label.clone()));
-            g.insert("origin.birth_gyr".to_string(), fl(o.birth_gyr));
-            g.insert("origin.age_gyr".to_string(), fl(o.age_gyr));
-            g.insert("origin.birth_r_kpc".to_string(), fl(o.birth_r_kpc));
-            g.insert("origin.birth_phi_deg".to_string(), fl(o.birth_phi_deg));
-            g.insert("origin.now_r_kpc".to_string(), fl(o.now_r_kpc));
-            g.insert("origin.migrated_kpc".to_string(), fl(o.migrated_kpc));
+            // The fact table's SI: seconds, metres, radians.
+            let gyr = 1e9 * sse_core::quantity::consts::JULIAN_YEAR;
+            let kpc = 1e3 * sse_physics::constant_or_base("pc").expect("sheet row pc");
+            g.insert("origin.birth".to_string(), fl(o.birth_gyr * gyr));
+            g.insert("origin.age".to_string(), fl(o.age_gyr * gyr));
+            g.insert("origin.birth_r".to_string(), fl(o.birth_r_kpc * kpc));
+            g.insert(
+                "origin.birth_phi".to_string(),
+                fl(o.birth_phi_deg.to_radians()),
+            );
+            g.insert("origin.now_r".to_string(), fl(o.now_r_kpc * kpc));
+            g.insert("origin.migrated".to_string(), fl(o.migrated_kpc * kpc));
             g.insert("origin.feh_gas".to_string(), fl(o.feh_gas));
             g.insert("origin.feh".to_string(), fl(o.feh));
             g.insert(
@@ -2187,14 +2417,14 @@ impl Kernel {
                     old,
                     slot::unpin_facts(),
                     Evidence::Authored,
-                    cosmos::STAR_PIN_KIND,
+                    sse_resolve::thing::KEEP_KIND,
                 )?;
             }
             put(
                 &p.laid.address,
                 slot::pin_facts(&p.laid, &p.drawn, &p.system, &p.over),
                 Evidence::Authored,
-                cosmos::STAR_PIN_KIND,
+                sse_resolve::thing::KEEP_KIND,
             )?;
             let mut f = BTreeMap::new();
             f.insert(
@@ -2640,13 +2870,39 @@ impl Kernel {
         })
     }
 
-    /// `promote_star` (Y7a): draw a fill star once and store it whole.
+    /// `promote_star` (Y7a): draw a fill star once and store it whole. A
+    /// look at a star keeps it (the star level's row says `look_keeps`: an
+    /// unkept star is redrawn every frame and would vanish); a star already
+    /// held whole, pinned or kept, writes nothing.
     fn promote(&mut self, address: &str) -> Result<Response, Response> {
+        let (address, already, event_id, description, state_hash) =
+            self.keep_star(address, sse_resolve::Keep::Look, true)?;
+        Ok(Response::StarPromoted {
+            address,
+            already,
+            event_id,
+            description,
+            state_hash,
+        })
+    }
+
+    /// Keep a star for `why` through the one engine. The first keep draws
+    /// it and stores its whole description; a later keep for a new reason
+    /// adds the reason only. With `look_is_enough`, a star already held
+    /// whole for any reason writes nothing (the old `promote_star` answer).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn keep_star(
+        &mut self,
+        address: &str,
+        why: sse_resolve::Keep,
+        look_is_enough: bool,
+    ) -> Result<(String, bool, Option<String>, serde_json::Value, String), Response> {
         let lib = self.observe.names.clone();
         let u = self.universe()?;
         let a = in_universe(&u.root, address)?;
         let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
         let hash = |c: &Chronicle| c.state_at(UniverseTime::seconds(i64::MAX)).hash().hex();
+        let publisher = || Publisher::new("sse.base-cosmology", "stars", "1");
         if let Some(Value::Text(t)) = state
             .facts
             .get(&a)
@@ -2654,13 +2910,39 @@ impl Kernel {
         {
             let description: serde_json::Value =
                 serde_json::from_str(t).map_err(|e| err("bad_record", format!("{e}")))?;
-            return Ok(Response::StarPromoted {
-                address: a.to_string(),
-                already: true,
-                event_id: None,
+            let mut id = None;
+            if !look_is_enough {
+                let thing = sse_resolve::kept(&state, &a).unwrap_or_else(|| {
+                    levels::star_thing(&a, sse_resolve::How::Drawn, BTreeMap::new())
+                });
+                if let Some(e) =
+                    sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+                        .map_err(|e| err("bad_event", format!("{e}")))?
+                {
+                    id = Some(
+                        u.chronicle
+                            .append(e)
+                            .map_err(|e| err("chronicle", format!("{e}")))?
+                            .hex(),
+                    );
+                }
+            }
+            return Ok((
+                a.to_string(),
+                id.is_none(),
+                id,
                 description,
-                state_hash: hash(&u.chronicle),
-            });
+                hash(&u.chronicle),
+            ));
+        }
+        if !levels::levels()
+            .get(levels::STAR)
+            .is_some_and(|row| row.keeps(why))
+        {
+            return Err(err(
+                "bad_request",
+                format!("the star level does not keep on {}", why.name()),
+            ));
         }
         let drawn = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, _| {
             let s = st
@@ -2669,44 +2951,28 @@ impl Kernel {
                 .ok_or_else(|| err("not_found", format!("no star system drawn at {a}")))?;
             Ok(st.promote(&s))
         })?;
-        let text = serde_json::to_string(&drawn).expect("plain data");
-        let mut f = BTreeMap::new();
-        f.insert(cosmos::STAR_DESCRIPTION.to_string(), Value::Text(text));
-        // Searchable copies; the description is what is read back.
-        f.insert("star.mass_msun".to_string(), Value::Float(drawn.mass_msun));
-        f.insert("star.birth_gyr".to_string(), Value::Float(drawn.birth_gyr));
-        f.insert("star.feh".to_string(), Value::Float(drawn.feh));
-        f.insert(
-            "star.companions".to_string(),
-            Value::Int(drawn.companions.len() as i128),
-        );
+        let mut f = levels::star_facts(&drawn);
         // NM2: looking promotes, and a promoted star's names are fixed with it.
         let mut after = state.clone();
         after.facts.insert(a.clone(), f.clone());
         if let Some(fixed) = names::fixes(&after, &lib, &u.seed, &u.root, &a).remove(&a) {
             f.extend(fixed);
         }
-        let e = clock::timeless_set(
-            &u.chronicle,
-            &a,
-            f,
-            Evidence::Resolved,
-            vec![],
-            cosmos::STAR_PIN_KIND,
-            Publisher::new("sse.base-cosmology", "stars", "1"),
-        )
-        .map_err(|e| err("bad_event", e))?;
+        let thing = levels::star_thing(&a, sse_resolve::How::Drawn, f);
+        let e = sse_resolve::keep_event(&u.chronicle, &state, &thing, why, publisher())
+            .map_err(|e| err("bad_event", format!("{e}")))?
+            .expect("an unkept star always keeps");
         let id = u
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        Ok(Response::StarPromoted {
-            address: a.to_string(),
-            already: false,
-            event_id: Some(id.hex()),
-            description: serde_json::to_value(&drawn).expect("plain data"),
-            state_hash: hash(&u.chronicle),
-        })
+        Ok((
+            a.to_string(),
+            false,
+            Some(id.hex()),
+            serde_json::to_value(&drawn).expect("plain data"),
+            hash(&u.chronicle),
+        ))
     }
 
     fn universe(&mut self) -> Result<&mut Universe, Response> {
@@ -2715,8 +2981,27 @@ impl Kernel {
             .ok_or_else(|| err("no_universe", "open a universe first"))
     }
 
+    /// The fact table in force: the stack's, or the built-in names alone
+    /// before any stack is loaded.
+    fn facts(&self) -> std::sync::Arc<sse_record::facts::FactTable> {
+        if !self.observe.facts.is_empty() {
+            return self.observe.facts.clone();
+        }
+        static BUILTIN: std::sync::OnceLock<std::sync::Arc<sse_record::facts::FactTable>> =
+            std::sync::OnceLock::new();
+        BUILTIN
+            .get_or_init(|| {
+                std::sync::Arc::new(
+                    fact_table(&[], &sse_record::Registry::default())
+                        .expect("the built-in fact table reads"),
+                )
+            })
+            .clone()
+    }
+
     fn edit_event(
         u: &Universe,
+        facts: &sse_record::facts::FactTable,
         edit: &AuthoredEdit,
         stamp: sse_chronicle::SessionStamp,
     ) -> Result<Event, Response> {
@@ -2732,6 +3017,7 @@ impl Kernel {
         }
         cosmos::check_inked(&u.seed, &u.root, &a, &edit.field, &edit.value)?;
         let v = json_to_value(&edit.value).map_err(|e| err("bad_value", e))?;
+        check_fact(facts, &edit.field, &v)?;
         let set = BTreeMap::from([(a, BTreeMap::from([(edit.field.clone(), v)]))]);
         let t = UniverseTime::seconds(edit.occurred_at_s);
         author::seal(EventBody {
@@ -2765,7 +3051,9 @@ impl Kernel {
             occurred_at_s: at_s,
             impossible: false,
         };
-        let e = Self::edit_event(u, &edit, u.chronicle.next_stamp())?;
+        let facts = self.facts();
+        let u = self.universe()?;
+        let e = Self::edit_event(u, &facts, &edit, u.chronicle.next_stamp())?;
         let id = u
             .chronicle
             .append(e)
@@ -3386,7 +3674,7 @@ fn estimated_laws(atoms: &[String]) -> Option<Vec<String>> {
 fn ephemeris(
     u: &mut Universe,
     fixture: Option<&str>,
-    inline: Option<&serde_json::Value>,
+    inline: Option<&sse_nav::NavSystem>,
     system: Option<&str>,
 ) -> Result<Option<sse_nav::NavSystem>, Response> {
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {

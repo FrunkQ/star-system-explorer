@@ -38,8 +38,8 @@ fn open() -> Kernel {
     let r = ask(
         &mut k,
         json!({"op":"set_authored_batch","occurred_at_s":T0,"edits":[
-            {"address":CSM,"field":"construct.mass_kg","value":28800.0},
-            {"address":LM,"field":"construct.mass_kg","value":15100.0}]}),
+            {"address":CSM,"field":"construct.mass","value":28800.0},
+            {"address":LM,"field":"construct.mass","value":15100.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     let orbit = json!({"from_s": T0, "state": {"kind": "orbit", "around": "Earth",
@@ -240,7 +240,7 @@ fn with_no_flight_logs_nothing_is_written() {
     ask(
         &mut k,
         json!({"op":"set_authored_batch","occurred_at_s":T0,"edits":[
-        {"address":other,"field":"construct.mass_kg","value":1000.0}]}),
+        {"address":other,"field":"construct.mass","value":1000.0}]}),
     );
     let r = ask(
         &mut k,

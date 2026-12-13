@@ -3,4 +3,10 @@
 /**
  * One S1 tile of one world: cube face 0 to 5, level, x and y.
  */
-export type TileRequest = { body: string, face: number, level: number, x: number, y: number, };
+export type TileRequest = { body: string, face: number, level: number, x: number, y: number, 
+/**
+ * A coarse tile: this many samples a side, fewer than the atlas's own
+ * (a quick first picture of the same ground, drawn while the full tile
+ * is read). None: the atlas's own.
+ */
+samples?: number, };

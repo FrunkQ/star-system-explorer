@@ -4,7 +4,8 @@
 // own line, moving and swapping screens, redirects, and the board's own undo history. It lives on the GM's machine
 // only and is never saved with the campaign (5.6). What reaches the wire is still `Shown`, worked out per role and per
 // screen by `resolve`, so players' screens read one value whatever made it.
-import type { HeldGround, Shown } from "./seat.ts";
+import { photoFor, type HeldGround, type Shown } from "./seat.ts";
+import { DEFAULT_FREEDOM, type Freedom } from "./freedom.ts";
 import type { HoldingCard } from "./holding.ts";
 import type { Json } from "./json.ts";
 
@@ -109,12 +110,12 @@ export interface Board {
   /** Hold all (6.1): every destination shows this card; lines held before stay held after Release all. */
   all?: HoldCard;
   /**
-   * Who steers (5.3, PB3b): destinations set to Read only follow the GM and take no input; the rest are Theirs (the
-   * default), where the player has the screen's own controls within what was sent. A screen's own setting wins over its
-   * role's, a role's over Everyone's.
+   * How much of each screen is the player's (PV1, what players see design 4.2; it replaced 5.3's Theirs and Read only):
+   * Watch, Look, Adjust or Roam. A screen's own stop wins over its role's, a role's over Everyone's; Adjust when none
+   * is set.
    */
-  steer?: Partial<Record<Dest, "read" | "theirs">>;
-  /** The read-only destination the GM is driving: as the GM moves, it follows (5.3). */
+  freedom?: Partial<Record<Dest, Freedom>>;
+  /** The destination the GM is driving, at Watch until let go: as the GM moves, it follows (5.3). */
   driving?: Dest;
 }
 
@@ -315,34 +316,34 @@ export function resolve(b: Board, role: string, screen?: string): Showing {
   return { shown: underneath(b, role, screen) };
 }
 
-/** Who steers a screen (5.3): its own setting, else its role's, else Everyone's; Theirs when none is set. */
-export function steerOf(b: Board, role: string, screen?: string): "theirs" | "read" {
-  return (screen ? b.steer?.[`screen:${screen}`] : undefined) ?? (role ? b.steer?.[`role:${role}`] : undefined) ?? b.steer?.everyone ?? "theirs";
+/** How much of a screen is the player's (PV1): its own stop, else its role's, else Everyone's; Adjust when none is set. */
+export function freedomOf(b: Board, role: string, screen?: string): Freedom {
+  return (screen ? b.freedom?.[`screen:${screen}`] : undefined) ?? (role ? b.freedom?.[`role:${role}`] : undefined) ?? b.freedom?.everyone ?? DEFAULT_FREEDOM;
 }
 
 /**
- * Set who steers `dest`. A role's heading sets all its screens (their own settings go); Everyone sets every role and
- * screen. A screen may differ from its role. Making a driven destination Theirs lets go of it.
+ * Set the dial on `dest`. A role's heading moves all its screens (their own stops go); Everyone moves every role and
+ * screen. One screen may differ from its role. Turning a driven destination off Watch lets go of it.
  */
-export function setSteer(b: Board, dest: Dest, mode: "theirs" | "read"): Board {
+export function setFreedom(b: Board, dest: Dest, stop: Freedom): Board {
   const n = clone(b);
-  const steer: Partial<Record<Dest, "read" | "theirs">> = { ...(n.steer ?? {}) };
+  const f: Partial<Record<Dest, Freedom>> = { ...(n.freedom ?? {}) };
   const under = (k: Dest) => dest === "everyone" || (dest.startsWith("role:") && k.startsWith("screen:") && n.screens[k.slice(7)]?.role === dest.slice(5));
-  for (const k of Object.keys(steer) as Dest[]) if (k !== dest && under(k)) delete steer[k];
-  delete steer[dest];
+  for (const k of Object.keys(f) as Dest[]) if (k !== dest && under(k)) delete f[k];
+  delete f[dest];
   if (dest.startsWith("screen:")) {
-    // Only a screen that differs from its role keeps a setting of its own.
+    // Only a screen that differs from its role keeps a stop of its own.
     const role = n.screens[dest.slice(7)]?.role ?? "";
-    if (steerOf({ ...n, steer }, role) !== mode) steer[dest] = mode;
-  } else if (mode === "read") steer[dest] = "read";
-  n.steer = steer;
-  if (n.driving && mode === "theirs" && (n.driving === dest || under(n.driving))) delete n.driving;
+    if (freedomOf({ ...n, freedom: f }, role) !== stop) f[dest] = stop;
+  } else if (dest === "everyone" ? stop !== DEFAULT_FREEDOM : freedomOf({ ...n, freedom: f }, "") !== stop) f[dest] = stop;
+  n.freedom = f;
+  if (n.driving && stop !== "watch" && (n.driving === dest || under(n.driving))) delete n.driving;
   return n;
 }
 
-/** Start driving a destination (it becomes Read only), or let go with null. */
+/** Start driving a destination (it goes to Watch), or let go with null (it stays at Watch until the GM turns the dial). */
 export function drive(b: Board, dest: Dest | null): Board {
-  const n = dest ? setSteer(b, dest, "read") : clone(b);
+  const n = dest ? setFreedom(b, dest, "watch") : clone(b);
   if (dest) n.driving = dest;
   else delete n.driving;
   return n;
@@ -437,11 +438,17 @@ export function boardWire(
   roles: readonly string[],
   words: (card: HoldCard) => string | HeldWords = (c) => cardWords(c),
   ground?: (card: HoldCard, role: string) => HeldGround | null,
+  audience: (role: string) => string = () => "everyone",
 ): { shown: Shown; roles: Record<string, Shown>; screens: Record<string, Shown> } {
   const said = new Map<string, HeldWords>();
   const grounds = new Map<string, HeldGround | null>();
-  const wire = (r: Showing, read: boolean, role: string): Shown => {
-    if (!r.held) return read && "scope" in r.shown ? { ...r.shown, steer: "read" } : r.shown;
+  const wire = (r: Showing, stop: Freedom, role: string): Shown => {
+    if (!r.held) {
+      if (!("scope" in r.shown)) return r.shown;
+      // The dial travels with the place; Adjust, the default, is left unsaid. A photograph goes only where it may (PV2).
+      const { freedom: _sent, ...place } = r.shown;
+      return photoFor(stop === DEFAULT_FREEDOM ? place : { ...place, freedom: stop }, audience(role));
+    }
     const key = JSON.stringify(r.held);
     if (!said.has(key)) {
       const w = words(r.held);
@@ -457,11 +464,11 @@ export function boardWire(
     }
     return { off: true, ...(w.card ? { card: w.card } : {}), ...(w.card && w.by ? { by: w.by } : {}), ...(w.card && (kind === "joke" || kind === "quote") ? { kind } : {}), ...(g ? { ground: g } : {}) };
   };
-  const table = wire(resolve(b, ""), steerOf(b, "") === "read", "");
+  const table = wire(resolve(b, ""), freedomOf(b, ""), "");
   const out: Record<string, Shown> = {};
-  for (const role of roles) out[role] = wire(resolve(b, role), steerOf(b, role) === "read", role);
+  for (const role of roles) out[role] = wire(resolve(b, role), freedomOf(b, role), role);
   const screens: Record<string, Shown> = {};
-  for (const [id, s] of Object.entries(b.screens)) screens[id] = wire(resolve(b, s.role, id), steerOf(b, s.role, id) === "read", s.role);
+  for (const [id, s] of Object.entries(b.screens)) screens[id] = wire(resolve(b, s.role, id), freedomOf(b, s.role, id), s.role);
   return { shown: table, roles: out, screens };
 }
 
@@ -496,6 +503,13 @@ export interface TablePort {
   links(role: string): { screen: string | null; href: string }[];
   /** The live source: where the GM is now, as the table would be sent it. */
   live(): Shown;
+  /** How the live source goes to players, in words (PV2, players-reach.ts `reachWords`): live, a photograph, or not sent. */
+  goes?(): string;
+  /**
+   * The GM's own view as a photograph in Live (PV2): an instrument that does not draw through See as yet, or a GM seen
+   * as themselves. "held" goes to no player; the GM may let it go, warned that it may show what only the GM knows.
+   */
+  own?: { state(): "none" | "held" | "shown"; set(on: boolean): void };
   /** The roles themselves, for the role card (PB7). Absent: the board can route but not change roles. */
   seats?: SeatPort;
 }

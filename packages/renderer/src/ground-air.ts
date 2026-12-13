@@ -19,8 +19,10 @@ import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type 
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
-import { constant } from "../../ui-contract/src/index.ts";
+import { adaptedKey, constant } from "../../ui-contract/src/index.ts";
 import { starLuxAtTop } from "./lights.ts";
+import { AUTO_DIM_FLOOR, AUTO_RANGE, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
+import { STRUCTURES, sunRatio } from "./ground-materials.ts";
 
 type Rgb = [number, number, number];
 
@@ -503,8 +505,12 @@ export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[
 /** One look from the eye for the eye's adaptation: a unit direction and, if it meets the ground, where and what. */
 export interface ViewSample {
   d: readonly number[];
-  /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in). */
-  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean } | null;
+  /** wet: a liquid's surface, which also mirrors the sky by Fresnel's law (Schlick's curve, as gpu-surface's stand-in).
+   * kind: the ground's structure there (ground-materials.ts STRUCTURES), so the meter reflects the sun as the picture
+   * does (`sunRatio`: Lommel-Seeliger, the opposition surge, fine roughness); absent: matt. */
+  hit: { dist_m: number; z_m: number; n: readonly number[]; albedo: number; wet?: boolean; kind?: number } | null;
+  /** How much the meter counts this look (camera.ts `centreWeight`); absent: 1. */
+  w?: number;
 }
 
 /**
@@ -515,23 +521,21 @@ export function sunLux(host_lsun: number, orbit_m: number, star_k: number): numb
   return orbit_m > 0 ? starLuxAtTop((host_lsun * constant("L_sun")) / (4 * Math.PI * orbit_m * orbit_m), star_k) : 0;
 }
 
-/**
- * The middle grey an eye adapted to luminance La (cd/m²) maps the scene's average to (Krawczyk et al. 2005,
- * after Reinhard et al. 2002): about 0.7 by day, falling as the light falls, so dusk reads dimmer than
- * noon and night dark however open the eye is.
- */
-export const adaptedKey = (La: number): number => Math.max(0.01, 1.03 - 2 / (2 + Math.log10(Math.max(0, La) + 1)));
+// The adapted key is the camera's (ui-contract camera.ts, where the eye's numbers live).
+export { adaptedKey };
 
 /**
  * The eye's adaptation to what is in view (GU1 follow-up). The old rule (`adaptedExposureIn`) opened the eye by how
  * much darker level ground of albedo 0.1 had become than at a 45° sun; but at dusk the dusty sky by the sun and slopes
- * facing it stay bright while level ground dims, so the picture came out brighter than noon. Here the eye takes the
- * log-average luminance (Reinhard et al. 2002) of the looks in view (sky by the shared tables; ground lit by the sun
- * through the air, by the sky table, and seen through the air) and maps it to the adapted key above, against grey
+ * facing it stay bright while level ground dims, so the picture came out brighter than noon. Here the camera's meter
+ * (camera.ts `meterLuminance`: centre-weighted linear light, with each lamp's pool by its share; before 9 Dec 2026 the
+ * log-average of Reinhard et al. 2002, which a black airless sky opened a thousandfold) reads the looks in view (sky
+ * by the shared tables; ground lit by the sun through the air, by the sky table, by any lamp (`lampAt`, lux per unit
+ * sunlight), and seen through the air) and maps it to the adapted key above, against grey
  * level ground (0.18) under a 45° sun mapped to `day`. Without the star's illuminance (`lux`, per unit sunlight) the
- * key stays at day. Capped at ADAPT_RANGE as before.
+ * key stays at day. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -540,8 +544,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   skyOnGround(ga, Math.SQRT1_2, 0, E);
   const ref = (0.18 * (Math.SQRT1_2 * T[1]! + E[1]!)) / Math.PI;
   if (!looks.length) return adaptedExposureIn(ga, day, sun[2]!, z0);
-  const floor = ref * 1e-7;
-  let sum = 0;
+  const read: MeterLook[] = [];
   for (const l of looks) {
     let L: number;
     if (!l.hit) {
@@ -553,7 +556,12 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       sunThrough(ga, Math.max(0, h.z_m), muS, T);
       skyOnGround(ga, muS, Math.max(0, h.z_m), E);
       const cosI = Math.max(0, h.n[0]! * sun[0]! + h.n[1]! * sun[1]! + h.n[2]! * sun[2]!);
-      const lit = (h.albedo * (cosI * T[1]! + E[1]! * (1 + h.n[2]!) * 0.5)) / Math.PI;
+      // The sun reflected as the drawn ground reflects it (gpu-ground.ts sunReflect's twin), not as a matt surface: a
+      // dusty ground under a low sun seen away from it is several times a matt one's (the Moon at dusk, 11 Dec).
+      const toEye = [-l.d[0]!, -l.d[1]!, -l.d[2]!];
+      const mu = h.n[0]! * toEye[0]! + h.n[1]! * toEye[1]! + h.n[2]! * toEye[2]!;
+      const ratio = h.kind !== undefined && h.kind >= 0 && h.kind < STRUCTURES.length && cosI > 0 ? sunRatio(h.kind, cosI, Math.max(1e-3, mu), sun[0]! * toEye[0]! + sun[1]! * toEye[1]! + sun[2]! * toEye[2]!) : 1;
+      const lit = (h.albedo * (cosI * T[1]! * ratio + (E[1]! + starSky) * (1 + h.n[2]!) * 0.5)) / Math.PI;
       let mirror = 0;
       if (h.wet) {
         const dn = l.d[0]! * h.n[0]! + l.d[1]! * h.n[1]! + l.d[2]! * h.n[2]!;
@@ -562,13 +570,24 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
         mirror = (0.02 + 0.98 * (1 - Math.min(1, Math.abs(dn))) ** 5) * S[1]!;
       }
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
-      L = (lit + mirror) * tr[1]! + S[1]!;
+      // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
+      const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
+      L = (lit + mirror + lamp) * tr[1]! + S[1]!;
     }
-    sum += Math.log(Math.max(L, floor));
+    // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
+    // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
+    if (glowAt) L += glowAt(l);
+    read.push({ L, w: l.w ?? 1 });
   }
-  const La = Math.exp(sum / looks.length);
-  const open = Math.min(ADAPT_RANGE, ref / Math.max(La, ref / ADAPT_RANGE));
-  const key = lux > 0 ? adaptedKey(La * lux) / adaptedKey(ref * lux) : 1;
+  // Lamps' pools (lights.ts `lampPoolLooks`), each by its share of the frame: the grid is too coarse to find them.
+  const W = read.reduce((x, l) => x + l.w, 0);
+  for (const p of pools) read.push({ L: p.L, w: p.share * W });
+  // The camera's meter (camera.ts): centre-weighted linear light.
+  const La = meterLuminance(read);
+  // Opened as far as a camera can go (camera.ts AUTO_RANGE), so a moonless night's starlit ground still shows; the
+  // adapted key keeps it reading as night.
+  const open = Math.min(AUTO_RANGE, ref / Math.max(La, ref / AUTO_RANGE));
+  const key = lux > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(La * lux) / adaptedKey(ref * lux)) : 1;
   return day * open * key;
 }
 
@@ -577,7 +596,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
  * frame), each ray walked out in growing steps until it passes under the ground (`groundZ`), then halved four times.
  * Normals from the ground's own heights either side; albedo, and whether it is a liquid, from `surfaceAt`.
  */
-export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean }): ViewSample[] {
+export function viewLooks(o: { eye: readonly number[]; forward: readonly number[]; up: readonly number[]; fovY: number; aspect: number }, groundZ: (x: number, y: number) => number, surfaceAt: (x: number, y: number) => { albedo: number; wet?: boolean; kind?: number }): ViewSample[] {
   const f = o.forward;
   const fl = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
   const F = [f[0]! / fl, f[1]! / fl, f[2]! / fl];
@@ -614,12 +633,12 @@ export function viewLooks(o: { eye: readonly number[]; forward: readonly number[
           const gy = (groundZ(x, y + e) - groundZ(x, y - e)) / (2 * e);
           const nl = Math.hypot(gx, gy, 1);
           const sf = surfaceAt(x, y);
-          hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}) };
+          hit = { dist_m: hi, z_m: groundZ(x, y), n: [-gx / nl, -gy / nl, 1 / nl], albedo: sf.albedo, ...(sf.wet ? { wet: true } : {}), ...(sf.kind !== undefined && sf.kind >= 0 ? { kind: sf.kind } : {}) };
           break;
         }
         lo = t;
       }
-      out.push({ d, hit });
+      out.push({ d, hit, w: centreWeight(((i + 0.5) / 6) * 2 - 1, ((j + 0.5) / 4) * 2 - 1) });
     }
   }
   return out;

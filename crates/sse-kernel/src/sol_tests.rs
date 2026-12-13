@@ -5,7 +5,7 @@
 use sse_core::math as m;
 use std::path::PathBuf;
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -969,7 +969,7 @@ fn mining_out_a_rock_takes_its_label() {
     let r = send(
         &mut k,
         serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"authored","source":"test",
-        "edits":[{"address": ship, "field": "mining.rate_kg_h", "value": held / 4.0}]}),
+        "edits":[{"address": ship, "field": "mining.rate", "value": held / 4.0 / 3600.0}]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
     // One hour takes a quarter; the label stays.
@@ -1369,7 +1369,11 @@ fn the_moons_younger_maria_keep_roofed_tubes() {
 /// Mercury, closer to the Sun, weathers faster.
 #[test]
 fn airless_ground_weathers_with_exposure_age() {
-    let mut k = open_sol(&[]);
+    // The young craters checked here are the generated ground's: the Moon's measured map (L7) is switched off.
+    // On the real map no crater carries an age yet, so Tycho and Copernicus are as mature as the maria.
+    // Mercury keeps its map: its smooth plains are its named planitiae where the map is smooth (ground.json
+    // `lava_plains`), so the plains-iron check (L5) reads the real plains.
+    let mut k = open_sol(&[("moon", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
@@ -1429,6 +1433,51 @@ fn airless_ground_weathers_with_exposure_age() {
         assert!(t.get("maturity").is_none(), "air stops weathering");
     }
     let mercury = survey(&mut k, "Mercury");
+    // L5: lava plains are dark seas only as far as their rock holds the mare
+    // soils' iron. The Moon's (rich in FeO here) are; Mercury's iron went to
+    // its core, so its plains reflect as its highland soil does.
+    let by_material = |s: &serde_json::Value| {
+        let (mut sum, mut n) = ([0.0f64; 9], [0usize; 9]);
+        for t in s["survey"]["tiles"].as_array().unwrap() {
+            let mats = t["material"].as_array().unwrap();
+            for (a, m) in t["albedo"].as_array().unwrap().iter().zip(mats) {
+                let m = m.as_u64().unwrap() as usize;
+                sum[m] += a.as_f64().unwrap();
+                n[m] += 1;
+            }
+        }
+        let mean = |m: usize| sum[m] / n[m].max(1) as f64;
+        (mean(0), mean(2)) // basalt, regolith
+    };
+    let (moon_plains, moon_high) = by_material(&moon);
+    let (merc_plains, merc_high) = by_material(&mercury);
+    assert!(
+        moon_plains < 0.7 * moon_high,
+        "the Moon's maria are dark: {moon_plains} {moon_high}"
+    );
+    // L5: no two maria are one exact tone: mature mare ground spans the
+    // measured mature mare soils (10084 to 15041), unit by unit.
+    let mut mare: Vec<f64> = vec![];
+    for t in moon["survey"]["tiles"].as_array().unwrap() {
+        let mats = t["material"].as_array().unwrap();
+        let mat = t["maturity"].as_array().unwrap();
+        for ((a, m), q) in t["albedo"].as_array().unwrap().iter().zip(mats).zip(mat) {
+            if m.as_u64() == Some(0) && q.as_u64().unwrap() >= 250 {
+                mare.push(a.as_f64().unwrap());
+            }
+        }
+    }
+    mare.sort_by(f64::total_cmp);
+    let (lo, hi) = (mare[mare.len() / 20], mare[mare.len() * 19 / 20]);
+    assert!(
+        !mare.is_empty() && hi > 1.05 * lo,
+        "mature maria differ in tone: {lo} {hi} of {}",
+        mare.len()
+    );
+    assert!(
+        merc_plains > 0.9 * merc_high,
+        "Mercury's plains are not dark seas: {merc_plains} {merc_high}"
+    );
     let w = &mercury["survey"]["weathering"];
     assert_eq!(w["active"], true, "{w}");
     // Closer in, the wind is stronger, so Mercury's soil matures faster where
@@ -1444,6 +1493,232 @@ fn airless_ground_weathers_with_exposure_age() {
             "{w}"
         );
     }
+}
+
+/// L5: Io's vents (paterae) floor with new lava: fresh rock as the data
+/// sheet's fresh basalt reflects (0.092), with no mantle yet, so the sulphur
+/// its plumes lay on older ground leaves them dark.
+#[test]
+fn ios_vents_are_fresh_uncoated_lava() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let io = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Io")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":io,"limit":0,"tiles":tiles}),
+    );
+    let lava = sse_surface::atlas::MATERIALS
+        .iter()
+        .position(|m| *m == "lava")
+        .unwrap() as u64;
+    let (mut vents, mut older) = (0, 0);
+    for t in s["survey"]["tiles"].as_array().unwrap() {
+        let dust = t["dust"].as_array().expect("a mantle channel on Io");
+        for ((m, a), d) in t["material"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(t["albedo"].as_array().unwrap())
+            .zip(dust)
+        {
+            if m.as_u64() == Some(lava) {
+                vents += 1;
+                assert_eq!(d.as_u64(), Some(0), "new lava carries no mantle");
+                assert_eq!(a.as_u64(), Some(92), "new lava is fresh rock");
+            } else if d.as_u64() == Some(255) {
+                older += 1;
+            }
+        }
+    }
+    assert!(
+        vents > 0 && older > vents,
+        "{vents} vent samples, {older} mantled"
+    );
+}
+
+/// L5: Io's heat leaves by eruption, so it has active vents drawn from that
+/// heat (level `vent`), their plumes ring the ground with red sulphur
+/// (Pele type) and white SO2 frost (Prometheus type), and a vent kept by name
+/// is one engine record, read back in place of the draw from then on.
+#[test]
+fn ios_vents_are_kept_facts_and_lay_plume_rings() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let io = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Io")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    let ask = serde_json::json!({"op":"survey_surface","system":SOL,"body":io,"limit":0,
+        "quick":true,"register":false,"tiles":tiles});
+    let s = send(&mut k, ask.clone());
+    let vs = &s["survey"]["vents"];
+    let list = vs["vents"].as_array().expect("Io has vents");
+    let kind = |x: &str| list.iter().filter(|v| v["kind"] == x).count();
+    assert!(list.len() >= 50, "{} vents", list.len());
+    // Absolute: a few Pele types and about ten Prometheus types stand at once,
+    // as Voyager and Galileo saw (fudge l5-vent-kinds), not a plume on every vent.
+    assert!((1..=8).contains(&kind("pele")), "{vs}");
+    assert!((3..=24).contains(&kind("prometheus")), "{vs}");
+    // Absolute: the vents carry Io's erupted heat to within 1%.
+    let (budget, drawn) = (
+        vs["budget_w"].as_f64().unwrap(),
+        vs["drawn_w"].as_f64().unwrap(),
+    );
+    assert!(
+        budget > 1e13 && (drawn / budget - 1.0).abs() < 0.01,
+        "{budget} {drawn}"
+    );
+    // The rings are on the ground, both colours.
+    let (mut red, mut white) = (0, 0);
+    for t in s["survey"]["tiles"].as_array().unwrap() {
+        let n = |c: &str| {
+            t[c].as_array()
+                .map_or(0, |a| a.iter().filter(|x| x.as_u64() > Some(64)).count())
+        };
+        red += n("plume_s");
+        white += n("plume_so2");
+    }
+    assert!(red > 0 && white > 0, "{red} red, {white} white samples");
+    // The Moon conducts its heat away now: no vents.
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let m = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":moon,"limit":0,"quick":true,"register":false}),
+    );
+    assert!(m["survey"]["vents"].is_null(), "{}", m["survey"]["vents"]);
+    // Keep the most powerful Pele-type vent by name: one engine record.
+    let pele = list
+        .iter()
+        .filter(|v| v["kind"] == "pele")
+        .max_by(|a, b| {
+            a["power_w"]
+                .as_f64()
+                .unwrap()
+                .total_cmp(&b["power_w"].as_f64().unwrap())
+        })
+        .unwrap();
+    let at = format!("{io}/feature:{}", pele["id"].as_str().unwrap());
+    let kept = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"name"}),
+    );
+    assert_eq!(kept["type"], "thing_kept", "{kept}");
+    assert_eq!(kept["level"], "vent");
+    assert_eq!(kept["new"], true);
+    let look = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"look"}),
+    );
+    assert_eq!(
+        look["code"], "bad_request",
+        "a look never keeps a vent: {look}"
+    );
+    let again = send(
+        &mut k,
+        serde_json::json!({"op":"keep_thing","address":at,"reason":"name"}),
+    );
+    assert_eq!(again["new"], false);
+    assert_eq!(again["state_hash"], kept["state_hash"]);
+    let st = k
+        .universe()
+        .unwrap()
+        .chronicle
+        .state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
+    let a: sse_core::Address = at.parse().unwrap();
+    let t = sse_resolve::kept(&st, &a).expect("kept through the engine");
+    assert_eq!(t.level, "vent");
+    assert_eq!(
+        t.facts.get("vent.power"),
+        Some(&sse_core::cbor::Value::Float(
+            pele["power_w"].as_f64().unwrap()
+        ))
+    );
+    assert_eq!(
+        t.facts.get("vent.kind"),
+        Some(&sse_core::cbor::Value::Text("pele".into()))
+    );
+    // The harness: the drawn vents' claims close on the heat erupted.
+    let row = crate::levels::levels().get("vent").unwrap();
+    let things: Vec<sse_resolve::Thing> = list
+        .iter()
+        .map(|v| {
+            let mut t = sse_resolve::Thing::stub(a.clone(), "vent", 1);
+            t.claims.insert(
+                "heat".into(),
+                (v["power_w"].as_f64().unwrap() / 1e6).round() as u64,
+            );
+            t
+        })
+        .collect();
+    let stock = [("heat".to_string(), (budget / 1e6).round() as u64)].into();
+    sse_resolve::harness::closure(row, &stock, &things).unwrap();
+    sse_resolve::harness::two_ends(&[], &[]).unwrap();
+    // Read back: the survey draws the kept record in place of the draw.
+    let s2 = send(&mut k, ask);
+    let back = s2["survey"]["vents"]["vents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == pele["id"])
+        .unwrap()
+        .clone();
+    assert_eq!(back["kept"], true, "{back}");
+    assert_eq!(back["ring_radius_m"], pele["ring_radius_m"]);
+    // Kept in any order, on fresh kernels, the same records.
+    let keys: Vec<sse_core::Address> = list
+        .iter()
+        .filter(|v| v["kind"] != "quiet")
+        .take(3)
+        .map(|v| {
+            format!("{io}/feature:{}", v["id"].as_str().unwrap())
+                .parse()
+                .unwrap()
+        })
+        .collect();
+    let mut k2 = open_sol(&[]);
+    sse_resolve::harness::order_free(&keys, |a| {
+        let r = send(
+            &mut k2,
+            serde_json::json!({"op":"keep_thing","address":a.to_string(),"reason":"scan"}),
+        );
+        if r["type"] != "thing_kept" {
+            return Err(format!("{r}"));
+        }
+        let st = k2
+            .universe()
+            .unwrap()
+            .chronicle
+            .state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
+        sse_resolve::kept(&st, a).ok_or_else(|| "not kept".to_string())
+    })
+    .unwrap();
 }
 
 /// PQ6b: under air, rock the wind sweeps bare of its dust mantle (PQ19) is
@@ -1862,7 +2137,7 @@ fn sol_moons_and_rings_shade_the_climate() {
 }
 
 /// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
-/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// own spec. Base-sol's Earth carries its water as `hydrosphere.water_mass`
 /// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
 /// the flag, so Earth went into the look-ahead dry and the Sun's brightening
 /// never boiled its seas (found by the controls walk, 29 Nov 2026).
@@ -1953,7 +2228,8 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
     };
     let today = read(&mut k);
     assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
-    let start = 63_115_200_000_i64;
+    // One axis: Sol's catalogue is measured at J2000.0, the universe's present.
+    let start = crate::clock::present_s();
     let gyr3 = 3_000_000_000_i64 * 31_557_600;
     for at in [start, start + gyr3] {
         let r = send(
@@ -2125,7 +2401,11 @@ fn giants_weather_reads_their_measured_own_heat() {
 /// out (`set_year_mean_anomaly(None)`) both go red.
 #[test]
 fn snow_and_frost_follow_the_date() {
-    let mut k = open_sol(&[]);
+    // The snow belt rule is the generated ground's: Earth's measured map (L7) is switched off here. On the real
+    // map the model freezes the North Sea and the Pacific at 52 N in winter (no ocean currents carry heat north)
+    // while Europe's land beside them stays bare, as it really does, and the polar deserts' thin snow leaves
+    // some Arctic coast bare (handover/packages/L7-real-ground.md, findings).
+    let mut k = open_sol(&[("earth", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
@@ -2173,7 +2453,10 @@ fn snow_and_frost_follow_the_date() {
                     }
                     let b = &mut bands[((la / 2.0) as usize).min(44)];
                     let cov = tile["cover"][idx].as_u64().unwrap();
-                    let sea = cov == 1 || tile["elevation_dm"][idx].as_i64().unwrap() < 0;
+                    // Below the datum is sea only on a world with one: real Mars's northern plains lie
+                    // kilometres below its datum (MOLA, L7) and are dry.
+                    let sea = cov == 1
+                        || (name == "Earth" && tile["elevation_dm"][idx].as_i64().unwrap() < 0);
                     let white = (cov == 4) as u8 as f64;
                     let part = tile["snow"][idx].as_u64().is_some_and(|v| v > 0 && v < 255);
                     if part && !sea {
@@ -2604,6 +2887,86 @@ fn top_layer_colours_icy_ground() {
     );
 }
 
+/// GU3d (Alex 6 Dec, "yes to both", "players and GMs can rename any feature,
+/// just over type"): the catalogued Mars says, as a pack fact, how finely it
+/// is charted, so its big features start known and small ones wait to be
+/// found; a name typed over a feature's address (`rename`, or a seat's
+/// `rename` intent) is the name every read shows, and taking it away puts the
+/// generated one back.
+#[test]
+fn catalogued_features_start_known_and_typed_names_win() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let mars = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Mars")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let read = |k: &mut crate::Kernel, min: f64, radius: f64| {
+        let r = send(
+            k,
+            serde_json::json!({"op":"read_ground_character","system":SOL,"body":mars,"quick":true,
+                "site":{"lat_deg":31.3,"lon_deg":20.6,"radius_m":radius,"min_size_m":min}}),
+        );
+        assert_eq!(r["type"], "ground_read", "{r}");
+        r["ground"].clone()
+    };
+    // Keyed small features: known exactly from the charted 15 m up.
+    let g = read(&mut k, 5.0, 2500.0);
+    let small = g["landforms"]["landforms"].as_array().unwrap();
+    assert!(!small.is_empty(), "{g}");
+    let mut seen = [false; 2];
+    for p in small {
+        let big = p["size_m"].as_f64().unwrap() >= 15.0;
+        assert_eq!(p["label"]["known"], big, "{p}");
+        seen[big as usize] = true;
+    }
+    assert_eq!(seen, [true, true], "both sides of the charted size");
+    // A region scan: every stamped feature is far above 15 m.
+    let g = read(&mut k, 400.0, 400_000.0);
+    let stamped = g["landforms"]["stamped"].as_array().unwrap();
+    assert!(!stamped.is_empty(), "{g}");
+    assert!(stamped.iter().all(|p| p["label"]["known"] == true), "{g}");
+    // Prominence decides notable: the feature's height over the land's own
+    // bumps at its size.
+    for p in stamped {
+        let prom = p["height_m"].as_f64().unwrap().abs() / p["relief_m"].as_f64().unwrap();
+        assert_eq!(p["label"]["notable"], prom >= 3.0, "{p}");
+    }
+    // Over-type one.
+    let l = stamped[0]["label"].clone();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"rename","address":l["address"],"text":"Hope Mesa","at_s":0}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    let named = |g: &serde_json::Value| {
+        g["landforms"]["stamped"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["label"]["id"] == l["id"])
+            .map(|p| p["label"]["name"].clone())
+            .unwrap()
+    };
+    assert_eq!(named(&g), "Hope Mesa");
+    // The same through a seat's intent; no text puts the generated name back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":l["address"],"at_yr":0}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    assert_eq!(named(&g), l["name"]);
+}
+
 /// The catalogued Earth, read as the app reads it, grows a solid inner core
 /// from its own core history (TE1 found it liquid at every age: iron melted
 /// on face-centred iron's line carried far past its triple point, against a
@@ -2698,4 +3061,132 @@ fn ice_giants_green_order_and_saturns_seasonal_haze() {
     // North minus south over latitudes beyond 50 degrees: not the same colour.
     let s = mean(&mut k, "Saturn");
     assert!(s[2].abs() > 0.02, "Saturn's poles alike in blue: {s:?}");
+}
+
+/// The giants' colours from their gas mix, checked against what is seen (9 Dec 2026, Alex: "why are the colour
+/// still off"). Observed: Mallama, Krobusek and Pavlov 2017 (Icarus 282, 19; arXiv 1609.05048) table 7, geometric
+/// albedos in Johnson B (436 nm), V (549 nm) and Cousins Rc (641 nm), with Saturn's globe alone from Mallama 2017
+/// (arXiv 1701.00256) table 2. The kernel gives each cell's reflectance seen from straight above in linear sRGB, so
+/// its blue/green and red/green stand against B/V and Rc/V, and a Lambert disc of its mean green sends back 2/3 of
+/// it at full phase, against V. Jupiter and Saturn sit within 5% of the ratios; Uranus and Neptune come out 9 to
+/// 24% too blue (their red falls steeply between the sRGB red channel's and Rc's wavelengths, and Neptune's red is
+/// known too dark: sse4-giants-faces-l4), so they are held to the wider band until that is closed.
+#[test]
+fn giants_colours_stand_against_observed_albedos() {
+    let mut k = open_sol(&[]);
+    // (name, B, V, Rc, ratio tolerance)
+    let seen = [
+        ("Jupiter", 0.443, 0.538, 0.513, 0.10),
+        ("Saturn", 0.339, 0.517, 0.553, 0.10),
+        ("Uranus", 0.561, 0.488, 0.264, 0.30),
+        ("Neptune", 0.562, 0.442, 0.226, 0.30),
+    ];
+    for (n, b_obs, v_obs, r_obs, tol) in seen {
+        let a = world(&mut k, n)["address"].as_str().unwrap().to_string();
+        let mut m = [0.0; 3];
+        let mut c = 0.0;
+        for f in 0..6 {
+            let w = send(
+                &mut k,
+                serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8,"tile":[f,0,0,0]}),
+            );
+            for cell in w["data"]["cells"].as_array().unwrap() {
+                for (i, x) in m.iter_mut().enumerate() {
+                    *x += cell["seen_rgb"][i].as_f64().unwrap();
+                }
+                c += 1.0;
+            }
+        }
+        let m = m.map(|x| x / c);
+        let near = |got: f64, want: f64, t: f64| (got / want - 1.0).abs() <= t;
+        assert!(
+            near(m[2] / m[1], b_obs / v_obs, tol),
+            "{n} blue/green {:.3} against B/V {:.3} ({m:.3?})",
+            m[2] / m[1],
+            b_obs / v_obs
+        );
+        assert!(
+            near(m[0] / m[1], r_obs / v_obs, tol),
+            "{n} red/green {:.3} against Rc/V {:.3} ({m:.3?})",
+            m[0] / m[1],
+            r_obs / v_obs
+        );
+        assert!(
+            near(2.0 / 3.0 * m[1], v_obs, 0.2),
+            "{n} as a Lambert disc sends back {:.3} in green against V {:.3} ({m:.3?})",
+            2.0 / 3.0 * m[1],
+            v_obs
+        );
+    }
+}
+
+/// Ceres and Pluto stand where JPL Horizons puts them (11 Dec 2026): with no
+/// motion series of their own they once took a drawn phase, which moved when
+/// the universe's present was re-based (TP2) and put Ceres's pin over Mars.
+/// Now each carries Horizons' osculating elements at 2026-01-01 TDB, dated
+/// after the present (`orbit.epoch_from_present`). The check positions are
+/// Horizons' own vectors (scripts/sol-horizons-elements.json, Sun-centred,
+/// J2000 ecliptic), at the epoch and about one and one and a half years on;
+/// a two-body orbit holds them to well under a tenth of a degree.
+#[test]
+fn ceres_and_pluto_stand_where_horizons_puts_them() {
+    let mut k = open_sol(&[]);
+    let file: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("scripts/sol-horizons-elements.json")).unwrap(),
+    )
+    .unwrap();
+    let anchor = crate::clock::present_s();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let names: std::collections::BTreeMap<String, String> = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(a, f)| Some((f["name"].as_str()?.to_lowercase(), a.clone())))
+        .collect();
+    for (id, limit_m) in [("ceres", 3.0e8), ("pluto", 4.0e9)] {
+        let b = &file["bodies"][id];
+        let rows = b["vectors_km"].as_array().unwrap();
+        let at: Vec<i64> = rows
+            .iter()
+            .map(|v| crate::motion::at_s(v[0].as_str().unwrap().parse().unwrap(), anchor))
+            .collect();
+        let addr = &names[id];
+        let p = send(
+            &mut k,
+            serde_json::json!({"op":"orbits_at","system":SOL,"at_s":at}),
+        );
+        let me = p["bodies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == addr.as_str())
+            .unwrap_or_else(|| panic!("{id} at {addr} not placed: {p}"));
+        assert_ne!(
+            me["phase_source"], "resolved",
+            "{id}'s phase is measured, not drawn"
+        );
+        for (row, got) in rows.iter().zip(me["at"].as_array().unwrap()) {
+            let want: Vec<f64> = (1..4)
+                .map(|i| row[i].as_str().unwrap().parse::<f64>().unwrap() * 1e3)
+                .collect();
+            let off = (0..3)
+                .map(|i| {
+                    let d = got["r_m"][i].as_f64().unwrap() - want[i];
+                    d * d
+                })
+                .sum::<f64>()
+                .sqrt();
+            let r = want.iter().map(|x| x * x).sum::<f64>().sqrt();
+            assert!(
+                off < limit_m,
+                "{id} at JD {}: {:.0} km from Horizons ({:.4} degrees)",
+                row[0],
+                off / 1e3,
+                (off / r).to_degrees()
+            );
+        }
+    }
 }

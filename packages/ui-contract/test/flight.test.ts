@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { campaignSecond, flightClock, flightNow, flightOf, placeAt, stageWords, tanksLeft, voyageEnd_s, voyageLegs, type Flight } from "../src/flight.ts";
-import { universeSecond } from "../src/index.ts";
+import { PRESENT_S } from "../src/index.ts";
 
 const DAY = 86400;
 const name = (a: string) => a.replace(/^.*body:/, "");
@@ -31,13 +31,13 @@ test("a plan is committed as one dated piece per leg, back to back, each with wh
   assert.deepEqual(legs.map((l) => [l.from_s - T0, l.to_s - T0]), [[0, 300 * DAY], [300 * DAY, 700 * DAY]]);
   assert.deepEqual(legs.map((l) => l.state.kind), ["course", "course"]);
   // A tank the ship does not have, or a figure the plan does not give, is left out: the kernel keeps only real levels.
-  assert.deepEqual(legs.map((l) => l.tanks), [{ "fuel.propellant_t": 60 }, { "fuel.propellant_t": 20 }]);
+  assert.deepEqual(legs.map((l) => l.tanks), [{ "fuel.propellant": 60000 }, { "fuel.propellant": 20000 }]);
   assert.deepEqual(tanksLeft(voyage.legs[0]!, ["jump"]), {});
   assert.equal(voyageEnd_s({ depart_s: T0, voyage }), T0 + 700 * DAY);
   // Between the stars, the same door: a jump is a between-stars piece, never a course.
   const jump = voyageLegs({ voyage: { legs: [{ ...voyage.legs[0]!, means: "jump", jump_fuel_left_t: 3 }] } }, T0, ["jump"]) as { state: { kind: string }; tanks: Record<string, number> }[];
   assert.equal(jump[0]!.state.kind, "between_stars");
-  assert.equal(Object.values(jump[0]!.tanks)[0], 3);
+  assert.equal(Object.values(jump[0]!.tanks)[0], 3000);
 });
 
 test("the flight is what the kernel answered: its legs keep their own dates", () => {
@@ -63,6 +63,10 @@ test("where the ship is reads from the dates alone: waiting, flying, at a stop, 
   assert.deepEqual([at(10).stage, at(10).at], ["waiting", "body:earth"]);
   assert.deepEqual([at(170).stage, at(170).at], ["flying", ""]);
   assert.equal(at(170).share, 0.5);
+  // At its leaving second nothing is flown yet, as the kernel's cancel says: still waiting; a second on, flying.
+  const leave = f.legs[0]!.leave_s;
+  assert.deepEqual([flightNow(f, leave).stage, flightNow(f, leave + 1).stage], ["waiting", "flying"]);
+  assert.match(stageWords(f, flightNow(f, leave), leave, name), /^Leaving earth now for mars: arrives in 260 days\.$/);
   assert.deepEqual([at(350).stage, at(350).at], ["stopped", "body:mars"]);
   assert.deepEqual([at(800).stage, at(800).at], ["arrived", "body:ceres"]);
   // Scrubbing back gives the same answer as playing forward.
@@ -76,10 +80,11 @@ test("where the ship is reads from the dates alone: waiting, flying, at a stop, 
 });
 
 test("one now: every flight screen reads the campaign's second from the same place", () => {
-  const ws = { birth_s: 435494880000000000n, time: { now_s: 3_150_000_000n } };
-  assert.equal(campaignSecond(ws), universeSecond(ws.birth_s, ws.time.now_s));
-  assert.equal(flightClock(ws), Number(campaignSecond(ws)));
-  assert.equal(campaignSecond({ birth_s: null, time: { now_s: 1 } }), null, "a clock that is not a second is no clock");
+  // The campaign's now is a universe second (TP2); the flight ops count from the universe's present.
+  const ws = { time: { now_s: PRESENT_S + 3_150_000_000n } };
+  assert.equal(campaignSecond(ws), PRESENT_S + 3_150_000_000n);
+  assert.equal(flightClock(ws), 3_150_000_000);
+  assert.equal(campaignSecond({ time: { now_s: 1 } }), null, "a clock that is not a second is no clock");
   assert.equal(flightClock({ time: null }), null);
 });
 

@@ -221,7 +221,7 @@ test("a postcard's origin carries the world's own facts, never notes, and only a
     system: "u:kestrel/sys:1",
     nodes: { n0: "u:kestrel/sys:1", n1: "u:kestrel/sys:1/body:3", n9: "u:kestrel/sys:1/body:9" },
     facts: [
-      { address: "u:kestrel/sys:1/body:3", field: "body.surface_water_oceans", value: 1 },
+      { address: "u:kestrel/sys:1/body:3", field: "hydrosphere.water_mass", value: 1.4e21 },
       { address: "u:kestrel/sys:1/body:3", field: "v3.gmNotes", value: "the vault holds the key" },
       { address: "u:kestrel/sys:1/body:3", field: "v3.roleHint", value: "planet" },
       { address: "u:elsewhere/sys:2", field: "body.mass", value: 1 },
@@ -233,7 +233,7 @@ test("a postcard's origin carries the world's own facts, never notes, and only a
   assert.ok(w.how === "clip" && w.origin);
   assert.equal(w.about, "n1");
   assert.deepEqual(w.origin.nodes, { n0: "u:kestrel/sys:1", n1: "u:kestrel/sys:1/body:3" }, "only the clip's own nodes");
-  assert.deepEqual(w.origin.facts.map((f) => f.field), ["body.surface_water_oceans"], "no notes, no import bookkeeping, nothing from another system");
+  assert.deepEqual(w.origin.facts.map((f) => f.field), ["hydrosphere.water_mass"], "no notes, no import bookkeeping, nothing from another system");
 });
 
 test("postcard sets read from packs; a later pack's set of the same id replaces it", () => {
@@ -271,4 +271,11 @@ test("a campaign stamp rides on the envelope, never in its bookmark, and never i
   assert.equal(p.stamp, stamp);
   const l = postcardLink(p);
   if (l.ok) assert.ok(!l.url.includes("UklGR"));
+});
+
+test("the Shipyard's ship builder takes postcards: a kept design from its build camera", () => {
+  const ship = makeBookmark([], { ...at, instrument: "sse.workspace.gm.ship-builder", scale: "workshop", view: { style: "wireframe", seen: "free" }, selected: null, pose: { ...pose, about: "design:chemical-transfer-ship" } }, "Chemical transfer ship", "Ship builder");
+  assert.equal(postcardBlocker(ship), null);
+  assert.ok(isPostcard({ ...ship, at_yr: 2026 }));
+  assert.match(postcardBlocker({ ...ship, pose: undefined }) ?? "", /No camera/);
 });

@@ -66,9 +66,9 @@ def ax(field, scale, span=None, label="", unit="", div=None, missing=None, prov=
 AXES = {
     "traveller.size": ax("body.radius", "linear", (0, 16), "diameter", "x 1600 km", 800000.0),
     "traveller.pressure": ax("atmosphere.surface_pressure", "linear", (0, 100), "surface pressure", "bar", 1e5, missing=0),
-    "traveller.pp_o2": ax("atmosphere.pp.o2", "linear", (0, 10), "oxygen partial pressure", "bar", prov=True),
-    "traveller.pp_co2": ax("atmosphere.pp.co2", "linear", (0, 100), "carbon dioxide partial pressure", "bar", prov=True),
-    "traveller.pp_so2": ax("atmosphere.pp.so2", "linear", (0, 10), "sulphur dioxide partial pressure", "bar", prov=True),
+    "traveller.pp_o2": ax("atmosphere.partial_pressure.o2", "linear", (0, 10), "oxygen partial pressure", "bar", 1e5, prov=True),
+    "traveller.pp_co2": ax("atmosphere.partial_pressure.co2", "linear", (0, 100), "carbon dioxide partial pressure", "bar", 1e5, prov=True),
+    "traveller.pp_so2": ax("atmosphere.partial_pressure.so2", "linear", (0, 10), "sulphur dioxide partial pressure", "bar", 1e5, prov=True),
     "traveller.oxygen": ax("traveller.prep.oxygen", "flag", label="air carries oxygen (10% or more)"),
     "traveller.tainted": ax("traveller.prep.tainted", "flag", label="air is tainted"),
     "traveller.corrosive": ax("traveller.prep.corrosive", "flag", label="air is corrosive"),
@@ -277,13 +277,13 @@ def has(field):
 ALWAYS = all_()
 
 # Flag facts the atmosphere classes read.
-rule("traveller.prep.oxygen", {"if": "compare", "left": "atmosphere.pp.o2", "op": "ge",
-                               "right": "atmosphere.surface_pressure", "factor": 1e-6})
-rule("traveller.prep.corrosive", any_(rng("atmosphere.pp.so2", 0.001), rng("atmosphere.pp.cl2", 0.001),
-                                      rng("atmosphere.pp.f2", 0.001), rng("atmosphere.pp.h2so4", 0.001),
+rule("traveller.prep.oxygen", {"if": "compare", "left": "atmosphere.partial_pressure.o2", "op": "ge",
+                               "right": "atmosphere.surface_pressure", "factor": 0.1})
+rule("traveller.prep.corrosive", any_(rng("atmosphere.partial_pressure.so2", 100.0), rng("atmosphere.partial_pressure.cl2", 100.0),
+                                      rng("atmosphere.partial_pressure.f2", 100.0), rng("atmosphere.partial_pressure.h2so4", 100.0),
                                       *[is_("atmosphere.main", g) for g in ["so2", "h2s", "cl2", "f2", "hcl", "h2so4"]]))
-rule("traveller.prep.tainted", any_(has("atmosphere.taint"), rng("atmosphere.pp.co2", above(0.005)),
-                                    rng("atmosphere.pp.o2", above(0.5)), rng("atmosphere.pp.so2", 1e-5)))
+rule("traveller.prep.tainted", any_(has("atmosphere.taint"), rng("atmosphere.partial_pressure.co2", above(500.0)),
+                                    rng("atmosphere.partial_pressure.o2", above(50000.0)), rng("atmosphere.partial_pressure.so2", 1.0)))
 rule("traveller.prep.belt", ALWAYS, ["belt"])
 # Bodies the PBG digits count.
 rule("traveller.count.belt", ALWAYS, ["belt"])
@@ -461,7 +461,7 @@ EXTENDED = {
         val("gravity", "Surface gravity (g)", "body.surface_gravity", per="g0", digits=2),
         val("escape", "Escape velocity (km/s)", "body.escape_velocity", times=1.0e-3),
         val("pressure", "Surface pressure (atm)", "atmosphere.surface_pressure", per="atm"),
-        val("oxygen", "Oxygen partial pressure (bar)", "atmosphere.pp.o2", digits=2),
+        val("oxygen", "Oxygen partial pressure (bar)", "atmosphere.partial_pressure.o2", times=1.0e-5, digits=2),
         val("liquid", "Surface liquid (%)", "surface.liquid_fraction", times=100.0, digits=2),
         val("temperature", "Mean surface temperature (K)", "planet.surface_temperature"),
         val("distance", "Distance from its star (au)", "orbit.semi_major_axis", per="au"),
@@ -651,7 +651,7 @@ GAS_MIXES = [
 # Sensors and what players can know (7A part 6), ported from V3's starter-sf
 # sensors.json. Range bands are the usual Traveller ones; sensor kinds say how
 # far they reach and which rung of the knowledge ladder they can lift a body
-# to. A ship carries `sensor.<kind>.range_m` and `crew.audience` (whose
+# to. A ship carries `sensor.<kind>.range` and `crew.audience` (whose
 # players it carries, e.g. "players"); the trigger below moves a body up the
 # ladder for that ship's own audience when a ship with that sensor stays in
 # range for an hour (a general trigger and grant, not a Traveller special), so
@@ -716,6 +716,37 @@ SENSORS = [
     sensor("visual_cam", "visual inspection camera", 50, ["construct"], "visual id, hull markings, damage", None),
     sensor("datalink", "datalink", 0.5, ["construct"], "everything it shares", None),
 ]
+# SN1 (Alex 7 Dec 2026: "traveller sensors - they are likely to be a combined
+# sensor pack (all things) and a range"): the setting's sensor suites. A suite
+# is one kind of several instruments, so a ship with it sees every lens its
+# instruments catch (the kernel works the lenses out from each instrument's
+# band); its reach is a Traveller range band, the furthest it reads, and `dm`
+# its sensor DM. Game defaults for play (fudge register), not quoted from a
+# rulebook; each tier adds instruments and reaches a band further.
+MAGNETOMETER = inst("magnetometer", from_m=1.0, to_m=1.0, aperture_m=0.01, method="magnetometer", noise_density=1e-11, stare_s=60.0)
+XRAY = inst("X-ray monitor", from_m=1e-10, to_m=1e-8, aperture_m=0.1, efficiency=0.3, dark_photons_s=0.1, stare_s=60.0)
+UV = inst("ultraviolet imager", from_m=0.135 * UM, to_m=0.28 * UM, aperture_m=0.3, efficiency=0.3, dark_photons_s=0.1, stare_s=60.0)
+BAND_M = {b["id"]: b["range_m"] for b in RANGE_BANDS}
+def suite(id_, label, band, dm, parts, reveals, up_to):
+    return {"id": id_, "label": label, "range_band": band, "range_m": BAND_M[band], "range_source": "band", "dm": dm,
+            "targets": ["anything in range"], "reveals": reveals, "up_to": up_to,
+            "source": "Traveller pack (SSE4): game defaults for play, fudge register",
+            "instruments": [INSTRUMENTS[p] if isinstance(p, str) else p for p in parts]}
+SENSORS += [
+    suite("suite_basic", "basic sensor suite", "long", -2, ["visual_cam", "search_radar"],
+          "visual id, construct basics", "long-range"),
+    suite("suite_civilian", "civilian sensor suite", "very_long", -1, ["visual_cam", "thermal_ir", "passive_rf", "search_radar"],
+          "visual id, drive plumes, transponders, construct basics", "scanned"),
+    suite("suite_military", "military sensor suite", "distant", 0,
+          ["telescope_2au", "thermal_ir", "passive_rf", "search_radar", "spectral_1au", MAGNETOMETER],
+          "planetary basics, air composition, fields, drive plumes, construct lock", "scanned"),
+    suite("suite_improved", "improved sensor suite", "very_distant", 1,
+          ["telescope_2au", "thermal_ir", "passive_rf", "search_radar", "spectral_1au", MAGNETOMETER, UV, "bio_scanner"],
+          "planetary basics to biosphere and settlements", "surveyed"),
+    suite("suite_advanced", "advanced sensor suite", "far", 2,
+          ["telescope_15au", "thermal_ir", "passive_rf", "search_radar", "spectral_5au", MAGNETOMETER, UV, XRAY, "bio_scanner", "gravimetric"],
+          "everything a survey reaches, across every band", "detailed"),
+]
 # RK12 (Atomic Rockets plan section 13, question 16): the ship weapons as
 # "effect at range". Each kind keeps the game's own line beside the physics:
 # tech level, optimum range band and damage dice, from the Cepheus Engine
@@ -779,7 +810,7 @@ TRIGGERS = {"rules": [
     {
         "id": f"traveller.sense.{s['id']}",
         "when": {"on_condition": {
-            "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": f"observer.sensor.{s['id']}.range_m"},
+            "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": f"observer.sensor.{s['id']}.range"},
             "hold_s": 3600,
         }},
         "scope": {"pairs": {"observer_tag": "ship"}},
@@ -791,11 +822,12 @@ TRIGGERS = {"rules": [
 OBSERVE = {
     "disclosure": {
         "fields": {
-            "name": "obvious", "kind": "obvious", "body.radius": "obvious", "colour": "obvious", "spectral": "obvious",
+            "name": "obvious", "body.kind": "obvious", "body.radius": "obvious", "body.colour": "obvious",
+            "star.spectral_type": "obvious",
             "map.*": "obvious", "traveller.listed.*": "obvious", "traveller.zone": "obvious",
             "orbit.*": "scanned", "body.mass": "scanned", "atmosphere.*": "scanned", "surface.*": "scanned",
-            "luminosity_w": "scanned", "hazards": "scanned",
-            "interior.*": "surveyed", "resources": "surveyed", "settlements.*": "surveyed", "society.*": "surveyed",
+            "planet.*": "scanned", "star.luminosity": "scanned", "story.hazards": "scanned",
+            "interior.*": "surveyed", "story.resources": "surveyed", "settlements.*": "surveyed", "society.*": "surveyed",
             "traveller.bases.*": "surveyed",
             "geology.*": "detailed", "life.*": "detailed",
             "gm.*": "secret", "story.*": "secret",
@@ -862,19 +894,20 @@ TERMS = {
 # franchise craft left out: no "Imperial", "IISS", "Xboat" or "TAS", and none
 # of V3's film and TV ships. The standard ships (below) are hull roles
 # written for this pack (numbers only, no rules text); their drives are
-# fictional and tagged so. Ships carry sensors as `sensor.<kind>.range_m`,
+# fictional and tagged so. Ships carry sensors as `sensor.<kind>.range`,
 # so the sensor triggers above work on them as made; set `crew.audience` on a
 # ship to say whose players it carries.
 SENSOR_RANGE = {s["id"]: s["range_m"] for s in SENSORS}
 def sensors(*ids):
-    return {f"sensor.{i}.range_m": SENSOR_RANGE[i] for i in ids}
+    return {f"sensor.{i}.range": SENSOR_RANGE[i] for i in ids}
 V3C = "V3 starter-sf construct_templates.json"
 def construct(id_, kind, label, explain, *, mass_kg=None, length_m=None, cargo_t=None,
               crew=None, crew_max=None, power_mw=None, modules=(), tags=(), facts=None, source=V3C):
     f = dict(facts or {})
-    for k, v in [("construct.mass_kg", mass_kg), ("construct.length_m", length_m),
-                 ("construct.cargo_t", cargo_t), ("construct.crew_max", crew_max),
-                 ("construct.power_mw", power_mw)]:
+    for k, v in [("construct.mass", mass_kg), ("construct.length", length_m),
+                 ("construct.cargo_capacity", None if cargo_t is None else cargo_t * 1e3),
+                 ("construct.crew_max", crew_max),
+                 ("construct.power", None if power_mw is None else power_mw * 1e6)]:
         if v is not None:
             f[k] = float(v)
     if modules:
@@ -994,7 +1027,8 @@ def std_ship(id_, label, explain, hull, jump, thrust, cargo, crew, berths, senso
 
 # The same ships for the voyage planner and the ship designer (sse-nav
 # `Ship`; any pack may list `nav_ships`). Their in-system drive is the
-# setting's: thrust held for days at the rated g, drawn as a fusion torch
+# setting's (each lists its sensors as kinds, SN1, so the kernel answers
+# which lenses its crew can use): thrust held for days at the rated g, drawn as a fusion torch
 # with its real waste heat until the future tech packs (FT7, FT8) let the
 # setting skip reaction mass and waste heat as marked fictions. The jump is
 # the setting's rule (fictional): a tenth of the hull's volume in liquid
@@ -1033,10 +1067,10 @@ NAV_SHIPS = {}
 STD_TEMPLATES = []
 for (id_, label, explain, hull, jump, thrust, cargo, crew, berths, sens, tags) in STARSHIPS:
     STD_TEMPLATES.append(std_ship(id_, label, explain, hull, jump, thrust, cargo, crew, berths, sens, tags, False))
-    NAV_SHIPS[f"traveller.{id_}"] = nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths)
+    NAV_SHIPS[f"traveller.{id_}"] = {**nav_ship(id_, label, hull, jump, thrust, cargo, crew, berths), "sensors": [{"kind": k} for k in sens]}
 for (id_, label, explain, hull, thrust, cargo, crew, seats, sens, tags) in SMALL_CRAFT:
     STD_TEMPLATES.append(std_ship(id_, label, explain, hull, 0, thrust, cargo, crew, seats, sens, tags, True))
-    NAV_SHIPS[f"traveller.{id_}"] = nav_ship(id_, label, hull, 0, thrust, cargo, crew, seats)
+    NAV_SHIPS[f"traveller.{id_}"] = {**nav_ship(id_, label, hull, 0, thrust, cargo, crew, seats), "sensors": [{"kind": k} for k in sens]}
 
 TEMPLATES = [
     # Ships: the standard list, then one generic craft from V3.
@@ -1141,10 +1175,8 @@ RECORD = {"kept": [
     {"id": "ship.readiness", "shape": "number", "range": [0.0, 1.0], "default": 1, "tier": "scanned",
      "writers": [*KEPT_WRITERS, *[f"effect.{r['id']}" for r in STATUS_RULES]],
      "describes": "how ready it is to go or to fight now, from 0 (dead in space) to 1 (fully ready)"},
-    {"id": "ship.discipline", "shape": "number", "range": [0.0, 1.0], "default": 0.5, "tier": "scanned",
-     "writers": KEPT_WRITERS,
-     "describes": "how well its crew keeps to orders and drill, from 0 to 1; programs read it (a patrol reacts faster when it is high)"},
 ]}
+# ship.discipline is kept by sse.base-manifest since RO1 (any template may write it), so ships of every pack share it.
 
 pack = {
     "format": "sse.pack/2",
@@ -1152,6 +1184,8 @@ pack = {
     "version": "0.1.0",
     "kind": ["game-system"],
     "kernel_range": "^0.1",
+    # RO1: its templates set ship.discipline, which sse.base-manifest keeps for every pack's ships.
+    "requires": [{"id": "sse.base-manifest", "range": "^0.1"}],
     # Alex, 23 Nov: this pack alone is non-commercial, as Mongoose's Fair Use
     # Policy asks of fan work. LICENCE.md beside the pack covers its data,
     # including the tables in this script; the script's code stays Apache-2.0.
@@ -1190,6 +1224,12 @@ pack = {
                       "nav_setting": NAV_SETTING, "ships": NAV_SHIPS},
         "dressing": DRESSING,
         "record": RECORD,
+        # The fact table (FR1): this pack's own names, under its own segment.
+        # Game quantities (hull and cargo in displacement tons, thrust in g)
+        # are the game's units, not physics, so the family takes any value.
+        "facts": {"about": "Traveller's own stored facts: world codes, bases, zones and the standard ships' game figures.",
+                  "kinds": [{"id": "traveller.**", "shape": "any", "stability": "settling",
+                             "describes": "a Traveller code, base, zone or ship figure, in the game's own terms"}]},
         "vocabulary": {"terms": TERMS, "traveller.trade": TRADE_WORDS, "traveller.bases": BASES,
                        "traveller.zone": {"A": "amber", "R": "red"},
                        "traveller.need": {k: v[0] for k, v in NEEDS.items()},

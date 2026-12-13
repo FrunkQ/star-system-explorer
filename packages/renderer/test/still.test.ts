@@ -84,3 +84,79 @@ test("no frames (spinning, or words only): never rests", () => {
   c.aim(REST_FRAMES["gpu-high"], 0);
   assert.equal(c.state, "waiting");
 });
+
+// On a software GPU the processor hands a frame over in milliseconds and the GPU draws it for seconds; the next frame is
+// asked for only once the last is drawn, so the gap between two is the frame's real time (9 to 10 Dec 2026, run-through
+// e2e: frames handed over in 20 ms took 2 to 5 s each, and the page answered nothing meanwhile).
+test("a GPU-bound device: the gap between frames is their time, kept for the next rest; one over the budget never refines", () => {
+  const c = new RestClock({ frames: 16 });
+  c.moved(0);
+  let t = REST_AFTER_MS;
+  const ks: number[] = [];
+  for (;;) {
+    const s = c.next(t);
+    if (!s) break;
+    ks.push(s.k);
+    c.done(t + 20, 20); // the processor's part only
+    t += 2000; // the next is asked for once the GPU has drawn this one
+  }
+  assert.deepEqual(ks, [0], "a 2 s frame: one refining frame within the 3 s budget, not 16");
+  // The next rest knows the device: still one frame at 2 s.
+  c.moved(t);
+  assert.equal(c.next(t + REST_AFTER_MS)?.k, 0);
+  // A device whose frame alone passes the budget does not refine at all.
+  const slow = new RestClock({ frames: 16 });
+  slow.moved(0);
+  assert.equal(slow.next(REST_AFTER_MS)?.k, 0);
+  slow.done(REST_AFTER_MS + 20, 20);
+  assert.equal(slow.next(REST_AFTER_MS + 5000), null, "5 s for a frame: stops");
+  slow.moved(10_000);
+  assert.equal(slow.next(10_000 + REST_AFTER_MS), null, "and the next rest does not start one");
+  assert.equal(slow.state, "sharp");
+  // Refused, the guess halves (2.5 s), so the rest after tries one frame again and learns afresh.
+  slow.moved(20_000);
+  assert.equal(slow.next(20_000 + REST_AFTER_MS)?.k, 0);
+  // A gap far past any frame (a hidden tab) is not learned.
+  const hid = new RestClock({ frames: 16 });
+  hid.moved(0);
+  assert.equal(hid.next(REST_AFTER_MS)?.k, 0);
+  hid.done(REST_AFTER_MS + 20, 20);
+  assert.equal(hid.next(REST_AFTER_MS + 60_000)?.k, undefined, "past the budget in time: stops");
+  hid.moved(70_000);
+  assert.equal(hid.next(70_000 + REST_AFTER_MS)?.k, 0, "but the minute is not taken for a frame");
+});
+
+// The moving frame's own cost shows as lateness: the first refining frame, due half a second after the move, is asked for
+// seconds later because the page was waiting on the GPU (10 Dec 2026, run-through e2e: due at 0.5 s, asked at 4.1 s).
+test("a first refining frame asked for late learns the device's frame from the delay", () => {
+  const c = new RestClock({ frames: 16 });
+  c.moved(0);
+  assert.equal(c.next(REST_AFTER_MS + 4000), null, "4 s late: a frame costs more than the budget, so none");
+  const ok = new RestClock({ frames: 16 });
+  ok.moved(0);
+  assert.equal(ok.next(REST_AFTER_MS + 5)?.k, 0, "on time: refines as before");
+});
+
+// Slow frames leave the page as much time as they take: the next is due only after a wait as long as the last frame,
+// and that wait is not counted as frame time (10 Dec 2026, run-through e2e).
+test("after a slow refining frame the next waits as long as it took, and the wait is not learned as frame time", () => {
+  const c = new RestClock({ frames: 16, budget_ms: 10_000 });
+  c.moved(0);
+  let t = REST_AFTER_MS;
+  assert.equal(c.next(t)?.k, 0);
+  c.done(t + 20, 20);
+  t += 800; // the GPU drew it in 0.8 s
+  assert.equal(c.next(t)?.k, 1);
+  c.done(t + 20, 20);
+  assert.equal(c.dueIn(t + 20), 780, "waits 0.8 s from the frame's start");
+  t += 800 + 800; // the wait, then the frame's own 0.8 s
+  assert.equal(c.next(t)?.k, 2);
+  assert.equal(c.dueIn(t), 800, "still 0.8 s: the wait was not counted as frame time");
+  // A fast device never waits.
+  const f = new RestClock({ frames: 4 });
+  f.moved(0);
+  f.next(REST_AFTER_MS);
+  f.done(REST_AFTER_MS + 5, 5);
+  f.next(REST_AFTER_MS + 16);
+  assert.equal(f.dueIn(REST_AFTER_MS + 16), 0);
+});

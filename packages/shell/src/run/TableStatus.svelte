@@ -18,6 +18,8 @@
     orbitUnsent = false,
     focus,
     here,
+    peek,
+    prepare,
     onswitchboard,
     chip = true,
     party,
@@ -34,10 +36,14 @@
     landingUnsent: boolean;
     /** A world's own screen is in view whose "In orbit" send the table has not been sent (LR4). */
     orbitUnsent?: boolean;
-    /** The thing selected in view: a send carries it (\`Shown.focus\`), so another one offers Send again. */
+    /** The thing selected in view: a send carries it (\`Shown.selected\`), so another one offers Send again. */
     focus?: string;
     /** What "Send this view" sends: the place in view. */
     here: () => Shown;
+    /** Where the GM is, read without sending (PV1): what the bar compares with what was sent. */
+    peek?: () => Shown;
+    /** Made ready before a send (PV2): a photograph of an instrument players cannot draw yet. */
+    prepare?: () => Promise<void>;
     /** Open the Switchboard. */
     onswitchboard: () => void;
     /** Show the on-air chip here (false where the top bar has it). */
@@ -50,6 +56,12 @@
     onchange: () => void;
   } = $props();
 
+  // A send is the whole postcard (PV1): another instrument or view style in front is another view to send.
+  const sentOther = (s: Shown) => {
+    if ("off" in s) return false;
+    const h = (peek ?? here)();
+    return "scope" in h && ((h.instrument ?? "") !== (s.instrument ?? "") || (h.view?.style ?? "") !== (s.view?.style ?? ""));
+  };
 </script>
 
 <span class="share" aria-label="Players">
@@ -57,7 +69,7 @@
     <!-- On air (PB2): in the top bar on the Play desk, here on the others. The one Send of the live view stays here. -->
     {@const shown = share.state.shown}
     {#if chip}<OnAir {share} {onswitchboard} />{/if}
-    {#if "off" in shown || shown.scope !== system || (landingUnsent && !shown.landing) || focus !== shown.focus || orbitUnsent}<button type="button" class="linkbtn" data-send-view onclick={() => { const h = here(); noteSent(h, "everyone"); share.show(h); }} title="Show every screen {title}, as far as each knows it">Send this view</button>{/if}
+    {#if "off" in shown || shown.scope !== system || (landingUnsent && !shown.landing) || focus !== (shown.selected ?? undefined) || orbitUnsent || sentOther(shown)}<button type="button" class="linkbtn" data-send-view onclick={async () => { await prepare?.(); const h = here(); noteSent(h, "everyone"); share.show(h); }} title="Show every screen {title}, as far as each knows it">Send this view</button>{/if}
     <a class="quietlink" href={share.state.link} target="_blank" rel="noopener" data-players-link={share.state.link}>players' link</a>
     <button type="button" class="linkbtn quiet" data-roles onclick={onswitchboard} title="Roles, their links and requests are on the Switchboard">{share.state.plan.seats.length > 1 ? `${share.state.plan.seats.length} roles` : "Roles"}</button>
     <ArrivalSlip {session} {party} {subjects} {now_yr} {onchange} />

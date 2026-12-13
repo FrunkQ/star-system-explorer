@@ -58,11 +58,15 @@ try {
     await gm.waitForTimeout(1200);
   }
   // DN5: on down from the floor into Land, at the point under the camera, the same height.
-  for (let i = 0; i < 150 && !gm.url().includes("~surface"); i++) {
+  let floorShot = false;
+  for (let i = 0; i < 400 && !gm.url().includes("~surface"); i++) {
+    if (!floorShot && (await v.getAttribute("data-close-ground", { timeout: 1000 }).catch(() => null)) !== null) ((floorShot = true), await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-close.png` }));
     if (i % 10 === 0) console.log(`floor? dist ${await v.getAttribute("data-dist", { timeout: 2000 }).catch(() => "-")} ground-down ${await v.getAttribute("data-ground-down", { timeout: 2000 }).catch(() => "-")}`);
     await v.getByRole("button", { name: "Zoom in" }).click({ timeout: 2000 }).catch(() => {});
-    await gm.waitForTimeout(700);
+    await gm.waitForTimeout(300);
   }
+  await gm.waitForTimeout(800);
+  await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-arriving.png` });
   console.log("zoom down to", new URL(gm.url()).hash);
   const land = gm.locator("[data-surface]").last();
   console.log("surfaces on page", await gm.locator("[data-surface]").count());

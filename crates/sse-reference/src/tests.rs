@@ -669,7 +669,7 @@ fn every_sse3_fuel_is_a_mix() {
     ] {
         assert!(r.mix(mix).is_some(), "SSE3's {sse3} has no mix {mix}");
     }
-    assert_eq!(r.mix_ids().len(), 57);
+    assert_eq!(r.mix_ids().len(), 58);
     for id in r.mix_ids() {
         assert!(r.mix(&id).is_some(), "{id} does not read as a mix");
     }

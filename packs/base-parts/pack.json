@@ -6000,6 +6000,377 @@
       "to_read": [
        "figures from the base-tech advance rtg at the setting's level"
       ]
+     },
+     {
+      "id": "sensor-camera",
+      "name": "visible camera",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "camera"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.1,
+        "unit": "m",
+        "src": "base-light",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.05
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-infrared-telescope",
+      "name": "infrared telescope",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "infrared-telescope"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.1,
+        "unit": "m",
+        "src": "base-light",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.05
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-xray-monitor",
+      "name": "X-ray monitor",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "xray-monitor"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.1,
+        "unit": "m",
+        "src": "base-light",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.05
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-radio-receiver",
+      "name": "radio receiver",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "radio-receiver"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.5,
+        "unit": "m",
+        "src": "base-light",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.5,
+       "radius_m": 0.25
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-uv-telescope",
+      "name": "ultraviolet telescope",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "uv-telescope"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.5,
+        "unit": "m",
+        "src": "galex",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.5,
+       "radius_m": 0.25
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-imaging-spectrometer",
+      "name": "imaging spectrometer",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "imaging-spectrometer"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.075,
+        "unit": "m",
+        "src": "ralph",
+        "mark": "cited",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.05
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
+     },
+     {
+      "id": "sensor-magnetometer",
+      "name": "fluxgate magnetometer",
+      "kind": "sensor",
+      "alone": false,
+      "does": {
+       "sense": "magnetometer"
+      },
+      "figures": {
+       "aperture_m": {
+        "v": 0.01,
+        "unit": "m",
+        "src": "cassini-mag",
+        "mark": "authored",
+        "why": "the instrument's aperture"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.05
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics and electronics",
+       "what it sees (its lenses) and how far, worked out by the kernel"
+      ]
      }
     ],
     "mass_by_kind": [
@@ -6129,6 +6500,132 @@
      "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json)."
     ]
    },
+   "sensors": {
+    "about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.",
+    "kinds": [
+     {
+      "id": "camera",
+      "label": "visible camera",
+      "instrument": {
+       "name": "visible camera",
+       "kind": "photon",
+       "from_m": 4e-07,
+       "to_m": 9e-07,
+       "aperture_m": 0.1,
+       "efficiency": 0.5,
+       "dark_photons_s": 1.0,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "image",
+       "background_w_m2_sr": 5e-07
+      },
+      "source": "base-light"
+     },
+     {
+      "id": "infrared-telescope",
+      "label": "infrared telescope",
+      "instrument": {
+       "name": "infrared telescope",
+       "kind": "photon",
+       "from_m": 3e-06,
+       "to_m": 2.5e-05,
+       "aperture_m": 0.1,
+       "efficiency": 0.5,
+       "dark_photons_s": 10.0,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "image",
+       "background_w_m2_sr": 8e-06
+      },
+      "source": "base-light"
+     },
+     {
+      "id": "xray-monitor",
+      "label": "X-ray monitor",
+      "instrument": {
+       "name": "X-ray monitor",
+       "kind": "photon",
+       "from_m": 1e-10,
+       "to_m": 1e-08,
+       "aperture_m": 0.1,
+       "efficiency": 0.3,
+       "dark_photons_s": 0.1,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "image"
+      },
+      "source": "base-light"
+     },
+     {
+      "id": "radio-receiver",
+      "label": "radio receiver",
+      "instrument": {
+       "name": "radio receiver",
+       "kind": "radio",
+       "from_m": 0.01,
+       "to_m": 0.3,
+       "aperture_m": 0.5,
+       "efficiency": 0.6,
+       "system_temperature_k": 50.0,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "image"
+      },
+      "source": "base-light"
+     },
+     {
+      "id": "uv-telescope",
+      "label": "ultraviolet telescope",
+      "source": "galex",
+      "instrument": {
+       "name": "ultraviolet telescope",
+       "kind": "photon",
+       "from_m": 1.35e-07,
+       "to_m": 2.8e-07,
+       "aperture_m": 0.5,
+       "efficiency": 0.3,
+       "dark_photons_s": 0.1,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "image"
+      }
+     },
+     {
+      "id": "imaging-spectrometer",
+      "label": "imaging spectrometer",
+      "source": "ralph",
+      "instrument": {
+       "name": "imaging spectrometer",
+       "kind": "photon",
+       "from_m": 1.25e-06,
+       "to_m": 2.5e-06,
+       "aperture_m": 0.075,
+       "efficiency": 0.3,
+       "dark_photons_s": 10.0,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0,
+       "method": "spectrum",
+       "resolving_power": 240.0
+      }
+     },
+     {
+      "id": "magnetometer",
+      "label": "fluxgate magnetometer",
+      "source": "cassini-mag",
+      "instrument": {
+       "name": "fluxgate magnetometer",
+       "kind": "photon",
+       "from_m": 1.0,
+       "to_m": 1.0,
+       "aperture_m": 0.01,
+       "method": "magnetometer",
+       "noise_density": 1e-11,
+       "threshold_snr": 5.0,
+       "stare_s": 60.0
+      }
+     }
+    ]
+   },
    "sources": {
     "gcat": "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",
     "nssdca": "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json).",
@@ -6149,7 +6646,11 @@
     "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
     "nasa-tnd6850": "Rogers, W. F. 1972, Apollo experience report: lunar module landing gear subsystem, NASA TN D-6850, Table III, Apollo 11 landing-gear component weight summary: 'Total 486.5' lb for the four legs (the text says about 456 lb); footpad centres 167.57 in from the vehicle axis. https://www.nasa.gov/wp-content/uploads/static/history/alsj/tnD6850LMLandingGearSubsytem.pdf (unverified).",
     "jpl-descanso-voyager": "Ludwig, R. and Taylor, J. 2002, Voyager telecommunications, JPL DESCANSO design and performance summary series, article 4: 'a 3.66-m diameter main reflector'; Table 3-3 'SXA structure, including main reflector 50.9' kg. https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf (unverified).",
-    "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends"
+    "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends",
+    "base-light": "packs/base-light sensing.default_fits, tech today (each instrument cited there: Rosetta OSIRIS, WISE, an X-ray monitor, a radio receiver).",
+    "galex": "Martin, D. C. et al. 2005, The Galaxy Evolution Explorer: a space ultraviolet survey mission, ApJ 619, L1: a 50 cm telescope imaging 135 to 280 nm. doi:10.1086/426387 (unverified).",
+    "ralph": "Reuter, D. C. et al. 2008, Ralph: a visible/infrared imager for the New Horizons Pluto/Kuiper Belt mission, Space Sci. Rev. 140, 129: a 75 mm aperture; LEISA images 1.25 to 2.5 um at a resolving power of about 240. doi:10.1007/s11214-008-9375-7 (unverified).",
+    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: a fluxgate magnetometer on a boom; its noise of a few picotesla per root hertz (unverified: the figure here is a starting value from memory). doi:10.1007/s11214-004-1432-2"
    },
    "examples": [
     {

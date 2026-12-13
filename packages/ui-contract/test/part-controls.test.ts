@@ -58,5 +58,5 @@ test("checked mounts carry each part's controls and whether it is a picture", ()
 });
 
 test("the catalogue line names each control, its kind and default", () => {
-  assert.equal(controlLines(TABLE), "- sort (button, on by default): Sort by a column, pressing its heading\n- select (link, on by default): Pick a world by its name in the table");
+  assert.equal(controlLines(TABLE), "- sort (button, on by default): Sort by a column, pressing its heading\n- select (link, on by default, from look): Pick a world by its name in the table");
 });

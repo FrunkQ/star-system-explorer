@@ -38,6 +38,11 @@ pub const SHAPES: [&str; 14] = [
     "channel", "fan", "mound", "ring",
 ];
 
+/// A row whose feature is a passage under the ground rather than a stamp on
+/// it (caves: ground design 4.1). Its size law is the passage's length; the
+/// cave survey traces it (`caves.rs`), and the stamping reads skip it.
+pub const PASSAGE: &str = "passage";
+
 /// Fields a row's `where` ranges may name.
 pub const FIELDS: [&str; 19] = [
     "height_m",
@@ -143,6 +148,45 @@ pub struct Row {
     pub then: Vec<Then>,
     #[serde(default)]
     pub references: Vec<String>,
+    /// Shape `passage` only: how the passage is sized and where it opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passage: Option<PassageRule>,
+    /// How the feature stands as rock with true faces where its sides are
+    /// too steep for a height map (overhangs, arches, cliff faces;
+    /// [`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solid: Option<crate::solids::SolidRule>,
+}
+
+/// How a passage row's cave is sized and opens (caves.rs traces it). Every
+/// cave kind is this one rule with different numbers: the shape is a fact
+/// (path, width, height, floor, openings), what lies inside is not here.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PassageRule {
+    /// Typical and largest width at Earth's gravity, m; the widest roof that
+    /// holds itself up scales as 1/g (as lava tubes, Blair et al. 2017).
+    pub width_m: [f64; 2],
+    pub height_over_width: f64,
+    /// Rock over the roof where the passage starts, m (log-uniform between).
+    pub roof_m: [f64; 2],
+    /// Fall of the floor per metre along where it does not reach daylight.
+    pub grade: f64,
+    /// The opening at its upstream end (a shaft), if any.
+    #[serde(default)]
+    pub start: Option<String>,
+    /// The opening where its floor meets daylight downstream (a mouth in
+    /// the slope), if the land falls far enough for it to.
+    #[serde(default)]
+    pub end: Option<String>,
+    /// Shafts along it per km, and what one is called.
+    #[serde(default)]
+    pub shafts_per_km: f64,
+    #[serde(default)]
+    pub shaft: Option<String>,
+    /// The rock it runs through; the ground's material where absent.
+    #[serde(default)]
+    pub rock: Option<String>,
 }
 
 fn none() -> String {
@@ -182,6 +226,10 @@ pub struct LandformTable {
     /// with a "default" entry. Data, so a pack adds a kind without code.
     #[serde(default)]
     pub labels: BTreeMap<String, LabelRule>,
+    /// What makes a feature stand as rock with true faces, and the rock's
+    /// numbers on the sheet ([`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solids: Option<crate::solids::SolidSettings>,
     #[serde(default)]
     pub references: Vec<String>,
 }
@@ -194,6 +242,12 @@ pub struct LabelRule {
     pub pattern: Option<String>,
     #[serde(default)]
     pub notable: Vec<NotableRule>,
+    /// The field compared with a world's charted size (`surface.charted`,
+    /// a catalogued world's fact) to say whether the feature starts known;
+    /// absent: the default rule's, else `size_m`; empty: never seen from
+    /// orbit (caves).
+    #[serde(default)]
+    pub charted_by: Option<String>,
 }
 
 /// Notable where the feature's `field` is at least `at_least`.
@@ -221,7 +275,31 @@ impl LandformTable {
         }
         for r in &self.rows {
             let bad = |what: &str| Err(format!("landform {}: {what}", r.id));
-            if !SHAPES.contains(&r.shape.as_str()) {
+            if r.shape == PASSAGE {
+                let Some(p) = &r.passage else {
+                    return bad("a passage row needs its passage rule");
+                };
+                if !(p.width_m[0] > 0.0 && p.width_m[1] >= p.width_m[0]) {
+                    return bad("passage width_m must be [typical, largest] above 0");
+                }
+                if !(p.roof_m[0] > 0.0 && p.roof_m[1] >= p.roof_m[0]) {
+                    return bad("passage roof_m must be [least, most] above 0");
+                }
+                if !(p.height_over_width > 0.0 && p.grade >= 0.0 && p.shafts_per_km >= 0.0) {
+                    return bad(
+                        "passage height_over_width above 0, grade and shafts_per_km at or above 0",
+                    );
+                }
+                if let Some(x) = &p.rock {
+                    if !MATERIALS.contains(&x.as_str()) {
+                        return bad(&format!("passage rock {x:?}"));
+                    }
+                }
+            } else if r.passage.is_some() {
+                return bad("only a passage row has a passage rule");
+            } else if r.solid.is_some() && self.solids.is_none() {
+                return bad("a solid rule needs the table's solids settings");
+            } else if !SHAPES.contains(&r.shape.as_str()) {
                 return bad(&format!("shape {:?} is not in the library", r.shape));
             }
             if !["none", "downslope", "wind"].contains(&r.facing.as_str()) {
@@ -257,6 +335,9 @@ impl LandformTable {
                 if !CRACKS.contains(&x.as_str()) {
                     return bad(&format!("crack {x:?}"));
                 }
+            }
+            if let Some(sr) = &r.solid {
+                crate::solids::check(&r.id, sr)?;
             }
             for t in &r.then {
                 if !ids.contains(t.row.as_str()) {
@@ -365,6 +446,32 @@ pub struct Placed {
     /// Its cell: face, level, i, j (the key the GPU repeats).
     pub cell: [u32; 4],
     pub class: u32,
+    /// The land's own bumps at the feature's size, m ([`relief_at`]).
+    pub relief_m: f64,
+    /// Rock with true faces, where its sides are too steep for a height map
+    /// ([`crate::solids`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solid: Option<crate::solids::Solid>,
+}
+
+/// The land's own relief at a size: the ground character's bumps at the
+/// floor, grown with size by its Hurst exponent (`roughness (size / floor)^H`).
+/// A feature's prominence is its height over this: how far it stands out
+/// from the land round it, on any world (GU3d, Alex 6 Dec "yes"). The broad
+/// land's tilt is left out: a uniform slope hides nothing standing on it.
+pub fn relief_at(c: &crate::ground::Character, floor_m: f64, size_m: f64) -> f64 {
+    let r = c.roughness_m * m::pow((size_m / floor_m).max(1.0), c.hurst);
+    if r.is_finite() && r > 0.0 {
+        r
+    } else {
+        f64::NAN
+    }
+}
+
+/// Height over the land's own relief at the feature's size; None when the
+/// relief is not known.
+pub fn prominence(height_m: f64, relief_m: f64) -> Option<f64> {
+    (relief_m.is_finite() && relief_m > 0.0).then(|| height_m.abs() / relief_m)
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -412,7 +519,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 }
 
 /// The site's east and north unit vectors.
-fn frame(lat_deg: f64, lon_deg: f64) -> ([f64; 3], [f64; 3]) {
+pub(crate) fn frame(lat_deg: f64, lon_deg: f64) -> ([f64; 3], [f64; 3]) {
     let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
     (
         [-m::sin(lo), m::cos(lo), 0.0],
@@ -434,6 +541,7 @@ struct Kept {
 pub struct Reader<'w, 'a> {
     pub world: &'w GroundWorld<'a>,
     tiles: BTreeMap<TileKey, Kept>,
+    level: u8,
 }
 
 impl<'w, 'a> Reader<'w, 'a> {
@@ -441,6 +549,18 @@ impl<'w, 'a> Reader<'w, 'a> {
         Reader {
             world,
             tiles: BTreeMap::new(),
+            level: world.floor_level,
+        }
+    }
+
+    /// A reader of coarser tiles than the floor (never finer), for choices
+    /// made on cells far larger than the floor's spacing: the samples it
+    /// reads are no finer than the choice needs, so a wide window stays cheap.
+    pub fn coarse(world: &'w GroundWorld<'a>, level: u8) -> Self {
+        Reader {
+            world,
+            tiles: BTreeMap::new(),
+            level: level.min(world.floor_level),
         }
     }
 
@@ -448,7 +568,7 @@ impl<'w, 'a> Reader<'w, 'a> {
     /// where the floor tile cannot be read.
     pub fn at(&mut self, d: [f64; 3]) -> Option<(Sample, Band, Character)> {
         let atlas: &Atlas = self.world.atlas;
-        let level = self.world.floor_level;
+        let level = self.level;
         let (f, u, v) = face_of(d);
         let n = (1u64 << level) as f64;
         let fu = (u + 1.0) * 0.5 * n;
@@ -482,7 +602,7 @@ impl<'w, 'a> Reader<'w, 'a> {
         let si = ((fu - x as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sj = ((fv - y as f64) * s).clamp(0.0, s - 1.0) as usize;
         let sample = Sample::of(&k.tile, sj * k.tile.samples as usize + si);
-        let ch = self.world.character(&sample, &k.band);
+        let ch = self.world.character_at(&sample, &k.band, d);
         Some((sample, k.band.clone(), ch))
     }
 }
@@ -497,7 +617,7 @@ pub(crate) struct Here<'h> {
 }
 
 impl Here<'_> {
-    fn field(&self, f: &str) -> f64 {
+    pub(crate) fn field(&self, f: &str) -> f64 {
         match f {
             "height_m" => self.s.height_m,
             "slope_deg" => self.slope_deg,
@@ -525,7 +645,7 @@ impl Here<'_> {
         }
     }
 
-    fn live(&self, w: &Where) -> bool {
+    pub(crate) fn live(&self, w: &Where) -> bool {
         let mat = MATERIALS
             .get(self.s.material as usize)
             .copied()
@@ -667,11 +787,14 @@ pub(crate) struct Decided {
 /// crowded rows sharing it, kept against the rows' expected counts by the
 /// keyed unit `key(0)`), its size within `[lo, hi)`, facing and softening.
 /// `down` gives the downhill heading from a keyed unit where the row faces
-/// downslope. The same choice below the fact floor (GU3) and above it (GU3b).
+/// downslope. The same choice below the fact floor (GU3) and above it (GU3b),
+/// and for the passages under it (`passages`: only passage rows; otherwise
+/// passage rows are left out).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn decide(
     world: &GroundWorld,
     t: &LandformTable,
+    passages: bool,
     here: &Here,
     boost: &[f64],
     [lo, hi]: [f64; 2],
@@ -682,7 +805,7 @@ pub(crate) fn decide(
     let mut expect = vec![0.0; t.rows.len()];
     let mut sum = 0.0;
     for (ri, r) in t.rows.iter().enumerate() {
-        if r.per_km2 <= 0.0 || !here.live(&r.where_) {
+        if r.per_km2 <= 0.0 || (r.shape == PASSAGE) != passages || !here.live(&r.where_) {
             continue;
         }
         let mut rate = r.per_km2 * boost[ri];
@@ -893,9 +1016,17 @@ pub fn place(
             };
             let edge = m::PI / 2.0 * r_world / n;
             let area_km2 = edge * edge / 1.0e6;
-            let Some(dc) = decide(world, t, &here, &boost, [lo, hi], area_km2, key, |u| {
-                downslope(world, d, east, north, gx, gy, u)
-            }) else {
+            let Some(dc) = decide(
+                world,
+                t,
+                false,
+                &here,
+                &boost,
+                [lo, hi],
+                area_km2,
+                key,
+                |u| downslope(world, d, east, north, gx, gy, u),
+            ) else {
                 continue;
             };
             if dc.size_m < min_size_m {
@@ -906,6 +1037,40 @@ pub fn place(
                 m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
                 m::atan2(d[1], d[0]).to_degrees(),
             );
+            let height_m = r.aspect * dc.size_m * dc.softness;
+            // The place's rock layers (GU3e) at the foot's own height. Only the
+            // feature's own column is read, so the dip, which tilts beds
+            // across a place, never enters (and nothing here depends on where
+            // the ask stands, so every window places the same features).
+            let beds = (c.layer_m.is_finite() && c.layer_m > 0.0).then_some(crate::solids::Beds {
+                seed,
+                bed_m: c.layer_m,
+                contrast: c.layer_contrast,
+                hard_share: c.hard_share,
+                soluble_share: c.bed_soluble,
+                foot_s_m: s.height_m,
+            });
+            // A caprock form stands only where the beds give it a cap over a
+            // soft band; elsewhere nothing is placed here.
+            if let Some(rule) = &r.solid {
+                if !crate::solids::caprock_holds(rule, beds.as_ref(), height_m) {
+                    continue;
+                }
+            }
+            let solid = match (&r.solid, &t.solids) {
+                (Some(rule), Some(ss)) => crate::solids::form(
+                    rule,
+                    ss,
+                    &r.shape,
+                    MATERIALS.get(s.material as usize).copied().unwrap_or(""),
+                    dc.size_m,
+                    height_m,
+                    world.gravity,
+                    [unit(key(6)), unit(key(7)), unit(key(8))],
+                    beds.as_ref(),
+                ),
+                _ => None,
+            };
             placed.push(Placed {
                 row: r.id.clone(),
                 shape: r.shape.clone(),
@@ -914,11 +1079,14 @@ pub fn place(
                 lat_deg: lat,
                 lon_deg: lon,
                 size_m: dc.size_m,
-                height_m: r.aspect * dc.size_m * dc.softness,
+                // A caprock form stands to its cap's top.
+                height_m: solid.as_ref().map_or(height_m, |s| s.height_m),
                 facing_rad: dc.facing_rad,
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
+                relief_m: relief_at(&c, world.floor_m, dc.size_m),
+                solid,
             });
         }
     }
@@ -951,12 +1119,19 @@ pub fn carried_min_m(atlas: &Atlas, floor_level: u8) -> f64 {
 }
 
 /// The address the place hash is seeded from: the atlas's body.
-fn atlas_address(a: &Atlas) -> String {
+pub(crate) fn atlas_address(a: &Atlas) -> String {
     a.address.to_string()
 }
 
 /// Direction `x` m east and `y` m north of a site on a sphere of radius `r`.
-fn offset(site: [f64; 3], east: [f64; 3], north: [f64; 3], x: f64, y: f64, r: f64) -> [f64; 3] {
+pub(crate) fn offset(
+    site: [f64; 3],
+    east: [f64; 3],
+    north: [f64; 3],
+    x: f64,
+    y: f64,
+    r: f64,
+) -> [f64; 3] {
     let (a, b) = (x / r, y / r);
     let d = [
         site[0] + a * east[0] + b * north[0],
@@ -987,7 +1162,7 @@ fn gradient(p: &Placed, dx: f64, dy: f64) -> (f64, f64) {
 /// The downhill heading at a direction, radians from east: from the larger
 /// features' slope where they made one, else from the kernel's heights at
 /// the floor; a level place takes the keyed heading `u`.
-fn downslope(
+pub(crate) fn downslope(
     w: &GroundWorld,
     d: [f64; 3],
     east: [f64; 3],

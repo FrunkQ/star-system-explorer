@@ -9,7 +9,7 @@ fn send(k: &mut Kernel, v: Value) -> Value {
 }
 
 const SOL: &str = include_str!("../../../tests/fixtures/v3/synthetic-sol.json");
-const SYS: &str = "u:lg1/sys:@1";
+const SYS: &str = "u:lg1/sys:@sn-sol";
 
 fn adopted() -> Kernel {
     let mut k = Kernel::new();

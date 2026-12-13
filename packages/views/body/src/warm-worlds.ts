@@ -132,7 +132,7 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
     const v = await loadSurface(ctx as ViewContext, system, next.address, yearOf(subjects, next.address)).catch((e: unknown) => String(e));
     // Then its True look into the one store (true-store.ts), so the card's globe, its map, Sizes and the system view
     // all find it drawn: its ground is in hand by now, so this reads its air, shape and seas on top.
-    if (typeof v !== "string") await readTrueWorld(ctx, system, next.address, next.label).catch(() => void trueTried.add(`${system}|${next.address}`));
+    if (typeof v !== "string") await readTrueWorld(ctx, system, next.address, next.label, { year_s: yearOf(subjects, next.address) }).catch(() => void trueTried.add(`${system}|${next.address}`));
     hooks.building?.(null);
     if (typeof v !== "string") (built++, hooks.built?.(next.address));
   }

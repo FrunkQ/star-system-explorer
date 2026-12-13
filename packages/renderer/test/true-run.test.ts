@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TrueRun, type TrueDevice } from "../src/true-run.ts";
+import { judgedBudget, refreshFrom } from "../src/display-refresh.ts";
 import { readFileSync } from "node:fs";
 import { LIBRARY } from "../src/passes.ts";
 import { checkRecipe, estimateMs, plan, type RecipeDoc } from "../src/recipe.ts";
@@ -118,10 +119,54 @@ test("at rest: the still passes at full size, and the rest clock aims by tier", 
   assert.ok(r.rest.next(1600));
 });
 
+test("at rest on a device far over its budget: sharpened on what it draws moving, not the full-size still passes", async () => {
+  // CI's software GPU drew the Land view's still passes at 4 to 5 s a frame here (longer there) and the page answered
+  // nothing meanwhile (9 Dec 2026, run-through e2e); its moving frames were already far over budget.
+  const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(4) });
+  await r.place();
+  for (let i = 0; i < 40; i++) r.frame(900, i * 900);
+  const moving = r.settings();
+  const s = r.settings(true);
+  assert.notEqual(s.render_scale, 1, "not drawn at full size");
+  assert.deepEqual(s, moving, "the moving plan, sharpened by the running mean");
+});
+
 test("a forced tier stays, and says so", async () => {
   const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", tier: "gpu-high", source: "render.system", device: stub(9) });
   await r.place();
   assert.equal(r.settings().tier, "gpu-high");
   assert.match(r.status().note, /as set/);
   assert.ok(estimateMs(r.plan, LIBRARY, PIXELS) > 0);
+});
+
+test("a 55 Hz screen: frames paced by the screen are not over budget; missed refreshes still are", async () => {
+  // The time between frames cannot fall below one refresh (18.2 ms here), so a fixed 16.7 ms budget would read every
+  // moving frame as slow (the Land governor stepped down to Basic while walking on a 55 Hz panel, 6 Dec 2026).
+  const screen = refreshFrom(Array.from({ length: 40 }, (_, i) => 18.18 + (i % 3) * 0.15))!;
+  const d = Object.assign(stub(0.5), { refresh: () => screen });
+  const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: d });
+  await r.place();
+  const top = r.status().level;
+  for (let i = 0; i < 200; i++) assert.equal(r.frame(18.18 + (i % 3) * 0.15, i * 18.2), false);
+  assert.equal(r.status().level, top);
+  // Every other refresh missed: really slow, stepped down as before.
+  let changed = 0;
+  for (let i = 0; i < 40; i++) if (r.frame(36.4, 4000 + i * 36.4)) changed++;
+  assert.ok(changed >= 1);
+  // Without the screen measured, the same paced frames do step down (the old reading), so the test sees the fix.
+  const old = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(0.5) });
+  await old.place();
+  let oldChanged = 0;
+  for (let i = 0; i < 200; i++) if (old.frame(18.18, i * 18.2)) oldChanged++;
+  assert.ok(oldChanged >= 1);
+});
+
+test("the screen's refresh from animation frames: the lower quartile and its spread; never under the tier's budget", () => {
+  const r = refreshFrom([16.6, 16.7, 16.7, 16.8, 16.6, 33.4, 16.7, 16.7, 50, 16.7])!;
+  assert.ok(Math.abs(r.interval_ms - 16.7) < 0.11);
+  assert.ok(r.jitter_ms >= 0.3 && r.jitter_ms <= 2);
+  assert.equal(refreshFrom([16.7, 16.7]), null);
+  assert.equal(judgedBudget(16.7, { interval_ms: 8.3, jitter_ms: 0.3 }), 16.7);
+  assert.ok(Math.abs(judgedBudget(16.7, { interval_ms: 18.18, jitter_ms: 0.3 }) - 18.48) < 1e-9);
+  assert.equal(judgedBudget(16.7, null), 16.7);
 });

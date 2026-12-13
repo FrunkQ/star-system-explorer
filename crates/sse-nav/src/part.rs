@@ -121,6 +121,27 @@ pub struct RunsOn {
     pub why: Option<String>,
 }
 
+/// How a moving part moves (YD19, design section 21 point 7).
+pub const MOTIONS: &[&str] = &["hinge", "reel", "slide"];
+/// At most this many poses on one motion.
+pub const MAX_POSES: usize = 8;
+
+/// One stated motion and the named poses along it: a hinge (axis and angle,
+/// degrees), a slide (direction and length, metres) or a reel (a cable's
+/// length, metres). A pose is a place along the motion, never a second shape.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Motion {
+    pub kind: String,
+    /// The hinge line's or slide's direction, in the part's frame.
+    pub axis: [f64; 3],
+    /// A point on the hinge line, in the part's frame (default its origin).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 3]>,
+    /// Pose name to angle in degrees (hinge) or length in metres (slide, reel).
+    pub poses: BTreeMap<String, f64>,
+}
+
 /// A line's name and what flows in it: `propellant:<id>` gives
 /// (`propellant`, Some(id)).
 pub fn line_parts(l: &str) -> (&str, Option<&str>) {
@@ -353,6 +374,9 @@ pub struct Part {
     /// What it draws as it runs (YD18).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs_on: Vec<RunsOn>,
+    /// How it moves, and its poses (YD19).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<Motion>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,
@@ -502,6 +526,30 @@ impl Part {
                 }
                 if let Some(w) = &k.why {
                     text("keep why", w, MAX_TEXT)?;
+                }
+            }
+        }
+        if let Some(m) = &self.motion {
+            one_of("motion kind", &m.kind, MOTIONS)?;
+            if m.axis.iter().any(|x| !x.is_finite()) || m.axis.iter().all(|x| *x == 0.0) {
+                return Err("motion axis must be a direction".into());
+            }
+            for x in m.at.iter().flatten() {
+                finite("motion at", *x)?;
+            }
+            if m.poses.is_empty() || m.poses.len() > MAX_POSES {
+                return Err(format!("a motion has 1 to {MAX_POSES} poses"));
+            }
+            for (k, v) in &m.poses {
+                if !valid_entry_id(k) {
+                    return Err(format!("pose name {k:?} must be a-z, 0-9, '-' and '.'"));
+                }
+                finite(&format!("pose {k}"), *v)?;
+                if m.kind == "hinge" && v.abs() > 360.0 {
+                    return Err(format!("pose {k}: a hinge turns at most 360 degrees"));
+                }
+                if m.kind != "hinge" && !(0.0..=MAX_SIZE_M).contains(v) {
+                    return Err(format!("pose {k}: a length from 0 to {MAX_SIZE_M} m"));
                 }
             }
         }

@@ -66,6 +66,9 @@ pub enum Viewpoint {
     Body(String),
     /// A point around the star (m, ecliptic frame).
     Point(V3),
+    /// A point this far (m, ecliptic frame) from a body's centre: a moon's place round its planet, which NAV does not
+    /// carry. The body is seen like any other (it is not behind the viewer as it is from beside it).
+    Near(String, V3),
 }
 
 /// One object in the window.
@@ -147,6 +150,13 @@ pub fn window(
             // Just outside the body on its sunward side (two radii from its centre).
             let k = 1.0 - 2.0 * b.radius_m / r;
             ([p[0] * k, p[1] * k, p[2] * k], Some(b.address.clone()))
+        }
+        Viewpoint::Near(id, off) => {
+            let b = sys
+                .body(id)
+                .ok_or_else(|| format!("no body {id} in {}", sys.name))?;
+            let (p, _) = sys.at(b, t_s);
+            ([p[0] + off[0], p[1] + off[1], p[2] + off[2]], None)
         }
     };
     let res_deg = sensor.resolution_arcsec / 3600.0;
@@ -304,6 +314,42 @@ mod tests {
             &Viewpoint::Body("Earth".into()),
             sys.t0_s,
             "x-ray"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn from_the_moon_earth_is_a_disc_two_degrees_across() {
+        let w = WindowSettings::default();
+        let sys = sol();
+        // The Moon's mean distance, a quarter turn round Earth.
+        let v = window(
+            &w,
+            &sys,
+            &Viewpoint::Near("Earth".into(), [0.0, 3.844e8, 0.0]),
+            sys.t0_s,
+            "eye",
+        )
+        .unwrap();
+        assert_eq!(v.beside, None);
+        let earth = v
+            .seen
+            .iter()
+            .find(|s| s.name == "Earth")
+            .expect("Earth is seen from the Moon");
+        assert!(
+            (earth.angular_diameter_deg - 1.9).abs() < 0.05,
+            "{}",
+            earth.angular_diameter_deg
+        );
+        assert!(earth.detected && earth.resolved, "a disc to the eye");
+        assert!((earth.distance_au * 1.495_978_707e11 - 3.844e8).abs() < 1e3);
+        assert!(window(
+            &w,
+            &sys,
+            &Viewpoint::Near("Vulcan".into(), [0.0; 3]),
+            sys.t0_s,
+            "eye"
         )
         .is_err());
     }

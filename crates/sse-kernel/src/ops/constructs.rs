@@ -123,7 +123,7 @@ impl Kernel {
         let saved = self.universe.clone();
         let mut failed = None;
         for (i, r) in reqs.into_iter().enumerate() {
-            if let Response::Error { code, message } = self.handle(r) {
+            if let Response::Error { code, message, .. } = self.handle(r) {
                 failed = Some(err(&code, format!("edit {i}: {message}")));
                 break;
             }

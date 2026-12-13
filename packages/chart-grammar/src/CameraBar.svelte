@@ -1,0 +1,498 @@
+<!-- The camera bar (CB1; Alex 10 to 11 Dec 2026, the mock-up "Camera controls with shutter", Desk A): one bar and one
+     shutter on every view, at every level from galactic filament to ground rocks, in True, Wireframe and Chart ("this
+     same system is used from galactic filament to ground rocks on true wireframe and chart"). The round shutter takes a
+     postcard, the only way to keep a view; the bar itself is never on the picture.
+     - True is a camera: Human eye, Auto or Manual; click-stop dials for the shutter, compensation (Manual: what the
+       meter says) and the lens in mm; the plate (f-number, ISO, mm, degrees across); the sensor, stepped along the
+       spectrum from X-ray to Radio, its name opening the sensor panel. Auto opens small, the shutter and a line of what
+       it would take, with More and Less.
+     - Wireframe and 3D are drawings: no exposure to set, so the lens, the HUD list and the shutter.
+     - A Chart is a diagram centred on its level: the shutter alone, a postcard of it being the way back.
+     - When the picture is brighter than an eye would see it, a note says by how much, with "See as the eye".
+     - A seat's screen may leave any part off (`seat.parts`); a seat with no sensors never sees the sensor.
+     Every number comes from ui-contract camera.ts and camera-bar.ts; presentation only, kept in the view (and so in a
+     postcard). -->
+<script lang="ts">
+  import Segmented from "./Segmented.svelte";
+  import ClickDial from "./ClickDial.svelte";
+  import SensorPanel from "./SensorPanel.svelte";
+  import HudFields from "./HudFields.svelte";
+  import { opensFrom } from "./motion.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+
+  let {
+    spec,
+    choice,
+    onchange,
+    metered = null,
+    limits = {},
+    seat = null,
+    zoom = null,
+    onzoom,
+    ontake,
+    onblend,
+    opens = "up",
+  }: {
+    spec: ViewControlsSpec;
+    choice: ViewChoice;
+    onchange: (c: ViewChoice) => void;
+    /** What the view's camera meter last read (camera.ts), so the dials show the values in use. */
+    metered?: CameraMetered | null;
+    limits?: BandLimits;
+    /** A player's seat: the parts its screen shows and how many sensors it carries. Null: the GM's screen, every part. */
+    seat?: { parts?: readonly CameraPart[]; sensors?: number } | null;
+    /** The focal length the view draws at, mm, where it has a zoom; with `onzoom`, the lens dial turns it. */
+    zoom?: { mm: number } | null;
+    onzoom?: (mm: number) => void;
+    /** Take a postcard of the view as it is. Left out: no shutter (a postcard's own controls). */
+    ontake?: () => string | null | void;
+    /** Open the Workshop's Sensors maker (CB3): a new blend from a lens, or a blend of the viewer's own to edit. Left
+     * out, or on a player's seat: the sensor panel offers no maker. */
+    onblend?: (ask: { from: string; edit: boolean }) => void;
+    /** Which way its boxes open: up from a bar at the foot of the view, down from one at its head. */
+    opens?: "up" | "down";
+  } = $props();
+
+  const o = $derived(viewOptions(spec, choice, limits));
+  const kind = $derived(barKind(o.shown.style));
+  const parts = $derived(partsFor(kind, seat));
+  // The HUD list shows where it has something to switch: the HUD, the view's own elements, the field or the sky.
+  const hudOffered = $derived(o.huds.some((x) => !x.unavailable) || !!spec.hudElements?.length || o.fields.some((x) => x.value === "on" && !x.unavailable) || o.skies.some((x) => !x.unavailable));
+  const has = (p: CameraPart) => parts.has(p) && (p !== "shutter" || !!ontake) && (p !== "hud" || hudOffered);
+  const set = $derived(o.shown.camera);
+  // A bar with nothing to offer here (a ship's plans in a drawing, no zoom, no HUD, no shutter) is not drawn at all.
+  const shows = $derived(has("shutter") || has("hud") || kind === "camera" || (kind === "drawing" && has("lens") && (zoom?.mm ?? metered?.fov_deg) != null));
+  // Small in Auto, every dial once the viewer sets the camera by hand; More and Less change it for this view.
+  let sized = $state<BarSize | null>(null);
+  const size = $derived(kind === "chart" ? "small" : (sized ?? barOpens(set.mode)));
+
+  // ---- The camera's numbers (as CameraControls had them, LT6 and LT2) ----
+  const auto_s = $derived(metered?.auto_s ?? null);
+  const inUse = $derived(shutterInUse(set, auto_s, metered?.eye_scale));
+  const shutterAt = $derived(SHUTTER_STEPS.indexOf(nearestShutter(inUse ?? 1 / 125)));
+  const compAt = $derived(Math.max(0, COMP_STEPS.findIndex((x) => Math.abs(x - set.comp_ev) < 1e-6)));
+  const off = $derived(set.mode === "manual" && auto_s ? Math.log2(set.shutter_s / auto_s) : null);
+  // What the camera is set to for that time: past 30 s the sensitivity rises, under 1/8000 s the iris closes (LT2).
+  const said = $derived(set.mode === "manual" ? { shutter_s: set.shutter_s, f: CAMERA_F, iso: CAMERA_ISO } : settingsFor(inUse ?? SHUTTER_STEPS[shutterAt]!));
+  const pupil = $derived(metered?.La_cd ? pupilFor(metered.La_cd, HUMAN_EYE) : null);
+  const mm = $derived(zoom?.mm ?? (metered?.fov_deg ? Math.round(focalForFov(metered.fov_deg)) : null));
+  const plate = $derived(set.mode === "eye" ? `${HUMAN_EYE.name}${pupil ? ` · pupil ${Math.round(pupil)} mm · f/${Math.round(HUMAN_EYE.focal_mm / pupil)}` : ""}` : `${fWords(said.f)} · ${isoWords(said.iso)}${mm ? ` · ${mm} mm` : ""}${off !== null ? ` · meter ${compWords(Math.round(off * 3) / 3)}` : ""}`);
+  const SHUTTERS = shutterStops(shutterWords);
+  const COMPS: DialStop<number>[] = COMP_STEPS.map((ev) => ({ value: ev, label: compWords(ev).replace(/ EV$/, "") }));
+  const LENSES = lensStops();
+  // Manual's compensation dial reads the meter: how far the chosen time is from what Auto would pick.
+  const meterAt = $derived(off === null ? 18 : Math.max(0, Math.min(COMP_STEPS.length - 1, Math.round(off * 3) + 18)));
+
+  const modes = CAMERA_MODES.map((m) => ({ value: m, label: CAMERA_MODE_WORDS[m] }));
+  const pickMode = (m: string) => {
+    const { camera: _c, shutter_s: _s, ...rest } = choice;
+    sized = null;
+    if (m === "auto") onchange(rest);
+    else if (m === "eye") onchange({ ...rest, camera: "eye" });
+    else onchange({ ...rest, camera: "manual", shutter_s: SHUTTER_STEPS[shutterAt]! });
+  };
+  const pickShutter = (i: number) => ((sized = "more"), onchange({ ...choice, camera: "manual", shutter_s: SHUTTER_STEPS[i]! }));
+  const pickComp = (i: number) => {
+    const ev = COMP_STEPS[i]!;
+    const { ev: _e, ...rest } = choice;
+    onchange(ev === 0 ? rest : { ...rest, ev });
+  };
+  const toEye = () => {
+    const { camera: _c, shutter_s: _s, ...rest } = choice;
+    onchange({ ...rest, camera: "eye" });
+  };
+  const over = $derived(kind === "camera" ? stopsOverEye(set, metered) : null);
+  const long = $derived(longNote(over));
+
+  // ---- The sensor: one stepper along the spectrum, its name opening the panel ----
+  const prev = $derived(set.mode === "eye" ? null : sensorStep(o.lens, -1, o.lensOk));
+  const next = $derived(set.mode === "eye" ? null : sensorStep(o.lens, 1, o.lensOk));
+  const stepTo = (id: string | null) => id && onchange(withLens(choice, id));
+  const sensorWord = $derived(o.fieldOn ? "Magnetic field" : sensorName(o.lens));
+
+  // ---- What the postcard would carry, said in one line ----
+  const shot = $derived(kind === "chart" ? "Chart, centred as shown" : kind === "drawing" ? `${mm ? `${mm} mm · ` : ""}${barWord(kind, o.shown.style, set.mode)}` : [shutterWords(said.shutter_s), set.mode === "eye" ? HUMAN_EYE.name : `${fWords(said.f)} · ${isoWords(said.iso)}`, mm ? `${mm} mm` : null, o.lens.id === "eye" ? null : sensorWord].filter(Boolean).join(" · "));
+
+  // ---- Boxes that open from the bar: the sensor panel, the HUD list. A choice of band closes the panel, as a menu does;
+  // a press off a box or Escape closes it. ----
+  let box = $state<"sensor" | "hud" | null>(null);
+  let barEl = $state<HTMLDivElement | null>(null);
+  let opener = $state<HTMLButtonElement | null>(null);
+  // A box opens the way the caller asked. One asked to open up goes down instead when there is too little room above
+  // and more below (a phone puts the Stage's bar at the top of the screen). Down stays down: a bar inside a card or a
+  // panel scrolls with it, and up would open behind what sits above it.
+  const BOX_ROOM_PX = 320;
+  let way = $state<"up" | "down" | null>(null);
+  const toggle = (b: "sensor" | "hud", e: MouseEvent) => {
+    opener = e.currentTarget as HTMLButtonElement;
+    const r = barEl?.getBoundingClientRect();
+    const room = r ? { up: r.top, down: window.innerHeight - r.bottom } : null;
+    way = opens === "up" && room && room.up < BOX_ROOM_PX && room.down > room.up ? "down" : opens;
+    box = box === b ? null : b;
+  };
+  $effect(() => {
+    if (!box) return;
+    const away = (e: PointerEvent) => {
+      if (barEl && !barEl.contains(e.target as Node)) box = null;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      box = null;
+      opener?.focus();
+    };
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", esc, true);
+    };
+  });
+
+  // ---- The shutter ----
+  let flash = $state<{ shot: string; why: string | null } | null>(null);
+  let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  function take() {
+    const why = ontake?.() ?? null;
+    flash = { shot, why: why || null };
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => (flash = null), why ? 4000 : 2200);
+  }
+  $effect(() => () => clearTimeout(flashTimer));
+</script>
+
+{#if shows}
+<div class="cbar" class:down={(way ?? opens) === "down"} bind:this={barEl} data-camera-bar={kind} data-bar-size={size} data-camera={set.mode} data-shutter={inUse ?? ""} data-comp={set.comp_ev} data-sensor={o.lens.id}>
+  {#if long && has("exposure")}
+    <div class="long" role="status" data-long-note data-over-eye={Math.round(over ?? 0)}>
+      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" /><circle cx="10" cy="10" r={Math.min(7.5, 2 + (over ?? 0) / 3)} fill="currentColor" opacity="0.4" /></svg>
+      <span>{long}</span>
+      <button type="button" onclick={toEye} title="See the picture as a human eye would, adapted to this light" data-see-as-eye>See as the eye</button>
+    </div>
+  {/if}
+  {#if flash}
+    <div class="flash" role="status" data-postcard-taken><b>{flash.why ? "No postcard" : "Postcard kept"}</b><span>{flash.why ?? flash.shot}</span></div>
+  {/if}
+  {#if box === "sensor"}
+    <div class="pop" use:opensFrom={() => opener} data-sensor-box>
+      <SensorPanel {spec} {choice} {onchange} {limits} lens={o.lens} onpicked={(b) => b !== "composite" && (box = null)} onblend={onblend && !seat ? (a) => ((box = null), onblend(a)) : undefined} />
+      {#if o.reliefOn}
+        <div class="relief">
+          <span class="k">Relief</span>
+          <Segmented label="Relief" value={String(o.shown.relief)} options={o.reliefs} onchange={(v: string) => onchange({ ...choice, relief: Number(v) })} />
+        </div>
+      {/if}
+    </div>
+  {:else if box === "hud"}
+    <div class="pop hud" use:opensFrom={() => opener}>
+      <p class="pk">On the postcard</p>
+      <HudFields {spec} {choice} {onchange} {limits} />
+    </div>
+  {/if}
+
+  <div class="body" role="group" aria-label="Camera">
+    {#if kind !== "chart"}
+      {#if size === "small"}
+        <div class="small">
+          <button type="button" class="mode" onclick={() => (sized = "more")} title="Show every dial" aria-label="{barWord(kind, o.shown.style, set.mode)}: show every camera control" data-bar-more>{barWord(kind, o.shown.style, set.mode)}</button>
+          <span class="shot" data-bar-shot>{shot}</span>
+        </div>
+      {:else}
+        <div class="full">
+          <div class="row">
+            {#if kind === "camera" && has("mode")}
+              <Segmented label="Camera" value={set.mode} options={modes} onchange={pickMode} />
+            {/if}
+            {#if kind === "camera" && has("exposure")}<span class="plate" data-camera-plate>{plate}</span>{/if}
+            {#if kind === "camera" && has("sensor")}
+              <div class="sensor" data-sensor-stepper>
+                <button type="button" class="step" aria-label="Shorter waves" disabled={!prev} onclick={() => stepTo(prev)} data-sensor-prev>‹</button>
+                <button type="button" class="name" aria-expanded={box === "sensor"} title={set.mode === "eye" ? "Human eye sees visible light. Open the sensor panel" : "Open the sensor panel: the whole spectrum, single bands and blends"} onclick={(e) => toggle("sensor", e)} data-sensor-open><small>Sensor ▾</small>{sensorWord}</button>
+                <button type="button" class="step" aria-label="Longer waves" disabled={!next} onclick={() => stepTo(next)} data-sensor-next>›</button>
+              </div>
+            {/if}
+            {#if kind === "drawing"}<span class="says">{drawingSays(o.shown.style)}</span>{/if}
+          </div>
+          <div class="row">
+            {#if kind === "camera" && has("exposure")}
+              <ClickDial label="Shutter" note={set.mode === "auto" ? "A · the meter picks" : set.mode === "eye" ? "what a camera would need" : "yours"} stops={SHUTTERS} at={shutterAt} quiet={set.mode !== "manual"} onpick={pickShutter} hook="shutter" />
+              {#if set.mode === "manual"}
+                <ClickDial label="Meter says" stops={COMPS} at={meterAt} disabled onpick={() => {}} hook="meter" span={1} />
+              {:else}
+                <ClickDial label="Compensation" stops={COMPS} at={compAt} disabled={set.mode === "eye"} onpick={pickComp} hook="comp" span={1} />
+              {/if}
+            {/if}
+            {#if has("lens") && mm !== null}
+              <ClickDial label="Lens, mm" note={LENS_STOPS_MM.includes(mm) ? "" : `${mm} mm`} stops={LENSES} at={nearestStop(LENS_STOPS_MM, mm)} disabled={!onzoom} onpick={(i) => onzoom?.(LENS_STOPS_MM[i]!)} hook="lens" span={1} />
+            {/if}
+          </div>
+        </div>
+      {/if}
+      <div class="sides" class:stack={size !== "small"}>
+        {#if has("hud")}<button type="button" class="side" aria-expanded={box === "hud"} title="What is drawn over the picture, and so on the postcard" onclick={(e) => toggle("hud", e)} data-bar-hud>HUD ▾</button>{/if}
+        <button type="button" class="side" aria-label={size === "small" ? "More camera controls" : "Fewer camera controls"} onclick={() => ((sized = size === "small" ? "more" : "small"), (box = null))} data-bar-size-toggle>{size === "small" ? "More" : "Less"}</button>
+      </div>
+    {/if}
+    {#if kind === "chart" && has("hud")}<button type="button" class="side" aria-expanded={box === "hud"} title="What is drawn over the chart, and so on the postcard" onclick={(e) => toggle("hud", e)} data-bar-hud>HUD ▾</button>{/if}
+    {#if has("shutter")}
+      <button type="button" class="shutter" aria-label="Take a postcard" title="Take a postcard of this view: where, how, when and in what light. Controls are never on it." onclick={take} data-shutter-button>
+        <span><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5" /><path d="M12 2.5l4.6 8M21.3 10.2h-9.2M19.4 18l-4.6-8M12 21.5l-4.6-8M2.7 13.8h9.2M4.6 6l4.6 8" /></svg></span>
+      </button>
+    {/if}
+  </div>
+</div>
+{/if}
+
+<style>
+  .cbar {
+    --cb-ground: rgba(24, 23, 21, 0.86);
+    --cb-ink: #f4f1e8;
+    --cb-muted: #b9b4a6;
+    --cb-rule: #4a473f;
+    --cb-well: rgba(0, 0, 0, 0.35);
+    --cb-accent: #ff8a63;
+    --cb-beyond: #f0b24a;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--sse-font-body);
+    color: var(--cb-ink);
+  }
+  .cbar.down {
+    flex-direction: column-reverse;
+  }
+  .body {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--cb-ground);
+    border: 1px solid var(--cb-rule);
+    border-radius: 10px;
+    backdrop-filter: blur(4px);
+  }
+  .small {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mode {
+    height: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--cb-ink);
+    color: #1c1b19;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .shot,
+  .plate {
+    font-family: var(--sse-font-mono, monospace);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .full {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .row :global(.seg) {
+    background: transparent;
+    border-color: var(--cb-rule);
+  }
+  .row :global(.seg button) {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    color: var(--cb-muted);
+  }
+  .row :global(.seg button[aria-pressed="true"]) {
+    background: var(--cb-ink);
+    color: #1c1b19;
+  }
+  .row :global(.seg button + button) {
+    border-left-color: var(--cb-rule);
+  }
+  .says {
+    font-size: 12.5px;
+    color: var(--cb-muted);
+  }
+  .sensor {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--cb-rule);
+    border-radius: 4px;
+  }
+  .step {
+    width: 26px;
+    height: 32px;
+    border: 0;
+    background: none;
+    color: var(--cb-ink);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .step:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .name {
+    min-width: 104px;
+    border: 0;
+    background: none;
+    color: var(--cb-ink);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  .name small {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--cb-muted);
+  }
+  .sides {
+    display: flex;
+    gap: 6px;
+  }
+  .sides.stack {
+    flex-direction: column;
+  }
+  .sides.stack .side {
+    height: 28px;
+  }
+  .side {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--cb-rule);
+    border-radius: 4px;
+    background: none;
+    color: var(--cb-ink);
+    font: inherit;
+    font-size: 12.5px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .side[aria-expanded="true"] {
+    background: var(--cb-ink);
+    color: #1c1b19;
+  }
+  .shutter {
+    width: 54px;
+    height: 54px;
+    flex: none;
+    padding: 4px;
+    border-radius: 50%;
+    border: 2px solid var(--cb-ink);
+    background: transparent;
+    display: flex;
+    cursor: pointer;
+  }
+  .shutter > span {
+    flex: 1;
+    border-radius: 50%;
+    background: var(--cb-ink);
+    color: #1c1b19;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .shutter:active > span {
+    transform: scale(0.94);
+  }
+  .long {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 10px;
+    background: var(--cb-ground);
+    border: 1px solid var(--cb-beyond);
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: var(--cb-beyond);
+  }
+  .long button {
+    height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-left: 1px solid var(--cb-beyond);
+    background: none;
+    color: var(--cb-ink);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .flash {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 12px;
+    background: var(--sse-ground);
+    color: var(--sse-ink);
+    border: var(--sse-line) solid var(--sse-ink);
+    font-size: 12.5px;
+  }
+  .flash span {
+    font-family: var(--sse-font-mono, monospace);
+    font-size: 11.5px;
+  }
+  .pop {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    z-index: 7;
+    color: var(--sse-ink);
+  }
+  .down .pop {
+    bottom: auto;
+    top: calc(100% + 8px);
+  }
+  .pop.hud {
+    width: 260px;
+    padding: 12px 14px;
+    background: var(--sse-ground);
+    border: var(--sse-line) solid var(--sse-ink);
+    box-shadow: 4px 4px 0 var(--sse-ink);
+  }
+  .pk,
+  .k {
+    margin: 0 0 6px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .relief {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 8px 14px;
+    background: var(--sse-ground);
+    border: var(--sse-line) solid var(--sse-ink);
+  }
+  .relief .k {
+    margin: 0;
+  }
+  @media (max-width: 760px) {
+    .body {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .shot {
+      white-space: normal;
+    }
+  }
+</style>

@@ -53,7 +53,9 @@ const pageKernel = () =>
   (pageReady ??= (async () => {
     const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
     await init();
-    provideBuiltin(wasm, await files);
+    const b = await files;
+    provideBuiltin(wasm, b.texts);
+    for (const [path, url] of b.onDemand) wasm.provide_on_demand(path, new Uint8Array(await (await fetch(url)).arrayBuffer()));
   })());
 
 // PF2: the bench. Only on request (a button, or ?bench in the address for the bench script): it takes a while.

@@ -2,7 +2,7 @@
 // first). Usage: node tests/ui/window.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // Explore > Window opens from beside Kestrel's temperate world with the eyes:
 // the star is a blinding disc, some planets are points of light, and the
-// table lists only what is seen. The telescope looking at a giant resolves
+// table lists only what is seen. From a moon it looks at its planet's disc. The telescope looking at a giant resolves
 // its lit disc; the GM can list what the eyes miss. Night chart and phone too.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -70,6 +70,20 @@ try {
     if (await win.locator("[data-missed-toggle]").count()) {
       await win.locator("[data-missed-toggle]").click();
       assert.ok((await win.locator("[data-missed]").count()) >= 1);
+    }
+
+    // From a moon (Alex 7 Dec 2026, "Earth from the Moon"): stood at its true place round its planet, it looks first at
+    // the planet, which is a lit disc to the eyes.
+    {
+      const moon = "u:kestrel/sys:1/body:3/body:0";
+      await win.locator("[data-from]").selectOption(moon);
+      await gm.waitForSelector(`.win[data-window='eye:${moon}']`, { timeout: 30000 });
+      assert.equal(await win.locator("[data-target]").inputValue(), "u:kestrel/sys:1/body:3", "from a moon it looks at its planet");
+      await gm.waitForFunction(() => /^From Tarn a, through .* looking toward Tarn: .*Tarn is a disc/.test(document.querySelector("[data-lede]")?.textContent?.trim() ?? ""), null, { timeout: 10000 });
+      await shot(gm, "v8-window-from-moon");
+      await win.locator("[data-from]").selectOption("u:kestrel/sys:1/body:3");
+      await win.locator("[data-target]").selectOption("star");
+      await gm.waitForSelector(".win[data-window='eye:u:kestrel/sys:1/body:3']", { timeout: 30000 });
     }
 
     // Y5: the stars beyond, from sky_from_here and sky_glow, in their own panel; a band switch redraws it and never the hash.

@@ -39,6 +39,12 @@ pub const FRESHER_THAN_MATURE: f64 = 1.02;
 /// Continuous ejecta reach, crater diameters from the centre (as
 /// `crater_reach` and the youngest-crater rule count it).
 pub const BLANKET_DIAMETERS: f64 = 1.1;
+/// A ray is a braid of filaments, the chains of secondary craters its
+/// blocks dig (Shoemaker 1962; Oberbeck 1975), each about this many rim
+/// radii across and so the same width however far the arm has fanned out.
+/// The arm's soil is gathered into them, conserving its mean. A stand-in in
+/// the fudge register (`pq9-ray-filaments`).
+pub const FILAMENT_RIMS: f64 = 0.2;
 
 /// One young crater's rays, ready to sample.
 #[derive(Clone, Debug)]
@@ -55,8 +61,9 @@ pub struct Rays {
     pub reach_cos: f64,
     /// Rim radius, m.
     rim_m: f64,
-    /// Bearings (radians from the frame's east) and half-widths (radians).
-    arms: Vec<(f64, f64)>,
+    /// Bearings (radians from the frame's east), half-widths (radians) and
+    /// the phase of each arm's filaments (radians).
+    arms: Vec<(f64, f64, f64)>,
     pub formed_myr: f64,
     /// Reflectance factors (650, 550, 450 nm) of the ray's soil today.
     pub factors: [f64; 3],
@@ -114,6 +121,7 @@ impl Rays {
                 (
                     2.0 * m::PI * unit(seed, 1 + 2 * i),
                     w * (0.5 + unit(seed, 2 + 2 * i)),
+                    2.0 * m::PI * unit(seed, 1 + 2 * (hi as u64 + i)),
                 )
             })
             .collect();
@@ -132,8 +140,11 @@ impl Rays {
     }
 
     /// The share of the ground at `v` under this crater's ray soil, 0 to 1
-    /// (0 inside the continuous ejecta, which counts as opened ground).
-    pub fn share(&self, v: [f64; 3], radius_km: f64) -> f64 {
+    /// (0 inside the continuous ejecta, which counts as opened ground), as a
+    /// sample `spacing_m` across sees it: filaments finer than the sample
+    /// are averaged over it (a box filter), so coarse levels show the arm's
+    /// mean and never alias the braid.
+    pub fn share(&self, v: [f64; 3], radius_km: f64, spacing_m: f64) -> f64 {
         let cd = crate::sketch::dot(self.dir, v);
         if cd < self.reach_cos || cd >= self.blanket_cos {
             return 0.0;
@@ -142,20 +153,36 @@ impl Rays {
         let az = m::atan2(crate::sketch::dot(v, n), crate::sketch::dot(v, e));
         // The nearest arm in units of its half-width: exp(−x²) is largest
         // there, so one exponential serves (exactly the max over arms).
-        let mut x2 = f64::INFINITY;
-        for &(a, w) in &self.arms {
+        let mut best = (f64::INFINITY, 0.0, 0.0);
+        for &(a, w, ph) in &self.arms {
             let mut d = az - a;
             d -= 2.0 * m::PI * m::round(d / (2.0 * m::PI));
             let x = d / w;
-            x2 = x2.min(x * x);
+            if x * x < best.0 {
+                best = (x * x, d, ph);
+            }
         }
+        let (x2, d, ph) = best;
         if x2 > self.arm_cut {
             return 0.0;
         }
-        let r = m::acos(cd.clamp(-1.0, 1.0)) * radius_km * 1000.0;
+        let ang = m::acos(cd.clamp(-1.0, 1.0));
+        let r = ang * radius_km * 1000.0;
         let q = self.rim_m / r;
         let t = self.t_rim_m * q * q * q;
-        m::exp(-x2) * (1.0 - m::exp(-t / (RAY_SHARE * RAY_DEPTH_M)))
+        // Across the arm, its soil lies in filaments of fixed width: the
+        // distance off the arm's line over the filament spacing.
+        let across = d * m::sin(ang) * radius_km * 1000.0;
+        let p = FILAMENT_RIMS * self.rim_m;
+        let z = m::PI * spacing_m.max(0.0) / p;
+        let seen = if z < 1e-9 {
+            1.0
+        } else {
+            (m::sin(z) / z).max(0.0)
+        };
+        let seen = if z >= m::PI { 0.0 } else { seen };
+        let braid = 1.0 + seen * m::cos(2.0 * m::PI * across / p + ph);
+        (braid * m::exp(-x2) * (1.0 - m::exp(-t / (RAY_SHARE * RAY_DEPTH_M)))).min(1.0)
     }
 }
 
@@ -206,7 +233,7 @@ mod tests {
         let shares: Vec<f64> = (0..k)
             .map(|i| {
                 let az = 2.0 * m::PI * i as f64 / k as f64;
-                r.share(crate::impacts::along(c.dir, (e, n), ang, az), 1737.4)
+                r.share(crate::impacts::along(c.dir, (e, n), ang, az), 1737.4, 0.0)
             })
             .collect();
         let lit = shares.iter().filter(|s| **s > 0.1).count() as f64 / k as f64;
@@ -214,6 +241,52 @@ mod tests {
         assert!(shares.iter().any(|s| *s < 1e-6), "gaps between rays");
         // Inside the blanket the rays add nothing (it is opened ground).
         let inner = crate::impacts::along(c.dir, (e, n), 1.5 * 42.5 / 1737.4, 0.0);
-        assert_eq!(r.share(inner, 1737.4), 0.0);
+        assert_eq!(r.share(inner, 1737.4, 0.0), 0.0);
+    }
+
+    #[test]
+    fn rays_are_filaments_that_keep_their_width() {
+        let c = Crater {
+            id: "crater:test".into(),
+            dir: [0.0, 0.0, 1.0],
+            lat_deg: 90.0,
+            lon_deg: 0.0,
+            d_km: 85.0,
+            shape: "central-peak".into(),
+            depth_m: 0.0,
+            rim_m: 0.0,
+            peak_m: 0.0,
+            formed_myr: 4400.0,
+            fresh: 1.0,
+            ghost: false,
+            flooded: false,
+            cause: String::new(),
+        };
+        let r = Rays::of(&c, 1737.4, [1.0; 3]).expect("rays");
+        let (e, n) = r.frame;
+        // The mean width of the lit runs across the circle at a distance, km.
+        let width = |rims: f64| {
+            let ang = rims * 42.5 / 1737.4;
+            let k = 20000;
+            let lit: Vec<bool> = (0..k)
+                .map(|i| {
+                    let az = 2.0 * m::PI * i as f64 / k as f64;
+                    let v = crate::impacts::along(c.dir, (e, n), ang, az);
+                    r.share(v, 1737.4, 0.0) > 0.04
+                })
+                .collect();
+            let runs = (0..k).filter(|&i| lit[i] && !lit[(i + k - 1) % k]).count();
+            let on = lit.iter().filter(|x| **x).count();
+            let circ = 2.0 * m::PI * m::sin(ang) * 1737.4;
+            on as f64 / runs.max(1) as f64 / k as f64 * circ
+        };
+        // The arms fan out 2.5 times between 8 and 20 rim radii; the
+        // filaments they are made of do not.
+        let (near, far) = (width(8.0), width(20.0));
+        assert!(
+            far < 1.5 * near,
+            "filaments keep their width: {near} {far} km"
+        );
+        assert!(near < 0.5 * 42.5, "filaments are narrow: {near} km");
     }
 }

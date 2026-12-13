@@ -17,6 +17,7 @@ import { aimAhead, levelSpacing, speedCap, stackPlan, stackSignature, STACK_HALF
 import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
+import { liquidOf, withLiquid } from "../../../renderer/src/liquid-optics.ts";
 
 /** Tiles per request: about a second of kernel time on the sample Sol in the browser, so a click waits at most that. */
 export const FINER_BATCH = 4;
@@ -92,8 +93,10 @@ export interface FinerReader extends Partial<MatterReader> {
 
 /** Tiles as read, with bare ground's measured colour laid on when the session can read the sheet (ground-optics.ts). */
 async function grounded(session: FinerReader, tiles: SurfaceTile[]): Promise<SurfaceTile[]> {
-  if (!session.readMatter) return tiles;
-  return withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address)));
+  // A sea coloured by its own liquid's optics (renderer liquid-optics.ts), as the world's record said when its globe was read.
+  const wet = liquidOf(undefined, tiles[0]?.address);
+  if (!session.readMatter) return withLiquid(tiles, wet);
+  return withLiquid(withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address))), wet);
 }
 
 // ------------------------------------------------------------------ how deep, on this device

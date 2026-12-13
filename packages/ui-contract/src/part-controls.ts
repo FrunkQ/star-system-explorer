@@ -8,6 +8,7 @@
 // these are the part's own presses.
 
 import { deskWords, type Desk } from "./desk.ts";
+import type { Rung } from "./freedom.ts";
 
 /** The kinds of control a part may declare (11A.4 rule 5). */
 export const PART_CONTROL_KINDS = ["button", "switch", "choice", "step", "dial", "tab", "link"] as const;
@@ -23,6 +24,11 @@ export interface PartControl {
   default: boolean;
   /** The desks the control is drawn on when the part is on a GM's desk (three desks design section 10); left out: all three. */
   desks?: readonly Desk[];
+  /**
+   * The dial stop it needs on a player's screen (PV1, freedom.ts): "look" for turning the camera or pressing a thing to
+   * read its card, "adjust" for the part's own presses, "roam" for leaving. Left out: adjust.
+   */
+  rung?: Rung;
 }
 
 /** What a layout item says about its part's controls: each by id, or all of them at once. */
@@ -69,7 +75,7 @@ export function controlLines(declared: readonly PartControl[] | undefined): stri
   return (declared ?? [])
     .map((c) => {
       const on = deskWords(c);
-      return `- ${c.id} (${c.kind}, ${c.default ? "on" : "off"} by default${on ? `, on ${on} only` : ""}): ${c.words}`;
+      return `- ${c.id} (${c.kind}, ${c.default ? "on" : "off"} by default${on ? `, on ${on} only` : ""}${c.rung ? `, from ${c.rung}` : ""}): ${c.words}`;
     })
     .join("\n");
 }

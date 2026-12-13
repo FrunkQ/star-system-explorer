@@ -1,0 +1,2367 @@
+{
+  "id": "solar-system",
+  "name": "Sol",
+  "seed": "solar-system-real-data",
+  "epochT0": 1788264000000,
+  "age_Gyr": 4.603,
+  "nodes": [
+    {
+      "id": "solar-system-sun",
+      "parentId": null,
+      "name": "Sol",
+      "kind": "body",
+      "roleHint": "star",
+      "classes": [
+        "star/G",
+        "star/G2V"
+      ],
+      "massKg": 1.989e+30,
+      "radiusKm": 695700,
+      "temperatureK": 5778,
+      "magneticField": {
+        "strengthGauss": 1
+      },
+      "radiationOutput": 1,
+      "image": {
+        "url": "/images/star_types/G.webp"
+      },
+      "tags": [],
+      "areas": [],
+      "description": "The heart of our Solar System, Sol is a G-type main-sequence star (a yellow dwarf). It accounts for 99.8% of the system's total mass. Its energy, produced by nuclear fusion in its core, radiates outward, making life on Earth possible.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-mercury",
+      "parentId": "solar-system-sun",
+      "name": "Mercury",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 0.387099369,
+          "e": 0.20564101,
+          "i_deg": 7.003393,
+          "omega_deg": 29.20325,
+          "Omega_deg": 48.29734,
+          "M0_rad": 1.293803787
+        },
+        "n_rad_per_s": 8.266757627356099e-7
+      },
+      "massKg": 3.285e+23,
+      "radiusKm": 2439.7,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Sodium–Potassium Exosphere",
+        "composition": {
+          "Na": 0.6,
+          "K": 0.4
+        },
+        "main": "Na",
+        "pressure_bar": 1e-11
+      },
+      "axial_tilt_deg": 0.034,
+      "rotation_period_hours": 1407.6,
+      "description": "The smallest planet and closest to the Sun. Mercury is a world of extremes, with scorching daytime temperatures (430°C) and frigid nights (-180°C). It has no real atmosphere, only a thin exosphere, and its cratered surface resembles Earth's Moon.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-venus",
+      "parentId": "solar-system-sun",
+      "name": "Venus",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 0.7233367,
+          "e": 0.00676577,
+          "i_deg": 3.394466,
+          "omega_deg": 54.99739,
+          "Omega_deg": 76.60579,
+          "M0_rad": 3.0565372914
+        },
+        "n_rad_per_s": 3.2363948766142267e-7
+      },
+      "massKg": 4.867e+24,
+      "radiusKm": 6051.8,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Carbon Dioxide (Venus-like)",
+        "composition": {
+          "CO2": 0.965,
+          "N2": 0.035,
+          "SO2": 0.00015,
+          "H2O": 0.00002
+        },
+        "main": "CO2",
+        "pressure_bar": 92
+      },
+      "axial_tilt_deg": 177.36,
+      "rotation_period_hours": -5832.5,
+      "description": "Earth's 'sister planet' in size, but a hellish world. Venus suffers from a runaway greenhouse effect, trapping heat under a thick, toxic atmosphere of CO2 and sulfuric acid clouds. Its surface pressure is 92 times that of Earth, and it's the hottest planet in the system.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-earth",
+      "parentId": "solar-system-sun",
+      "name": "Earth",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 1.000004109,
+          "e": 0.01669952,
+          "i_deg": -0.003468,
+          "omega_deg": 103.02389,
+          "Omega_deg": 0,
+          "M0_rad": 4.1412009528
+        },
+        "n_rad_per_s": 1.990986570274424e-7
+      },
+      "massKg": 5.972e+24,
+      "radiusKm": 6371,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Nitrogen–Oxygen (Earth-like)",
+        "composition": {
+          "N2": 0.7769311220678322,
+          "O2": 0.20917376363364712,
+          "Ar": 0.00946262264056975,
+          "H2O": 0.003984262164450422,
+          "CO2": 0.00044822949350067237
+        },
+        "pressure_bar": 1.013,
+        "main": "N2"
+      },
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 0.71
+      },
+      "biosphere": {
+        "complexity": "complex",
+        "coverage": 0.8,
+        "biochemistry": "water-carbon",
+        "energy_source": "photosynthesis",
+        "morphologies": [
+          "microbial",
+          "flora",
+          "fauna"
+        ]
+      },
+      "axial_tilt_deg": 23.44,
+      "rotation_period_hours": 23.934,
+      "description": "The third planet from the Sun and the only known astronomical object to harbor life. It is an ocean world, with 71% of its surface covered in liquid water, protected by a strong magnetic field and a breathable nitrogen-oxygen atmosphere.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-luna",
+      "parentId": "solar-system-earth",
+      "name": "Luna",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "frame": "ecliptic",
+        "hostId": "solar-system-earth",
+        "hostMu": 398600441800000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 0.002569549,
+          "e": 0.0549006,
+          "i_deg": 5.145396,
+          "omega_deg": 119.14763,
+          "Omega_deg": 329.27502,
+          "M0_rad": 5.3755329874
+        },
+        "n_rad_per_s": 0.0000026617071994175714
+      },
+      "massKg": 7.342e+22,
+      "radiusKm": 1737.4,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 6.68,
+      "rotation_period_hours": 655.7,
+      "description": "Earth's only natural satellite and the largest relative to its host planet in the Solar System. It is tidally locked, always showing the same face to Earth. Its cratered, airless surface is composed of dark volcanic 'maria' and bright, ancient highlands.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-mars",
+      "parentId": "solar-system-sun",
+      "name": "Mars",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 1.523715265,
+          "e": 0.09341512,
+          "i_deg": 1.847523,
+          "omega_deg": 286.69336,
+          "Omega_deg": 49.48152,
+          "M0_rad": 1.4547738887
+        },
+        "n_rad_per_s": 1.0585763862948596e-7
+      },
+      "massKg": 6.39e+23,
+      "radiusKm": 3389.5,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Carbon Dioxide (Mars-like)",
+        "composition": {
+          "CO2": 0.95,
+          "N2": 0.027,
+          "Noble Gases": 0.016,
+          "H2O": 0.00021
+        },
+        "main": "CO2",
+        "pressure_bar": 0.006
+      },
+      "axial_tilt_deg": 25.19,
+      "rotation_period_hours": 24.6,
+      "description": "The fourth planet, known as the 'Red Planet' due to iron oxide (rust) on its surface. It's a cold desert world with a very thin CO2 atmosphere, polar ice caps, and the largest volcano (Olympus Mons) and canyon (Valles Marineris) in the Solar System.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-phobos",
+      "parentId": "solar-system-mars",
+      "name": "Phobos",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-mars",
+        "hostMu": 42643806000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0000626,
+          "e": 0.0151,
+          "i_deg": 1.093,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.6223949113506797
+        }
+      },
+      "massKg": 10600000000000000,
+      "radiusKm": 11.2,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 7.66,
+      "description": "The larger and innermost of Mars's two moons. It is a small, lumpy, and heavily cratered body, thought to be a captured asteroid. Phobos orbits so close to Mars that it will either crash into the planet or be torn apart into a ring in about 50 million years.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-deimos",
+      "parentId": "solar-system-mars",
+      "name": "Deimos",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-mars",
+        "hostMu": 42643806000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.000156,
+          "e": 0.00033,
+          "i_deg": 0.93,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.9604747090378383
+        }
+      },
+      "massKg": 1470000000000000,
+      "radiusKm": 6.2,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 30.35,
+      "description": "The smaller and outer of Mars's two moons. Like its sibling Phobos, Deimos is a small, dark, and irregularly shaped body, likely a captured C-type asteroid. Its surface is smoother than Phobos's, as many of its craters are filled with fine dust (regolith).",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-asteroid-belt",
+      "parentId": "solar-system-sun",
+      "name": "The Main Belt",
+      "kind": "body",
+      "roleHint": "belt",
+      "classes": [],
+      "radiusInnerKm": 329115315,
+      "radiusOuterKm": 508632758,
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 2.7,
+          "e": 0.07,
+          "i_deg": 10,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.1446310265857464
+        }
+      },
+      "tags": [],
+      "areas": [],
+      "description": "A torus-shaped region of space between Mars and Jupiter, occupied by millions of asteroids. This is leftover material from the early Solar System that was prevented from forming a planet by Jupiter's immense gravity. The largest object in the belt is the dwarf planet Ceres.",
+      "isNameUserDefined": true,
+      "massKg": 3e+21
+    },
+    {
+      "id": "solar-system-jupiter",
+      "parentId": "solar-system-sun",
+      "name": "Jupiter",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 5.202856048,
+          "e": 0.0483509,
+          "i_deg": 1.303907,
+          "omega_deg": 274.25666,
+          "Omega_deg": 100.52849,
+          "M0_rad": 1.9002607503
+        },
+        "n_rad_per_s": 1.678401142399484e-8
+      },
+      "massKg": 1.898e+27,
+      "radiusKm": 69911,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Hydrogen–Helium (Jupiter-like)",
+        "composition": {
+          "H2": 0.86,
+          "He": 0.13,
+          "CH4": 0.003,
+          "NH3": 0.00026,
+          "H2S": 0.00008
+        },
+        "main": "H2",
+        "pressure_bar": 1
+      },
+      "axial_tilt_deg": 3.13,
+      "rotation_period_hours": 9.925,
+      "description": "The fifth planet and the largest in the Solar System. This gas giant is more than twice as massive as all other planets combined. It's known for its colorful cloud bands of ammonia ice and the Great Red Spot, a giant storm that has raged for centuries.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-jupiter-rings",
+      "parentId": "solar-system-jupiter",
+      "name": "Jupiter's Rings",
+      "kind": "body",
+      "roleHint": "ring",
+      "classes": [],
+      "radiusInnerKm": 92000,
+      "radiusOuterKm": 226000,
+      "tags": [],
+      "areas": [],
+      "description": "A faint ring system composed of three main parts: an inner 'halo', a bright 'main' ring, and an outer 'gossamer' ring. Unlike Saturn's icy rings, Jupiter's are made of small, dark dust particles, likely kicked up from its small inner moons by meteoroid impacts.",
+      "isNameUserDefined": true,
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126678213999999980,
+        "t0": 1768150492547,
+        "elements": {
+          "a_AU": 0.001062849352440683,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.6047243767427481
+        }
+      },
+      "massKg": 150000000000000000000
+    },
+    {
+      "id": "solar-system-io",
+      "parentId": "solar-system-jupiter",
+      "name": "Io",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126686534000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00282,
+          "e": 0.0041,
+          "i_deg": 0.05,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.325338249388114
+        }
+      },
+      "massKg": 8.93e+22,
+      "radiusKm": 1821.6,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Sulfur Dioxide (Io-like)",
+        "composition": {
+          "SO2": 0.9,
+          "S": 0.1
+        },
+        "main": "SO2",
+        "pressure_bar": 1e-8
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 42.48,
+      "description": "The innermost Galilean moon, Io is the most volcanically active body in the Solar System. It is caught in a tidal 'tug-of-war' between Jupiter and the other moons, which flexes its interior and powers hundreds of volcanoes that erupt sulfur and lava.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-europa",
+      "parentId": "solar-system-jupiter",
+      "name": "Europa",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126686534000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00448,
+          "e": 0.009,
+          "i_deg": 0.47,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.2216403019719393
+        }
+      },
+      "massKg": 4.8e+22,
+      "radiusKm": 1560.8,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Tenuous Oxygen (Europa-like)",
+        "composition": {
+          "O2": 1
+        },
+        "main": "O2",
+        "pressure_bar": 1e-11
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 85.2,
+      "description": "A smooth, ice-covered world with a young surface crisscrossed by cracks and streaks. It is a prime candidate for life, as evidence strongly suggests a deep, liquid saltwater ocean exists beneath its 15-25 km thick ice shell, kept warm by tidal heating.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 1
+      }
+    },
+    {
+      "id": "solar-system-ganymede",
+      "parentId": "solar-system-jupiter",
+      "name": "Ganymede",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126686534000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00715,
+          "e": 0.0013,
+          "i_deg": 0.2,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.486533643549892
+        }
+      },
+      "massKg": 1.48e+23,
+      "radiusKm": 2634.1,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 171.6,
+      "description": "The largest moon in the Solar System, even larger than the planet Mercury. Ganymede is a differentiated icy world and is the only moon known to have its own magnetic field. Its surface has both dark, ancient, cratered regions and lighter, younger, grooved terrain.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 1
+      }
+    },
+    {
+      "id": "solar-system-callisto",
+      "parentId": "solar-system-jupiter",
+      "name": "Callisto",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126686534000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.01258,
+          "e": 0.0074,
+          "i_deg": 0.192,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.531239660985478
+        }
+      },
+      "massKg": 1.07e+23,
+      "radiusKm": 2410.3,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 400.5,
+      "description": "The outermost Galilean moon, Callisto has the oldest and most heavily cratered surface in the Solar System, indicating a lack of geological activity. It is a geologically 'dead' world, composed of roughly equal parts rock and ice. It may also hide a subsurface ocean.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 1
+      }
+    },
+    {
+      "id": "solar-system-saturn",
+      "parentId": "solar-system-sun",
+      "name": "Saturn",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 9.536342447,
+          "e": 0.05372581,
+          "i_deg": 2.486508,
+          "omega_deg": 338.90171,
+          "Omega_deg": 113.58544,
+          "M0_rad": 4.947404389
+        },
+        "n_rad_per_s": 6.761141147839354e-9
+      },
+      "massKg": 5.683e+26,
+      "radiusKm": 58232,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Hydrogen–Helium (Jupiter-like)",
+        "composition": {
+          "H2": 0.96,
+          "He": 0.03,
+          "CH4": 0.0045,
+          "NH3": 0.00012,
+          "H2S": 0.00004
+        },
+        "main": "H2",
+        "pressure_bar": 1
+      },
+      "axial_tilt_deg": 26.73,
+      "rotation_period_hours": 10.656,
+      "description": "The sixth planet and the second-largest, Saturn is a gas giant famous for its spectacular ring system. It is the least dense planet—it would float in water. Its atmosphere is a pale yellow, striped with bands of ammonia ice clouds and powerful winds.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-saturn-rings",
+      "parentId": "solar-system-saturn",
+      "name": "Saturn's Rings",
+      "kind": "body",
+      "roleHint": "ring",
+      "classes": [],
+      "radiusInnerKm": 66900,
+      "radiusOuterKm": 140180,
+      "description": "The most extensive and complex ring system in the Solar System. The rings are not solid but are made of billions of particles of water ice, with some rock and dust, ranging in size from a grain of sand to a house. They are incredibly thin, perhaps only 10 meters thick.",
+      "tags": [],
+      "areas": [],
+      "isNameUserDefined": true,
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37930046900000000,
+        "t0": 1768150492547,
+        "elements": {
+          "a_AU": 0.0006921221506396749,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0.32960368977622534
+        }
+      },
+      "massKg": 5e+23
+    },
+    {
+      "id": "solar-system-titan",
+      "parentId": "solar-system-saturn",
+      "name": "Titan",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00816,
+          "e": 0.0288,
+          "i_deg": 0.348,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.932549245144177
+        }
+      },
+      "massKg": 1.34e+23,
+      "radiusKm": 2574.7,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Methane Haze (Titan-like)",
+        "composition": {
+          "N2": 0.95,
+          "CH4": 0.05,
+          "HCN": 0.0000012
+        },
+        "main": "N2",
+        "pressure_bar": 1.45
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 382.6,
+      "description": "Saturn's largest moon and the only moon with a thick, Earth-like atmosphere (though it's 95% nitrogen and toxic). Its surface is -179°C, cold enough for liquid methane and ethane to form rivers, lakes, and seas in a 'hydrological' cycle similar to Earth's water cycle.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "methane",
+        "coverage": 0.05
+      }
+    },
+    {
+      "id": "solar-system-enceladus",
+      "parentId": "solar-system-saturn",
+      "name": "Enceladus",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00159,
+          "e": 0.0047,
+          "i_deg": 0.009,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.378906972412574
+        }
+      },
+      "massKg": 108000000000000000000,
+      "radiusKm": 252.1,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Water Vapor Plume (Enceladus-like)",
+        "composition": {
+          "H2O": 0.9,
+          "H2": 0.05,
+          "CO2": 0.03,
+          "CH4": 0.01
+        },
+        "main": "H2O",
+        "pressure_bar": 1e-9
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 32.88,
+      "description": "A small, bright white icy moon that is one of the most compelling places to search for life. It ejects massive plumes of water, ice, and organic molecules from 'tiger stripes' near its south pole, revealing a global subsurface ocean of liquid saltwater.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 1
+      }
+    },
+    {
+      "id": "solar-system-mimas",
+      "parentId": "solar-system-saturn",
+      "name": "Mimas",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00124,
+          "e": 0.0196,
+          "i_deg": 1.57,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.762193568853683
+        }
+      },
+      "massKg": 37500000000000000000,
+      "radiusKm": 198.2,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 22.56,
+      "description": "The smallest and innermost of Saturn's major moons, Mimas is nicknamed the 'Death Star' moon. It is dominated by the Herschel crater, a massive impact basin 139 km wide—nearly a third of the moon's own diameter—that almost shattered the icy body.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-rhea",
+      "parentId": "solar-system-saturn",
+      "name": "Rhea",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00352,
+          "e": 0.001,
+          "i_deg": 0.345,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0.7634431872120468
+        }
+      },
+      "massKg": 2.3e+21,
+      "radiusKm": 763.8,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 108.2,
+      "description": "Saturn's second-largest moon, Rhea is a heavily cratered, airless body of ice and rock. Its surface is ancient, with one hemisphere being brighter and more cratered than the other. Its surface also features bright, 'wispy' streaks, which are exposed ice cliffs.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-iapetus",
+      "parentId": "solar-system-saturn",
+      "name": "Iapetus",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0238,
+          "e": 0.0283,
+          "i_deg": 15.47,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.22858850785196
+        }
+      },
+      "massKg": 1.8e+21,
+      "radiusKm": 734.5,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 1903.6,
+      "description": "Saturn's 'yin-yang' moon, Iapetus is famous for its dramatic two-tone coloration. Its leading hemisphere is as dark as coal, while its trailing hemisphere is as bright as fresh snow. It also possesses a massive, 20-km-high equatorial ridge.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-uranus",
+      "parentId": "solar-system-sun",
+      "name": "Uranus",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 19.188641504,
+          "e": 0.04724571,
+          "i_deg": 0.77199,
+          "omega_deg": 97.03486,
+          "Omega_deg": 74.02823,
+          "M0_rad": 4.475668023
+        },
+        "n_rad_per_s": 2.3697689848418572e-9
+      },
+      "massKg": 8.681e+25,
+      "radiusKm": 25362,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Ice Giant (Uranus-like)",
+        "composition": {
+          "H2": 0.83,
+          "He": 0.15,
+          "CH4": 0.023,
+          "H2S": 0.0004
+        },
+        "main": "H2",
+        "pressure_bar": 1
+      },
+      "axial_tilt_deg": 97.77,
+      "rotation_period_hours": -17.24,
+      "description": "The seventh planet, an ice giant tipped on its side. Uranus rotates at a 98-degree angle, likely from a past collision, causing extreme seasons where its poles face the Sun for 42 years at a time. Its blue-green color comes from methane in its H-He atmosphere.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-uranus-rings",
+      "parentId": "solar-system-uranus",
+      "name": "Uranus' Rings",
+      "kind": "body",
+      "roleHint": "ring",
+      "classes": [],
+      "radiusInnerKm": 38000,
+      "radiusOuterKm": 98000,
+      "description": "Uranus is surrounded by 13 known rings. Unlike Saturn's bright, icy rings, these are extremely dark and narrow, composed of particles as dark as coal, likely water ice mixed with radiation-processed organic compounds. They were the first to be discovered after Saturn's.",
+      "tags": [],
+      "areas": [],
+      "isNameUserDefined": true,
+      "orbit": {
+        "hostId": "solar-system-uranus",
+        "hostMu": 5793959830000000,
+        "t0": 1768150492547,
+        "elements": {
+          "a_AU": 0.00045455192431425435,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.09215787196716
+        }
+      },
+      "massKg": 400000000000000000000
+    },
+    {
+      "id": "solar-system-titania",
+      "parentId": "solar-system-uranus",
+      "name": "Titania",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-uranus",
+        "hostMu": 5793939000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00291,
+          "e": 0.0011,
+          "i_deg": 0.34,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.7684307612745347
+        }
+      },
+      "massKg": 3.4e+21,
+      "radiusKm": 788.4,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 208.8,
+      "description": "The largest of Uranus's moons. This icy, rocky world shows signs of past geological activity. Its surface is cut by a system of enormous canyons and fault valleys, some stretching for 1,000 miles, indicating its interior expanded and cracked the crust long ago.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-oberon",
+      "parentId": "solar-system-uranus",
+      "name": "Oberon",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-uranus",
+        "hostMu": 5793939000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0039,
+          "e": 0.0014,
+          "i_deg": 0.058,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.966778972986873
+        }
+      },
+      "massKg": 3e+21,
+      "radiusKm": 761.4,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 323,
+      "description": "The outermost and second-largest of the major Uranian moons. Oberon has the most ancient and heavily cratered surface of Uranus's moons, showing little sign of past geological activity. Its dark, reddish surface is covered in impact craters, some with bright rays of ice.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-ariel",
+      "parentId": "solar-system-uranus",
+      "name": "Ariel",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-uranus",
+        "hostMu": 5793939000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00127,
+          "e": 0.0012,
+          "i_deg": 0.26,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.3283997576207125
+        }
+      },
+      "massKg": 1.29e+21,
+      "radiusKm": 578.9,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 60.48,
+      "description": "The brightest and youngest-surfaced of Uranus's moons. Ariel shows clear signs of geologic activity, with vast, interconnected canyons and fault valleys. Smooth plains suggest that 'cryovolcanism' (ice volcanoes) may have once resurfaced parts of the moon.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-neptune",
+      "parentId": "solar-system-sun",
+      "name": "Neptune",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 30.069992869,
+          "e": 0.00860409,
+          "i_deg": 1.770138,
+          "omega_deg": 273.09592,
+          "Omega_deg": 131.78287,
+          "M0_rad": 5.5546332065
+        },
+        "n_rad_per_s": 1.2082150547947647e-9
+      },
+      "massKg": 1.024e+26,
+      "radiusKm": 24622,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Ice Giant (Uranus-like)",
+        "composition": {
+          "H2": 0.8,
+          "He": 0.19,
+          "CH4": 0.015,
+          "H2S": 0.0003
+        },
+        "main": "H2",
+        "pressure_bar": 1
+      },
+      "axial_tilt_deg": 28.32,
+      "rotation_period_hours": 16.11,
+      "description": "The eighth and most distant planet, Neptune is a dark, cold ice giant whipped by supersonic winds. It has a vivid blue color from methane in its atmosphere. It was the first planet found through mathematical prediction rather than direct observation.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-neptune-rings",
+      "parentId": "solar-system-neptune",
+      "name": "Neptune's Rings",
+      "kind": "body",
+      "roleHint": "ring",
+      "classes": [],
+      "radiusInnerKm": 41900,
+      "radiusOuterKm": 62930,
+      "description": "Neptune is encircled by five faint, dark rings. They are notable for containing unstable, bright clumps of dust called 'arcs,' which are thought to be held in place by the gravity of the small moon Galatea. These rings are dusty and relatively young.",
+      "tags": [],
+      "areas": [],
+      "isNameUserDefined": true,
+      "orbit": {
+        "hostId": "solar-system-neptune",
+        "hostMu": 6834483199999999,
+        "t0": 1768150492547,
+        "elements": {
+          "a_AU": 0.0003503726340137006,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.8497775394846014
+        }
+      },
+      "massKg": 200000000000000000000
+    },
+    {
+      "id": "solar-system-triton",
+      "parentId": "solar-system-neptune",
+      "name": "Triton",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-neptune",
+        "hostMu": 6835100000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.00237,
+          "e": 0,
+          "i_deg": 157.3,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.105401925181754
+        },
+        "isRetrogradeOrbit": true
+      },
+      "massKg": 2.14e+22,
+      "radiusKm": 1353.4,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Nitrogen-Methane Exosphere (Pluto/Triton-like)",
+        "composition": {
+          "N2": 0.999,
+          "CH4": 0.001
+        },
+        "main": "N2",
+        "pressure_bar": 0.000014
+      },
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 140.8,
+      "description": "Neptune's largest moon and likely a captured Kuiper Belt Object. It is one of the coldest worlds known (-235°C), yet it is geologically active, with geysers of nitrogen gas erupting from its icy surface. It orbits Neptune 'backwards' in a retrograde orbit.",
+      "isNameUserDefined": true,
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 1
+      }
+    },
+    {
+      "id": "solar-system-kuiper-belt",
+      "parentId": "solar-system-sun",
+      "name": "Kuiper Belt",
+      "kind": "body",
+      "roleHint": "belt",
+      "classes": [],
+      "radiusInnerKm": 4487936121,
+      "radiusOuterKm": 7479893535,
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132712440018000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 40,
+          "e": 0.1,
+          "i_deg": 15,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.882914102919315
+        }
+      },
+      "tags": [],
+      "areas": [],
+      "description": "A vast, doughnut-shaped ring of icy bodies beyond the orbit of Neptune, from about 30 to 50 AU. It is a reservoir of comets and contains many dwarf planets, including Pluto. This is a cold, distant region containing remnants from the formation of the Solar System.",
+      "isNameUserDefined": true,
+      "massKg": 1e+22
+    },
+    {
+      "id": "solar-system-pluto",
+      "parentId": "bary-auto-id-1771453466692-imqf9ic5s",
+      "name": "Pluto",
+      "kind": "body",
+      "roleHint": "planet",
+      "classes": [],
+      "orbit": {
+        "hostId": "bary-auto-id-1771453466692-imqf9ic5s",
+        "hostMu": 975115229999.9999,
+        "t0": 1762339146908,
+        "n_rad_per_s": 0.000011513962834212866,
+        "elements": {
+          "a_AU": 0.00001405886379192334,
+          "e": 0.0002,
+          "i_deg": 112.78,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.492323280371092
+        }
+      },
+      "massKg": 1.303e+22,
+      "radiusKm": 1188.3,
+      "tags": [],
+      "areas": [],
+      "atmosphere": {
+        "name": "Nitrogen-Methane Exosphere (Pluto/Triton-like)",
+        "composition": {
+          "N2": 0.98,
+          "CH4": 0.01,
+          "CO": 0.01
+        },
+        "main": "N2",
+        "pressure_bar": 0.00001
+      },
+      "axial_tilt_deg": 119.5,
+      "rotation_period_hours": -153.3,
+      "description": "A dwarf planet in the Kuiper Belt, formerly classified as the ninth planet. It is a complex world of ice mountains and frozen nitrogen plains. Its highly eccentric orbit sometimes brings it closer to the Sun than Neptune. It has five known moons.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-charon",
+      "parentId": "bary-auto-id-1771453466692-imqf9ic5s",
+      "name": "Charon",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "bary-auto-id-1771453466692-imqf9ic5s",
+        "hostMu": 975115229999.9999,
+        "t0": 1762339146908,
+        "n_rad_per_s": 0.000011513962834212866,
+        "elements": {
+          "a_AU": 0.00011594113620807666,
+          "e": 0.0002,
+          "i_deg": 112.78,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.3507306267812993
+        }
+      },
+      "massKg": 1.58e+21,
+      "radiusKm": 606,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 153.3,
+      "description": "Pluto's largest moon, so large (half of Pluto's diameter) that the two are considered a binary dwarf planet system. They orbit a common barycenter located in the space between them. Charon is tidally locked to Pluto, so they both always show the same face to each other.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "construct-expanse-ceres",
+      "parentId": "solar-system-sun",
+      "name": "Ceres Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Colony",
+      "description": "The capital of the Belt. A dwarf planet hollowed out and spun up to provide 0.3G gravity at the outer tunnels.",
+      "gmNotes": "Home to 6 million Belters. The Docks, Medina District, Star Helix Police HQ. 'Down' is toward the surface.",
+      "IsTemplate": false,
+      "icon_type": "hexagon",
+      "icon_color": "#ffff00",
+      "crew": {
+        "current": 6000000,
+        "max": 10000000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          940000,
+          940000,
+          940000
+        ],
+        "massKg": 900000000000000000000,
+        "cargoCapacity_tonnes": 5000000000,
+        "rotation_period_hours": 2500,
+        "spinRadiusM": 470000,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [],
+      "fuel_tanks": [],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Geothermal/Fusion Grid",
+            "output_MW": 5000000
+          }
+        ],
+        "modules": [
+          "The Docks",
+          "Medina District",
+          "Gov Sector",
+          "Hydroponics"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 10000000000,
+          "consumables_current_person_days": 10000000000
+        }
+      },
+      "current_cargo_tonnes": 200000000,
+      "cargoDescription": "Water, Ice, Air",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 2.77,
+          "e": 0.075,
+          "i_deg": 10.6,
+          "omega_deg": 73,
+          "Omega_deg": 80,
+          "M0_rad": 1.2
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-expanse-eros",
+      "parentId": "solar-system-sun",
+      "name": "Eros Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Colony",
+      "description": "An elongated asteroid spun for gravity. A hub for gambling, vice, and illicit trade.",
+      "gmNotes": "The 'Vegas' of the Belt. Site of the Protomolecule incident.",
+      "IsTemplate": false,
+      "icon_type": "square",
+      "icon_color": "#ff00ff",
+      "crew": {
+        "current": 150000,
+        "max": 1500000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          22000,
+          7000,
+          7000
+        ],
+        "massKg": 6000000000000000,
+        "cargoCapacity_tonnes": 5000000,
+        "rotation_period_hours": 200,
+        "spinRadiusM": 3000,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-rcs-hydrazine",
+          "quantity": 500
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-hydrazine",
+          "capacity_units": 50000,
+          "current_units": 50000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Old Fission Core",
+            "output_MW": 2000
+          }
+        ],
+        "modules": [
+          "Casino Strip",
+          "Blue Falcon Hotel",
+          "Docking Ring"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 5000000,
+          "consumables_current_person_days": 4000000
+        }
+      },
+      "current_cargo_tonnes": 10000,
+      "cargoDescription": "Contraband",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 1.45,
+          "e": 0.22,
+          "i_deg": 10.8,
+          "omega_deg": 178,
+          "Omega_deg": 304,
+          "M0_rad": 0.5
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-expanse-tycho",
+      "parentId": "solar-system-sun",
+      "name": "Tycho Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Industrial",
+      "description": "The largest mobile construction platform in the system. Features a massive central sphere and two counter-rotating habitat rings.",
+      "gmNotes": "OPA HQ (Fred Johnson). Currently building the Nauvoo. Can move its orbit.",
+      "IsTemplate": false,
+      "icon_type": "hexagon",
+      "icon_color": "#ffcc00",
+      "crew": {
+        "current": 15000,
+        "max": 20000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          2000,
+          2000,
+          1000
+        ],
+        "massKg": 45000000000,
+        "cargoCapacity_tonnes": 10000000,
+        "rotation_period_hours": 100,
+        "spinRadiusM": 800,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 24
+        },
+        {
+          "engine_id": "engine-rcs-hydrazine",
+          "quantity": 500
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 1000000,
+          "current_units": 384462
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Massive Fusion Grid",
+            "output_MW": 50000
+          }
+        ],
+        "modules": [
+          "Construction Gantries",
+          "Habitation Rings",
+          "Command Sphere"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 50000000,
+          "consumables_current_person_days": 50000000
+        }
+      },
+      "current_cargo_tonnes": 5000000,
+      "cargoDescription": "Ship Parts",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 2.8,
+          "e": 0.08,
+          "i_deg": 5,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.2
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-expanse-anderson",
+      "parentId": "solar-system-sun",
+      "name": "Anderson Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Industrial",
+      "description": "A lonely cylinder in the outer belt. A key resupply depot for miners.",
+      "gmNotes": "Site of a massacre. Poor ventilation. Gritty industrial aesthetic.",
+      "IsTemplate": false,
+      "icon_type": "hexagon",
+      "icon_color": "#885500",
+      "crew": {
+        "current": 10000,
+        "max": 12000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          800,
+          200,
+          200
+        ],
+        "massKg": 5000000000,
+        "cargoCapacity_tonnes": 50000,
+        "rotation_period_hours": 30,
+        "spinRadiusM": 100,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-rcs-hydrazine",
+          "quantity": 50
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-water",
+          "capacity_units": 50000,
+          "current_units": 20000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Fission Reactor",
+            "output_MW": 500
+          }
+        ],
+        "modules": [
+          "Cargo Docks",
+          "Refinery",
+          "Market"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 500000,
+          "consumables_current_person_days": 200000
+        }
+      },
+      "current_cargo_tonnes": 10000,
+      "cargoDescription": "Ore & Supplies",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 3,
+          "e": 0.1,
+          "i_deg": 2,
+          "omega_deg": 45,
+          "Omega_deg": 0,
+          "M0_rad": 3
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-expanse-thoth",
+      "parentId": "solar-system-sun",
+      "name": "Thoth Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Research",
+      "description": "A stealth-composite station hidden in deep space. Hard to detect on sensors.",
+      "gmNotes": "Protogen secret lab. Heavily guarded. The source of the stealth ships.",
+      "IsTemplate": false,
+      "icon_type": "square",
+      "icon_color": "#bcb8b8",
+      "crew": {
+        "current": 50,
+        "max": 100
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          150,
+          80,
+          80
+        ],
+        "massKg": 2000000,
+        "cargoCapacity_tonnes": 500,
+        "rotation_period_hours": 15,
+        "spinRadiusM": 30,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-rcs-hydrazine",
+          "quantity": 24
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-hydrazine",
+          "capacity_units": 2000,
+          "current_units": 2000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Stealth Reactor",
+            "output_MW": 100
+          }
+        ],
+        "modules": [
+          "Secure Server Core",
+          "Labs",
+          "PDC Turrets"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 10000,
+          "consumables_current_person_days": 10000
+        }
+      },
+      "current_cargo_tonnes": 50,
+      "cargoDescription": "Research Data",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 3.2,
+          "e": 0,
+          "i_deg": 15,
+          "omega_deg": 0,
+          "Omega_deg": 120,
+          "M0_rad": 4.5
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-expanse-ganymede",
+      "parentId": "solar-system-ganymede",
+      "name": "Ganymede Ag Domes",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Colony",
+      "description": "Massive illuminated domes on the surface of Jupiter's largest moon. Mirrors focus sunlight to grow food.",
+      "gmNotes": "The breadbasket of the Belt. Critical strategic resource.",
+      "IsTemplate": false,
+      "icon_type": "square",
+      "icon_color": "#44ff44",
+      "crew": {
+        "current": 5000,
+        "max": 10000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          5000,
+          5000,
+          200
+        ],
+        "massKg": 2000000000,
+        "cargoCapacity_tonnes": 500000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": true
+      },
+      "engines": [],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-water",
+          "capacity_units": 1000000,
+          "current_units": 1000000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Magnetosphere Tap",
+            "output_MW": 10000
+          }
+        ],
+        "modules": [
+          "Orbital Mirrors",
+          "Hydroponic Bays",
+          "Maternity Ward"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 100000000,
+          "consumables_current_person_days": 100000000
+        }
+      },
+      "current_cargo_tonnes": 400000,
+      "cargoDescription": "Soybeans & Mushrooms",
+      "orbit": {
+        "hostId": "solar-system-ganymede",
+        "hostMu": 9800000000000,
+        "t0": 1762339146908,
+        "n_rad_per_s": 0.00001017,
+        "elements": {
+          "a_AU": 0.000017607870938767313,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      },
+      "placement": "Surface",
+      "ui_parentId": null
+    },
+    {
+      "id": "construct-expanse-phoebe",
+      "parentId": "solar-system-saturn",
+      "name": "Phoebe: Research Station",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Research",
+      "description": "A Protogen facility built into the retrograde moon Phoebe.",
+      "gmNotes": "Source of the Protomolecule. Dangerous. Burned by Mars.",
+      "IsTemplate": false,
+      "icon_type": "square",
+      "icon_color": "#4400aa",
+      "crew": {
+        "current": 0,
+        "max": 200
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          500,
+          500,
+          200
+        ],
+        "massKg": 100000000,
+        "cargoCapacity_tonnes": 2000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": true
+      },
+      "engines": [],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-hydrazine",
+          "capacity_units": 1000,
+          "current_units": 1000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Fission Core",
+            "output_MW": 500
+          }
+        ],
+        "modules": [
+          "Ice Core Drill",
+          "Bio-Labs"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 20000,
+          "consumables_current_person_days": 20000
+        }
+      },
+      "current_cargo_tonnes": 0,
+      "cargoDescription": "Samples",
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37900000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.086,
+          "e": 0.156,
+          "i_deg": 173,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.5
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "construct-lunar-lovell",
+      "parentId": "solar-system-luna",
+      "name": "Lovell City",
+      "kind": "construct",
+      "roleHint": "station",
+      "class": "Expanse/Station/Colony",
+      "description": "A massive subterranean city beneath the regolith. The seat of UN power off-Earth.",
+      "gmNotes": "Safe, bureaucratic, expensive. 0.16G natural gravity.",
+      "IsTemplate": false,
+      "icon_type": "square",
+      "icon_color": "#aaaaaa",
+      "crew": {
+        "current": 100000,
+        "max": 5000000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          10000,
+          10000,
+          500
+        ],
+        "massKg": 50000000000,
+        "cargoCapacity_tonnes": 50000000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": true
+      },
+      "engines": [],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-helium3",
+          "capacity_units": 500000,
+          "current_units": 500000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Helium-3 Fusion Grid",
+            "output_MW": 100000
+          }
+        ],
+        "modules": [
+          "Spaceport",
+          "UN High Command",
+          "Subsurface Rail"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 1000000000,
+          "consumables_current_person_days": 1000000000
+        }
+      },
+      "current_cargo_tonnes": 1000000,
+      "cargoDescription": "He3 & Regolith",
+      "orbit": {
+        "hostId": "solar-system-luna",
+        "hostMu": 4900271059999.999,
+        "t0": 1762339146908,
+        "n_rad_per_s": 0.0000026618,
+        "elements": {
+          "a_AU": 0.000011613801666229199,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0
+        }
+      },
+      "placement": "Surface",
+      "ui_parentId": null
+    },
+    {
+      "id": "ship-expanse-rocinante",
+      "parentId": "solar-system-sun",
+      "name": "Rocinante (Tachi)",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Corvette",
+      "description": "Legitimate salvage. A Martian Corvette class. Fast, deadly, and versatile.",
+      "gmNotes": "Hero ship. Capable of atmospheric landing and 10G+ burns.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#ff4400",
+      "crew": {
+        "current": 4,
+        "max": 15
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          46,
+          15,
+          15
+        ],
+        "massKg": 250000,
+        "cargoCapacity_tonnes": 100,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": true,
+        "has_landing_gear": true
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 2
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 10000,
+          "current_units": 5207
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Epstein Drive Cone",
+            "output_MW": 800
+          }
+        ],
+        "modules": [
+          "PDC Grid (6x)",
+          "Torpedo Tubes (2x)",
+          "Coffee Machine"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 600,
+          "consumables_current_person_days": 550
+        }
+      },
+      "current_cargo_tonnes": 20,
+      "cargoDescription": "Ammo & Coffee",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132751826999999990000,
+        "t0": 1763640079144,
+        "elements": {
+          "a_AU": 13.290204159724523,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3.4402037081602392
+        }
+      },
+      "placement": "Saturn - Uranus",
+      "ui_parentId": null
+    },
+    {
+      "id": "ship-expanse-nauvoo",
+      "parentId": "solar-system-sun",
+      "name": "LDSS Nauvoo",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Generation Ship",
+      "description": "The largest ship ever built. Intended for a century-long voyage. A self-contained world.",
+      "gmNotes": "Currently docked at Tycho. Future Medina Station.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#ffffff",
+      "crew": {
+        "current": 500,
+        "max": 50000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          2000,
+          500,
+          500
+        ],
+        "massKg": 2000000000,
+        "cargoCapacity_tonnes": 10000000,
+        "rotation_period_hours": 85.71428571428572,
+        "spinRadiusM": 1000,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 50
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 1000000,
+          "current_units": 1000000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Dual Fusion Core",
+            "output_MW": 20000
+          }
+        ],
+        "modules": [
+          "Agricultural Drum",
+          "Command Deck",
+          "Mormon Temple"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 1000000000,
+          "consumables_current_person_days": 100000000
+        }
+      },
+      "current_cargo_tonnes": 5000,
+      "cargoDescription": "Soil & Machinery",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 2.8,
+          "e": 0.08,
+          "i_deg": 5,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.201
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "ship-expanse-donnager",
+      "parentId": "solar-system-jupiter",
+      "name": "MCRN Donnager",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Battleship",
+      "description": "The Martian flagship. A city in space. Carries two corvettes internally.",
+      "gmNotes": "Patrolling Jupiter. Massive railguns. Increased engines for combat Gs.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#cc4400",
+      "crew": {
+        "current": 2000,
+        "max": 3000
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          500,
+          180,
+          100
+        ],
+        "massKg": 250000000,
+        "cargoCapacity_tonnes": 20000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 64
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 500000,
+          "current_units": 500000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Main Fusion Core",
+            "output_MW": 15000
+          }
+        ],
+        "modules": [
+          "Railgun Spine",
+          "Hangar Bay (2x Corvette)",
+          "CIC",
+          "Marine Barracks"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 500000,
+          "consumables_current_person_days": 500000
+        }
+      },
+      "current_cargo_tonnes": 5000,
+      "cargoDescription": "War Munitions",
+      "orbit": {
+        "hostId": "solar-system-jupiter",
+        "hostMu": 126000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.002,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 1.5
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "ship-expanse-canterbury",
+      "parentId": "solar-system-sun",
+      "name": "The Canterbury",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Transport",
+      "description": "A retrofitted colony ship hauling ice from Saturn to Ceres. Old and creaky.",
+      "gmNotes": "Remember the Cant. Low thrust, massive mass.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#a3a3a3",
+      "crew": {
+        "current": 50,
+        "max": 100
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          1000,
+          200,
+          200
+        ],
+        "massKg": 15000000,
+        "cargoCapacity_tonnes": 1000000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 8
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 200000,
+          "current_units": 200000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Auxiliary Reactor",
+            "output_MW": 2000
+          }
+        ],
+        "modules": [
+          "Ice Clamps",
+          "Processing Bay",
+          "Medical Bay"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 50000,
+          "consumables_current_person_days": 20000
+        }
+      },
+      "current_cargo_tonnes": 500000,
+      "cargoDescription": "Saturnian Ice",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 6.5,
+          "e": 0.15,
+          "i_deg": 3,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "ship-expanse-razorback",
+      "parentId": "solar-system-sun",
+      "name": "The Razorback",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Racer",
+      "description": "A modified pinnace. A fusion torch with seats. Incredible acceleration.",
+      "gmNotes": "Julie Mao's racer. Hard to catch.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#00aaff",
+      "crew": {
+        "current": 1,
+        "max": 2
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          20,
+          8,
+          6
+        ],
+        "massKg": 15000,
+        "cargoCapacity_tonnes": 1,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": true,
+        "has_landing_gear": true
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 1
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 800,
+          "current_units": 800
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Overclocked Drive",
+            "output_MW": 600
+          }
+        ],
+        "modules": [
+          "Crash Couches",
+          "High-G Tank"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 20,
+          "consumables_current_person_days": 20
+        }
+      },
+      "current_cargo_tonnes": 0,
+      "cargoDescription": "",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132751826999999990000,
+        "t0": 1763639396397,
+        "elements": {
+          "a_AU": 1.1078021920907324,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.6425823797069072
+        }
+      },
+      "placement": "Earth - Mars",
+      "ui_parentId": null
+    },
+    {
+      "id": "ship-expanse-scirocco",
+      "parentId": "solar-system-mars",
+      "name": "MCRN Scirocco",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Cruiser",
+      "description": "A heavy Martian patrol destroyer. Capable of deploying corvettes.",
+      "gmNotes": "Command ship. Heavy armor.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#dd3300",
+      "crew": {
+        "current": 200,
+        "max": 500
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          200,
+          60,
+          60
+        ],
+        "massKg": 12000000,
+        "cargoCapacity_tonnes": 2000,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": true,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 6
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-fusion-dt",
+          "capacity_units": 50000,
+          "current_units": 50000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "High-Output Fusion",
+            "output_MW": 4000
+          }
+        ],
+        "modules": [
+          "Internal Hangar (Corvette)",
+          "PDC Network",
+          "Torpedo Fabrication"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 50000,
+          "consumables_current_person_days": 50000
+        }
+      },
+      "current_cargo_tonnes": 500,
+      "cargoDescription": "Missiles",
+      "orbit": {
+        "hostId": "solar-system-mars",
+        "hostMu": 42800000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0005,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 3
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "ship-expanse-pella",
+      "parentId": "solar-system-sun",
+      "name": "The Pella",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Expanse/Ship/Frigate",
+      "description": "A heavy frigate with cruiser-level armament. Fast, aggressive, and packed with torpedoes.",
+      "gmNotes": "Free Navy Flagship. Marco Inaros. Hits way above its weight class.",
+      "IsTemplate": false,
+      "icon_type": "triangle",
+      "icon_color": "#aa0000",
+      "crew": {
+        "current": 30,
+        "max": 80
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          90,
+          25,
+          25
+        ],
+        "massKg": 600000,
+        "cargoCapacity_tonnes": 200,
+        "rotation_period_hours": 0,
+        "spinRadiusM": 0,
+        "can_aerobrake": false,
+        "has_landing_gear": false
+      },
+      "engines": [
+        {
+          "engine_id": "engine-fusion-epstein",
+          "quantity": 4
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-water",
+          "capacity_units": 15000,
+          "current_units": 15000
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Mil-Spec Fusion",
+            "output_MW": 1200
+          }
+        ],
+        "modules": [
+          "Rapid Fire Torpedoes",
+          "Heavy PDC Grid",
+          "CIC"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 1000,
+          "consumables_current_person_days": 1000
+        }
+      },
+      "current_cargo_tonnes": 50,
+      "cargoDescription": "Warheads",
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132700000000000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 2.5,
+          "e": 0.2,
+          "i_deg": 8,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 5.5
+        }
+      },
+      "placement": "High Orbit"
+    },
+    {
+      "id": "bary-auto-id-1771453466692-imqf9ic5s",
+      "kind": "barycenter",
+      "name": "Pluto-Charon Barycenter",
+      "parentId": "solar-system-sun",
+      "memberIds": [
+        "solar-system-pluto",
+        "solar-system-charon"
+      ],
+      "effectiveMassKg": 1.461e+22,
+      "orbit": {
+        "hostId": "solar-system-sun",
+        "hostMu": 132751826999999990000,
+        "t0": 1788264000000,
+        "elements": {
+          "a_AU": 39.482032494,
+          "e": 0.24884109,
+          "i_deg": 17.140025,
+          "omega_deg": 113.7573,
+          "Omega_deg": 110.30078,
+          "M0_rad": 0.9353749679
+        },
+        "n_rad_per_s": 8.030884159320983e-10
+      },
+      "tags": []
+    },
+    {
+      "id": "solar-system-tethys",
+      "parentId": "solar-system-saturn",
+      "name": "Tethys",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0019694063733756073,
+          "e": 0.0001,
+          "i_deg": 1.12,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 0.8
+        }
+      },
+      "massKg": 617400000000000000000,
+      "radiusKm": 531.1,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 45.31,
+      "description": "A mid-sized moon of almost pure water ice — one of the most reflective bodies in the solar system. Scarred by the enormous Odysseus crater and the vast Ithaca Chasma canyon. It holds Mimas in a 2:1 orbital resonance.",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "solar-system-dione",
+      "parentId": "solar-system-saturn",
+      "name": "Dione",
+      "kind": "body",
+      "roleHint": "moon",
+      "classes": [],
+      "orbit": {
+        "hostId": "solar-system-saturn",
+        "hostMu": 37931187000000000,
+        "t0": 1762339146908,
+        "elements": {
+          "a_AU": 0.0025227364415956223,
+          "e": 0.0022,
+          "i_deg": 0.019,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 4.1
+        }
+      },
+      "massKg": 1.0955e+21,
+      "radiusKm": 561.4,
+      "tags": [],
+      "areas": [],
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 65.69,
+      "description": "An ice moon streaked with bright wispy chasms over a possible deep internal ocean. Its 2:1 orbital resonance with Enceladus is the engine that keeps pumping that smaller moon's eccentricity — and so its famous geysers.",
+      "isNameUserDefined": true
+    }
+  ],
+  "rulePackId": "starter-sf-pack",
+  "rulePackVersion": "0.1.3",
+  "tags": [],
+  "toytownFactor": 0,
+  "isManuallyEdited": true
+}

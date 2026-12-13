@@ -23,7 +23,7 @@
      "node_deg": 88.18096738475474,
      "peri_deg": 93.43805617560334,
      "m0_deg": 97.22080956965036,
-     "epoch_s": 63675374400,
+     "epoch_s": 560174400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Mar-11_23:30:18)"
@@ -61,7 +61,7 @@
      "node_deg": 102.0936040644649,
      "peri_deg": 214.929448437672,
      "m0_deg": 202.0276841771851,
-     "epoch_s": 63674856000,
+     "epoch_s": 559656000,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Mar-11_23:31:29)"
@@ -99,7 +99,7 @@
      "node_deg": 1.987689958940372,
      "peri_deg": 147.5314855804356,
      "m0_deg": 153.7200599502793,
-     "epoch_s": 63704664000,
+     "epoch_s": 589464000,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Aug-08_17:16:42)"
@@ -137,7 +137,7 @@
      "node_deg": 198.890690203614,
      "peri_deg": 74.48073064224968,
      "m0_deg": 89.17081861670457,
-     "epoch_s": 63689025600,
+     "epoch_s": 573825600,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_05:52:39)"
@@ -175,7 +175,7 @@
      "node_deg": 272.739499787328,
      "peri_deg": 12.48531951169535,
      "m0_deg": 62.93200483515303,
-     "epoch_s": 63702244800,
+     "epoch_s": 587044800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_05:55:21)"
@@ -213,7 +213,7 @@
      "node_deg": 126.4097012432332,
      "peri_deg": 249.5556195190587,
      "m0_deg": 64.1029188925975,
-     "epoch_s": 63717364800,
+     "epoch_s": 602164800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_06:14:58)"
@@ -251,7 +251,7 @@
      "node_deg": 353.720385973229,
      "peri_deg": 330.7572870337513,
      "m0_deg": 248.182134821679,
-     "epoch_s": 63687556800,
+     "epoch_s": 572356800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2025-Aug-02_14:41:45)"
@@ -289,7 +289,7 @@
      "node_deg": 185.8099225622826,
      "peri_deg": 182.1023141852715,
      "m0_deg": 34.4783703968713,
-     "epoch_s": 63703713600,
+     "epoch_s": 588513600,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_07:27:23)"
@@ -327,7 +327,7 @@
      "node_deg": 107.3646107027831,
      "peri_deg": 15.90032431914877,
      "m0_deg": 284.7820366128574,
-     "epoch_s": 63720734400,
+     "epoch_s": 605534400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Nov-24_05:35:05)"
@@ -365,7 +365,7 @@
      "node_deg": 245.5976619005242,
      "peri_deg": 34.80142256554952,
      "m0_deg": 78.99689068983727,
-     "epoch_s": 63655156800,
+     "epoch_s": 539956800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_07:27:32)"
@@ -403,7 +403,7 @@
      "node_deg": 321.1166185514076,
      "peri_deg": 326.5934232449582,
      "m0_deg": 196.9285605129434,
-     "epoch_s": 63719179200,
+     "epoch_s": 603979200,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_07:27:33)"
@@ -441,7 +441,7 @@
      "node_deg": 140.8531686075577,
      "peri_deg": 299.7697879063841,
      "m0_deg": 354.6350857666544,
-     "epoch_s": 63714945600,
+     "epoch_s": 599745600,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_07:27:40)"
@@ -479,7 +479,7 @@
      "node_deg": 108.2883510952825,
      "peri_deg": 157.9724405723115,
      "m0_deg": 211.351357034062,
-     "epoch_s": 63725054400,
+     "epoch_s": 609854400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_07:27:42)"
@@ -517,7 +517,7 @@
      "node_deg": 35.75311498678663,
      "peri_deg": 217.0226306467055,
      "m0_deg": 48.33003130896311,
-     "epoch_s": 63717710400,
+     "epoch_s": 602510400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-05_11:14:27)"
@@ -555,7 +555,7 @@
      "node_deg": 58.04665505626957,
      "peri_deg": 347.0753748028603,
      "m0_deg": 31.7969947555402,
-     "epoch_s": 63744926400,
+     "epoch_s": 629726400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-06_05:34:04)"
@@ -593,7 +593,7 @@
      "node_deg": 334.3873198093769,
      "peri_deg": 358.4029514297945,
      "m0_deg": 121.621648009073,
-     "epoch_s": 63727300800,
+     "epoch_s": 612100800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-06_05:34:06)"
@@ -631,7 +631,7 @@
      "node_deg": 23.45112270752874,
      "peri_deg": 33.01160310229546,
      "m0_deg": 42.16934816540649,
-     "epoch_s": 63711144000,
+     "epoch_s": 595944000,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2025-Aug-02_09:08:57)"
@@ -669,7 +669,7 @@
      "node_deg": 14.16924693095037,
      "peri_deg": 50.67177060364162,
      "m0_deg": 324.0162322228883,
-     "epoch_s": 63708033600,
+     "epoch_s": 592833600,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-06_05:34:11)"
@@ -707,7 +707,7 @@
      "node_deg": 10.6442659385386,
      "peri_deg": 92.37944219135802,
      "m0_deg": 304.9588549795448,
-     "epoch_s": 63703022400,
+     "epoch_s": 587822400,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-06_05:34:13)"
@@ -745,7 +745,7 @@
      "node_deg": 41.7124635817795,
      "peri_deg": 42.96125950381138,
      "m0_deg": 137.6143878072076,
-     "epoch_s": 63698011200,
+     "epoch_s": 582811200,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Jun-06_05:34:13)"
@@ -783,7 +783,7 @@
      "node_deg": 93.32333661497546,
      "peri_deg": 118.7881266806293,
      "m0_deg": 81.93404139232919,
-     "epoch_s": 63706132800,
+     "epoch_s": 590932800,
      "frame": "heliocentric ecliptic J2000"
     },
     "src": "jpl-horizons (solution 2026-Aug-20_09:28:46)"

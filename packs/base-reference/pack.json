@@ -20480,6 +20480,53 @@
      }
     },
     {
+     "id": "lunar-soil-mature-mare-low-ti",
+     "names": {
+      "physics": "mature low-titanium lunar mare soil (Apollo 15, 15041)",
+      "plain": "Moon dust (pale maria)",
+      "story": "regolith"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "the ground of an airless rocky world after long exposure to space: grey to the eye, a few to twenty per cent reflective, rising slowly towards the red",
+     "optical": {
+      "reflectance": {
+       "kind": "table",
+       "lambda_nm": [
+        400.0,
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        650.0,
+        700.0,
+        750.0,
+        900.0,
+        1000.0
+       ],
+       "r": [
+        0.044043,
+        0.05116,
+        0.057992,
+        0.065089,
+        0.071176,
+        0.077201,
+        0.082081,
+        0.086666,
+        0.091691,
+        0.097257
+       ],
+       "quantity": "reflectance factor",
+       "i_deg": 30.0,
+       "e_deg": 0.0,
+       "maturity": "mature",
+       "src": "taylor2001-lscc",
+       "check": "unverified",
+       "note": "laboratory spectrum of Apollo soil 15041, relative to a Lambertian surface; space weathering (nanophase iron) darkens and reddens soil as it matures; interpolate linearly, hold the ends"
+      }
+     }
+    },
+    {
      "id": "lunar-soil-submature-mare",
      "names": {
       "physics": "submature lunar mare soil (Apollo 17, 71501)",
@@ -21506,6 +21553,423 @@
        "src": "fuller1998",
        "check": "authored",
        "note": "an estimate of Fuller et al. 1998's curve as Gao et al. 2017 plot and describe it (k rising below 0.45 um from vibrational modes, scattering beyond, n near 2); not read from the handbook's table (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
+     "id": "so2-frost",
+     "names": {
+      "physics": "sulphur dioxide frost",
+      "plain": "white volcanic frost",
+      "story": "volcano snow"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "SO2 frozen out of a volcano's plume: Io's white rings and bright plains (Carlson et al. 2007)",
+     "optical": {
+      "refractive_index": {
+       "kind": "table",
+       "lambda_nm": [
+        260.0,
+        280.0,
+        300.0,
+        320.0,
+        330.0,
+        340.0,
+        350.0,
+        360.0,
+        380.0,
+        400.0,
+        500.0,
+        600.0,
+        700.0,
+        900.0
+       ],
+       "n": [
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5,
+        1.5
+       ],
+       "k": [
+        0.005,
+        0.01,
+        0.003,
+        0.0005,
+        5e-05,
+        5e-06,
+        1e-05,
+        3e-06,
+        3e-07,
+        1e-07,
+        1e-07,
+        1e-07,
+        1e-07,
+        1e-07
+       ],
+       "src": "carlson2007-io",
+       "check": "authored",
+       "at_k": 125.0,
+       "note": "n 1.50, the visible value of SO2 crystal at 125 K (Schmitt et al. 1994, SSHADE, src schmitt1994); k an estimate drawn to the band places Carlson et al. 2007 give (sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm), clear in the visible; not a measured table (fudge register, l5-io-plume-k)"
+      }
+     }
+    },
+    {
+     "id": "sulfur-short-chain",
+     "names": {
+      "physics": "short-chain sulphur (S3 and S4)",
+      "plain": "red sulphur",
+      "story": "red brimstone"
+     },
+     "recipe": {
+      "s": 1.0
+     },
+     "by": "mass",
+     "note": "the red sulphur a plume's S2 gas condenses as (Spencer et al. 2000), metastable and relaxing to yellow S8 (Carlson et al. 2007): Pele's red ring",
+     "optical": {
+      "refractive_index": {
+       "kind": "table",
+       "lambda_nm": [
+        380.0,
+        400.0,
+        420.0,
+        440.0,
+        460.0,
+        480.0,
+        500.0,
+        530.0,
+        560.0,
+        590.0,
+        610.0,
+        630.0,
+        650.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        2.35,
+        2.3,
+        2.25,
+        2.2,
+        2.16,
+        2.13,
+        2.11,
+        2.086,
+        2.064,
+        2.046,
+        2.037,
+        2.031,
+        2.025,
+        2.01,
+        1.99,
+        1.97
+       ],
+       "k": [
+        0.012,
+        0.01,
+        0.008,
+        0.006,
+        0.006,
+        0.007,
+        0.009,
+        0.01,
+        0.008,
+        0.003,
+        0.0008,
+        0.0002,
+        5e-05,
+        1e-05,
+        2e-06,
+        1e-06
+       ],
+       "src": "carlson2007-io",
+       "check": "authored",
+       "note": "n alpha sulphur's estimated index (src fuller1998, as sulfur-haze); k an estimate drawn to the band places Carlson et al. 2007 give after Meyer et al. 1972 (S3 centred at 400 nm reaching 500 nm, S4 near 530 nm from 460 to 590 nm) with an authored peak of 0.01; not a measured table (fudge register, l5-io-plume-k)"
+      }
+     }
+    },
+    {
+     "id": "water-ammonia",
+     "names": {
+      "physics": "aqueous ammonia (H2O-NH3 solution)",
+      "plain": "water-ammonia",
+      "story": "ammonia water"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "ammonia keeps water liquid far below 273 K; an icy moon's or a cold world's sea can be this",
+     "solution": {
+      "solvent": "h2o",
+      "solute": "nh3",
+      "ions": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "a weak base: hardly splits"
+      },
+      "osmotic": {
+       "v": 1.0,
+       "unit": "1",
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "ideal where the measured liquidus does not reach (several solutes at once)"
+      },
+      "liquidus": {
+       "kind": "table",
+       "columns": [
+        "solute_mass_fraction",
+        "depression_k"
+       ],
+       "units": [
+        "1",
+        "K"
+       ],
+       "rows": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.005,
+         0.55
+        ],
+        [
+         0.01,
+         1.14
+        ],
+        [
+         0.02,
+         2.32
+        ],
+        [
+         0.03,
+         3.53
+        ],
+        [
+         0.04,
+         4.78
+        ],
+        [
+         0.05,
+         6.08
+        ],
+        [
+         0.06,
+         7.43
+        ],
+        [
+         0.07,
+         8.95
+        ],
+        [
+         0.08,
+         10.34
+        ],
+        [
+         0.09,
+         11.9
+        ],
+        [
+         0.1,
+         13.55
+        ],
+        [
+         0.12,
+         17.13
+        ],
+        [
+         0.14,
+         21.13
+        ],
+        [
+         0.16,
+         25.63
+        ],
+        [
+         0.18,
+         30.7
+        ],
+        [
+         0.2,
+         36.42
+        ],
+        [
+         0.22,
+         43.36
+        ],
+        [
+         0.24,
+         51.38
+        ],
+        [
+         0.26,
+         60.77
+        ],
+        [
+         0.28,
+         71.66
+        ],
+        [
+         0.3,
+         84.06
+        ]
+       ],
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "freezing point depression below the pure solvent's melting point, at 1 atm"
+      },
+      "eutectic": {
+       "solute_mass_fraction": {
+        "v": 0.326,
+        "unit": "1",
+        "src": "marion2012",
+        "check": "unverified",
+        "note": "28.4 mol/kg NH3"
+       },
+       "depression_k": {
+        "v": 96.95,
+        "unit": "K",
+        "src": "marion2012",
+        "check": "unverified",
+        "note": "176.2 K: ice and ammonia dihydrate freeze together"
+       },
+       "src": "marion2012"
+      }
+     }
+    },
+    {
+     "id": "salt-water",
+     "names": {
+      "physics": "sodium chloride brine",
+      "plain": "salt water",
+      "story": "brine"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "Earth's sea is about 3.5 % salt by mass and freezes near 271 K",
+     "solution": {
+      "solvent": "h2o",
+      "solute": "nacl",
+      "solute_molar_kg": {
+       "v": 0.05844,
+       "unit": "kg mol-1",
+       "src": "crc-handbook",
+       "check": "unverified",
+       "note": "NaCl"
+      },
+      "ions": {
+       "v": 2.0,
+       "unit": "1",
+       "src": "robinson-stokes1959",
+       "check": "unverified",
+       "note": "Na+ and Cl-"
+      },
+      "osmotic": {
+       "v": 0.93,
+       "unit": "1",
+       "src": "robinson-stokes1959",
+       "check": "unverified",
+       "note": "near 2 mol/kg"
+      },
+      "liquidus": {
+       "kind": "table",
+       "columns": [
+        "solute_mass_fraction",
+        "depression_k"
+       ],
+       "units": [
+        "1",
+        "K"
+       ],
+       "rows": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.005,
+         0.3
+        ],
+        [
+         0.01,
+         0.59
+        ],
+        [
+         0.02,
+         1.19
+        ],
+        [
+         0.03,
+         1.79
+        ],
+        [
+         0.04,
+         2.41
+        ],
+        [
+         0.05,
+         3.05
+        ],
+        [
+         0.06,
+         3.7
+        ],
+        [
+         0.07,
+         4.38
+        ],
+        [
+         0.08,
+         5.08
+        ],
+        [
+         0.09,
+         5.81
+        ],
+        [
+         0.1,
+         6.56
+        ],
+        [
+         0.12,
+         8.18
+        ],
+        [
+         0.14,
+         9.94
+        ],
+        [
+         0.16,
+         11.89
+        ],
+        [
+         0.18,
+         14.04
+        ],
+        [
+         0.2,
+         16.46
+        ],
+        [
+         0.22,
+         19.18
+        ]
+       ],
+       "src": "crc-concentrative",
+       "check": "unverified",
+       "note": "freezing point depression below the pure solvent's melting point, at 1 atm"
       }
      }
     },
@@ -23013,6 +23477,40 @@
      "note": "the first reaction split by an accelerator (Cockcroft and Walton, 1932)"
     },
     {
+     "id": "proton-lithium-6",
+     "names": {
+      "physics": "proton-lithium-6 fusion",
+      "plain": "hydrogen and lithium-6",
+      "story": "p-Li6"
+     },
+     "kind": "fusion",
+     "reactants": [
+      {
+       "of": "h1",
+       "n": 1,
+       "kept_as": "h2"
+      },
+      {
+       "of": "li6",
+       "n": 1
+      }
+     ],
+     "products": [
+      {
+       "of": "he3",
+       "n": 1
+      },
+      {
+       "of": "he4",
+       "n": 1
+      }
+     ],
+     "stored": "apart",
+     "available": "manufactured",
+     "src": "chung-atomic-rockets",
+     "note": "aneutronic; the helium-3 it makes can burn with deuterium. The fuel of Atomic Rockets' hydrogen-lithium-6 fusor"
+    },
+    {
      "id": "proton-proton",
      "names": {
       "physics": "proton-proton chain (four protons to helium-4)",
@@ -23848,6 +24346,12 @@
      "doi": "10.1111/j.1365-246X.2004.02330.x"
     },
     {
+     "id": "carlson2007-io",
+     "text": "Carlson, R. W., Kargel, J. S., Doute, S., Soderblom, L. A. and Dalton, J. B. 2007, Io's surface composition, in Io after Galileo, ed. R. M. C. Lopes and J. R. Spencer, Springer-Praxis, ch. 9: section 9.2.2 (sulphur allotropes S3 at 400 nm, S4 near 530 nm, after Meyer et al. 1972) and 9.2.3 (SO2 frost's sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm)",
+     "status": "unverified",
+     "url": "https://lasp.colorado.edu/mop/files/2018/07/Chapter-9.pdf"
+    },
+    {
      "id": "carrillosanchez2016",
      "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
      "status": "unverified",
@@ -23908,6 +24412,12 @@
      "doi": "10.1142/S0218271801000822"
     },
     {
+     "id": "chung-atomic-rockets",
+     "text": "Chung, W. Atomic Rockets, projectrho.com: the Engine List pages (chemical, electric, nuclear thermal, antimatter, fusion and pulse drives), read 9 Dec 2026. The drives the mixes are checked against, and the hydrogen-lithium-6 fusor that names the proton-lithium-6 mix",
+     "status": "verified",
+     "url": "https://www.projectrho.com/public_html/rocket/enginelist3.php"
+    },
+    {
      "id": "clark1972-ignition",
      "text": "Clark, J. D. 1972, Ignition! An informal history of liquid rocket propellants, Rutgers University Press: the nitric acids (WFNA, RFNA, IRFNA, AK-27), peroxide, the boranes, chlorine trifluoride and fluorine, and what each was burned with",
      "status": "unverified",
@@ -23962,6 +24472,11 @@
      "text": "Crane, L. and Westmoreland, S. 2009, Are black hole starships possible?, arXiv:0908.1803: a small black hole made by focused gamma rays radiates the mass fed to it as Hawking radiation, the only way known to turn ordinary matter wholly to energy",
      "status": "unverified",
      "url": "https://arxiv.org/abs/0908.1803"
+    },
+    {
+     "id": "crc-concentrative",
+     "text": "CRC Handbook of Chemistry and Physics, 'Concentrative properties of aqueous solutions: density, refractive index, freezing point depression, and viscosity' (after Wolf, A. V. 1966, Aqueous Solutions and Body Fluids, Hoeber); freezing point depression against mass percent for ammonia and sodium chloride",
+     "status": "unverified"
     },
     {
      "id": "crc-h2so4",
@@ -24449,6 +24964,12 @@
      "doi": "10.1016/j.nuclphysb.2005.09.041"
     },
     {
+     "id": "marion2012",
+     "text": "Marion, G. M., Kargel, J. S., Catling, D. C. and Lunine, J. I. 2012, Icarus 220, 932: modeling ammonia-ammonium aqueous chemistries in the Solar System's icy bodies; the ice and ammonia dihydrate peritectic at 176.2 K with 28.4 mol/kg NH3 (Kargel et al. 1991)",
+     "status": "unverified",
+     "doi": "10.1016/j.icarus.2012.06.016"
+    },
+    {
      "id": "marshall-deans2013",
      "text": "Marshall, W. M. and Deans, M. C. 2013, Recommended figures of merit for green monopropellants, NASA Glenn Research Center (NTRS 20140009573), Table 1: hydrazine 1004 kg/m3 at 300 K",
      "status": "unverified",
@@ -24890,6 +25411,11 @@
      "doi": "10.1063/1.4864752"
     },
     {
+     "id": "robinson-stokes1959",
+     "text": "Robinson, R. A. and Stokes, R. H. 1959, Electrolyte Solutions, 2nd edn, Butterworths, appendix 8.10 (osmotic coefficient of NaCl about 0.93 near 2 mol/kg)",
+     "status": "unverified"
+    },
+    {
      "id": "rocha2013",
      "text": "Rocha, M. et al. 2013, MNRAS 430, 81: cosmological simulations with self-interacting dark matter I, constant-density cores and substructure",
      "status": "verified",
@@ -24936,6 +25462,13 @@
      "text": "Schmidt, R. and Wagner, W. 1985, Fluid Phase Equilibria 19, 175: a new form of the equation of state for pure substances and its application to oxygen",
      "status": "unverified",
      "doi": "10.1016/0378-3812(85)87016-3"
+    },
+    {
+     "id": "schmitt1994",
+     "text": "Schmitt, B., de Bergh, C., Lellouch, E., Maillard, J.-P., Barbe, A. and Doute, S. 1994, Icarus 111, 79: identification of three absorption bands in the 2-um spectrum of Io; optical constants of SO2 crystal at 125 K in SSHADE/GhoSST, doi 10.26302/SSHADE/EXPERIMENT_BS_20130124_002, whose real part is held at the visible value n = 1.50",
+     "status": "unverified",
+     "doi": "10.1006/icar.1994.1134",
+     "url": "https://sshade.eu/data/SPECTRUM_BS_20130124_002"
     },
     {
      "id": "schneider2012",
@@ -25044,6 +25577,12 @@
      "text": "Span, R., Lemmon, E. W., Jacobsen, R. T., Wagner, W. and Yokozeki, A. 2000, J. Phys. Chem. Ref. Data 29, 1361: a reference equation of state for the thermodynamic properties of nitrogen from 63.151 to 1000 K and pressures to 2200 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.1349047"
+    },
+    {
+     "id": "spencer2000",
+     "text": "Spencer, J. R., Jessup, K. L., McGrath, M. A., Ballester, G. E. and Yelle, R. 2000, Science 288, 1208: discovery of gaseous S2 in Io's Pele plume",
+     "status": "unverified",
+     "doi": "10.1126/science.288.5469.1208"
     },
     {
      "id": "sromovsky2019",

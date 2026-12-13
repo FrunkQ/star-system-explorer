@@ -693,3 +693,53 @@ pub fn radar_ranges(r: &Radar) -> RadarRanges {
         references: vec![Reference::parse(R_RADAR)],
     }
 }
+
+/// One band a view's lenses draw in, as a wavelength span (SN1).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewBand {
+    pub id: String,
+    pub from_m: f64,
+    pub to_m: f64,
+}
+
+/// The view bands and which field instruments see a lens (base-light
+/// `sensing.view_bands`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ViewBands {
+    pub bands: Vec<ViewBand>,
+    /// A field instrument's method to the band it draws ("magnetometer": "mag").
+    #[serde(default)]
+    pub fields: std::collections::BTreeMap<String, String>,
+}
+
+/// The view bands base-light carries.
+pub fn base_view_bands() -> Result<ViewBands, String> {
+    let v: serde_json::Value =
+        serde_json::from_str(sse_light::table::base_light_json()).map_err(|e| e.to_string())?;
+    let s = v
+        .pointer("/provides/other/sensing/view_bands")
+        .ok_or("base-light has no view bands")?;
+    serde_json::from_value(s.clone()).map_err(|e| e.to_string())
+}
+
+/// SN1: the view bands a sensor sees, in the order the table lists them. A
+/// field instrument sees the band its method names (a magnetometer: the
+/// magnetic field); any other sees each band its wavelength span overlaps.
+/// So a sensor's lenses are what it physically catches, never a label.
+pub fn bands_seen(sensor: &Sensor, vb: &ViewBands) -> Vec<String> {
+    if let Some(b) = vb.fields.get(&sensor.method) {
+        return vec![b.clone()];
+    }
+    if matches!(sensor.method.as_str(), "magnetometer" | "gradiometer") {
+        return vec![];
+    }
+    let (lo, hi) = (
+        sensor.from_m.min(sensor.to_m),
+        sensor.from_m.max(sensor.to_m),
+    );
+    vb.bands
+        .iter()
+        .filter(|b| lo < b.to_m && hi > b.from_m)
+        .map(|b| b.id.clone())
+        .collect()
+}

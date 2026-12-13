@@ -16,7 +16,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { pictureFrame, pictureNow, subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, mountGlobe, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
+  import { LIBRARY, liquidOf, mountGlobe, withLiquid, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 
   let { ctx, scene, params }: { ctx: PlayerContext; scene: PlayerScene; params: Record<string, Json> } = $props();
@@ -48,8 +48,10 @@
       const r = await ctx.ground!.surfaceTiles(sys, body);
       if (g !== gen) return;
       if (r.ok) {
-        globes.set(key, r.tiles);
-        tiles = r.tiles;
+        // A sea coloured by its own liquid's optics (renderer liquid-optics.ts), where the read carried the world's record.
+        const laid = withLiquid(r.tiles, liquidOf((r as { record?: unknown }).record, body));
+        globes.set(key, laid);
+        tiles = laid;
       } else if (++tries < 20) setTimeout(() => void ask(), 250);
       else failed = r.message;
     };
@@ -61,7 +63,7 @@
   // The air the GM's kernel read for this world, sent with the orbit; kept as text so a new send of the same air does not stir the globe.
   const airText = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.air ? JSON.stringify(sh.air) : "";
+    return sh && "scope" in sh && sh.selected === address && sh.air ? JSON.stringify(sh.air) : "";
   });
   const air = $derived(airText ? (JSON.parse(airText) as AirFacts) : null);
   let w = $state(0);
@@ -109,7 +111,7 @@
   const TILT = 0.28;
   const ship = $derived.by(() => {
     const sh = ctx.shown?.();
-    return sh && "scope" in sh && sh.focus === address && sh.ship ? sh.ship : "";
+    return sh && "scope" in sh && sh.selected === address && sh.ship ? sh.ship : "";
   });
   let phase = $state(0);
   $effect(() => {

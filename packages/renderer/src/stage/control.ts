@@ -5,7 +5,7 @@
 // an eye held still with the head turned (Look around, Fly), a field of view and a roll. Pure and DOM-free so it is
 // tested in node; `bindCam` attaches it to an element. Presentation only: a camera, never anything piloted, and
 // nothing here reaches the kernel.
-import { HEAD_PITCH_MAX, headOf, lookOfHead, orbitOfEye } from "../../../ui-contract/src/index.ts";
+import { HEAD_PITCH_MAX, headOf, lookOfHead, orbitOfEye, rollFor, upOfRoll } from "../../../ui-contract/src/index.ts";
 import type { Vec3 } from "../frames.ts";
 
 /** Radians the camera turns for a pixel dragged. */
@@ -20,12 +20,20 @@ export const KEY_ZOOM = 1.25;
 export const KEY_LOOK_SHARE = 0.1;
 /** A drag counts as one (not a press) past this many pixels, summed across both axes. */
 export const DRAG_SLOP_PX = 3;
-/** Fly's keys (free camera design 4.2): forward, right and up in the head's frame. */
 /** Walking (Land): a pixel of drag turns the head this far, radians, the head following the hand. */
 export const WALK_TURN_PER_PX = 0.004;
 /** The keys a walker holds: arrows and W A S D walk and turn, Shift hurries. */
 export const WALK_KEYS: readonly string[] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "Shift"];
-export const FLY_KEYS: Readonly<Record<string, readonly [number, number, number]>> = { w: [1, 0, 0], s: [-1, 0, 0], d: [0, 1, 0], a: [0, -1, 0], e: [0, 0, 1], q: [0, 0, -1] };
+/** Fly's keys (free camera design 4.2; the space-sim layout, 10 Dec 2026): forward, right and up in the camera's own
+ * frame, its roll included. W and S forward and back, A and D sideways, R and F up and down the picture. */
+export const FLY_KEYS: Readonly<Record<string, readonly [number, number, number]>> = { w: [1, 0, 0], s: [-1, 0, 0], d: [0, 1, 0], a: [0, -1, 0], r: [0, 0, 1], f: [0, 0, -1] };
+/** Fly's roll keys: Q rolls left (the picture turns clockwise), E rolls right; radians a second. */
+export const FLY_ROLL_KEYS: Readonly<Record<string, number>> = { q: 1, e: -1 };
+export const FLY_ROLL_PER_S = 1.2;
+/** Fly's wheel: a notch moves the eye this many seconds of flight at the speed where it is, forward or back. */
+export const FLY_WHEEL_S = 0.25;
+/** The frame's pole, the up an orbit and a look around turn about away from any world. */
+export const POLE: Vec3 = [0, 0, 1];
 
 /** The head's turn: yaw about the frame's pole, pitch above its plane (free-camera.ts `headOf`). */
 export interface Head {
@@ -66,9 +74,52 @@ const unit = (v: Vec3): Vec3 => {
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
-/** Turn and tilt by a drag of `dx`, `dy` pixels from where the drag began (`from`). */
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** `v` turned by `a` radians about the unit axis `k` (right-handed). */
+function rot(v: Vec3, k: Vec3, a: number): Vec3 {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const kv = cross(k, v);
+  const d = dot(k, v) * (1 - c);
+  return [v[0] * c + kv[0] * s + k[0] * d, v[1] * c + kv[1] * s + k[1] * d, v[2] * c + kv[2] * s + k[2] * d];
+}
+/** The roll as kept: left out when there is none and there was none, so an untouched camera reads the same. */
+const withRoll = (o: OrbitCam, roll: number): OrbitCam => (o.roll === undefined && Math.abs(roll) < 1e-12 ? o : { ...o, roll });
+
+/** The camera's own axes: where it looks (`f`), the picture's up (`u`, roll included) and right (`r`). */
+export function camAxes(o: OrbitCam): { f: Vec3; u: Vec3; r: Vec3 } {
+  const f = orbitCamSight(o);
+  const u = unit(upOfRoll(f, o.roll ?? 0));
+  return { f, u, r: unit(cross(f, u)) };
+}
+
+/**
+ * Turn and tilt by a drag of `dx`, `dy` pixels from where the drag began (`from`). Where the limits allow a tilt of a
+ * right angle or more, the orbit goes on over the poles with no stop (Alex, 10 Dec 2026: "I always approach on the same
+ * plane"): a turntable whose tilt carries on over the top, the picture never flipping (the roll takes the half turn)
+ * and a drag sideways still turning the way the hand goes when the camera is upside down. Otherwise the tilt stops at
+ * the limit, as the views without a roll need.
+ */
 export function turnCam(from: OrbitCam, dx: number, dy: number, lim: Pick<CamLimits, "pitch">): OrbitCam {
-  return { ...from, yaw: from.yaw - dx * TURN_PER_PX, pitch: clamp(from.pitch + dy * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  if (lim.pitch < Math.PI / 2) return { ...from, yaw: from.yaw - dx * TURN_PER_PX, pitch: clamp(from.pitch + dy * TURN_PER_PX, -lim.pitch, lim.pitch) };
+  const n0: Vec3 = [Math.cos(from.pitch) * Math.cos(from.yaw), Math.cos(from.pitch) * Math.sin(from.yaw), Math.sin(from.pitch)];
+  let f: Vec3 = [-n0[0], -n0[1], -n0[2]];
+  let u = unit(upOfRoll(f, from.roll ?? 0));
+  // Sideways: about the pole the picture's up leans toward (upside down, the other end), so the hand's way holds.
+  const v: Vec3 = u[2] < 0 ? [0, 0, -1] : POLE;
+  const yawBy = -dx * TURN_PER_PX;
+  f = rot(f, v, yawBy);
+  u = rot(u, v, yawBy);
+  // Up and down: about the picture's right, so the eye goes over the top and carries on.
+  const r = unit(cross(f, u));
+  const tilt = -dy * TURN_PER_PX;
+  f = unit(rot(f, r, tilt));
+  u = unit(rot(u, r, tilt));
+  const n: Vec3 = [-f[0], -f[1], -f[2]];
+  const flat = Math.hypot(n[0], n[1]);
+  const yaw = flat > 1e-12 ? Math.atan2(n[1], n[0]) : from.yaw + yawBy;
+  return withRoll({ ...from, yaw, pitch: Math.asin(clamp(n[2], -1, 1)) }, rollFor(f, u));
 }
 
 /** Slide across the plane by a drag of `dx`, `dy` pixels, at the scale the view's height shows (`dist / height_px`). */
@@ -87,16 +138,71 @@ export function screenSlideCam(from: OrbitCam, dx: number, dy: number, height_px
 }
 
 /** Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height). */
-export function lookCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
+export function lookCam(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number, vert: Vec3 = POLE): OrbitCam {
   const k = fovY / Math.max(1, height_px);
-  return turnHead(from, dx * k, dy * k);
+  return turnHead(from, dx * k, dy * k, vert);
 }
 
-/** Turn a held head by these angles; an orbiting camera is held where it stands first. */
-export function turnHead(from: OrbitCam, dyaw: number, dpitch: number): OrbitCam {
+/**
+ * Turn a held head by these angles, as a tripod head turns (Look around): round the vertical `vert` (the frame's pole,
+ * or near a world its local vertical, so its horizon stays level as the head swings) and up toward it, never over it.
+ * Whatever lean the picture had against that vertical is kept. With the pole as the vertical this is the head's own
+ * yaw and pitch exactly. An orbiting camera is held where it stands first.
+ */
+export function turnHead(from: OrbitCam, dyaw: number, dpitch: number, vert: Vec3 = POLE): OrbitCam {
   const o = from.held ? from : holdCam(from);
   const h = o.held!.head;
-  return { ...o, held: { eye: o.held!.eye, head: { yaw: h.yaw + dyaw, pitch: clamp(h.pitch + dpitch, -HEAD_PITCH_MAX, HEAD_PITCH_MAX) } } };
+  const V = unit(vert);
+  if (V[0] === 0 && V[1] === 0 && V[2] > 0) return { ...o, held: { eye: o.held!.eye, head: { yaw: h.yaw + dyaw, pitch: clamp(h.pitch + dpitch, -HEAD_PITCH_MAX, HEAD_PITCH_MAX) } } };
+  const f0 = lookOfHead(h);
+  const lean = (o.roll ?? 0) - rollFor(f0, V);
+  const f1 = rot(f0, V, dyaw);
+  const up = dot(f1, V);
+  let across: Vec3 = [f1[0] - V[0] * up, f1[1] - V[1] * up, f1[2] - V[2] * up];
+  // Straight along the vertical: the picture's up says which way is ahead.
+  if (Math.hypot(...across) < 1e-9) across = upOfRoll(f0, o.roll ?? 0).map((x) => -x * Math.sign(up || 1)) as Vec3;
+  const a = unit(across);
+  const e = clamp(Math.asin(clamp(up, -1, 1)) + dpitch, -HEAD_PITCH_MAX, HEAD_PITCH_MAX);
+  const f: Vec3 = [a[0] * Math.cos(e) + V[0] * Math.sin(e), a[1] * Math.cos(e) + V[1] * Math.sin(e), a[2] * Math.cos(e) + V[2] * Math.sin(e)];
+  return withRoll({ ...o, held: { eye: o.held!.eye, head: headOf(f) } }, rollFor(f, V) + lean);
+}
+
+/**
+ * Fly's steering (Alex, 10 Dec 2026: "roll, pitch... more like a flight control"): the camera turned in its own frame,
+ * as a craft turns, with no pole to stop at. `dyaw` turns left (positive) about the picture's up, `dpitch` looks up
+ * about its right, `droll` turns the picture clockwise about the line of sight. It loops and rolls freely; the record
+ * keeps the head and the roll. An orbiting camera is held where it stands first.
+ */
+export function steerCam(from: OrbitCam, dyaw: number, dpitch: number, droll: number): OrbitCam {
+  const o = holdCam(from);
+  let { f, u } = camAxes(o);
+  if (dyaw) f = unit(rot(f, u, dyaw));
+  if (dpitch) {
+    const r = unit(cross(f, u));
+    f = unit(rot(f, r, dpitch));
+    u = unit(rot(u, r, dpitch));
+  }
+  if (droll) u = unit(rot(u, f, -droll));
+  // Keep the up square to the sight after the turns.
+  u = unit(cross(unit(cross(f, u)), f));
+  return withRoll({ ...o, held: { eye: o.held!.eye, head: headOf(f) } }, rollFor(f, u));
+}
+
+/** Fly's drag: the head follows the hand (drag right looks right, as in a flight or space sim), a pixel of drag a
+ * pixel of view. */
+export function steerByDrag(from: OrbitCam, dx: number, dy: number, fovY: number, height_px: number): OrbitCam {
+  const k = fovY / Math.max(1, height_px);
+  return steerCam(from, -dx * k, -dy * k, 0);
+}
+
+/** Fly's pan (the right button, or two fingers): the eye slides across the picture, the scene following the hand;
+ * `per_px` display units a pixel. */
+export function panFly(from: OrbitCam, dx: number, dy: number, per_px: number, keep?: (eye: Vec3) => Vec3): OrbitCam {
+  const o = holdCam(from);
+  const { u, r } = camAxes(o);
+  const e = o.held!.eye;
+  const next: Vec3 = [e[0] + (-r[0] * dx + u[0] * dy) * per_px, e[1] + (-r[1] * dx + u[1] * dy) * per_px, e[2] + (-r[2] * dx + u[2] * dy) * per_px];
+  return { ...o, held: { eye: keep ? keep(next) : next, head: o.held!.head } };
 }
 
 /** Closer (factor under 1) or farther, kept within the limits. */
@@ -116,18 +222,21 @@ export function wheelCam(o: OrbitCam, deltaY: number, lim: Pick<CamLimits, "near
 
 /** What a key does to the camera; null for a key the controller does not take (the view may). Looking around, the
  * arrows turn the head by a tenth of the field (`fovY`); +/- are the zoom (`zoomOf`). */
-export function keyCam(o: OrbitCam, key: string, lim: CamLimits, fovY = 0.8): OrbitCam | null {
+export function keyCam(o: OrbitCam, key: string, lim: CamLimits, fovY = 0.8, vert: Vec3 = POLE, flying = false): OrbitCam | null {
   if (o.held) {
     const t = (o.fov ?? fovY) * KEY_LOOK_SHARE;
-    if (key === "ArrowLeft") return turnHead(o, t, 0);
-    if (key === "ArrowRight") return turnHead(o, -t, 0);
-    if (key === "ArrowUp") return turnHead(o, 0, t);
-    if (key === "ArrowDown") return turnHead(o, 0, -t);
+    // Flying, the arrows steer in the camera's own frame; looking around, they turn the tripod head.
+    const turn = flying ? (a: number, b: number) => steerCam(o, a, b, 0) : (a: number, b: number) => turnHead(o, a, b, vert);
+    if (key === "ArrowLeft") return turn(t, 0);
+    if (key === "ArrowRight") return turn(-t, 0);
+    if (key === "ArrowUp") return turn(0, t);
+    if (key === "ArrowDown") return turn(0, -t);
   } else {
-    if (key === "ArrowLeft") return { ...o, yaw: o.yaw - KEY_TURN };
-    if (key === "ArrowRight") return { ...o, yaw: o.yaw + KEY_TURN };
-    if (key === "ArrowUp") return { ...o, pitch: Math.min(lim.pitch, o.pitch + KEY_TILT) };
-    if (key === "ArrowDown") return { ...o, pitch: Math.max(-lim.pitch, o.pitch - KEY_TILT) };
+    // The same as a drag of KEY_TURN or KEY_TILT worth of pixels, so the keys go over the poles where a drag does.
+    if (key === "ArrowLeft") return turnCam(o, KEY_TURN / TURN_PER_PX, 0, lim);
+    if (key === "ArrowRight") return turnCam(o, -KEY_TURN / TURN_PER_PX, 0, lim);
+    if (key === "ArrowUp") return turnCam(o, 0, KEY_TILT / TURN_PER_PX, lim);
+    if (key === "ArrowDown") return turnCam(o, 0, -KEY_TILT / TURN_PER_PX, lim);
   }
   if (key === "+" || key === "=") return zoomOf(o, 1 / KEY_ZOOM, lim, fovY);
   if (key === "-") return zoomOf(o, KEY_ZOOM, lim, fovY);
@@ -190,11 +299,12 @@ export function flyCam(from: OrbitCam, move: readonly [number, number, number], 
   const o = holdCam(from);
   const m = Math.hypot(move[0], move[1], move[2]);
   if (!(m > 0) || !(step > 0)) return o;
-  const f = lookOfHead(o.held!.head);
-  const right = unit(Math.abs(f[2]) > 0.999 ? [1, 0, 0] : [f[1], -f[0], 0]);
+  // Forward, right and up are the picture's own (its roll included), as a craft moves.
+  const { f, u, r } = camAxes(o);
   const k = step / Math.max(1, m);
   const e = o.held!.eye;
-  const next: Vec3 = [e[0] + (f[0] * move[0] + right[0] * move[1]) * k, e[1] + (f[1] * move[0] + right[1] * move[1]) * k, e[2] + (f[2] * move[0] + move[2]) * k];
+  const at = (i: 0 | 1 | 2) => e[i] + (f[i] * move[0] + r[i] * move[1] + u[i] * move[2]) * k;
+  const next: Vec3 = [at(0), at(1), at(2)];
   return { ...o, held: { eye: keep ? keep(next) : next, head: o.held!.head } };
 }
 
@@ -256,6 +366,9 @@ export interface CamInput {
   /** Fly (design 4.2): keys move the held eye while this says so; speed in display units a second, and where an eye
    * may not go (inside a world) put back outside. */
   fly?: { on(): boolean; speed(o: OrbitCam, fast: boolean): number; keep?(eye: Vec3): Vec3 };
+  /** Look around's vertical from an eye (a unit vector): near a world its local vertical, so its horizon stays level as
+   * the head turns; absent, the frame's pole. */
+  vertical?(eye: Vec3): Vec3;
   /**
    * Walk (Land, a person on the ground): while this says so, a drag turns the held head the way a walker's does, the
    * head following the hand (drag right looks right, drag down looks down), `turnPerPx` radians a pixel; and the walk
@@ -280,12 +393,22 @@ export interface CamControl {
 
 /**
  * Attach the controller to an element: drag turns (Shift or two fingers slide; held, the head turns), wheel zooms,
- * arrows and +/- step, and W A S D E Q fly while Fly is on. The element should be focusable for the keys.
+ * arrows and +/- step, and while Fly is on W A S D R F move, Q E roll, the right button pans and the wheel moves. The element should be focusable for the keys.
  */
 export function bindCam(el: HTMLElement, io: CamInput): CamControl {
-  let from: { x: number; y: number; o: OrbitCam; slide: boolean; moved: boolean } | null = null;
+  let from: { x: number; y: number; o: OrbitCam; slide: boolean; moved: boolean; right?: boolean } | null = null;
   const touches = new Map<number, { x: number; y: number }>();
+  // A right-button drag (Fly's pan) is not a press for the menu: the menu it would open is held back once.
+  let eatMenu = false;
+  const vert = (o: OrbitCam) => io.vertical?.(orbitCamEye(o)) ?? POLE;
   const zoom = (o: OrbitCam, factor: number) => {
+    // Flying, the wheel and a pinch move the eye forward and back (a space sim's wheel); the Zoom stays on + and −.
+    if (flying() && factor !== 1) {
+      const s = io.fly!.speed(o, false) * FLY_WHEEL_S * (Math.abs(Math.log(factor)) / Math.log(WHEEL_STEP));
+      io.set(flyCam(o, [factor < 1 ? 1 : -1, 0, 0], s, io.fly!.keep));
+      io.onturned?.();
+      return;
+    }
     if (io.zoom) {
       const own = io.zoom(o, factor);
       if (own === undefined) return;
@@ -324,11 +447,17 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     const m: [number, number, number] = [0, 0, 0];
-    for (const k of held) for (let i = 0; i < 3; i++) m[i] = m[i]! + FLY_KEYS[k]![i]!;
+    let spin = 0;
+    for (const k of held) {
+      if (FLY_KEYS[k]) for (let i = 0; i < 3; i++) m[i] = m[i]! + FLY_KEYS[k]![i]!;
+      spin += FLY_ROLL_KEYS[k] ?? 0;
+    }
     if (push) ((m[0] -= push[1]), (m[1] += push[0]));
-    if (Math.hypot(...m) > 0 && dt > 0) {
-      const o = io.get();
-      io.set(flyCam(o, m, io.fly!.speed(o, fast) * dt, io.fly!.keep));
+    if ((Math.hypot(...m) > 0 || spin) && dt > 0) {
+      let o = io.get();
+      if (spin) o = steerCam(o, 0, 0, spin * FLY_ROLL_PER_S * dt);
+      if (Math.hypot(...m) > 0) o = flyCam(o, m, io.fly!.speed(o, fast) * dt, io.fly!.keep);
+      io.set(o);
       io.onturned?.();
     }
     if (held.size || push) raf = requestAnimationFrame(flyStep);
@@ -339,14 +468,16 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   };
   const off = () => !!io.enabled && !io.enabled();
   const down = (e: PointerEvent) => {
-    if (e.button === 2 || off()) return;
+    if (off()) return;
+    // The right button drags only in Fly, where it pans (a press with it still opens the menu).
+    if (e.button === 2 && !flying()) return;
     if (io.ignore && (e.target as HTMLElement | null)?.closest?.(io.ignore)) return;
     if (e.pointerType === "touch") {
       if (io.touchTurns && !io.touchTurns()) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     // Shift, two fingers or the middle button slide.
-    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false };
+    from = { x: e.clientX, y: e.clientY, o: io.get(), slide: e.shiftKey || e.button === 1 || touches.size >= 2, moved: false, right: e.button === 2 };
     try {
       el.setPointerCapture(e.pointerId);
     } catch {
@@ -357,12 +488,26 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     const p = [...touches.values()];
     return p.length === 2 ? Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y) : 0;
   };
+  // Two fingers turning about each other roll the camera in Fly (the angle between them, screen-clockwise positive).
+  const angle = () => {
+    const p = [...touches.values()];
+    return p.length === 2 ? Math.atan2(p[1]!.y - p[0]!.y, p[1]!.x - p[0]!.x) : null;
+  };
   const move = (e: PointerEvent) => {
     // Two fingers apart or together zoom (and slide, below, as they move together).
     if (e.pointerType === "touch" && touches.has(e.pointerId)) {
       const before = span();
+      const a0 = angle();
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const after = span();
+      const a1 = angle();
+      if (flying() && a0 !== null && a1 !== null) {
+        const d = ((((a1 - a0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+        if (Math.abs(d) > 1e-4) {
+          io.set(steerCam(io.get(), 0, 0, d));
+          if (from) from = { ...from, o: { ...from.o, roll: io.get().roll ?? 0, held: io.get().held ?? null } };
+        }
+      }
       if (from && before > 0 && after > 0 && before !== after) {
         const o = io.get();
         zoom(o, before / after);
@@ -382,7 +527,16 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       const k = io.walk!.turnPerPx ?? WALK_TURN_PER_PX;
       return io.set(turnHead(from.o, -dx * k, -dy * k));
     }
-    if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height()));
+    if (from.right) eatMenu = true;
+    if (flying() && from.o.held) {
+      // Fly: one button (or finger) steers, the head following the hand; the right button, Shift or two fingers pan.
+      if (from.right || from.slide || touches.size >= 2) {
+        const per = (io.fly!.speed(from.o, false) * 1) / Math.max(1, io.height());
+        return io.set(panFly(from.o, dx, dy, per, io.fly!.keep));
+      }
+      return io.set(steerByDrag(from.o, dx, dy, io.fovY(), io.height()));
+    }
+    if (from.o.held) return io.set(lookCam(from.o, dx, dy, io.fovY(), io.height(), vert(from.o)));
     if (from.slide || touches.size >= 2) return io.set((io.slide === "screen" ? screenSlideCam : slideCam)(from.o, dx, dy, io.height()));
     io.set(turnCam(from.o, dx, dy, io.limits()));
   };
@@ -390,7 +544,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     touches.delete(e.pointerId);
     const f = from;
     from = null;
-    if (f && !f.moved && e.type === "pointerup") io.onpress?.(e);
+    if (f && !f.moved && !f.right && e.type === "pointerup") io.onpress?.(e);
   };
   const wheel = (e: WheelEvent) => {
     // A notes panel over the picture scrolls itself.
@@ -410,7 +564,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     }
     const k = e.key.toLowerCase();
     // Fly: only while the picture has the keyboard, and kept from the page's own one-letter keys.
-    if (flying() && FLY_KEYS[k] && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (flying() && (FLY_KEYS[k] || FLY_ROLL_KEYS[k]) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       held.add(k);
       fast = e.shiftKey;
       kickFly();
@@ -423,7 +577,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       e.preventDefault();
       return true;
     }
-    const next = keyCam(io.get(), e.key, io.limits(), io.fovY());
+    const next = keyCam(io.get(), e.key, io.limits(), io.fovY(), vert(io.get()), flying());
     if (!next) return false;
     if (e.key.startsWith("Arrow")) io.onturned?.();
     io.set(next);
@@ -436,6 +590,12 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     if (held.delete(e.key.toLowerCase()) && flying()) e.stopPropagation();
   };
   const onKey = (e: KeyboardEvent) => void key(e);
+  const menu = (e: MouseEvent) => {
+    if (!eatMenu) return;
+    eatMenu = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
   // Keys let go elsewhere never arrive: losing the keyboard lets go of them all.
   const blur = () => {
     held.clear();
@@ -450,6 +610,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
   el.addEventListener("keydown", onKey);
   el.addEventListener("keyup", keyUp);
   el.addEventListener("blur", blur);
+  el.addEventListener("contextmenu", menu, true);
   return {
     detach() {
       stopFly();
@@ -461,6 +622,7 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
       el.removeEventListener("keydown", onKey);
       el.removeEventListener("keyup", keyUp);
       el.removeEventListener("blur", blur);
+      el.removeEventListener("contextmenu", menu, true);
     },
     stick(v) {
       push = v;

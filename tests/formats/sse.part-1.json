@@ -54,6 +54,12 @@
     {"name": "a running part says when it runs", "set": {"runs_on": [{"mix": "oxygen", "kg_s": 1e-5, "when": "sometimes"}]}, "error": "runs_on when"},
     {"name": "a negative rate is refused", "set": {"runs_on": [{"mix": "oxygen", "kg_s": -1, "when": "always"}]}, "error": "runs_on kg_s"},
     {"name": "a propellant line names what flows in it", "set": {"points": [{"id": "in", "place": "behind", "size_m": 1, "lines": ["propellant:hydrogen", "power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "ok": true},
-    {"name": "only a propellant line names what flows", "set": {"points": [{"id": "in", "place": "behind", "size_m": 1, "lines": ["power:hydrogen"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "error": "only a propellant line"}
+    {"name": "only a propellant line names what flows", "set": {"points": [{"id": "in", "place": "behind", "size_m": 1, "lines": ["power:hydrogen"], "at": [0, 0, 0], "facing": [-1, 0, 0]}]}, "error": "only a propellant line"},
+    {"name": "split wings open on a hinge between two named poses", "set": {"motion": {"kind": "hinge", "axis": [1, 0, 0], "at": [0, 0.5, 0], "poses": {"closed": 0, "open": 12}}}, "ok": true},
+    {"name": "a cable reels out to a length", "set": {"motion": {"kind": "reel", "axis": [0, 0, 1], "poses": {"in": 0, "out": 450}}}, "ok": true},
+    {"name": "a motion says how it moves", "set": {"motion": {"kind": "teleport", "axis": [1, 0, 0], "poses": {"a": 0}}}, "error": "motion kind"},
+    {"name": "a motion needs a direction", "set": {"motion": {"kind": "slide", "axis": [0, 0, 0], "poses": {"a": 1}}}, "error": "motion axis"},
+    {"name": "a motion has at least one pose", "set": {"motion": {"kind": "hinge", "axis": [1, 0, 0], "poses": {}}}, "error": "poses"},
+    {"name": "a hinge turns at most a full turn", "set": {"motion": {"kind": "hinge", "axis": [1, 0, 0], "poses": {"wild": 720}}}, "error": "360"}
   ]
 }

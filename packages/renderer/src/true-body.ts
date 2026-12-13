@@ -168,7 +168,9 @@ const CARRY_ALONE_S = constant("day");
 function decksNow(b: TrueBody): { next?: CloudDecks | null; time?: DeckTime } {
   const a = b.clouds?.decks;
   const t = b.cloudsAt_s;
-  if (!a || t === undefined || a.at_s === undefined || !(b.radius_m && b.radius_m > 0)) return {};
+  if (!a || !(b.radius_m && b.radius_m > 0)) return {};
+  // Undated or no clock: the decks as read, unrolled, but with the world's radius (the tops' heights need it, RM1).
+  if (t === undefined || a.at_s === undefined) return { next: null, time: { since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: b.radius_m } };
   const n = b.cloudsNext && b.cloudsNext.at_s !== undefined && b.cloudsNext.at_s > a.at_s ? b.cloudsNext : null;
   const gap = n ? n.at_s! - a.at_s : CARRY_ALONE_S;
   const share = n ? (t - a.at_s) / gap : 0;

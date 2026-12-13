@@ -1,0 +1,448 @@
+{
+  "id": "seed-1770921336438",
+  "name": "e Eridani \"Four Horsemen\"",
+  "seed": "seed-1770921635537",
+  "epochT0": 1770921635537,
+  "age_Gyr": 5.197731504193507,
+  "nodes": [
+    {
+      "id": "seed-1770921635537-star-a",
+      "name": "e Eridani \"Four Horsemen\"",
+      "kind": "body",
+      "parentId": null,
+      "roleHint": "star",
+      "massKg": 1.57131e+30,
+      "radiusKm": 647596.2000000001,
+      "axial_tilt_deg": 0,
+      "rotation_period_hours": 931.2,
+      "tags": [],
+      "classes": [
+        "star/G"
+      ],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "magneticField": {
+        "strengthGauss": 8.416976869106293
+      },
+      "surfaceTempK": 5778,
+      "starCategory": "main_sequence_star",
+      "temperatureK": 5368,
+      "radiationOutput": 1,
+      "image": {
+        "url": "/images/star_types/G.webp"
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1770921680778-g181270b6",
+      "name": "Dust Belt",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "belt",
+      "radiusInnerKm": 14237994.8228235,
+      "radiusOuterKm": 16224006.08891257,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 132519431925763740000,
+        "t0": 1770921635537,
+        "elements": {
+          "a_AU": 0.10181294950656031,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 308.0151252668451,
+          "Omega_deg": 318.56911674974884,
+          "M0_rad": 1.3230880242531433
+        }
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1770922326031-nrnr9f2ay",
+      "name": "Fames (Black Horse)",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Hydrogen–Helium (Jupiter-like)",
+        "composition": {
+          "H2": 0.845771144278607,
+          "He": 0.1492537313432836,
+          "CH4": 0.0049751243781094535
+        },
+        "pressure_bar": 50005,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 2.6390268e+25,
+      "radiusKm": 12931,
+      "rotation_period_hours": 25.026863080381865,
+      "axial_tilt_deg": 29.113234533405887,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 104873943330000000000,
+        "t0": 1770921635537,
+        "elements": {
+          "a_AU": 0.509,
+          "e": 0.29,
+          "i_deg": 8.09,
+          "omega_deg": 258,
+          "Omega_deg": 9.48,
+          "M0_rad": 0
+        }
+      },
+      "color": "#81ecec",
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1770923056560-pp9jhixr8",
+      "name": "Bellum (Red Horse)",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "H2": 0.9093733820696511,
+          "He": 0.06400000000000002,
+          "CH4": 0.026626617930348977
+        },
+        "pressure_bar": 1.1,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 2.12370292e+26,
+      "radiusKm": 26289,
+      "rotation_period_hours": 9.05,
+      "axial_tilt_deg": 163.02,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 104873943330000000000,
+        "t0": 1770921635537,
+        "elements": {
+          "a_AU": 0.3625,
+          "e": 0.077,
+          "i_deg": 4.48,
+          "omega_deg": 252,
+          "Omega_deg": 9.15,
+          "M0_rad": -4.39822971502571
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#81ecec",
+      "object_playerhidden": false
+    },
+    {
+      "id": "id-1770925069943-uq6pog9hj",
+      "name": "Conquestor (White Horse)",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "He": 0.625626925392486,
+          "CH4": 0.267,
+          "C2H6": 0.10737307460751398
+        },
+        "pressure_bar": 1.384,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 1.1116280800000002e+26,
+      "radiusKm": 24511,
+      "rotation_period_hours": 879,
+      "axial_tilt_deg": 0,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 104873943330000000000,
+        "t0": 1770921635537,
+        "elements": {
+          "a_AU": 0.127,
+          "e": 0.126,
+          "i_deg": 6.37,
+          "omega_deg": 26,
+          "Omega_deg": 12.05,
+          "M0_rad": -0.4537856055185257
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#81ecec",
+      "gmNotes": "Propane and Acetylene also present in atmosphere ",
+      "object_playerhidden": false
+    },
+    {
+      "id": "id-1770925738754-2t8crgr3t",
+      "name": "Mors (Pale Horse)",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "H2": 0.8854013074868768,
+          "He": 0.06899999999999999,
+          "CH4": 0.03261741868669524,
+          "C8H18": 0.004239352455420121,
+          "C3H8": 0.004371490181889701,
+          "C2H2": 0.004370431189117954
+        },
+        "pressure_bar": 217.21,
+        "main": "H2"
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "planet",
+      "massKg": 2.8825052400000002e+26,
+      "radiusKm": 27842,
+      "rotation_period_hours": 7.67,
+      "axial_tilt_deg": 177.58,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 104873943330000000000,
+        "t0": 1770921635537,
+        "elements": {
+          "a_AU": 1.3541,
+          "e": 0.45,
+          "i_deg": 6.93,
+          "omega_deg": 0,
+          "Omega_deg": 10.495,
+          "M0_rad": 0
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#81ecec"
+    },
+    {
+      "id": "id-1770927609358-cxuv2x1w8",
+      "name": "Outer Belt",
+      "kind": "body",
+      "parentId": "seed-1770921635537-star-a",
+      "tags": [],
+      "atmosphere": {
+        "name": "None",
+        "composition": {},
+        "pressure_bar": 0
+      },
+      "hydrosphere": {
+        "coverage": 0,
+        "composition": "water"
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "belt",
+      "radiusInnerKm": 3291153155.3999996,
+      "radiusOuterKm": 4039142508.8999996,
+      "orbit": {
+        "hostId": "seed-1770921635537-star-a",
+        "hostMu": 104873943330000000000,
+        "t0": 2421260918992.9946,
+        "elements": {
+          "a_AU": 24.5,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 126.79759493232234,
+          "M0_rad": 0.9045229692883264
+        }
+      },
+      "isNameUserDefined": true
+    },
+    {
+      "id": "id-1770930730829-3fydju3m2",
+      "name": "Chazon",
+      "kind": "body",
+      "parentId": "id-1770925738754-2t8crgr3t",
+      "tags": [],
+      "atmosphere": {
+        "name": "Custom Mix",
+        "composition": {
+          "N2": 0.6653473197988908,
+          "O2": 0.2695940636482659,
+          "H2O": 0.05400000000000002,
+          "Ar": 0.007037387168673775,
+          "Kr": 0.004021229384169544
+        },
+        "pressure_bar": 0.6,
+        "main": "N2"
+      },
+      "hydrosphere": {
+        "composition": "water",
+        "coverage": 0.38
+      },
+      "biosphere": null,
+      "classes": [],
+      "roleHint": "moon",
+      "axial_tilt_deg": 26.43,
+      "rotation_period_hours": 383.26,
+      "massKg": 9.686584000000001e+23,
+      "radiusKm": 3390,
+      "orbit": {
+        "hostId": "id-1770925738754-2t8crgr3t",
+        "hostMu": 19238704723332000,
+        "t0": 2613935365984.995,
+        "elements": {
+          "a_AU": 0.00863,
+          "e": 0.029,
+          "i_deg": 1.38,
+          "omega_deg": 173,
+          "Omega_deg": 44.02,
+          "M0_rad": 3.3510321638291134
+        }
+      },
+      "isNameUserDefined": true,
+      "color": "#e67e22"
+    },
+    {
+      "name": "Angels Crest",
+      "kind": "construct",
+      "roleHint": "ship",
+      "class": "Transport",
+      "description": "A retrofitted colony ship hauling ice from Saturn to Ceres. Old and creaky.",
+      "gmNotes": "Remember the Cant. Low thrust, massive mass.",
+      "IsTemplate": false,
+      "icon_type": "diamond",
+      "icon_color": "#ffff00",
+      "crew": {
+        "current": 100,
+        "max": 100
+      },
+      "physical_parameters": {
+        "dimensionsM": [
+          500,
+          300,
+          300
+        ],
+        "massKg": 8632000,
+        "cargoCapacity_tonnes": 1500,
+        "rotation_period_hours": 30,
+        "spinRadiusM": 224,
+        "can_aerobrake": false,
+        "has_landing_gear": false,
+        "thermal_protection_type": "none",
+        "aerobrake_limit_kms": 3
+      },
+      "engines": [
+        {
+          "engine_id": "engine-custom-1772434704118",
+          "quantity": 2
+        }
+      ],
+      "fuel_tanks": [
+        {
+          "fuel_type_id": "fuel-metallic-hydrogen",
+          "capacity_units": 2700,
+          "current_units": 2700
+        }
+      ],
+      "systems": {
+        "power_plants": [
+          {
+            "type": "Inertial Confinement Fusion ",
+            "output_MW": 51100
+          }
+        ],
+        "modules": [
+          "Medical Bay"
+        ],
+        "life_support": {
+          "consumables_max_person_days": 50000,
+          "consumables_current_person_days": 50000
+        }
+      },
+      "isNameUserDefined": true,
+      "cargoDescription": "",
+      "current_cargo_tonnes": 1500,
+      "sensors": [
+        {
+          "definition_id": "sensor-gravimetric",
+          "name": "Gravimetric Grid",
+          "range_km": 25000,
+          "description": "Range: 25,000 km. Targets: Construct (Stealth). Reveals: Construct Basics"
+        },
+        {
+          "definition_id": "sensor-active-search-radar",
+          "name": "Active Search Radar",
+          "range_km": 500000,
+          "description": "Range: 500,000 km. Targets: Construct (> 10,000,000kg). Reveals: Construct Basics, Hard Lock, Trajectory, Hull Integrity"
+        },
+        {
+          "definition_id": "sensor-passive-rf",
+          "name": "Passive RF Antenna",
+          "range_km": 14959787070,
+          "description": "Range: 100 AU. Targets: Construct (Cooperative). Reveals: Responder Ping, Transponder ID"
+        },
+        {
+          "definition_id": "sensor-deep-field-telescope-15au",
+          "name": "Deep-Field Telescope (15 AU)",
+          "range_km": 2243968060,
+          "description": "Range: 15 AU. Targets: Terrestrial Planet, Belts. Reveals: Planetary Basics"
+        }
+      ],
+      "id": "id-1772436342525-1ufbvjtji",
+      "parentId": "id-1770925738754-2t8crgr3t",
+      "ui_parentId": null,
+      "orbit": {
+        "hostId": "id-1770925738754-2t8crgr3t",
+        "hostMu": 19238704723332000,
+        "t0": 435084632976661500000,
+        "elements": {
+          "a_AU": 0.029597669548477923,
+          "e": 0,
+          "i_deg": 0,
+          "omega_deg": 0,
+          "Omega_deg": 0,
+          "M0_rad": 2.9044184104139372
+        }
+      },
+      "placement": "High Orbit"
+    }
+  ],
+  "rulePackId": "starter-sf-pack",
+  "rulePackVersion": "0.1.5",
+  "tags": [],
+  "toytownFactor": 0,
+  "visualScalingMultiplier": 0.5,
+  "isManuallyEdited": true
+}

@@ -274,7 +274,11 @@ export interface NavFromScene {
  * scene's "now"). Moons are left out: NAV does not fly between moons yet.
  * Orbits are taken as coplanar, since the chart carries no inclinations.
  */
-export function navFromScene(scene: SystemScene, ports: readonly string[] = []): NavFromScene {
+/**
+ * The chart's system as the kernel's navigator reads it. `t0_s` is the date the chart's phases are drawn for, in seconds
+ * from the universe's present (the flight door's axis, TP2; the present when not given).
+ */
+export function navFromScene(scene: SystemScene, ports: readonly string[] = [], t0_s = 0): NavFromScene {
   const notes: string[] = [];
   const star = scene.subjects.find((s) => s.kind === "star" && !s.orbit);
   if (!star) return { nav: null, bodies: [], notes: ["This chart has no primary star, so there is nothing to plot courses around."] };
@@ -316,7 +320,7 @@ export function navFromScene(scene: SystemScene, ports: readonly string[] = []):
       star_mass_msun: mass,
       star_luminosity_lsun: lum ?? 1,
       star_radius_rsun: rad ?? 1,
-      t0_s: scene.now_yr * Number(YEAR_S),
+      t0_s,
       bodies,
       belts,
     },

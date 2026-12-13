@@ -6,6 +6,8 @@
 // the water by Beer's law and splits light at the surface by Fresnel's equations, both of which are optics of the
 // picture, not of the world.
 
+import { liquidBody } from "../../ui-contract/src/index.ts";
+
 export type RGB = [number, number, number];
 
 /** One wave train as the kernel draws it from its spectrum (capillary-gravity dispersion, the liquid's own). */
@@ -116,12 +118,7 @@ export function fresnel(n: number, cosI: number): number {
  * fudge-register row). Without the kernel's numbers, the floor alone (the older look).
  */
 export function seaBody(o: SeaOptics, depth_m: number, floor: RGB): RGB {
-  if (!o.deep_rgb || !o.absorb_per_m) return [...floor];
-  const z = Math.max(0, depth_m);
-  return [0, 1, 2].map((i) => {
-    const t = Math.exp(-2 * o.absorb_per_m![i]! * z);
-    return o.deep_rgb![i]! * (1 - t) + floor[i]! * t;
-  }) as RGB;
+  return liquidBody(o, depth_m, floor);
 }
 
 /** The sea in words for the HUD and the card: what the kernel said about the liquid, and what is still to come. */

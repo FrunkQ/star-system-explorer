@@ -109,8 +109,8 @@ test("players' light comes only from facts their view gives; spectral types give
     audience: "everyone",
     scope: "u:k/sys:1",
     subjects: [
-      { address: "u:k/sys:1", view: "scanned", tags: [], facts: [{ field: "name", value: "Kestrel" }, { field: "spectral", value: "K1V" }] as never },
-      { address: "u:k/sys:1/body:3", view: "scanned", tags: [], facts: [{ field: "name", value: "Tarn" }, { field: "kind", value: "planetary-body" }, { field: "surface.temp_mean_k", value: 288 }] as never },
+      { address: "u:k/sys:1", view: "scanned", tags: [], facts: [{ field: "name", value: "Kestrel" }, { field: "star.spectral_type", value: "K1V" }] as never },
+      { address: "u:k/sys:1/body:3", view: "scanned", tags: [], facts: [{ field: "name", value: "Tarn" }, { field: "body.kind", value: "planetary-body" }, { field: "planet.surface_temperature", value: 288 }] as never },
       { address: "u:k/sys:1/body:4", view: "scanned", tags: [], facts: [{ field: "name", value: "Vault" }] as never },
     ],
   };

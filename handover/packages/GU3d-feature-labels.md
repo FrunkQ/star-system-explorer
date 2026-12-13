@@ -22,12 +22,28 @@ a time estimate. Follows GU3c (`packages/GU3c-running-rivers.md`).
 - Names: S7's namer keyed by the id. Pattern by kind from the landform table's `labels`, then S7's naming
   patterns, then "<word> <row name>" for a row, then `default`. Local names are not de-duplicated world-wide
   (the register's are).
-- Notable: the table's `labels` by kind, then by group (a row's shape, so every `passage` row shares one), then
-  `default` (size at least 1 km or height at least 100 m): any `{field, at_least}` holding. Rivers: bankfull
-  channel at least 20 m wide. Stacks from 20 m tall, sinkholes and pits from 100 m, cinder cones from 50 m.
-- Renames and GM names: `Register::rename` accepts any `<kind>@<key>` id (it is found where it is read, so no
-  register row is needed); `Register::name_over` gives the name it carries. So naming, discovery and map markers
-  need nothing more from the kernel.
+- Notable (Alex 6 Dec, "yes": against the land round it, not a fixed size): `prominence`, the feature's height
+  over the land's own bumps at its size (`landforms::relief_at`: the ground character's roughness at the floor
+  grown by its Hurst exponent; every stamp and placed landform carries it as `relief_m`), at least 3 by default
+  (fudge GU3d-notable). The table's `labels` by kind, then by group, then `default`: any `{field, at_least}`
+  holding. Rivers keep a 20 m bankfull channel and caves a 1 km length. The broad land's tilt is left out (tried:
+  a uniform slope hides nothing standing on it, and it made almost nothing on Mars notable).
+- Known from the start (Alex 6 Dec, "yes", and "this a pack in the store"): a world's pack says how finely it is
+  charted, the body fact `surface.charted_m`; base-sol carries it for Earth 30 m, Mars 15 m, the Moon 300 m,
+  Mercury 500 m, Venus 400 m, Io and Callisto 3 km (about three pixels of each best near-global mosaic, fudge
+  GU3d-charted). A label's `known` is its size (the rule's `charted_by` field, default `size_m`; rivers
+  `channel_width_m`; caves never) against that fact, worked out at read time: no store. Any pack, or a GM by
+  hand, can set the fact on any world.
+- Renames, one path for every named thing (Alex 6 Dec, "players and GMs can rename any feature, just over type"):
+  the kernel's general `rename` op on the feature's address (a typed `name.common` fact in the chronicle). The
+  ground read and the survey's register show a typed name over every other (`survey::Record`, read with the date's
+  facts and applied when a read is answered, so a rename costs no new survey). Players send the same as a
+  `rename` intent (now a kernel built-in, the chart room's shape; the shared table seat may send it). S7's
+  `options.renames` (a per-request list) remains as the fixture path with no universe; retire it once the
+  interface types over names.
+- Discovery (shared per universe): kept by the one collapse engine's keep op (`keep {address, reason}`, event
+  `thing.keep`; thread "Build the one collapse engine", R0 then R3), agreed 6 Dec; who knows of it is the existing
+  `set_known`. No keeper of this package's own.
 
 ## Region scans
 - `read_ground_character`'s `site` with `min_size_m` at least the smallest stamped size (about 300 m; the read's
@@ -56,9 +72,11 @@ a time estimate. Follows GU3c (`packages/GU3c-running-rivers.md`).
 ## Open (for Alex, not decided here)
 - Discovery state (which features a campaign or player has found) and the map marker are interface and save
   work for later; the ids are stable, so a kept list per world in the universe file is enough.
-- Whether well-known real worlds (catalogued Mars) start with their features known.
-- Whether discovery is per campaign or per player (Alex 6 Dec: a player's finds build everyone's view).
+- Answered 6 Dec: real worlds start with features known, from their pack's `surface.charted_m`; discovery is
+  shared per universe.
 
 ## Goldens
+- 6 Dec, prominence and known: core moves one line (`intents_listed`: the `rename` built-in and the GM's may-send
+  list); areas `ground` and `landforms` gain `relief_m`, `label.known` and prominence-based `notable`.
 - Core: unmoved. Area `ground`: site reads gain labels; three region-scan cases (Io 50 km from 400 m, Mars 200 km
   and Earth 100 km from 1 km). Area `landforms`: site reads gain labels.

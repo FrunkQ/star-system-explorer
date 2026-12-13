@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| SEA1 a sea's default make-up (`base-climate` `defaults.sea_dissolved`: water carries 3.5 % NaCl) | A water sea whose make-up is not stated carries Earth's salt, all counted as sodium chloride | Earth's sea freezes near 271 K, not 273 K; worlds have no salt history yet | Salt from the world's own weathering and vents into its sea over time (a sea-chemistry history), with the real ion mix (Cl, Na, Mg, SO4, Ca, K) | open; stated seas (`sea.dissolved.<solute>`) override it |

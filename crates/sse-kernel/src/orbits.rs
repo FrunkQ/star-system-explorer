@@ -11,9 +11,9 @@
 //! anything else comes back unplaced with the missing fields named, never
 //! with a guessed position.
 //!
-//! The epoch of a dated phase is `orbit.epoch_s` (universe seconds), else
-//! an SSE 3 `orbit.epoch_v3_ms` read as milliseconds of universe time, else
-//! the universe origin.
+//! The epoch of a dated phase is `orbit.epoch` (universe seconds; the V3
+//! importer converts V3's milliseconds), else `orbit.epoch_from_present`
+//! (seconds after the universe's present), else the universe origin.
 
 use crate::err;
 use crate::protocol::Response;
@@ -28,9 +28,15 @@ use std::collections::BTreeMap;
 const G: f64 = sse_core::sheet::G;
 /// Times one call may ask for.
 pub const MAX_TIMES: usize = 64;
+/// A dated phase's epoch as whole seconds after the universe's present (see `epoch_of`).
+pub const EPOCH_FROM_PRESENT: &str = "orbit.epoch_from_present";
 /// Event kind and root field of the campaign clock.
 pub const CAMPAIGN_NOW: &str = "time.campaign_now";
-pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now_s";
+pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
+/// The campaign's own calendars (a GM's, or a V3 import's), written on the
+/// universe root as one JSON text: `{calendars: [Calendar], shown}`.
+pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
+pub const CAMPAIGN_CALENDARS_FIELD: &str = "campaign.calendars";
 
 type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 type Points = BTreeMap<Address, [f64; 3]>;
@@ -281,7 +287,6 @@ fn spin_of(
     let locked = day_s.is_none() && locked_by_tides(facts, system, row, a_m, host_mass);
     let tilt = row
         .get("body.obliquity")
-        .or_else(|| row.get("body.axial_tilt"))
         .and_then(num)
         .filter(|x| x.is_finite())
         .unwrap_or(0.0);
@@ -780,8 +785,8 @@ type Read = (
     BTreeMap<Address, MotionNote>,
 );
 
-/// The universe second of J2000.0 for `a`'s system: `time.j2000_s` on the
-/// top of its host chain (the root star).
+/// The universe second of J2000.0 for `a`'s system, from the anchor fact on
+/// the top of its host chain (the root star).
 fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
     let mut at = a.clone();
     for _ in 0..64 {
@@ -789,10 +794,7 @@ fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
             .get(&at)
             .and_then(|r| r.get(crate::motion::ANCHOR_FIELD))
         {
-            return match v {
-                Value::Int(i) => i64::try_from(*i).ok(),
-                v => num(v).map(|x| m::round(x) as i64),
-            };
+            return crate::motion::anchor_from(v);
         }
         let row = facts.get(&at);
         let up = row
@@ -860,26 +862,28 @@ fn motion_of(
     Some((Some(Measured::new(series, anchor, mu)), note))
 }
 
-/// The date of a body's dated phase: `orbit.epoch_s` (universe seconds,
-/// whole when it is an integer), else an SSE 3 `orbit.epoch_v3_ms`
-/// (milliseconds), else the universe's origin. Kept as a date, never a double.
+/// The date of a body's dated phase: `orbit.epoch` (universe seconds,
+/// whole when it is an integer), else `orbit.epoch_from_present` (whole
+/// seconds after the universe's present: how a pack dates a measured phase,
+/// since a pack never types a universe date, time design 4), else the
+/// universe's origin. Kept as a date, never a double.
 fn epoch_of(row: &BTreeMap<String, Value>) -> Result<UniverseTime, sse_core::time::OutOfRange> {
-    match (row.get("orbit.epoch_s"), row.get("orbit.epoch_v3_ms")) {
-        (Some(Value::Int(s)), _) => i64::try_from(*s).map(UniverseTime::seconds).map_err(|_| {
+    if row.get("orbit.epoch").is_none() {
+        if let Some(v) = row.get(EPOCH_FROM_PRESENT) {
+            return crate::motion::anchor_from(v)
+                .map(UniverseTime::seconds)
+                .ok_or_else(|| {
+                    sse_core::time::OutOfRange(format!(
+                        "{EPOCH_FROM_PRESENT} must be whole seconds within what dates can hold"
+                    ))
+                });
+        }
+    }
+    match row.get("orbit.epoch") {
+        Some(Value::Int(s)) => i64::try_from(*s).map(UniverseTime::seconds).map_err(|_| {
             sse_core::time::OutOfRange(format!("{s} seconds is beyond what dates can hold"))
         }),
-        (Some(Value::Float(x)), _) => UniverseTime::from_seconds_f64(*x),
-        (_, Some(Value::Int(ms))) => {
-            let ms = *ms;
-            let s = i64::try_from(ms.div_euclid(1000)).map_err(|_| {
-                sse_core::time::OutOfRange(format!("{ms} ms is beyond what dates can hold"))
-            })?;
-            Ok(UniverseTime {
-                s,
-                ns: (ms.rem_euclid(1000) * 1_000_000) as u32,
-            })
-        }
-        (_, Some(Value::Float(x))) => UniverseTime::from_seconds_f64(x / 1000.0),
+        Some(Value::Float(x)) => UniverseTime::from_seconds_f64(*x),
         _ => Ok(UniverseTime::ORIGIN),
     }
 }
@@ -1193,7 +1197,7 @@ pub fn rehost(
     row.insert("orbit.ascending_node".to_string(), f(el[3]));
     row.insert("orbit.argument_of_periapsis".to_string(), f(el[4]));
     row.insert("orbit.mean_anomaly_at_epoch".to_string(), f(el[5]));
-    row.insert("orbit.epoch_s".to_string(), Value::Int(t.into()));
+    row.insert("orbit.epoch".to_string(), Value::Int(t.into()));
     Ok(row)
 }
 
@@ -1213,7 +1217,7 @@ pub fn inline_facts(bodies: &[serde_json::Value]) -> Result<Facts, Response> {
     Ok(f)
 }
 
-/// The campaign clock event: `campaign.now_s` on the root, active from the
+/// The campaign clock event: `campaign.now` on the root, active from the
 /// origin so every reading of the universe sees the latest one.
 pub fn campaign_now_event(ch: &Chronicle, root: &Address, at_s: i64) -> Result<Event, Response> {
     let mut set = BTreeMap::new();
@@ -1247,13 +1251,113 @@ pub fn campaign_now(ch: &Chronicle, root: &Address) -> (Option<i64>, Option<Stri
     (at, e.map(|e| e.id.hex()))
 }
 
-/// A pack calendar (`provides.other.calendar`): the kernel checks and
-/// carries it; the UI formats dates with it.
+/// The campaign's own calendars (`set_calendars`): the GM's list and the
+/// one shown. Checked when written.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampaignCalendars {
+    pub calendars: Vec<Calendar>,
+    /// The name of the one the screens show; the first when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+}
+
+impl CampaignCalendars {
+    pub fn check(&self) -> Result<(), String> {
+        let mut names: Vec<&str> = vec![];
+        for c in &self.calendars {
+            c.check().map_err(|e| format!("{}: {e}", c.name))?;
+            if c.name.trim().is_empty() {
+                return Err("a calendar needs a name".into());
+            }
+            if names.contains(&c.name.as_str()) {
+                return Err(format!("two calendars are named {}", c.name));
+            }
+            names.push(&c.name);
+        }
+        if let Some(s) = &self.shown {
+            if !names.contains(&s.as_str()) {
+                return Err(format!("shown names no calendar: {s}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The one shown: `shown`, else the first.
+    pub fn shown(&self) -> Option<&Calendar> {
+        match &self.shown {
+            Some(n) => self.calendars.iter().find(|c| &c.name == n),
+            None => self.calendars.first(),
+        }
+    }
+}
+
+/// The event that writes the campaign's calendars (an empty list clears them).
+pub fn campaign_calendars_event(
+    ch: &Chronicle,
+    root: &Address,
+    cals: &CampaignCalendars,
+) -> Result<Event, Response> {
+    cals.check().map_err(|e| err("bad_request", e))?;
+    let text = serde_json::to_string(cals).map_err(|e| err("bad_request", e.to_string()))?;
+    let mut set = BTreeMap::new();
+    set.insert(
+        root.clone(),
+        [(CAMPAIGN_CALENDARS_FIELD.to_string(), Value::Text(text))].into(),
+    );
+    crate::author::seal(crate::author::author_event(
+        CAMPAIGN_CALENDARS,
+        UniverseTime::ORIGIN,
+        ch.next_stamp(),
+        set,
+        Publisher::new("gm", "campaign-calendars", "1"),
+    ))
+}
+
+/// The campaign's calendars as last written (None when never written or
+/// cleared to an empty list).
+pub fn campaign_calendars(ch: &Chronicle, root: &Address) -> Option<CampaignCalendars> {
+    let e = ch
+        .events()
+        .iter()
+        .rev()
+        .find(|e| e.body.kind == CAMPAIGN_CALENDARS && e.body.subject.first() == Some(root))?;
+    let Value::Text(t) = e
+        .body
+        .payload
+        .set
+        .get(root)?
+        .get(CAMPAIGN_CALENDARS_FIELD)?
+    else {
+        return None;
+    };
+    let c: CampaignCalendars = serde_json::from_str(t).ok()?;
+    (!c.calendars.is_empty()).then_some(c)
+}
+
+/// A calendar that counts a number, not days (V3's RATIO_LINEAR, a
+/// stardate): `units_per_year` units in each year of `year_days` days of
+/// `day_s`, from `epoch_year` at `epoch_s`; written to `digits` places by
+/// the `{value}` token.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ratio {
+    pub units_per_year: f64,
+    #[serde(default)]
+    pub digits: u32,
+}
+
+/// A pack calendar (`provides.other.calendar`), or one the campaign holds
+/// (`set_calendars`): the kernel checks and carries it; the UI formats
+/// dates with it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Calendar {
     pub name: String,
-    /// Universe time of day 1 of year `epoch_year`.
+    /// Day 1 of year `epoch_year`, whole seconds from the universe's present
+    /// (`present_s`, time design section 4): a calendar is a line anchored
+    /// at the present, so a pack never types a universe date (they are past
+    /// 2^53 s, beyond what a web page's numbers hold).
     pub epoch_s: i64,
     #[serde(default)]
     pub epoch_year: i64,
@@ -1276,6 +1380,9 @@ pub struct Calendar {
     /// The month (0-based) that gains the leap day; needed when months and leap are both set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leap_month: Option<usize>,
+    /// Counts a number rather than days (a stardate); see `Ratio`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<Ratio>,
     /// A line for people on how the calendar reads (e.g. Sol today's note
     /// on UTC days counted on TT); carried, never read by the kernel.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1332,6 +1439,11 @@ impl Calendar {
         }
         if self.format.trim().is_empty() {
             return Err("a calendar needs a format".into());
+        }
+        if let Some(r) = &self.ratio {
+            if !(r.units_per_year.is_finite() && r.units_per_year > 0.0) || r.digits > 12 {
+                return Err("ratio: units_per_year positive, digits at most 12".into());
+            }
         }
         if !self.months.is_empty() {
             let sum: u32 = self.months.iter().map(|x| x.days).sum();
@@ -1444,6 +1556,35 @@ mod tests {
         f
     }
 
+    /// A pack dates a measured phase after the universe's present (it never
+    /// types a universe date): periapsis at M = 0 falls at present + offset.
+    #[test]
+    fn a_phase_dated_from_the_present_lands_there() {
+        let mut f = earth_sun();
+        let earth: Address = "u:o/sys:0/body:3".parse().unwrap();
+        let off: i64 = 820_000_000;
+        f.get_mut(&earth)
+            .unwrap()
+            .insert(EPOCH_FROM_PRESENT.into(), Value::Int(off.into()));
+        let sys: Address = "u:o/sys:0".parse().unwrap();
+        let at = crate::clock::present_s() + off;
+        let year = 31_558_149;
+        let p = orbits_at(&f, &sys, &[at, at + year / 2], None);
+        assert!(p[0].placed, "{:?}", p[0].missing);
+        assert!(
+            p[0].at[0].phase_deg.abs() < 1e-6,
+            "periapsis at the dated epoch: {}",
+            p[0].at[0].phase_deg
+        );
+        assert!((p[0].at[1].phase_deg - 180.0).abs() < 0.05);
+        // A fraction of a second is refused, not rounded.
+        f.get_mut(&earth)
+            .unwrap()
+            .insert(EPOCH_FROM_PRESENT.into(), Value::Float(0.5));
+        let q = orbits_at(&f, &sys, &[at], None);
+        assert!(!q[0].placed);
+    }
+
     #[test]
     fn kepler_orbits_land_where_they_should() {
         let f = earth_sun();
@@ -1541,7 +1682,7 @@ mod tests {
                 for a in [&earth, &station] {
                     g.get_mut(a)
                         .unwrap()
-                        .insert("orbit.epoch_s".into(), Value::Int(ep.into()));
+                        .insert("orbit.epoch".into(), Value::Int(ep.into()));
                 }
             }
             let times: Vec<i64> = (0..64).map(|k| base + k).collect();

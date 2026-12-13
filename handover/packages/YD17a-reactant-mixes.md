@@ -17,7 +17,7 @@ holes, the Atomic Rockets drives).
 ## What it does now
 
 - **One `mixes` table on the sheet** (`packs/base-reference`, built from `scripts/mix_rows.py`; the `reactions` table and
-  the `fuel-` mixtures are gone). 57 rows. Each names its reactants and products by pointing at sheet rows
+  the `fuel-` mixtures are gone). 57 rows (58 from 9 Dec, with `proton-lithium-6`). Each names its reactants and products by pointing at sheet rows
   (substance, isotope, element, mixture; `anti:<id>` for the antimatter twin; `neutron`); nothing is copied. Kind
   (chemical, fission, fusion, decay, annihilation, reaction-mass, metastable, fictional), how it is stored (apart:
   one line per reactant; together: one), where it can be had (SSE3's three words), an optional usual ratio, products
@@ -102,8 +102,41 @@ covers its energy), antiproton-catalysed microfission as one row (ICAN-II and AI
 `antimatter`), strontium-90 decay (beta: needs lepton rows). The Engine List's fusion, pulse and exotic pages could not
 be fetched from here; the rows above come from its chemical, NTR and antimatter pages and the cited papers.
 
-**Open with Alex**: how Atomic Rockets is named and credited in what we ship. The table cites the underlying papers; the
-site is named only in this log.
+## Fusion and pulse pages read (9 Dec 2026, thread "Fetch Atomic Rockets and Cepheus pages")
+
+Read through the browser in Alex's desktop app: `enginelist3.php` holds the Fusion and Pulse sections (the other two
+lists only link to them). Every fuel the drives there name, against the table:
+
+| Atomic Rockets fuel | Drives (examples) | Mix |
+|---|---|---|
+| Deuterium-Tritium | D-T Fusion, Gasdynamic Mirror, D-T Tokamak, VISTA | `deuterium-tritium` |
+| Deuterium-Deuterium, D-D | D-D Fusion Inertial, Slough FDR, Fusion Orion | `deuterium` |
+| Cat-DD | Sample ICF rocket (270,000 s, matches the row above) | `deuterium-catalysed` |
+| Helium3-Deuterium, spin-polarised D-3He | He3-D Fusion, Discovery II, AV:T, AIM, mirror cell | `deuterium-helium-3` |
+| Hydrogen-Boron | H-B Fusion, H-B cat inertial | `proton-boron` |
+| Proton-Proton | IC-Fusion | `proton-proton` |
+| **Hydrogen-Lithium6** | H-Li6 Fusor | **`proton-lithium-6`, new** (p + Li-6 to He-3 + He-4, 4.02 MeV, worked from the sheet's masses) |
+| Fission: Uranium 235 | Fission Orion, ICAN-II | `uranium-235` (`pulse-units` for Orion) |
+| Fission: Curium 245 | Project Orion (game table), Mini-Mag Orion, Z-pinch microfission | not yet: no curium-245 isotope row with a cited energy per fission |
+| Fission: Lithium 6 | n-6Li microfission (n + Li-6 to T + He-4) | not yet: the neutron is made on board, and a mix cannot yet say a reactant is not stored |
+| D-T fusion + Lithium 6 | HOPE Z-pinch | `deuterium-tritium` (the lithium liner is the engine's) |
+| Positrons | Radioisotope positron propulsion | not yet (lepton rows), as above |
+
+Figures that differ from the shipped Paper spacecraft pack, none changed (the pack follows the studies, which win):
+- **HOPE MTF**: Atomic Rockets lists fuel D-D (deuterium inner liner, hydrogen outer liner), 70,485 s, 5,798 N,
+  2.038 GW jet. The pack follows Adams et al. 2003 (AIAA 2003-4527, read in RK6): D-He3, 77,000 s, 2.071 GW. Atomic
+  Rockets' table is probably from a companion HOPE paper (AIAA 2003-4526 or the TP); a second HOPE engine could be
+  added from it once that paper is read.
+- **Discovery II**: Atomic Rockets lists 18,000 N and 3.1 GW at 347,000 m/s; Williams et al. 2005 Table 2 gives
+  27,801 N and 4.83 GW at the same exhaust speed (the pack's figures). Same exhaust speed, Isp and remass (hydrogen).
+- **Orion 10 m**: Atomic Rockets' NASA 10-meter Orion gives 1,850 s (document) and 1,830 s (worked); the pack uses
+  1,800 s, the low end of the GA reports' 1,800 to 2,500 s.
+- The D-He3 torch's 7,600 km/s above (Luke Campbell) is lower than the Engine List's "He3-D Fusion" box, 7,840 km/s
+  (implied efficiency 0.087 against 0.082). Both are within the ideal; only this log carries the figure.
+
+**Credit (Alex 9 Dec 11:54, "use, credit and link to them")**: Atomic Rockets had not answered; we use it, credit it
+and link to it. The sheet's source `chung-atomic-rockets` (cited by `proton-lithium-6`) names and links the Engine
+List; the Paper spacecraft pack (0.1.1) carries a credit line linking to the site.
 
 ## Parts (after PR 1097)
 

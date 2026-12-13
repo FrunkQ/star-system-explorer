@@ -1,38 +1,31 @@
 <!-- The Lens control (one lens design, LN1; Alex 30 Nov 2026): one switch for how the picture is seen, in place of the
      Band switch and the Light control. A row of the common bands, Visible to Mag, then Composite. Pressing the lit one
      again steps through the other lenses in that band (Infrared: Thermal, then Near; Visible: the chart's own colours,
-     the eye, a camera, the narrowband palettes; Composite: its presets), as Wireframe's looks cycle. Under it, always,
-     the lens in use: its name, how honest its colours are, and what they mean. Composite opens its tick list as before:
-     the presets, the bands this view and seat can draw with their colours, at most two on a phone. -->
+     the eye, a camera, the narrowband palettes), as Wireframe's looks cycle. Under it, always, the lens in use: its
+     name, how honest its colours are, and what they mean. Then the blends (CB3): the built-in composite views and any
+     the viewer made or a pack brought, one press each. The tick list that made one unnamed mix per view is gone: a
+     blend is made, named and kept in the Workshop's Sensors maker. -->
 <script lang="ts">
   import Segmented from "./Segmented.svelte";
-  import { COMPOSITE, HONESTY_WORDS, LAYER_COLOURS, VIEW_BANDS, VIEW_BAND_WORDS, compositeLegend, compositePresets, editedMix, lensBand, lensHonesty, lensesInBand, pickLens, presetMix, recolour, toggleLayer, viewOptions, withLens, MINE_LENS, type BandLimits, type BandPick, type ViewBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { COMPOSITE, HONESTY_WORDS, VIEW_BAND_WORDS, blendLenses, compositeLegend, lensBand, lensHonesty, lensesInBand, ownBlend, pickLens, viewOptions, withLens, type BandLimits, type BandPick, type ViewBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let { spec, choice, onchange, limits = {}, onpicked }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; limits?: BandLimits; onpicked?: (band: BandPick) => void } = $props();
   const o = $derived(viewOptions(spec, choice, limits));
   const band = $derived(lensBand(o.lens));
-  const mix = $derived(editedMix(choice, o.lens));
   const honesty = $derived(lensHonesty(o.lens));
   const legend = $derived(o.composite ? compositeLegend({ layers: o.layers }, VIEW_BAND_WORDS) : null);
   // What pressing the lit band again would show, so the press is never a surprise.
-  const others = $derived(lensesInBand(band, choice.composite).filter((l) => l.id !== o.lens.id && o.lensOk(l)));
+  const others = $derived(lensesInBand(band, choice.blend).filter((l) => l.id !== o.lens.id && o.lensOk(l)));
   const next = $derived(others.length ? pickLens(spec, choice, band, limits) : null);
-  let refused = $state<string | null>(null);
+  // Every blend, built-in first, then a pack's and the viewer's own (choice is read so the list follows a save).
+  const blends = $derived((void choice, blendLenses(choice.blend)));
+  // Why a blend cannot be drawn here: the Composite entry's reason (a chart, a view not laying layers yet, a seat).
+  const blendWhy = $derived(o.bands.find((b) => b.value === COMPOSITE)?.unavailable);
   function press(b: BandPick) {
-    refused = null;
     onchange(pickLens(spec, choice, b, limits));
     onpicked?.(b);
   }
-  function tick(b: ViewBand) {
-    const limit = { can: o.drawable, ...(o.maxLayers !== undefined ? { max: o.maxLayers } : {}) };
-    const n = toggleLayer(mix, b, limit);
-    if ("refused" in n) return void (refused = n.refused);
-    refused = null;
-    onchange(withLens(choice, MINE_LENS, n));
-  }
-  function preset(id: string) {
-    if (!presetMix(id)) return;
-    refused = null;
+  function blend(id: string) {
     onchange(withLens(choice, id));
   }
 </script>
@@ -43,37 +36,19 @@
     <Segmented label="Lens" value={band} options={o.bands} onchange={press} />
   </div>
   <p class="said" data-lens-said>
-    <b>{o.lens.name}</b>{#if honesty} · {HONESTY_WORDS[honesty]}{/if}. {o.lens.legend}
+    <b>{o.lens.name}</b>{#if honesty}{" · "}{HONESTY_WORDS[honesty]}{/if}. {o.lens.legend}
     {#if next?.lens && next.lens !== o.lens.id}<span class="again" data-lens-again>Press {band === COMPOSITE ? "Composite" : VIEW_BAND_WORDS[band as ViewBand]} again for {others.find((l) => l.id === next.lens)?.name ?? "the next"}.</span>{/if}
   </p>
-  {#if o.composite}
-    <div class="mix" role="group" aria-label="Composite: bands laid into one picture" data-composite>
-      <div class="presets">
-        {#each compositePresets() as p (p.id)}
-          <button type="button" class="preset" class:on={o.lens.id === p.id} title={p.why} data-preset={p.id} onclick={() => preset(p.id)}>{p.name}</button>
-        {/each}
-      </div>
-      <ul class="ticks">
-        {#each VIEW_BANDS as b (b)}
-          {@const layer = mix.layers.find((l) => l.band === b)}
-          {@const drawn = o.drawable.includes(b)}
-          <li class:quiet={!drawn}>
-            <label title={drawn ? undefined : o.bands.find((x) => x.value === b)?.unavailable}>
-              <input type="checkbox" checked={!!layer} disabled={!drawn} data-tick={b} onchange={() => tick(b)} />
-              <span>{VIEW_BAND_WORDS[b]}</span>
-            </label>
-            {#if b === "visible"}
-              <span class="natural" title="Visible keeps its own colours">actual</span>
-            {:else}
-              <input type="color" class="swatch" aria-label="{VIEW_BAND_WORDS[b]} colour" value={layer?.colour ?? LAYER_COLOURS[b]} disabled={!layer} onchange={(e) => onchange(withLens(choice, MINE_LENS, recolour(mix, b, (e.currentTarget as HTMLInputElement).value)))} />
-            {/if}
-          </li>
-        {/each}
-      </ul>
-      {#if refused}<p class="why" role="status" data-composite-refused>{refused}</p>{/if}
-      {#if legend}<p class="why" data-composite-legend-in data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
+  <div class="blends" role="group" aria-label="Blends" data-blends>
+    <span class="k" aria-hidden="true">Blends</span>
+    <div class="row">
+      {#each blends as l (l.id)}
+        {@const ok = o.lensOk(l)}
+        <button type="button" class="blend" class:on={o.lens.id === l.id} class:yours={ownBlend(l) || l.origin === "pack"} disabled={!ok} title={ok ? l.why : (blendWhy ?? "Not drawn here")} aria-pressed={o.lens.id === l.id} data-blend={l.id} data-blend-origin={l.origin ?? "shipped"} onclick={() => blend(l.id)}>{l.name}{#if ownBlend(l)}<small>{" · yours"}</small>{:else if l.origin === "pack"}<small>{" · pack"}</small>{/if}</button>
+      {/each}
     </div>
-  {/if}
+  </div>
+  {#if legend}<p class="why" data-composite-legend-in data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
 </div>
 
 <style>
@@ -120,19 +95,17 @@
     display: block;
     margin-top: 2px;
   }
-  .mix {
+  .blends {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    border-top: var(--sse-line) solid var(--sse-ink-faint, var(--sse-ink-muted));
-    padding-top: 8px;
+    gap: 3px;
   }
-  .presets {
+  .row {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
   }
-  .preset {
+  .blend {
     font: inherit;
     font-size: 12px;
     padding: 2px 8px;
@@ -141,44 +114,22 @@
     color: var(--sse-ink);
     cursor: pointer;
   }
-  .preset.on {
+  .blend.yours {
+    border-style: dashed;
+  }
+  .blend small {
+    color: var(--sse-ink-muted);
+  }
+  .blend.on {
     background: var(--sse-ink);
     color: var(--sse-on-ink);
   }
-  .ticks {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    gap: 4px 16px;
-    font-size: 12.5px;
+  .blend.on small {
+    color: inherit;
   }
-  .ticks li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    justify-content: space-between;
-  }
-  .ticks li.quiet {
-    color: var(--sse-ink-muted);
-  }
-  .ticks label {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-  }
-  .swatch {
-    width: 22px;
-    height: 18px;
-    padding: 0;
-    border: var(--sse-line) solid var(--sse-ink);
-    background: none;
-  }
-  .natural {
-    font-size: 11px;
-    color: var(--sse-ink-muted);
+  .blend:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   @media (max-width: 760px) {
     .field :global(.seg) {

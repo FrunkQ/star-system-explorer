@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAP_TURNS, dragTurn, hexAt, mapHexCentre, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { MAP_TURNS, compassGrid, dragTurn, hexAt, hexCentres, mapHexCentre, niceRings, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+import { bearingTo } from "../src/by-hand.ts";
 
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
 
@@ -83,4 +84,28 @@ test("the kernel's local stars are read, and laid round the centre in the map's 
   close(at.z, -3.261563777);
   assert.equal(starOnMap(r.stars[1]!, { x: 0, y: 0, z: 0 }, "jumps"), null);
   assert.equal(readLocalStars({ nothing: 1 }), null);
+});
+
+test("the compass: rings round the centre (round distances when scaled), 24 spokes, bearings clockwise from up", () => {
+  const c = { x: 10, y: -4, z: 0 };
+  assert.deepEqual(niceRings(12), [2, 4, 6, 8, 10, 12]);
+  assert.deepEqual(niceRings(26), [5, 10, 15, 20, 25]);
+  const g = compassGrid(c, 12, true);
+  assert.equal(g.spokes.length, 24);
+  assert.equal(g.rings.length, 6 * 72);
+  for (const [a] of g.rings.slice(0, 72)) close(Math.hypot(a.x - c.x, a.y - c.y), 2, 1e-9);
+  assert.deepEqual(g.ringLabels.map((l) => l.value), [2, 4, 6, 8, 10, 12]);
+  const east = g.bearings.find((b) => b.deg === 90)!;
+  assert.ok(east.at.x > c.x && Math.abs(east.at.y - c.y) < 1e-9);
+  close(bearingTo(c, g.bearings.find((b) => b.deg === 135)!.at).bearing_deg, 135, 1e-9);
+  const plain = compassGrid(c, 12, false);
+  assert.equal(plain.ringLabels.length, 0);
+  close(Math.hypot(plain.rings[0]![0].x - c.x, plain.rings[0]![0].y - c.y), 2, 1e-9);
+});
+
+test("hex centres come nearest the middle first, each with its column and row", () => {
+  const h = hexCentres([-10, -10, 10, 10], 1, 50);
+  assert.equal(h.length, 50);
+  assert.deepEqual([h[0]!.x, h[0]!.y].map((v) => Math.abs(v) < 1), [true, true]);
+  for (const x of h) close(mapHexCentre(x.col, x.row, 1)[0], x.x, 1e-12);
 });

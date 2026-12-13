@@ -86,9 +86,9 @@ pub fn campaign() -> Campaign {
         kinds::AUTHORED_SET,
         &world,
         facts(&[
-            ("roche_m", Value::Float(1.8e7)),
-            ("day_s", Value::Float(1.0e7)),
-            ("year_s", Value::Float(1.01e7)),
+            ("body.roche_limit", Value::Float(1.8e7)),
+            ("body.rotation_period", Value::Float(1.0e7)),
+            ("orbit.period", Value::Float(1.01e7)),
         ]),
         UniverseTime::ORIGIN,
     );
@@ -97,7 +97,7 @@ pub fn campaign() -> Campaign {
         &mut c,
         kinds::AUTHORED_SET,
         &moon,
-        facts(&[("orbit_m", Value::Float(2.0e7))]),
+        facts(&[("orbit.semi_major_axis", Value::Float(2.0e7))]),
         UniverseTime::ORIGIN,
     );
     set(
@@ -238,14 +238,14 @@ pub fn warming_earth() -> (Chronicle, Address, Vec<UniverseTime>) {
         "planet.surface_temperature",
         Value::Float(330.0),
     );
+    authored(&mut ch, &a, 2, "classic.liquid_coverage", Value::Float(0.0));
     authored(
         &mut ch,
         &a,
         2,
-        "hydrosphere.liquidCoverage",
+        "classic.hydrosphere_coverage",
         Value::Float(0.0),
     );
-    authored(&mut ch, &a, 2, "hydrosphere.coverage", Value::Float(0.0));
     authored(&mut ch, &a, 2, "surface.liquid_fraction", Value::Float(0.0));
     authored(&mut ch, &a, 2, "surface.liquid", Value::Text("none".into()));
     authored(

@@ -128,6 +128,7 @@ fn the_ground_and_the_sky_read_one_climate() {
             body.oceans,
             &opts.extra(Some(rot)),
             None,
+            None,
         );
         let (c, _) = crate::conditions::from_surface(&ss, &body, &sv.envelope, &x);
         assert_eq!(c, ground.climate.conditions, "{name}: one set of facts");
@@ -233,6 +234,36 @@ fn dry_thin_air_worlds_keep_their_everyday_dust() {
         "no dust on wet Earth"
     );
     assert!(dust("Moon").iter().all(|t| *t == 0.0), "none in no air");
+}
+
+#[test]
+fn wet_worlds_keep_an_everyday_haze_between_rains() {
+    let b = block();
+    let key = TileKey::new(0, 0, 0, 0).unwrap();
+    let haze = |name: &str| -> Vec<f64> {
+        b.field(&fixture(name), Date { day: 0.0 }, key, 4, &[])
+            .cells
+            .iter()
+            .map(|c| {
+                c.aerosols
+                    .iter()
+                    .filter(|a| a.kind == "haze")
+                    .map(|a| a.optical_depth)
+                    .sum()
+            })
+            .collect()
+    };
+    // No map: each cell weighs the pack's land (0.08) and sea (0.05) rows by the world's sea share.
+    let earth = haze("Earth");
+    assert!(
+        earth.iter().all(|t| (0.05..=0.08).contains(t)),
+        "Earth's clear air is never bare gas: {earth:?}"
+    );
+    assert!(
+        haze("Mars").iter().all(|t| *t == 0.0),
+        "a dry world keeps its dust, not the wet world's haze"
+    );
+    assert!(haze("Moon").iter().all(|t| *t == 0.0), "none in no air");
 }
 
 #[test]

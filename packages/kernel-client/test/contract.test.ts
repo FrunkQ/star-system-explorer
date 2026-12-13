@@ -109,12 +109,12 @@ test("number spellings give one hash through the worker (281, 281.0, 2.81e2)", a
     for (const [i, text] of ["281", "281.0", "2.81e2", "1.2e27", "1.2e+27"].entries()) {
       await client.callRaw(`{"op":"open_universe","id":"n","seed":"numbers"}`);
       const r = JSON.parse(await client.callRaw(
-        `{"op":"set_authored","edit":{"address":"u:n/sys:0","field":"x","value":${text},"occurred_at_s":0}}`));
+        `{"op":"set_authored","edit":{"address":"u:n/sys:0","field":"misc.x","value":${text},"occurred_at_s":0}}`));
       assert.equal(r.type, "authored", `${text} (${i})`);
       hashes.push(r.state_hash);
     }
     // The native kernel's hash for 281 (crates/sse-kernel number_spellings_hash_identically).
-    assert.equal(hashes[0], "c0b8445be888aeca4bbf63634feec6907958eafb1b4155030629cc71442d3dee");
+    assert.equal(hashes[0], "c465866c52055f2d20631d8129b20eca528fd970817b16e5e6788cabb3bd1329");
     assert.equal(hashes[1], hashes[0]);
     assert.equal(hashes[2], hashes[0]);
     assert.equal(hashes[4], hashes[3]);
@@ -132,11 +132,21 @@ test("every shipped pack gives one stack hash as written and as a browser sends 
     const dirs = readdirSync(new URL("packs/", root)).sort();
     const text = (d: string) => read(`packs/${d}/pack.json`);
     const physics = text("base-physics");
+    // A pack that requires another is stacked on it, as the kernel demands.
+    const byId = new Map<string, string>();
+    for (const d of dirs) {
+      try { byId.set(JSON.parse(text(d)).id, text(d)); } catch { /* not a pack folder */ }
+    }
+    const below = (t: string): string[] =>
+      ((JSON.parse(t).requires ?? []) as { id: string }[]).flatMap((r) => {
+        const p = byId.get(r.id);
+        return p && r.id !== "sse.base-physics" ? [...below(p), p] : [];
+      });
     let n = 0;
     for (const d of dirs) {
       let own: string;
       try { own = text(d); } catch { continue; }
-      const stack = d === "base-physics" ? [physics] : [physics, own];
+      const stack = d === "base-physics" ? [physics] : [physics, ...below(own), own];
       const asWritten = JSON.parse(await client.callRaw(`{"op":"load_stack","packs":[${stack.join(",")}]}`));
       const asSent = JSON.parse(await client.callRaw(JSON.stringify({ op: "load_stack", packs: stack.map((t) => JSON.parse(t)) })));
       assert.equal(asWritten.type, "stack_loaded", `${d}: ${asWritten.report ?? ""}`);

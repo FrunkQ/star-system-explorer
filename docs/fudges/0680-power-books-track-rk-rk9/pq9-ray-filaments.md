@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface rays.rs `FILAMENT_RIMS` (L5) | Each ray arm's soil is gathered into parallel filaments 0.2 rim radii apart (a cosine across the arm, conserving its mean, box-filtered to the sample), with a phase drawn per arm; the secondary craters that make them are not placed | Rays are braids of secondary-crater chains and their ejecta (Shoemaker 1962; Oberbeck 1975), so they keep a near-fixed width while the arm fans out; the kernel lists no secondary craters | Secondary craters placed from each primary's ejecta blocks (size and range from the ejecta's speed), the ray soil laid along their chains and herringbone | Stand-in (L5) |

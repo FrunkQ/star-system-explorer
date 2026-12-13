@@ -34,11 +34,11 @@ Only the owner thread edits this file. Build threads update their rows in the sa
 | SP4 resolve route and the "this needs" sheet | done (Explorers 0.74.0, PR 19, D-105; app sheet SP4-needs-sheet.md) | Explorers `src/lib/v4/resolve.ts`, `packages/ui-contract/src/pack-needs.ts` |
 | SP5 library and pins; updates | accepted, not started | |
 | SP6 Packs screen in three parts | accepted, not started | |
-| SP7 Make a pack, with "Add to my ship pack" | accepted, not started | |
-| SP8 Connect and Publish from the app | accepted, not started | |
+| SP7 Make a pack, with "Add to my ship pack" | narrowed to PS3 (keep in a pack) by the push to the store design (Alex 9 Dec 2026); see `status/push-to-store.md` | |
+| SP8 Connect and Publish from the app | replaced by PS4 (the Publish to Explorers sheet, Connect, stage and release), push to the store design (Alex 9 Dec 2026); see `status/push-to-store.md` | |
 | SP9 `scripts/pack.mjs` and the CI check | built: `scripts/pack.mjs`, `pack-check.ts`, `sse pack-info`, `tests/ui/store-packs.test.ts`. CI runs the full check, kernel resolve included, on the Linux Rust job | `packages/SP9-pack-script.md` |
 | SP10 V3 marks and "Open in SSE4" | accepted, not started | |
-| SP11 shared campaigns carry pins, not packs | accepted, not started | |
+| SP11 shared campaigns carry pins, not packs | taken into PS7 (the campaign door, with pins), push to the store design; see `status/push-to-store.md` | |
 | SP12 the V3 upgrade pass, on Alex's go, once V4 is settled | accepted, not started |
 | SP13 the sale scanner on Explorers (priced packs only) | accepted, not started |
 | SP14 badges on the store, from the shared table | Explorers half done (0.72.0, starsystemx-creator-hub PR 16, D-103): `$lib/itemBadges.ts` table, on shelf cards, item pages, V3 cards and `/api/v4` + `/api/maps` as `badges`. Real data and Free only wait on SP3 (`downloaded_data`); prices on PP. App side with SP6 | thread "Build store packs on Explorers" |

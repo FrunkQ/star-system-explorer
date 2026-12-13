@@ -112,7 +112,7 @@ export const AURORA: PassSpec = {
   inputs: ["body.field", "body.air"],
   tiers: ["still", "gpu-high", "gpu-basic"],
   params: [
-    { name: "exposure", type: "enum", default: "long", options: ["long", "eye"], meaning: "Long exposure (the default): faint light is lifted by one stated ratio so the aurora shows in full colour, as a camera's long exposure records it. Eye: one exposure for the sunlit world, the aurora at its true brightness and grey where it is too faint for colour vision.", group: "look", promoted: true },
+    { name: "exposure", type: "enum", default: "eye", options: ["long", "eye"], meaning: "Long exposure: faint light is lifted by one stated ratio so the aurora shows in full colour, as a camera's long exposure records it. Eye (the default, Alex 9 Dec 2026): one exposure for the sunlit world, the aurora at its true brightness and grey where it is too faint for colour vision.", group: "look", promoted: true },
     { name: "lift_target", type: "number", default: 0.6, range: [0.05, 2], meaning: "Long exposure: the brightest line is lifted to this share of the sunlit ground's brightness; the other lines keep their true ratio to it.", group: "look" },
   ],
   cost: {

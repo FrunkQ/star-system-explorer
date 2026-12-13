@@ -5,7 +5,7 @@
 import { back, hold, holdCardFrom, lift, release, resolve, send, type Board, type Dest, type HoldCard } from "./board.ts";
 import { cardLabel } from "./holding.ts";
 import type { Bookmark } from "./bookmark.ts";
-import type { Shown } from "./seat.ts";
+import { sendOf, type Shown } from "./seat.ts";
 import type { Json } from "./json.ts";
 
 export const PLAYBOOK_SCHEMA = "sse.playbook/1";
@@ -193,8 +193,8 @@ export function destOf(p: Preset): Dest {
 /** What a Show step sends: the bookmark's place under the preset's name. A missing bookmark sends nothing. */
 export function showOf(p: Preset, step: { show: { bookmark: string; layout?: string } }, bookmarks: readonly Bookmark[]): Shown | null {
   const b = bookmarks.find((x) => x.id === step.show.bookmark);
-  // The bookmark's camera goes with it (PC5), so a screen that can frame it shows the view as it was kept.
-  return b ? { scope: b.scope, title: p.title, ...(b.selected ? { focus: b.selected } : {}), ...(b.pose ? { pose: JSON.parse(JSON.stringify(b.pose)) as Json } : {}), ...(step.show.layout ? { screen: step.show.layout } : {}) } : null;
+  // A send is the postcard (PV1): the bookmark's whole record goes, instrument, view style, lens and camera with it.
+  return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}) }) : null;
 }
 
 /** Only words for the GM: nothing goes to any screen, so its button marks it read (4.3). */
@@ -253,7 +253,7 @@ export function fire(b: Board, p: Preset, bookmarks: readonly Bookmark[], roles:
 /** What a preset does, in words, for its row and its title ("Show Tarn, the approach", "Hold: a joke", "Read aloud"). */
 export function presetWords(p: Preset, bookmarks: readonly Bookmark[]): string {
   return p.steps
-    .map((s) => ("show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a bookmark that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
+    .map((s) => ("show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a postcard that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
     .join(", ");
 }
 

@@ -73,3 +73,12 @@ state hashes and a calendar read.
   write touching every scope.
 - `packages/kernel-client/test/budget.test.ts`: the three budgets and the unknown device.
 - The op table tests regenerate `ops.ts` and `commands.md`; svelte-check clean; no golden moved.
+
+## Follow-up: a moon's top layer at the atlas's grain (core golden, one line)
+
+After GA3's atlas date (PR 1099) the picture test's second one-day step still failed: an icy airless moon's
+top-layer record (`top_layer` on the surface record, PQ10a) read its exposure age at the raw date, so its shares and
+reflectance moved in the 9th digit every clock step, and with them the moon's picture key. It now reads the age at the
+atlas's thousand-year grain (`orbit_epoch_gyr`), as the ground it lies on. The test steps the clock twice. Core golden
+`contract.jsonl` moves on one line on purpose: one formation system's icy moons' top_layer reflectance and shares, in
+the 9th to 10th digit.

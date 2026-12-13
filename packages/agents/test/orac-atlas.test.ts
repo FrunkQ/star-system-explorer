@@ -101,13 +101,13 @@ test("editions: the loader and the test render check Orac's edition; a figure or
 test("note sets: a figure must be a slot its condition tests; a good set is kept", async () => {
   const h = memoryHost();
   const t = noteSetTarget(h);
-  const set: NoteSet = { schema: "sse.margin-notes/1", id: "mine.church", name: "The Church's marginalia", notes: [{ id: "wet", about: "world", when: { fact: "ocean.fraction", at_least: 0.7 }, text: "With {ocean.fraction} of it under water, baptisms are never short of supply." }] } as NoteSet;
+  const set: NoteSet = { schema: "sse.margin-notes/1", id: "mine.church", name: "The Church's marginalia", notes: [{ id: "wet", about: "world", when: { fact: "surface.liquid_fraction", at_least: 0.7 }, text: "With {surface.liquid_fraction} of it under water, baptisms are never short of supply." }] } as NoteSet;
   const good = await t.check(set, made);
   assert.deepEqual(good.problems, []);
   assert.equal(t.summary(good.value!), "The Church's marginalia: 1 note about world, each shown only when what the audience knows fits it. Accept keeps it in the campaign's own pack; name it in an edition's margin to show it.");
   const typed = await t.check({ ...set, notes: [{ ...set.notes[0]!, text: "A full 81% of it is under water." }] }, made);
   assert.ok(typed.problems.some((p) => /states a figure/.test(p)), typed.problems.join("; "));
-  const unread = await t.check({ ...set, notes: [{ id: "x", about: "world", text: "Waters cover {ocean.fraction} of it." }] }, made);
+  const unread = await t.check({ ...set, notes: [{ id: "x", about: "world", text: "Waters cover {surface.liquid_fraction} of it." }] }, made);
   assert.ok(unread.problems.some((p) => /"when" does not test/.test(p)), unread.problems.join("; "));
   const quote = await t.check({ ...set, notes: [{ id: "q", about: "world", topic: "water", when: { fact: "name", word: "Tarn" }, text: "Water, water, every where, nor any drop to drink.", by: "Samuel Taylor Coleridge", source: "The Rime of the Ancient Mariner (1798)" }] } as NoteSet, made);
   assert.deepEqual(quote.problems, []);

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC1 air diffusion kept (`base-climate` `d_earth` 0.45) | The air’s diffusion was fitted to a pole-to-equator contrast near 40 K without ocean heat; with the ocean added the fixture Earth’s contrast is 35.6 K (was 50.7 K) and D was not refit | Refitting D moves every world’s goldens and the rain block; ocean currents first, refit with the tropics row | Refit D against the air’s share of the heat transport (Trenberth and Caron 2001, about 5 PW at 35°) | open, 7 Dec 2026 |

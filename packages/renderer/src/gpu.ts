@@ -2,6 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
+import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
@@ -20,7 +21,7 @@ import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
-import { makeDeckMaterial, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
+import { makeDeckMaterial, overGround, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
 import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
@@ -315,6 +316,20 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   let globeDetail = 64;
   // Close-up: a globe that fills the screen many times over shows its limb's facets at 64 segments, so it takes a finer one.
   const fineGlobe = new SphereGeometry(1, 512, 256).rotateX(Math.PI / 2);
+  // A globe round at its limb whatever the recipe's segments (the governor may take them down to 16 on a slow frame):
+  // one big on screen takes the next finer sphere whose facets bulge under half a pixel (limbSegments). Before, the
+  // card's 220 px globe was drawn at 16 segments, its limb visibly polygonal (trailer frames of 9 Dec 2026).
+  const roundGlobes = new Map<number, SphereGeometry>();
+  const globeFor = (disc_px: number, dist: number, radius: number): SphereGeometry => {
+    if (dist < 1.5 * radius) return fineGlobe;
+    const need = limbSegments(disc_px);
+    if (need <= globeDetail) return globe;
+    const step = Math.max(32, 2 ** Math.ceil(Math.log2(need)));
+    if (step >= 512) return fineGlobe;
+    let g = roundGlobes.get(step);
+    if (!g) roundGlobes.set(step, (g = new SphereGeometry(1, step, step >> 1).rotateX(Math.PI / 2)));
+    return g;
+  };
   const textures = new Map<string, DataTexture>();
   const shells = new Map<string, AirShell>();
   // Aurora shells, one set per world (each holds its own light and centre).
@@ -331,8 +346,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     map.needsUpdate = true;
     textures.set(c.key, map);
     const m = new MeshStandardNodeMaterial({ color: 0xffffff, map, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
-    // Clouds lie in the same shadows as the ground under them.
+    // Clouds lie in the same shadows as the ground under them, and never lose to that ground in the depth test.
     shadeOf(id).wear(m);
+    overGround(m);
     // The texture is premultiplied already: add its light, dim what is behind by its alpha.
     m.blending = CustomBlending;
     m.blendSrc = OneFactor;
@@ -349,7 +365,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
       e = { m: makeDeckMaterial(d), n: d.layers.length };
-      shadeOf(id).wear(e.m.material);
+      // Render-mining item 1: the tops' own light (relief, lit past the ground's terminator, thin cloud's forward glow).
+      shadeOf(id).wear(e.m.material, undefined, e.m.cloud);
       deckMats.set(key, e);
     }
     // Uploads only a picture that changed (the material keeps which it holds).
@@ -371,6 +388,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     textures.set(key, map);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
     m.colorNode = textureNode(map);
+    overGround(m);
     m.blending = CustomBlending;
     m.blendSrc = ZeroFactor;
     m.blendDst = SrcColorFactor;
@@ -845,7 +863,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         const m =
           it.chart && it.mesh
             ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
-            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? (dist < 1.5 * it.radius ? fineGlobe : globe) : sphere, it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? globeFor(disc_px, dist, it.radius) : limbSegments(disc_px) <= 32 ? sphere : globeFor(disc_px, dist, it.radius), it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
@@ -876,7 +894,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         }
         // A hot world's own light: a second skin added over the globe (hot-glow.ts).
         if (o.light && it.glow && Math.max(...it.glow) > 0) {
-          const gm = new Mesh(globe, glowMat(it.glow));
+          const gm = new Mesh(m.geometry, glowMat(it.glow));
           gm.scale.setScalar(1.0005);
           m.add(gm);
         }
@@ -890,7 +908,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(pp);
         }
         if (lit && it.clouds?.texture.decks) {
-          const dm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id));
+          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id));
           dm.position.copy(m.position);
           dm.quaternion.copy(m.quaternion);
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -898,7 +916,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(dm);
         }
         if (lit && it.clouds?.texture.filter) {
-          const fm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, filterMat(it.clouds, it.clouds.texture.filter));
+          const fm = new Mesh(globeFor(disc_px, dist, it.radius), filterMat(it.clouds, it.clouds.texture.filter));
           fm.position.copy(m.position);
           fm.quaternion.copy(m.quaternion);
           fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -906,7 +924,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(fm);
         }
         if (lit && it.clouds) {
-          const cm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, cloudMat(it.clouds, it.id));
+          const cm = new Mesh(globeFor(disc_px, dist, it.radius), cloudMat(it.clouds, it.id));
           cm.position.copy(m.position);
           cm.quaternion.copy(m.quaternion);
           cm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
@@ -919,7 +937,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
           sh.set(it.rel, it.radius, toStar, STAR_LIGHT);
-          const am = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, sh.material);
+          const am = new Mesh(globeFor(disc_px, dist, it.radius), sh.material);
           am.position.copy(m.position);
           am.scale.setScalar(it.radius * sh.top);
           am.renderOrder = 1;

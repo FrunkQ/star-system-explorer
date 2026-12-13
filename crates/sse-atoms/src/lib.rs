@@ -500,6 +500,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "ocean.freezing_point",
         "temperature at which the brine starts to freeze",
     ),
+    ("ocean.osmotic_coefficient", "how far a solution departs from ideal in lowering its solvent's activity (1: ideal)"),
+    ("ocean.solvent_mole_fraction", "the solvent's share of all the particles in a liquid, each ion of a salt counted"),
+    ("material.melting_point", "temperature at which a pure substance's solid melts"),
+    ("material.molar_heat_of_fusion", "heat to melt one mole of a substance at its melting point"),
     (
         "layer.thickness",
         "thickness of a layer, or depth within it",
@@ -979,6 +983,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.shell_area", "outer shell a shield covers"),
     ("ship.shield_mass", "mass of a radiation shield"),
     ("ship.thrust_to_weight", "push in standard gravities: thrust over weight at Earth"),
+    // A ship's states (YD19).
+    ("ship.cable_length", "distance between two bodies let out on a cable or boom"),
+    ("ship.body_mass", "mass of one body of a ship split in two"),
     // One set of station sums (SS2).
     ("station.gravity", "gravity at a spun hull's rim or a world's surface"),
     ("station.spin_rate", "turns a second of a spun hull"),

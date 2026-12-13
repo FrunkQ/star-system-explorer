@@ -42,7 +42,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { POI_SCAN, poisFromGroundRead, poiWords, say, sayNumber, surfaceDistance, worldPois, type LabelledGroundRead, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { PLACE_KINDS, POI_SCAN, poisFromGroundRead, poiWords, say, sayNumber, surfaceDistance, worldPois, type LabelledGroundRead, type PointOfInterest } from "../../../ui-contract/src/index.ts";
   import type { LandingGround } from "../../../ui-contract/src/index.ts";
   import type { Patch } from "../../../renderer/src/index.ts";
 
@@ -57,11 +57,14 @@
     eye,
     heading_deg,
     seed,
+    places = [],
     reads,
     measured = false,
     mayGo,
     cannotGo,
     onGo,
+    mayMark = false,
+    onMark,
     onClose,
   }: {
     system: string;
@@ -78,12 +81,18 @@
     heading_deg: number;
     /** Points already known for this world (the register's landmarks, cave openings), merged into the book. */
     seed: readonly PointOfInterest[];
+    /** The world's hand-made places (NAV5), as its latest system read has them. */
+    places?: readonly PointOfInterest[];
     reads: LandingGround;
     measured?: boolean;
     mayGo: boolean;
     /** Why a press does nothing, when it may not go. */
     cannotGo: string;
     onGo: (to: { lat: number; lon: number; label: string }) => void;
+    /** May this seat mark a place by hand (the GM's `make_thing`)? */
+    mayMark?: boolean;
+    /** Mark a place where the eye stands: null when made, or why not. */
+    onMark?: (at: { lat: number; lon: number }, name: string, kind: string) => Promise<string | null>;
     onClose: () => void;
   } = $props();
 
@@ -100,6 +109,33 @@
       version++;
     });
   });
+  $effect(() => {
+    const b = book;
+    const p = places;
+    untrack(() => {
+      b.setPlaces(p);
+      version++;
+    });
+  });
+
+  // ── Mark a place where the eye stands (GM) ──
+  let marking = $state(false);
+  let markName = $state("");
+  let markKind = $state<string>(PLACE_KINDS[0]);
+  let markBusy = $state(false);
+  let markSays = $state("");
+  async function mark() {
+    const name = markName.trim();
+    if (!name || !onMark || markBusy) return;
+    markBusy = true;
+    markSays = "";
+    const why = await onMark({ lat: Math.round(eye.lat * 1e5) / 1e5, lon: Math.round(eye.lon * 1e5) / 1e5 }, name, markKind);
+    markBusy = false;
+    if (why) return void (markSays = why);
+    markSays = `${name} is marked here.`;
+    marking = false;
+    markName = "";
+  }
 
   // ── The region scan round the place (in the background, once per place) ──
   let scanning = $state<{ started: number } | null>(null);
@@ -261,6 +297,21 @@
       {:else if scanSays}
         <p class="quiet">{scanSays}</p>
       {/if}
+      {#if mayMark && onMark}
+        {#if marking}
+          <form class="mark" onsubmit={(e) => (e.preventDefault(), void mark())} data-map-mark-form>
+            <input type="text" placeholder="Name of the place" bind:value={markName} maxlength="80" aria-label="Name of the place" data-mark-name />
+            <select bind:value={markKind} aria-label="What it is" data-mark-kind>
+              {#each PLACE_KINDS as k (k)}<option value={k}>{k}</option>{/each}
+            </select>
+            <button type="submit" disabled={!markName.trim() || markBusy} data-mark-save>{markBusy ? "Marking…" : "Mark"}</button>
+            <button type="button" onclick={() => (marking = false)}>Cancel</button>
+          </form>
+        {:else}
+          <button type="button" onclick={() => ((marking = true), (markSays = ""))} data-map-mark>Mark a place where I stand</button>
+        {/if}
+        {#if markSays}<p class="quiet small" data-mark-says>{markSays}</p>{/if}
+      {/if}
       <ul data-map-list>
         {#each listed as p (p.id)}
           <li>
@@ -355,6 +406,21 @@
   }
   .pin.river {
     border-radius: 2px;
+  }
+  .pin.place {
+    border-radius: 0;
+    transform: rotate(45deg);
+    background: var(--sse-accent);
+    border-color: var(--sse-ink);
+  }
+  .mark {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .mark input {
+    flex: 1 1 8em;
+    min-width: 0;
   }
   .pin.cave {
     background: var(--sse-ground);

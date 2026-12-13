@@ -47,10 +47,12 @@ import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
 import colourant_rows  # noqa: E402
+import io_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
 import gas_heat_rows  # noqa: E402
 import mix_rows  # noqa: E402
+import solution_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -1046,6 +1048,17 @@ for _k, _v in colourant_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 colourant_rows.apply(MIXTURES, val, SUBSTANCES)
+# L5: Io's plume colours, SO2 frost and red short-chain sulphur (scripts/io_rows.py).
+for _k, _v in io_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+for _m in io_rows.apply(MIXTURES, colourant_rows.S8_NM, colourant_rows.S8_N):
+    MIXTURES.append(_m)
+# Sea mixtures: solutions the substance door reads for a mixed sea's freezing point (scripts/solution_rows.py).
+for _k, _v in solution_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+solution_rows.apply(MIXTURES, val)
 # TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
 for _k, _v in dust_rows.SOURCES.items():
     assert _k not in SOURCES, _k

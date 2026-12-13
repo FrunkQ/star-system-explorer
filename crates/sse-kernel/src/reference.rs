@@ -192,6 +192,7 @@ impl Kernel {
                         level: t.level,
                         x: t.x,
                         y: t.y,
+                        samples: None,
                     })
                     .collect(),
             ),

@@ -82,6 +82,74 @@ pub fn provide(path: &str, text: String) -> Result<(), String> {
     }
 }
 
+/// L7: a binary file the kernel reads only when a request needs it (`on-demand.txt`), by repository path, or
+/// None while the browser kernel has not been handed it. A miss is remembered in [`wanted`], so the shell can
+/// fetch the file and ask again; an answer is never made from a missing file (the caller refuses instead).
+///
+/// # Panics
+/// When the path is not in `on-demand.txt` (a programming error: add it).
+pub fn bytes(path: &str) -> Option<&'static [u8]> {
+    let i = ON_DEMAND
+        .binary_search_by(|(p, _)| (*p).cmp(path))
+        .unwrap_or_else(|_| panic!("on-demand file {path} is not listed"));
+    if let Some(b) = ON_DEMAND[i].1 {
+        return Some(b);
+    }
+    let held = on_demand_held().lock().ok()?[i];
+    if held.is_none() {
+        if let Ok(mut w) = wanted_list().lock() {
+            w.insert(ON_DEMAND[i].0);
+        }
+    }
+    held
+}
+
+/// Every on-demand path, in order.
+pub fn on_demand_paths() -> impl Iterator<Item = &'static str> {
+    ON_DEMAND.iter().map(|(p, _)| *p)
+}
+
+/// Hand the kernel one on-demand file, kept for the kernel's life (a second copy is ignored).
+///
+/// # Errors
+/// When the path is not one the kernel reads on demand.
+pub fn provide_bytes(path: &str, data: Vec<u8>) -> Result<(), String> {
+    let i = ON_DEMAND
+        .binary_search_by(|(p, _)| (*p).cmp(path))
+        .map_err(|_| format!("{path} is not an on-demand file"))?;
+    if ON_DEMAND[i].1.is_some() {
+        return Ok(());
+    }
+    let mut held = on_demand_held().lock().map_err(|e| e.to_string())?;
+    if held[i].is_none() {
+        held[i] = Some(Box::leak(data.into_boxed_slice()));
+    }
+    if let Ok(mut w) = wanted_list().lock() {
+        w.remove(ON_DEMAND[i].0);
+    }
+    Ok(())
+}
+
+/// The on-demand files asked for and not held since the last call, sorted; the list is emptied.
+pub fn wanted() -> Vec<&'static str> {
+    wanted_list()
+        .lock()
+        .map(|mut w| std::mem::take(&mut *w).into_iter().collect())
+        .unwrap_or_default()
+}
+
+fn on_demand_held() -> &'static std::sync::Mutex<Vec<Option<&'static [u8]>>> {
+    static HELD: std::sync::OnceLock<std::sync::Mutex<Vec<Option<&'static [u8]>>>> =
+        std::sync::OnceLock::new();
+    HELD.get_or_init(|| std::sync::Mutex::new(vec![None; ON_DEMAND.len()]))
+}
+
+fn wanted_list() -> &'static std::sync::Mutex<std::collections::BTreeSet<&'static str>> {
+    static WANTED: std::sync::OnceLock<std::sync::Mutex<std::collections::BTreeSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    WANTED.get_or_init(|| std::sync::Mutex::new(std::collections::BTreeSet::new()))
+}
+
 /// The built-in files not yet provided (always none when compiled in).
 pub fn missing() -> Vec<&'static str> {
     paths().filter(|p| lookup(p).is_none()).collect()

@@ -163,7 +163,7 @@ export const RUNGS = [
   { n: 9, id: "sizes", title: "Sizes (Earth beside others)", hash: (c) => world(c, "body:2", "compare") },
   { n: 10, id: "descent", title: "Coming down onto Earth (zoom from System True)", hash: (c) => `#chart/system/${enc(c.sys)}~system`, prepare: comeDown, waitMs: 300000 },
   { n: 11, id: "ground-mars", title: "Ground at human height, Mars", hash: (c) => world(c, "body:3", "surface", "site=-5.4,137.8&time=midday"), prepare: onTheGround, settleMs: 8000 },
-  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:2", "surface", "site=46.5,8&time=midday"), prepare: onTheGround, settleMs: 8000 },
+  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:2", "surface", "site=27.85,86.925&time=midday"), prepare: onTheGround, settleMs: 8000 },
   { n: 12, id: "cave-mouth", title: "Cave mouth, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: toCaveMouth, settleMs: 8000 },
   { n: 12, id: "cave-inside", title: "Inside a cave, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: intoTheCave, settleMs: 8000 },
   { n: 13, id: "inside-jupiter", title: "Inside a giant, Jupiter", hash: (c) => world(c, "body:4", "surface"), settleMs: 8000 },

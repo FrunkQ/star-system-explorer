@@ -171,6 +171,65 @@ pub fn hold_factor(cores: &[JetCore], holds: &[EddyHold], lat: f64, a_m: f64) ->
     (b, db)
 }
 
+/// A jet core holding a storm's winds in its band (JB8): the core, how fully, and where its line runs past the storm
+/// (the core's own latitude, or the storm's rim where the storm has pushed the jet aside).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StormHold {
+    pub core: u32,
+    pub hold: f64,
+    pub lat_deg: f64,
+}
+
+/// The cores that hold a storm's own winds in its band (JB8): the nearest four whose line its winds reach (as an
+/// eddy's), each held as an eddy is ([`barrier_hold`] on the storm's peak wind and width). `edge_deg` is how far north
+/// and south its outline reaches and `reach_deg` its winds. A core whose taper would reach inside the outline is a jet
+/// the storm has pushed aside (a storm wider than its zone): it runs round the storm's rim, so it holds there.
+pub fn storm_holds(
+    cores: &[JetCore],
+    lat_deg: f64,
+    strength: f64,
+    size_km: f64,
+    edge_deg: f64,
+    reach_deg: f64,
+) -> Vec<StormHold> {
+    let mut near: Vec<(f64, usize, f64)> = cores
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let side = if k.lat_deg > lat_deg { 1.0 } else { -1.0 };
+            let d = (k.lat_deg - lat_deg).abs().max(edge_deg + k.width_deg);
+            (d, i, lat_deg + side * d)
+        })
+        .filter(|(d, i, _)| *d < reach_deg + 2.0 * cores[*i].width_deg)
+        .collect();
+    near.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+    near.into_iter()
+        .take(MOST_HOLDS)
+        .filter_map(|(_, i, at)| {
+            let h = barrier_hold(cores[i].step_s, strength, size_km * 1000.0);
+            (h > 0.0).then_some(StormHold {
+                core: i as u32,
+                hold: h,
+                lat_deg: at,
+            })
+        })
+        .collect()
+}
+
+/// How much of a storm's stream function reaches `lat` (JB8): beyond each line that holds it, it falls to 1 − h over
+/// the core's taper width either side of the line (the quintic smoothstep), so a held jet screens the far band.
+/// Π_j [1 − h_j S((±(φ − φ_j) / w_j + 1) / 2)], the sign facing away from the storm's centre.
+pub fn storm_screen(cores: &[JetCore], holds: &[StormHold], storm_lat: f64, lat: f64) -> f64 {
+    let mut f = 1.0f64;
+    for x in holds {
+        let w = cores[x.core as usize].width_deg;
+        let away = if x.lat_deg > storm_lat { 1.0 } else { -1.0 };
+        let t = ((away * (lat - x.lat_deg) / w + 1.0) / 2.0).clamp(0.0, 1.0);
+        f *= 1.0 - x.hold * t * t * t * (10.0 + t * (6.0 * t - 15.0));
+    }
+    f
+}
+
 #[cfg(test)]
 #[path = "barriers_tests.rs"]
 mod tests;

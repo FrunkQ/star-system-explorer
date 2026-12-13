@@ -30,5 +30,22 @@ for (const p of paths) {
   files[p] = { url, sha256, bytes: body.length };
   bytes += body.length;
 }
+// L7: the on-demand files (measured heights) sit beside them, marked so the shell fetches one only when the kernel
+// asks for it (packages/kernel-client/src/builtin.ts).
+const onDemand = readFileSync(join(root, "crates/sse-builtin/on-demand.txt"), "utf8")
+  .split("\n")
+  .map((l) => l.trim())
+  .filter((l) => l && !l.startsWith("#"));
+let lazyBytes = 0;
+for (const p of onDemand) {
+  const body = readFileSync(join(root, p));
+  const sha256 = createHash("sha256").update(body).digest("hex");
+  const url = `files/${sha256.slice(0, 16)}-${basename(p)}`;
+  writeFileSync(join(out, url), body);
+  files[p] = { url, sha256, bytes: body.length, on_demand: true };
+  lazyBytes += body.length;
+}
 writeFileSync(join(out, "index.json"), JSON.stringify({ schema: "sse.builtin/1", files }, null, 1) + "\n");
-console.log(`built-in files: ${paths.length} (${(bytes / 1e6).toFixed(2)} MB) in ${out}`);
+console.log(
+  `built-in files: ${paths.length} (${(bytes / 1e6).toFixed(2)} MB), on demand ${onDemand.length} (${(lazyBytes / 1e6).toFixed(2)} MB) in ${out}`,
+);

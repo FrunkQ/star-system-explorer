@@ -142,7 +142,7 @@
         {#each Object.entries(ARRANGEMENTS) as [k, a] (k)}<option value={k}>{a.words}</option>{/each}
       </select>
     </label>
-    <p class="hint">Each box shows whatever is sent to this role, or always one bookmarked place, drawn by its part from what the role knows. Drag a box onto another to swap them.</p>
+    <p class="hint">Each box shows whatever is sent to this role, or always one postcard's place, drawn by its part from what the role knows. Drag a box onto another to swap them.</p>
     <ol class="boxes" aria-label="Boxes">
       {#each boxes as b, i (b.area)}
         {@const p = partOf(b.view)}

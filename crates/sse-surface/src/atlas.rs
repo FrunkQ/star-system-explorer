@@ -165,6 +165,20 @@ pub struct Tile {
     /// mantled or no mantle is worked out (no air): read as fully mantled.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// L5: share of bare ground under loose sand the wind has gathered on
+    /// crater floors (`streaks.rs`), 0 to 255, its darkness already in
+    /// `albedo`; the ground's materials draw it as rippled sand. Empty where
+    /// none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sand: Vec<u8>,
+    /// L5: share of bare ground under red short-chain sulphur a Pele-type
+    /// plume has laid (`vents.rs`), 0 to 255. Empty where none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plume_s: Vec<u8>,
+    /// L5: share of bare ground under SO2 frost a Prometheus-type plume has
+    /// laid, 0 to 255. Empty where none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plume_so2: Vec<u8>,
     /// PQ10a: the top layer's reflectance at 650, 550 and 450 nm, thousandths,
     /// three per sample (0, 0, 0 where the ground is not open airless ice).
     /// `albedo` is its 550 nm value. Empty where no sample has one.
@@ -218,6 +232,11 @@ pub struct Atlas {
     renewal_age_myr: Option<f64>,
     /// IG1: no air to speak of, so worn-down debris is regolith, not sediment.
     airless: bool,
+    /// L5: 0 (plains reflect as highland soil) to 1 (as mare soil).
+    plains_iron: f64,
+    /// L5: the world's active vents and the settings their marks read
+    /// (`vents.rs`): new lava on their floors, plume deposits round them.
+    vents: Option<std::sync::Arc<(crate::vents::VentSettings, crate::vents::Vents)>>,
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
@@ -227,6 +246,10 @@ pub struct Atlas {
     stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
     /// GU3b: coarse land and decided cells kept across tile builds.
     stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
+    /// L7: a real world's measured heights (None: generated ground only).
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+    /// L7: how the fill finer than the measured map is scaled (the measured-ground table's `fill`).
+    fill: crate::measured::FillRule,
     /// GA2: each tile's craters, shields, plains and small craters, kept
     /// across tile builds (a pure function of the atlas and the tile key, so
     /// the same tile drawn at another season, or read by the register, finds
@@ -434,6 +457,23 @@ fn smooth(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// L7: the root mean square of [`value_noise`], measured once on a fixed lattice of points, so a fill octave can
+/// be given a root mean square in metres.
+fn noise_rms() -> f64 {
+    static RMS: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *RMS.get_or_init(|| {
+        let mut sum = 0.0;
+        let n = 4096;
+        for i in 0..n {
+            let x = i as f64 * 0.618_034;
+            let p = [x * 1.37, x * 0.71 + 3.1, x * 2.03 + 7.7];
+            let v = value_noise(0x5eed, 0, p);
+            sum += v * v;
+        }
+        m::sqrt(sum / n as f64)
+    })
+}
+
 /// Value noise on a 3D lattice, smooth interpolation, in [-1, 1].
 fn value_noise(key: u64, oct: u32, p: [f64; 3]) -> f64 {
     let f = [m::floor(p[0]), m::floor(p[1]), m::floor(p[2])];
@@ -516,14 +556,111 @@ impl Atlas {
             weathering: None,
             ice_ground: false,
             airless: false,
+            plains_iron: 1.0,
+            vents: None,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
             stamp_kit: None,
             stamp_cache: Default::default(),
+            measured: None,
+            fill: crate::measured::FillRule::default(),
             feature_cache: Default::default(),
             ground_cache: Default::default(),
         }
+    }
+
+    /// L7: heights from a real world's measured map instead of the generated ground, down to the map's finest
+    /// level; finer than that, generated detail fills in only below what the map resolves, and so do generated
+    /// craters, shields, plains, landforms and stamps (a feature the map resolves is already in its heights).
+    /// Tiles are cached by address, so the address says the heights are measured.
+    pub fn with_measured(mut self, m: Option<std::sync::Arc<crate::measured::Measured>>) -> Self {
+        if let Some(mw) = &m {
+            self.address = self
+                .address
+                .child_key("measured", &mw.source)
+                .expect("valid measured key");
+        }
+        if let Some(mw) = &m {
+            let t = crate::measured::table();
+            self.fill = t.fill.clone();
+            if let Some(g) = t.worlds.get(&mw.world).and_then(|e| e.fill_gain) {
+                self.fill.slope_gain = g;
+            }
+        }
+        self.measured = m;
+        self
+    }
+
+    /// L7: the measured heights, if this is a real world's atlas.
+    pub fn measured(&self) -> Option<&crate::measured::Measured> {
+        self.measured.as_deref()
+    }
+
+    /// L7: the smallest feature the measured map resolves, km (none on a generated world): generated features
+    /// this size or larger are left out, the map already holds the real ones.
+    pub fn resolved_km(&self) -> Option<f64> {
+        let mw = self.measured.as_ref()?;
+        let sp = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        Some(self.settings.nyquist * sp / 1000.0)
+    }
+
+    /// L7: on a real world, the root mean square height of the fill at `wavelength_m` at a direction, metres, and
+    /// how it shrinks with size (the fill's Hurst exponent): the same rule the heights carry finer than the map
+    /// (fudge L7-fill), so ground drawn finer than the kernel's floor keeps the roughness its place's slope gives it.
+    /// None on a generated world, or at a wavelength the map itself holds.
+    pub fn fill_rms_at(&self, d: [f64; 3], wavelength_m: f64) -> Option<(f64, f64)> {
+        let mw = self.measured.as_ref()?;
+        let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        if !(wavelength_m > 0.0 && wavelength_m < top) {
+            return None;
+        }
+        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+        let corner = self.fill.corner_m;
+        let rms = self.fill.slope_gain
+            * slope
+            * corner
+            * m::pow((wavelength_m / corner).min(1.0), self.fill.hurst);
+        Some((rms, self.fill.hurst))
+    }
+
+    /// L7: a measured level's own sample spacing at the face centre, metres (its files keep their own grid,
+    /// whatever this atlas's tile size).
+    fn measured_spacing_m(&self, mw: &crate::measured::Measured, level: u8) -> f64 {
+        let s = mw
+            .level(level)
+            .map_or(self.settings.tile_samples, |l| l.samples) as f64;
+        self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
+    }
+
+    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
+    /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
+    fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
+        if !self.fills(d_km) {
+            return false;
+        }
+        match &self.measured {
+            None => true,
+            Some(mw) => {
+                crate::place_hash::unit(crate::place_hash::fold(
+                    crate::place_hash::fnv1a32(id),
+                    &[0x4c37],
+                )) < mw.crater_share(dir)
+            }
+        }
+    }
+
+    /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
+    pub fn fills(&self, size_km: f64) -> bool {
+        self.resolved_km().is_none_or(|r| size_km < r)
+    }
+
+    /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
+    /// carries them, capped at the map's finest.
+    fn measured_level(&self, mw: &crate::measured::Measured, octaves: u32) -> u8 {
+        (0..=mw.top())
+            .find(|&l| self.octaves_for(self.measured_spacing_m(mw, l)) >= octaves)
+            .unwrap_or(mw.top())
     }
 
     /// The surveyed atlas: heights from the plate history (S2) instead of the
@@ -692,6 +829,30 @@ impl Atlas {
         self
     }
 
+    /// L5: how far an airless world's lava plains reflect as iron-rich mare
+    /// soil rather than iron-poor highland soil (`ice_ground::plains_iron_share`).
+    pub fn with_plains_iron(mut self, share: f64) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
+        self.plains_iron = share.clamp(0.0, 1.0);
+        self
+    }
+
+    /// L5: the world's active vents (`vents::vents`): their floors draw as
+    /// new lava and their plumes' deposits fill the tiles' `plume_s` (red
+    /// short-chain sulphur, Pele type) and `plume_so2` (SO2 frost, Prometheus
+    /// type) channels. None or no vents: nothing changes.
+    pub fn with_vents(mut self, s: &crate::vents::VentSettings, v: crate::vents::Vents) -> Self {
+        self.ground_cache = Default::default();
+        self.vents = (!v.vents.is_empty()).then(|| std::sync::Arc::new((s.clone(), v)));
+        self
+    }
+
+    /// L5: the world's active vents, if it has any.
+    pub fn vents(&self) -> Option<&crate::vents::Vents> {
+        self.vents.as_deref().map(|x| &x.1)
+    }
+
     /// PQ12: fresh ice settling on the ground, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`).
     pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
         // What stamps read changed: start their cache again.
@@ -758,7 +919,10 @@ impl Atlas {
             Some(mut run) => {
                 let ang = radius_m / self.radius_m;
                 let (region, world) = run.scan_work(ang, min_size_m);
-                (run.stamps_in(d, ang, min_size_m), region, world)
+                let mut found = run.stamps_in(d, ang, min_size_m);
+                // L7: on a real world only what the measured map cannot hold.
+                found.retain(|x| self.fills(x.size_m / 1000.0));
+                (found, region, world)
             }
             None => (vec![], 0, 0),
         }
@@ -778,6 +942,7 @@ impl Atlas {
         let r = self.radius_m;
         run.stamps_for(key)
             .into_iter()
+            .filter(|s| self.fills(s.size_m / 1000.0))
             .filter(|s| {
                 m::acos((s.dir[0] * d[0] + s.dir[1] * d[1] + s.dir[2] * d[2]).clamp(-1.0, 1.0)) * r
                     <= radius_m
@@ -933,6 +1098,14 @@ impl Atlas {
             .as_ref()
             .and_then(|p| p.flow.as_ref())
             .map(|f| f.iter().map(|x| x.2).collect())
+    }
+
+    /// Whether the world's plates moved (a mobile lid): its rocks were
+    /// carried, folded and tilted. False for a world whose lid never moved.
+    pub fn plates_moved(&self) -> bool {
+        self.plates
+            .as_ref()
+            .is_some_and(|p| p.land_material.is_none())
     }
 
     /// The height a tile at `level` gives at a direction, m (the same sum
@@ -1152,7 +1325,12 @@ impl Atlas {
 
     /// Detail octaves carried at a level.
     pub fn octaves_at(&self, level: u8) -> u32 {
-        let sp = self.spacing_m(level) / self.radius_m.max(1.0);
+        self.octaves_for(self.spacing_m(level))
+    }
+
+    /// Detail octaves carried at a sample spacing, metres.
+    fn octaves_for(&self, spacing_m: f64) -> u32 {
+        let sp = spacing_m / self.radius_m.max(1.0);
         let mut k = 0u32;
         while k < 40 && self.octave(k).0 >= self.settings.nyquist * sp {
             k += 1;
@@ -1218,6 +1396,9 @@ impl Atlas {
         octaves: u32,
         last: &mut PlateCorners,
     ) -> (f64, crate::sketch::Point) {
+        if let Some(mw) = &self.measured {
+            return self.measured_height(mw, d, octaves);
+        }
         // The plate history sets all three of the sketch's values, so a
         // plate world never works the sketch out (KR5).
         let p = if let Some(ps) = &self.plates {
@@ -1240,6 +1421,62 @@ impl Atlas {
                 h += amp * value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
             }
         }
+        (h, p)
+    }
+
+    /// L7: a measured world's height: the map at the level the octaves ask for; past the map's finest level,
+    /// the generated detail octaves the map cannot resolve (the fill). Albedo stays the generated ground's; a
+    /// world with oceans is wet below its datum.
+    fn measured_height(
+        &self,
+        mw: &crate::measured::Measured,
+        d: [f64; 3],
+        octaves: u32,
+    ) -> (f64, crate::sketch::Point) {
+        let lv = self.measured_level(mw, octaves);
+        let mut h = mw.height(d, lv);
+        if lv == mw.top() {
+            // The fill carries on from the measured ground's own steepness: each octave as tall as the map's local
+            // slope times its wavelength (times the calibrated gain), so the Himalaya's hillsides come out rough and
+            // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
+            // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
+            // slope times the wavelength up to the corner, and level above it, where what the map misses stops growing.
+            let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+            let mut k0 = 0;
+            while k0 < 40 && self.octave(k0).0 * self.radius_m >= top {
+                k0 += 1;
+            }
+            if k0 < octaves {
+                let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+                let base = self.fill.slope_gain * slope / noise_rms();
+                let corner = self.fill.corner_m;
+                for k in k0..octaves {
+                    let (lambda, _) = self.octave(k);
+                    let lm = lambda * self.radius_m;
+                    let amp = base * corner * m::pow((lm / corner).min(1.0), self.fill.hurst);
+                    let f = 1.0 / lambda;
+                    let n = value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
+                    // Ridged on steep ground: folding the noise makes sharp crests and rounded hollows, as erosion
+                    // leaves mountains; plains keep the plain noise. `ridge` 0 turns it off.
+                    let r = self.fill.ridge * (slope * 20.0).min(1.0);
+                    let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
+                    h += amp * (n * (1.0 - r) + folded * r);
+                }
+            }
+        }
+        let mut p = match &self.plates {
+            Some(ps) => {
+                let [a_lo, a_hi] = self.model.def().albedo;
+                let liquid = ps.oceans && h < 0.0;
+                crate::sketch::Point {
+                    height_m: h,
+                    albedo: if liquid { a_lo } else { a_hi },
+                    liquid,
+                }
+            }
+            None => self.model.at(d),
+        };
+        p.height_m = h;
         (h, p)
     }
 
@@ -1293,6 +1530,22 @@ impl Atlas {
         state: SurveyState,
         mean_anomaly: Option<f64>,
     ) -> Result<Tile, Refusal> {
+        self.tile_in_samples(key, state, mean_anomaly, None)
+    }
+
+    /// [`Self::tile_in`], coarse when `samples` is fewer than the atlas's own
+    /// (a quick first picture; more than its own is refused as a bad key).
+    pub fn tile_in_samples(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+        mean_anomaly: Option<f64>,
+        samples: Option<u32>,
+    ) -> Result<Tile, Refusal> {
+        let samples = samples.unwrap_or(self.settings.tile_samples);
+        if samples == 0 || samples > self.settings.tile_samples {
+            return Err(Refusal::BadKey);
+        }
         if TileKey::new(key.face, key.level, key.x, key.y).is_none() {
             return Err(Refusal::BadKey);
         }
@@ -1318,7 +1571,7 @@ impl Atlas {
             }
             _ => {}
         }
-        Ok(self.build_in(key, mean_anomaly))
+        Ok(self.build_in_samples(key, mean_anomaly, samples))
     }
 
     /// Regime landforms (S6) and the GM's ranges and pins (S7).
@@ -1357,7 +1610,9 @@ impl Atlas {
             if m::acos(crate::sketch::dot(l.dir, centre).clamp(-1.0, 1.0)) > half + reach {
                 continue;
             }
-            let relief = l.width_km >= min && crate::regimes::landform_curvature(&l.kind) > 0.0;
+            let relief = l.width_km >= min
+                && self.fills(l.width_km.max(l.size_km))
+                && crate::regimes::landform_curvature(&l.kind) > 0.0;
             if relief {
                 out.relief.push(l.clone());
             }
@@ -1413,6 +1668,7 @@ impl Atlas {
             let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
+                    && self.keeps_crater(c.d_km, c.dir, &c.id)
                     && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
                         <= half + 1.1 * c.d_km / rk
                 {
@@ -1421,6 +1677,25 @@ impl Atlas {
                     c.cause.clear();
                     tf.reach.push(crate::impacts::crater_reach_cos(&c, rk));
                     tf.craters.push(c);
+                }
+            }
+            // L5: the craters whose lees and floors reach the tile, where the
+            // air lifts dust (a lee reaches past the bowl, so these are
+            // gathered on their own reach).
+            if !ly.dust_lift.is_empty() {
+                let listed = self.impacts.as_ref().map(|ip| &ip.features.craters);
+                for c in listed.into_iter().flatten().chain(&ly.craters) {
+                    let reach = crate::streaks::reach_km(c);
+                    if !c.ghost
+                        && c.d_km >= min
+                        && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
+                            <= half + reach / rk
+                    {
+                        let mut c = c.clone();
+                        c.cause.clear();
+                        tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                        tf.streaks.push(c);
+                    }
                 }
             }
         }
@@ -1450,7 +1725,11 @@ impl Atlas {
             m::acos(crate::sketch::dot(d, centre).clamp(-1.0, 1.0)) <= half + reach_km / rk
         };
         for c in &f.craters {
-            if !c.ghost && c.d_km >= min && near(c.dir, 1.1 * c.d_km) {
+            if !c.ghost
+                && c.d_km >= min
+                && self.keeps_crater(c.d_km, c.dir, &c.id)
+                && near(c.dir, 1.1 * c.d_km)
+            {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
@@ -1480,13 +1759,16 @@ impl Atlas {
                 .sort_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr));
         }
         for sh in &f.shields {
-            if 2.0 * sh.radius_km >= min && near(sh.dir, sh.radius_km) {
+            if 2.0 * sh.radius_km >= min
+                && self.fills(2.0 * sh.radius_km)
+                && near(sh.dir, sh.radius_km)
+            {
                 tf.tags.push(sh.id.clone());
                 tf.shields.push(sh.clone());
             }
         }
         for p in &f.plains {
-            if near(p.dir, p.max_reach_km()) {
+            if self.fills(2.0 * p.max_reach_km()) && near(p.dir, p.max_reach_km()) {
                 tf.tags.push(p.id.clone());
                 let mut p = p.clone();
                 p.cause.clear();
@@ -1497,6 +1779,10 @@ impl Atlas {
         // Small craters: every band this level carries, from the cells that
         // hold the tile's samples and their neighbours.
         let bands = if small { self.bands_at(level) } else { 0 };
+        let marks = self
+            .layers
+            .as_ref()
+            .is_some_and(|ly| !ly.dust_lift.is_empty());
         let s = self.settings.tile_samples as i64;
         for k in 0..bands {
             let (_, hi) = ip.field.band(f.listed_d_km, k);
@@ -1522,6 +1808,11 @@ impl Atlas {
                 j += step;
             }
             let mut all = std::collections::BTreeSet::new();
+            let cells_kept: Vec<(u8, u32, u32)> = if marks {
+                cells.iter().copied().collect()
+            } else {
+                vec![]
+            };
             for c in cells {
                 for nb in ip.field.neighbourhood(f.listed_d_km, k, c) {
                     all.insert(nb);
@@ -1529,8 +1820,32 @@ impl Atlas {
             }
             for (face, i, j) in all {
                 for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                    if c.d_km >= min && near(c.dir, 1.1 * c.d_km) {
+                    if c.d_km >= min
+                        && self.keeps_crater(c.d_km, c.dir, &c.id)
+                        && near(c.dir, 1.1 * c.d_km)
+                    {
                         tf.craters.push(c);
+                    }
+                }
+            }
+            // L5: on a world whose air lifts dust, the band's craters whose
+            // wind marks reach the tile, from the cells their lees can span
+            // (a cell is 1.5 of the band's largest diameters across).
+            if marks {
+                let rings = m::ceil(crate::streaks::reach_km_of(hi) / (1.5 * hi)) as i32 + 1;
+                let mut wide = std::collections::BTreeSet::new();
+                for c in &cells_kept {
+                    for nb in ip.field.neighbourhood_within(f.listed_d_km, k, *c, rings) {
+                        wide.insert(nb);
+                    }
+                }
+                for (face, i, j) in wide {
+                    for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
+                        let reach = crate::streaks::reach_km(&c);
+                        if !c.ghost && c.d_km >= min && near(c.dir, reach) {
+                            tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
+                            tf.streaks.push(c);
+                        }
                     }
                 }
             }
@@ -1700,7 +2015,12 @@ impl Atlas {
             self.regime_age_myr
         };
         let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
-        let a = match feats.plains_at(d, rk) {
+        // A real world's own lava plains (L7: its named maria where the map is smooth) stand in for the generated
+        // plains its map resolves and so drops.
+        let plains = feats
+            .plains_at(d, rk)
+            .or_else(|| self.measured.as_ref().and_then(|mw| mw.lava_plains_at(d)));
+        let a = match plains {
             Some(t) if !liquid => {
                 // Lava plains; an ice world's floods are refrozen ice.
                 mat_override = Some(if self.ice_ground { 3 } else { 0 });
@@ -1755,12 +2075,21 @@ impl Atlas {
     /// GA3: the season-free part of a tile: heights (with craters,
     /// landforms, stamps and cloud tops), slopes, the ground's material,
     /// cover, age and flow, and its albedo before the cover layers.
-    fn tile_ground(&self, key: TileKey) -> TileGround {
-        let s = self.settings.tile_samples as i64;
+    fn tile_ground(&self, key: TileKey, s: i64) -> TileGround {
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
         let oct = self.octaves_at(key.level);
         let mut feats = (*self.tile_features_kept(key)).clone();
+        if let Some(mw) = &self.measured {
+            // L7: say where the heights come from, and where the generated fill starts.
+            feats.tags.push(format!("measured:{}", mw.source));
+            if key.level > mw.top() {
+                let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
+                feats
+                    .tags
+                    .push(format!("fill:generated-below-{}m", m::round(r) as i64));
+            }
+        }
         let lands = self.tile_landforms(key, &mut feats.tags);
         let blocks = feats.crater_blocks(key, s);
         let ray_blocks = near_blocks(key, s, feats.rays.len(), |k| {
@@ -1776,7 +2105,8 @@ impl Atlas {
         };
         let relief_blocks = land_reach(&lands.relief);
         // GU3b: the landform table's features this level carries.
-        let stamps = stamps::for_tile(self, key);
+        let mut stamps = stamps::for_tile(self, key);
+        stamps.retain(|x| self.fills(x.size_m / 1000.0));
         let stamp_blocks = stamps::blocks(key, s, &stamps);
         let mut rows: Vec<&str> = stamps.iter().map(|x| x.row.as_str()).collect();
         rows.sort_unstable();
@@ -1845,6 +2175,16 @@ impl Atlas {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
         };
+        // L5: active vents' floors, new lava (`vents.rs`).
+        let floors = self.vents.as_deref();
+        let floor_blocks = near_blocks(key, s, floors.map_or(0, |v| v.1.vents.len()), |k| {
+            let v = &floors.expect("counted").1.vents[k];
+            (
+                v.dir,
+                m::cos((v.patera_radius_m / self.radius_m).min(m::PI)),
+            )
+        });
+        let lava = MATERIALS.iter().position(|x| *x == "lava").expect("lava") as u8;
         let mut k = 0;
         for j in 0..s as usize {
             for i in 0..s as usize {
@@ -1858,7 +2198,7 @@ impl Atlas {
                 let sl = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
                 slope.push(m::round(sl * 10.0) as u16);
                 elevation_dm.push(m::round(h * 10.0) as i32);
-                let g = self.ground_base(
+                let mut g = self.ground_base(
                     dirs[c],
                     h,
                     p.liquid,
@@ -1868,6 +2208,19 @@ impl Atlas {
                         .iter()
                         .map(|&k| &lands.regions[k as usize]),
                 );
+                // L5: an active vent's patera floor is lava erupted now.
+                if let Some(v) = floors {
+                    if COVERS[g.cover as usize] == "none"
+                        && floor_blocks.at(i + 1, j + 1).iter().any(|&q| {
+                            let vt = &v.1.vents[q as usize];
+                            crate::sketch::dot(vt.dir, dirs[c])
+                                >= m::cos((vt.patera_radius_m / self.radius_m).min(m::PI))
+                        })
+                    {
+                        g.material = lava;
+                        g.age_myr = 0.0;
+                    }
+                }
                 material.push(g.material);
                 cover.push(g.cover);
                 age.push(m::round(g.age_myr) as u32);
@@ -1884,9 +2237,20 @@ impl Atlas {
                 if COVERS[g.cover as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
-                        "basalt" => al = go.basalt,
+                        // L5: plains as dark as mare soil only as far as
+                        // their rock holds the mare samples' iron.
+                        // L5: each lava unit its own tone, within the span
+                        // of the measured mature mare soils.
+                        "basalt" => {
+                            let tone = feats.plains_tone_at(dirs[c], rk).unwrap_or(0.0);
+                            let b = go.basalt * (1.0 + tone * (go.basalt_pale_ratio - 1.0));
+                            al = go.regolith + self.plains_iron * (b - go.regolith);
+                        }
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
+                        // L5: new lava (a patera's floor, a fresh flow) is
+                        // rock, not yet gardened into soil.
+                        "lava" => al = go.rock,
                         _ => {}
                     }
                 }
@@ -1925,7 +2289,7 @@ impl Atlas {
         if let Some(g) = lock().0.get(&key) {
             return g.clone();
         }
-        let g = std::sync::Arc::new(self.tile_ground(key));
+        let g = std::sync::Arc::new(self.tile_ground(key, self.settings.tile_samples as i64));
         let mut c = lock();
         if c.0.len() >= CACHE_GROUND_TILES {
             c.0.clear();
@@ -1937,11 +2301,37 @@ impl Atlas {
     /// One tile at the phase of the year where the orbit that makes the
     /// world's year has this mean anomaly (none: the year's mean).
     pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        self.build_in_samples(key, mean_anomaly, self.settings.tile_samples)
+    }
+
+    /// [`Self::build_in`] with `samples` a side: fewer than the atlas's own
+    /// for a coarse tile, a quick first picture of the same ground at wider
+    /// spacing (its ground is worked out for it alone, never kept).
+    pub fn build_in_samples(&self, key: TileKey, mean_anomaly: Option<f64>, samples: u32) -> Tile {
         let year_phase = self.year_phase_of(mean_anomaly);
-        let s = self.settings.tile_samples as i64;
+        let s = samples as i64;
         let total = s as f64 * (1u64 << key.level) as f64;
-        let g = self.tile_ground_kept(key);
+        let g = if samples == self.settings.tile_samples {
+            self.tile_ground_kept(key)
+        } else {
+            std::sync::Arc::new(self.tile_ground(key, s))
+        };
         let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
+        let streak_blocks = near_blocks(key, s, feats.streaks.len(), |k| {
+            (feats.streaks[k].dir, feats.streak_cut[k])
+        });
+        // L5: the vents whose plume deposits can reach the tile.
+        let vents = self.vents.as_deref();
+        let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
+            let (vs, v) = vents.expect("counted");
+            let reach = crate::vents::reach_m(vs, &v.vents[k]);
+            let cut = if v.vents[k].ring_radius_m > 0.0 {
+                m::cos((reach / self.radius_m).min(m::PI))
+            } else {
+                2.0
+            };
+            (v.vents[k].dir, cut)
+        });
         let rk = self.radius_m / 1000.0;
         let oct = g.oct;
         let cnt = (s * s) as usize;
@@ -1955,6 +2345,9 @@ impl Atlas {
         let mut wetness: Vec<u8> = vec![];
         let mut snow: Vec<u8> = vec![];
         let mut dust: Vec<u8> = vec![];
+        let mut sand: Vec<u8> = vec![];
+        let mut plume_s: Vec<u8> = vec![];
+        let mut plume_so2: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -1977,7 +2370,27 @@ impl Atlas {
                 if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
                     let mat = material[k];
                     let cov = &mut cover[k];
-                    let sl = ly.sample(t, (tb, i + 1, j + 1), dc, h, mat, *cov, al, rk, year_phase);
+                    let marks = crate::streaks::at(
+                        streak_blocks
+                            .at(i + 1, j + 1)
+                            .iter()
+                            .map(|&q| &feats.streaks[q as usize]),
+                        dc,
+                        rk,
+                        |lat| !ly.climate.easterly(lat),
+                    );
+                    let sl = ly.sample(
+                        t,
+                        (tb, i + 1, j + 1),
+                        dc,
+                        h,
+                        mat,
+                        *cov,
+                        al,
+                        rk,
+                        year_phase,
+                        marks,
+                    );
                     *cov = sl.cover;
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
@@ -1989,10 +2402,38 @@ impl Atlas {
                     };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
-                    dust.push(sl.dust);
+                    // L5: new lava has had no time to gather a mantle: what
+                    // settles from the air or a plume (and the stains laid on
+                    // it) lies on older ground.
+                    let fresh_lava =
+                        MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
+                    dust.push(if fresh_lava { 0 } else { sl.dust });
+                    sand.push(if fresh_lava { 0 } else { sl.sand });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
+                }
+                // L5: what the vents' plumes have laid here, on bare ground
+                // older than the newest lava: red sulphur from Pele types,
+                // SO2 frost from Prometheus types (1 − Π(1 − deposit)).
+                if let Some((vs, v)) = vents {
+                    let (mut red, mut white) = (1.0, 1.0);
+                    if COVERS[cover[k] as usize] == "none"
+                        && MATERIALS[material[k] as usize] != "lava"
+                    {
+                        for &q in plume_blocks.at(i + 1, j + 1) {
+                            let vt = &v.vents[q as usize];
+                            let d = crate::vents::deposit_at(vs, vt, dc, self.radius_m);
+                            match vt.kind.as_str() {
+                                "pele" => red *= 1.0 - d,
+                                "prometheus" => white *= 1.0 - d,
+                                _ => {}
+                            }
+                        }
+                    }
+                    let byte = |x: f64| m::round((1.0 - x).clamp(0.0, 1.0) * 255.0) as u8;
+                    plume_s.push(byte(red));
+                    plume_so2.push(byte(white));
                 }
                 // The time bare ground has lain open: the younger of its
                 // surface age and the youngest crater whose ejecta cover it.
@@ -2079,7 +2520,7 @@ impl Atlas {
                         let mut rayed = false;
                         for &r in ray_blocks.at(i + 1, j + 1) {
                             let ray = &feats.rays[r as usize];
-                            let sh = ray.share(dc, rk);
+                            let sh = ray.share(dc, rk, self.spacing_m(key.level));
                             if sh > 0.0 {
                                 rayed = true;
                                 for (x, y) in f.iter_mut().zip(ray.factors) {
@@ -2122,6 +2563,15 @@ impl Atlas {
         // keeps no dust channel (and its old hash).
         if dust.iter().all(|x| *x == 255) {
             dust.clear();
+        }
+        if sand.iter().all(|x| *x == 0) {
+            sand.clear();
+        }
+        if plume_s.iter().all(|x| *x == 0) {
+            plume_s.clear();
+        }
+        if plume_so2.iter().all(|x| *x == 0) {
+            plume_so2.clear();
         }
         // The tile's hash: canonical CBOR of its channels as nested tuples,
         // written in one pass (KR5; test `tile_hashes_stream_as_tuples`).
@@ -2177,6 +2627,20 @@ impl Atlas {
         } else {
             ContentHash::of(&(&hash, &top_rgb)).expect("hash").hex()
         };
+        // L5: a tile with sand on its floors hashes it with the rest.
+        let hash = if sand.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &sand)).expect("hash").hex()
+        };
+        // L5: and one with plume deposits, those.
+        let hash = if plume_s.is_empty() && plume_so2.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &plume_s, &plume_so2))
+                .expect("hash")
+                .hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -2198,7 +2662,8 @@ impl Atlas {
             key,
             epoch_myr: self.epoch_myr,
             samples: s as u32,
-            spacing_m: self.spacing_m(key.level),
+            spacing_m: self.spacing_m(key.level) * self.settings.tile_samples as f64
+                / samples as f64,
             octaves: oct,
             elevation_dm,
             material,
@@ -2216,6 +2681,9 @@ impl Atlas {
             maturity,
             snow,
             dust,
+            sand,
+            plume_s,
+            plume_so2,
             top_rgb,
             hash,
         }
@@ -2324,6 +2792,11 @@ pub(crate) struct TileFeatures {
     tags: Vec<String>,
     /// PQ9: young craters' rays that can reach the tile, oldest first.
     rays: Vec<crate::rays::Rays>,
+    /// L5: craters whose wind marks (`streaks.rs`) can reach the tile, on a
+    /// world whose air lifts dust; per crater, the cosine past which its
+    /// marks add nothing.
+    streaks: Vec<crate::impacts::Crater>,
+    streak_cut: Vec<f64>,
 }
 
 impl TileFeatures {
@@ -2388,6 +2861,27 @@ impl TileFeatures {
             })
             .map(|(c, _)| c.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
+    }
+
+    /// L5: the tone of the newest plains unit covering the point, 0 (the
+    /// darkest measured mature mare soil) to 1 (the palest), or None off
+    /// the plains. Lava units differ in what they melted from, titanium
+    /// above all (Apollo 11's high-titanium soils are darker than Apollo
+    /// 15's low-titanium ones): with no melt composition carried, each unit
+    /// draws its place in that measured span (fudge register
+    /// `l5-mare-unit-tone`).
+    fn plains_tone_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
+        self.plains
+            .iter()
+            .zip(&self.plains_cut)
+            .filter(|(p, cut)| p.covers_within(d, radius_km, **cut))
+            .map(|(p, _)| p)
+            .max_by(|a, b| a.formed_myr.total_cmp(&b.formed_myr))
+            .map(|p| {
+                use crate::place_hash::{fnv1a32, fold, unit};
+                let at = (p.dir[0].to_bits() >> 32) as u32;
+                unit(fold(fnv1a32(&p.id), &[at, 0x6d61_7265]))
+            })
     }
 
     /// When the newest plains unit covering the point erupted, Myr since the

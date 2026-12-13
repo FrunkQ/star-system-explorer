@@ -19,3 +19,4 @@ sse-kept.workspace = true
 sse-light-door.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+miniz_oxide.workspace = true

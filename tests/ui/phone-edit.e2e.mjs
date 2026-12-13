@@ -12,7 +12,7 @@
 // - the landing buttons stop a finger's margin above the ruler;
 // - a tap during a walk's demonstration reaches the control.
 import assert from "node:assert/strict";
-import { desk, view } from "./nav.mjs";
+import { desk, pinClock, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -22,7 +22,9 @@ const shot = shooter(screens);
 const MARS = '[data-address$="sys:sol/body:3"]';
 
 try {
-  const browser = await chromium.launch();
+  // The Solar System opens on the device's date; pin it, so the worlds sit where this script expects (on some real
+  // days Ceres's pin lies over Mars's on a phone-sized chart).
+  const browser = pinClock(await chromium.launch());
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const gm = await ctx.newPage();
   const errors = collectErrors(gm);
@@ -41,7 +43,18 @@ try {
 
   // An edit on the Edit desk, then Undo from More.
   await desk(gm, "Edit");
-  await gm.locator(MARS).first().tap();
+  // Tapped where a finger would, at Mars's own centre: the chart picks the world whose centre is nearest (checked below
+  // with crowded pins). Not Playwright's tap() on the button: that refuses whenever another pin's button lies over
+  // Mars's centre, and where Ceres stands is a draw, not a measurement (base-sol has no dated phase for it), so it moves
+  // whenever the universe's present is re-based (11 Dec 2026, PR 1027 put its button over Mars on this phone).
+  {
+    await gm.waitForTimeout(1500);
+    const host = await gm.locator("[aria-roledescription='3D chart']").boundingBox();
+    const [x, y] = await gm.locator(`.pin${MARS}`).evaluate((e) => [Number(e.dataset.x), Number(e.dataset.y)]);
+    await gm.touchscreen.tap(host.x + x, host.y + y);
+    await gm.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await gm.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), "Mars", "a tap at Mars's centre picks Mars");
+  }
   const value = () => gm.locator('[data-handle="orbit"] .value').textContent();
   await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   await gm.locator('[data-handle="orbit"]').click();

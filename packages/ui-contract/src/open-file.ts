@@ -3,12 +3,13 @@
 import { campaignVersion, type CampaignSave } from "./campaign.ts";
 import { CLIP_VERSION } from "./clip.ts";
 import { exportEvents } from "./chronicle-pack.ts";
-import { POSTCARD_SCHEMA } from "./postcard.ts";
+import { POSTCARD_SCHEMA, postcardOfPng } from "./postcard.ts";
+import { isPng } from "./png-text.ts";
 
 export type FileKind =
   | "v4-campaign" // a campaign from Save campaign
   | "v4-clip" // bodies copied from a chart (Ctrl+C), saved as a file
-  | "v4-postcard" // a postcard (.ssepostcard.json): a place, a date and a camera, drawn live (track PC)
+  | "v4-postcard" // a postcard (.ssepostcard.json, or a picture saved from a card, which carries one): a place, a date and a camera, drawn live (track PC)
   | "v3-clip" // a clip from Star System Explorer 3
   | "v3-save" // a Star System Explorer 3 save: starmap.json, system.json or .sse.zip
   | "pack" // an sse.pack/2 document
@@ -35,6 +36,11 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
   if (lower.endsWith(".ubox")) return { kind: "other-app", what: "A Universe Sandbox simulation (.ubox). The converter turns it into a file SSE4 opens, in your own browser." };
   if (lower.endsWith(".sc") || lower.endsWith(".pak")) return { kind: "other-app", what: `A SpaceEngine ${lower.endsWith(".pak") ? "package (.pak)" : "script (.sc)"}. The converter turns it into a file SSE4 opens, in your own browser.` };
   if (zip || lower.endsWith(".sse.zip")) return { kind: "v3-save", what: "A Star System Explorer 3 save (.sse.zip). It comes in as new systems in this campaign." };
+  // A picture saved from a postcard carries the postcard inside it (PC9); `doc` is then the postcard, already checked.
+  const card = bytes ? postcardOfPng(bytes) : null;
+  if (card?.ok) return { kind: "v4-postcard", what: `A postcard picture: ${card.postcard.name}. It reopens the view it was taken from; nothing in this campaign changes.`, doc: card.postcard };
+  if (card) return { kind: "unknown", what: `A picture saved from a postcard, but ${card.why.replace(/^This is not a postcard SSE4 can open: /, "")}` };
+  if (bytes && isPng(bytes)) return { kind: "unknown", what: "A picture, but not one saved from an SSE4 postcard: only those carry the view they show." };
   let doc: unknown;
   try {
     doc = JSON.parse((text ?? "").trim());

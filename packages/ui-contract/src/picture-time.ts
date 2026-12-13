@@ -107,3 +107,17 @@ export const pictureFrame: PictureFrame = one.frame;
 
 /** The one picture time's now, milliseconds. */
 export const pictureNow = (): number => one.now();
+
+/**
+ * The screen's next frame on the page's own time, for work that is not a motion and that a hold must not stop (a
+ * picture sharpening at rest). The browser gives the next frame only once the GPU has taken the last, so work paced on
+ * it goes at the GPU's real speed. With no screen frames (a test), the next task. Returns a cancel.
+ */
+export function pageFrame(fn: () => void): () => void {
+  if (typeof requestAnimationFrame !== "function") {
+    const t = setTimeout(fn, 0);
+    return () => clearTimeout(t);
+  }
+  const id = requestAnimationFrame(() => fn());
+  return () => cancelAnimationFrame(id);
+}

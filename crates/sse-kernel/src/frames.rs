@@ -8,7 +8,7 @@ use crate::survey::{resolve, From};
 
 pub(crate) fn surface_frames(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     detail: Option<&str>,
     frames_max: Option<u32>,
 ) -> Result<serde_json::Value, Response> {

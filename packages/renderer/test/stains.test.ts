@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { grainAlbedo, indexTableOf, layerReflectance, seenColour, type IndexTable } from "../src/sheet-optics.ts";
-import { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTexel } from "../src/stain-look.ts";
+import { groundStains, readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, stainTexel } from "../src/stain-look.ts";
 import { sampleColour } from "../../ui-contract/src/index.ts";
 import type { Prepared } from "../src/surface.ts";
 import { composeFaces, withFiner } from "../src/texture-ladder.ts";
@@ -75,6 +75,20 @@ test("Io's sulphur comes from its measured reflectance (MP36): bright and yellow
   assert.ok(px[0]! > 200 && px[1]! > 190 && px[2]! < 170, `${[...px]}`);
   assert.ok(px[0]! - px[2]! > 60, `yellow, not grey: ${[...px]}`);
   assert.match(stainNote("Io", [{ kind: "sulphur", material_id: "sulfur", share: 1, why: "…" }], [h]), /sulphur 100% \(its measured reflectance\)/);
+});
+
+test("Io's plume colours from the sheet (L5): SO2 frost is white, short-chain sulphur is red", () => {
+  const rows = sheet.provides.reference.mixtures as { id: string }[];
+  const frost = indexTableOf(rows.find((m) => m.id === "so2-frost"))!;
+  const red = indexTableOf(rows.find((m) => m.id === "sulfur-short-chain"))!;
+  assert.ok(frost && red, "both rows carry a refractive index");
+  // SO2 ice is clear in the visible (its edge is at 330 nm): a frost of it is near white.
+  const f = seenColour(frost, 100);
+  assert.ok(f.albedo > 0.85, `${f.albedo}`);
+  assert.ok(Math.max(...f.rgb) - Math.min(...f.rgb) < 0.05, `${f.rgb}`);
+  // S3 and S4 absorb from 380 to 590 nm and pass the red: red well over green and blue, not yellow.
+  const r = seenColour(red, 10);
+  assert.ok(r.rgb[0] > 2 * r.rgb[1] && r.rgb[0] > 2 * r.rgb[2], `${r.rgb}`);
 });
 
 test("tiles for the Body globe and the Land screen carry the stain in ground_rgb; covered samples keep theirs", async () => {
@@ -156,5 +170,29 @@ test("PQ19: the air's rust lies on the dust mantle; rock the wind sweeps bare ke
   const [whole] = stainTiles([plain], [h]);
   assert.deepEqual(sampleColour(whole!, 0, 1), b, "no dust channel reads as fully mantled");
   // The note says where the rust lies.
-  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% on its dust, 0% on rock the wind sweeps bare/);
+  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% where a mantle lies, 0% on bare rock/);
+});
+
+test("Io's plume rings (L5): red sulphur and SO2 frost laid where the tiles' plume channels say, over the yellow coat", () => {
+  const rows = sheet.provides.reference.mixtures as { id: string }[];
+  const coat = stainHue({ kind: "sulphur", material_id: "sulfur", share: 1, why: "…" }, sulfurRow)!;
+  const red = stainHue({ kind: "plume-sulphur", material_id: "sulfur-short-chain", share: 0.05, channel: "plume_s", why: "…" }, rows.find((m) => m.id === "sulfur-short-chain"))!;
+  const white = stainHue({ kind: "plume-frost", material_id: "so2-frost", share: 0.02, channel: "plume_so2", why: "…" }, rows.find((m) => m.id === "so2-frost"))!;
+  assert.equal(red.channel, "plume_s");
+  // The rings are the newest layer: laid after the coat whatever their share.
+  assert.deepEqual(groundStains([red, coat, white]).map((s) => s.kind).slice(-2).sort(), ["plume-frost", "plume-sulphur"]);
+  const tile: SurfaceTile = { address: "io", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1000, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [2, 2, 2, 2], cover: [0, 0, 0, 0], albedo: [300, 300, 300, 300], slope_ddeg: [0, 0, 0, 0], surface_age_myr: [0, 0, 0, 0], pending: [], hash: "t", plume_s: [0, 255, 0, 0], plume_so2: [0, 0, 255, 0] } as SurfaceTile;
+  const [st] = stainTiles([tile], [coat, red, white]);
+  const plain = sampleColour(st!, 0, 1);
+  const ring = sampleColour(st!, 1, 1);
+  const frost = sampleColour(st!, 2, 1);
+  // Away from the rings the coat is yellow (blue well under red); in the red ring red stands over green and blue.
+  assert.ok(plain[0] - plain[2] > 40, `${plain}`);
+  assert.ok(ring[0] - ring[1] > plain[0] - plain[1] + 20 && ring[0] > ring[2] + 40, `${ring} vs ${plain}`);
+  // In the frost ring the ground goes neutral: blue comes up to near red.
+  assert.ok(frost[0] - frost[2] < 0.5 * (plain[0] - plain[2]), `${frost} vs ${plain}`);
+  // Without the channels the rings are not laid at all.
+  const bare = { ...tile, plume_s: undefined, plume_so2: undefined } as SurfaceTile;
+  assert.deepEqual(sampleColour(stainTiles([bare], [coat, red, white])[0]!, 1, 1), plain);
+  assert.match(stainNote("Io", [{ kind: "plume-sulphur", material_id: "sulfur-short-chain", share: 0.05, channel: "plume_s", why: "…" }], [red]), /plume sulphur 5% in rings round its vents/);
 });

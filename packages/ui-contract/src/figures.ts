@@ -358,17 +358,18 @@ function exponential(x: number, sig: number, keepZeros: boolean): string {
 /**
  * A number with no unit (an eccentricity, a count, a metallicity) as screens write it: `sig` significant figures, or
  * a fixed number of `decimals` where a field's convention is decimals ([Fe/H] −0.08), or at most `upTo` decimals with
- * trailing zeros dropped ("1.5 million km"); thousands grouped, a true minus.
+ * trailing zeros dropped ("1.5 million km"); thousands grouped, a true minus. `ungrouped` leaves the thousands
+ * ungrouped, for a number that is a name more than a quantity (a calendar's stardate, 41153.7).
  * Every screen writes such a number through here, so the figures ledger stays honest.
  */
-export function sayNumber(x: number, sig = 3, opts: { decimals?: number; upTo?: number } = {}): string {
+export function sayNumber(x: number, sig = 3, opts: { decimals?: number; upTo?: number; ungrouped?: boolean } = {}): string {
   if (!Number.isFinite(x)) return String(x);
   const places = opts.decimals ?? opts.upTo;
   if (places !== undefined) {
     const t = Math.abs(x).toFixed(places);
     const [i, raw] = t.split(".");
     const f = opts.decimals === undefined ? raw?.replace(/0+$/, "") : raw;
-    return `${x < 0 && Number(t) !== 0 ? "−" : ""}${group(i!)}${f ? `.${f}` : ""}`;
+    return `${x < 0 && Number(t) !== 0 ? "−" : ""}${opts.ungrouped ? i! : group(i!)}${f ? `.${f}` : ""}`;
   }
   return plain(x, Math.max(1, sig), false);
 }

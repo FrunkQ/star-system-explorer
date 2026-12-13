@@ -25,7 +25,7 @@ fn earth() -> BTreeMap<String, Value> {
         ("interior.core_mass_fraction", 0.325),
         ("planet.surface_temperature", 288.0),
         ("atmosphere.surface_pressure", 101400.0),
-        ("body.surface_water_oceans", 1.0),
+        ("hydrosphere.water_mass", sse_core::sheet::M_OCEAN_EARTH),
         ("atmosphere.composition.n2", 0.7808),
         ("atmosphere.composition.o2", 0.2095),
         ("atmosphere.composition.ar", 0.00934),

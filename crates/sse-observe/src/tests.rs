@@ -116,7 +116,7 @@ fn secrets_never_reach_player_scenes() {
     assert!(t
         .facts
         .iter()
-        .any(|f| f.field == "interior.core_fraction" && f.value == Some(Value::Float(0.32))));
+        .any(|f| f.field == "interior.core_mass_fraction" && f.value == Some(Value::Float(0.32))));
     // An authored event made only of secret fields is not sent at all; a mixed one names its secret fields.
     let notes = Event::new(EventBody {
         kind: kinds::AUTHORED_SET.into(),
@@ -159,7 +159,7 @@ fn gm_scene_has_everything_and_honesty_marks() {
     let t = s.subjects.iter().find(|x| x.address == tarn()).unwrap();
     assert_eq!(t.view, "gm");
     assert!(t.tags.contains(&"ancient-ruins".to_string()));
-    let mass = t.facts.iter().find(|f| f.field == "mass_kg").unwrap();
+    let mass = t.facts.iter().find(|f| f.field == "body.mass").unwrap();
     assert_eq!(mass.marks, vec!["authored"]);
     assert!(t.facts.iter().any(|f| f.field == "gm.notes"));
     assert!(t

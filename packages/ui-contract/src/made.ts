@@ -16,6 +16,8 @@ import { campaignId } from "./campaign-id.ts";
 export const MADE_KINDS = {
   /** View lenses the user made (`sse.lens/1` documents, view-lens.ts). */
   lenses: "Lenses",
+  /** Blends of light the user made in the Workshop's Sensors maker (composite `sse.view-lens/0` lenses, blend.ts). */
+  blends: "Blends",
   /** Map styles kept from the Styles screen (`sse.style/1`). */
   styles: "Styles",
   /** Symbologies kept from the Symbols screen. */

@@ -77,6 +77,15 @@ pub struct VolcanismSettings {
     pub flood_steps_per_radius: u32,
     /// PQ7: farthest a flood may run from its vent, in unit radii.
     pub flood_reach_max: f64,
+    /// L5: places a unit's magma may surface, the lowest of them taken. Melt
+    /// rises until its column's head no longer clears the ground, so lava
+    /// reaches the surface first where the ground is lowest and the crust
+    /// thinnest: the floors of old basins (Head and Wilson 1992; Wieczorek
+    /// et al. 2001). Equally likely places drawn, the lowest wins, stands in
+    /// for a crust-thickness field (fudge register `l5-vent-lowest-of`).
+    /// 1: the first place drawn, wherever it is.
+    #[serde(default = "one_vent")]
+    pub vent_tries: u32,
     pub shields_per_gyr: f64,
     /// Regimes that build long-lived shields over fixed sources, and the
     /// smallest world that does (smaller ones vent as plains only).
@@ -568,6 +577,10 @@ pub struct CraterField {
     plains_cut: Vec<f64>,
 }
 
+fn one_vent() -> u32 {
+    1
+}
+
 fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
     let v = [d.normal(i), d.normal(i + 1), d.normal(i + 2)];
     let l = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).max(1e-300);
@@ -1008,11 +1021,23 @@ impl CraterField {
 
     /// A cell and the eight around it (across face edges too).
     pub fn neighbourhood(&self, listed_km: f64, k: u32, c: (u8, u32, u32)) -> Vec<(u8, u32, u32)> {
+        self.neighbourhood_within(listed_km, k, c, 1)
+    }
+
+    /// The cells within `rings` cells of `c` (L5: a crater's wind marks
+    /// reach several cells past its own).
+    pub fn neighbourhood_within(
+        &self,
+        listed_km: f64,
+        k: u32,
+        c: (u8, u32, u32),
+        rings: i32,
+    ) -> Vec<(u8, u32, u32)> {
         let (_, hi) = self.band(listed_km, k);
         let n = self.band_cells(hi) as f64;
         let mut out = vec![];
-        for dj in -1i32..=1 {
-            for di in -1i32..=1 {
+        for dj in -rings..=rings {
+            for di in -rings..=rings {
                 let u = -1.0 + 2.0 * (c.1 as f64 + 0.5 + di as f64) / n;
                 let w = -1.0 + 2.0 * (c.2 as f64 + 0.5 + dj as f64) / n;
                 let v = crate::atlas::direction(c.0, u, w);
@@ -1321,12 +1346,35 @@ pub fn impacts(
         let mut order: Vec<usize> = (0..f.plains.len()).collect();
         order.sort_by(|a, b| f.plains[*a].formed_myr.total_cmp(&f.plains[*b].formed_myr));
         let reach_max = is.volcanism.flood_reach_max.max(1.0);
+        let tries = is.volcanism.vent_tries.clamp(1, 16) as u64;
         for i in order {
-            let (dir, r, when) = (
-                f.plains[i].dir,
-                f.plains[i].radius_km,
-                f.plains[i].formed_myr,
-            );
+            let (r, when) = (f.plains[i].radius_km, f.plains[i].formed_myr);
+            // L5: the melt surfaces at the lowest of its possible places, the
+            // ground read at the unit's own breadth (a basin, not a pit).
+            if tries > 1 {
+                let older: Vec<(&Crater, f64)> = standing
+                    .iter()
+                    .filter(|c| c.formed_myr < when && c.d_km >= r)
+                    .map(|c| (c, crater_reach_cos_exact(c, radius_km)))
+                    .collect();
+                let broad = |d: [f64; 3]| {
+                    inputs.ground.map_or(0.0, |g| (g.0)(d, r))
+                        + older
+                            .iter()
+                            .map(|(c, cut)| crater_height_within(c, d, radius_km, *cut))
+                            .sum::<f64>()
+                };
+                let mut best = (broad(f.plains[i].dir), f.plains[i].dir);
+                for t in 1..tries {
+                    let d = unit_dir(&field.d, (1 << 62) + 64 * (16 * i as u64 + t));
+                    let h = broad(d);
+                    if h < best.0 {
+                        best = (h, d);
+                    }
+                }
+                f.plains[i].dir = best.1;
+            }
+            let dir = f.plains[i].dir;
             let near: Vec<(&Crater, f64)> = standing
                 .iter()
                 .filter(|c| {

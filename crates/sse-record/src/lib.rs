@@ -397,6 +397,18 @@ pub enum Shape {
     List,
 }
 
+/// Whether a kind's declared writer admits `writer`: the same name, or a
+/// family ending in `.*` (`template.*` admits every template, so a kind
+/// shared by many packs' templates is declared once, RO1).
+pub fn writer_matches(declared: &str, writer: &str) -> bool {
+    match declared.strip_suffix(".*") {
+        Some(family) => writer
+            .strip_prefix(family)
+            .is_some_and(|rest| rest.len() > 1 && rest.starts_with('.')),
+        None => declared == writer,
+    }
+}
+
 /// A pack's declaration of a stored quantity (record design 2.1).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct KeptKind {
@@ -557,7 +569,7 @@ impl Registry {
         let k = self
             .get(kind)
             .ok_or_else(|| RecordError::UnknownKind(kind.into()))?;
-        if !k.writers.iter().any(|w| w == writer) {
+        if !k.writers.iter().any(|w| writer_matches(w, writer)) {
             return Err(RecordError::WriterRefused {
                 kind: kind.into(),
                 writer: writer.into(),
@@ -833,6 +845,9 @@ pub fn actors(ch: &Chronicle, scope: &Address, at: UniverseTime) -> Vec<(Address
 }
 
 pub mod designs;
+pub mod facts;
+#[cfg(test)]
+mod facts_tests;
 pub mod flights;
 pub mod holdings;
 pub mod lights;

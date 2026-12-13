@@ -8,6 +8,7 @@
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
   "description": "Every system in the campaign on one map, where its own data puts it; rest on one to see what it holds, press it to open it (V3 gaps 17 and 39).",
+  "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.your-systems",

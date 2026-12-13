@@ -33,6 +33,7 @@ SOURCES = {
     "adelberger2011": ("Adelberger, E. G. et al. 2011, Solar fusion cross sections II: the pp chain and CNO cycles, Reviews of Modern Physics 83, 195: four protons to helium-4 releases 26.73 MeV, of which the neutrinos carry about 0.6 MeV in the pp-I chain", "10.1103/RevModPhys.83.195", None, U),
     "crane-westmoreland2009": ("Crane, L. and Westmoreland, S. 2009, Are black hole starships possible?, arXiv:0908.1803: a small black hole made by focused gamma rays radiates the mass fed to it as Hawking radiation, the only way known to turn ordinary matter wholly to energy", None, "https://arxiv.org/abs/0908.1803", U),
     "clark1972-ignition": ("Clark, J. D. 1972, Ignition! An informal history of liquid rocket propellants, Rutgers University Press: the nitric acids (WFNA, RFNA, IRFNA, AK-27), peroxide, the boranes, chlorine trifluoride and fluorine, and what each was burned with", None, "https://archive.org/details/ignitioninformal0000clar", U),
+    "chung-atomic-rockets": ("Chung, W. Atomic Rockets, projectrho.com: the Engine List pages (chemical, electric, nuclear thermal, antimatter, fusion and pulse drives), read 9 Dec 2026. The drives the mixes are checked against, and the hydrogen-lithium-6 fusor that names the proton-lithium-6 mix", None, "https://www.projectrho.com/public_html/rocket/enginelist3.php", "verified"),
     "zubrin1991-nsw": ("Zubrin, R. 1991, Nuclear salt water rockets: high thrust at 10,000 sec Isp, Journal of the British Interplanetary Society 44, 371: a uranium-235 salt in water, the water both moderator and reaction mass", None, None, U),
 }
 
@@ -257,6 +258,10 @@ def mixes(val, isp_of, g0, mass_of, c, ev_j, u_kg):
     mix("proton-lithium-7", names("proton-lithium-7 fusion", "hydrogen and lithium", "p-Li7"), "fusion",
         [r("h1", 1, kept_as="h2"), r("li7", 1)], [r("he4", 2)], "apart", "common",
         note="the first reaction split by an accelerator (Cockcroft and Walton, 1932)")
+    mix("proton-lithium-6", names("proton-lithium-6 fusion", "hydrogen and lithium-6", "p-Li6"), "fusion",
+        [r("h1", 1, kept_as="h2"), r("li6", 1)], [r("he3", 1), r("he4", 1)], "apart", "manufactured",
+        src="chung-atomic-rockets",
+        note="aneutronic; the helium-3 it makes can burn with deuterium. The fuel of Atomic Rockets' hydrogen-lithium-6 fusor")
     if True:
         pp = (4 * mass_of("h1") - mass_of("he4")) * c ** 2 / (4 * mass_of("h1"))
         mix("proton-proton", names("proton-proton chain (four protons to helium-4)", "hydrogen fusion", "starfire"), "fusion",

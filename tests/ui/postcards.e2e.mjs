@@ -5,7 +5,8 @@
 // from the same camera, the back says where, when and how, and Send packs it (as a clip of the bodies in frame), with
 // "Wish you were here!" ready on the back. Going there turns the globe back to the kept camera. A postcard link opens
 // as a visit, read-only, marked as one; a damaged link is refused in plain words. A sent postcard that carries its world,
-// pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits.
+// pasted on a fresh page, is drawn live from a visiting universe. On a phone the card fits. A saved picture (PC9) carries
+// its postcard inside the PNG: dropped back on the app it returns to the view, and on someone else's it opens as a visit.
 import "./chart-first.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -23,6 +24,28 @@ const thumb = (c) => {
   for (let i = 0; i < d.length; i += 4) out.push((d[i] + d[i + 1] + d[i + 2]) / 765);
   return out;
 };
+
+// The postcard a PNG carries in its "sse.postcard" text chunk (PC9), read straight from the bytes; null when none.
+const pngCard = (b) => {
+  for (let at = 8; at + 12 <= b.length; ) {
+    const len = b.readUInt32BE(at);
+    const type = b.toString("latin1", at + 4, at + 8);
+    const data = b.subarray(at + 8, at + 8 + len);
+    if (type === "iTXt" && data.toString("latin1", 0, 13) === "sse.postcard\0") return JSON.parse(data.subarray(17).toString("utf8"));
+    at += 12 + len;
+  }
+  return null;
+};
+// Drop a file on the page as a person dragging it from their desktop would.
+const dropFile = (page, bytes, name) =>
+  page.evaluate(
+    ([b64, n]) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], n, { type: "image/png" }));
+      document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    },
+    [Buffer.from(bytes).toString("base64"), name],
+  );
 
 const { screens } = cli();
 const server = await serve();
@@ -113,9 +136,19 @@ try {
   const sent = readFileSync(await download.path(), "utf8");
   const world = JSON.parse(sent).world;
   assert.match(world.about ?? "", /^n\d+$/, "a clip postcard names the clip node its camera is about");
-  assert.ok(world.origin?.facts.some((f) => f.field === "body.surface_water_oceans"), "its origin carries the facts that shape the world");
+  assert.ok(world.origin?.facts.some((f) => f.field === "hydrosphere.water_mass"), "its origin carries the facts that shape the world");
   assert.ok(!world.origin.facts.some((f) => /note|description/i.test(f.field)), "never notes or words for the GM");
   await shot(gm, "desk-4-send");
+
+  // Save picture (PC9): the PNG carries the postcard, packed as for sending, inside a text chunk of a few kilobytes.
+  const [pic] = await Promise.all([gm.waitForEvent("download"), gm.locator("[data-postcard-back] .foot [data-postcard-save]").click()]);
+  assert.match(pic.suggestedFilename(), /\.png$/);
+  const png = readFileSync(await pic.path());
+  const inPng = pngCard(png);
+  assert.ok(inPng, "the saved picture carries its postcard");
+  assert.equal(inPng.world.how, "clip", "packed as for sending, so it reopens anywhere");
+  assert.equal(inPng.stamp, undefined, "the picture is its own stamp");
+  assert.deepEqual(inPng.bookmark.pose, JSON.parse(sent).bookmark.pose, "the exact camera");
 
   // Go there: the globe comes back to the kept camera.
   await gm.locator('[data-postcard-back] .foot').getByRole("button", { name: "Go there" }).click();
@@ -125,9 +158,20 @@ try {
     return el && Math.abs(Number(el.getAttribute("data-lon")) - k.lon) <= 1 && Math.abs(Number(el.getAttribute("data-lat")) - k.lat) <= 1;
   }, kept, { timeout: 15000 });
 
+  // Turned away, then the saved picture dropped back on the app: the view it was taken from comes back at once.
+  await g.focus();
+  for (let i = 0; i < 6; i++) await gm.keyboard.press("ArrowLeft");
+  await gm.waitForFunction((k) => Math.abs(Number(document.querySelector("[data-body] [data-lon]")?.getAttribute("data-lon")) - k.lon) > 1, kept, { timeout: 15000 });
+  await dropFile(gm, png, "Earth.png");
+  await gm.waitForFunction((k) => {
+    const el = document.querySelector("[data-body] [data-lon]");
+    return el && Math.abs(Number(el.getAttribute("data-lon")) - k.lon) <= 1 && Math.abs(Number(el.getAttribute("data-lat")) - k.lat) <= 1;
+  }, kept, { timeout: 15000 });
+  assert.equal(await gm.locator("dialog[open]").count(), 0, "no dialog in between");
+
   // Any bookmark made where a camera is kept is a postcard already (a bookmark fixes its date when made): it is on
   // the wall and draws at once.
-  await gm.getByRole("button", { name: "Bookmarks" }).click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).click();
   const marks = gm.locator("[data-bookmarks-list]");
   await marks.locator("[data-bookmark-add]").click();
   await marks.locator("[data-bookmark-name]").fill("Earth from the bookmark");
@@ -187,6 +231,12 @@ try {
   assert.ok(diff < 0.03, `the visit draws the sender's picture (mean difference ${diff.toFixed(3)})`);
   await guest.locator("[data-postcard-turn]").click();
   assert.match(await guest.locator("[data-postcard-visiting]").innerText(), /Visiting: a postcard/);
+  // The saved picture dropped on someone else's app opens the same postcard as a visit, drawn live (PC9).
+  await guest.getByRole("button", { name: "All postcards" }).click();
+  await dropFile(guest, png, "Earth.png");
+  await guest.waitForSelector("[data-postcard-wall] [data-postcard]", { timeout: 30000 });
+  await guest.waitForSelector("[data-postcard-drawn], [data-postcard-why]", { state: "attached", timeout: 90000 });
+  assert.deepEqual(await guest.locator("[data-postcard-why]").allInnerTexts(), [], "the dropped picture's postcard draws");
   // The base set (PC6) is on every wall, from the base presentation pack; its postcards draw live like any visit.
   await guest.getByRole("button", { name: "All postcards" }).click();
   const baseSet = guest.locator('[data-postcard-row="set:sse.base"] [data-postcard-tile]');

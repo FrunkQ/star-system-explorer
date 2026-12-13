@@ -31,7 +31,7 @@ fn kernel() -> crate::Kernel {
             {"address": TARN, "field": "name", "value": "Tarn"},
             {"address": TARN, "field": "settlements.population", "value": 31337},
             {"address": BASE, "field": "name", "value": "Tarn Deep"},
-            {"address": BASE, "field": "kind", "value": "base"}
+            {"address": BASE, "field": "misc.kind", "value": "base"}
         ]}),
     );
     assert_eq!(r["type"], "authored", "{r}");
@@ -291,25 +291,32 @@ fn the_shared_fixture_is_what_the_kernel_answers_and_takes() {
 }
 
 /// Asked with no time, known_to reads the campaign's now, else the latest
-/// time any event speaks of, never the origin (chart room, 24 Nov): a
-/// reveal made at the present reads as made.
+/// time any event speaks of or the universe's present, whichever is later,
+/// never the origin (chart room, 24 Nov; one axis, TP2): a reveal made at
+/// the present reads as made.
 #[test]
 fn with_no_time_known_to_reads_the_present() {
     let mut k = kernel();
-    const NOW: i64 = 4_610_000_000 * 31_557_600;
+    // With nothing dated past it, the unset clock is the universe's present.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "known_to", "address": BASE}),
+    );
+    assert_eq!(r["value"]["at_s"], crate::clock::present_s(), "{r}");
+    let now: i64 = crate::clock::present_s() + 86_400;
     set(
         &mut k,
         serde_json::json!({"address": BASE, "landmark": "gm_only"}),
     );
     set(
         &mut k,
-        serde_json::json!({"address": BASE, "landmark": "known", "at_s": NOW}),
+        serde_json::json!({"address": BASE, "landmark": "known", "at_s": now}),
     );
     let r = send(
         &mut k,
         serde_json::json!({"op": "known_to", "address": BASE}),
     );
-    assert_eq!(r["value"]["at_s"], NOW, "{r}");
+    assert_eq!(r["value"]["at_s"], now, "{r}");
     assert_eq!(r["value"]["audiences"][0]["landmark"], "known", "{r}");
     // A campaign clock, once set, is what "now" means.
     let r = send(

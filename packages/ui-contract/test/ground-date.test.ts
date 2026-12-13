@@ -8,7 +8,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { bareColour, globeStats, sampleColour, type Globe } from "../src/globe.ts";
 import { sceneFromResolved } from "../src/make.ts";
-import { YEAR_S } from "../src/index.ts";
+import { PRESENT_S, YEAR_S } from "../src/index.ts";
 import type { SurfaceTile, ViewContext } from "../src/index.ts";
 import { seasonal, seasonKey, seasonStep, yearOf } from "../../views/body/src/ground-season.ts";
 import { loadSurface, surfaceKept } from "../../views/body/src/surface.ts";
@@ -79,9 +79,9 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
       assert.ok(typeof v !== "string", String(v));
       return v;
     };
-    // The system's present falls on the universe clock's zero here; then half a year on.
-    const half = YEAR_S / 2n;
-    assert.ok((await s.setCampaignNow(0n)).ok);
+    // The system's present is the universe's present (one axis, TP2); then half a year on.
+    const half = PRESENT_S + YEAR_S / 2n;
+    assert.ok((await s.setCampaignNow(PRESENT_S)).ok);
     const ice0 = ice(await tiles());
     const v0 = await kept();
     assert.equal(ice(v0.tiles), ice0, "the kept picture is the campaign's now");
@@ -94,7 +94,7 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
     assert.equal(ice(v1.tiles), ice1, "and it is the new season's");
     assert.equal(surfaceKept(ctx, sys, earth.address), v1, "kept for the season last read");
     // One season at a time: going back builds the first season again rather than keeping both.
-    assert.ok((await s.setCampaignNow(0n)).ok);
+    assert.ok((await s.setCampaignNow(PRESENT_S)).ok);
     const back = await kept();
     assert.notEqual(back, v0, "the earlier season's picture was dropped when the new one was kept");
     assert.equal(ice(back.tiles), ice0);
@@ -115,7 +115,7 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
       }
     }
     assert.ok(bareWorld, "some world has no ice or snow on its ground");
-    assert.ok((await s.setCampaignNow(0n)).ok);
+    assert.ok((await s.setCampaignNow(PRESENT_S)).ok);
     assert.equal(await loadSurface(ctx, sys, bareWorld.address, undefined), bareWorld.v, "a bare world is not built again in a new season");
   } finally {
     k.close();

@@ -23,6 +23,7 @@
     oncontrols,
     onfly,
     ondials,
+    oncourse,
     nav = null,
     nameOf = (a: string) => a,
     starName,
@@ -42,6 +43,8 @@
     onfly: (row: CourseRow, cand: Course | undefined, plan: RoutePlan) => void;
     /** The dials as set, so the place list above words its places from the same wishes. */
     ondials?: (d: FlightDials) => void;
+    /** The course to draw on the map: the one opened in full, else the one recommended (null when none). */
+    oncourse?: (c: Course | null) => void;
     /** The system drawn behind a course opened in full (its orbits and belts). */
     nav?: NavSystem | null;
     nameOf?: (a: string) => string;
@@ -86,6 +89,12 @@
   const fc = $derived<FlightComputer | null>(plan?.computer ?? null);
   const rows = $derived(fc ? [...fc.courses.filter((c) => c.offered), ...fc.courses.filter((c) => !c.offered)] : []);
   const recommended = $derived(fc && fc.recommended !== undefined ? fc.courses[fc.recommended] : undefined);
+  // The course on the map (FL3): the one opened in full, else the one recommended.
+  const shown = $derived.by(() => {
+    const row = (opened !== null ? fc?.courses.find((c) => c.family === opened && c.offered) : undefined) ?? recommended;
+    return row ? (cand(row) ?? null) : null;
+  });
+  $effect(() => oncourse?.(shown));
   const pushNow = $derived(push ?? fc?.dials.push_g ?? fc?.push_max_g ?? 0.1);
   const pushMax = $derived(Math.max(0.01, fc?.push_max_g ?? 1));
   const marksAt = (g: number) => `${Math.min(100, (g / pushMax) * 100)}%`;

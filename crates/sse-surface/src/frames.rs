@@ -450,11 +450,28 @@ pub fn surface_frames(
             }
         }
         let least = (land as f64 * ICE_AGE_LEAST_LAND).ceil().max(1.0) as usize;
-        for (bits, cells) in by_date {
-            if cells.len() < least {
+        // Neighbouring ground crosses its snow line a sample or two apart:
+        // onsets within one window of the first are one ice age.
+        let window = s.climate.forcing.onset_window_yr.max(0.0);
+        let onsets: Vec<(f64, &Vec<u32>)> = by_date
+            .iter()
+            .map(|(b, c)| (f64::from_bits(*b), c))
+            .collect();
+        let mut i = 0;
+        while i < onsets.len() {
+            let t_yr = onsets[i].0;
+            let mut set = std::collections::BTreeSet::new();
+            let mut j = i;
+            while j < onsets.len() && onsets[j].0 < t_yr + window.max(1e-9) {
+                set.extend(onsets[j].1.iter().copied());
+                j += 1;
+            }
+            if set.len() < least {
+                i += 1;
                 continue;
             }
-            let t_yr = f64::from_bits(bits);
+            i = j;
+            let cells: Vec<u32> = set.into_iter().collect();
             events.push(FrameEvent {
                 t_myr: start_myr + t_yr / 1.0e6,
                 kind: "ice-age".into(),

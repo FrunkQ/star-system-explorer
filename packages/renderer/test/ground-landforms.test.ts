@@ -126,3 +126,40 @@ test("the stamps are the same bit for bit whichever way the eye walked up", () =
     }
   assert.ok(drawn > 500);
 });
+
+test("a landform the kernel stamped into its own heights is drawn sharp: its samples plus what they miss make its exact shape", () => {
+  // Level-0 nodes 80 m apart, a 400 m cone 60 m high centred off the nodes (the kernel's samples cut its point off).
+  const at = 1.37;
+  const toNode = (): [number, number] => [at, at];
+  const localOf = (px: number, py: number): [number, number] => [px * 80, py * 80];
+  const cone: Landform = { row: "cinder-cone", shape: "cone", lat_deg: 0, lon_deg: 0, size_m: 400, height_m: 60, facing_rad: 0.3 };
+  const st = new LandformStamps([], toNode, localOf, [cone]);
+  assert.equal(st.count, 0, "not counted with the site's own landforms");
+  assert.equal(st.residuals, 1);
+  const n = 64;
+  const k = 3;
+  const sc = 2 ** k;
+  const out = new Float32Array(n * n);
+  st.stamp(out, n, k, 80 / sc, 0, 0, n - 1, n - 1);
+  const exact = (x: number, y: number) => 60 * landformProfile(LANDFORM_SHAPES.indexOf("cone"), (((x - at) * 80) * Math.cos(0.3) + ((y - at) * 80) * Math.sin(0.3)) / 200, (-((x - at) * 80) * Math.sin(0.3) + ((y - at) * 80) * Math.cos(0.3)) / 200);
+  // What the levels below draw from the kernel's samples: Catmull-Rom on the level-0 nodes.
+  const cr = (t: number) => [(-(t ** 3) + 2 * t * t - t) / 2, (3 * t ** 3 - 5 * t * t + 2) / 2, (-3 * t ** 3 + 4 * t * t + t) / 2, (t ** 3 - t * t) / 2];
+  const floorAt = (x: number, y: number) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const wx = cr(x - ix);
+    const wy = cr(y - iy);
+    let v = 0;
+    for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) v += wx[p]! * wy[q]! * exact(ix - 1 + p, iy - 1 + q);
+    return v;
+  };
+  for (const [i, j] of [[11, 11], [8, 8], [16, 8], [13, 20], [3, 14]] as const) {
+    const x = i / sc;
+    const y = j / sc;
+    assert.ok(Math.abs(floorAt(x, y) + out[j * n + i]! - exact(x, y)) < 1e-3, `node ${i},${j}: samples plus residual = exact`);
+  }
+  // On the kernel's own samples it adds nothing (never moves a fact), and its point stands where the samples blunted it.
+  assert.ok(Math.abs(out[1 * sc * n + 1 * sc]!) < 1e-4 && Math.abs(out[2 * sc * n + 2 * sc]!) < 1e-4, "zero on the level-0 nodes");
+  const peak = Math.round(at * sc);
+  assert.ok(out[peak * n + peak]! > 5, `the cone's point is put back: ${out[peak * n + peak]}`);
+});

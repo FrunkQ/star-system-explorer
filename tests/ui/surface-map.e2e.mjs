@@ -57,8 +57,18 @@ try {
   assert.ok((await gm.locator("[data-surface-map] [data-poi]").count()) >= 3, "points pinned on the world map");
   await shot(gm, "nav1-map-world");
 
+  // NAV5: the GM marks a place where they stand; it is one made thing, named, pinned and first in the list.
+  await gm.locator("[data-map-mark]").click();
+  await gm.locator("[data-mark-name]").fill("Port Test");
+  await gm.locator("[data-mark-kind]").selectOption("city");
+  await gm.locator("[data-mark-save]").click();
+  await gm.waitForFunction(() => /marked here/.test(document.querySelector("[data-mark-says]")?.textContent ?? ""), null, { timeout: 30000 }).catch(async () => assert.fail(`marking: ${await gm.locator("[data-mark-says]").textContent({ timeout: 500 }).catch(() => "no answer")}; form ${await gm.locator("[data-map-mark-form]").count()}, save ${await gm.locator("[data-mark-save]").innerText({ timeout: 500 }).catch(() => "gone")}; errors ${errors.join("; ")}`));
+  assert.equal(await gm.locator("[data-surface-map] [data-poi='@port-test']").count(), 1, "the marked place is pinned");
+  assert.match(await gm.locator("[data-surface-map] [data-poi-row]").first().innerText(), /^Port Test/, "the marked place leads the list");
+  await shot(gm, "nav5-place-marked");
+
   // Press a point far from here: the one "go to this place" command stands you there on the ground, no descent.
-  const row = gm.locator("[data-surface-map] [data-poi-row]").nth(1);
+  const row = gm.locator("[data-surface-map] [data-poi-row]").nth(2);
   // A timeline of the page's own marks after the press (printed, not asserted): where the wait is.
   await gm.evaluate(() => {
     const t0 = performance.now();
@@ -89,7 +99,7 @@ try {
   // Back to a place already seen: the tiles are kept, so it is quick.
   await gm.locator("[data-map-open]").click();
   await gm.locator("[data-map-world]").click();
-  const back = gm.locator("[data-surface-map] [data-poi-row]").nth(1);
+  const back = gm.locator("[data-surface-map] [data-poi-row]").nth(2);
   const t2 = Date.now();
   const here = await attr(gm, "data-site");
   await back.click();

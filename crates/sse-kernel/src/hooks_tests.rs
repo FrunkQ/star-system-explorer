@@ -98,7 +98,7 @@ fn access_labels_follow_the_facts_on_sol_and_kestrel() {
         .map(|e| e.field.as_str())
         .collect();
     assert!(
-        why.contains(&"surface_k") && why.contains(&"mass_earth"),
+        why.contains(&"planet.surface_temperature") && why.contains(&"body.mass"),
         "{why:?}"
     );
 }
@@ -168,6 +168,7 @@ fn hooks_stack_with_the_traveller_and_universe_packs() {
         serde_json::json!({"op": "load_stack", "packs": [
             pack("packs/base-physics/pack.json"), pack("packs/base-time/pack.json"),
             pack("packs/base-reference/pack.json"), pack("packs/base-hooks/pack.json"),
+            pack("packs/base-manifest/pack.json"),
             pack("packs/traveller/pack.json"), pack("packs/near-future/pack.json"),
             pack("packs/space-opera/pack.json"), pack("packs/intrigue/pack.json")]}),
     );

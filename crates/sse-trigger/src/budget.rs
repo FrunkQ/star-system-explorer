@@ -1,9 +1,9 @@
 //! Budgets across mounts (compound ships CM3; design
 //! `handover/design/SSE4-compound-ships-design.md` sections 5.1 to 5.4).
 //!
-//! A construct's whole mass is `construct.mass_kg` (RS4), propellant
+//! A construct's whole mass is `construct.mass` (RS4), propellant
 //! included: that is the mass a compound sums and CM4 conserves. How much
-//! of it is propellant is the campaign's kept value `fuel.propellant_t`
+//! of it is propellant is the campaign's kept value `fuel.propellant`
 //! (base manifest). A transfer of propellant across a mount moves both
 //! together, so the compound's mass and the tanks never disagree: the kept
 //! values on the record, the masses here as one dated `construct.transfer`
@@ -119,7 +119,7 @@ pub fn later_write(ch: &Chronicle, at: UniverseTime, on: &[&Address], key: &str)
 
 /// Move `kg` of whole mass from `a` to `b` at `at` (the mass half of a
 /// transfer): one `construct.transfer` event, or nothing when neither
-/// construct has a `construct.mass_kg`. Refused when only one has one (the
+/// construct has a `construct.mass`. Refused when only one has one (the
 /// kilograms would be made or lost) or the source has too little.
 pub fn move_mass(
     universe: &mut Chronicle,
@@ -195,7 +195,7 @@ pub mod burn_kinds {
 
 /// A burn's draws leave the ship as exhaust (CM5): each tank's construct
 /// loses the kilograms it gave, in one `construct.burn` event at `at`. A
-/// construct with no `construct.mass_kg` has no mass to lower and is left
+/// construct with no `construct.mass` has no mass to lower and is left
 /// as it is. Refused when a draw is more than its construct's whole mass,
 /// or a later event already writes one of these masses (date order).
 pub fn spend_mass(

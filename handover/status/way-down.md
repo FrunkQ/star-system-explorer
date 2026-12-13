@@ -47,6 +47,19 @@ not allow it by default - they need to land)... for GMs 'scouting for locations'
   timing on the RTX 4070 (thread "Record the grand zoom in every view", Earth, main d3ae42ab): hand-over at 49.9 s
   into the descent, standing at 51.5 s.
 
+## DN5 part 1c: trailer faults (9 Dec 2026)
+
+Found on Alex's RTX 4070 by thread "Make a trailer of visual highlights" (System True, Mars, about 50 zoom-ins, Land at
+about 95 s). Fixed here: the body card covered the right third of the view the whole way down (it now folds to its
+edge within half a radius of the ground, System3D `data-close-ground`, and slides back on hover); Land showed a blank
+page while it read its fine tiles and a 25 km cave survey (an arrival now stands on the near and far ground at once,
+the baked ground's tiles and the caves follow and the meshes are built again; while it reads, the world's map shows
+the spot). Headless Mars: standing 5.3 s after the hand-over, the first frame after the switch already the ground.
+Not this track's: the pale disc close in is Mars's first face still being read (System True reads the largest drawn
+world first; a level-0 read is kernel work, thread "Speed up a world's first ground visit"); the featureless orange
+plain is the ground's colour without markings (thread "Draw rays, caps and marks on rocky worlds") and relief drawn as
+shading only until DN1 part 2 puts the levels into the shared ground module. Shots `DN-screens/DN5b/`.
+
 ## DN1 part 1 (6 Dec 2026)
 
 - `renderer/src/ground-stack.ts`: which fact levels are live for a view (up to six, tile level 3 to the fact floor,

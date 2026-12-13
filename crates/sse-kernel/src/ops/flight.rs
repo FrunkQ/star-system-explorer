@@ -194,6 +194,8 @@ impl Kernel {
             stops,
             cargo_t,
             depart_s,
+            window_days,
+            direct,
             fixture,
             nav,
             system,
@@ -218,6 +220,8 @@ impl Kernel {
                 stops: &stops,
                 cargo_t,
                 depart_s,
+                window_days,
+                direct: direct.unwrap_or(false),
                 sheet,
                 engines,
             },
@@ -261,6 +265,8 @@ impl Kernel {
                 stops: &[],
                 cargo_t,
                 depart_s,
+                window_days: None,
+                direct: false,
                 sheet,
                 engines,
             },
@@ -484,12 +490,28 @@ impl Kernel {
             system,
             logs,
             public,
+            count_from,
         }: args::HoldFlights,
     ) -> Result<Response, Response> {
+        // A pack's dates are read onto the one axis by its anchor.
+        let moved_s = match count_from.as_deref() {
+            None | Some("origin") => 0,
+            Some("present") => crate::clock::present_s(),
+            Some(x) => {
+                return Err(err(
+                    "bad_request",
+                    format!("count_from {x:?}: use \"present\" or \"origin\""),
+                ))
+            }
+        };
         let u = self.universe()?;
-        let (held, skipped) =
-            u.flights
-                .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+        let (held, skipped) = u.flights.hold(
+            &source,
+            system.as_deref(),
+            &logs,
+            public.unwrap_or(true),
+            moved_s,
+        );
         Ok(Response::FlightsHeld {
             source,
             held,

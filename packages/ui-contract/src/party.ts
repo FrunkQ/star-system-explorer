@@ -5,7 +5,7 @@
 // the campaign save. Where it is will move to the construct's flight log in
 // the record; until then `at` is the table's own note of it.
 import type { Json } from "./json.ts";
-import { FUEL_FIELDS, fuelNow, shipRecordOf, tonnesWords, type FuelShip } from "./manifest.ts";
+import { FUEL_FIELDS, KG_PER_T, fuelNow, shipRecordOf, tonnesWords, type FuelShip } from "./manifest.ts";
 import type { NavShip, ShipChoice } from "./route.ts";
 
 export interface PartyShip {
@@ -86,5 +86,5 @@ export async function partyShipNow(
 /** What the tanks hold after a draw-down, in words for the voyage panel ("Tanks now: reaction mass 25.6 t, jump fuel 40.0 t."). */
 export function tanksWords(writes: readonly { kind: string; value: number }[]): string | null {
   if (!writes.length) return null;
-  return `Tanks now: ${writes.map((w) => `${w.kind === FUEL_FIELDS.jump ? "jump fuel" : "reaction mass"} ${tonnesWords(w.value)}`).join(", ")}.`;
+  return `Tanks now: ${writes.map((w) => `${w.kind === FUEL_FIELDS.jump ? "jump fuel" : "reaction mass"} ${tonnesWords(w.value / KG_PER_T)}`).join(", ")}.`;
 }

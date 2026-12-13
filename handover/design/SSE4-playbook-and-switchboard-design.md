@@ -263,6 +263,8 @@ A new picture arrives by the role's look's **screen delivery** (Fade, Scene wipe
 
 ### 5.3 Who steers a screen
 
+**Changed by PV1 (9 Dec 2026, `SSE4-what-players-see-design.md` 4.2):** Theirs and Read only are now one dial per screen and role heading, Watch, Look, Adjust and Roam (`Board.freedom`, `Shown.freedom`). Read only is Watch; a driven screen is at Watch until let go; a new screen starts at Adjust. Driving below is unchanged.
+
 Alex, 24 Nov 16:34: "Users will be able to control their view and access the standard controls on the screen the GM has allowed. Unless it is a 'read only' screen - which means it follows the GM - when that is enabled then clicking on a display would then make it 'live' for the GM and they can change the viewpoint and change the screen as they wish and player view would track. Otherwise the player will have access to the controls they have on that screen and can't move off it." And: "This is a bit 'suck it and see'... to see how it works out." So this section is the first version to try, not a ruling to defend.
 
 Every screen is in one of two states, shown as a small word on its box and switched with one press:

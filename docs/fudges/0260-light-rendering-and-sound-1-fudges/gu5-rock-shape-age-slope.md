@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-clipmap.ts` `rockRoundness`, `ground-rocks.ts` `rockAt` shape groups and stand heights (GU5, "Rocks: shape from age and slope") | Roundness is whole doublings of surface age in Myr over 12, less the share of the way to 35° slope; it picks angular, slabby or round shapes (60 %, 25 %, 15 % on fresh ground); rocks stand 0.22 to 0.55 of their width above the ground | the kernel gives the rock share and largest block (Golombek and Rapp 1997) but not their shape or burial | rock shape and burial from the process that made them (ejecta, talus, river transport, wind abrasion) as part of the kernel's ground character | Stand-in |

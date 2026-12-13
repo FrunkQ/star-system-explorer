@@ -4,7 +4,7 @@
  "about": "Left on JWST's transfer away from Earth.",
  "pieces": [
   {
-   "from_s": 63808908489,
+   "from_s": 693708489,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -15,7 +15,7 @@
      "node_deg": 169.5864382273308,
      "peri_deg": 110.3693450229248,
      "m0_deg": 0.0,
-     "epoch_s": 63808907978
+     "epoch_s": 693707978
     }
    },
    "mark": "estimated",

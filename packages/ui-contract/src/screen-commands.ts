@@ -8,8 +8,8 @@
 // A row's `run` is written against `ScreenSeat`, the small set of moves the shell offers (go to a screen, select,
 // frame, choose a desk...). The shell implements the seat once; the table composes it. Nothing here holds state.
 //
-// Left out on purpose until their packages: the clock (set the date, run the clock, make this now, look ahead:
-// DR3d, after the time pipeline), the five doors that reload the page (open a campaign file, start fresh, reset
+// Left out on purpose until their packages: the rest of the clock (run the clock, make this now, look ahead: DR3d,
+// after the time pipeline; looking at a typed date is `date`), the five doors that reload the page (open a campaign file, start fresh, reset
 // settings, clear everything, recover a set-aside campaign), and any door outside the app (design question 9).
 
 import { OBJECT_ACTIONS, appliesTo, type ActionState, type ActionTarget } from "./actions.ts";
@@ -28,6 +28,8 @@ export type HelpPage = (typeof HELP_PAGES)[number];
 export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
 export const MAKE_TABS = ["import", "generate"] as const;
 export const DEPTH_IDS = ["curious", "science", "engine"] as const;
+/** The fields `publish_set` may change on the Publish sheet. */
+export const PUBLISH_FIELDS = ["title", "summary", "name", "version", "licence", "handle", "fan_setting", "changes", "tick", "untick", "mine", "picture", "unpicture", "cover", "screen"] as const;
 export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16"] as const;
 export type StarterId = (typeof STARTER_IDS)[number];
 
@@ -43,6 +45,10 @@ export interface SeatState {
   canFill: boolean;
   /** Add here and the edit tools are armed (Edit desk, a lens with the tools). */
   clipArmed: boolean;
+  /** The Publish to Explorers sheet is open. */
+  publishing: boolean;
+  /** The view in front has a zoom the camera bar's lens dial can turn. */
+  zoomable?: boolean;
   /** What the object menu needs to know about an object (sharing, a Minerva key, cuttable, a what-if open). */
   action: (address: string) => ActionState;
   /** The object an object command names, as the menu would show it; null when it is not on the chart. */
@@ -71,9 +77,15 @@ export interface ScreenSeat {
   select(address: string | null): void;
   cycle(by: number): void;
   frame(address: string, step?: FrameStep): void;
+  /** Turn the lens of the view in front to a focal length, mm (the camera bar's lens dial). */
+  zoom(mm: number): void;
+  /** Open the Workshop's Sensors maker on a new blend started from a lens, or on a blend of the viewer's own to edit. */
+  blend(from?: string, edit?: boolean): void;
   camera(address: string, move: CameraMove): Promise<void>;
   togglePhysics(): void;
   focus(what: "ruler" | "chart"): void;
+  /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
+  lookAtDate(when: string): Ran;
   openFind(): void;
   openJourney(): void;
   // Desk, depth, lens, look.
@@ -115,12 +127,23 @@ export interface ScreenSeat {
   /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
   go(to: ViewRecord): Ran;
   openBookmarks(): void;
-  takePostcard(): void;
+  /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
+  takePostcard(then?: "stay" | "wall"): void;
   /** Make a bookmark a postcard; why it cannot be one yet, or null. */
   postcard(id: string): string | null;
   // The object's own: a link to it, and showing it to the players.
   copyLink(address: string): Promise<void>;
   sendToPlayers(address: string): Promise<void>;
+  // Push to the store (publish/publish.svelte.ts): each returns why it stopped, in words, or nothing when done.
+  publish(pick: string[]): Promise<Ran>;
+  publishSet(field: (typeof PUBLISH_FIELDS)[number], value: string): Promise<Ran>;
+  publishConnect(): Promise<Ran>;
+  publishSaveFile(): Ran;
+  publishAddPictures(): Promise<Ran>;
+  publishPostcard(): Promise<Ran>;
+  publishSend(release: boolean): Promise<Ran>;
+  publishRelease(): Promise<Ran>;
+  publishClose(): void;
 }
 
 /** An argument's type. A list of words is a choice of one of them. */
@@ -173,6 +196,8 @@ export interface ScreenCommand {
 
 const address = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "address", words, ...more });
 const text = (name: string, words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind: "text", words, ...more });
+/** What follows taking a postcard (take_postcard's `then`). */
+export const TAKE_THEN = ["wall", "stay"] as const;
 const pick = (name: string, kind: readonly string[], words: string, more: Partial<ArgSpec> = {}): ArgSpec => ({ name, kind, words, ...more });
 const str = (a: CommandArgs, k: string) => a[k] as string;
 const opt = (a: CommandArgs, k: string) => (a[k] === undefined ? undefined : (a[k] as string));
@@ -188,7 +213,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "place", words: "Go to a place, as a link names it: the system, the scale, the world or region, the screen, a landing site.", args: [{ name: "place", kind: "place", words: "The place (place.ts)." }], run: (s, a) => s.place(a.place as Place) },
   {
     id: "go",
-    words: "Go to a record of where and how (a bookmark, a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
+    words: "Go to a record of where and how (a postcard's view): its system, scale, world, instrument, date, view style, selection and camera.",
     args: [{ name: "to", kind: "record", words: "The record (bookmark.ts ViewRecord): scope is the system's address; the rest may be left out." }],
     run: (s, a) => s.go(a.to as ViewRecord),
   },
@@ -207,6 +232,19 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.cycle(a.by as number),
   },
   {
+    id: "zoom",
+    words: "Turn the lens of the view in front to a focal length in mm (35 mm terms), as the camera bar's lens dial does.",
+    args: [{ name: "mm", kind: "number", words: "The focal length, mm: 14 (wide) to 2000 (a telescope)." }],
+    why: (st) => (st.zoomable ? null : "The view in front has no zoom"),
+    run: (s, a) => s.zoom(a.mm as number),
+  },
+  {
+    id: "blend",
+    words: "Open the Workshop's Sensors maker on a new blend started from a sensor (a lens id), or on a blend of your own to edit, as the sensor panel's Make a new blend and Edit do.",
+    args: [text("from", "The lens to start from, or your blend to edit; left out: the sensor in use.", { optional: true }), { name: "edit", kind: "boolean", words: "Edit that blend of your own rather than start a new one.", optional: true }],
+    run: (s, a) => s.blend(opt(a, "from"), a.edit === true),
+  },
+  {
     id: "frame",
     words: "Frame a body in the 3D view in front; again for the next step of its framing (with moons, alone, with its parent).",
     args: [address("address", "The body; left out: the one selected.", { optional: true }), text("step", "A named step of the framing strip.", { optional: true })],
@@ -221,6 +259,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "physics", words: "Between the chart and Physics (the flow editor and change requests).", args: [], keys: [{ key: "p" }], run: (s) => s.togglePhysics() },
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
+  {
+    id: "date",
+    words: "Look at a date and time, typed loosely in the ruler's calendar (24 Dec 1968 16:40, 1968-12-24, 4.6 Gyr), forwards or back. The campaign's now stays where it is; Make this now moves it.",
+    args: [text("when", "The date, as a GM would type it.")],
+    // Play keeps the campaign's one now, which only moves forward there (the clock's steps and Jump to a date).
+    why: (st) => (st.desk === "run" ? "On the Play desk the campaign only moves forward: use the clock's Jump to a date, or look at another date from Explore" : null),
+    run: (s, a) => s.lookAtDate(str(a, "when")),
+  },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
   { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },
   { id: "journey", words: "The Grand Zoom: one continuous zoom from the cosmic web down to the place in front.", args: [], run: (s) => s.openJourney() },
@@ -283,6 +329,34 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },
   { id: "link", words: "Open a page in a new tab.", args: [text("url", "The address.")], run: (s, a) => s.link(str(a, "url")) },
   { id: "share", words: "Share with the players: make the players' link and open their screen.", args: [], run: (s) => s.shareOpen() },
+  // Push to the store (PS4, handover/design/SSE4-push-to-store-design.md section 10): one sheet from any pick, each step
+  // a command, so a person, a test, Orac or a walk publishes the same way. Nothing reaches the store before publish_send.
+  {
+    id: "publish",
+    words: "Open Publish to Explorers on a pick: the whole campaign, a whole pack, or things (a ship, parts), filled in.",
+    args: [text("pick", "What to publish: campaign, pack:<id>, or things as family/id (designs/alex.wayfarer), several joined by commas. Left out: the campaign.", { optional: true })],
+    run: (s, a) => s.publish(opt(a, "pick")?.split(",").map((x) => x.trim()).filter(Boolean) ?? ["campaign"]),
+  },
+  {
+    id: "publish_set",
+    words: "Change one thing on the Publish sheet (title, summary, name, version, licence, handle, fan setting, what changed, a tick, a pack that is yours), and work out again what goes.",
+    args: [pick("field", PUBLISH_FIELDS, "What to change: tick and untick take a tick id (gm-notes, party, pictures); mine takes a pack id; picture, unpicture and cover take a picture on the sheet (postcard:<id>, or a campaign picture's id; cover with nothing: Explorers' own diagram card); screen takes <picture id or card>=<night, amber, mono or green>, nothing after = for as taken."), text("value", "The new value.")],
+    why: (s) => (s.publishing ? null : "Open Publish to Explorers first"),
+    run: (s, a) => s.publishSet(a.field as (typeof PUBLISH_FIELDS)[number], str(a, "value")),
+  },
+  { id: "publish_connect", words: "Connect this device to Explorers: approve a short code in the browser, once per device.", args: [], run: (s) => s.publishConnect() },
+  { id: "publish_postcard", words: "Take a postcard of the view as it is now, framed and in its look (True or Wireframe), and put it in the listing's pictures.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishPostcard() },
+  { id: "publish_add_pictures", words: "Add your own pictures to the listing: they are kept with the campaign too, and one may be the cover.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishAddPictures() },
+  { id: "publish_save_file", words: "Save the file the Publish sheet would send, instead of sending it; Explorers' upload page takes it.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishSaveFile() },
+  {
+    id: "publish_send",
+    words: "Publish: send the files to Explorers, which checks them; public at once when nothing is wrong, or kept private to look at first.",
+    args: [{ name: "private", kind: "boolean", words: "Keep it private for a look first, and release it with publish_release.", optional: true }],
+    why: (s) => (s.publishing ? null : "Open Publish to Explorers first"),
+    run: (s, a) => s.publishSend(a.private !== true),
+  },
+  { id: "publish_release", words: "Release what was sent privately: every file public in one act, or none.", args: [], why: (s) => (s.publishing ? null : "Open Publish to Explorers first"), run: (s) => s.publishRelease() },
+  { id: "publish_close", words: "Close the Publish sheet.", args: [], run: (s) => s.publishClose() },
   // Changes.
   {
     id: "undo",
@@ -306,9 +380,14 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.
-  { id: "bookmarks", words: "Open the Bookmarks list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
-  { id: "take_postcard", words: "Take a postcard: this view, its camera, lens and date, kept on a card.", args: [], run: (s) => s.takePostcard() },
-  { id: "postcard", words: "Make a bookmark a postcard (its date fixed) and open the wall on it.", args: [text("id", "The bookmark's id.")], run: (s, a) => s.postcard(str(a, "id")) },
+  { id: "bookmarks", words: "Open the Keep a postcard list.", args: [], keys: [{ key: "b" }], run: (s) => s.openBookmarks() },
+  {
+    id: "take_postcard",
+    words: "Take a postcard: this view, its camera, lens and date, kept on a card. The camera bar's shutter stays on the view; the rest open the wall on the new card.",
+    args: [pick("then", TAKE_THEN, "After taking it: open the wall on the card, or stay on the view (the shutter); left out: the wall.", { optional: true })],
+    run: (s, a) => s.takePostcard(a.then === "stay" ? "stay" : "wall"),
+  },
+  { id: "postcard", words: "Open a postcard on the wall (a postcard that follows now gets its date fixed).", args: [text("id", "The postcard's id.")], run: (s, a) => s.postcard(str(a, "id")) },
 ];
 
 /** Keys that run an object action on the selection: "." is the menu's Frame, flat chart to 3D first and all (DR3b). */

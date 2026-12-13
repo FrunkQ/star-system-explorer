@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-ground.ts` `MID_VARY` (GU4, "Patchy brightness between samples") | Reflectance swings up to about 25 per cent either way in patches tens and hundreds of metres across, from a zero-mean noise (two reads of one picture differenced), so the kernel sample's average is kept | one reflectance per 80 m kernel sample made the middle distance plain; the kernel has no reflectance finer than its tiles | the kernel's own finer facts (dark sand, wind streaks, from "Draw rays, caps and marks") drawn where they exist, and a measured variance per ground kind | Picture choice |

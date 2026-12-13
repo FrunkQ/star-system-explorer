@@ -30,7 +30,9 @@ PACK = os.path.join(ROOT, "store-packs/sol-today")
 SRC = sys.argv[1]
 
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
-J2000_S = 63115200000
+# Dates count in seconds from J2000.0 TT (the pack's "dates" declaration): the kernel and the screens add the
+# system's own J2000 universe second (time design section 4, a pack states its anchor and is not rewritten).
+J2000_S = 0
 TT_UTC = [(1972, 42.184), (1973, 43.184), (1974, 44.184), (1975, 45.184), (1976, 46.184), (1977, 47.184),
           (1978, 48.184), (1979, 49.184), (1980, 50.184), (1981, 51.184), (1982, 52.184), (1983, 53.184),
           (1985, 54.184), (1988, 55.184), (1990, 56.184), (1991, 57.184), (1992, 58.184), (1993, 59.184),

@@ -37,11 +37,10 @@ fn nonneg(x: f64, what: &str) -> Result<f64, AtomError> {
     }
 }
 
-/// T⁴ = (1 − A) S / (4σ) + q / σ: absorbed light shared round the sphere plus
+/// T⁴ = T_eq⁴ + q / σ: the bare-ball temperature in the star's light plus
 /// the body's own heat flowing out through its surface.
-pub fn effective_temperature(insolation: f64, albedo: f64, internal_flux: f64) -> f64 {
-    let t4 =
-        (1.0 - albedo) * insolation / (4.0 * STEFAN_BOLTZMANN) + internal_flux / STEFAN_BOLTZMANN;
+pub fn effective_temperature(teq: f64, internal_flux: f64) -> f64 {
+    let t4 = teq * teq * teq * teq + internal_flux / STEFAN_BOLTZMANN;
     m::sqrt(m::sqrt(t4.max(0.0)))
 }
 
@@ -62,10 +61,9 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
     vec![
         Def {
             id: "sse.light.effective_temperature",
-            version: "1.0.0",
+            version: "2.0.0",
             inputs: vec![
-                port("flux", "planet.insolation", D::FLUX, None),
-                port("albedo", "planet.bond_albedo", D::NONE, Some((0.0, 1.0))),
+                port("teq", "planet.equilibrium_temperature", D::TEMPERATURE, None),
                 port("internal_flux", "body.internal_heat_flux", D::FLUX, None),
             ],
             outputs: vec![port("teff", "body.effective_temperature", D::TEMPERATURE, None)],
@@ -73,12 +71,12 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             cost: CostClass::Trivial,
             references: &[PC91, LI18, NSSDC],
             curious: "Everything glows by its own warmth. A world warmed only by its star glows at the bare-ball temperature; Jupiter, Saturn and Neptune glow warmer because they are still losing the heat they were born with.",
-            science: "Global energy balance: absorbed starlight spread over the whole sphere plus internal heat flux, radiated as a black body. This is the effective temperature Voyager and Cassini measured for the giants (Neptune 59.3 K, Pearl and Conrath 1991). The same block gives a star its effective temperature when the internal flux is its own luminosity over its surface.",
-            formula: "T_eff = ((1 − A) S / 4σ + q / σ)^¼",
+            science: "Global energy balance: the bare-ball temperature from absorbed starlight (the block sse.climate.equilibrium_temperature, so an edit there reaches this too) with internal heat flux added, radiated as a black body: T_eff⁴ = T_eq⁴ + q/σ. This is the effective temperature Voyager and Cassini measured for the giants (Neptune 59.3 K, Pearl and Conrath 1991).",
+            formula: "T_eff = (T_eq⁴ + q / σ)^¼",
             f: |i, _| {
-                nonneg(i[0], "insolation")?;
-                nonneg(i[2], "internal heat flux")?;
-                Ok(vec![effective_temperature(i[0], i[1], i[2])])
+                nonneg(i[0], "bare temperature")?;
+                nonneg(i[1], "internal heat flux")?;
+                Ok(vec![effective_temperature(i[0], i[1])])
             },
         }
         .build(),

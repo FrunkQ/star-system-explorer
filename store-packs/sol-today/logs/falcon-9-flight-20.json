@@ -4,7 +4,7 @@
  "about": "The second stage and its eleven ORBCOMM OG2 satellites, 22 Dec 2015 UTC, from SLC-40. The first stage, B1019, splits off at T+2:25 and becomes the first orbital booster to land, at Landing Zone 1. Times from Spaceflight101's reconstruction (approximate) and the 45th Space Wing release.",
  "pieces": [
   {
-   "from_s": 63619133408,
+   "from_s": 503933408,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "spaceflight101-og2",
    "writer": "pack",
    "why": "on SLC-40 the day before; pad position from memory",
-   "to_s": 63619219808
+   "to_s": 504019808
   },
   {
-   "from_s": 63619219808,
+   "from_s": 504019808,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "spaceflight101-og2",
    "writer": "pack",
    "why": "first stage burn 143 s, second stage 412 s, shutdown at T+9:26",
-   "to_s": 63619220374
+   "to_s": 504020374
   },
   {
-   "from_s": 63619220374,
+   "from_s": 504020374,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,7 +44,7 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 63619220374
+     "epoch_s": 504020374
     }
    },
    "mark": "recorded",
@@ -55,14 +55,14 @@
  ],
  "events": [
   {
-   "at_s": 63619219808,
+   "at_s": 504019808,
    "kind": "launch",
    "mark": "recorded",
    "src": "usaf-45sw-og2",
    "writer": "pack"
   },
   {
-   "at_s": 63619219953,
+   "at_s": 504019953,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -74,7 +74,7 @@
    "why": "stage separation"
   },
   {
-   "at_s": 63619220674,
+   "at_s": 504020674,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -87,7 +87,7 @@
    "why": "satellites released"
   },
   {
-   "at_s": 63619220746,
+   "at_s": 504020746,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -100,7 +100,7 @@
    "why": "satellites released"
   },
   {
-   "at_s": 63619220784,
+   "at_s": 504020784,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -113,7 +113,7 @@
    "why": "satellites released"
   },
   {
-   "at_s": 63619220851,
+   "at_s": 504020851,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -126,7 +126,7 @@
    "why": "satellites released"
   },
   {
-   "at_s": 63619220895,
+   "at_s": 504020895,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -139,7 +139,7 @@
    "why": "satellites released"
   },
   {
-   "at_s": 63619220953,
+   "at_s": 504020953,
    "kind": "split",
    "mark": "recorded",
    "src": "spaceflight101-og2",

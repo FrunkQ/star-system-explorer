@@ -33,6 +33,7 @@ pub mod lookup;
 pub mod mixes;
 pub mod phases;
 pub mod refs;
+pub mod substance;
 
 /// Relative tolerance between a sheet unit and the built-in one of the
 /// same id.
@@ -256,6 +257,11 @@ impl Reference {
             }
         }
         problems.extend(r.check());
+        // Sea mixtures: every solution names a solvent on the sheet and a
+        // liquidus that falls as the solute rises (the substance door).
+        if let Err(e) = r.solutions() {
+            problems.push(e);
+        }
         if problems.is_empty() {
             // Phase tables decoded once (MP17), so `phase_at` is a lookup.
             let mut built = BTreeMap::new();
@@ -1192,5 +1198,7 @@ fn check_vapour(id: &str, ph: &Map<String, J>, molar_kg: Option<f64>) -> Vec<Str
 mod lookup_tests;
 #[cfg(test)]
 mod phases_tests;
+#[cfg(test)]
+mod substance_tests;
 #[cfg(test)]
 mod tests;

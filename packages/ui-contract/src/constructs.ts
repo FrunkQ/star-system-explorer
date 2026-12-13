@@ -207,6 +207,8 @@ export function shipLog(
   record: RecordRead | null,
   yr: (at_s: number) => number,
   label: (kind: string) => string = (k) => k,
+  // A kept number as the log says it (the record holds SI; fuel reads in tonnes, as its gauges do).
+  shown: (kind: string, v: number) => number = (_k, v) => v,
 ): ShipLogEntry[] {
   const out: ShipLogEntry[] = [];
   // Each fact's value so far, so an edit (a refit, a rename) says what it changed from and to.
@@ -222,8 +224,9 @@ export function shipLog(
     k.history.forEach((c, i) => {
       // The value a template set when the object was made is part of "Made"; later changes are the log.
       if (i === 0 && c.writer.startsWith("template.")) return;
-      const v = c.value === null || c.value === undefined ? "cleared" : typeof c.value === "number" ? String(Math.round(c.value * 1000) / 1000) : String(c.value);
-      const d = c.delta !== undefined && c.delta !== 0 ? ` (${c.delta > 0 ? "+" : ""}${Math.round(c.delta * 1000) / 1000})` : "";
+      const v = c.value === null || c.value === undefined ? "cleared" : typeof c.value === "number" ? String(Math.round(shown(k.kind, c.value) * 1000) / 1000) : String(c.value);
+      const dv = c.delta !== undefined ? shown(k.kind, c.delta) : 0;
+      const d = dv !== 0 ? ` (${dv > 0 ? "+" : ""}${Math.round(dv * 1000) / 1000})` : "";
       out.push({ at_yr: yr(c.at_s), what: "kept", text: `${label(k.kind)}: ${v}${d}`, who: writerWords(c.writer), ...(c.reason ? { why: c.reason } : {}), key: k.kind });
     });
   }

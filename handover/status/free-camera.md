@@ -20,6 +20,7 @@ menu, and the picker folded into a tidied place line. A camera, never piloting.
 | FC4 menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | done (PR 993, 5 Dec); Fly from here added with FC6 |
 | FC5 guides, typed camera numbers, Frame these, roll, Follow (Hold its size came with FC3) | part 1 done (PR 993): guides and typed camera numbers. Part 2 built, in this PR: Frame these, roll and Level the horizon, Follow; see "FC5 part 2 and FC6". The guide's shape on the record waits for LN4 |
 | FC6 Fly, speed by nearness; the phone stick | built, in this PR: Fly with keys and the stick, speed by nearness; see "FC5 part 2 and FC6" |
+| FC8 the three moves made easy to frame with (Alex, 10 Dec): Orbit over the poles, Look around about the local vertical, Fly as a space sim (steer, roll, right-drag pan, wheel moves, R F Q E), Fly's HUD, Stand over a typed place, a line saying what each move does | built, in its PR; log `packages/FC8.md` |
 | FC7 the same record on the globe, ground, galaxy and ship plans; Look around and Back to the picture on a postcard; more picker rows; every "which one?" on the picker | not started; needs FC2, LN4 |
 
 Mock-up of the zoom control, guides and menu (question 12): approved 4 Dec 2026 (https://claude.ai/artifact/3tZfxfYGrqKybNkdNmv9Nu; source in project files `sse4/mockups/free-camera/`).

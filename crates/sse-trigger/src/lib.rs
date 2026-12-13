@@ -122,7 +122,7 @@ pub struct Pairs {
 }
 
 fn position_fields() -> [String; 3] {
-    ["pos.x_m".into(), "pos.y_m".into(), "pos.z_m".into()]
+    ["pos.x".into(), "pos.y".into(), "pos.z".into()]
 }
 
 /// How a firing's effects pass the gate.

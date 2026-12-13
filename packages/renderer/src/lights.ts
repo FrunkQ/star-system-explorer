@@ -320,6 +320,50 @@ export function aimOf(a: { az_deg: number; el_deg: number } | undefined, beam_de
  * view adapts to whichever is brighter, this or the sky, so a lamp at night reads like a lamp and what it lights shows
  * its own colours (night-sky.ts adapts to the sky the same way).
  */
+/**
+ * Where each lamp's beam lands, as looks for the camera's meter (camera.ts): the pool's middle on level ground at
+ * `ground_z` (or a few metres off for a lamp aimed level or up), its luminance in the drawing's units (ground of
+ * `albedo`, lit by the lamp, seen through the air), and its share of the frame (the pool's solid angle over the
+ * view's), for pools in the frame. The meter's grid of looks is too coarse to find a lamp's pool, so each lamp says
+ * where its light went. Empty without lamps or a unit.
+ */
+export function lampPoolLooks(lamps: readonly LampLight[], view: { eye: V3; forward: V3; up: V3; fovY: number; aspect: number }, ground_z: number, lux_per_unit: number, air: AirHere = NO_AIR, albedo = 0.18): { L: number; share: number }[] {
+  if (!(lux_per_unit > 0)) return [];
+  const fl = len(view.forward) || 1;
+  const F: V3 = [view.forward[0] / fl, view.forward[1] / fl, view.forward[2] / fl];
+  const r0: V3 = [F[1] * view.up[2] - F[2] * view.up[1], F[2] * view.up[0] - F[0] * view.up[2], F[0] * view.up[1] - F[1] * view.up[0]];
+  const rl = len(r0) || 1;
+  const R: V3 = [r0[0] / rl, r0[1] / rl, r0[2] / rl];
+  const U: V3 = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+  const ty = Math.tan(view.fovY / 2);
+  const tx = ty * view.aspect;
+  const frame = 4 * tx * ty;
+  const out: { L: number; share: number }[] = [];
+  for (const l of lamps) {
+    if (!l.on) continue;
+    const down = l.aim && l.aim[2] < -0.05 ? l.aim : null;
+    const t = down ? Math.min(30, Math.max(1, (ground_z - l.at[2]) / down[2])) : 5;
+    const aim = down ?? l.aim ?? ([0, 0, -1] as V3);
+    const p: V3 = down ? [l.at[0] + t * aim[0], l.at[1] + t * aim[1], ground_z] : [l.at[0] + t * (aim[0] || 0), l.at[1] + t * (aim[1] || 0), ground_z];
+    const v = sub(p, view.eye);
+    const de = len(v);
+    if (!(de > 0.05)) continue;
+    const d: V3 = [v[0] / de, v[1] / de, v[2] / de];
+    const z = dot(d, F);
+    if (!(z > 0)) continue;
+    const a = dot(d, R) / z;
+    const b = dot(d, U) / z;
+    if (Math.abs(a) > tx || Math.abs(b) > ty) continue;
+    const lux = lampLux(l, p, [0, 0, 1], air)[1] * Math.exp(-air.ext[1] * de);
+    // The pool's radius on the ground: the beam's half-angle at the distance it travelled, plus a city's spread.
+    const half = (Math.min(80, l.beam_deg) * Math.PI) / 180;
+    const r = Math.hypot(len(sub(p, l.at)) * Math.tan(half), l.spread_m ?? 0);
+    const omega = (Math.PI * r * r * Math.abs(d[2])) / (de * de);
+    out.push({ L: (albedo * lux) / lux_per_unit / Math.PI, share: Math.min(1, omega / (z * z) / frame) });
+  }
+  return out;
+}
+
 export function lampSceneLight(lamps: readonly LampLight[], eye: V3, ground_z: number, lux_per_unit: number, air: AirHere = NO_AIR): number {
   if (!(lux_per_unit > 0)) return 0;
   let best = 0;

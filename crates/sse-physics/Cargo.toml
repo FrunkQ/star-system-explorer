@@ -10,6 +10,7 @@ authors.workspace = true
 sse-builtin.workspace = true
 sse-core.workspace = true
 sse-kept.workspace = true
+sse-light-door.workspace = true
 sse-flow.workspace = true
 sse-pack.workspace = true
 sse-reference.workspace = true

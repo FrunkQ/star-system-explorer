@@ -4,7 +4,7 @@
 import type { ParamSpec, PartControl } from "../../../ui-contract/src/index.ts";
 
 export const CHART_PARAMS: ParamSpec[] = [
-  { name: "distance_field", type: "string", default: "orbit.semi_major_axis_m", group: "content", meaning: "Field that places a body radially (SI metres)." },
+  { name: "distance_field", type: "string", default: "orbit.semi_major_axis", group: "content", meaning: "Field that places a body radially (SI metres)." },
   { name: "labels", type: "boolean", default: true, group: "look", meaning: "Write each body's name beside it.", promoted: true },
   { name: "label_size", type: "number", default: 15, range: [9, 24], unit: "px", group: "look", meaning: "Size of body names." },
   { name: "mark_scale", type: "number", default: 1, range: [0.5, 2.5], group: "look", meaning: "Scale of the body marks (the symbology still decides their look).", promoted: true },
@@ -25,7 +25,7 @@ export const CARD_PARAMS: ParamSpec[] = [
 
 export const TABLE_PARAMS: ParamSpec[] = [
   { name: "title", type: "string", default: "Bodies", group: "content", meaning: "Caption above the table.", promoted: true },
-  { name: "columns", type: "list", default: ["size_class", "orbit.semi_major_axis_m", "mass_kg", "surface.temp_mean_k"], group: "content", meaning: "Fields as columns (array of field names); Name is always first." },
+  { name: "columns", type: "list", default: ["body.size_label", "orbit.semi_major_axis", "body.mass", "planet.surface_temperature"], group: "content", meaning: "Fields as columns (array of field names); Name is always first." },
   { name: "include_scope", type: "boolean", default: true, group: "content", meaning: "Include the scope's own subject (the star of a system).", promoted: true },
   { name: "sort_by", type: "string", default: "name", group: "behaviour", meaning: "Column the table is first sorted by (\"name\" or a field)." },
   { name: "sortable", type: "boolean", default: true, group: "behaviour", meaning: "Column headings sort the table when pressed.", promoted: true },
@@ -41,7 +41,7 @@ export const TEXT_PARAMS: ParamSpec[] = [
 ];
 
 export const READOUT_PARAMS: ParamSpec[] = [
-  { name: "field", type: "string", default: "surface.temp_mean_k", group: "content", meaning: "Field to show.", promoted: true },
+  { name: "field", type: "string", default: "planet.surface_temperature", group: "content", meaning: "Field to show.", promoted: true },
   { name: "subject", type: "string", default: "selected", meaning: "An address, or \"selected\" for the screen's selection." },
   { name: "style", type: "enum", options: ["value", "gauge", "light"], default: "value", meaning: "Number, gauge, or a status light for a tag.", promoted: true },
   { name: "range", type: "list", default: [0, 1], meaning: "Gauge ends in display units ([min, max])." },
@@ -50,13 +50,13 @@ export const READOUT_PARAMS: ParamSpec[] = [
 ];
 
 // The parts' own controls (AT13): what a layout can switch on or off. Text and readouts have none: they are pictures.
-export const CHART_CONTROLS: PartControl[] = [{ id: "select", words: "Pick a world on the chart (the screen's other parts follow it)", kind: "button", default: true }];
+export const CHART_CONTROLS: PartControl[] = [{ id: "select", words: "Pick a world on the chart (the screen's other parts follow it)", kind: "button", default: true, rung: "look" }];
 
-export const CARD_CONTROLS: PartControl[] = [{ id: "open", words: "Open a moon from its link on the card", kind: "link", default: true }];
+export const CARD_CONTROLS: PartControl[] = [{ id: "open", words: "Open a moon from its link on the card", kind: "link", default: true, rung: "look" }];
 
 export const TABLE_CONTROLS: PartControl[] = [
   { id: "sort", words: "Sort by a column, pressing its heading", kind: "button", default: true },
-  { id: "select", words: "Pick a world by its name in the table", kind: "link", default: true },
+  { id: "select", words: "Pick a world by its name in the table", kind: "link", default: true, rung: "look" },
 ];
 
 // A picture or a web page on a layout (PB13 part 2b): what a box holds when it is not a place. Neither reads the scene.

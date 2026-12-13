@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-materials.ts` `CLIFF_OF`, `gpu-ground.ts` `TALUS_NZ` (GU4, "Rock faces and talus") | A wall shows a rock face chosen by its ground's structure (beds for sediments and crusts, columns for lava, fractures for bedrock and regolith), upright at a fixed width; slopes between 32 and 53 degrees show angular rubble through the ground's own picture | the kernel has no rock column or bedding per place (S9 not built), so the face is read from the surface material | the kernel's rock column (S9) naming the beds, their thickness and dip, and the face read from them | Picture choice |

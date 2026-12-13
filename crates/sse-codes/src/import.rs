@@ -232,9 +232,11 @@ pub fn import(
                 .push(edit("map.hex", Value::Text(w.hex.clone())));
         }
         if let Some((x, y, z)) = map_position(universe, w) {
-            out.system_edits.push(edit("map.x_pc", Value::Float(x)));
-            out.system_edits.push(edit("map.y_pc", Value::Float(y)));
-            out.system_edits.push(edit("map.z_pc", Value::Float(z)));
+            // Placed in parsecs; written in metres (the fact table's SI).
+            let pc = sse_core::sheet::PC;
+            out.system_edits.push(edit("map.x", Value::Float(x * pc)));
+            out.system_edits.push(edit("map.y", Value::Float(y * pc)));
+            out.system_edits.push(edit("map.z", Value::Float(z * pc)));
         }
         if let Some(s) = &file.name {
             out.system_edits

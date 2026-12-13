@@ -98,16 +98,16 @@ test("a world page in the Survey atlas: figures through the figures door, gaps i
   const t = p.blocks[0]!;
   assert.deepEqual(t, { type: "title", text: "Tarn", subtitle: "World · terrestrial · of Kestrel", kind: "world" });
   const rows = Object.fromEntries(facts(p).map((r) => [r.field, r]));
-  assert.equal(rows["orbit.semi_major_axis_m"]!.text, "0.63 AU");
-  assert.equal(rows["mass_kg"]!.text, "1.1 M⊕");
-  assert.equal(rows["orbit.period_s"]!.text, "214 d");
-  assert.equal(rows["atmosphere.pressure_pa"]!.text, "1.3 bar");
-  assert.equal(rows["ocean.fraction"]!.text, "71%");
-  assert.equal(rows["surface.temp_mean_k"]!.text, "270 to 290 K");
-  assert.equal(rows["surface.temp_mean_k"]!.state, "band");
-  assert.equal(rows["hazards"]!.text, "storm belt, tides");
-  assert.deepEqual(rows["mass_kg"]!.figure, { si: 6.56942e24, kind: "mass", about: { class: "planet", what: "mass" } });
-  for (const f of ["interior.core_fraction", "resources", "settlements.count"]) {
+  assert.equal(rows["orbit.semi_major_axis"]!.text, "0.63 AU");
+  assert.equal(rows["body.mass"]!.text, "1.1 M⊕");
+  assert.equal(rows["orbit.period"]!.text, "214 d");
+  assert.equal(rows["atmosphere.surface_pressure"]!.text, "1.3 bar");
+  assert.equal(rows["surface.liquid_fraction"]!.text, "71%");
+  assert.equal(rows["planet.surface_temperature"]!.text, "270 to 290 K");
+  assert.equal(rows["planet.surface_temperature"]!.state, "band");
+  assert.equal(rows["story.hazards"]!.text, "storm belt, tides");
+  assert.deepEqual(rows["body.mass"]!.figure, { si: 6.56942e24, kind: "mass", about: { class: "planet", what: "mass" } });
+  for (const f of ["interior.core_mass_fraction", "story.resources", "settlements.count"]) {
     assert.deepEqual({ ...rows[f]!, label: "" }, { field: f, label: "", state: "gap", text: "not yet surveyed" }, f);
   }
   const prose = p.blocks.find((b) => b.type === "prose")!;
@@ -153,7 +153,7 @@ test("on the GM's own scene a line with nothing behind it does not apply, and is
   const gm: PlayerScene = { ...after, audience: "gm" };
   const rows = facts(page(gm, TARN));
   assert.ok(rows.every((r) => r.state !== "gap"));
-  assert.ok(!rows.some((r) => r.field === "interior.core_fraction"));
+  assert.ok(!rows.some((r) => r.field === "interior.core_mass_fraction"));
 });
 
 test("a heard-of subject has a page that is mostly gaps, with what was heard", () => {
@@ -185,7 +185,7 @@ test("editions: extends, overrides and refusals", () => {
     name: "Fleet Survey Office",
     description: "Dry naval sheets.",
     gaps: "voice",
-    voice: { labels: { "section.air": "Air and water", "line.mass_kg": "Displacement" }, gap: "NOT HELD AT THIS STATION" },
+    voice: { labels: { "section.air": "Air and water", "line.body.mass": "Displacement" }, gap: "NOT HELD AT THIS STATION" },
   };
   const ed = resolveEdition("my.navy", [navy]);
   assert.deepEqual(ed.chain, ["my.navy", DEFAULT_EDITION]);
@@ -194,8 +194,8 @@ test("editions: extends, overrides and refusals", () => {
   const air = p.blocks.find((b) => b.type === "facts" && b.key === "section.air")!;
   assert.ok(air.type === "facts" && air.title === "Air and water");
   const rows = Object.fromEntries(facts(p).map((r) => [r.field, r]));
-  assert.equal(rows["mass_kg"]!.label, "Displacement");
-  assert.equal(rows["resources"]!.text, "NOT HELD AT THIS STATION");
+  assert.equal(rows["body.mass"]!.label, "Displacement");
+  assert.equal(rows["story.resources"]!.text, "NOT HELD AT THIS STATION");
   // An edition changes words, never a figure.
   const plain = Object.fromEntries(facts(page(after, TARN)).filter((r) => r.state !== "gap").map((r) => [r.field, r.text]));
   for (const [f, t] of Object.entries(plain)) assert.equal(rows[f]!.text, t, f);
@@ -247,7 +247,7 @@ test("switching edition changes no figure, compared block by block", () => {
   }
   const guide = page(after, TARN, resolveEdition("sse.edition.guide"));
   const rows = Object.fromEntries(facts(guide).map((r) => [r.field, r]));
-  assert.equal(rows["resources"]!.text, "nobody has looked yet");
+  assert.equal(rows["story.resources"]!.text, "nobody has looked yet");
   const company = page(before, TARN, resolveEdition("sse.edition.company"));
   assert.ok(facts(company).filter((r) => r.state === "gap").every((r) => r.bar));
 });
@@ -374,7 +374,7 @@ test("margin notes: fit by what the audience knows, slots said by the figures do
   const tarn = after.subjects.find((s) => s.address === TARN)!;
   assert.equal(fillNote(sea, tarn, opts), `With 71% of it under water, the local property market is best described as "liquid".`);
   // A note never fires on a fact the seat lacks: with ocean cover unknown, no note about the sea fits.
-  const blind: PlayerScene = { ...after, subjects: after.subjects.map((s) => (s.address === TARN ? { ...s, facts: s.facts.filter((f) => f.field !== "ocean.fraction") } : s)) };
+  const blind: PlayerScene = { ...after, subjects: after.subjects.map((s) => (s.address === TARN ? { ...s, facts: s.facts.filter((f) => f.field !== "surface.liquid_fraction") } : s)) };
   const fits = (sc: PlayerScene) => {
     const all: string[] = [];
     const one = withMargin(page(sc, TARN, guide), sc, { ...guide, margin: { ...guide.margin!, max: 999 } }, SHIPPED_NOTE_SETS, opts);
@@ -384,11 +384,11 @@ test("margin notes: fit by what the audience knows, slots said by the figures do
   assert.ok(fits(after).includes("guide.new.sea-market"));
   for (const id of fits(blind)) {
     const n = GUIDE_NOTES.notes.find((x) => x.id === id)!;
-    assert.ok(!JSON.stringify(n.when ?? {}).includes("ocean.fraction"), `${id} does not read the unknown sea`);
+    assert.ok(!JSON.stringify(n.when ?? {}).includes("surface.liquid_fraction"), `${id} does not read the unknown sea`);
   }
   // A band meets a bound only when all of it does.
-  assert.equal(meets({ address: "x", view: "gm", tags: [], facts: [{ field: "surface.temp_mean_k", band: [220, 240] }] }, { fact: "surface.temp_mean_k", at_most: 230 }), false);
-  assert.equal(meets({ address: "x", view: "gm", tags: [], facts: [{ field: "surface.temp_mean_k", band: [200, 225] }] }, { fact: "surface.temp_mean_k", at_most: 230 }), true);
+  assert.equal(meets({ address: "x", view: "gm", tags: [], facts: [{ field: "planet.surface_temperature", band: [220, 240] }] }, { fact: "planet.surface_temperature", at_most: 230 }), false);
+  assert.equal(meets({ address: "x", view: "gm", tags: [], facts: [{ field: "planet.surface_temperature", band: [200, 225] }] }, { fact: "planet.surface_temperature", at_most: 230 }), true);
   // "Not this one" turns a note away and another may take its place, still deterministically.
   const first = m.notes[0]!.id;
   const again = withMargin(p, after, guide, SHIPPED_NOTE_SETS, { ...opts, exclude: [first] });
@@ -456,14 +456,14 @@ test("the note sets load: all of Alex's list is the Guide's, Douglas Adams lines
   const bad = { schema: "sse.margin-notes/1", id: "x", name: "X", notes: [
     { id: "a", about: "world", text: "The sea covers 71% of it." },
     { id: "a", about: "planet", text: "At {gravity.surface} you bounce." },
-    { id: "b", about: "world", text: "With {ocean.fraction} wet, bring a towel." },
+    { id: "b", about: "world", text: "With {surface.liquid_fraction} wet, bring a towel." },
   ] };
   const said = checkNoteSet(bad).join("\n");
   assert.match(said, /states a figure \("71%"\)/);
   assert.match(said, /appears twice/);
   assert.match(said, /about "planet"/);
   assert.match(said, /\{gravity\.surface\}, which is not a fact/);
-  assert.match(said, /slot \{ocean\.fraction\} that its "when" does not test/);
+  assert.match(said, /slot \{surface\.liquid_fraction\} that its "when" does not test/);
 });
 
 test("the Guide's verdict and subtitle phrase are read off what the audience knows, with their Why", () => {
@@ -477,7 +477,7 @@ test("the Guide's verdict and subtitle phrase are read off what the audience kno
   assert.equal(t.verdict!.label, "Verdict");
   assert.ok(t.verdict!.why.length >= 1 && t.verdict!.why.every((w) => /: \S/.test(w)), `each Why names a fact and its figure (${t.verdict!.why})`);
   // Without the facts, nothing is said.
-  const blind: PlayerScene = { ...after, subjects: after.subjects.map((s) => (s.address === TARN ? { ...s, facts: s.facts.filter((f) => !/pressure|temp|ocean|composition/.test(f.field)) } : s)) };
+  const blind: PlayerScene = { ...after, subjects: after.subjects.map((s) => (s.address === TARN ? { ...s, facts: s.facts.filter((f) => !/pressure|temp|liquid|composition/.test(f.field)) } : s)) };
   const q = withVoice(page(blind, TARN, guide), blind, guide, opts).blocks[0]!;
   assert.ok(q.type === "title" && !q.verdict && !q.subtitle.includes("damp"));
   // The Survey atlas has no voice tables; switching edition still changes no figure (the test render passes).
@@ -537,7 +537,7 @@ test("quotes (PC7): someone's words with who said it and where; the base set is 
   // A source is a citation: a year in it is fine. A quote shows as said: no slot. A source needs a speaker.
   const set = (n: object) => ({ schema: "sse.margin-notes/1", id: "q", name: "Q", notes: [{ id: "a", about: "any", uses: ["waiting"], ...n }] });
   assert.deepEqual(checkNoteSet(set({ text: "Ten minutes to splashdown.", by: "Someone", source: "Apollo 8, 1968" })), []);
-  assert.match(checkNoteSet(set({ text: "It is {ocean.fraction} wet.", by: "Someone" })).join(), /quotation with a slot/);
+  assert.match(checkNoteSet(set({ text: "It is {surface.liquid_fraction} wet.", by: "Someone" })).join(), /quotation with a slot/);
   assert.match(checkNoteSet(set({ text: "A line.", source: "1968" })).join(), /source but no speaker/);
   // The hold screen's pick carries the speaker and source with the words.
   const hold = pickBanners(after, null, "holding", [SPACE_QUOTES], { vocab, depth: "curious" as const });
@@ -601,8 +601,8 @@ test("firstSentence keeps one line of reasoning", () => {
 
 test("every figure field has its card lines, itself first or the card's display name", () => {
   for (const f of Object.keys(FIGURE_FIELDS)) assert.ok(cardFieldsOf(f).length >= 1, f);
-  assert.deepEqual(cardFieldsOf("orbit.period_s"), ["orbit.period_s", "year_d"]);
-  assert.deepEqual(cardFieldsOf("ocean.fraction"), ["ocean.fraction"]);
+  assert.deepEqual(cardFieldsOf("orbit.period"), ["orbit.period", "year_d"]);
+  assert.deepEqual(cardFieldsOf("surface.liquid_fraction"), ["surface.liquid_fraction"]);
 });
 
 // ---- AT10: the GM's own copy (design section 5).

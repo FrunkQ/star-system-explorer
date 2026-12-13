@@ -26,20 +26,51 @@ export function readStored(root: string): { save: CampaignSave | null; problem: 
   }
 }
 
-// Once this page has begun to forget the campaign (Start fresh, Clear everything, Clear all data), nothing it still has
-// in flight may write it back: an autosave already past its timer when the GM pressed would otherwise land after the
-// clear and before the reload, and the campaign the GM forgot reopens. Only a new page keeps saves again.
-let forgetting = false;
+// Once this page has begun to leave its campaign (Start fresh, Clear everything, Clear all data, or a file or set-aside
+// copy being opened in its place), nothing it still has in flight may write the campaign back: an autosave already past
+// its timer when the GM pressed would otherwise land after the clear or the new save and before the reload, and the
+// wrong campaign reopens. Only a new page keeps saves again.
+let leaving: string | null = null;
 
 /** Keep a save; null when kept, else a sentence on why not. */
 export function writeStored(save: CampaignSave): string | null {
-  if (forgetting) return "this campaign is being forgotten";
+  if (leaving) return leaving;
   try {
     localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(save));
     return null;
   } catch (e) {
     return /quota/i.test(String(e)) ? "this browser's storage is full" : "this browser does not allow storage here";
   }
+}
+
+/** From now on this page keeps no save (it is about to reload into another campaign, or none). */
+export function stopKeeping(why: string): void {
+  leaving ??= why;
+}
+
+// Keeping a save (its packs and events into IndexedDB, then its stub into local storage) and letting go of what no save
+// names take turns. Run side by side, the clean-up read which keys were named before a save being kept had named its
+// new ones, then deleted them once stored: a file opened in a fresh browser just after its first autosave reopened
+// without its events or pack (saves e2e line 79 on Firefox, 9 to 11 Dec 2026).
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(f: () => Promise<T>): Promise<T> {
+  const r = turn.then(f, f);
+  turn = r.catch(() => undefined);
+  return r;
+}
+
+/** Keep the open campaign (the autosave): slimmed, in its turn. Null when kept, else why not. */
+export function keepSave(full: CampaignSave): Promise<string | null> {
+  return inTurn(async () => leaving ?? writeStored(await slimSave(full)));
+}
+
+/** Keep a save for the reload that opens it, and keep nothing after it on this page. Null when kept, else why not. */
+export function keepForReload(save: CampaignSave): Promise<string | null> {
+  return inTurn(async () => {
+    const bad = leaving ?? writeStored(await slimSave(save));
+    if (!bad) stopKeeping("another campaign is being opened");
+    return bad;
+  });
 }
 
 /** Move the kept save aside (it failed to reopen), so the next visit starts fresh but nothing is lost. */
@@ -55,7 +86,7 @@ export function setAside(): void {
 
 /** Forget the kept save, for good on this page: later writes are refused until the page reloads. */
 export function clearStored(): void {
-  forgetting = true;
+  stopKeeping("this campaign is being forgotten");
   try {
     localStorage.removeItem(CAMPAIGN_KEY);
   } catch {
@@ -75,7 +106,7 @@ export async function download(save: CampaignSave, name: string, notes = false):
   offerBytes(await gzipText(JSON.stringify(file)), name);
 }
 
-function offerBytes(bytes: Uint8Array, name: string): void {
+export function offerBytes(bytes: Uint8Array, name: string): void {
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/gzip" }));
   const a = document.createElement("a");
   a.href = url;
@@ -148,6 +179,11 @@ const stubs = new WeakMap<object, KeptPack>();
 // carries it on). By name, not by object: the stack holds its own copies of what was added.
 const origins = new Map<string, { link?: string; paid?: true }>();
 const named = (doc: { id?: unknown; version?: unknown }) => `${String(doc.id ?? "")} ${String(doc.version ?? "")}`;
+
+/** Whether a pack came from Explorers in this session (its link is known): the push names it as a need, never copies it. */
+export function cameFromExplorers(doc: { id?: unknown; version?: unknown }): boolean {
+  return !!origins.get(named(doc))?.link;
+}
 
 /** Say where a pack came from (its Explorers link) and whether it is paid for, so saves can name it there. */
 export function packCameFrom(doc: { id?: unknown; version?: unknown }, link: string, paid = false): void {
@@ -364,7 +400,12 @@ export async function fullSave(kept: CampaignSave, get?: typeof fetch): Promise<
 }
 
 /** Let go of kept packs that neither the kept save nor its set-aside copy names any more. */
-export async function pruneKeptPacks(): Promise<void> {
+export function pruneKeptPacks(): Promise<void> {
+  return inTurn(pruneNow);
+}
+async function pruneNow(): Promise<void> {
+  // A page leaving its campaign lets the next page decide what is still named.
+  if (leaving) return;
   const named = new Set<string>();
   for (const k of [CAMPAIGN_KEY, SET_ASIDE_KEY]) {
     try {

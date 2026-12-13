@@ -25,6 +25,8 @@ export interface CarryStorm {
   ends: number;
   day_ref: number;
   drift_deg_d: number;
+  /** The jet cores that hold its winds in its band, how fully, and where each line runs (kernel `StormHold`, JB8). */
+  holds?: { core: number; hold: number; lat_deg: number }[];
   /** RC1: strength rising and dying as sin² over its life (a rocky world's storms); absent, standing (a giant's). */
   rises_and_falls?: boolean;
   /** RC1: its drift north, degrees a day (a rocky world's storms head poleward); absent, none. */
@@ -108,8 +110,10 @@ type V3 = [number, number, number];
 
 const DEG = 180 / Math.PI;
 const DAY_S = constant("day");
-/** How far a vortex's winds reach, in its radii (kernel `REACH_R`). */
+/** How far an eddy's winds reach, in its radii (kernel `REACH_R`). */
 export const REACH_R = 3;
+/** How far a storm's own winds reach, in its radii, tapered over the last one (kernel `STORM_REACH_R`, JB8). */
+export const STORM_REACH_R = 4;
 /** The eddies are filed in bins of this many days (kernel `BIN_D`). */
 const BIN_D = 0.5;
 
@@ -140,12 +144,25 @@ export const frame = (lat: number, lon: number): [V3, V3] => {
   ];
 };
 
-/** The quintic smoothstep's taper of a vortex between 2.5 and 3 radii, and its slope in radii (kernel `taper`). */
-function taper(x: number): [number, number] {
-  const t = clamp((REACH_R - x) / 0.5, 0, 1);
+/** The quintic smoothstep's taper of a vortex ending at `reach` radii over the last `span`, and its slope in radii
+ * (kernel `taper_to`; an eddy's is 2.5 to 3, kernel `taper`). */
+function taper(x: number, reach = REACH_R, span = 0.5): [number, number] {
+  const t = clamp((reach - x) / span, 0, 1);
   const w = t * t * t * (10 + t * (6 * t - 15));
   const dwdt = t > 0 && t < 1 ? 30 * t * t * (1 - t) * (1 - t) : 0;
-  return [w, -dwdt / 0.5];
+  return [w, -dwdt / span];
+}
+
+/** How much of a storm's stream function reaches `lat` past the jets that hold it (kernel `storm_screen`, JB8). */
+export function stormScreen(t: CarryTable, holds: { core: number; hold: number; lat_deg: number }[] | undefined, stormLat: number, lat: number): number {
+  let f = 1;
+  for (const x of holds ?? []) {
+    const w = t.cores[x.core]!.width_deg;
+    const away = x.lat_deg > stormLat ? 1 : -1;
+    const u = clamp(((away * (lat - x.lat_deg)) / w + 1) / 2, 0, 1);
+    f *= 1 - x.hold * u * u * u * (10 + u * (6 * u - 15));
+  }
+  return f;
 }
 
 /** How much of the background reaches a place r storm radii out (kernel `shield`). */
@@ -183,15 +200,16 @@ function stormR(a: number, s: Vortex, lat: number, lon: number): number {
   return Math.sqrt((x / k) * (x / k) + y * k * (y * k)) / rr;
 }
 
-/** A storm's own winds, tapered by three radii, m/s [east, north] (kernel `tapered_storm_wind`). */
-function stormWind(a: number, s: Vortex, turn: number, sense: number, lat: number, lon: number): [number, number] | null {
+/** A storm's own winds, tapered between 3 and 4 radii and screened past its holding jets, m/s [east, north] (kernel
+ * `tapered_storm_wind`). */
+function stormWind(a: number, s: Vortex, turn: number, sense: number, lat: number, lon: number, screen: (la: number) => number): [number, number] | null {
   const rr = 0.5 * Math.max(s.size_km, 1);
-  if (stormR(a, s, lat, lon) > REACH_R + 0.01) return null;
+  if (stormR(a, s, lat, lon) > STORM_REACH_R + 0.01) return null;
   const h = s.lat_deg >= 0 ? 1 : -1;
   const q = sense * h * turn * s.strength * rr * 1000;
   const phi = (la: number, lo: number) => {
     const x = stormR(a, s, la, lo);
-    return -q * Math.exp(0.5 * (1 - x * x)) * taper(x)[0];
+    return -q * Math.exp(0.5 * (1 - x * x)) * taper(x, STORM_REACH_R, 1)[0] * screen(la);
   };
   const dd = ((1e-5 * rr * 1000) / a) * DEG;
   const cp = Math.cos(lat / DEG);
@@ -449,7 +467,7 @@ export class Carrier {
       const v = stormAt(s, day);
       if (!v) continue;
       live.push({ v, s });
-      const sw = stormWind(a, v, t.turn, s.sense, lat, lon);
+      const sw = stormWind(a, v, t.turn, s.sense, lat, lon, (la) => stormScreen(t, s.holds, v.lat_deg, la));
       if (sw) {
         own[0] += sw[0];
         own[1] += sw[1];

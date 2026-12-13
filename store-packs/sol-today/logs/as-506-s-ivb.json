@@ -4,23 +4,23 @@
  "about": "Apollo 11's third stage after the spacecraft left it: the slingshot past the Moon into orbit about the Sun.",
  "pieces": [
   {
-   "from_s": 62153934582,
+   "from_s": -961265418,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:earth/body:moon",
-     "arrive_s": 62154202479
+     "arrive_s": -960997521
     }
    },
    "mark": "recorded",
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "after the evasive burn (4:40:01) and slingshot burns (LOX dump, APS 5:37:47); closest to the Moon at 78:42",
-   "to_s": 62154202479
+   "to_s": -960997521
   },
   {
-   "from_s": 62154202479,
+   "from_s": -960997521,
    "state": {
     "kind": "course",
     "course": {

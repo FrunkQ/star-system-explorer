@@ -18,7 +18,7 @@ fn t(y: i64) -> UniverseTime {
 fn reg() -> Registry {
     let pack = serde_json::json!({
         "kept": [
-            {"id": "trade.credits", "shape": "number", "unit": "Cr", "range": [-1.0e9, 1.0e12],
+            {"id": "trade.credits", "shape": "number", "unit": "1", "range": [-1.0e9, 1.0e12],
              "default": 0, "tier": "obvious", "writers": ["gm", "intent.trade"],
              "describes": "the party's purse"},
             {"id": "politics.standing", "shape": "number", "range": [-10.0, 10.0], "default": 0,
@@ -711,4 +711,20 @@ fn the_manifest_pack_moves_people_between_ships() {
         Value::Text("u:a/sys:1/ship:1".into())
     );
     assert_eq!(actors(&ch, &root, t(4)).len(), 1);
+}
+
+/// RO1: a declared writer ending in `.*` admits that family by prefix at a
+/// dot, and nothing else.
+#[test]
+fn a_family_writer_matches_only_its_own_family() {
+    use crate::writer_matches;
+    assert!(writer_matches("template.*", "template.trader"));
+    assert!(writer_matches("template.*", "template.fan.expanse.frigate"));
+    assert!(!writer_matches("template.*", "template"));
+    assert!(!writer_matches("template.*", "template."));
+    assert!(!writer_matches("template.*", "templates.trader"));
+    assert!(!writer_matches("template.*", "templatex"));
+    assert!(!writer_matches("template.*", "gm"));
+    assert!(writer_matches("gm", "gm"));
+    assert!(!writer_matches("gm", "gm.x"));
 }

@@ -1,4 +1,4 @@
-// Lava tube openings on the ground (third audit, TRUE6): the kernel's cave survey at a landing site (sse-surface
+// Cave openings on the ground (third audit, TRUE6; every cave kind since GU10): the kernel's cave survey at a landing site (sse-surface
 // caves.rs, op `survey_caves`) cut into the ground the walker stands on. Nothing is invented: each stretch of tube
 // whose roof has fallen (a skylight, a pit chain or an open rille) is a trench of the kernel's width, its floor at
 // the kernel's passage floor; where a standing roof meets a fallen one the trench ends in the cave's mouth. Going
@@ -24,7 +24,8 @@ export interface CaveOpening {
 
 type Node = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
 type Segment = { from?: number; to?: number; width_m?: number; roofed?: boolean; open?: string | null };
-type PassageRec = { id?: string; nodes?: Node[]; segments?: Segment[]; speculative?: boolean };
+type OpeningRec = { kind?: string; form?: string; node?: number; width_m?: number };
+type PassageRec = { id?: string; nodes?: Node[]; segments?: Segment[]; openings?: OpeningRec[]; speculative?: boolean };
 
 /** The openings in a cave survey (the `caves` of a `caves_surveyed` reply), or none when it holds none. */
 export function caveOpenings(survey: unknown): CaveOpening[] {
@@ -52,6 +53,15 @@ export function caveOpenings(survey: unknown): CaveOpening[] {
         depth_b_m: depth(b),
         speculative: !!p.speculative,
       });
+    }
+    // GU10: shafts (a sinkhole, a moulin) and mouths (a spring, an ice cave's mouth) are openings at one node.
+    for (const o of p.openings ?? []) {
+      if (o.form !== "shaft" && o.form !== "portal") continue;
+      const n = nodes[o.node ?? -1];
+      const w = Number(o.width_m);
+      if (!n || !(w > 0)) continue;
+      const d = Math.max(0, Number(n.ground_m ?? 0) - Number(n.floor_m ?? 0));
+      out.push({ passage: String(p.id ?? ""), kind: o.kind ?? o.form, ax: Number(n.x_m ?? 0), ay: Number(n.y_m ?? 0), bx: Number(n.x_m ?? 0), by: Number(n.y_m ?? 0), width_m: w, depth_a_m: d, depth_b_m: d, speculative: !!p.speculative });
     }
   }
   return out;

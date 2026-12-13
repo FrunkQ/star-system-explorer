@@ -159,6 +159,23 @@ pub fn provide_builtin(path: &str, text: String) -> String {
     sse_builtin::provide(path, text).err().unwrap_or_default()
 }
 
+/// L7: the on-demand files (measured heights) a request asked for and the kernel does not hold, as a JSON list of
+/// repository paths; the list empties. A request that needed one was refused or answered without that world's
+/// tiles, so the worker fetches them, hands them over with `provide_on_demand`, and asks again.
+#[wasm_bindgen]
+pub fn on_demand_wanted() -> String {
+    serde_json::json!(sse_builtin::wanted()).to_string()
+}
+
+/// L7: hand the kernel one on-demand file (repository path and its bytes), kept for the kernel's life. Returns an
+/// empty string, or what was wrong in words.
+#[wasm_bindgen]
+pub fn provide_on_demand(path: &str, bytes: Vec<u8>) -> String {
+    sse_builtin::provide_bytes(path, bytes)
+        .err()
+        .unwrap_or_default()
+}
+
 /// The kernel behind the worker boundary: JSON request in, JSON response out.
 /// OT2: `handle_lane` answers the same, with byte fields set aside as
 /// segments; the worker takes each with `lane_take` and transfers it.

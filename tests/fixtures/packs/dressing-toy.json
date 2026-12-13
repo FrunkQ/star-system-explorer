@@ -30,9 +30,9 @@
       "id": "giant-depot.v1",
       "applies_to": ["body"],
       "when": {"if": "all", "of": [
-       {"if": "range", "field": "mass_kg", "min": 1e26},
+       {"if": "range", "field": "body.mass", "min": 1e26},
        {"if": "tag", "tag": "port"},
-       {"if": "range", "field": "orbit.a_au", "max": 2.0}
+       {"if": "range", "field": "orbit.semi_major_axis", "max": 299195741400.0}
       ]},
       "place": "fuel-depot",
       "where": "low-orbit",
@@ -43,7 +43,7 @@
      {
       "id": "beacons.v1",
       "applies_to": ["body"],
-      "when": {"if": "has", "field": "mass_kg"},
+      "when": {"if": "has", "field": "body.mass"},
       "place": "nav-beacon",
       "where": "L4",
       "count": 3,

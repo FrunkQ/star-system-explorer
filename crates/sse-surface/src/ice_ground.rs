@@ -159,6 +159,13 @@ pub struct GroundOptics {
     pub regolith: f64,
     pub ice: f64,
     pub dust: f64,
+    /// L5: fresh unweathered rock (the sheet's `basalt-fresh`): new lava,
+    /// never gardened into soil nor matured by space.
+    pub rock: f64,
+    /// L5: the palest measured mature mare soil over the darkest (Apollo 15
+    /// low-titanium 15041 over Apollo 11 high-titanium 10084, 550 nm): the
+    /// span a mare unit's own lava takes its tone from.
+    pub basalt_pale_ratio: f64,
 }
 
 fn table_at(row: &serde_json::Map<String, serde_json::Value>, nm: f64) -> Option<f64> {
@@ -197,6 +204,10 @@ pub struct GroundRow {
     pub fresh: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mature: Option<String>,
+    /// FeO's share by mass of the samples behind the rows: how much iron
+    /// the measured soil carries, so a world's own iron can be set against it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feo: Option<f64>,
 }
 
 /// PQ6b: which data sheet rows each bare ground material reads (base-surface
@@ -221,6 +232,22 @@ impl GroundRows {
         } else {
             &self.under_air
         }
+    }
+}
+
+/// Mercury's colour (L5): how far an airless world's lava plains are from
+/// the low-iron highland soil towards the iron-rich mare soil, 0 to 1, by
+/// its rock's FeO against the FeO of the samples behind the two rows
+/// (base-surface `ground.airless`: regolith and basalt). Mare soil is dark
+/// for its iron (and the titanium that goes with it, not counted): plains
+/// melted from iron-poor rock (Mercury's) are not, so they reflect as the
+/// highland soil does. 1 (the mare rows, as before) when either row has no
+/// FeO.
+pub fn plains_iron_share(rows: &GroundRows, rock_feo: f64) -> f64 {
+    let feo = |m: &str| rows.airless.get(m).and_then(|r| r.feo);
+    match (feo("regolith"), feo("basalt")) {
+        (Some(lo), Some(hi)) if hi > lo => ((rock_feo - lo) / (hi - lo)).clamp(0.0, 1.0),
+        _ => 1.0,
     }
 }
 
@@ -258,6 +285,14 @@ pub fn ground_optics() -> GroundOptics {
             regolith: mix("lunar-soil-mature-highland").map_or(0.25, |x| x / k),
             ice: mix("water-ice-fine").unwrap_or(0.98),
             dust: mix("lunar-soil-mature-mare").unwrap_or(0.057),
+            rock: mix("basalt-fresh").unwrap_or(0.092),
+            basalt_pale_ratio: match (
+                mix("lunar-soil-mature-mare-low-ti"),
+                mix("lunar-soil-mature-mare"),
+            ) {
+                (Some(p), Some(d)) if d > 0.0 => p / d,
+                _ => 1.0,
+            },
         }
     })
 }

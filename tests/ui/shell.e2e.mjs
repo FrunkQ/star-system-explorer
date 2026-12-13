@@ -12,7 +12,7 @@ import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
 import { Session } from "../../packages/ui-contract/src/session.ts";
-import { decide, gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
+import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 import { enterFacts } from "../../packages/ui-contract/src/data-views.ts";
 import { readFileSync } from "node:fs";
@@ -42,7 +42,7 @@ async function playerEvent() {
   assert.equal(await enterFacts(s, doc("packages/shell/src/documents/kestrel.player-facts.json")), null);
   // The helm's intent is inside its auto-approve scope, so the GM's session applies it without asking (V10: the GM is the single writer).
   const intent = { kind: "set_value", address: TARN, field: "mass_earth", value: 0.9, at_yr: NOW };
-  assert.deepEqual(decide(seat, intent), { action: "apply" });
+  assert.deepEqual(await s.judge(intent, seat), { action: "apply" });
   const r = await s.send(intent);
   await k.close();
   assert.equal(r.status, "applied");

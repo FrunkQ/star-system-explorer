@@ -2,9 +2,9 @@
 // first). Usage: node tests/ui/aurora.e2e.mjs [--screens <dir>]
 // Open the Solar System, pick Earth, open its Body screen in True: the aurora pass is in the plan, the kernel's oval
 // is named in the badge's words with oxygen's two lines at their heights, the stand-in line shows under the globe,
-// and the HUD line says the long exposure lifts faint light (Alex, 24 Nov: Long exposure is the default). Seen from
+// and the HUD line says the aurora is at its true brightness (Alex 9 Dec 2026: Eye over Long; a longer shutter brings it out). Seen from
 // above and edge-on, both drawn. Mars (no field facts in the fixture, thin CO2 air) draws none and says why. From the ground on Earth near the oval at night (desk), the Land screen names the same oval and
-// lines and the long exposure. Nothing is written.
+// lines and its true brightness. Nothing is written.
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ try {
     assert.match(note, /O( I\])? 557\.7 nm at about 1\d\d km/, note);
     assert.match(note, /N2\+? 391\.4 nm/, note);
     assert.match(note, /630\.0 nm at about 2\d\d km/, note);
-    assert.match(note, /Long exposure: faint light is lifted/, note);
+    assert.match(note, /True brightness: .* A longer shutter brings it out/, note);
     await gm.locator("[data-badge]").click();
     await view(gm, "Seen from", "Above");
     await shot(gm, `earth-above-${vp}`);
@@ -101,7 +101,7 @@ try {
       await gm.locator("[data-hour]").fill(String(darkest.at));
       await gm.waitForSelector("[data-aurora-sky]", { timeout: 20000 });
       const sky = await gm.locator("[data-aurora-sky]").innerText();
-      assert.match(sky, /wind-driven oval .* 557\.7 nm .* Long exposure: faint light is lifted/, sky);
+      assert.match(sky, /wind-driven oval .* 557\.7 nm .* True brightness: /, sky);
       // Look about: four headings, a quarter turn apart.
       await gm.locator("[data-ground]").focus();
       for (const k of [0, 1, 2, 3]) {

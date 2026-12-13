@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import { type ViewModule } from "../../../ui-contract/src/index.ts";
+import { portHost, type ViewModule } from "../../../ui-contract/src/index.ts";
 import BuilderScreen from "./BuilderScreen.svelte";
 
 /**
@@ -16,9 +16,12 @@ export const shipBuilder: ViewModule = {
   params: [],
   intents: [],
   mount(el, ctx, scene) {
-    const props = $state({ ctx, scene });
+    // The build camera's port: there from mount, joined to the builder's stage when it is made (a postcard's camera).
+    const ph = portHost();
+    const props = $state({ ctx, scene, onport: ph.attach });
     const c = mount(BuilderScreen, { target: el, props });
     return {
+      port: ph.port,
       update(s) {
         props.scene = s;
       },

@@ -76,6 +76,14 @@ def main():
         code, out = run(root, "--closed")
         expect("closed: a typed density fails", code == 1 and "unlabelled typed copy" in out, out)
 
+        # An instrument's noise per root hertz is not a density of matter (SN1); a real density beside it still fails.
+        tree(root, "pub fn f() -> f64 { 1.0 }\n", {"other": {"mag": {"instrument": {"noise_density": 1e-11}}}})
+        code, out = run(root, "--closed")
+        expect("closed: a noise density is not matter", code == 0, out)
+        tree(root, "pub fn f() -> f64 { 1.0 }\n", {"other": {"mag": {"instrument": {"noise_density": 1e-11}}, "water": {"density_kg_m3": 997.0}}})
+        code, out = run(root, "--closed")
+        expect("closed: a density beside it still fails", code == 1 and "density_kg_m3" in out and "noise_density" not in out, out)
+
         # By value and unit (SN5): G in working units, and two-figure values
         # beside their unit, fail; the same bare number with no unit passes.
         for name, code_text, bad in [

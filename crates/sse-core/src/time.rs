@@ -62,6 +62,14 @@ impl Instant {
             .ok_or_else(|| refuse(format_args!("year {y}")))
     }
 
+    /// A star's date at an age: its birth second plus the age in whole
+    /// Julian years (look-ahead and history dates are whole years of age),
+    /// held at the axis's end rather than wrapped.
+    pub fn at_age_myr(birth_s: i64, age_myr: f64) -> Self {
+        let years = crate::math::round(age_myr * 1.0e6) as i64;
+        Instant::seconds(birth_s.saturating_add(years.saturating_mul(YEAR_S)))
+    }
+
     /// Whole Julian years from the origin, held at the axis's end rather
     /// than wrapped. For callers that cannot refuse; prefer `from_years`.
     pub fn years(y: i64) -> Self {
@@ -87,6 +95,24 @@ impl Instant {
             ns = 0;
         }
         Ok(Instant { s, ns })
+    }
+
+    /// A date written as decimal digits of whole seconds (an optional sign,
+    /// then digits only), as the web sends dates it cannot hold in a double.
+    pub fn from_digits(text: &str) -> Result<Self, OutOfRange> {
+        let t = text.trim();
+        let body = t
+            .strip_prefix('-')
+            .or_else(|| t.strip_prefix('+'))
+            .unwrap_or(t);
+        if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(OutOfRange(format!(
+                "\"{text}\" is not a whole number of seconds"
+            )));
+        }
+        t.parse::<i64>()
+            .map(Instant::seconds)
+            .map_err(|_| refuse(format_args!("{text} seconds")))
     }
 
     /// Seconds from `anchor` to this date. The whole seconds are subtracted
@@ -169,6 +195,20 @@ pub fn seconds<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Instant, D::Err
     d.deserialize_any(SecondsVisitor)
 }
 
+/// A whole universe second held as `i64` (a birth second, an anchor), read
+/// like [`seconds`]: digits or a whole number exactly; a fraction is refused.
+/// Use with `#[serde(deserialize_with = "sse_core::time::whole_seconds")]`.
+pub fn whole_seconds<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    let t = seconds(d)?;
+    if t.ns != 0 {
+        return Err(serde::de::Error::custom(refuse(format_args!(
+            "{}.{:09} seconds: a whole second is wanted",
+            t.s, t.ns
+        ))));
+    }
+    Ok(t.s)
+}
+
 /// A date as it arrives in a request or leaves in a reply: a plain number
 /// of seconds. A whole number is read exactly; written back, a date with no
 /// nanoseconds is a whole number again.
@@ -196,7 +236,13 @@ struct SecondsVisitor;
 impl<'de> serde::de::Visitor<'de> for SecondsVisitor {
     type Value = Instant;
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("a date in seconds (a number, or {s, ns})")
+        f.write_str("a date in seconds (a number, a string of digits, or {s, ns})")
+    }
+    /// Digits, so a date past 2^53 s (every real date: the universe's
+    /// present is 4.35e17 s) can cross a JSON boundary to the second. A web
+    /// page's numbers are doubles and would round it to 64 s.
+    fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Instant, E> {
+        Instant::from_digits(v).map_err(E::custom)
     }
     fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Instant, E> {
         Ok(Instant::seconds(v))
@@ -364,6 +410,18 @@ mod tests {
         let big = Instant::seconds(NOW_COSMIC);
         assert_eq!(big.after(1.0).unwrap().since(big), 1.0);
         assert!(Instant::seconds(i64::MAX).after(1.0).is_err());
+    }
+
+    #[test]
+    fn digits_carry_dates_past_a_double() {
+        let present = "435494880000000001";
+        let a: Seconds = serde_json::from_str(&format!("\"{present}\"")).unwrap();
+        assert_eq!(a.0.s, 435_494_880_000_000_001);
+        let b: Seconds = serde_json::from_str("\"-12\"").unwrap();
+        assert_eq!(b.0.s, -12);
+        assert!(serde_json::from_str::<Seconds>("\"1.5\"").is_err());
+        assert!(serde_json::from_str::<Seconds>("\"\"").is_err());
+        assert!(serde_json::from_str::<Seconds>("\"99999999999999999999\"").is_err());
     }
 
     #[test]

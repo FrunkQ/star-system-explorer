@@ -33,3 +33,28 @@ test("a sky read asked behind waits for the asks made after it; one asked plainl
     await k.close();
   }
 });
+
+// A world's picture is several asks in a row, each asked once the last answer is in. The backdrop waits a moment after
+// any other ask, so it never starts a long sky read in the gap between two asks of one chain (9 Dec 2026, system3d
+// e2e: a world with no surface waited 18 s for its few one-line answers, one sky read in each gap).
+test("a chain of asks, each asked when the last is answered, keeps its place ahead of the backdrop", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const order: string[] = [];
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string; limit_mag?: number };
+      if (q.op === "sky_from_here") order.push(String(q.limit_mag));
+      return raw(req);
+    };
+    const chain = (async () => {
+      for (const m of [1, 2, 3]) assert.ok((await s.skyFromHere({ limit_mag: m, band: "V" })).ok);
+    })();
+    const back = s.skyFromHere({ limit_mag: 9, band: "V", behind: true });
+    await Promise.all([chain, back]);
+    assert.deepEqual(order, ["1", "2", "3", "9"], "the backdrop read waits for the whole chain");
+  } finally {
+    await k.close();
+  }
+});

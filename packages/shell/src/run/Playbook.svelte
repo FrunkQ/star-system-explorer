@@ -196,11 +196,11 @@
                 {#if usable.length}
                   {#each usable as b (b.id)}<button type="button" class="ghost" data-add-bookmark={b.id} onclick={() => add(s.id, choosing!.kind, b)}>{b.name}</button>{/each}
                 {:else}
-                  <span class="sub">{choosing.kind === "reveal" ? "No bookmark of a thing yet. Select it on the chart and press Bookmarks (B)." : "No bookmarks yet. Go there on the chart and press Bookmarks (B)."}</span>
+                  <span class="sub">{choosing.kind === "reveal" ? "No postcard of a thing yet. Select it on the chart and press Keep a postcard (B)." : "No postcards yet. Go there on the chart and press Keep a postcard (B)."}</span>
                 {/if}
                 <button type="button" class="ghost" onclick={() => (choosing = null)}>Back</button>
               {:else}
-                <button type="button" class="ghost" data-add-kind="bookmark" onclick={() => (choosing = { section: s.id, kind: "bookmark" })}>A bookmark</button>
+                <button type="button" class="ghost" data-add-kind="bookmark" onclick={() => (choosing = { section: s.id, kind: "bookmark" })}>A postcard</button>
                 <button type="button" class="ghost" data-add-kind="reveal" onclick={() => (choosing = { section: s.id, kind: "reveal" })}>A reveal</button>
                 <button type="button" class="ghost" data-add-kind="say" onclick={() => add(s.id, "say")}>Read aloud</button>
                 <button type="button" class="ghost" data-add-kind="hold" onclick={() => add(s.id, "hold")}>A hold</button>

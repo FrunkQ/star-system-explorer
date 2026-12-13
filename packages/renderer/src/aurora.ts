@@ -300,7 +300,7 @@ export function ringShare(layer: Pick<AuroraDrawLayer, "colatitude_rad" | "width
   return ring * (1 + (layer.midnight_bias ?? 0) * cosPhi);
 }
 
-/** The two exposures (section 16.7): long exposure is the default, eye is the honest single exposure. */
+/** The two exposures (section 16.7): eye, the honest single exposure, is the default (Alex 9 Dec 2026); long lifts faint light. */
 export type AuroraExposure = "long" | "eye";
 
 /** Luminous efficacy at 555 nm, lm/W (CIE). */
@@ -373,7 +373,7 @@ export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExp
   });
   const top = Math.max(...layers.map((l) => l.radius + l.thickness / 2));
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";
-  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour; Eye shows it as an eye would.` : "Eye: one exposure for the sunlit world; the aurora is at its true brightness, grey where it is too faint for colour vision.";
+  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : "True brightness: one exposure for the sunlit world; the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
   return { axis: plan.axis, layers, top, says, lift };
 }
 
@@ -449,7 +449,7 @@ export function auroraSky(plan: AuroraPlan, radius_m: number, site: { lat_deg: n
   const lift = mode === "long" && seen > 0 ? Math.max(1, target / seen) : 1;
   const layers = shells.map((sh, i) => ({ ...sh, rgb: lineColour(plan.layers[i]!, mode, seenRadiance(plan.layers[i]!) * per * lift) }));
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";
-  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : "Eye: the aurora at its true brightness, grey where it is too faint for colour vision.";
+  const says = mode === "long" ? `Long exposure: faint light is lifted${real}, so the aurora shows in full colour.` : "True brightness: the aurora as bright as it is, grey where it is too faint for colour vision. A longer shutter brings it out.";
   return { axis, layers, says, lift };
 }
 

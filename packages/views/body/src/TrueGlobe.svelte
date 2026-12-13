@@ -11,7 +11,7 @@
   import { trueLook, starsBehind, skyDome, longDome, domeGain, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
-  import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
   import { cameraFrom } from "./true-globe-camera.ts";
 
   let {
@@ -51,7 +51,9 @@
   const look = $derived.by(() => {
     void version;
     const t = trueSurfaces.get(key);
-    return { surface: t && typeof t !== "string" ? t : null, air: trueAirs.get(key) ?? null };
+    // The full face once it has come; until then the quick coarse one (readRoughWorld), bare of air.
+    if (t && typeof t !== "string") return { surface: t, air: trueAirs.get(key) ?? null };
+    return { surface: trueRough.get(key) ?? null, air: null };
   });
 
   // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`; the star at the origin).

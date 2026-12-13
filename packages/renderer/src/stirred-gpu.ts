@@ -23,7 +23,7 @@
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
+import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, STORM_TEXELS, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
 export { packCarry, mostSteps, legSteps, type PackedCarry } from "./stirred-pack.ts";
@@ -360,10 +360,18 @@ export function carryProgram() {
   };
   const shield = (r: N): N => smooth5(clamp(r.sub(1).div(0.5), 0, 1));
 
-  /** A storm's stream function at a place, m²/s. */
-  const stormPhi = (pp: N, S: Storm, q: N): N => {
+  /**
+   * A storm's stream function at a place, m²/s: tapered between 3 and 4 radii, and screened past the jets that hold it
+   * (JB8, stirred-carry.ts `stormScreen`; `held` is its holds' latitudes, widths and holds, `slat` its centre's).
+   */
+  const stormPhi = (pp: N, S: Storm, q: N, slat: N, held: [N, N, N]): N => {
     const x = stormR(pp, S);
-    return q.negate().mul(exp(float(0.5).mul(float(1).sub(x.mul(x))))).mul(taperOf(x));
+    const [hLat, hW, hH] = held;
+    const away = select(hLat.greaterThan(vec4(slat)), vec4(1, 1, 1, 1), vec4(-1, -1, -1, -1));
+    const u = clamp(away.mul(latOf(pp).sub(hLat)).div(hW).add(1).div(2), 0, 1);
+    const f = vec4(1, 1, 1, 1).sub(hH.mul(smooth5(u)));
+    const screen = f.x.mul(f.y).mul(f.z).mul(f.w);
+    return q.negate().mul(exp(float(0.5).mul(float(1).sub(x.mul(x))))).mul(smooth5(clamp(float(4).sub(x), 0, 1))).mul(screen);
   };
 
   /** The eddies' winds along the surface and their stream function at a place (vec4: wind, Ψ). */
@@ -434,7 +442,7 @@ export function carryProgram() {
     return out;
   }), { name: "ssEddies", type: "vec4", inputs: [{ name: "p", type: "vec3" }, { name: "day", type: "float" }] });
 
-  const storm = (i: N, k: number): N => at(textures.storms, int(i).mul(3).add(k));
+  const storm = (i: N, k: number): N => at(textures.storms, int(i).mul(STORM_TEXELS).add(k));
   /** A live storm's centre on a day. */
   const stormLon = (s0: N, s2: N, day: N): N => wrapLon(s0.y.add(s2.y.mul(day.sub(s2.x))));
 
@@ -457,14 +465,15 @@ export function carryProgram() {
         If(r.lessThan(1.6), () => {
           near.addAssign(1);
         });
-        If(r.lessThanEqual(3.01).and(cosLat.greaterThan(1e-6)), () => {
+        If(r.lessThanEqual(4.01).and(cosLat.greaterThan(1e-6)), () => {
+          const held: [N, N, N] = [storm(i, 3), storm(i, 4), storm(i, 5)];
           const h = select(s0.x.greaterThanEqual(0), float(1), float(-1));
           const q = s1.y.mul(h).mul(TURN).mul(s1.x).mul(S.rr).mul(1000);
           // The slopes across a hundredth of the storm's radius (dd in radians here, degrees in the processor's).
           const dd = S.rr.mul(10).div(A);
           const cp = cosLat;
-          const dphi = stormPhi(upBy(pp, n, dd), S, q).sub(stormPhi(upBy(pp, n, dd.negate()), S, q)).div(dd.mul(2));
-          const dlam = stormPhi(eastBy(pp, dd.div(cp)), S, q).sub(stormPhi(eastBy(pp, dd.div(cp).negate()), S, q)).div(dd.mul(2).div(cp));
+          const dphi = stormPhi(upBy(pp, n, dd), S, q, s0.x, held).sub(stormPhi(upBy(pp, n, dd.negate()), S, q, s0.x, held)).div(dd.mul(2));
+          const dlam = stormPhi(eastBy(pp, dd.div(cp)), S, q, s0.x, held).sub(stormPhi(eastBy(pp, dd.div(cp).negate()), S, q, s0.x, held)).div(dd.mul(2).div(cp));
           own.addAssign(vec2(dphi.negate().div(A), dlam.div(A.mul(cp))));
         });
       });

@@ -29,6 +29,9 @@ export const GRID_D = 2;
 export const MAX_STORMS = 64;
 /** Texels per eddy in `PackedCarry.eddies`. */
 export const EDDY_TEXELS = 5;
+/** Texels a storm takes: [lat, lon, size, aspect], [strength, sense, born, ends], [day_ref, drift, 0, 0], then the
+ * jet cores holding its winds (JB8, at most `MOST_HOLDS`): latitudes, taper widths in degrees, holds. */
+export const STORM_TEXELS = 6;
 /** The most jet cores holding one eddy (kernel `barriers::MOST_HOLDS`). */
 export const MOST_HOLDS = 4;
 /** A date that stands for "always" in float32 (the kernel's never-born and never-ending storms). */
@@ -41,7 +44,7 @@ export interface PackedCarry {
   u: Float32Array;
   psiN: Float32Array;
   psiS: Float32Array;
-  /** Storms, three texels each: [lat, lon, size, aspect], [strength, sense, born, ends], [day_ref, drift, 0, 0]. */
+  /** Storms, `STORM_TEXELS` texels each (see there). */
   storms: Float32Array;
   stormCount: number;
   /**
@@ -81,9 +84,19 @@ export function packCarry(t: CarryTable): PackedCarry {
   const psiS = padded(t.psi_south_table.length, 1);
   psiS.set(t.psi_south_table);
   const ns = Math.min(t.storms.length, MAX_STORMS);
-  const storms = padded(ns * 3, 4);
+  const storms = padded(ns * STORM_TEXELS, 4);
   t.storms.slice(0, ns).forEach((s, i) => {
-    storms.set([s.lat_deg, s.lon_deg, s.size_km, s.aspect, s.strength, s.sense, rel(s.born), rel(s.ends), rel(s.day_ref), s.drift_deg_d, 0, 0], i * 12);
+    const o = i * STORM_TEXELS * 4;
+    storms.set([s.lat_deg, s.lon_deg, s.size_km, s.aspect, s.strength, s.sense, rel(s.born), rel(s.ends), rel(s.day_ref), s.drift_deg_d, 0, 0], o);
+    // The jets holding its winds in its band (JB8), as an eddy's: latitudes, widths, holds; unused slots hold nothing.
+    const held = (s.holds ?? []).slice(0, MOST_HOLDS);
+    for (let k = 0; k < MOST_HOLDS; k++) {
+      const x = held[k];
+      const core = x ? t.cores[x.core]! : undefined;
+      storms[o + 12 + k] = core ? x!.lat_deg : 0;
+      storms[o + 16 + k] = core ? core.width_deg : 1;
+      storms[o + 20 + k] = core ? x!.hold : 0;
+    }
   });
   const eddies = padded(t.eddies.length * EDDY_TEXELS, 4);
   t.eddies.forEach((e, i) => {

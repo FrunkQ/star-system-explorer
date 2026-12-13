@@ -8,15 +8,18 @@
   import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
-  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, downloadRescue, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
+  import { APP_VERSION } from "./share.svelte.ts";
+  import Publish from "./publish/Publish.svelte";
+  import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
+  import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -37,7 +40,7 @@
   import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -46,7 +49,7 @@
   import storyStarters from "../../views/story-finder/src/starters.json";
   import { showReference } from "../../ui-contract/src/index.ts";
   import { oracMay } from "../../agents/src/orac.ts";
-  import { atomIssueTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
+  import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
   import { handbookEntries, sheetEntries, substanceTarget } from "../../agents/src/orac-sheet.ts";
@@ -58,8 +61,8 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
-  import { MOTION_STEP_S, anchorOf, axesFrom, drawnSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, screenYears, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { MOTION_STEP_S, anchorOf, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, skyCalendar, universeSecondOf, withPhases, yearsToSeconds, epochSecond, seenSecond } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
@@ -70,11 +73,12 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
   import Stage from "./chart/Stage.svelte";
+  import { develop, expose, photograph } from "./run/photograph.ts";
   import workspaceDoc from "./documents/workspace.gm.json";
   import physicsDoc from "./documents/physics.gm.json";
   import packsDoc from "./documents/packs.gm.json";
@@ -87,7 +91,8 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import windowDoc from "./documents/window.gm.json";
@@ -108,6 +113,7 @@
   import { EXOTIC_SCREENS } from "./screens.exotic.ts";
   import { FORMATION_SCREENS } from "./screens.formation.ts";
   import { SMALL_SCREENS } from "./screens.small.ts";
+  import { BLEND_SCREENS, BLENDS_SCREEN } from "./screens.blends.ts";
   import { SYSTEM_EDIT_SCREENS } from "./screens.system-edit.ts";
   import { BUILDER_SCREENS } from "./screens.builder.ts";
   import { RUN_SCREENS } from "./run/screens.run.ts";
@@ -141,6 +147,13 @@
   // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
   // recipe and a band before LN1 starts on the lens they meant.
   const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
+  // The viewer's own blends (CB3, the Workshop's Sensors maker) join the one lens list before any kept choice is read,
+  // so a kept lens that names one is known; they follow every save and a reopened campaign's (onMade below).
+  function syncBlends() {
+    withoutViewLenses((l) => l.origin === "mine");
+    withViewLenses(readBlends(readMade("blends")));
+  }
+  syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
   ws.view = withDeviceWire(withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens()), loadPref("wire"));
   function setView(c: ViewChoice) {
@@ -160,7 +173,7 @@
   let scene = $state<SystemScene>(base);
 
   // Each screen document is checked before anything mounts; the GM switches between them.
-  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BLEND_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
   const badScreens = Object.values(checks).flatMap((c) => (c.ok ? [] : c.errors));
   const screen = $derived.by((): CheckedScreen | null => {
@@ -196,19 +209,83 @@
   let landingAwaited = false;
   const here = (): Shown => {
     landingAwaited = ws.screen === "surface" && !lastLanding;
-    const focus = ws.selection ? { focus: ws.selection } : {};
-    if (ws.screen === "surface" && lastLanding) return { scope: scene.system, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding, ...focus };
+    return hereNow();
+  };
+  /** Where the GM is, as a send would carry it, with nothing set aside: what the bar and the Switchboard compare and say. */
+  const hereNow = (): Shown => {
+    // A send is the postcard (PV1): where the GM is and how they are looking, whole; the live date follows the campaign's now.
+    const star = primaryOf(scene)?.address;
+    const rec = { ...sendOf(whereabouts()), ...(star ? { star } : {}) };
+    if (ws.screen === "surface" && lastLanding) return { ...rec, title: landingTitle(lastLanding, selName), screen: LAND_SCREEN, landing: lastLanding };
     // A world's own screen (not Land): the table is shown it in orbit, turning below (LR4).
     const world = orbitWorld;
     const air = world && orbitAir?.key === `${scene.system}|${world.address}` && orbitAir.air ? { air: orbitAir.air } : {};
     const ship = world && ws.party && ws.party.at === world.address ? { ship: ws.party.name } : {};
-    if (world) return { scope: scene.system, title: orbitTitle(world.label, ws.party, world.address), screen: ORBIT_SCREEN, focus: world.address, ...air, ...ship };
-    return { scope: scene.system, title: scene.title, ...focus };
+    if (world) return { ...rec, title: orbitTitle(world.label, ws.party, world.address), screen: ORBIT_SCREEN, selected: world.address, ...air, ...ship };
+    // An instrument players cannot draw yet goes with the photograph taken of it, if it is of this very view (PV2).
+    const photo = photoKept && photoKept.key === photoKey(rec) ? { photo: photoKept.photo } : {};
+    return { ...rec, title: scene.title, ...photo };
   };
-  // Driving a read-only screen (PB3b): as the GM moves, the screen follows. Never while on the Switchboard itself.
+  // Photographs (PV2, what players see design 4.3): an instrument whose document says "still" is photographed on this
+  // machine as drawn, through the GM's See as, when a send is made from it and when the GM leaves it while on air. The
+  // photograph is kept for that view only (its place, instrument, style and selection), so a send of anything else
+  // never carries it.
+  let photoKept = $state.raw<{ key: string; photo: SentPhoto } | null>(null);
+  const photoKey = (r: ViewRecord) => JSON.stringify([r.scope, r.instrument, r.scale, r.above ?? "", r.selected ?? "", r.view?.style ?? ""]);
+  const stillHere = (key: string) => SCREENS[key]?.players?.seat === "still";
+  const stageEl = () => document.querySelector<HTMLElement>("main.stage .area-chart");
+  function keepPhoto(picture: string | null, key: string, rec: ViewRecord) {
+    if (!picture || picture.length > PHOTO_MOST_CHARS) return;
+    const doc = SCREENS[key];
+    const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? doc?.label ?? "view";
+    const t = new Date();
+    // Seen as a role only where the instrument draws through See as; otherwise it is the GM's own view whatever the lens says.
+    const audience = doc?.players?.seat === "still" && doc.players.sees_as ? (lens.view_as ?? access.GM) : access.GM;
+    photoKept = { key: photoKey(rec), photo: { picture, audience, taken: `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, what } };
+  }
+  const recNow = (): ViewRecord => sendOf(whereabouts());
+  /**
+   * The GM's own view as a photograph (no player gets it) for the view in Live: "held" until the GM lets it go, warned on
+   * the Switchboard, then "shown"; "none" when Live carries no such photograph.
+   */
+  function ownView(): "none" | "held" | "shown" {
+    const p = photoKept;
+    if (!p || p.key !== photoKey(recNow()) || (p.photo.audience !== access.GM && !p.photo.gm_view)) return "none";
+    return p.photo.gm_view ? "shown" : "held";
+  }
+  function showOwnView(on: boolean) {
+    if (ownView() === "none" || !photoKept) return;
+    const { gm_view: _was, ...photo } = photoKept.photo;
+    photoKept = { key: photoKept.key, photo: on ? { ...photo, gm_view: true } : photo };
+  }
+  /** Photograph the instrument in front for a send, when it is one players cannot draw (Send this view waits for it). */
+  async function photographForSend() {
+    const key = ws.screen;
+    const el = stageEl();
+    if (!share?.state.link || !stillHere(key) || !el) return;
+    const rec = recNow();
+    keepPhoto(await photograph(el), key, rec);
+  }
+  // Leaving a still instrument while on air keeps its photograph, so the Switchboard's Send can take it along.
+  let leaving = "";
+  $effect.pre(() => {
+    const key = ws.screen;
+    const was = leaving;
+    leaving = key;
+    untrack(() => {
+      if (!was || was === key || !share?.state.link || !stillHere(was)) return;
+      const el = stageEl();
+      if (!el) return;
+      const rec = { ...recNow(), instrument: instrumentOf(was) };
+      const shot = expose(el);
+      void develop(shot).then((pic) => keepPhoto(pic, was, rec));
+    });
+  });
+  // Driving a screen (PB3b, at Watch since PV1): as the GM moves, the screen follows. Never while on the Switchboard itself.
   $effect(() => {
     if (!share?.state.board.driving || ws.screen === "switchboard") return;
-    const live = here();
+    // The camera is left behind while driving: every turn of it would be a message to every screen.
+    const { pose: _pose, ...live } = here() as Extract<Shown, { scope: string }>;
     untrack(() => share?.follow(live));
   });
   // The kicker gives way whole when the bar is too full to say anything with it ("IN…" helped nobody).
@@ -232,12 +309,27 @@
   });
   function toScreen(id: string) {
     ws.screen = id;
+    if (railScale === "world" && id === "system") void inSpace();
   }
-  /** Down a step: the world selected (or the one given), on a world instrument. */
+  /**
+   * The world rail's In space: the system's 3D view framed on the world, where it truly is with its neighbours and the
+   * stars behind (ERISE3; 9 Dec 2026 the Moon's world view was its globe alone, so Earth could not be framed from it). A
+   * flat chart turns to True, a picture like the Globe beside it; the view's own rest of the system does the rest.
+   */
+  async function inSpace() {
+    const w = ws.selection;
+    if (!w) return;
+    const v = ws.view ?? DEFAULT_VIEW;
+    if (v.style !== "3d" && v.style !== "true") setView({ ...v, style: "true", seen: v.seen === "above" ? "tilted" : v.seen });
+    for (let i = 0; i < 4; i++) await tick();
+    ws.frameAsk = { id: w, n: ++frameAsks };
+  }
+  /** Down a step: the world selected (or the one given), on a world instrument; from the system's chart, its Globe. */
   function toWorld(address?: string) {
     if (address) ws.select(address);
+    const from = railScale;
     railScale = "world";
-    if (!scalesOf(SCREENS[ws.screen] ?? {}).includes("world")) ws.screen = "body";
+    if (!scalesOf(SCREENS[ws.screen] ?? {}).includes("world") || (ws.screen === "system" && from !== "world")) ws.screen = "body";
   }
   /** Up to the whole system, on a system instrument. */
   function toSystem() {
@@ -335,9 +427,11 @@
     if (key) {
       const on = scalesOf(SCREENS[key]!);
       if (!scale || scale === "workshop" || !on.length || on.includes(scale)) ws.screen = key;
+      // A world In space (a place link's `~system` at a world) is framed on it, unless the record keeps its own camera.
+      if (railScale === "world" && key === "system" && !(exact && to.pose)) void inSpace();
     }
     // A landing site (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (to.site && world) ws.landing_site = { body: world, ...to.site };
+    if (to.site && world) ((ws.landing_site = { body: world, ...to.site }), (lastLanding = null));
     if (typeof to.at_yr === "number") ws.setTime(to.at_yr);
     if (to.view) setView({ ...to.view, framed: (ws.view?.framed ?? 0) + 1 });
     // The camera, through the view's camera port (the view takes the aim when it can).
@@ -370,11 +464,22 @@
       window.removeEventListener("sse:take-postcard", take);
     };
   });
+  // What the last shutter press says beside "Postcard kept": why its front cannot be drawn here, or nothing.
+  let takenNote: string | null = null;
+  function shutter(): string | null {
+    takenNote = null;
+    void drive("take_postcard", { then: "stay" });
+    return takenNote;
+  }
+  // A kept view becomes a postcard: its date is fixed to now.
+  function fixItsDate(b: Bookmark): void {
+    if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
+  }
   // "Make a postcard" on a Bookmarks row (PC5): the bookmark's date is fixed and the wall opens on it.
   function makePostcard(b: Bookmark): string | null {
     const why = postcardBlocker(b);
     if (why) return why;
-    if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
+    fixItsDate(b);
     openOwn(b.id);
     ws.screen = "postcards";
     return null;
@@ -388,6 +493,19 @@
     visit(r.postcard);
     ws.screen = "postcards";
     return true;
+  }
+  // A picture saved from a card carries its postcard (PC9; Alex 11 Dec 2026): dropped back on the app it reopens the
+  // view. One taken in this campaign goes straight there (its place, camera, zoom, lens and date); one from anywhere
+  // else, or one whose place cannot be reached here, opens on the wall as a visit, drawn live from the same record.
+  async function reopenPostcard(p: Postcard) {
+    const w = p.world;
+    const ours = !!session && (w.how === "here" || (w.how === "clip" && w.origin?.universe.id === session.universe.id));
+    if (ours) {
+      const r = await drive("go", { to: p.bookmark });
+      if (r.status === "done") return void (clipNote = `Back at the view of the postcard "${p.name}".`);
+    }
+    visit(p);
+    ws.screen = "postcards";
   }
   // A postcard link (`#postcard=…`) opens as a visit once the session is up; the address bar then drops it.
   const linkedPostcard = typeof location === "undefined" || !/[#&]postcard=/.test(location.hash) ? null : location.hash;
@@ -496,9 +614,16 @@
           scope: () => (factsDoc as unknown as AuthoredFacts).scope,
           at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
-        })
+        }, goesWords, { state: ownView, set: showOwnView })
       : undefined;
   });
+  /** How the live view goes to players (PV2): live, as a photograph, or not sent; said on the Switchboard's Live card. */
+  function goesWords(): string {
+    const key = instrumentNow();
+    const live = hereNow();
+    const what = rail.flatMap((g) => g.lines).find((l) => l.screen === key)?.label ?? SCREENS[key]?.label ?? "This view";
+    return reachWords(SCREENS[key]?.players, { what, photo: "scope" in live ? live.photo : undefined, seenAs: lens.view_as ? lens.label : "the game master" });
+  }
   let opened: unknown[] = [];
   loadPacks()
     .then((packs) => ((opened = packs), openBrowserSession({ base: document.baseURI, seat: gmSeat(), universe: base.universe, packs })))
@@ -510,6 +635,8 @@
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
+      // How each instrument reaches players (PV1, PV2): its screen document says.
+      share.setReach((instrument) => Object.values(SCREENS).find((d) => d.id === instrument)?.players);
       if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
@@ -592,9 +719,10 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    // The clock as kept (sse.clock/1), or a save from before it read from its years once (TP3).
-    const w = save.workspace;
-    reanchor(clockFromSave(w.clock, { view: w.now_yr, now: w.campaign_now_yr ?? w.now_yr, epoch: w.campaign_epoch_yr ?? base.now_yr }));
+    // The clock as kept (sse.clock/2): universe seconds, the same dates the kernel's record replays to (TP2). A save
+    // with none keeps the fresh clock.
+    const kept = clockFromSave(save.workspace.clock);
+    if (kept) keptClock(kept);
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -617,6 +745,7 @@
       ...(playRaw && !ws.playbook.chapters.length && (playRaw as { chapters?: unknown[] }).chapters?.length ? { playbook: playRaw as unknown as Json } : {}),
     };
     ws.credits = creditsFrom(save.workspace.credits).credits;
+    ws.homes = Array.isArray(save.workspace.homes) ? save.workspace.homes.filter((h) => !!h && typeof h.thing === "string" && typeof h.pack === "string") : [];
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
     takeMade(save.workspace.made);
     // The seat plan goes back to the table once the share is made (it is made after the reopen).
@@ -630,7 +759,7 @@
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     // A bookmark from another version says which way it differs, in words (launch review 3.11).
     const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
-    if (markWhy) keptNote += ` A bookmark there is ${markWhy}.`;
+    if (markWhy) keptNote += ` A postcard there is ${markWhy}.`;
     return save.export;
   }
   let keptSeats: SeatPlan | null = null;
@@ -644,7 +773,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -689,7 +818,7 @@
     saveTimer = setTimeout(async () => {
       const save = await currentSave();
       if (!save) return;
-      const bad = writeStored(await slimSave(save));
+      const bad = await keepSave(save);
       saveProblem = bad ? `Not kept in this browser: ${bad}. Use Save campaign to download it.` : null;
       if (!bad) (savedAt = save.saved_at), void pruneKeptPacks();
     }, 600);
@@ -712,6 +841,45 @@
     };
   }
   let campaignDialog: HTMLDialogElement | undefined = $state();
+  // Publish to Explorers (push to the store, PS4): one sheet from any pick; every step a screen command.
+  let publishDialog: HTMLDialogElement | undefined = $state();
+  const publishSheet = new PublishSheet({
+    session: () => session,
+    save: () => currentSave(),
+    fileSave,
+    fromStore: cameFromExplorers,
+    offer: offerBytes,
+    appVersion: APP_VERSION,
+    // The listing's pictures: the campaign's postcards (the one camera; drawn by the postcard's own still), its photos
+    // and art, and the maker's added pictures kept as its art. What it holds and its system, for the store's card.
+    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b)).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
+    drawPostcard: async (id) => {
+      const b = (ws.bookmarks ?? []).find((x) => x.id === id);
+      if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
+      const r = await drawStill(viewContext(), scene, envelope(b as Bookmark & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      return r.ok ? r.photo.canvas : r.why;
+    },
+    takePostcard: () => {
+      const before = new Set((ws.bookmarks ?? []).map((b) => b.id));
+      seat.takePostcard();
+      const made = (ws.bookmarks ?? []).find((b) => !before.has(b.id));
+      return made && isPostcard(made) ? { id: made.id } : (clipNote ?? "This view cannot be a postcard");
+    },
+    holds: async () => {
+      const d = session ? await session.designs() : null;
+      const marks = ws.bookmarks ?? [];
+      return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.length });
+    },
+    sketch: () => campaignSketch(scene.subjects),
+    pictures: async () => (await listAssets()).filter((a) => a.kind === "photo" || a.kind === "art"),
+    homes: () => ws.homes ?? [],
+    keepHomes: (h) => ((ws.homes = h), ws.revision++),
+    keepPicture: async (blob, name) => {
+      const a: Asset = { id: assetId("art"), kind: "art", mime: blob.type, sha256: "", bytes: blob.size, created: new Date().toISOString(), title: name, name, blob };
+      await keepAsset(a);
+      return a;
+    },
+  });
   // Each opening reads Your data afresh (a save may have been set aside since the page loaded).
   let campaignOpens = $state(0);
   function openCampaign(pick = false) {
@@ -795,6 +963,8 @@
     if (k === "v4-campaign") return reopenOffered();
     if (k === "v4-postcard") {
       campaignDialog?.close();
+      // A postcard picture's record was read and checked from inside the PNG (PC9); a postcard file is read here.
+      if (isPng(o.bytes) && o.sniffed.doc) return void reopenPostcard($state.snapshot(o.sniffed.doc) as Postcard);
       return void openPostcard(o.text);
     }
     if (k === "v4-clip") {
@@ -825,6 +995,8 @@
     if (!f) return;
     e.preventDefault();
     await offerFile(f.name, new Uint8Array(await f.arrayBuffer()));
+    // A postcard picture changes nothing here, so it reopens its view at once, with no dialog in between (PC9).
+    if (given?.sniffed.kind === "v4-postcard" && isPng(given.bytes)) return void openOpened();
     openCampaign();
   }
   // ?explorers=<an Explorers /api/v4/<slug> URL>: the item page's Open in SSE4 button. The bytes are checked against
@@ -851,7 +1023,7 @@
     const opened = { ...rest, campaign: got.save.campaign ?? { id: newCampaignId() } };
     const taken = await takeAssetsSection(assets, opened.campaign.id);
     if (taken.refused.length) return void (offered = { ...offered, problems: [`${taken.refused.length} of its pictures do not match their fingerprints (damaged): ${taken.refused.join(", ")}`], save: null });
-    const bad = writeStored(await slimSave(opened));
+    const bad = await keepForReload(opened);
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
@@ -908,6 +1080,7 @@
     onMade((kind) => {
       madeChanges++;
       if (kind === "lenses") mine = loadMine();
+      if (kind === "blends") syncBlends();
     }),
   );
   // Desks (top-level design 2.3): what the GM is doing. The desk arms the verbs (Build edits, Explore and Run do not) and
@@ -1012,6 +1185,14 @@
     const s = session;
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
+  });
+  // Blends a pack in the stack brings (`provides.other.blends`, CB3) join the lens list beside the built-ins.
+  $effect(() => {
+    void ws.revision;
+    const st = session?.stack();
+    const brought = (st ? [...st.base, ...st.added] : []).flatMap((p) => blendsFromPack(p).blends);
+    withoutViewLenses((l) => l.origin === "pack" && l.mode === "composite");
+    if (brought.length) withViewLenses(brought);
   });
   // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
@@ -1138,9 +1319,9 @@
   $effect(() => {
     const s = session;
     const sc = scene;
-    // One epoch (RW17 part 2): the screen's years count from the viewed system's birth second.
-    const at = drawnSecond(ws.birth_s, ws.now_yr);
-    const epoch = drawnSecond(ws.birth_s, ws.campaign_epoch_yr ?? base.now_yr);
+    // One axis (TP2): the clock's own universe seconds, the date in view and the calendar's start.
+    const at = seenSecond(ws);
+    const epoch = epochSecond(ws);
     if (!s) return;
     const key = `${sc.system}|${sc.fixture ? "f" : "k"}`;
     if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
@@ -1166,7 +1347,7 @@
     // The Flight HUD (TV6) reads the party's ship as the table holds it when it is the one followed.
     const p = ws.party;
     const ship = p && p.ship === followed ? $state.snapshot(p.nav) : undefined;
-    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held, ship));
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, sincePresent(at), followed, held, ship));
   });
   // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
   // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn
@@ -1199,14 +1380,17 @@
     const t = setTimeout(() => noteWorldChosen(sc.system, sel), 1000);
     return () => clearTimeout(t);
   });
-  // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
+  // The calendar shown (kernel calendar): the campaign's own, else a pack's; read again whenever the pack stack or the
+  // record changes (a GM or an import sets the campaign's calendars as a write).
   $effect(() => {
     const s = session;
     void status.stack;
+    void status.hash;
     if (!s) return;
     const sky = viewAnchor;
-    // A real-sky system counts its days from its own anchor (time.j2000_s), never a typed copy of it.
-    s.calendar().then((r) => (ws.pack_calendar = sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
+    // A real-sky system counts its days from its own anchor (time.j2000_s), never a typed copy of it, unless the
+    // campaign keeps a calendar of its own.
+    s.calendar().then((r) => (ws.pack_calendar = r.ok && r.source === "campaign" ? (r.calendar ?? null) : sky !== null ? skyCalendar(sky) : r.ok ? (r.calendar ?? null) : null));
   });
   const timed = $derived(withPhases(scene, phases, places, motions, motion, spins));
   // Names on the chart (NM6): a lens may label the chart by another name layer (designation, local); names only.
@@ -1263,11 +1447,6 @@
   // The campaign's now, read in one place: the clock, the share and the players' screens all take it from here, so the
   // move to whole seconds (time scales design, TP3) is one edit in this file.
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
-  // A system the universe holds (the Solar System, an adopted world) is read at the kernel's present: moving the ruler
-  // moves its worlds round their orbits but does not age them yet (the time track's "a catalogued system read at any
-  // date", after TP3b). Until then the ruler says so plainly once it is a million years or more from now, and offers
-  // Look ahead, which does age the star. Remove this note when that package lands.
-  const RULER_AGES_NOT = "The ruler moves the worlds round their orbits; it does not age them yet.";
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
     if (share?.state.link) share.setClock(campaignYr);
@@ -1280,67 +1459,68 @@
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
   // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
-  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
+  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s, ws.birth_s ?? null));
+  /**
+   * Look at a typed date (the `date` command): read in the ruler's calendar, forwards or back, kept inside the place's
+   * life so the chart always has something to draw. The campaign's now stays; "Make this now" on the ruler moves it.
+   */
+  function lookAtDate(when: string): string | void {
+    const r = readDate(when, clockCalendar, ws.time!.view_s);
+    if ("why" in r) return r.why;
+    // A date is a universe second; an age counts from the star's birth (TP2: one axis, no screen zero).
+    const birth = ws.birth_s ?? PRESENT_S;
+    const s = r.deep ? birth + r.s : r.s;
+    const [lo, hi] = [atAge(birth, scene.span_yr[0]), atAge(birth, scene.span_yr[1])];
+    ws.setClock?.(lookAt(ws.time!, s < lo ? lo : s > hi ? hi : s));
+  }
+  // The ruler's typed date comes through the one door, as a test or a script would.
+  ws.lookAtDate = async (when) => {
+    const r = await drive("date", { when });
+    return r.status === "refused" ? r.why : null;
+  };
   /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
 
   // The kernel is told the campaign's now (TP3b; time scales audit finding 2), so weather, clouds, records, sectors and
-  // world codes read the same date as the chart, and every system the campaign holds ages with it. The kernel keeps its
-  // own now on the universe axis; it is moved by the campaign's span since it was last told (`campaignWrites`), never
-  // sent the screens' axis. A clock re-anchored without moving the story (a save reopened, a kept look-ahead) is the new
-  // baseline. Written once the clock has been still for a moment: Run ▸ would otherwise record four times a second.
-  let kernelTold = 0n;
+  // world codes read the same date as the chart, and every system the campaign holds ages with it. The clock and the
+  // kernel count the same universe seconds (TP2): when the clock is moved, its now is written as it is (a kernel nobody
+  // has set sits at the universe's present). A clock put back as it was kept (a save reopened) is the baseline, not a
+  // move: reopening writes nothing, so a reopened campaign is the same campaign, to its state hash. Written once the
+  // clock has been still for a moment: Run ▸ would otherwise record four times a second.
   let kernelBusy = false;
   let kernelTimer: ReturnType<typeof setTimeout> | undefined;
-  function reanchor(c: SessionClock) {
+  let kernelTold: bigint | null = null;
+  function keptClock(c: SessionClock) {
     ws.setClock?.(c);
-    kernelTold = clockElapsed(c);
+    kernelTold = c.now_s;
   }
-  // The universe's present (base-cosmology's present_s, served beside the shell by scripts/build-shell.sh; the kernel
-  // compiles the same pack in): where a kernel clock nobody has set starts. Read, never typed.
-  let present: Promise<bigint | null> | null = null;
-  const presentS = () =>
-    (present ??= fetch(document.baseURI.replace(/[^/]*$/, "") + "packs/base-cosmology.json")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => (d ? presentSecond([d]) : null))
-      .catch(() => null));
   async function tellKernel() {
     const s = session;
     if (!s || kernelBusy || s.seat.authority !== "gm") return;
-    const want = clockElapsed(ws.time!);
+    const want = ws.time!.now_s;
     if (want === kernelTold) return;
-    kernelBusy = true;
-    const present = await presentS();
-    kernelBusy = false;
-    if (present === null) return void (whatNote = "The campaign's date could not be given to the universe: the cosmology pack did not load.");
     kernelBusy = true;
     try {
       const now = await s.campaignNow();
       if (!now.ok) return;
-      for (const at of campaignWrites(now.at_s, present, want - kernelTold)) {
-        const r = await s.setCampaignNow(at);
-        if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
-      }
+      if (now.at_s === want || (!now.set && want === PRESENT_S)) return void (kernelTold = want);
+      const r = await s.setCampaignNow(want);
+      if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
       kernelTold = want;
       ws.revision++;
     } finally {
       kernelBusy = false;
     }
-    if (clockElapsed(ws.time!) !== kernelTold) void tellKernel();
+    if (ws.time!.now_s !== want) void tellKernel();
   }
   $effect(() => {
     void ws.time!.now_s;
-    void ws.time!.epoch_s;
     clearTimeout(kernelTimer);
     kernelTimer = setTimeout(() => void tellKernel(), 750);
     return () => clearTimeout(kernelTimer);
   });
-  /** Move the campaign's clock to another system's present, keeping the time elapsed in the campaign. */
-  function shiftCampaign(present: number) {
-    ws.setClock?.(shiftTo(ws.time!, fromYears(present)));
-  }
 
   // Scenes come from the kernel's derivations over the authored values; any
   // edit or a move of the ruler re-derives (K9 moves this into the kernel).
@@ -1363,22 +1543,23 @@
     // V13 part 2: a system adopted into the campaign is read back from the universe, not derived from the fixture.
     const v = viewing;
     if (v) {
-      s.resolvedSystem(v.system).then((r) => {
+      // TP11 part 2: the system is read at the date in view (to the thousand years the scene re-derives at), so the
+      // ruler ages its worlds; within that of the campaign's now it is read at the kernel's own now.
+      const at_s = Math.abs(now - untrack(() => campaignYr)) < 1000 ? undefined : atAge(untrack(() => ws.birth_s) ?? PRESENT_S, now);
+      s.resolvedSystem(v.system, at_s).then((r) => {
         if (g !== generation) return;
         if (!r.ok) return void (whatNote = `Could not read ${v.title} back: ${r.message}`);
         const read0 = sceneFromResolved(r.result, v.title);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
         const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;
-        // One epoch (RW17 part 2): the screen counts this system's time from its birth second, and a real-sky system's
-        // days from its anchor. The Solar System's door, opened fresh on a clock nobody has set, opens on the second it
-        // set the kernel's campaign now to: the device's present.
-        ws.birth_s = r.result.birth_s !== undefined ? BigInt(r.result.birth_s) : null;
+        // One axis (TP2): the clock's date stays as it is across systems; the screen's years are this star's age at it,
+        // read from its birth second, and a real-sky system's days count from its anchor.
+        const birth = r.result.birth_s !== undefined ? BigInt(r.result.birth_s) : PRESENT_S - fromYears(read.now_yr);
+        if (ws.birth_s !== birth) ws.birth_s = birth;
         viewAnchor = anchorOf(r.result.facts);
-        let present = read.now_yr;
-        if (v.fresh && skyPresent !== null) ((present = skyPresent), (skyPresent = null));
-        const shown = v.fresh ? present : now;
-        if (v.fresh) ((v.fresh = false), shiftCampaign(present));
+        v.fresh = false;
+        const shown = ws.now_yr;
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
         sceneRevision = rev;
@@ -1421,16 +1602,14 @@
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
   // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
   const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
-  const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
-  // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
+  // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
-  let skyPresent: number | null = null;
   let viewingSpec = $state<SystemSpec | null>(null);
   function showSystem(system: string) {
     const a = adoptedSystems.find((x) => x.system === system);
     ws.select(null);
     if (a) viewing = { ...a, fresh: true };
-    else ((viewing = null), (viewingSpec = null), (ws.birth_s = null), (viewAnchor = null), shiftCampaign(base.now_yr));
+    else ((viewing = null), (viewingSpec = null), (ws.birth_s = PRESENT_S - fromYears(base.now_yr)), (viewAnchor = null));
     ws.revision++;
   }
   // The place line at every scale (U24, top-level design 2.1): a breadcrumb up, the list of what is nested below for
@@ -1466,16 +1645,24 @@
       }
       orbitAir = { key, air: facts ? (JSON.parse(JSON.stringify(facts)) as Json) : null };
       const sh = share?.state.shown;
-      if (facts && share && sh && "scope" in sh && sh.screen === ORBIT_SCREEN && sh.focus === w.address && !sh.air && orbitWorld?.address === w.address) share.show(here());
+      if (facts && share && sh && "scope" in sh && sh.screen === ORBIT_SCREEN && sh.selected === w.address && !sh.air && orbitWorld?.address === w.address) share.show(here());
     })();
   });
   const orbitWorld = $derived(railScale === "world" && ws.screen !== "surface" ? scene.subjects.find((x) => x.address === ws.selection && (x.kind === "planet" || x.kind === "moon")) : undefined);
   const orbitUnsent = $derived.by(() => {
     const sh = share?.state.shown;
-    return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.focus === orbitWorld.address);
+    return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.selected === orbitWorld.address);
   });
   const landSite = $derived.by(() => {
-    if (railScale !== "world" || ws.screen !== "surface" || !lastLanding) return "";
+    if (railScale !== "world" || ws.screen !== "surface") return "";
+    // A site a link asked for and Land has not taken yet wins over the last landing: setting the hash fires popstate
+    // then hashchange, and the address bar written between them from the last landing sent Land back to it.
+    const asked = ws.landing_site;
+    if (asked && asked.body === ws.selection) {
+      const { body: _b, arrive: _a, ...site } = asked;
+      return JSON.stringify(site);
+    }
+    if (!lastLanding) return "";
     const l = lastLanding as { body?: string };
     const site = l.body === ws.selection ? landingLinkSite(lastLanding) : null;
     return site ? JSON.stringify(site) : "";
@@ -1710,7 +1897,7 @@
       // Its own real-sky scene, opened fresh: it opens on today unless the campaign's clock has been set (a saved
       // campaign, or a date the GM chose), which is left as it is.
       const set = await s.campaignNow();
-      const clockFree = set.ok && set.at_s === undefined && ws.campaign_now_yr === ws.campaign_epoch_yr;
+      const clockFree = set.ok && !set.set && ws.time!.now_s === ws.time!.epoch_s;
       whatNote = "Entering the Solar System from its catalogue…";
       entering = true;
       try {
@@ -1719,14 +1906,14 @@
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
           if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
         }
-        // The date is part of entering it: the device's present on the universe clock, through the kernel's campaign
-        // now, written before the chart opens; the screen then opens at that second (read in the scene's effect).
+        // The date is part of entering it: the device's present on the universe clock. The campaign opens there (its
+        // calendar starts there too), and the kernel is told before the chart opens.
         const rs = clockFree ? await s.resolvedSystem(SOL) : null;
         const anchor = rs?.ok ? anchorOf(rs.result.facts) : null;
-        if (rs?.ok && anchor !== null && rs.result.birth_s !== undefined) {
+        if (anchor !== null) {
           const at_s = universeSecondOf(Date.now(), anchor);
           const r = await s.setCampaignNow(at_s);
-          if (r.ok) skyPresent = screenYears(BigInt(rs.result.birth_s), at_s);
+          if (r.ok) ws.setClock?.(reopenAt(ws.time!, at_s));
         }
       } catch (e) {
         return void (whatNote = `Could not open the Solar System: ${e instanceof Error ? e.message : String(e)}`);
@@ -1918,6 +2105,7 @@
       targets: () => [
         physicsTarget(s, ws),
         lensTarget({ taken: () => lenses.map((l) => l.id), fields, save: saveLens }),
+        blendTarget({ taken: () => readBlends(readMade("blends")).map((l) => l.id), save: (l) => void writeMade("blends", [...readMade("blends").filter((d) => (d as unknown as { id: string }).id !== l.id), savedBlend(l)]) }),
         styleTarget({ registry: styleHost.registry, views: styleHost.views, tier: styleHost.tier, keep: styleHost.keep }),
         screenTarget({ views: () => PLAYER_STACK, taken: () => [], dataViews: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id), styles: () => ({ registry: styleHost.registry(), tier: styleHost.tier() }), themes: () => ALL_THEMES.map((t) => t.id), symbologies: () => symbols.registry().map((d) => d.id), open: openOracScreen }),
         symbologyTarget({ registry: symbols.registry, keep: symbols.keep }),
@@ -2293,7 +2481,8 @@
    * refuse), and the ask waits for the view to be there to take it. */
   async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
     let opened = false;
-    if (railScale !== "system" || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
+    // A world's In space is the same view at the world's scale: the camera moves there without leaving it.
+    if ((railScale !== "system" && railScale !== "world") || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
     const v = ws.view ?? DEFAULT_VIEW;
     if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
     if (opened) for (let i = 0; i < 4; i++) await tick();
@@ -2326,10 +2515,12 @@
     state: () => ({
       desk,
       selection: ws.selection,
+      zoomable: !!ws.zoom,
       scale: railScale as SeatState["scale"],
       filled,
       canFill,
       clipArmed,
+      publishing: publishSheet.open,
       action: (address) => ({ desk, sharing: !!share?.state.link, canDescribe: !!minervaHost, canCut: !viewing && !baseAddrs.has(address), branch: !!ws.branch }),
       target: (address) => {
         const sub = scene.subjects.find((x) => x.address === address);
@@ -2350,9 +2541,16 @@
     select: (a) => ws.select(a),
     cycle,
     frame: (id, step) => (ws.frameAsk = { id, ...(step ? { step: step as NonNullable<FrameAsk["step"]> } : {}), n: ++frameAsks }),
+    zoom: (mm) => (ws.zoomAsk = { mm, n: ++frameAsks }),
+    blend: (from, edit) => {
+      ws.blendAsk = { from: from ?? ws.view?.lens ?? EYE_LENS, edit: !!edit, n: ++frameAsks };
+      toWorkshop();
+      toScreen(BLENDS_SCREEN);
+    },
     camera: cameraAction,
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
+    lookAtDate,
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
     desk: chooseDesk,
@@ -2402,10 +2600,17 @@
     typeAdd: () => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd()),
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
-    takePostcard: () => {
+    takePostcard: (then = "wall") => {
       // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
       const b = markHere();
       ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      if (then === "stay") {
+        // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
+        // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
+        takenNote = postcardBlocker(b);
+        fixItsDate(b);
+        return;
+      }
       const why = makePostcard(b);
       if (why) clipNote = why;
     },
@@ -2415,10 +2620,36 @@
     },
     postcard: (id) => {
       const b = ws.bookmarks?.find((x) => x.id === id);
-      return b ? makePostcard(b) : "There is no such bookmark";
+      return b ? makePostcard(b) : "There is no such postcard";
     },
     copyLink,
     sendToPlayers,
+    publish: (pick) => {
+      // One dialog at a time: the Campaign dialog's door hands over to the sheet.
+      if (campaignDialog?.open) campaignDialog.close();
+      if (!publishDialog?.open) publishDialog?.showModal();
+      return publishSheet.start(pick);
+    },
+    publishSet: (field, value) => publishSheet.set(field, value),
+    publishConnect: () => publishSheet.connect(),
+    publishSaveFile: () => publishSheet.saveFile(),
+    publishPostcard: () => publishSheet.shoot(),
+    publishAddPictures: () =>
+      new Promise((done) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/webp,image/jpeg,image/png";
+        input.multiple = true;
+        input.onchange = () => void publishSheet.addPictures([...(input.files ?? [])]).then(done);
+        input.oncancel = () => done(undefined);
+        input.click();
+      }),
+    publishSend: (release) => publishSheet.send(release),
+    publishRelease: () => publishSheet.release(),
+    publishClose: () => {
+      publishSheet.close();
+      if (publishDialog?.open) publishDialog.close();
+    },
   };
   /** The one door: run a command of the screen's table as the GM's own seat. */
   const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
@@ -2433,8 +2664,12 @@
     };
   });
 
+  /** The context every view is mounted with (and a postcard's still is drawn with). */
+  function viewContext(params: Record<string, Json> = {}): ViewContext {
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+  }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), goPlace: (p) => void drive("place", { place: p }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) }, shown);
+    const h = m.module.mount(node, viewContext(m.params), shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -2636,6 +2871,9 @@
         typeAdd={() => void drive("type_add")}
         cutBody={() => void drive("cut")}
         openKeys={() => void drive("help", { page: "keys" })}
+        takePostcard={shutter}
+        askZoom={(mm) => void drive("zoom", { mm })}
+        askBlend={(a) => void drive("blend", a)}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
@@ -2661,10 +2899,9 @@
             <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => void drive("what_if", { does: "open" })} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
-          {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
@@ -2694,6 +2931,8 @@
           {orbitUnsent}
           focus={ws.selection ?? undefined}
           {here}
+          peek={hereNow}
+          prepare={photographForSend}
           onswitchboard={() => void drive("screen", { screen: "switchboard" })}
           chip={desk !== "run"}
           party={ws.party ?? null}
@@ -2774,10 +3013,14 @@
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
+<dialog bind:this={publishDialog} class="help seats-dialog" aria-label="Publish to Explorers" data-publish-dialog onclose={() => publishSheet.open && void drive("publish_close")}>
+  {#if publishSheet.open}<Publish sheet={publishSheet} {drive} />{/if}
+</dialog>
 <dialog bind:this={campaignDialog} class="help seats-dialog" aria-label="Campaign">
   <h2>Campaign</h2>
   <p class="hint">{saveProblem ?? `The campaign is kept in this browser after every change (${savedWords.toLowerCase()}). Save it as a file to keep a copy, move it to another device or hand it on.`}</p>
   <p class="row"><button type="button" onclick={() => saveFile(notesTravel)}>Save campaign</button> <label><input type="checkbox" data-notes-travel bind:checked={notesTravel} /> Include GM notes <small>if this file is published, other GMs who open it see your notes; players never do</small></label></p>
+  <p class="row"><button type="button" data-publish-campaign onclick={() => void drive("publish", { pick: "campaign" })}>Publish to Explorers…</button> <small>share it on Explorers for other GMs; you choose what goes</small></p>
   <h3>Open a file</h3>
   <p class="hint">Any file: a saved campaign, a clip, a pack, a Star System Explorer 3 save, or a Universe Sandbox or SpaceEngine file. SSE4 looks inside and says what it is. You can also drop a file anywhere on the chart room.</p>
   <label class="row">File <input type="file" data-open-file onchange={pickFile} /></label>
@@ -3230,9 +3473,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--sse-ink);
-  }
-  .ruler-side .note.ages-not {
-    white-space: normal;
   }
   .ruler-side .motion-say {
     font-size: 11px;

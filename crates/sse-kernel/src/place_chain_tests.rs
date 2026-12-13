@@ -40,10 +40,13 @@ fn v3(v: &Value) -> [f64; 3] {
 fn every_rung_agrees_with_the_op_that_owns_its_level() {
     let mut k = adopted("pc1");
     let home = send(&mut k, json!({"op": "home_galaxy"}));
-    let slot = send(&mut k, json!({"op": "star_slot", "system": "u:pc1/sys:@1"}));
+    let slot = send(
+        &mut k,
+        json!({"op": "star_slot", "system": "u:pc1/sys:@sn-sol"}),
+    );
     let r = send(
         &mut k,
-        json!({"op": "place_chain", "address": "u:pc1/sys:@1/body:@3", "lat_deg": 10.0, "lon_deg": 20.0}),
+        json!({"op": "place_chain", "address": "u:pc1/sys:@sn-sol/body:@moon", "lat_deg": 10.0, "lon_deg": 20.0}),
     );
     assert_eq!(r["type"], "place_chain", "{r}");
     let c = &r["chain"];
@@ -102,13 +105,13 @@ fn every_rung_agrees_with_the_op_that_owns_its_level() {
     let at = c["at_s"].as_i64().unwrap();
     let o = send(
         &mut k,
-        json!({"op": "orbits_at", "system": "u:pc1/sys:@1", "at_s": [at]}),
+        json!({"op": "orbits_at", "system": "u:pc1/sys:@sn-sol", "at_s": [at]}),
     );
     let body = o["bodies"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|b| b["address"] == "u:pc1/sys:@1/body:@3")
+        .find(|b| b["address"] == "u:pc1/sys:@sn-sol/body:@moon")
         .unwrap();
     let sys_m = v3(&body["at"][0]["sys_m"]);
     let au = v3(&rung(c, "system")["position"]["value"]);
@@ -127,7 +130,7 @@ fn every_shortcut_and_choice_is_marked() {
     let mut k = adopted("pc2");
     let c = send(
         &mut k,
-        json!({"op": "place_chain", "address": "u:pc2/sys:@1"}),
+        json!({"op": "place_chain", "address": "u:pc2/sys:@sn-sol"}),
     )["chain"]
         .clone();
     let marks = |name: &str| -> Vec<String> {
@@ -159,7 +162,7 @@ fn every_shortcut_and_choice_is_marked() {
     assert!(r["type"] != "error", "{r}");
     let c = send(
         &mut k,
-        json!({"op": "place_chain", "address": "u:pc2/sys:@1"}),
+        json!({"op": "place_chain", "address": "u:pc2/sys:@sn-sol"}),
     );
     let cl = rung(&c["chain"], "cluster");
     assert_eq!(cl["target"], other.as_str());
