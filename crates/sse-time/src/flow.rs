@@ -383,6 +383,12 @@ pub struct HotSpot {
     pub at_au: [f64; 2],
     pub speed_kms: f64,
     pub luminosity_w: f64,
+    /// The temperature it glows at: its power over the stream's cross-section
+    /// where it strikes (a circle the stream's width across), as a surface
+    /// radiating at that power (sse.light.effective_temperature with no
+    /// starlight). Absent without the stream's width. F-GP5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_k: Option<f64>,
 }
 
 /// The stream, in au: the fed star at the origin, the donor along +x, the
@@ -448,7 +454,7 @@ pub struct FlowRead {
 
 pub const STAND_INS: &[&str] = &[
     "the stream is drawn for a circular orbit (a pair passing gas has been made round by its tides)",
-    "the stream is its lowest-order path (Lubow and Shu 1975): a line with no width, released at rest from the inner Lagrange point",
+    "the stream is its lowest-order path (Lubow and Shu 1975): its width from the gas sound speed (sse.orbit.stream_width) but its path one line, released at rest from the inner Lagrange point",
     "a stream striking the fed star is measured against a surface that does not turn (the star's spin is not followed yet)",
 ];
 
@@ -465,6 +471,8 @@ pub fn flows_at(
         blocks: vec![
             "sse.orbit.circularisation_radius".into(),
             "sse.feed.hot_spot".into(),
+            "sse.orbit.stream_width".into(),
+            "sse.light.effective_temperature".into(),
         ],
         stand_ins: STAND_INS.iter().map(|s| s.to_string()).collect(),
         references: vec![sse_flow::Reference::parse(REF_LUBOW_SHU)],
@@ -543,11 +551,40 @@ fn walk(
                     let path = stream(q, star / sep_m, rim);
                     let omega = 2.0 * m::PI / (row.period_days * DAY);
                     let v = path.impact_speed * sep_m * omega;
-                    let hot_spot = (path.ends != "ring").then(|| HotSpot {
-                        on: path.ends.clone(),
-                        at_au: [path.end[0] * sep, path.end[1] * sep],
-                        speed_kms: v / 1e3,
-                        luminosity_w: sse_atoms::binary::hot_spot(rate, v),
+                    let width_au = (dn.teff_k > 0.0)
+                        .then(|| {
+                            sse_physics::run(
+                                "sse.orbit.stream_width",
+                                &[dn.teff_k, row.period_days * DAY],
+                            )
+                            .ok()
+                        })
+                        .flatten()
+                        .map(|w| w[0] / AU);
+                    let hot_spot = (path.ends != "ring").then(|| {
+                        let luminosity_w = sse_atoms::binary::hot_spot(rate, v);
+                        // Its power over the stream's cross-section where it strikes.
+                        let temperature_k = width_au.and_then(|w| {
+                            let r = 0.5 * w * AU;
+                            let area = m::PI * r * r;
+                            (area > 0.0)
+                                .then(|| {
+                                    sse_physics::run(
+                                        "sse.light.effective_temperature",
+                                        &[0.0, luminosity_w / area],
+                                    )
+                                    .ok()
+                                })
+                                .flatten()
+                                .map(|t| t[0])
+                        });
+                        HotSpot {
+                            on: path.ends.clone(),
+                            at_au: [path.end[0] * sep, path.end[1] * sep],
+                            speed_kms: v / 1e3,
+                            luminosity_w,
+                            temperature_k,
+                        }
                     });
                     if let Some(d) = &built {
                         for b in &d.blocks {
@@ -573,16 +610,7 @@ fn walk(
                             .collect(),
                         closest_au: path.closest * sep,
                         circularisation_au: rc / AU,
-                        width_au: (dn.teff_k > 0.0)
-                            .then(|| {
-                                sse_physics::run(
-                                    "sse.orbit.stream_width",
-                                    &[dn.teff_k, row.period_days * DAY],
-                                )
-                                .ok()
-                            })
-                            .flatten()
-                            .map(|w| w[0] / AU),
+                        width_au,
                         ends: path.ends,
                         disc: built,
                         hot_spot,

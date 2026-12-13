@@ -71,7 +71,7 @@ export type { EditContext, EditResult, RecipeEdit, TierCost } from "./recipe-edi
 // O10 convection: granules drawn where the disc resolves them.
 export { coronaScaleHeight, CORONA_K, drawStar, GRANULE_DT, granulesFor, granulesShow, limbDarkening, narrateGranules, narrateStar, SPOT_DELTA_K, spotsFor, STAR_REFERENCES } from "./star.ts";
 export type { Convection, FlarePatch, Granules, Spot, StarDraw } from "./star.ts";
-export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, readLiveStar, readingStar, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
+export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, partnerOf, readLiveStar, readingStar, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
 export type { Flare, GivenStar, LiveStar, StarReader } from "./live-star.ts";
 export { drawGlow, glarePsf, glareProfile, glowReach, GLARE_EYE, GLOW_REACH_DEG, HALO_STRENGTH, FLARE_GLOW_GAIN, FLARE_GLOW_MAX, flareGlow, GLOW_REFERENCES, haloReachDeg, narrateGlow } from "./star-glow.ts";
 export { BIG_CELL_DT_MAX, BIG_CELLS_LEAST, bigCellContrast, cellsAcross, churningBigCells, GAMMA_PHOTOSPHERE, CELL_DRIFT, CHURN_REFERENCES, churningGranules, granuleBlur, limbLumps, LUMP_SCALE_HEIGHTS, narrateLumps } from "./star-churn.ts";
@@ -253,4 +253,4 @@ export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, r
 export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
 export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
-export { darkeningExponent, discRings, DISC_RINGS, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, type DiscRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead } from "./pair-look.ts";
+export { darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, type DiscRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead } from "./pair-look.ts";

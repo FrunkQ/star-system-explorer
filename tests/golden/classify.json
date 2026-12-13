@@ -1,6 +1,6 @@
 {
   "atlas": "a5e33e927ac5805764b17718cf5ae29eb35c966a0cd0d0204c0c39d7ff527012",
-  "base_atlas": "41d802787438d583209f79df90ac2215fab67fdfd23747b8d3ca11d505b77503",
+  "base_atlas": "7feedbf698110f30427ac0b476ddbf8204cb68bc62a26a9a85d22685ba45d425",
   "base_solar_system": [
     [
       "Mercury",
@@ -536,13 +536,13 @@
       63115200000000000,
       "surface/temperate-ocean",
       "surface/hot-desert",
-      "d6c845bd972233ba6183e32d826ddb67752091177226445e6a19fc1865042896"
+      "29fac345aba9728f2d819d660bc092fe92ee6944e5acdfee14ce6b0f61dd8c60"
     ],
     [
       94672800000000000,
       "surface/hot-desert",
       "surface/molten",
-      "4f5b23334080581622c1f4cdcb8fd9cdb5d871d66fcca687868685962d923ebb"
+      "b2476c8bd0e40a9c0112940bdc9c0518661add9b0e241964a7e39e89f3503b89"
     ]
   ],
   "chronicle_head": "fe7405a6a3db114ab0ed685bc360511a0fdb1ae9737f9f0ef1c825a45d116446",

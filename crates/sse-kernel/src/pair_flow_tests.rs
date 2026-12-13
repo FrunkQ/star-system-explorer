@@ -218,3 +218,36 @@ fn the_showcase_pairs_are_fed_by_their_own_flow() {
     assert!(paths.iter().any(|p| p["address"] == "fixture/quasar"));
     assert_eq!(paths.len(), 4);
 }
+
+/// GP5: a star read with its partner has its spin held to their orbit by
+/// tides (the period from `sse.orbit.period`), so a close pair's giver is as
+/// active as a young star; alone, it spins down with age.
+#[test]
+fn a_partner_holds_a_stars_spin_to_the_orbit() {
+    let mut k = kernel();
+    let star = |partner: Option<Value>| {
+        let mut s = json!({"address": "u:p/sys:x/star:0", "mass_kg": 0.5 * 1.98847e30, "radius_m": 0.48 * 6.957e8,
+            "luminosity_w": 1.5e25, "teff_k": 3700.0, "age_s": 3.0e17});
+        if let Some(p) = partner {
+            s["partner"] = p;
+        }
+        s
+    };
+    let read = |k: &mut crate::Kernel, s: Value| {
+        let r = send(k, json!({"op": "read_activity", "stars": [s]}));
+        assert_eq!(r["type"], "activity_read", "{r}");
+        r["stars"][0]["activity"].clone()
+    };
+    let alone = read(&mut k, star(None));
+    assert_eq!(alone["rotation_from"], "age", "{alone}");
+    // 0.012 au from an 8 solar-mass black hole: about 0.16 days round.
+    let held = read(
+        &mut k,
+        star(Some(
+            json!({"semi_major_axis_m": 0.012 * 1.495978707e11, "mass_kg": 8.0 * 1.98847e30}),
+        )),
+    );
+    assert_eq!(held["rotation_from"], "tides", "{held}");
+    let p = held["rotation_period_s"].as_f64().unwrap() / 86400.0;
+    assert!((p - 0.1647).abs() < 0.002, "{p}");
+}

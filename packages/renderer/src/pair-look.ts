@@ -34,7 +34,7 @@ export interface StreamRead {
   /** Its width where it leaves L1 (sound speed over the orbit's angular speed), au, when the giver's temperature is known. */
   width_au?: number;
   /** Where it strikes the disc or the fed star, in the same frame. */
-  hot_spot?: { on: string; at_au: [number, number]; speed_kms: number; luminosity_w: number };
+  hot_spot?: { on: string; at_au: [number, number]; speed_kms: number; luminosity_w: number; /** Its power over the stream's cross-section, as a glowing surface (kernel). */ temperature_k?: number };
   disc?: DiscRead;
 }
 
@@ -164,6 +164,39 @@ export function streamLine(s: StreamRead, f: PairFrame, separation_au: number, d
   const c = hexLinear(thermalColour(donor_k));
   // Its width is the kernel's (sse.orbit.stream_width); without the giver's temperature it is drawn as a line.
   return { points, colour: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], width: (s.width_au ?? 0) * k, normal: f.z, ...(s.hot_spot ? { hot: at(s.hot_spot.at_au) } : {}) };
+}
+
+/** Texels across the hot spot's picture. */
+export const HOT_SPOT_TEXELS = 32;
+
+/**
+ * Where the stream strikes, as a camera-facing glow the stream's width across, at the kernel's temperature for it: its
+ * colour that temperature's and its brightness its visible surface brightness over the donor's face, as the disc's
+ * rings are drawn (fudge register F-GP5: its shape a soft round spot, not the shock's own). Null without a temperature
+ * (no width read) or where the stream ends in a ring.
+ */
+export function hotSpotGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { key: string; version: number; texture: { width: number; data: Uint8ClampedArray }; rel: Vec3; radius: number } | null {
+  const h = s.hot_spot;
+  const t = h?.temperature_k;
+  if (!h || !(t && t > 0) || !(s.width_au && s.width_au > 0)) return null;
+  const y = cross(f.z, f.x);
+  const k = f.scale / separation_au;
+  const [u, v] = h.at_au;
+  const rel: Vec3 = [f.at[0] + (f.x[0] * u + y[0] * v) * k, f.at[1] + (f.x[1] * u + y[1] * v) * k, f.at[2] + (f.x[2] * u + y[2] * v) * k];
+  const c = hexLinear(thermalColour(t));
+  const bright = visibleOver(t, donor_k);
+  const n = HOT_SPOT_TEXELS;
+  const data = new Uint8ClampedArray(n * n * 4);
+  const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * 2, z = ((j + 0.5) / n - 0.5) * 2;
+    // A spot the stream's width across (radius half of it inside the picture's half-width of one width), soft-edged.
+    const fall = Math.exp(-((x * x + z * z) / 0.25) * 2);
+    const q = 4 * (j * n + i);
+    for (let ch = 0; ch < 3; ch++) data[q + ch] = 255 * enc(Math.min(1, c[ch]! * bright * fall));
+    data[q + 3] = 255 * enc(Math.min(1, fall));
+  }
+  return { key: `hot:${s.donor}>${s.fed}`, version: Math.round(t) * 1000 + Math.round(Math.min(999, bright * 100)), texture: { width: n, data }, rel, radius: s.width_au * k };
 }
 
 /** Rings drawn across a disc. */

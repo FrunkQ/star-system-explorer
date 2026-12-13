@@ -209,6 +209,7 @@ sse.orbit.period | formula | yes | semi_major_axis orbit.semi_major_axis [m], to
 sse.orbit.roche_limit | formula | yes | primary_radius body.radius [m], primary_density body.bulk_density [m^-3 kg], satellite_density satellite.bulk_density [m^-3 kg] | roche_limit body.roche_limit [m]
 sse.orbit.roche_lobe | formula | yes | mass_ratio binary.mass_ratio [1], separation orbit.semi_major_axis [m] | lobe_radius binary.roche_lobe_radius [m]
 sse.orbit.semi_major_axis_from_period | formula | yes | period orbit.period [s], total_mass orbit.total_mass [kg] | semi_major_axis orbit.semi_major_axis [m]
+sse.orbit.stream_width | formula | yes | temperature star.effective_temperature [K], period orbit.period [s] | stream_width binary.stream_width [m]
 sse.orbit.total_mass | formula | yes | host_mass orbit.host_mass [kg], body_mass body.mass [kg] | total_mass orbit.total_mass [kg]
 sse.outflow.dust_shell | formula | yes | luminosity body.luminosity [m^2 kg s^-3], radius body.radius [m], teff body.effective_temperature [K], mass_loss_rate outflow.mass_loss_rate [kg s^-1], wind_speed outflow.wind_speed [m s^-1] | condensation_radius outflow.condensation_radius [m], dust_depth outflow.dust_depth [1], dust_luminosity outflow.dust_luminosity [m^2 kg s^-3], dust_temperature outflow.dust_temperature [K]
 sse.outflow.giant_mass_loss | formula | yes | luminosity body.luminosity [m^2 kg s^-3], radius body.radius [m], mass body.mass [kg], teff body.effective_temperature [K] | mass_loss_rate outflow.mass_loss_rate [kg s^-1]

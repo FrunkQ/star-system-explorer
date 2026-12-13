@@ -1057,12 +1057,21 @@ pub(crate) fn read_activity(
 ) -> Out {
     use sse_activity::*;
     use sse_core::time::Instant;
+    /// GP5: the star's nearest partner, so its spin can be held to their
+    /// orbit by tides (the period from `sse.orbit.period`).
+    #[derive(serde::Deserialize)]
+    struct Partner {
+        semi_major_axis_m: f64,
+        mass_kg: f64,
+    }
     #[derive(serde::Deserialize)]
     struct Item {
         #[serde(flatten)]
         star: Star,
         #[serde(default)]
         targets: Vec<Target>,
+        #[serde(default)]
+        partner: Option<Partner>,
     }
     #[derive(serde::Deserialize)]
     struct Window {
@@ -1093,8 +1102,18 @@ pub(crate) fn read_activity(
         .transpose()?;
     let mut out = vec![];
     for (n, v) in stars.into_iter().enumerate() {
-        let it: Item =
+        let mut it: Item =
             serde_json::from_value(v).map_err(|e| err("bad_activity", format!("star {n}: {e}")))?;
+        if let (None, Some(p)) = (it.star.companion_period_s, &it.partner) {
+            if p.semi_major_axis_m > 0.0 && p.mass_kg > 0.0 {
+                let got = sse_physics::run(
+                    "sse.orbit.period",
+                    &[p.semi_major_axis_m, it.star.mass_kg + p.mass_kg],
+                )
+                .map_err(|e| err("bad_activity", format!("star {n}: partner: {e}")))?;
+                it.star.companion_period_s = got.first().copied();
+            }
+        }
         let a = activity(&seed, &it.star, &set).map_err(|e| err("bad_activity", e))?;
         let age = match at_s {
             Some(t) => t.0,

@@ -43,6 +43,30 @@ star next to a big and they will start feeding off each other" and "and deformin
   waits for the massive-star winds block (F-GP3). Ramachandran et al. 2025 also find no focused overflow.
 - Neither showcase pair can be opened as a system on the chart yet. Their partners are drawn only in the system view.
 
+## GP5 follow-up: the stream's end and the stars' faces (Alex 13 Dec 2026, 17:59 to 18:03)
+- Alex: the stream looked like "little stubby sticks"; the stars looked like "uniform discs" with no cells, spots or
+  weather; "all general physics block led solution?".
+- The stream did reach the disc rim in the kernel (its end at the disc's outer edge in all three test pairs). Two things
+  hid it: the steady thin disc's rim is about 1,000 K in a quiet pair (black in True), and the hot spot was a fixed
+  white dot. Now the hot spot carries `temperature_k`: its power (`sse.feed.hot_spot`) over a circle the stream's width
+  across, through `sse.light.effective_temperature` (about 10,500 K for a red dwarf onto an 8 Sun hole, 15,000 K for an
+  SS 433-like giant, 6,700 K for a white dwarf pair). It is drawn as a soft glow the stream's width across, its colour
+  that temperature's and its brightness its visible surface brightness over the donor's (`hotSpotGlow`).
+- Companions were drawn bare (`readingStar`), no activity, no halo. Now the chart reads every star in the system with
+  `readLiveStar` like the main star (`companionStars`), and System3D draws main and companions through one painter
+  (`paintStar`, own face and halo buffers per star).
+- A star's activity now knows its nearest partner: `readLiveStar` sends `partner` (`partnerOf`: the star it orbits or
+  one orbiting it, black holes and other remnants included, never a planet) and `read_activity` turns it into the
+  companion period through `sse.orbit.period`, so the existing tidal-lock rule in `sse-activity` holds the spin. Measured:
+  a 0.5 Sun red dwarf alone spins in 94 days and is quiet; 0.012 au from an 8 Sun hole it spins in 0.165 days, reads
+  "saturated", about 130 spot groups (11% of its face) and about 420 flares a year. A hot (8,500 K) giver has no churning
+  layer and so no spots.
+- The teardrop wears the face picture, which is drawn already turning, so spots go round with the star.
+- Left, logged in F-GP5: the outer disc and the giver's facing side are not warmed by the inner disc's light (how much
+  light leaves along the disc's plane depends on its shape: with the thick-disc package); the spot is a soft round glow,
+  not the shock's shape. Spots look hard-edged: that is the shared spot drawing every star uses.
+- Shots: project files `sse4/handover-screens/GP5-screens/` red-dwarf-live, red-dwarf-live-close, cv-hot-spot, face-rdbh.
+
 ## Tests
 - `sse-time` flow tests: Roche surface against Eggleton (1.5%), L1 reach, round when small; a star slid to 0.02 au
   from a 10 Sun hole overfills, is shaped and feeds, and at 1 au gives nothing; the facts' rate wins; pull 0 at L1.
@@ -50,4 +74,8 @@ star next to a big and they will start feeding off each other" and "and deformin
   the showcase pairs are fed by their own flow (X1 fed, Cygnus X-1 not, its lobe fill in the words).
 - `renderer/test/pair-look.test.ts`: mesh faces out (seen red with the winding flipped), darkening exponents,
   frame, stream ends, disc hotter inside.
-- Goldens: the pairs area (a `pair_now` line) and the exotic area (the black-holes fixture).
+- Goldens: the pairs area (a `pair_now` line; the follow-up adds the hot spot's temperature and two blocks to the pairs
+  lines) and the exotic area (the black-holes fixture). No core golden change.
+- Follow-up: `sse-kernel` `a_partner_holds_a_stars_spin_to_the_orbit` (alone: "age"; with the hole: "tides", 0.165 d);
+  `renderer/test/live-star.test.ts` partner test (seen red with the partner left out of the read); the light-path test
+  counts four Black holes pictures (Cygnus X-1 is the fourth, GP4).
