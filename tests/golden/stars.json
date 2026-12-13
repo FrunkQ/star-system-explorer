@@ -1,7 +1,7 @@
 {
   "before": {
     "count": 98,
-    "digest": "3b28258827a281f0551a0eca0c1e2c5e870aa2acf2ed480809ad2131ce9a2136"
+    "digest": "c18710176ae03de9af9b2376a00654d28f0797202dbeb45cf678b05860dff59d"
   },
   "birth": {
     "address": "u:g5/cell:988_0_0/sys:f138000k0",
@@ -13,7 +13,7 @@
     "cluster_mass_msun": 94.80728085727728,
     "feh": -0.052414733551558,
     "k40_rel": 0.40712297341279274,
-    "mass_msun": 0.5912230731944501,
+    "mass_msun": 0.8800935084124755,
     "mg_si": 1.0,
     "population": "thin disc",
     "r_process_rel": 0.7668193942449506
@@ -25,7 +25,7 @@
   ],
   "now": {
     "count": 91,
-    "digest": "20ec1bbdd833099c1fba5b64a7104c745f53024851c1da44593abcfd0ea31a92"
+    "digest": "6753152713955e39b5da4cd0e2392ce1aa2f3387c8d27dca25d9d1933a6fbc42"
   },
   "pin": {
     "address": "u:g5/cell:988_0_0/sys:f138000k0",
@@ -38,7 +38,13 @@
       0
     ],
     "cluster_mass_msun": 94.80728085727728,
-    "companions": [],
+    "companions": [
+      {
+        "a_au": 43.675684773296744,
+        "e": 0.28304995043677916,
+        "mass_msun": 0.2888704352180254
+      }
+    ],
     "feh": -0.052414733551558,
     "frame": 138000,
     "k40_fe": -0.33785965671237284,

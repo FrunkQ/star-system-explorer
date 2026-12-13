@@ -1997,6 +1997,726 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.core_at_death",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "metallicity",
+     "letter": "feh"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_core",
+     "letter": "Mc"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543, eq. 66 (core mass at the base of the asymptotic giant branch) with its metallicity coefficients, and eq. 75 (carbon-oxygen core at collapse). https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+    "Checked against the COMPAS (constants.h, BaseStar.cpp) and COSMIC (zdata.h, SSE_zcnsts.f, SSE_zfuncs.f mcagbf) population codes, 13 Dec 2026."
+   ],
+   "shown": "M_c = (B M^C + D)^(1/4),  B, C, D polynomials in ζ = [Fe/H] (Hurley et al. 2000 eq. 66)",
+   "equation": {
+    "name": "How big a star's helium core grows before it dies",
+    "formula": "z = feh\nb = (b0 + b1 * z + b2 * z^2 + b3 * z^3)^4\nc = 4 * (c0 + c1 * z + c2 * z^2 + c3 * z^3)\nd = (d0 + d1 * z)^4\nMc = Ms * (b * (M / Ms)^c + d)^(1/4)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "the star's mass on the main sequence",
+      "valid": [
+       1e+29,
+       4e+32
+      ]
+     },
+     "feh": {
+      "kind": "star.metallicity_dex",
+      "unit": "1",
+      "name": "its metals against the Sun's, [Fe/H] in dex (the fits' own scale)",
+      "valid": [
+       -4.0,
+       1.0
+      ]
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "b0": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient b0"
+     },
+     "b1": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient b1"
+     },
+     "b2": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient b2"
+     },
+     "b3": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient b3"
+     },
+     "c0": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient c0"
+     },
+     "c1": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient c1"
+     },
+     "c2": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient c2"
+     },
+     "c3": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient c3"
+     },
+     "d0": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient d0"
+     },
+     "d1": {
+      "kind": "model.hurley_core_coefficient",
+      "unit": "1",
+      "name": "fit coefficient d1"
+     }
+    },
+    "outputs": {
+     "Mc": {
+      "kind": "star.core_mass",
+      "unit": "kg",
+      "name": "helium core at the base of the asymptotic giant branch"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, MNRAS 315, 543",
+     "doi": "10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 66 and appendix coefficients"
+    },
+    "explain": {
+     "curious": "What a star leaves behind when it dies is decided deep inside it, by how big its spent core grew. Heavier stars grow far bigger cores, and stars poor in metals grow slightly bigger ones still.",
+     "science": "The helium core mass at the base of the asymptotic giant branch, Hurley, Pols and Tout's fit to the Pols et al. 1998 tracks across 1e-4 to 0.03 in Z. Metallicity enters through the fit's coefficients, read at the star's [Fe/H] on the fits' own scale. A star that has lost its envelope to a partner passes its bare helium mass instead."
+    },
+    "examples": [
+     {
+      "M": 2.9826148060470766e+30,
+      "feh": 0.0,
+      "Mc": 1.030085121906956e+30
+     },
+     {
+      "M": 3.976819741396102e+31,
+      "feh": 0.0,
+      "Mc": 1.429395464723345e+31
+     },
+     {
+      "M": 3.976819741396102e+31,
+      "feh": -1.0,
+      "Mc": 1.5038733339388294e+31
+     }
+    ]
+   },
+   "models": {
+    "b0": {
+     "value": 0.1445216,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): B polynomial in [Fe/H], term 0"
+    },
+    "b1": {
+     "value": -0.06180219,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): B polynomial in [Fe/H], term 1"
+    },
+    "b2": {
+     "value": 0.03093878,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): B polynomial in [Fe/H], term 2"
+    },
+    "b3": {
+     "value": 0.0156709,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): B polynomial in [Fe/H], term 3"
+    },
+    "c0": {
+     "value": 1.304129,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): C polynomial in [Fe/H], term 0"
+    },
+    "c1": {
+     "value": 0.1395919,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): C polynomial in [Fe/H], term 1"
+    },
+    "c2": {
+     "value": 0.004142455,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): C polynomial in [Fe/H], term 2"
+    },
+    "c3": {
+     "value": -0.009732503,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): C polynomial in [Fe/H], term 3"
+    },
+    "d0": {
+     "value": 0.5114149,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): D polynomial in [Fe/H], term 0"
+    },
+    "d1": {
+     "value": -0.0116085,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000, MNRAS 315, 543, eq. 66 and its metallicity coefficients (checked in COMPAS constants.h and COSMIC zdata.h): D polynomial in [Fe/H], term 1"
+    }
+   }
+  },
+  {
+   "id": "sse.remnant.white_dwarf_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "initial_mass",
+     "letter": "Mi"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "white_dwarf_mass",
+     "letter": "Mw"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "models": {
+    "w1": {
+     "value": 2.8,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: first break, solar masses"
+    },
+    "w2": {
+     "value": 3.65,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: second break, solar masses"
+    },
+    "u1": {
+     "value": 0.08,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: slope below the first break"
+    },
+    "v1": {
+     "value": 0.489,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: intercept below the first break"
+    },
+    "u2": {
+     "value": 0.187,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: slope between the breaks"
+    },
+    "v2": {
+     "value": 0.184,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: intercept between the breaks"
+    },
+    "u3": {
+     "value": 0.107,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: slope above the second break"
+    },
+    "v3": {
+     "value": 0.471,
+     "grade": "fitted",
+     "source": "Cummings et al. 2018, ApJ 866, 21, MIST initial-final mass relation: intercept above the second break"
+    }
+   },
+   "positive": [
+    {
+     "port": "initial_mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Cummings, J. D. et al. 2018, White dwarf initial-final mass relation, ApJ 866, 21 (MIST fit, three pieces). https://doi.org/10.3847/1538-4357/aadfd6"
+   ],
+   "shown": "M_WD = u M_i + v, three pieces (Cummings et al. 2018, MIST)",
+   "equation": {
+    "name": "How heavy a white dwarf a star leaves",
+    "formula": "mi = Mi / Ms\nMw = Ms * (if mi < w1 then u1 * mi + v1 else if mi < w2 then u2 * mi + v2 else u3 * mi + v3)",
+    "inputs": {
+     "Mi": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "the star's mass on the main sequence",
+      "valid": [
+       1e+29,
+       4e+32
+      ]
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "w1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "first break, solar masses"
+     },
+     "w2": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "second break, solar masses"
+     },
+     "u1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "slope below the first break"
+     },
+     "v1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "intercept below the first break"
+     },
+     "u2": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "slope between the breaks"
+     },
+     "v2": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "intercept between the breaks"
+     },
+     "u3": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "slope above the second break"
+     },
+     "v3": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "intercept above the second break"
+     }
+    },
+    "outputs": {
+     "Mw": {
+      "kind": "remnant.mass",
+      "unit": "kg",
+      "name": "the white dwarf it would leave"
+     }
+    },
+    "source": {
+     "text": "Cummings, J. D. et al. 2018, ApJ 866, 21",
+     "doi": "10.3847/1538-4357/aadfd6",
+     "where": "MIST-based fit, three pieces"
+    },
+    "explain": {
+     "curious": "A Sun-like star ends as a white dwarf about half the Sun's mass; heavier stars leave heavier ones, up to about 1.3.",
+     "science": "Cummings et al. 2018's initial-final mass relation from white dwarfs in clusters, fitted on MIST ages, three linear pieces; extrapolated below 0.87 solar masses, stars that have not yet died anywhere. A star that loses more to a partner keeps no more than it has left (sse.remnant.from_core)."
+    },
+    "examples": [
+     {
+      "Mi": 2.9826148060470766e+30,
+      "Mw": 1.210941611255113e+30
+     },
+     {
+      "Mi": 5.965229612094153e+30,
+      "Mw": 1.4813653536700476e+30
+     },
+     {
+      "Mi": 1.1930459224188306e+31,
+      "Mw": 2.2131001860869308e+30
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.from_core",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "final_mass",
+     "letter": "Mf"
+    },
+    {
+     "port": "helium_core",
+     "letter": "Mc"
+    },
+    {
+     "port": "white_dwarf_mass",
+     "letter": "Mw"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "remnant_mass",
+     "letter": "Mr"
+    },
+    {
+     "port": "kind",
+     "letter": "k"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun",
+    "Mch": "sheet/M_ch"
+   },
+   "models": {
+    "lo": {
+     "value": 2.25,
+     "grade": "fitted",
+     "source": "Hurley et al. 2002 (BSE) and COSMIC: the heaviest core at the base of the asymptotic giant branch that still ends as a (oxygen-neon) white dwarf when the giant's winds take its envelope first; about 8.2 solar masses at solar metals"
+    },
+    "hi": {
+     "value": 2.25,
+     "grade": "assumed",
+     "source": "top of the electron-capture band (BSE and COSMIC: 1.6 to 2.25 when the core reaches the Chandrasekhar mass); equal to lo, so a lone star has no band (its winds strip it first, F-GP3); a pair-stripped core can be given one by lowering lo"
+    },
+    "ec": {
+     "value": 1.38,
+     "grade": "fitted",
+     "source": "BSE and COSMIC: an electron-capture collapse leaves 1.38 solar masses of baryons, no fallback"
+    },
+    "nsmax": {
+     "value": 2.5,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012: the heaviest neutron star, solar masses (COMPAS's default; StarTrack and COSMIC use 3)"
+    },
+    "bh": {
+     "value": 0.9,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012: a black hole's mass is about 90 percent of the baryons that fell in"
+    },
+    "ca": {
+     "value": 0.773,
+     "grade": "fitted",
+     "source": "Hurley et al. 2000 eq. 75: carbon-oxygen core per solar mass of helium core"
+    },
+    "cb": {
+     "value": 0.35,
+     "grade": "fitted",
+     "source": "Hurley et al. 2000 eq. 75: offset, solar masses"
+    },
+    "x1": {
+     "value": 2.5,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): carbon-oxygen core below which 0.2 falls back"
+    },
+    "x2": {
+     "value": 3.5,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): core where the linear fallback starts"
+    },
+    "x3": {
+     "value": 6.0,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): core where the proto-core grows to its third value"
+    },
+    "x4": {
+     "value": 11.0,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): core above which everything falls back"
+    },
+    "p1": {
+     "value": 1.2,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): proto-neutron star below x2"
+    },
+    "p2": {
+     "value": 1.3,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): proto-neutron star from x2 to x3"
+    },
+    "p3": {
+     "value": 1.4,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): proto-neutron star from x3 to x4"
+    },
+    "p4": {
+     "value": 1.6,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): proto-neutron star above x4"
+    },
+    "f0": {
+     "value": 0.2,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): fallback below x1, solar masses"
+    },
+    "fa": {
+     "value": 0.5,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): fallback slope from x1 to x2"
+    },
+    "fb": {
+     "value": 1.05,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): fallback offset from x1 to x2"
+    },
+    "a0": {
+     "value": 0.133,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): a2 = a0 - a1 / (M - M_proto)"
+    },
+    "a1": {
+     "value": 0.093,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): a2 = a0 - a1 / (M - M_proto)"
+    },
+    "nb": {
+     "value": 0.075,
+     "grade": "fitted",
+     "source": "Fryer et al. 2012, ApJ 749, 91, section 4.3 delayed engine (checked in COMPAS GiantBranch.cpp and COSMIC assign_remnant.f): a neutron star's binding loss, M_bar - M_grav = nb M_grav^2"
+    }
+   },
+   "positive": [
+    {
+     "port": "final_mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Fryer, C. L. et al. 2012, Compact remnant mass function: dependence on the explosion mechanism and metallicity, ApJ 749, 91, the delayed engine (proto-core and fallback by carbon-oxygen core mass; neutron stars' binding loss; black holes 90 percent of their baryonic mass; neutron stars up to 2.5 solar masses). https://doi.org/10.1088/0004-637X/749/1/91",
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543, eq. 66 (core mass at the base of the asymptotic giant branch) with its metallicity coefficients, and eq. 75 (carbon-oxygen core at collapse). https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Evolution of binary stars and the effect of tides on binary populations, MNRAS 329, 897: a core of 1.6 to 2.25 solar masses at the base of the asymptotic giant branch ends in an electron-capture collapse (1.38 solar masses, no fallback), as BSE and COSMIC set it. https://doi.org/10.1046/j.1365-8711.2002.05038.x",
+    "Checked against COMPAS (GiantBranch.cpp, Fryer delayed) and COSMIC (assign_remnant.f, ecsn 2.25 and ecsn_mlow 1.6), 13 Dec 2026."
+   ],
+   "shown": "core < lo: white dwarf (at most M_f);  lo to hi: electron capture (1.38 M☉, empty by default);  above: Fryer et al. 2012 delayed, M_CO = max(1.44, 0.773 M_c − 0.35)",
+   "equation": {
+    "name": "What a dying star leaves behind, from its core",
+    "formula": "mf = Mf / Ms\nmc = Mc / Ms\nco = min(mf, max(Mch, ca * mc - cb))\npr = if co < x2 then p1 else if co < x3 then p2 else if co < x4 then p3 else p4\nen = max(mf - pr, 0)\na2 = if en <= 0 then a0 else a0 - a1 / en\nfl = if co < x1 then f0 else if co < x2 then fa * co - fb else if co < x4 then clamp(a2 * co + 1 - x4 * a2, 0, 1) * en else en\nbar = if mc <= hi then ec else min(mf, pr + fl)\nns = (sqrt(1 + 4 * nb * bar) - 1) / (2 * nb)\nk = if mc < lo then 0 else if ns <= nsmax then 1 else 2\nMr = Ms * (if k < 1/2 then min(mf, Mw / Ms) else if k < 3/2 then ns else bh * bar)",
+    "inputs": {
+     "Mf": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "what it weighs as it dies (after any partner took its envelope)",
+      "valid": [
+       1e+29,
+       4e+32
+      ]
+     },
+     "Mc": {
+      "kind": "star.core_mass",
+      "unit": "kg",
+      "name": "its helium core (or the whole of a bare helium star)",
+      "valid": [
+       1e+29,
+       4e+32
+      ]
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "lo": {
+      "kind": "model.core_white_dwarf_limit",
+      "unit": "1",
+      "name": "largest core that ends as a white dwarf, solar masses"
+     },
+     "hi": {
+      "kind": "model.core_capture_limit",
+      "unit": "1",
+      "name": "largest core that collapses by electron capture, solar masses"
+     },
+     "ec": {
+      "kind": "model.capture_remnant",
+      "unit": "1",
+      "name": "baryons an electron-capture collapse leaves, solar masses"
+     },
+     "nsmax": {
+      "kind": "model.neutron_star_max",
+      "unit": "1",
+      "name": "heaviest neutron star, solar masses"
+     },
+     "bh": {
+      "kind": "model.black_hole_share",
+      "unit": "1",
+      "name": "share of the infalling baryons a black hole keeps as mass"
+     },
+     "Mch": {
+      "kind": "constant.M_ch",
+      "unit": "1",
+      "name": "the Chandrasekhar mass, solar masses: the smallest carbon-oxygen core that collapses (Hurley et al. 2000 eq. 75)"
+     },
+     "ca": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "carbon-oxygen core per solar mass of helium core"
+     },
+     "cb": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "offset, solar masses"
+     },
+     "x1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "carbon-oxygen core below which 0.2 falls back"
+     },
+     "x2": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "core where the linear fallback starts"
+     },
+     "x3": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "core where the proto-core grows to its third value"
+     },
+     "x4": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "core above which everything falls back"
+     },
+     "p1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "proto-neutron star below x2"
+     },
+     "p2": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "proto-neutron star from x2 to x3"
+     },
+     "p3": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "proto-neutron star from x3 to x4"
+     },
+     "p4": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "proto-neutron star above x4"
+     },
+     "f0": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "fallback below x1, solar masses"
+     },
+     "fa": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "fallback slope from x1 to x2"
+     },
+     "fb": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "fallback offset from x1 to x2"
+     },
+     "a0": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "a2 = a0 - a1 / (M - M_proto)"
+     },
+     "a1": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "a2 = a0 - a1 / (M - M_proto)"
+     },
+     "nb": {
+      "kind": "model.remnant_fit",
+      "unit": "1",
+      "name": "a neutron star's binding loss, M_bar - M_grav = nb M_grav^2"
+     },
+     "Mw": {
+      "kind": "remnant.mass",
+      "unit": "kg",
+      "name": "the white dwarf it would leave (sse.remnant.white_dwarf_mass)",
+      "valid": [
+       1e+28,
+       4e+31
+      ]
+     }
+    },
+    "outputs": {
+     "Mr": {
+      "kind": "remnant.mass",
+      "unit": "kg",
+      "name": "the remnant's mass"
+     },
+     "k": {
+      "kind": "remnant.kind",
+      "unit": "1",
+      "name": "0 white dwarf, 1 neutron star, 2 black hole"
+     }
+    },
+    "source": {
+     "text": "Fryer, C. L. et al. 2012, ApJ 749, 91",
+     "doi": "10.1088/0004-637X/749/1/91",
+     "where": "section 4.3, the delayed engine"
+    },
+    "explain": {
+     "curious": "A star does not choose its grave by its name or its starting weight but by the core it built. Strip a big star's outer layers away in a close pair and the same star can end as a neutron star instead of a black hole.",
+     "science": "White dwarfs below a 2.25 solar-mass helium core at the base of the asymptotic giant branch (their mass from Cummings et al. 2018, no more than the star has left); an electron-capture band up to hi (empty for lone stars by default); above that Fryer et al. 2012's delayed engine from the carbon-oxygen core (Hurley et al. 2000 eq. 75) and the mass left at death: a proto-neutron star plus fallback. Neutron stars lose 0.075 M² to binding; heavier than 2.5 solar masses it is a black hole of 90 percent of the baryons. No winds yet: the final mass is what the pair left (fudge register F-GP3); pair-instability is left out."
+    },
+    "examples": [
+     {
+      "Mf": 2.9826148060470766e+30,
+      "Mc": 1.030085121906956e+30,
+      "Mw": 1.210941611255113e+30,
+      "Mr": 1.210941611255113e+30,
+      "k": 0.0
+     },
+     {
+      "Mf": 1.789568883628246e+31,
+      "Mc": 5.047461597016696e+30,
+      "Mw": 2.851379754581005e+30,
+      "Mr": 2.5403596921661036e+30,
+      "k": 1.0
+     },
+     {
+      "Mf": 2.9826148060470766e+31,
+      "Mc": 9.822586493541233e+30,
+      "Mw": 4.1279388915691537e+30,
+      "Mr": 3.3287706228721897e+30,
+      "k": 1.0
+     },
+     {
+      "Mf": 5.965229612094153e+31,
+      "Mc": 2.425468683713343e+31,
+      "Mw": 7.319336734039526e+30,
+      "Mr": 4.093074177255287e+31,
+      "k": 2.0
+     },
+     {
+      "Mf": 2.3860918448376613e+31,
+      "Mc": 2.3860918448376613e+31,
+      "Mw": 7.319336734039526e+30,
+      "Mr": 1.6587436672974434e+31,
+      "k": 2.0
+     }
+    ]
+   }
   }
  ]
 }

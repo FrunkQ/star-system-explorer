@@ -7,6 +7,7 @@
 pub mod assembly;
 pub mod birth;
 pub mod cosmology;
+pub mod death;
 pub mod envelope;
 pub mod epochs;
 pub mod event_tree;
@@ -22,6 +23,7 @@ pub mod ledger;
 pub mod model;
 pub mod nucleus;
 pub mod origin;
+pub mod pairs;
 pub mod patch;
 pub mod remains;
 pub mod rings;
@@ -123,6 +125,8 @@ pub fn ops() -> Vec<(&'static str, CostClass, &'static str)> {
     ]
 }
 
+#[cfg(test)]
+mod pairs_tests;
 #[cfg(test)]
 mod tests;
 

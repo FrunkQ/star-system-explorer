@@ -1093,6 +1093,7 @@ dependencies = [
  "sse-builtin",
  "sse-chronicle",
  "sse-core",
+ "sse-cosmos",
  "sse-flow",
  "sse-formation",
  "sse-pack",

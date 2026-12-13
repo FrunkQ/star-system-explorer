@@ -11,8 +11,7 @@ use sse_core::{Address, Draws, Seed, Stream};
 
 pub const REF_KROUPA: &str =
     "Kroupa, P. 2001, MNRAS 322, 231: initial mass function, slopes 1.3 below 0.5 and 2.3 above. arXiv:astro-ph/0009005";
-pub const REF_DK13: &str = "Duchene, G. and Kraus, A. 2013, ARA&A 51, 269, table 1: multiplicity fraction against primary mass. arXiv:1303.3028";
-pub const REF_RAGHAVAN: &str = "Raghavan, D. et al. 2010, ApJS 190, 1: solar-type multiples, log-normal periods (mean log P = 5.03 days, sigma 2.28), flat mass ratios, triples 8 and higher orders 3 of 44 percent (folded into triples here). arXiv:1007.0414";
+pub const REF_MD17: &str = "Moe, M. and Di Stefano, R. 2017, ApJS 230, 15, table 13: companions by primary mass and period (the base-cosmology pack's stars.pairs, read through sse_cosmos::pairs)";
 pub const REF_EGGLETON: &str = "Eggleton, P. P. 1983, ApJ 268, 368: Roche-lobe radius";
 pub const REF_MARDLING: &str =
     "Mardling, R. A. and Aarseth, S. J. 2001, MNRAS 321, 398 (Tidal interactions in star cluster simulations): stability criterion for hierarchical triples, used here as an order of magnitude";
@@ -34,28 +33,10 @@ pub fn kroupa_quantile(u: f64) -> f64 {
     }
 }
 
-/// Multiplicity fraction (companion stars, any number) against primary mass,
-/// Duchene and Kraus 2013, interpolated in log mass between their bins.
+/// Share of primaries of this mass with at least one companion, from the
+/// one starting table.
 pub fn multiplicity_fraction(mass: f64) -> f64 {
-    const PTS: [(f64, f64); 6] = [
-        (0.1, 0.22),
-        (0.3, 0.26),
-        (1.0, 0.44),
-        (3.0, 0.50),
-        (12.0, 0.60),
-        (30.0, 0.80),
-    ];
-    if mass <= PTS[0].0 {
-        return PTS[0].1;
-    }
-    for w in PTS.windows(2) {
-        let ((m0, f0), (m1, f1)) = (w[0], w[1]);
-        if mass <= m1 {
-            let x = (m::log10(mass) - m::log10(m0)) / (m::log10(m1) - m::log10(m0));
-            return f0 + (f1 - f0) * x;
-        }
-    }
-    PTS[5].1
+    sse_cosmos::pairs::base().multiple_share(mass)
 }
 
 /// A star's place in its system: the primary, or a companion orbiting the
@@ -116,65 +97,29 @@ pub struct StarPins {
 pub struct CompanionPin {
     pub mass: f64,
     pub a_au: f64,
+    /// Kept when the galaxy drew it; drawn here when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub e: Option<f64>,
 }
 
 /// Orbital period in days from separation (AU) and total mass (solar masses):
 /// Kepler's third law in solar units.
 pub fn period_days(a_au: f64, mass: f64) -> f64 {
-    365.25 * m::sqrt(a_au * a_au * a_au / mass)
+    sse_cosmos::pairs::period_from_a(a_au, mass)
 }
 
 pub fn semi_major_axis_au(p_days: f64, mass: f64) -> f64 {
-    let p = p_days / 365.25;
-    m::cbrt(mass * p * p)
+    sse_cosmos::pairs::a_from_period(p_days, mass)
 }
 
-/// Roche-lobe radius over separation for mass ratio `q` = donor / accretor.
+/// Roche-lobe radius over separation for mass ratio `q` = donor / accretor
+/// (the `sse.orbit.roche_lobe` atom).
 pub fn roche_lobe_fraction(q: f64) -> f64 {
-    let q13 = m::cbrt(q);
-    let q23 = q13 * q13;
-    0.49 * q23 / (0.6 * q23 + m::ln(1.0 + q13))
+    sse_physics::run("sse.orbit.roche_lobe", &[q, 1.0]).expect("roche lobe block")[0]
 }
 
-fn companion_orbit(
-    d: &StarDraws,
-    base: u64,
-    inner_mass: f64,
-    total: f64,
-    min_a: f64,
-    pinned_a: Option<f64>,
-) -> BinaryOrbit {
-    // Raghavan 2010 periods; resampled upward (counters base+10k) until the
-    // orbit clears `min_a` (stability for the outer orbit of a triple). A
-    // pinned separation is kept, raised to `min_a` only if it is inside it.
-    let mut k = 0;
-    let (p, a) = loop {
-        if let Some(a) = pinned_a {
-            let a = a.max(min_a);
-            break (period_days(a, total), a);
-        }
-        let z =
-            sse_resolve::dist::std_normal_quantile(d.u(base + 10 * k).clamp(1e-12, 1.0 - 1e-12));
-        let logp = 5.03 + 2.28 * z;
-        let p = m::pow(10.0, logp.clamp(-0.5, 10.0));
-        let a = semi_major_axis_au(p, total);
-        if a >= min_a || k == 20 {
-            break (p, a.max(min_a));
-        }
-        k += 1;
-    };
-    // Tidal circularisation below about 12 days (Raghavan figure 14).
-    let e = if p < 12.0 { 0.0 } else { 0.8 * d.u(base + 1) };
-    // The period follows from the (possibly raised) separation.
-    BinaryOrbit {
-        period_days: period_days(a, total),
-        semi_major_axis_au: a,
-        eccentricity: e,
-        inner_mass,
-    }
-}
-
-/// Stage 2: the stars of one system.
+/// Stage 2: the stars of one system. Companions come from the one
+/// starting table (`sse_cosmos::pairs`), the same draw the galaxy map makes.
 pub fn form_stars(
     fits: &crate::hurley::Fits,
     seed: &Seed,
@@ -183,56 +128,51 @@ pub fn form_stars(
     system_mass: Option<f64>,
 ) -> Result<Vec<Star>, crate::lifeline::OutOfRange> {
     let d = StarDraws::new(seed, system);
-    let ratio = |i: u64| 0.1 + 0.9 * d.u(100 * i);
-    let drawn_count = |m: f64| {
-        if d.u(1) >= multiplicity_fraction(m) {
-            1
-        } else if d.u(2) < 11.0 / 44.0 {
-            3
-        } else {
-            2
-        }
-    };
-    // A fixed cloud-core mass (G0) is shared by its stars: primary M / (1 + sum q).
-    // Companions that would fall below the fits' 0.1 solar masses are dropped
-    // (they would be brown dwarfs, which F5 places as substellar objects).
+    let table = sse_cosmos::pairs::base();
+    let u = |k: u64| d.u(10 + k);
+    let n_pin = pins.count.map(|c| c.clamp(1, 3) - 1);
     let known = &pins.companions[..pins.companions.len().min(2)];
-    let (primary, count, masses) = match (pins.primary_mass, system_mass) {
-        // Companions handed down (a drawn star's): the count and masses are
-        // theirs; the primary is the pin, else what is left of the core.
-        (p, total) if !known.is_empty() => {
-            let theirs: Vec<f64> = known.iter().map(|c| c.mass.max(MASS_RANGE.0)).collect();
-            let sum: f64 = theirs.iter().sum();
-            let p = p
-                .or(total.map(|t| t - sum))
-                .filter(|p| *p >= MASS_RANGE.0)
-                .unwrap_or_else(|| kroupa_quantile(d.u(0)));
-            (p, 1 + known.len() as u64, theirs)
+    let (primary, drawn) = if !known.is_empty() {
+        // Companions handed down (a drawn star's): theirs exactly; the
+        // primary is the pin, else what is left of the core.
+        let sum: f64 = known.iter().map(|c| c.mass.max(MASS_RANGE.0)).sum();
+        let p = pins
+            .primary_mass
+            .or(system_mass.map(|t| t - sum))
+            .filter(|p| *p >= MASS_RANGE.0)
+            .unwrap_or_else(|| kroupa_quantile(d.u(0)));
+        // Eccentricities not handed down are drawn on the table's own keys.
+        let fresh = table.draw(p, Some(known.len() as u32), &u);
+        let mut inner = p;
+        let mut out = vec![];
+        for (j, c) in known.iter().enumerate() {
+            let mass = c.mass.max(MASS_RANGE.0);
+            let total = inner + mass;
+            let e = c.e.or_else(|| fresh.get(j).map(|f| f.e)).unwrap_or(0.0);
+            out.push(sse_cosmos::pairs::Drawn {
+                mass_msun: mass,
+                period_days: period_days(c.a_au, total),
+                a_au: c.a_au,
+                e,
+                inner_mass_msun: inner,
+            });
+            inner = total;
         }
-        (None, Some(total)) => {
-            if total < MASS_RANGE.0 {
-                return Err(crate::lifeline::OutOfRange(format!(
-                    "the cloud core holds {total:.3} solar masses, below the 0.1 of the smallest star: a brown dwarf system"
-                )));
-            }
-            let mut n = pins.count.unwrap_or_else(|| drawn_count(total)).clamp(1, 3) as u64;
-            loop {
-                let qsum: f64 = (1..n).map(ratio).sum();
-                let p = total / (1.0 + qsum);
-                if n == 1 || (1..n).all(|i| ratio(i) * p >= MASS_RANGE.0) {
-                    break (p, n, (1..n).map(|i| ratio(i) * p).collect::<Vec<_>>());
+        (p, out)
+    } else {
+        match (pins.primary_mass, system_mass) {
+            (None, Some(total)) => {
+                if total < MASS_RANGE.0 {
+                    return Err(crate::lifeline::OutOfRange(format!(
+                        "the cloud core holds {total:.3} solar masses, below the 0.1 of the smallest star: a brown dwarf system"
+                    )));
                 }
-                n -= 1;
+                table.draw_shared(total, n_pin, &u)
             }
-        }
-        _ => {
-            let p = pins.primary_mass.unwrap_or_else(|| kroupa_quantile(d.u(0)));
-            let n = pins.count.unwrap_or_else(|| drawn_count(p)).clamp(1, 3) as u64;
-            (
-                p,
-                n,
-                (1..n).map(|i| (ratio(i) * p).max(MASS_RANGE.0)).collect(),
-            )
+            _ => {
+                let p = pins.primary_mass.unwrap_or_else(|| kroupa_quantile(d.u(0)));
+                (p, table.draw(p, n_pin, &u))
+            }
         }
     };
     let mut stars = vec![Star {
@@ -241,24 +181,17 @@ pub fn form_stars(
         life: LifeLine::new(fits, primary)?,
         orbit: None,
     }];
-    let mut inner_mass = primary;
-    let mut inner_a = 0.0_f64;
-    for i in 1..count {
-        // Flat mass ratio against the primary, 0.1 to 1 (Raghavan 2010).
-        let mass = masses[i as usize - 1];
-        let total = inner_mass + mass;
-        // Outer orbit of a triple: periastron beyond about 3 inner separations
-        // (Mardling and Aarseth 2001, order of magnitude).
-        let min_a = if inner_a > 0.0 { 3.5 * inner_a } else { 0.0 };
-        let pinned_a = known.get(i as usize - 1).map(|c| c.a_au);
-        let orbit = companion_orbit(&d, 100 * i + 3, inner_mass, total, min_a, pinned_a);
-        inner_a = orbit.semi_major_axis_au * (1.0 + orbit.eccentricity);
-        inner_mass = total;
+    for (i, c) in drawn.iter().enumerate() {
         stars.push(Star {
-            address: system.child("star", i).expect("valid"),
-            mass,
-            life: LifeLine::new(fits, mass)?,
-            orbit: Some(orbit),
+            address: system.child("star", i as u64 + 1).expect("valid"),
+            mass: c.mass_msun,
+            life: LifeLine::new(fits, c.mass_msun)?,
+            orbit: Some(BinaryOrbit {
+                period_days: c.period_days,
+                semi_major_axis_au: c.a_au,
+                eccentricity: c.e,
+                inner_mass: c.inner_mass_msun,
+            }),
         });
     }
     Ok(stars)

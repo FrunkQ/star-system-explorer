@@ -138,23 +138,11 @@ pub const MASSIVE_BRIGHTENING: f64 = 2.0;
 /// burns on as a hot helium (Wolf-Rayet) star. Same value as the night sky's
 /// `cool_limit_lsun` (sse-cosmos), which reads it from its pack.
 pub const L_HD: f64 = 6.3e5;
-/// Upper initial mass for white dwarfs (HPT00 `Mup` is about 6.1 + 1.0 log Z/0.02
-/// for carbon ignition; 8 solar masses is the usual observed limit).
-pub const M_UP_WD: f64 = 8.0;
-/// Sketch: initial mass above which the remnant is a black hole.
-pub const M_BH: f64 = 25.0;
-
-/// Cummings et al. 2018 (ApJ 866, 21) initial-final mass relation, MIST-based
-/// fit, three pieces; extrapolated below 0.87 solar masses (those stars have
-/// not died yet anywhere in the universe).
+/// Sirius B check and older callers: the white dwarf a lone star of
+/// `mi` solar masses leaves, through the remnant blocks (no Rust copy).
 pub fn white_dwarf_mass(mi: f64) -> f64 {
-    if mi < 2.8 {
-        0.080 * mi + 0.489
-    } else if mi < 3.65 {
-        0.187 * mi + 0.184
-    } else {
-        0.107 * mi + 0.471
-    }
+    let ms = sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun");
+    sse_physics::run("sse.remnant.white_dwarf_mass", &[mi * ms]).expect("white dwarf block")[0] / ms
 }
 
 /// Error for masses outside the fits.
@@ -192,14 +180,13 @@ impl LifeLine {
         } else {
             l_tms
         };
-        let (remnant, remnant_mass) = if no_giant {
-            (Phase::WhiteDwarf, mass)
-        } else if mass < M_UP_WD {
-            (Phase::WhiteDwarf, white_dwarf_mass(mass).min(mass))
-        } else if mass < M_BH {
-            (Phase::NeutronStar, 1.4)
-        } else {
-            (Phase::BlackHole, (0.25 * mass).max(3.0))
+        // The one remnant rule (`sse_cosmos::death`), from the core this
+        // star grows at its own metallicity.
+        let end = sse_cosmos::death::lone(mass, m::log10(fits.z / crate::hurley::Z_SUN));
+        let (remnant, remnant_mass) = match end.kind {
+            sse_cosmos::death::Kind::WhiteDwarf => (Phase::WhiteDwarf, end.mass_msun),
+            sse_cosmos::death::Kind::NeutronStar => (Phase::NeutronStar, end.mass_msun),
+            sse_cosmos::death::Kind::BlackHole => (Phase::BlackHole, end.mass_msun),
         };
         // The giant phase ends where the core it has grown says it must.
         let l_tip = if no_giant {
