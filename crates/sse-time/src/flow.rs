@@ -397,6 +397,11 @@ pub struct Stream {
     pub points_au: Vec<[f64; 2]>,
     pub closest_au: f64,
     pub circularisation_au: f64,
+    /// GP5: the stream's width where it leaves L1 (`sse.orbit.stream_width`,
+    /// from the giver's surface temperature and the period), au; None when
+    /// its temperature is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_au: Option<f64>,
     /// "disc", "star" or "ring" (see `StreamPath::ends`).
     pub ends: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -568,6 +573,16 @@ fn walk(
                             .collect(),
                         closest_au: path.closest * sep,
                         circularisation_au: rc / AU,
+                        width_au: (dn.teff_k > 0.0)
+                            .then(|| {
+                                sse_physics::run(
+                                    "sse.orbit.stream_width",
+                                    &[dn.teff_k, row.period_days * DAY],
+                                )
+                                .ok()
+                            })
+                            .flatten()
+                            .map(|w| w[0] / AU),
                         ends: path.ends,
                         disc: built,
                         hot_spot,
@@ -589,6 +604,10 @@ pub struct StarNow {
     pub mass_msun: f64,
     pub radius_rsun: f64,
     pub phase: String,
+    /// Its surface temperature, K, when known: the stream's width
+    /// (`sse.orbit.stream_width`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub teff_k: Option<f64>,
     /// The gas it is giving now, if the system's facts say
     /// (`star.transfer_rate`), solar masses a year; else worked out from how
     /// far it overfills its lobe.
@@ -676,7 +695,7 @@ pub fn flows_now(
             core_msun: 0.0,
             radius_rsun: s.radius_rsun,
             luminosity_lsun: 0.0,
-            teff_k: 0.0,
+            teff_k: s.teff_k.unwrap_or(0.0),
             lobe_fill: f,
         };
         let total = p.a.mass_msun + p.b.mass_msun;

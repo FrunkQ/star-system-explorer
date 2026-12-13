@@ -184,10 +184,7 @@ fn a_hand_placed_pair_feeds_from_its_facts_alone() {
 }
 
 /// GP4: the Black holes view's showcase pairs are pack data fed by their
-/// own flow: X1's partner overfills its lobe and feeds its hole a disc;
-/// Cygnus X-1's measured partner sits just inside its lobe, so no gas
-/// crosses (its wind feeds it, which waits for the winds block) and the
-/// view says how full its lobe is.
+/// own flow, never a stated rate.
 #[test]
 fn the_showcase_pairs_are_fed_by_their_own_flow() {
     let mut k = crate::Kernel::new();
@@ -211,10 +208,13 @@ fn the_showcase_pairs_are_fed_by_their_own_flow() {
     assert_eq!(paths[0]["address"], "fixture/stellar-hole");
     let x1 = by("fixture/stellar-hole");
     assert!(!x1["feed"].is_null(), "{x1}");
+    // Cygnus X-1 as measured last (Ramachandran et al. 2025): its partner
+    // overfills the Roche lobe drawn without its own light's push, so it
+    // spills over here (fudge register F-GP5), and the words say so.
     let cyg = by("fixture/cygnus-x-1");
-    assert!(cyg["feed"].is_null(), "{cyg}");
+    assert!(!cyg["feed"].is_null(), "{cyg}");
     let about = cyg["about"].as_str().unwrap();
-    assert!(about.contains("fills 9"), "{about}");
+    assert!(about.contains("F-GP5"), "{about}");
     assert!(paths.iter().any(|p| p["address"] == "fixture/quasar"));
     assert_eq!(paths.len(), 4);
 }

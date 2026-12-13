@@ -595,6 +595,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("star.thermal_timescale", "time a star's light takes to carry off its envelope's binding energy"),
     ("binary.mass_ratio", "one star's mass over its partner's"),
     ("binary.roche_lobe_radius", "radius of the sphere with the volume of a star's Roche lobe"),
+    ("binary.stream_width", "width of the stream of gas a star passes to its partner, where it leaves"),
     ("feed.impact_speed", "speed of a stream of gas against what it strikes"),
     ("feed.hot_spot_luminosity", "light given off where a stream of gas strikes a disc or a star"),
     ("binary.l1_distance", "distance from a star to the inner Lagrange point between it and its partner"),

@@ -113,6 +113,7 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
             mass_msun: 10.0,
             radius_rsun: 0.0,
             phase: "black hole".into(),
+            teff_k: None,
             transfer_msun_yr: None,
         },
         b: StarNow {
@@ -120,6 +121,7 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
             mass_msun: 1.0,
             radius_rsun: 1.0,
             phase: "main sequence".into(),
+            teff_k: Some(5800.0),
             transfer_msun_yr: None,
         },
         separation_au: sep,
@@ -143,6 +145,10 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
     assert_eq!((s.donor.as_str(), s.fed.as_str()), ("sun", "hole"));
     assert!(s.rate_msun_yr > 0.0, "{}", s.rate_msun_yr);
     assert!(s.points_au.len() > 2);
+    // As wide as its gas's sound speed carries it while the orbit swings it
+    // round: about a percent of the separation for a Sun-hot giver here.
+    let w = s.width_au.expect("a width") / 0.02;
+    assert!(w > 0.005 && w < 0.05, "{w}");
     let far = flows_now(&[pair(1.0)], &no_disc).expect("read");
     let f = &far.flows[0];
     assert!(f.fill[1] > 0.0 && f.fill[1] < 0.05, "{:?}", f.fill);

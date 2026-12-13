@@ -257,7 +257,7 @@ export interface WireShape {
   colour: string;
 }
 /** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
-export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number] }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] };
+export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number]; /** Its width, display units: drawn as two crossed ribbons along it, one in the orbit's plane (`normal` its pole) and one across it; 0 draws a line. */ width?: number; normal?: Vec3 }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -623,6 +623,13 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const k = c.map((v) => Math.round(v * 256)).join(",");
     let m = flowMats.get(k);
     if (!m) flowMats.set(k, (m = new LineBasicMaterial({ color: new Color(c[0], c[1], c[2]), transparent: true, blending: AdditiveBlending, depthWrite: false })));
+    return m;
+  };
+  const ribbonMats = new Map<string, MeshBasicMaterial>();
+  const ribbonMat = (c: [number, number, number]) => {
+    const k = c.map((v) => Math.round(v * 256)).join(",");
+    let m = ribbonMats.get(k);
+    if (!m) ribbonMats.set(k, (m = new MeshBasicMaterial({ color: new Color(c[0], c[1], c[2]), transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, side: DoubleSide })));
     return m;
   };
   const discMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
@@ -1075,8 +1082,35 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       }
       for (const fl of o.flows ?? []) {
         const g = new BufferGeometry();
-        g.setAttribute("position", new Float32BufferAttribute(fl.points.flat(), 3));
-        scene.add(new Line(g, flowMat(fl.colour)));
+        if (!fl.width || !fl.normal || fl.points.length < 2) {
+          g.setAttribute("position", new Float32BufferAttribute(fl.points.flat(), 3));
+          scene.add(new Line(g, flowMat(fl.colour)));
+          continue;
+        }
+        // Two ribbons crossed along the stream: one in the orbit's plane, one across it, so it has its width seen from
+        // any side. Each its half-width either side of the path.
+        const n = new Vector3(...fl.normal).normalize();
+        const pos: number[] = [];
+        const idx: number[] = [];
+        const h = fl.width / 2;
+        for (const across of [0, 1]) {
+          const base = pos.length / 3;
+          for (let i = 0; i < fl.points.length; i++) {
+            const p = fl.points[i]!;
+            const q = fl.points[Math.min(fl.points.length - 1, i + 1)]!;
+            const r = fl.points[Math.max(0, i - 1)]!;
+            const t = new Vector3(q[0] - r[0], q[1] - r[1], q[2] - r[2]).normalize();
+            const side = across === 0 ? new Vector3().crossVectors(n, t).normalize() : n.clone();
+            pos.push(p[0] + side.x * h, p[1] + side.y * h, p[2] + side.z * h, p[0] - side.x * h, p[1] - side.y * h, p[2] - side.z * h);
+            if (i < fl.points.length - 1) {
+              const a = base + 2 * i;
+              idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+            }
+          }
+        }
+        g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        scene.add(new Mesh(g, ribbonMat(fl.colour)));
       }
       for (const dc of o.discs ?? []) {
         // Rings from the inner edge out, each its own colour; the annulus in the orbit's plane.

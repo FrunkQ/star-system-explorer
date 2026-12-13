@@ -31,6 +31,10 @@ export interface StreamRead {
   rate_msun_yr: number;
   /** In the stream's frame: the fed star at the origin, the donor along +x, the orbit turning toward +y; au. */
   points_au: [number, number][];
+  /** Its width where it leaves L1 (sound speed over the orbit's angular speed), au, when the giver's temperature is known. */
+  width_au?: number;
+  /** Where it strikes the disc or the fed star, in the same frame. */
+  hot_spot?: { on: string; at_au: [number, number]; speed_kms: number; luminosity_w: number };
   disc?: DiscRead;
 }
 
@@ -152,12 +156,14 @@ export function visibleOver(t_k: number, ref_k: number): number {
 
 /** The stream as points in the drawing (`f` the fed star's frame, the donor along its x). Its colour is the donor's
  * gas, drawn faint (fudge register F-GP5: the stream's brightness is a drawing's until its optical depth is read). */
-export function streamLine(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { points: Vec3[]; colour: [number, number, number] } {
+export function streamLine(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3; hot?: Vec3 } {
   const y = cross(f.z, f.x);
   const k = f.scale / separation_au;
-  const points = s.points_au.map(([u, v]): Vec3 => [f.at[0] + (f.x[0] * u + y[0] * v) * k, f.at[1] + (f.x[1] * u + y[1] * v) * k, f.at[2] + (f.x[2] * u + y[2] * v) * k]);
+  const at = ([u, v]: [number, number]): Vec3 => [f.at[0] + (f.x[0] * u + y[0] * v) * k, f.at[1] + (f.x[1] * u + y[1] * v) * k, f.at[2] + (f.x[2] * u + y[2] * v) * k];
+  const points = s.points_au.map(at);
   const c = hexLinear(thermalColour(donor_k));
-  return { points, colour: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6] };
+  // Its width is the kernel's (sse.orbit.stream_width); without the giver's temperature it is drawn as a line.
+  return { points, colour: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], width: (s.width_au ?? 0) * k, normal: f.z, ...(s.hot_spot ? { hot: at(s.hot_spot.at_au) } : {}) };
 }
 
 /** Rings drawn across a disc. */

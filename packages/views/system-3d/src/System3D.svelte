@@ -1644,7 +1644,7 @@
           return { id: b.id, rel: relOf(b.id), radius, ring: !far && (b.mark?.ring ?? false), selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
         };
       // GP5: the stream and disc of each pair passing gas, in the visible band, both stars in the frame.
-      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number] }[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], discs: [] };
+      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[]; hot: Vec3[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], hot: [], discs: [] };
       if (trueBand === "visible" && !mag) {
         const inFrame = new Set(shown.map((x) => x.id));
         for (const p of pairs) {
@@ -1652,7 +1652,10 @@
           if (!st || !inFrame.has(st.fed) || !inFrame.has(st.donor)) continue;
           const f = pairFrame(relOf(st.fed), relOf(st.donor), [0, 0, 1]);
           const donorK = byId(st.donor)?.t_k ?? 5800;
-          pairLooks.flows.push(streamLine(st, f, p.separation_au, donorK));
+          const line = streamLine(st, f, p.separation_au, donorK);
+          pairLooks.flows.push(line);
+          // Where the stream strikes: a hot spot, drawn as a point of the stream's light (its brightness a drawing's, F-GP5).
+          if (line.hot) pairLooks.hot.push(line.hot);
           if (st.disc) pairLooks.discs.push(discRings(st.disc, f, p.separation_au, donorK));
         }
       }
@@ -1664,7 +1667,7 @@
           items,
           rings: [...(hud && orbitLines ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
-          dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
+          dots: trueBand === "visible" && !mag ? [...(pairLooks.hot.length ? [{ points: pairLooks.hot, colour: "#ffffff", size: 3 }] : []), ...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
           ...(pairLooks.discs.length ? { discs: pairLooks.discs } : {}),
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],

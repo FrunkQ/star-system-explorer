@@ -1237,7 +1237,8 @@
       const m = v(s, "mass_sun");
       const r = v(s, "radius_sun");
       const tr = v(s, "transfer_msun_yr");
-      return typeof m === "number" && m > 0 ? { address: s.address, mass_msun: m, radius_rsun: typeof r === "number" ? r : 0, phase: String(v(s, "phase") ?? "main sequence"), ...(typeof tr === "number" && tr > 0 ? { transfer_msun_yr: tr } : {}) } : null;
+      const t = v(s, "teff_k");
+      return typeof m === "number" && m > 0 ? { address: s.address, mass_msun: m, radius_rsun: typeof r === "number" ? r : 0, phase: String(v(s, "phase") ?? "main sequence"), ...(typeof t === "number" && t > 0 ? { teff_k: t } : {}), ...(typeof tr === "number" && tr > 0 ? { transfer_msun_yr: tr } : {}) } : null;
     };
     const asks: Json[] = [];
     for (const s of scene.subjects) {
