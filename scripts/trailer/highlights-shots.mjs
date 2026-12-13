@@ -104,6 +104,9 @@ export const SHOTS = [
     id: "08-earth-from-moon",
     words: "Earth from the Moon, where it truly is",
     secs: 5,
+    // Two days before the new Moon of 9 Dec 2026 (00:50 UTC) Earth is nearly full from the Moon; on the ladder's date
+    // (two days past full Moon) it was a thin crescent beside the Sun.
+    date: "2026-12-07T00:00:00Z",
     // The Moon's "In space" view (PR 1066): the system's 3D view in True centred on the Moon, the rest of the system
     // drawn where it truly is; the camera turned to Earth through the screen command door.
     hash: (c) => worldLink(c, "body:2/body:0", "system"),
@@ -136,13 +139,31 @@ export const SHOTS = [
   {
     id: "11-everest",
     words: "Load packs: real NASA heights for our own Solar System",
-    secs: 4,
-    // Kala Patthar, a flat-ish spot looking up at Everest to the south-east (the real ground thread's advice; the peak
-    // itself is a 53° slope). Land faces north on arrival, so the move turns the eye round towards the peak.
+    // The lander's flight in over the Himalaya to Kala Patthar, filmed on picture time; the shot ends as it touches
+    // down. Not the landing itself: Land puts the eye beside the lander, facing it (east), at human height, which read
+    // as a dull hillside with a dark lump (Alex 13 Dec). The flight's last stretch looks east, towards Everest (ESE).
     hash: (c) => worldLink(c, "body:2", "surface", "site=27.996,86.828&time=dawn"),
-    prepare: (page) => onTheGround(page),
-    settleMs: 10000,
-    move: { drag: [-160, 0] },
+    async prepare(page) {
+      const want = [27.996, 86.828];
+      await page
+        .waitForFunction(([la, lo]) => {
+          const [a, b] = (document.querySelector("[data-surface]")?.getAttribute("data-site") ?? "").split(",").map(Number);
+          return Math.abs(a - la) < 0.006 && Math.abs(b - lo) < 0.006;
+        }, want, { timeout: 60000 })
+        .catch(() => {});
+      await page.locator("[data-land]:not([disabled])").first().waitFor({ timeout: 300000 });
+    },
+    async film(f) {
+      const phase = () => f.page.locator("[data-surface]").first().getAttribute("data-phase", { timeout: 1000 }).catch(() => null);
+      // Picture time is held, so the flight starts only as frames are taken: press Land, wait while the ground is read.
+      await f.page.locator("[data-land]:not([disabled])").first().click({ timeout: 30000 });
+      await f.page.waitForFunction(() => ["flying", "down"].includes(document.querySelector("[data-surface]")?.getAttribute("data-phase") ?? ""), null, { timeout: 300000 });
+      if ((await phase()) !== "flying") throw new Error("Land went straight down: no flight to film");
+      await f.alone();
+      f.beat("Load packs: real NASA heights for our own Solar System");
+      await f.until(async () => (await phase()) !== "flying", 120);
+      f.dropLast?.();
+    },
   },
   {
     id: "12-lamp",

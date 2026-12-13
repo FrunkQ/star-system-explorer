@@ -28,7 +28,7 @@
 // sheet.png (a frame of every shot). Needs ffmpeg on PATH. Films go to project files
 // sse4/handover-screens/TRAILER-screens/, never the repo.
 import { spawn, execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { GPU_ARGS, clockScript, at, openSol } from "./match-frame.mjs";
@@ -108,7 +108,8 @@ async function pressView(page, group, name) {
 /** A fresh page with the device clock pinned and the Solar System open (place links carry its address). */
 async function freshPage(s) {
   const context = await browser.newContext({ viewport: VIEW, deviceScaleFactor: s.frame === "window" ? 1 : scale });
-  await context.addInitScript(clockScript(at(LADDER_DATE)));
+  // A shot may name its own moment (`date`), for light that only happens then: Earth lit from the Moon wants a new Moon.
+  await context.addInitScript(clockScript(at(s.date ?? LADDER_DATE)));
   const page = await context.newPage();
   const workers = [];
   page.on("worker", (w) => workers.push(w));
@@ -143,18 +144,43 @@ async function goLink(page, hash) {
 }
 
 /** Open the shot's place link (a landing link as a fresh page load, as ladder.mjs does), its style and framing. */
+/** --probe: after each step of setting a shot up, the window and the view's state, to see which step changes the view. */
+const PROBE = flag("--probe");
+async function probe(page, s, step) {
+  if (!PROBE) return;
+  const dir = join(out, "probe", s.id);
+  mkdirSync(dir, { recursive: true });
+  const n = readdirSync(dir).filter((f) => f.endsWith(".png")).length;
+  const name = `${String(n).padStart(2, "0")}-${step.replace(/[^a-z0-9]+/gi, "-")}`;
+  await page.screenshot({ path: join(dir, `${name}.png`) }).catch(() => {});
+  const state = await page
+    .evaluate(() => {
+      const pick = (el) => (el ? Object.fromEntries([...el.attributes].filter((a) => a.name.startsWith("data-")).map((a) => [a.name, a.value.slice(0, 200)])) : null);
+      const pressed = [...document.querySelectorAll("[data-view-controls] [aria-pressed='true'], [data-camera-bar] [aria-pressed='true']")].map((b) => b.textContent.trim()).slice(0, 20);
+      return { hash: location.hash, chart: pick(document.querySelector("[aria-roledescription='3D chart']")), surface: pick(document.querySelector("[data-surface]")), pressed };
+    })
+    .catch((e) => ({ error: String(e) }));
+  writeFileSync(join(dir, `${name}.json`), JSON.stringify({ step, at: new Date().toISOString(), ...state }, null, 1));
+}
+
 async function openShot(page, s, ctx, rec) {
   const hash = s.hash?.(ctx) ?? "";
   if (hash) await goLink(page, hash);
+  await probe(page, s, "link");
   if (s.prepare) await s.prepare(page, ctx, rec);
+  await probe(page, s, "prepared");
   // Picture shots are True unless they say; a window shot keeps the screen's own style unless it names one.
   await pressView(page, "View style", s.style ?? (s.frame === "window" ? null : "True"));
+  await probe(page, s, "style");
   await pressView(page, "Seen from", s.seen);
+  await probe(page, s, "seen");
   await pressView(page, "HUD", s.hud ?? "Off");
   // HUD and Band can sit behind the "Show" chip; close it again if pressing them left it open over the view.
   const chip = page.locator('[data-view-more][aria-expanded="true"]').first();
   if (await chip.count().catch(() => 0)) await chip.click({ timeout: 3000 }).catch(() => {});
+  await probe(page, s, "hud");
   if (s.frame !== "window" && s.frame !== "live") await settle(page, s);
+  await probe(page, s, "settled");
 }
 
 /** A picture shot: held picture time, one move, one step and one screenshot per frame. */
@@ -165,6 +191,7 @@ async function filmPicture(page, s, dir) {
   if (s.play) await play(page);
   // A view drawn in more than one layer (Sizes draws its worlds apart from its canvas) keeps its page round the picture.
   if (!s.keepLayers) await page.addStyleTag({ content: ALONE });
+  await probe(page, s, "alone");
   const n = Math.round(s.secs * fps) + Math.round(2 * FADE * fps);
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -180,6 +207,7 @@ async function filmPicture(page, s, dir) {
     await page.screenshot({ path: join(dir, `f${String(i).padStart(6, "0")}.jpg`), clip: box, type: "jpeg", quality: 94, animations: "allow", caret: "hide" });
   }
   if (drag) await page.mouse.up();
+  await probe(page, s, "filmed");
   await page.evaluate(() => globalThis.ssePictureTime?.release());
   ff(["-framerate", String(fps), "-i", join(dir, "f%06d.jpg"), ...encode(), join(out, "clips", `${s.id}.mp4`)]);
   return n;
@@ -190,7 +218,7 @@ async function filmPicture(page, s, dir) {
  * passes), `f.beat(words)` (new words on screen from this frame) and `f.alone()` (from here, the view's picture only).
  * Its length is however long it filmed; its words and their times go in clips/<id>.json for the cut. */
 async function filmScripted(page, s, dir) {
-  const box = { x: 0, y: 0, width: VIEW.width, height: VIEW.height };
+  let box = { x: 0, y: 0, width: VIEW.width, height: VIEW.height };
   if (s.css) await page.addStyleTag({ content: s.css });
   await page.mouse.move(VIEW.width - 2, VIEW.height - 2);
   await page.evaluate(() => globalThis.ssePictureTime?.hold());
@@ -214,8 +242,17 @@ async function filmScripted(page, s, dir) {
       return false;
     },
     beat: (words) => beats.push({ words, at: i / fps }),
+    // The last frame taken may already show what the shot stops before (a touchdown): leave it out.
+    dropLast: () => {
+      if (i > 0) rmSync(join(dir, `f${String(--i).padStart(6, "0")}.jpg`), { force: true });
+    },
+    // From here the view's picture alone; called before the first frame, the film is that picture's box (later, the
+    // window stays the frame, since every frame of a clip is one size).
     alone: async () => {
-      if (await markPicture(page)) await page.addStyleTag({ content: ALONE });
+      const marked = await markPicture(page);
+      if (!marked) return;
+      await page.addStyleTag({ content: ALONE });
+      if (!i) box = marked;
     },
   };
   try {
