@@ -12,14 +12,14 @@ const enc = encodeURIComponent;
 /** A world's place link: `body` is its address under the system ("body:3", "body:2/body:0" for the Moon). */
 const world = (ctx, body, screen = "body", query = "") => `#chart/world/${enc(ctx.sys)}/${enc(`${ctx.sys}/${body}`)}~${screen}${query ? `?${query}` : ""}`;
 
-// Lava tubes and caves are the kernel's own (its cave survey, asked through ctx.ask), so no real pit is named: these
-// are places to look round, tried in turn.
-const CAVE_SITES = [
-  [14.1, -56.8],
-  [8.5, 31.4],
-  [-2.5, -20],
-  [20, 10],
-];
+// Lava tubes and caves are the kernel's own: no real pit is named and no site is fixed. A shot finds its opening from
+// the world's tube fields (the surface survey's `tubes`) and the cave survey round each, every run, so it follows the
+// fields wherever the kernel lays them (13 Dec 2026: L5 moved the maria to the lowest ground, the tube fields went
+// with them, and four fixed sites found nothing).
+/** Openings a shot would rather show first: a hole in the roof over a passage before a long open trench. */
+const OPENING_ORDER = ["skylight", "pit chain", "rille"];
+const MOON_RADIUS_KM = 1737.4;
+const latLonOf = ([x, y, z]) => [(Math.asin(Math.max(-1, Math.min(1, z))) * 180) / Math.PI, (Math.atan2(y, x) * 180) / Math.PI];
 
 /** Land at the linked site, skip the descent and wait for the ground. */
 async function onTheGround(page) {
@@ -96,27 +96,45 @@ async function comeDown(page, ctx, row = {}, body = "body:2") {
   row.down_site = await land.getAttribute("data-site").catch(() => null);
 }
 
-/** The first cave opening the kernel's cave survey finds round the cave sites: {lat, lon, what}. Openings are a
- * passage node with an `entrance` (surface-caves-v1) or a passage's `openings` (v2, GU10); both carry lat_deg, lon_deg. */
+/** A cave opening on the Moon, found from the kernel's own facts: {lat, lon, what}. The surface survey lists the
+ * Moon's lava-tube fields; the cave survey round each field's middle places its passages, and every opening (v2,
+ * GU10: `openings`, each at a passage node) or entrance node (v1) carries where it is. Fields nearer the equator come
+ * first (a high sun at midday), and within a field a skylight before a pit chain before a rille. */
 async function findOpening(ctx) {
-  for (const [lat, lon] of CAVE_SITES) {
-    const r = await ctx.ask({ op: "survey_caves", system: ctx.sys, body: `${ctx.sys}/body:2/body:0`, quick: true, lat_deg: lat, lon_deg: lon, radius_km: 25 });
+  const body = `${ctx.sys}/body:2/body:0`;
+  const sv = await ctx.ask({ op: "survey_surface", system: ctx.sys, body, quick: true, limit: 0 });
+  const fields = (sv?.survey?.tubes ?? [])
+    .filter((f) => Array.isArray(f.dir) && f.length_km > 0 && !f.speculative)
+    .map((f) => ({ f, at: latLonOf(f.dir) }))
+    .sort((p, q) => Math.abs(p.at[0]) - Math.abs(q.at[0]));
+  for (const { f, at } of fields) {
+    const r = await ctx.ask({ op: "survey_caves", system: ctx.sys, body, quick: true, lat_deg: at[0], lon_deg: at[1], radius_km: 25 });
+    const found = [];
     for (const p of r?.caves?.caves?.passages ?? []) {
-      const o = [...(p.openings ?? []), ...(p.nodes ?? []).filter((n) => n.entrance)].find((n) => Number.isFinite(n.lat_deg) && Number.isFinite(n.lon_deg));
-      if (o) return { lat: o.lat_deg, lon: o.lon_deg, what: `${o.kind ?? o.entrance} of ${p.id} (${Math.round(p.depth_m ?? 0)} m deep)` };
+      for (const o of p.openings ?? []) {
+        const n = p.nodes?.[o.node];
+        if (n) found.push({ kind: o.kind, n, p });
+      }
+      for (const n of p.nodes ?? []) if (n.entrance) found.push({ kind: n.entrance, n, p });
     }
+    const rank = (k) => (OPENING_ORDER.indexOf(k) + OPENING_ORDER.length + 1) % (OPENING_ORDER.length + 1);
+    const best = found.filter((x) => Number.isFinite(x.n.lat_deg) && Number.isFinite(x.n.lon_deg)).sort((x, y) => rank(x.kind) - rank(y.kind))[0];
+    if (best)
+      return { lat: best.n.lat_deg, lon: best.n.lon_deg, what: `${best.kind} of ${best.p.id} in ${f.id} (${Math.round(best.p.depth_m ?? 0)} m deep)` };
   }
   return null;
 }
 
-/** Stand `back_m` south of the first cave opening, looking north at it (Land faces north on arrival). */
+/** Stand `back_m` west of a cave opening: Land arrives facing east at its lander, so the opening is ahead. */
 async function nearCave(page, ctx, rec, back_m) {
   const o = await findOpening(ctx);
-  if (!o) return void (rec.note = "the cave survey found no opening round the cave sites");
-  const lat = o.lat - (back_m / 1737.4e3) * (180 / Math.PI);
-  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${lat.toFixed(6)},${o.lon.toFixed(6)}&time=midday`));
+  if (!o) return void (rec.note = "the kernel's cave survey found no opening in any of the Moon's tube fields");
+  const lon = o.lon - ((back_m / 1000 / MOON_RADIUS_KM) * (180 / Math.PI)) / Math.max(0.05, Math.cos((o.lat * Math.PI) / 180));
+  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${o.lat.toFixed(6)},${lon.toFixed(6)}&time=midday`));
   await onTheGround(page);
-  rec.note = `${back_m} m south of a ${o.what}`;
+  // Land's own word on the nearest opening it cut into the ground: kind|east,north of the landing (m)|width (m).
+  const near = await page.locator("[data-surface]").first().getAttribute("data-cave-near").catch(() => null);
+  rec.note = `${back_m} m west of a ${o.what}, at ${o.lat.toFixed(4)},${o.lon.toFixed(4)}; Land's nearest opening ${near ?? "none"}`;
 }
 const toCaveMouth = (page, ctx, rec) => nearCave(page, ctx, rec, 60);
 
@@ -185,4 +203,4 @@ export const POI_WORLDS = [
  * where Land stamps landforms (Surface.svelte LANDFORM_RADIUS) and the 1.9 km the drone may fly, far enough back to
  * see it whole from the ground. */
 export const poiStandOff = (size_m) => Math.min(1200, Math.max(300, size_m * 0.8));
-export { onTheGround, world as worldLink };
+export { onTheGround, comeDown, toCaveMouth, world as worldLink };
