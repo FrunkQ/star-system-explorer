@@ -2,7 +2,7 @@
 // projection and picking that put labels and presses exactly on what the world layer draws.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { betweenCams, flyCam, holdCam, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, slideCam, turnCam, wheelCam, zoomCam, KEY_TURN, TURN_PER_PX, WHEEL_STEP, type OrbitCam } from "../src/stage/control.ts";
+import { betweenCams, flyCam, holdCam, keyCam, lookCam, orbitCamEye, orbitCamLook, orbitCamSight, releaseCam, slideCam, turnCam, wheelCam, wheelNotches, zoomCam, KEY_TURN, TURN_PER_PX, WHEEL_STEP, type OrbitCam } from "../src/stage/control.ts";
 import { cameraAxes, clearCentre, coverOf, discPx, pickItem, projectPoint, sameCover, type StageCamera } from "../src/stage/project.ts";
 
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} against ${b}`);
@@ -21,14 +21,29 @@ test("a drag turns 0.008 radians a pixel and tilts within the limit, from where 
 });
 
 test("the wheel and keys step by the shared constants and stay within the distances", () => {
-  near(wheelCam(o0, 1, lim).dist, 10 * WHEEL_STEP);
-  near(wheelCam(o0, -1, lim).dist, 10 / WHEEL_STEP);
+  near(wheelCam(o0, 100, lim).dist, 10 * WHEEL_STEP);
+  near(wheelCam(o0, -100, lim).dist, 10 / WHEEL_STEP);
   assert.equal(zoomCam(o0, 1e-6, lim).dist, 1);
   assert.equal(zoomCam(o0, 1e6, lim).dist, 100);
   near(keyCam(o0, "ArrowLeft", lim)!.yaw, -KEY_TURN);
   near(keyCam(o0, "ArrowRight", lim)!.yaw, KEY_TURN);
   near(keyCam(o0, "-", lim)!.dist, 12.5);
   assert.equal(keyCam(o0, "x", lim), null, "a key the controller does not take is left to the view");
+});
+
+test("a wheel event zooms by its share of a notch, so many small events make one gentle zoom", () => {
+  // A mouse notch: 100 px (Chrome, Edge), 3 lines (Firefox), one Mac Chrome notch of 4.000244140625 px.
+  assert.equal(wheelNotches({ deltaY: 100, deltaMode: 0 }), 1);
+  assert.equal(wheelNotches({ deltaY: -3, deltaMode: 1 }), -1);
+  assert.equal(wheelNotches({ deltaY: 4.000244140625, deltaMode: 0 }), 1);
+  assert.equal(wheelNotches({ deltaY: 0, deltaMode: 0 }), 0);
+  assert.equal(wheelNotches({ deltaY: 1e5, deltaMode: 0 }), 3, "one flung event moves at most three notches");
+  // The trailer's shot 08 (13 Dec 2026): -120 px of wheel sent as 171 events over the film's frames. Before, each event
+  // was a whole notch and the lens went 1.12^171 (about 2.6e8) narrower; now the whole move is 1.2 notches.
+  let o = o0;
+  for (let i = 0; i < 171; i++) o = wheelCam(o, -120 / 171, lim);
+  near(o.dist, 10 / WHEEL_STEP ** 1.2);
+  assert.ok(o.dist > 8 && o.dist < 9.5, `171 small events moved the camera to ${o.dist}, not about 8.7`);
 });
 
 test("the eye circles the slid centre, z up, and a level head looks at the centre", () => {
