@@ -63,7 +63,10 @@ try {
     // Every listed system says what it holds; the campaign's own one fills in once the chart's scene for it arrives.
     await gm.waitForFunction(() => [...document.querySelectorAll(".ys [data-unplaced] li")].every((li) => /\d+ (star|planet)/.test(li.textContent ?? "")), null, { timeout: 15000 });
 
-    // Rest on the sample: what it holds, without opening it.
+    // Rest on the sample: what it holds, without opening it. Rest once the map's field stars (the 10 pc around home,
+    // read after the map first draws) have arrived: hundreds of them land under a resting pointer otherwise, and
+    // Firefox drops the hover while they do.
+    await ys.locator("[data-local-said]").waitFor({ timeout: 30000 });
     await sol.locator("circle.star").hover();
     const peek = ys.locator("[data-system-peek]");
     await peek.waitFor({ timeout: 5000 });
