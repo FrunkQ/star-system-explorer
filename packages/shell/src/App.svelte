@@ -37,7 +37,7 @@
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -447,7 +447,7 @@
   $effect(() => {
     const go = (e: Event) => {
       const r = checkPostcard({ schema: "sse.postcard/1", id: "go", name: "go", bookmark: (e as CustomEvent<unknown>).detail, world: { how: "here" } });
-      if (r.ok) void drive("go", { to: r.postcard.bookmark });
+      if (r.ok) void drive("travel", { to: r.postcard.bookmark });
     };
     const paste = (e: Event) => {
       const t = (e as CustomEvent<unknown>).detail;
@@ -569,17 +569,128 @@
   // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
-  function journeyFor(hash: string, system: string): { to: LadderRung; system: string; handover: boolean } {
+  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Bookmark; approach?: Approach; room?: JourneyRoom };
+  function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
     const sys = pl?.system || system;
     return { to, system: sys, handover: !!sys && rungRank(to) > rungRank("galaxy") };
   }
-  // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after.
-  let journeyGoes = $state<{ to: LadderRung; system: string; handover: boolean } | null>(null);
+  // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after. A
+  // postcard's journey (TL4) carries the card, its way of arriving and the chart room's levels below the galaxy.
+  let journeyGoes = $state.raw<JourneyGoes | null>(null);
   function openJourney() {
     journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
     journeyOpen = true;
+  }
+
+  // Travelogues (TL4, with the Grand Zoom's lower levels GZ3): Go there on a card with a way of arriving plays it. The
+  // journey starts where the card says (the cosmic web, the galaxy, the system...), passes down through the chart room's
+  // own screens and ends exactly on the card's camera. A card without one simply opens (`go`); one whose journey
+  // starts from another card first opens that card, then travels down from there.
+  function travel(to: ViewRecord & { travel?: unknown }): string | void {
+    const card = to as Bookmark;
+    const t = travelFrom(card.travel);
+    if (!t || t.from === undefined || t.from === "here") return go(to);
+    if (!bookmarkReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
+    const end = cardRung(card);
+    let from: LadderRung;
+    if (isCardFrom(t.from)) {
+      const startId = t.from.card;
+      const other = (ws.bookmarks ?? []).find((b) => b.id === startId);
+      if (!other) return "This journey starts from a postcard that is not in this campaign";
+      const why = go(other);
+      if (why) return why;
+      // Down from the other card's level when it is above this one in the same system; else from the system.
+      const r = cardRung(other);
+      from = other.scope === card.scope && rungRank(r) < rungRank(end) ? r : "system";
+    } else from = t.from;
+    if (rungRank(from) >= rungRank(end)) return go(to);
+    journeyGoes = { to: end, system: card.scope, handover: false, card, approach: { ...t, from }, room: cardRoom(card) };
+    journeyOpen = true;
+  }
+
+  /** The port of the view in front now: the last mounted view with a camera. */
+  const frontPort = (): ViewPort | null => [...handles].reverse().find((h) => h.port)?.port ?? null;
+  /** Wait (a few seconds at most) for a view with a camera to be in front and to have one. */
+  async function portReady(want?: (p: ViewPort) => boolean): Promise<ViewPort | null> {
+    for (let i = 0; i < 400; i++) {
+      const p = frontPort();
+      if (p && p.pose() && (!want || want(p))) return p;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return null;
+  }
+  /**
+   * The chart room's levels for a card's journey (GZ3). The system is System 3D in True at Real scale, centred on the
+   * system's star and aimed at the card's world wherever it is drawn; the world is System 3D centred on that world;
+   * the card's own level is the card's own screen, carried by its port to the card's exact camera. Each is a screen of
+   * its own to the player, so a change between them dips through the page's ground (GZ-F1b).
+   */
+  function cardRoom(card: Bookmark): JourneyRoom {
+    const end = cardRung(card);
+    const world = card.world ?? card.pose?.about ?? card.selected ?? null;
+    const rungs = (["system", "world", "site"] as LadderRung[]).filter((r) => rungRank(r) <= rungRank(end) && (r !== "world" || !!world || end === "world"));
+    const screenOf = (r: LadderRung) => (r === end ? "card" : r);
+    let port: ViewPort | null = null;
+    let screen = "";
+    let about = "";
+    const trueView = { ...(ws.view ?? DEFAULT_VIEW), style: "true" as const, seen: "free" as const, scale: "real" as const, hud: false };
+    const fovOf = (p: ViewPort | null) => p?.pose()?.fov_deg ?? 45;
+    const poseFor = (cam: JourneyCamera) => {
+      if (screen === "card") return journeyPose(cam, { about, fov_deg: fovOf(port) });
+      // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
+      if (screen === "system" && world && port) {
+        const at = port.where?.(world) ?? null;
+        if (at) return journeyPose(cam, { about, target_m: at, look_at: world, fov_deg: fovOf(port) });
+      }
+      return journeyPose(cam, { about, fov_deg: fovOf(port) });
+    };
+    return {
+      rungs,
+      screenOf,
+      async prepare(r, cam) {
+        screen = screenOf(r);
+        if (screen === "card") {
+          const why = go(card);
+          if (why) return { ok: false, note: why };
+          // A card kept no camera (the Land screen keeps none): its own screen opens as kept, and the journey ends there.
+          if (!card.pose) {
+            port = null;
+            about = "";
+            return { ok: true };
+          }
+          const want = card.pose.about;
+          port = await portReady((p) => p.pose()?.about === want);
+          about = want;
+        } else if (screen === "system") {
+          const why = go({ scope: card.scope, scale: "system", instrument: SYSTEM_SCREEN_ID, view: trueView, selected: null, at_yr: card.at_yr });
+          if (why) return { ok: false, note: why };
+          port = await portReady();
+          about = port?.pose()?.about ?? "";
+        } else {
+          // The world: System 3D brings it to its centre first (the port's aim), then the journey carries the camera.
+          ws.select(world);
+          port = await portReady();
+          if (port && world) {
+            const r2 = await port.aim(journeyPose(cam, { about: world, fov_deg: fovOf(port) }));
+            if (!r2.ok) return { ok: false, note: r2.why };
+          }
+          about = world ?? "";
+        }
+        if (!port) return { ok: false, note: "the view did not open" };
+        port.set(poseFor(cam));
+        await port.settled("proper");
+        return { ok: true };
+      },
+      set(cam) {
+        if (port && about) port.set(poseFor(cam));
+      },
+      finish() {
+        // The card exactly: its own record, camera and all, as Go there without a journey.
+        go(card);
+      },
+    };
   }
   // Style documents (H8.9): checked for this device's measured tier.
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
@@ -2553,6 +2664,7 @@
     lookAtDate,
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
+    travel,
     desk: chooseDesk,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
@@ -2716,7 +2828,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>

@@ -9,6 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { DIAL_CHOICES, DIAL_WORDS, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, isTravelogue, travelFor, travelLine, withDial, zoomFroms, type Approach, type ArriveBy, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
 
@@ -27,6 +28,8 @@
     onstamp,
     onpack,
     onkeepnew,
+    ontravel,
+    others = [],
   }: {
     ctx: ViewContext;
     scene: SystemScene;
@@ -51,7 +54,28 @@
     onpack?: () => Promise<Postcard | string>;
     /** Keep the card as seen now (another lens, HUD or sky) as a new postcard; the card itself never changes. */
     onkeepnew?: (view: PostcardView) => void;
+    /** TL4: the card's way of arriving changed in its Arrive by row (null: a cut). Absent: the row is read-only. */
+    ontravel?: (travel: Approach | null) => void;
+    /** The other cards a journey may start from ("From another card"), by id and name. */
+    others?: readonly { id: string; name: string }[];
   } = $props();
+
+  // Arrive by (travelogues TL4, design section 5): one row on the back, Cut or Zoom in from a level or From another
+  // card or Along the route, then the four dials. A change is kept on the card at once; Go there plays it.
+  const arrive = $derived(arriveByOf(card.bookmark));
+  const dials = $derived(dialsOf(card.bookmark.travel));
+  const froms = $derived(zoomFroms(card.bookmark));
+  const nameOf = (id: string) => others.find((o) => o.id === id)?.name;
+  const arriveKey = (a: ArriveBy) => (a.by === "zoom" ? `zoom:${a.from}` : a.by === "card" ? `card:${a.card}` : a.by);
+  function pickArrive(key: string) {
+    const a: ArriveBy = key.startsWith("zoom:") ? { by: "zoom", from: key.slice(5) as never } : key.startsWith("card:") ? { by: "card", card: key.slice(5) } : key === "route" ? { by: "route" } : { by: "cut" };
+    ontravel?.(travelFor(a, card.bookmark.travel));
+  }
+  function pickDial<K extends keyof TravelDials>(dial: K, value: TravelDials[K]) {
+    const t = card.bookmark.travel;
+    if (t) ontravel?.(withDial(t, dial, value));
+  }
+  const travelling = $derived(isTravelogue(card.bookmark));
 
   // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
   // Lens, HUD and Sky (and exposure) can be changed here while its camera, zoom and date stay fixed. That changes the
@@ -82,11 +106,13 @@
   let sending = $state(false);
   const blocker = $derived(stillBlocker(card, scene));
 
+  // The front is drawn again only when what it shows changes: a new way of arriving (TL4) or a kept stamp is not that.
+  const drawSig = $derived(JSON.stringify(shownCard, (k, v) => (k === "travel" || k === "stamp" ? undefined : v)));
   $effect(() => {
-    const c = shownCard;
+    void drawSig;
     const host = canvasHost;
     if (!host) return;
-    untrack(() => void draw(c, host));
+    untrack(() => void draw(shownCard, host));
   });
   let gen = 0;
   async function draw(c: Postcard, host: HTMLElement) {
@@ -173,11 +199,12 @@
     <div class="picture" bind:this={canvasHost}>
       {#if !drawn && stamp}<img class="stamp" src={stamp} alt="Kept picture of {card.name}" data-postcard-stamp />{/if}
     </div>
+    {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
     {#if why && !progress}<p class="why" data-postcard-why>{stamp ? "Kept picture. " : ""}{why}</p>{/if}
     <div class="corner">
       <button type="button" class="ctl" data-postcard-turn onclick={() => (side = "back")}>Turn over</button>
-      {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo}>Go there</button>{/if}
+      {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo} title={travelling ? travelLine(card.bookmark, nameOf) : undefined}>{travelling ? "▶ Go there" : "Go there"}</button>{/if}
       <button type="button" class="ctl" data-postcard-send onclick={() => (sending = true)}>Send</button>
       <button type="button" class="ctl" aria-expanded={restyling} data-postcard-relook title="See this card under another lens, with or without the HUD and sky: the camera, zoom and date stay as taken" onclick={() => (restyling = !restyling)}>Lens, HUD, Sky</button>
     </div>
@@ -212,6 +239,32 @@
         <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
         <dt>Travels as</dt><dd data-postcard-goes>{goes.words}</dd>
+        <dt>Arrive by</dt>
+        <dd class="arrive" data-postcard-arrive>
+          {#if ontravel}
+            <select aria-label="Arrive by" data-postcard-arrive-by value={arriveKey(arrive)} onchange={(e) => pickArrive(e.currentTarget.value)}>
+              <option value="cut">{arriveWords({ by: "cut" })}</option>
+              {#each froms as f (f)}<option value={`zoom:${f}`}>{arriveWords({ by: "zoom", from: f })}</option>{/each}
+              {#each others as o (o.id)}<option value={`card:${o.id}`}>{arriveWords({ by: "card", card: o.id }, nameOf)}</option>{/each}
+              {#if card.bookmark.route || arrive.by === "route"}<option value="route">{arriveWords({ by: "route" })}</option>{/if}
+            </select>
+            {#if arrive.by !== "cut"}
+              <span class="dials" data-postcard-dials>
+                {#each Object.keys(DIAL_CHOICES) as d (d)}
+                  {@const k = d as keyof TravelDials}
+                  {@const off = k !== "stops" && k !== "pace" && dials.stops === "none"}
+                  <label class:off
+                    >{DIAL_WORDS[k]}
+                    <select data-postcard-dial={k} value={dials[k]} disabled={off} title={off ? "One smooth zoom has no stops, HUD or words" : undefined} onchange={(e) => pickDial(k, e.currentTarget.value as never)}>
+                      {#each DIAL_CHOICES[k] as [v, w] (v)}<option value={v}>{w}</option>{/each}
+                    </select></label
+                  >
+                {/each}
+              </span>
+            {/if}
+          {/if}
+          <span class="line" data-postcard-arrive-line>{travelLine(card.bookmark, nameOf)}.</span>
+        </dd>
       </dl>
       {#if needed.length}
         <ul class="packs" data-postcard-packs>
@@ -380,6 +433,43 @@
   .visiting {
     font-weight: 600;
     margin: 0 0 8px;
+  }
+  .mark {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    padding: 2px 8px;
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #eee;
+    border-radius: 2px;
+  }
+  .arrive {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .arrive select {
+    font: inherit;
+    min-height: 30px;
+  }
+  .dials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .dials label {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .dials label.off {
+    opacity: 0.55;
+  }
+  .arrive .line {
+    flex-basis: 100%;
+    color: var(--sse-ink-muted, var(--sse-ink));
   }
   dl {
     display: grid;
