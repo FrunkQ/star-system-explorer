@@ -155,6 +155,7 @@ export const FACTS = {
   "orbit.ascending_node": { shape: "number", unit: "rad", stability: "settled", describes: "longitude of the ascending node" },
   "orbit.eccentricity": { shape: "number", unit: "1", stability: "settled", describes: "eccentricity" },
   "orbit.epoch": { shape: "number", unit: "s", stability: "settled", describes: "universe time the elements hold at" },
+  "orbit.epoch_from_present": { shape: "number", unit: "s", stability: "settled", describes: "how a pack dates its elements: whole seconds after the universe's present, used when orbit.epoch is absent" },
   "orbit.frame": { shape: "choice", stability: "settling", describes: "reference frame of the elements" },
   "orbit.host": { shape: "ref", stability: "settled", describes: "what it orbits" },
   "orbit.host_kind": { shape: "choice", stability: "settling", describes: "what kind of thing it orbits (star, planet, barycentre)" },

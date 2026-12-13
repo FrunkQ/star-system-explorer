@@ -163,6 +163,7 @@
     {"id": "orbit.ascending_node", "shape": "number", "unit": "rad", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "longitude of the ascending node"},
     {"id": "orbit.eccentricity", "shape": "number", "unit": "1", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "eccentricity"},
     {"id": "orbit.epoch", "shape": "number", "unit": "s", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "universe time the elements hold at"},
+    {"id": "orbit.epoch_from_present", "shape": "number", "unit": "s", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "how a pack dates its elements: whole seconds after the universe's present, used when orbit.epoch is absent"},
     {"id": "orbit.frame", "shape": "choice", "on": ["body"], "stability": "settling", "describes": "reference frame of the elements"},
     {"id": "orbit.host", "shape": "ref", "on": ["body", "star", "craft", "bary"], "stability": "settled", "describes": "what it orbits"},
     {"id": "orbit.host_kind", "shape": "choice", "on": ["body"], "stability": "settling", "describes": "what kind of thing it orbits (star, planet, barycentre)"},

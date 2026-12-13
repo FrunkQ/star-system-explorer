@@ -1,0 +1,85 @@
+{
+ "about": "JPL Horizons osculating elements, as printed, for the catalogued bodies no motion series places but whose place at a date JPL gives to the arc-minute over years: Ceres and the Pluto system's barycentre round the Sun. Ecliptic and mean equinox of J2000.0, epoch 2026-01-01 0h TDB (JD 2461041.5). Fetched with the Horizons API (EPHEM_TYPE=ELEMENTS, REF_PLANE=ECLIPTIC, REF_SYSTEM=J2000, OUT_UNITS=KM-S); the raw answers are kept in the project files at sse4/sol-elements. Read by scripts/build-base-sol.py.",
+ "retrieved": "2026-12-12",
+ "source": {
+  "id": "jpl-horizons",
+  "text": "JPL Horizons System, Solar System Dynamics Group, Jet Propulsion Laboratory: osculating elements of 1 Ceres (orbit solution JPL#48) and the Pluto system barycentre (DE441), retrieved 12 Dec 2026",
+  "status": "verified",
+  "url": "https://ssd.jpl.nasa.gov/horizons/",
+  "licence": "NASA/JPL data; only a citation is asked"
+ },
+ "check_dates_jd": [
+  "2461370.5",
+  "2461557.5"
+ ],
+ "bodies": {
+  "ceres": {
+   "epoch_jd": "2461041.500000000",
+   "EC": "7.960223186187999E-02",
+   "QR": "3.807883334351571E+08",
+   "IN": "1.058794645426135E+01",
+   "OM": "8.024910869423201E+01",
+   "W": "7.330682825990756E+01",
+   "MA": "2.403212260946607E+02",
+   "A": "4.137214871842388E+08",
+   "N": "2.480369222298578E-06",
+   "target": "Target body name: 1 Ceres (A801 AA) {source: JPL#48}",
+   "center": "Center body name: Sun (10) {source: DE441}",
+   "frame": "Reference frame : Ecliptic of J2000.0",
+   "vectors_km": [
+    [
+     "2461041.500000000",
+     "3.811728039516315E+08",
+     "1.926780353254012E+08",
+     "-6.412224331556011E+07"
+    ],
+    [
+     "2461370.500000000",
+     "-4.628217692722823E+07",
+     "3.904906840127791E+08",
+     "2.088736727944496E+07"
+    ],
+    [
+     "2461557.500000000",
+     "-2.983721566064785E+08",
+     "2.291290766930061E+08",
+     "6.220351205480629E+07"
+    ]
+   ]
+  },
+  "pluto": {
+   "epoch_jd": "2461041.500000000",
+   "EC": "2.471799973493831E-01",
+   "QR": "4.430343526868856E+09",
+   "IN": "1.717601285574844E+01",
+   "OM": "1.103363705645826E+02",
+   "W": "1.131505460323760E+02",
+   "MA": "5.328036936556970E+01",
+   "A": "5.884997092625043E+09",
+   "N": "4.623374487262097E-08",
+   "target": "Target body name: Pluto Barycenter (9) {source: DE441}",
+   "center": "Center body name: Sun (10) {source: DE441}",
+   "frame": "Reference frame : Ecliptic of J2000.0",
+   "vectors_km": [
+    [
+     "2461041.500000000",
+     "2.876455717382517E+09",
+     "-4.435932914124282E+09",
+     "-3.571687124120722E+08"
+    ],
+    [
+     "2461370.500000000",
+     "3.009027177089926E+09",
+     "-4.384765330904722E+09",
+     "-4.010867888102136E+08"
+    ],
+    [
+     "2461557.500000000",
+     "3.083474029531466E+09",
+     "-4.354349083901616E+09",
+     "-4.259250669649267E+08"
+    ]
+   ]
+  }
+ }
+}
