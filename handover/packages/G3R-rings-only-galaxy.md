@@ -116,3 +116,25 @@ Alex 13 Dec: fix every red on this branch, one PR. Two measurements decide the o
 - Next: the winds package. The loading must be one published law at every mass, and the radio mode's one fitted
   number refitted with it (fudge row 0330). It is checked against the stellar-to-halo relation, the cosmic star
   formation history, the mass-metallicity relation and the gradient together, then the Milky Way-like home.
+
+## 13 Dec (evening): Henriques 2015's whole supernova feedback; the Milky Way's gradient is rare
+
+- **Budget at Milky Way mass (measured).** Today the hot halo holds 8e10 suns at 0.67 solar and cools 31 a year onto
+  the disc; winds at eta about 7 send 28 a year back up. The disc is fed a metal-rich fountain, so the landing gas
+  is 0.7 solar and the outer disc cannot be diluted: that is the flat gradient.
+- **Built: Henriques et al. 2015 S18 to S22 as one set.** Reheated gas goes to the hot halo; the supernova energy
+  reheating leaves over (eps_halo 0.62 (0.5 + (V_vir/100)^-0.8) at most 1, v_SN 630 km/s) lifts hot gas out of the
+  halo, back on gamma 30 Gyr x 1e10/M_h. Reionisation: Gnedin 2000's baryon share (alpha 2) with Okamoto et al.
+  2008's filtering mass (the L-Galaxies table `input/Mc.txt`, 6.5e9 h^-1 today) on a cumulative baryon budget. The
+  tuned preventive term (fudge 0320) is gone: with ejection it double-counted small haloes (1e10.5: 3e-4 against
+  Behroozi's 2e-3). Now: 1e10.5 9e-4, 1e11 3.2e-3, 1e12 0.030; satellites 125 of 125 quenched; MZR, SFRD pass.
+- **Moved by it.** Ex-situ share 0.088 at 1e11 against 0.063 at 1e12 (was 0.069, 0.112): the old 1e11 hosts held
+  8e-3 of their halo in stars (2.6x Behroozi), so the old satellites of 1e12 hosts were overmassive. Rodriguez-Gomez
+  et al. 2016 give about 10% at Milky Way mass and in-situ dominance below a few 1e11 suns; the strict order at
+  the low end is the test's own. Milky Way black hole: the merger-less stand-in median 1e12 halo has 8.5e5 suns
+  (was 1.4e6); with real merger trees (24 hosts) 2.6e6 to 3.7e7 (Sgr A* 4.3e6).
+- **The Milky Way's gradient is rare.** 40 histories of a 1e12 halo give -0.017 to -0.026 dex/kpc (about -0.05 per
+  scale length), typical of Milky Way-mass discs in MaNGA (Boardman et al. 2020: flatter than the Milky Way in
+  physical units). Lian et al. 2023 (arXiv 2306.14100): the Milky Way's outer -0.052 with an inner rise is matched
+  by about 1% of MaNGA and 3% of TNG50 look-alikes. Asked Alex whether the median galaxy is judged against the
+  surveys with the Milky Way's own numbers as logged rows.

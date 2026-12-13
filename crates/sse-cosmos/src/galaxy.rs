@@ -3,8 +3,9 @@
 //! A small set of rate equations per galaxy, stepped on a fixed grid (default
 //! 10 Myr) from z = 20 to now: the "bathtub" or regulator model (Bouche et
 //! al. 2010; Lilly et al. 2013; Dave et al. 2012).
-//! - Gas supply = baryon fraction x halo growth x an efficiency that is zero
-//!   below the reionisation filtering mass after reionisation (Gnedin 2000).
+//! - Gas supply restores the baryons a halo may hold: the cosmic fraction,
+//!   less what reionisation keeps out of small haloes (Gnedin 2000 with
+//!   Okamoto et al. 2008's filtering mass, as Henriques et al. 2015).
 //!   It joins the halo's hot gas, which cools onto the disc by its cooling
 //!   radius (`cooling.rs`): all at once in small haloes, as a slow cooling
 //!   flow in big ones (White and Frenk 1991; Henriques et al. 2015).
@@ -12,14 +13,12 @@
 //!   galaxy steps inside its own loop: one law (from molecular gas), one
 //!   wind and one return, ring by ring; the galaxy's gas, stars, rate and
 //!   metals are the rings' sums.
-//! - Preventive feedback: small haloes heat their surroundings so less gas
-//!   falls in at all (Dave, Finlator and Oppenheimer 2012), which lets small
-//!   galaxies stay metal-rich enough while staying small.
-//! - Outflow = eta x star formation, eta = (v_c / v_eta)^-a (slope 2 is the
-//!   energy-driven-wind scaling; the (1+z) term after Muratov et al. 2015, tuned),
-//!   rising outwards ring by ring. Ejected gas falls back on
-//!   t = gamma (1e10 / M_h), gamma = 30 Gyr (Henriques et al. 2015, Table S1),
-//!   into the hot halo, and must cool from there.
+//! - Supernova feedback as Henriques et al. 2015 (S18 to S22, Table S1):
+//!   winds reheat eta x star formation into the hot halo (eta from the halo's
+//!   V_max, rising outwards ring by ring); the supernova energy reheating
+//!   leaves over lifts hot gas out of the halo, which falls back on
+//!   t = gamma (1e10 / M_h), gamma = 30 Gyr, and must cool from there. Small
+//!   haloes lose most of their gas this way; no separate preventive term.
 //! - Gas returned by dying stars: an instantaneous fraction R (the delays are
 //!   in the rings' elements, section 6).
 //! - Metals: a yield per mass formed; outflows carry gas-phase metals out.
@@ -48,15 +47,17 @@ pub const G_KPC: f64 = sse_core::sheet::GM_SUN / (1e3 * sse_core::sheet::PC) / 1
 pub struct GalaxyParams {
     pub step_myr: f64,
     pub z_start: f64,
-    /// Reionisation redshift (from G1's epochs) and the filtering mass after it.
-    pub z_reion: f64,
-    pub filtering_mass: f64,
+    /// Reionisation keeps gas out of small haloes: a halo of mass M holds
+    /// f_b [1 + (2^(alpha/3) - 1)(M_F / M)^alpha]^(-3/alpha) of its baryons,
+    /// alpha 2 (Gnedin 2000), with the filtering mass M_F(z) from Okamoto,
+    /// Gao and Theuns 2008's simulations as Henriques et al. 2015 S2 use it:
+    /// (z, log10 M_F in h^-1 suns), the L-Galaxies table `input/Mc.txt`,
+    /// 6.5e9 h^-1 today. Above the table's top redshift, its top value.
+    pub filtering: Vec<(f64, f64)>,
+    pub filtering_alpha: f64,
     /// The hot halo's cooling and the black hole's radio mode.
     #[serde(default)]
     pub cooling: crate::cooling::CoolingParams,
-    /// Preventive feedback: inflow times 1 / (1 + (v_c / v_prev)^-k) (Dave, Finlator and Oppenheimer 2012).
-    pub prevent_v: f64,
-    pub prevent_slope: f64,
     /// Supernova wind mass loading, Henriques et al. 2015 S18 (their
     /// reheating, Table S1): eta = eta_reheat (0.5 + (V_max / eta_v)^-eta_slope),
     /// at most eta_max; V_max is the dark halo's NFW peak.
@@ -64,6 +65,19 @@ pub struct GalaxyParams {
     pub eta_v: f64,
     pub eta_slope: f64,
     pub eta_max: f64,
+    /// Supernova energy that reheating leaves over ejects hot gas from the halo
+    /// (Henriques et al. 2015 S19 to S21, Table S1): energy
+    /// eps_halo 0.5 dM* v_sn^2, eps_halo = eject_eff (0.5 + (V_vir / eject_v)^-eject_slope)
+    /// at most 1; what reheating used (0.5 dM_reheat V_vir^2) is taken off, the
+    /// rest lifts hot gas out at 0.5 V_vir^2 a mass.
+    #[serde(default = "d_eject_eff")]
+    pub eject_eff: f64,
+    #[serde(default = "d_eject_v")]
+    pub eject_v: f64,
+    #[serde(default = "d_eject_slope")]
+    pub eject_slope: f64,
+    #[serde(default = "d_v_sn")]
+    pub v_sn: f64,
     /// Ejected gas falls back on t = gamma (1e10 / M_h) (Henriques et al. 2015,
     /// Supplementary Material eq. S22 and Table S1: gamma = 3.0e10 yr, 2-sigma
     /// 2.6 to 3.6e10), so small galaxies form their stars late, as observed.
@@ -131,15 +145,63 @@ impl Default for GalaxyParams {
         GalaxyParams {
             step_myr: 10.0,
             z_start: 20.0,
-            z_reion: 7.7,
-            filtering_mass: 1.0e9,
+            filtering: vec![
+                (0.0, 9.8117),
+                (0.0472941, 9.8005),
+                (0.096825, 9.7828),
+                (0.148698, 9.7698),
+                (0.203025, 9.7672),
+                (0.259921, 9.7539),
+                (0.319508, 9.7359),
+                (0.381913, 9.7262),
+                (0.447269, 9.7261),
+                (0.515717, 9.7054),
+                (0.587401, 9.6576),
+                (0.662476, 9.6307),
+                (0.741101, 9.6128),
+                (0.823445, 9.6001),
+                (0.909683, 9.5878),
+                (1.0, 9.5671),
+                (1.09459, 9.5435),
+                (1.19365, 9.5175),
+                (1.2974, 9.4850),
+                (1.40605, 9.4608),
+                (1.51984, 9.4410),
+                (1.63902, 9.4114),
+                (1.76383, 9.3762),
+                (1.89454, 9.3506),
+                (2.03143, 9.3138),
+                (2.09434, 9.2764),
+                (2.28634, 9.2108),
+                (2.49024, 9.1769),
+                (2.70681, 9.1150),
+                (2.9368, 9.0216),
+                (3.18107, 8.9407),
+                (3.4405, 8.8772),
+                (3.71602, 8.8179),
+                (4.00864, 8.7467),
+                (4.31941, 8.6620),
+                (4.64946, 8.5834),
+                (5.0, 8.5119),
+                (5.37228, 8.4267),
+                (5.76767, 8.2920),
+                (6.18759, 8.1925),
+                (6.63356, 8.0450),
+                (7.1072, 7.9073),
+                (7.61023, 7.7476),
+                (8.14448, 7.4071),
+                (8.71187, 6.6567),
+            ],
+            filtering_alpha: 2.0,
             cooling: Default::default(),
-            prevent_v: 60.0,
-            prevent_slope: 3.0,
             eta_reheat: 2.6,
             eta_v: 480.0,
             eta_slope: 0.72,
             eta_max: 60.0,
+            eject_eff: d_eject_eff(),
+            eject_v: d_eject_v(),
+            eject_slope: d_eject_slope(),
+            v_sn: d_v_sn(),
             reinc_gamma_gyr: 30.0,
             return_fraction: 0.4,
             yield_z: 0.035,
@@ -248,6 +310,19 @@ pub struct Galaxy {
     pub ejected_now: f64,
 }
 
+fn d_eject_eff() -> f64 {
+    0.62
+}
+fn d_eject_v() -> f64 {
+    100.0
+}
+fn d_eject_slope() -> f64 {
+    0.80
+}
+fn d_v_sn() -> f64 {
+    630.0
+}
+
 /// a(t) on the galaxy's grid, by stepping the cosmology's time integral in log a.
 pub fn time_table(c: &Cosmology, z_start: f64) -> Vec<(f64, f64)> {
     let a0 = 1.0 / (1.0 + z_start);
@@ -276,6 +351,27 @@ pub fn a_of_t(table: &[(f64, f64)], t: f64) -> f64 {
 
 impl GalaxyParams {
     /// Wind mass loading at the dark halo's peak speed v_max (km/s).
+    /// The share of the cosmic baryon fraction a halo of `mh` suns holds at
+    /// redshift z after reionisation (Gnedin 2000 with Okamoto et al. 2008).
+    pub fn baryon_share(&self, c: &Cosmology, mh: f64, z: f64) -> f64 {
+        let f = &self.filtering;
+        let log_mf = if f.is_empty() {
+            return 1.0;
+        } else if z >= f[f.len() - 1].0 {
+            f[f.len() - 1].1
+        } else {
+            let i = f.partition_point(|r| r.0 <= z).clamp(1, f.len() - 1);
+            let (p, q) = (f[i - 1], f[i]);
+            p.1 + (q.1 - p.1) * (z - p.0) / (q.0 - p.0)
+        };
+        let mf = m::pow(10.0, log_mf) / c.h;
+        let al = self.filtering_alpha;
+        m::pow(
+            1.0 + (m::pow(2.0, al / 3.0) - 1.0) * m::pow(mf / mh.max(1.0), al),
+            -3.0 / al,
+        )
+    }
+
     pub fn eta(&self, v_max: f64) -> f64 {
         (self.eta_reheat * (0.5 + m::pow(v_max.max(1.0) / self.eta_v, -self.eta_slope)))
             .min(self.eta_max)
@@ -424,6 +520,7 @@ pub fn evolve_feeding(
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let (mut hot_gas, mut hot_metals) = (0.0_f64, 0.0_f64);
+    let mut supplied = 0.0_f64;
     let mut history = vec![];
     let mut agn = vec![];
     // The halo's own supply in step k: times, redshift, halo mass and
@@ -437,11 +534,10 @@ pub fn evolve_feeding(
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
         let (r_vir, v_c) = p.virial(c, mh, a);
-        let mut eps = 1.0 / (1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope));
-        if z < p.z_reion && mh < p.filtering_mass {
-            eps = 0.0;
-        }
-        (t, a, z, a1, mh, dmh, r_vir, v_c, eps)
+        let z1 = 1.0 / a1 - 1.0;
+        // The baryons the halo may hold by the step's end (reionisation).
+        let held = fb * p.baryon_share(c, halo.mass_at(z1), z1) * halo.mass_at(z1);
+        (t, a, z, a1, mh, dmh, r_vir, v_c, held)
     };
     // The rings: fixed in kiloparsecs at today's disc scale length (the
     // same number the last state carries), stepped every `every` steps.
@@ -505,7 +601,7 @@ pub fn evolve_feeding(
     };
     let mut state = None;
     for k in 0..n {
-        let (t, a, z, a1, mh, dmh, r_vir, v_c, eps) = supply(k);
+        let (t, a, z, a1, mh, dmh, r_vir, v_c, held) = supply(k);
         let t_ret = p.reinc_gamma_gyr * 1.0e10 / mh.max(1.0);
         // Wind gas falls back into the hot halo.
         let back = ejected * (dt / t_ret).min(1.0);
@@ -516,7 +612,11 @@ pub fn evolve_feeding(
         };
         ejected -= back;
         ejected_metals -= back_metals;
-        let mut fresh = fb * dmh * eps;
+        // New baryons: what the halo may hold less what has come in so far
+        // (Henriques et al. 2015 S1: the infall restores the reionisation-
+        // limited baryon share; never negative).
+        let mut fresh = (held - supplied).max(0.0);
+        supplied += fresh;
         if let Some(f) = feeding.as_mut() {
             fresh = f.pay(t + dt, fresh);
         } else {
@@ -704,8 +804,23 @@ pub fn evolve_feeding(
             };
             let o = rings.step(&geo, p, &step, ring_dt);
             let formed: f64 = o.formed.iter().sum();
-            ejected += o.ejected;
-            ejected_metals += o.ejected_metals;
+            // Reheated gas joins the hot halo (Henriques et al. 2015 S18);
+            // the supernova energy left over lifts hot gas out of the halo
+            // (S19 to S21).
+            hot_gas += o.ejected;
+            hot_metals += o.ejected_metals;
+            let eps_halo =
+                (p.eject_eff * (0.5 + m::pow(v_c.max(1.0) / p.eject_v, -p.eject_slope))).min(1.0);
+            let energy = eps_halo * formed * p.v_sn * p.v_sn;
+            let lift =
+                ((energy - o.ejected * v_c * v_c) / (v_c * v_c).max(1.0)).clamp(0.0, hot_gas);
+            if lift > 0.0 {
+                let zh = hot_metals / hot_gas;
+                hot_gas -= lift;
+                hot_metals = (hot_metals - lift * zh).max(0.0);
+                ejected += lift;
+                ejected_metals += lift * zh;
+            }
             stars += (1.0 - p.return_fraction) * formed;
             sfr_gyr = formed / ring_dt;
             gas = rings.gas_total();
