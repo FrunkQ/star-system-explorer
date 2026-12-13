@@ -303,13 +303,12 @@ export const SHOTS = [
     hash: (c) => worldLink(c, "body:2/body:0", "body"),
     // toCaveMouth lands 60 m west of a skylight (PR 1173), facing east with the lander between. Drone lifts the eye
     // over the lander; a short drag down and left tilts the view onto the pit, 23 m north (caves thread, 13 Dec).
-    async prepare(page, ctx, rec) {
-      await toCaveMouth(page, ctx, rec);
-      const drone = page.locator("[data-drone]").first();
-      if (await drone.count().catch(() => 0)) await drone.check({ timeout: 5000 }).catch(() => {});
+    prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec),
+    async ready(page) {
+      await page.locator("[data-drone]").first().check({ timeout: 10000 });
     },
     settleMs: 8000,
-    move: { drag: [-60, 120] },
+    move: { drag: [-60, 200] },
   },
 ];
 

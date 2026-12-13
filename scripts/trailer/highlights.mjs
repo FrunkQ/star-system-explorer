@@ -195,6 +195,8 @@ async function openShot(page, s, ctx, rec) {
   const chip = page.locator('[data-view-more][aria-expanded="true"]').first();
   if (await chip.count().catch(() => 0)) await chip.click({ timeout: 3000 }).catch(() => {});
   await probe(page, s, "hud");
+  // A shot's last touch once the view is set (pressing the view's buttons can undo what prepare did).
+  if (s.ready) await s.ready(page, ctx);
   if (s.frame !== "window" && s.frame !== "live") await settle(page, s);
   await probe(page, s, "settled");
 }
