@@ -94,8 +94,8 @@ export const SHOTS = [
     play: true,
   },
   { id: "05-sizes", words: "Every world to scale", secs: 4, hash: (c) => worldLink(c, "body:2", "compare"), keepLayers: true },
-  { id: "06a-jupiter", words: "Giants coloured by their own gases", secs: 3, hash: (c) => worldLink(c, "body:4"), seen: "Free", move: { drag: [120, 0] } },
-  { id: "06b-neptune", words: "Giants coloured by their own gases", secs: 2.5, hash: (c) => worldLink(c, "body:7"), seen: "Free", move: { drag: [90, 0] } },
+  { id: "06a-jupiter", words: "Giants coloured by their own gases", secs: 3, hash: (c) => worldLink(c, "body:4"), seen: "Free", settleMs: 12000, move: { drag: [120, 0] } },
+  { id: "06b-neptune", words: "Giants coloured by their own gases", secs: 2.5, hash: (c) => worldLink(c, "body:7"), seen: "Free", settleMs: 12000, move: { drag: [90, 0] } },
   { id: "07-phobos", words: "Small worlds, lumpy and cratered", secs: 4, hash: (c) => worldLink(c, "body:3/body:0"), seen: "Free", move: { drag: [260, 30] } },
   {
     id: "08-earth-from-moon",
@@ -181,11 +181,16 @@ export const SHOTS = [
     hash: (c) => `#chart/system/${enc(c.sys)}~system`,
     async run(page, d, ctx) {
       await ctx.nav.go(page, "voyages");
-      const ins = page.locator(".insys");
-      await page.waitForFunction(() => Number(document.querySelector(".insys")?.getAttribute("data-legs") ?? 0) >= 1, null, { timeout: 60000 });
-      await d.hold(900);
-      const target = ins.locator("[data-place]").nth(3);
-      if (await target.count()) await d.click(target);
+      // The place picker's map draws the flight computer's course (PR 1125); a press on a world's pin picks it.
+      const map = page.locator("[data-pick-map]").first();
+      await page.locator("[data-pick-map] [data-course], [data-pick-map][data-course]").first().waitFor({ timeout: 60000 });
+      await d.hold(1200);
+      const pin = map.locator("button.pin[data-body$='/body:4']").first();
+      if (await pin.count()) {
+        await d.click(pin);
+        await page.waitForFunction(() => /body:4$/.test(document.querySelector("[data-pick-map]")?.getAttribute("data-pick-map") ?? ""), null, { timeout: 30000 }).catch(() => {});
+        await page.locator("[data-pick-map] [data-course], [data-pick-map][data-course]").first().waitFor({ timeout: 60000 }).catch(() => {});
+      }
       await d.hold(2500);
     },
   },
@@ -272,9 +277,10 @@ export const SHOTS = [
     words: "Caves to find and explore",
     secs: 4,
     hash: (c) => worldLink(c, "body:2/body:0", "body"),
+    // Land arrives facing east at its lander (caves thread), so the move turns the eye left towards the opening north.
     prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec),
     settleMs: 8000,
-    move: { drag: [-120, 0] },
+    move: { drag: [-420, 0] },
   },
 ];
 
