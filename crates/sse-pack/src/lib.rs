@@ -324,6 +324,21 @@ pub fn resolve(
     stack: &[PackManifest],
     kernel_version: &str,
 ) -> Result<ResolvedStack, Vec<StackIssue>> {
+    resolve_over(stack, kernel_version, &[])
+}
+
+/// Resolve a stack over the built-in packs beneath every stack (the settings
+/// door's declared floor, `sse_physics::floor`): a pack's `requires` is met
+/// by a pack lower in the stack or, when none is, by a floor pack of that id
+/// at a version in range. So any pack may require a built-in catalogue such
+/// as the Solar System (`sse.base-sol`) without that pack being loaded into
+/// the stack. The floor adds nothing else here: it is not layered, hashed
+/// or listed in the resolved stack.
+pub fn resolve_over(
+    stack: &[PackManifest],
+    kernel_version: &str,
+    floor: &[PackManifest],
+) -> Result<ResolvedStack, Vec<StackIssue>> {
     let mut issues = Vec::new();
     let mut issue = |pack: &str, m: String| {
         issues.push(StackIssue {
@@ -360,8 +375,21 @@ pub fn resolve(
             }
         };
         for r in &p.requires {
+            let built_in = floor.iter().find(|f| f.id == r.id);
             match (VersionReq::parse(&r.range), seen.get(&r.id)) {
                 (Err(e), _) => issue(pid, format!("requires {} {:?}: {e}", r.id, r.range)),
+                (Ok(req), None) if built_in.is_some() => {
+                    let have = built_in.map_or("", |f| f.version.as_str());
+                    if !Version::parse(have).is_ok_and(|v| req.matches(&v)) {
+                        issue(
+                            pid,
+                            format!(
+                                "requires {} {}, but this build carries {have}",
+                                r.id, r.range
+                            ),
+                        );
+                    }
+                }
                 (_, None) => issue(
                     pid,
                     format!(

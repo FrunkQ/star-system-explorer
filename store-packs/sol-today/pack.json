@@ -1,19 +1,25 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "kind": [
     "universe"
+  ],
+  "requires": [
+    {
+      "id": "sse.base-sol",
+      "range": "^0.1"
+    }
   ],
   "kernel_range": "^0.1",
   "licence": "CC-BY-4.0 AND Apache-2.0",
   "provides": {
     "other": {
       "about": {
-        "label": "Sol today",
+        "label": "History of spaceflight",
         "text": "Real spaceflight from 1957 to now: every orbital launch, every station, every craft that left Earth orbit and every landing on another world, with a flight log for every craft that left Earth orbit (full detail for the showcase missions). Real craft are assembled from their real parts.",
         "fictional": false,
-        "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; the onboarding tour uses it to teach loading a pack."
+        "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
       },
       "dates": {
         "count_from": "present",
