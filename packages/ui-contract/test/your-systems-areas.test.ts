@@ -1,5 +1,5 @@
 // Map layers on Your systems (OV3, OV4) through the real kernel: a pack's area layer, two systems from a V3 starmap
-// held by two powers, read back with holdings_in and coloured out by areasFromHoldings at the campaign map's places.
+// held by two powers, read back with the holdings command and coloured out by areasFromHoldings at the campaign map's places.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
