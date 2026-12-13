@@ -26,8 +26,8 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid } from "../../../renderer/src/index.ts";
+  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, settle, touchdown, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -644,7 +644,9 @@
   const landerH = $derived(plan ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
   function toGround(pose?: LandingShow["pose"]) {
     const back = Math.max(12, 3 * landerH);
-    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x: -back, y: 0, yaw: 0, pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
+    const at = touchdownNow()?.rest.at_m ?? [0, 0];
+    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x: at[0] - back, y: at[1], yaw: 0, pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
     phase = "down";
   }
   function dropGround() {
@@ -658,6 +660,8 @@
   }
   function takeOff() {
     phase = "choose";
+    touched = null;
+    touchedKey = "";
     scout = false;
     hover = null;
     backUp = null;
@@ -727,6 +731,37 @@
   // The lander drawn on the ground (LR6): what was last set, and for the page's marks whether its lamps are lit.
   let landerSet = "";
   let landerShown = $state<"" | "lit" | "dark">("");
+  // How it rests (LR7, renderer lander-rest.ts): where the automatic touchdown set it down (chosen once a landing, on
+  // the drawn ground), and its settle there, done again whenever the drawn ground under its feet changes (a finer
+  // level baked, or a coarser one as the eye walks off), so its feet stay on what is drawn.
+  let touched = $state<Touchdown | null>(null);
+  let touchedKey = "";
+  let restSet = "";
+  let landerLamp: [number, number, number] = [0, 0, 0];
+  let landerLit = false;
+  /** Where the lander stands, m east and north of the site (its lamps look out from it). */
+  let landerAt: [number, number] = [0, 0];
+  /** Its tilt, how far it moved off the aim and the hazard level, for tests and the page's marks. */
+  let restMark = $state("");
+  const footing = $derived(landerShip ? shipFooting(landerShip.mesh) : STOCK_FOOTING);
+  const restWords = $derived(touched && !watching ? touchdownWords(touched) : "");
+  const groundZ = (x: number, y: number) => groundAt(x, y).z;
+  /**
+   * The automatic touchdown (LR7): on the aim if the drawn ground there is fit for this lander, else the nearest fit
+   * spot within its divert reach. Chosen once the finest ground round the aim is baked, then kept for the landing. A
+   * seat stands it where the GM's set down.
+   */
+  function touchdownNow(): Touchdown | null {
+    if (!plan || !near || !site || landerH <= 0) return null;
+    const key = `${site.lat},${site.lon}|${landerKey}|${landerH}|${watching ? (show?.rest ?? "") : ""}`;
+    if (touched && touchedKey === key) return touched;
+    const given = watching ? show?.rest : undefined;
+    const t = touchdown(footing, landerH, 0, given ?? [0, 0], groundZ, given ? { ...TOUCHDOWN, reach_heights: 0 } : TOUCHDOWN);
+    touched = t;
+    // Kept once the drawn ground is baked round the aim; until then chosen afresh each frame on what is there.
+    touchedKey = clip && Number.isFinite(clip.heightAt(0, 0)) ? key : "";
+    return t;
+  }
   /** A floodlamp's colour temperature (a warm white LED): a picture choice, fudge register "The lander on the ground". */
   const LAMP_K = 4000;
   // The lander's lamps (LR6): the GM's switch on the walk pad; lit only once the sun is near the horizon.
@@ -885,14 +920,16 @@
     if (landerLit && gpu && flood) {
       // Side lamps look out from the lander's axis and down; a lamp on the axis (the bow or the cabin top) is its beacon.
       for (const [i, p] of gpu.landerLamps().entries()) {
-        const h = Math.hypot(p[0], p[1]);
+        const ox = p[0] - landerAt[0];
+        const oy = p[1] - landerAt[1];
+        const h = Math.hypot(ox, oy);
         if (h < 0.05 * Math.max(1, landerH)) {
           if (beacon) out.push(lampOf(`lander/beacon-${i}`, beacon, p));
           continue;
         }
         const down = Math.sin((40 * Math.PI) / 180);
         const across = Math.cos((40 * Math.PI) / 180);
-        out.push(lampOf(`lander/flood-${i}`, flood, p, [(p[0] / h) * across, (p[1] / h) * across, -down]));
+        out.push(lampOf(`lander/flood-${i}`, flood, p, [(ox / h) * across, (oy / h) * across, -down]));
       }
     }
     for (const l of placed) {
@@ -1252,6 +1289,7 @@
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000 } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps }) } : {}),
+      ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       sea: seaHere ? seaRead : null,
       haze: hazeRead,
       hour_deg: Math.round(sunHour * 100) / 100,
@@ -1462,10 +1500,26 @@
       const lr = LAMP_DISC * lampH;
       const lamp = !lights ? 0 : fl && unit > 0 ? fl.flux_lm / (Math.PI * Math.PI * lr * lr) / unit : lampRadiance(lampH, world.host_lsun ?? 0, world.orbit_m ?? 0);
       const c = linear(thermalColour(LAMP_K));
-      gpu.setLander(lk ? { at_m: [0, 0], ground_m: groundAt(0, 0).z, heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: lamp > 0, lamp: [c[0] * lamp, c[1] * lamp, c[2] * lamp] } : null);
+      landerLit = lamp > 0;
+      landerLamp = [c[0] * lamp, c[1] * lamp, c[2] * lamp];
       landerShown = lk ? (lamp > 0 ? "lit" : "dark") : "";
       // A lit hull is the brightest large thing in view: the eye adapts to it (and the stars fade, as they do).
       hullLight = lamp > 0 ? (LANDER_HULL_ALBEDO * lamp * LAMP_SPILL * Math.min(1, (lampH / landerH) ** 2)) / Math.PI : 0;
+      // Set again below, whatever the rest (lamps, model, or no lander now).
+      restSet = "-";
+    }
+    // It rests on the drawn ground where it set down (LR7): settled again whenever that ground under its feet changes.
+    const td = lk ? touchdownNow() : null;
+    const r = td ? settle(footing, landerH, 0, td.rest.at_m, groundZ) : null;
+    // Millimetres and tenths of a thousandth of slope: finer changes are not worth a new shadow pass.
+    const rk = r ? `${r.at_m}|${Math.round(r.base_m * 1000)}|${Math.round(r.slope[0] * 1e4)},${Math.round(r.slope[1] * 1e4)}|${r.legs_m.map((v) => Math.round(v * 1000))}` : "";
+    if (rk !== restSet) {
+      restSet = rk;
+      const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
+      if (r) landerAt = r.at_m;
+      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
+      const mark = r && td ? `${Math.round(r.tilt_deg * 10) / 10}|${Math.round(td.moved_m)}|${td.level}` : "";
+      if (mark !== restMark) restMark = mark;
     }
     // The lamps (one light system): the star's lux at the top of the air over the drawing's unit there (the drawn
     // star colour's luminance), so a lamp's lumens come out as bright against this sky as they really are.
@@ -1680,7 +1734,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1773,6 +1827,7 @@
           {#each nearMarks as m (m.l.id)}<span class="quiet">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}
         </div>
       {/if}
+      {#if phase === "down" && restWords}<p class="touchdown {touched?.level}" data-touchdown={touched?.level}>{restWords}</p>{/if}
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
@@ -1968,6 +2023,16 @@
   }
   .clock {
     font-variant-numeric: tabular-nums;
+  }
+  .touchdown {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    max-width: min(420px, 70%);
+    margin: 0;
+    font-size: 0.85em;
+    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
+    padding: 4px 8px;
   }
   .walk {
     position: absolute;

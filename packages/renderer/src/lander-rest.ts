@@ -1,0 +1,292 @@
+// How a landed craft rests on the ground it is drawn on (LR7). One mechanism for any lander on any world: its feet
+// read the drawn ground (the caller's `ground`, the same heights the surface draws at that level of detail), its legs
+// are equal springs, so it settles on the plane that shares its weight evenly between them (the least-squares plane
+// through the ground under its feet), and each leg gives within its stroke so every pad touches where it can. It
+// stands while its centre of mass is over its feet: the static tip angle is the slope at which the centre of mass,
+// tilted with the craft, reaches the edge of the feet's polygon downhill. Nothing here depends on the world's
+// gravity: a static rest on rigid ground tips at the same angle on any world (gravity sets the load, not the angle).
+//
+// The automatic touchdown looks before it settles: if the aimed spot is steeper than the craft is built to land on
+// (a share of its tip angle, leaving room for touchdown motion), or a foot would hang, it sets down at the nearest
+// spot within its divert reach that is fit, and says how far it moved and why; if none is, it takes the least bad.
+// It never refuses a landing. Pure numbers; no three.js, so it runs in tests and on any seat.
+
+import type { ShipMesh } from "./ship-mesh.ts";
+import { say } from "../../ui-contract/src/index.ts";
+
+/** A craft's footing in its own frame, in units of its height: feet east and north (at heading 0, in order round). */
+export interface LanderFooting {
+  feet: readonly (readonly [number, number])[];
+  /** The centre of mass's height above the pads. */
+  com: number;
+  /** How far each leg can give, up or down, from its rest length. 0: no legs (a hull standing on its tail). */
+  stroke: number;
+}
+
+/** The stock lander's legs (surface-lander.ts builds them from these): radius, how far out the pads reach, pad size. */
+export const STOCK_LEG = { r: 0.022, foot: 0.52, pad: 0.07 } as const;
+/**
+ * The stock lander's footing: four pads on the diagonals, its centre of mass a little under half its height (the
+ * body and tanks from 0.3 to 0.62, the lighter cabin above), its legs giving a twentieth of its height each way
+ * (fudge register, "The lander settles on the ground").
+ */
+export const STOCK_FOOTING: LanderFooting = {
+  feet: [0, 1, 2, 3].map((i) => {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    return [Math.cos(a) * STOCK_LEG.foot, Math.sin(a) * STOCK_LEG.foot] as const;
+  }),
+  com: 0.45,
+  stroke: 0.05,
+};
+
+/**
+ * A designed ship standing on its tail (LR6b): it rests on its stern's rim, four points at the hull's half-width,
+ * with no legs to give; its centre of mass at the middle of its hull (fudge register, "The lander settles on the
+ * ground": no mass distribution along the ship yet). Units are the ship's length, as the lander draws it.
+ */
+export function shipFooting(mesh: ShipMesh): LanderFooting {
+  const [lo, hi] = mesh.bounds;
+  const len = hi[0] - lo[0];
+  const [hlo, hhi] = mesh.hull_bounds;
+  const r = len > 0 ? Math.max(hhi[1] - hlo[1], hhi[2] - hlo[2]) / 2 / len : 0.1;
+  const com = len > 0 ? ((hlo[0] + hhi[0]) / 2 - lo[0]) / len : 0.5;
+  return { feet: [0, 1, 2, 3].map((i) => [Math.cos((i * Math.PI) / 2) * r, Math.sin((i * Math.PI) / 2) * r] as const), com, stroke: 0 };
+}
+
+/** How a craft rests at one spot. Heights in the site's metres; the craft's origin is its pads' plane at its centre. */
+export interface LanderRest {
+  at_m: [number, number];
+  /** The pads' plane's height at `at_m`, m (the drawn lander's origin). */
+  base_m: number;
+  /** The plane's rise per metre east and north. */
+  slope: [number, number];
+  /** Each foot's pad below the craft's own plane, m (+ a leg let out downhill, − a leg pushed in). */
+  legs_m: number[];
+  /** The widest gap under any pad once its leg is fully out, m (0: every foot touches). */
+  hanging_m: number;
+  /** Its tilt, and the tilt downhill at which it would tip, degrees. */
+  tilt_deg: number;
+  tip_deg: number;
+  /** Its centre of mass is over its feet. */
+  stands: boolean;
+}
+
+type Ground = (x: number, y: number) => number;
+
+/** Where a craft's feet are in the site's metres (its feet turned by its heading and tilted with its plane). */
+function feetAt(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], slope: readonly [number, number]): [number, number][] {
+  const t = (-heading_deg * Math.PI) / 180;
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  // A tilt carries a point (x, y, 0) onto the plane z = bx x + by y by the shortest turn: its xy shrink along the
+  // slope by cos(tilt) (Rodrigues' turn of (0, 0, 1) to the plane's normal).
+  const [bx, by] = slope;
+  const g = Math.hypot(bx, by);
+  const cosT = 1 / Math.sqrt(1 + g * g);
+  const ux = g > 0 ? bx / g : 1;
+  const uy = g > 0 ? by / g : 0;
+  return f.feet.map(([fx, fy]) => {
+    const x = (fx * c - fy * s) * h_m;
+    const y = (fx * s + fy * c) * h_m;
+    const along = x * ux + y * uy;
+    const shrink = along * (cosT - 1);
+    return [at[0] + x + ux * shrink, at[1] + y + uy * shrink];
+  });
+}
+
+/** The least-squares plane z = c + bx (x − x0) + by (y − y0) through points (3 × 3 normal equations). */
+function plane(pts: readonly [number, number, number][], x0: number, y0: number): { c: number; bx: number; by: number } {
+  let n = 0, sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0;
+  for (const [X, Y, z] of pts) {
+    const x = X - x0;
+    const y = Y - y0;
+    n++, (sx += x), (sy += y), (sz += z), (sxx += x * x), (syy += y * y), (sxy += x * y), (sxz += x * z), (syz += y * z);
+  }
+  // Cramer's rule on [[n, sx, sy], [sx, sxx, sxy], [sy, sxy, syy]] · [c, bx, by] = [sz, sxz, syz].
+  const det3 = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const D = det3(n, sx, sy, sx, sxx, sxy, sy, sxy, syy);
+  if (!(Math.abs(D) > 1e-12)) return { c: n ? sz / n : 0, bx: 0, by: 0 };
+  return {
+    c: det3(sz, sx, sy, sxz, sxx, sxy, syz, sxy, syy) / D,
+    bx: det3(n, sz, sy, sx, sxz, sxy, sy, syz, syy) / D,
+    by: det3(n, sx, sz, sx, sxx, sxz, sy, sxy, syz) / D,
+  };
+}
+
+/** The lowest plane through three of the points that has the centre inside them and no point above it; null: none. */
+function tripod(pts: readonly [number, number, number][], x0: number, y0: number): { c: number; bx: number; by: number } | null {
+  let best: { c: number; bx: number; by: number } | null = null;
+  const n = pts.length;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++)
+      for (let k = j + 1; k < n; k++) {
+        const tri = [pts[i]!, pts[j]!, pts[k]!];
+        const cross = (a: readonly number[], b: readonly number[]) => (b[0]! - a[0]!) * (y0 - a[1]!) - (b[1]! - a[1]!) * (x0 - a[0]!);
+        const c1 = cross(tri[0]!, tri[1]!);
+        const c2 = cross(tri[1]!, tri[2]!);
+        const c3 = cross(tri[2]!, tri[0]!);
+        const e = 1e-9;
+        if (!((c1 >= -e && c2 >= -e && c3 >= -e) || (c1 <= e && c2 <= e && c3 <= e))) continue;
+        const q = plane(tri, x0, y0);
+        if (pts.some(([x, y, z]) => z > q.c + q.bx * (x - x0) + q.by * (y - y0) + 1e-6)) continue;
+        if (!best || q.c < best.c) best = q;
+      }
+  return best;
+}
+
+/** How far from the centre the feet's polygon reaches along a direction (u a unit vector, in the craft's plane). */
+function reach(feet: readonly (readonly [number, number])[], ux: number, uy: number): number {
+  let best = Infinity;
+  for (let i = 0; i < feet.length; i++) {
+    const [ax, ay] = feet[i]!;
+    const [bx, by] = feet[(i + 1) % feet.length]!;
+    const ex = bx - ax;
+    const ey = by - ay;
+    // s u = a + t e: solve by 2 × 2 cross products.
+    const den = ux * ey - uy * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const s = (ax * ey - ay * ex) / den;
+    const t = (ax * uy - ay * ux) / den;
+    if (s > 0 && t >= -1e-9 && t <= 1 + 1e-9) best = Math.min(best, s);
+  }
+  return Number.isFinite(best) ? best : 0;
+}
+
+/** Settle a craft `h_m` high at a spot on the drawn ground. */
+export function settle(f: LanderFooting, h_m: number, heading_deg: number, at: readonly [number, number], ground: Ground): LanderRest {
+  let slope: [number, number] = [0, 0];
+  let pts: [number, number, number][] = [];
+  let p = { c: 0, bx: 0, by: 0 };
+  // Twice: the tilt moves the feet a little along the slope, so the ground is read again where they now stand.
+  for (let pass = 0; pass < 2; pass++) {
+    pts = feetAt(f, h_m, heading_deg, at, slope).map(([x, y]) => [x, y, ground(x, y)]);
+    if (pts.some((q) => !Number.isFinite(q[2]))) pts = pts.map(([x, y, z]) => [x, y, Number.isFinite(z) ? z : ground(at[0], at[1])]);
+    p = plane(pts, at[0], at[1]);
+    slope = [p.bx, p.by];
+  }
+  const S = f.stroke * h_m;
+  // A leg whose pad cannot reach the ground carries no load: the craft settles on the others (while three remain).
+  if (S > 0) {
+    let on = pts.slice();
+    while (on.length > 3) {
+      const q = plane(on, at[0], at[1]);
+      let worst = -1;
+      let gap = S;
+      on.forEach(([x, y, z], i) => {
+        const d = q.c + q.bx * (x - at[0]) + q.by * (y - at[1]) - z;
+        if (d > gap) (gap = d), (worst = i);
+      });
+      if (worst < 0) break;
+      on = on.filter((_, i) => i !== worst);
+      p = plane(on, at[0], at[1]);
+    }
+  }
+  // No legs to give (a hull on its tail): a rigid base rocks onto three of its points, the lowest-standing tripod
+  // that holds its centre and keeps every other point on or over the ground.
+  if (S === 0 && pts.length > 3) {
+    const tri = tripod(pts, at[0], at[1]);
+    if (tri) p = tri;
+  }
+  const onPlane = (x: number, y: number) => p.c + p.bx * (x - at[0]) + p.by * (y - at[1]);
+  // A pad whose ground stands higher than its leg can give lifts the whole craft by the rest.
+  let lift = 0;
+  for (const [x, y, z] of pts) lift = Math.max(lift, z - onPlane(x, y) - S);
+  const base = p.c + lift;
+  let hanging = 0;
+  const legs = pts.map(([x, y, z]) => {
+    const e = z - (onPlane(x, y) + lift);
+    if (-e > S) hanging = Math.max(hanging, -e - S);
+    return -Math.max(-S, Math.min(S, e));
+  });
+  const g = Math.hypot(p.bx, p.by);
+  const tilt = (Math.atan(g) * 180) / Math.PI;
+  // Downhill in the craft's own frame (the feet's polygon is in its frame, turned by its heading).
+  const t = (heading_deg * Math.PI) / 180;
+  const dx = g > 0 ? -p.bx / g : 1;
+  const dy = g > 0 ? -p.by / g : 0;
+  const ux = dx * Math.cos(t) - dy * Math.sin(t);
+  const uy = dx * Math.sin(t) + dy * Math.cos(t);
+  const tip = (Math.atan2(reach(f.feet, ux, uy), Math.max(1e-6, f.com)) * 180) / Math.PI;
+  return { at_m: [at[0], at[1]], base_m: base, slope: [p.bx, p.by], legs_m: legs, hanging_m: hanging, tilt_deg: tilt, tip_deg: tip, stands: tilt < tip };
+}
+
+/** The automatic touchdown's choice of where to set down: the rest there, the aimed spot's, and how far it moved. */
+export interface Touchdown {
+  rest: LanderRest;
+  aimed: LanderRest;
+  moved_m: number;
+  /** The rest is fit to land on (within the landing share of its tip angle, no foot hanging). */
+  fit: boolean;
+  /** Every pad on the ground at the rest, and at the aimed spot (always for a rigid base, which rocks on three). */
+  down: boolean;
+  aimed_down: boolean;
+  /** It has legs (a rigid base stands on its tail). */
+  legs: boolean;
+  /** caution or danger once down (the kernel's hazard levels: danger over the limit, caution over 75% of it). */
+  level: "ok" | "caution" | "danger";
+}
+
+/** What a craft is built to land on: the share of its tip angle, and how far it may divert, in its own heights. */
+export interface TouchdownLimits {
+  tilt_share: number;
+  reach_heights: number;
+}
+
+/** A pad hanging by more than this share of the craft's height is a foot off the ground (a centimetre on a 2 m lander). */
+const HANG_SHARE = 0.005;
+
+/** A foot off the ground counts against a craft on legs; a rigid base always rocks on three points, so not against it. */
+const hangs = (f: LanderFooting, r: LanderRest, h_m: number) => f.stroke > 0 && r.hanging_m > HANG_SHARE * h_m;
+const fitOf = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLimits) => r.stands && r.tilt_deg <= lim.tilt_share * r.tip_deg && !hangs(f, r, h_m);
+/** How bad a rest is: its tilt over what it may land on, and its hanging feet, in one number (0 or less: fit). */
+const badness = (f: LanderFooting, r: LanderRest, h_m: number, lim: TouchdownLimits) => r.tilt_deg / Math.max(1e-6, lim.tilt_share * r.tip_deg) + (f.stroke > 0 ? r.hanging_m / (HANG_SHARE * h_m) / 10 : 0);
+
+/**
+ * Where the automatic touchdown sets down: the aimed spot if fit, else the nearest fit spot on rings out to the
+ * divert reach (twelve spokes, rings half a footprint apart), the flattest on the first ring that has one; else the
+ * least bad spot seen. Deterministic: the same ground gives the same spot on every seat.
+ */
+export function touchdown(f: LanderFooting, h_m: number, heading_deg: number, aim: readonly [number, number], ground: Ground, lim: TouchdownLimits): Touchdown {
+  const aimed = settle(f, h_m, heading_deg, aim, ground);
+  const levelOf = (r: LanderRest): Touchdown["level"] => {
+    const limit = lim.tilt_share * r.tip_deg;
+    return !r.stands || r.tilt_deg > limit || hangs(f, r, h_m) ? "danger" : r.tilt_deg > 0.75 * limit ? "caution" : "ok";
+  };
+  const told = (rest: LanderRest, moved_m: number, fit: boolean): Touchdown => ({ rest, aimed, moved_m, fit, down: !hangs(f, rest, h_m), aimed_down: !hangs(f, aimed, h_m), legs: f.stroke > 0, level: levelOf(rest) });
+  if (fitOf(f, aimed, h_m, lim)) return told(aimed, 0, true);
+  const foot = Math.max(...f.feet.map(([x, y]) => Math.hypot(x, y))) * h_m;
+  const reachM = lim.reach_heights * h_m;
+  // Rings half a footprint apart, at most 24 of them (a long ship's reach is many footprints).
+  const step = Math.max(0.5, foot / 2, reachM / 24);
+  let worst = aimed;
+  let worstBad = badness(f, aimed, h_m, lim);
+  for (let ring = 1; ring * step <= reachM + 1e-9; ring++) {
+    let best: LanderRest | null = null;
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      const r = settle(f, h_m, heading_deg, [aim[0] + ring * step * Math.sin(a), aim[1] + ring * step * Math.cos(a)], ground);
+      // Off the drawn ground (past the patch): not a place to go.
+      if (!Number.isFinite(r.base_m) || !Number.isFinite(r.tilt_deg)) continue;
+      if (fitOf(f, r, h_m, lim) && (!best || r.tilt_deg < best.tilt_deg)) best = r;
+      const b = badness(f, r, h_m, lim);
+      if (b < worstBad) (worstBad = b), (worst = r);
+    }
+    if (best) return told(best, ring * step, true);
+  }
+  const moved = Math.hypot(worst.at_m[0] - aim[0], worst.at_m[1] - aim[1]);
+  return told(worst, moved, false);
+}
+
+/** The words for where it set down (Land's line under the walk pad), or "" when it came down where aimed on fit ground. */
+export function touchdownWords(t: Touchdown): string {
+  const deg = (v: number) => say((v * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
+  const feet = !t.legs ? "on its tail" : t.down ? "every foot down" : "a foot off the ground";
+  if (t.moved_m > 0) {
+    const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];
+    const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(((Math.atan2(dx, dy) * 180) / Math.PI + 360) / 45) % 8];
+    const why = t.aimed.stands ? `the aimed spot sloped ${deg(t.aimed.tilt_deg)}${t.aimed_down ? "" : " with a foot hanging"}` : `it would have tipped over on the aimed spot (${deg(t.aimed.tilt_deg)})`;
+    return `Hazardous ground: set down ${say(t.moved_m, "length", undefined, { sig: 2 }).text} ${dir} of the aim, as ${why}; here ${deg(t.rest.tilt_deg)}, ${feet}${t.fit ? "" : ", the best within reach"}.`;
+  }
+  if (t.level === "ok") return "";
+  return `${t.level === "danger" ? "Hazardous ground" : "Sloping ground"}: standing at ${deg(t.rest.tilt_deg)} (tips at ${deg(t.rest.tip_deg)}), ${feet}.`;
+}
