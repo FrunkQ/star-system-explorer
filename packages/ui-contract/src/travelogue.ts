@@ -145,13 +145,15 @@ export function travelOnScreens(b: Pick<Bookmark, "travel">): Approach | null {
 export const SCREEN_RUNGS: readonly LadderRung[] = ["web", "cluster", "galaxy"];
 
 /** How a players' screen plays a sent travelogue: from which level and to which, or null when none of its levels is
- * drawn there (a zoom in from the system: the screen fades onto the card when Play is pressed). */
+ * drawn there above the place (a zoom in from the system, or from our galaxy itself: the screen fades onto the card
+ * when Play is pressed). */
 export function screenJourney(s: { travel?: Approach; scale?: string; selected?: string | null; instrument?: string; site?: unknown; world?: unknown; pose?: Pose | null }): { from: LadderRung; to: LadderRung } | null {
   const t = s.travel;
   if (!t || typeof t.from !== "string" || !isRung(t.from) || !SCREEN_RUNGS.includes(t.from)) return null;
   const end = cardRung(s as Pick<ViewRecord, "scale" | "site" | "instrument" | "world" | "selected" | "pose">);
   const to = SCREEN_RUNGS.filter((r) => rungRank(r) <= rungRank(end)).at(-1)!;
-  return rungRank(t.from) <= rungRank(to) ? { from: t.from, to } : null;
+  // A journey goes down at least one level: from our galaxy itself there is nothing above the place to zoom through.
+  return rungRank(t.from) < rungRank(to) ? { from: t.from, to } : null;
 }
 
 /** Which send a screen's ready report is about: the place and its way of arriving, not its words or freedom. */

@@ -129,7 +129,8 @@ test("a Show step sends a travelogue with its way of arriving, and a cut card wi
 test("a players' screen zooms through the levels it draws, and fades below them", () => {
   const sent = { scope: "u:sol", scale: "world", instrument: "sse.workspace.gm.body", selected: "u:sol/earth" };
   assert.deepEqual(screenJourney({ ...sent, travel: { from: "web" } }), { from: "web", to: "galaxy" });
-  assert.deepEqual(screenJourney({ ...sent, travel: { from: "galaxy" } }), { from: "galaxy", to: "galaxy" });
+  assert.deepEqual(screenJourney({ ...sent, travel: { from: "cluster" } }), { from: "cluster", to: "galaxy" });
+  assert.equal(screenJourney({ ...sent, travel: { from: "galaxy" } }), null, "nothing above the place to zoom through on a screen");
   assert.equal(screenJourney({ ...sent, travel: { from: "system" } }), null, "the system level is not on players' screens yet");
   assert.equal(screenJourney(sent), null);
 });

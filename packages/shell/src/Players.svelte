@@ -291,7 +291,6 @@
             return Promise.reject(new Error(sceneErrors[0]));
           }
           audience = audienceOf(seat);
-          mayChart = seat.authority === "gm";
           lens = seat.lens ?? null;
           seatLabel = seat.label;
           mayAsk = seat.may_send.includes("set_value");
@@ -397,14 +396,21 @@
   const travelSent = $derived(shown && "scope" in shown && shown.travel ? shown : null);
   const travelId = $derived(travelSent ? travelKey(travelSent) : "");
   // The upper levels are read from the universe's galaxies, which only the GM's machine charts (session.ts homeGalaxy,
-  // haloCell): a players' seat fades onto the place until it may read them for a journey it was sent.
-  let mayChart = $state(false);
-  const travelWay = $derived(travelSent && mayChart ? screenJourney(travelSent) : null);
+  // haloCell, galaxyChart, webSlice). A players' seat may read them while it plays the journey it was sent, and no
+  // longer (Alex, 14 Dec 2026: "Yes, for the sent journey only"), as a landing's ground is granted while it is watched.
+  const travelWay = $derived(travelSent && !isSealed ? screenJourney(travelSent) : null);
+  function granted(s: ViewSession): ViewSession {
+    s.grantJourney?.(true);
+    return s;
+  }
   let travelEnded = $state("");
   const travelling = $derived(!!travelSent && travelEnded !== travelId && !isSealed);
   function travelReady(state: "getting" | "ready" | "failed") {
     if (travelId && replicaRef instanceof PlayerReplica) replicaRef.ready(screenId, travelId, state);
   }
+  $effect(() => {
+    if (!(travelling && travelWay)) untrack(() => cardSession?.grantJourney?.(false));
+  });
   // A send with no level this screen draws is ready at once; Play fades it in.
   $effect(() => {
     if (!travelling || travelWay) return;
@@ -632,7 +638,7 @@
   {/if}
   {#if travelling && travelSent}
     {#if travelWay && cardSession}
-      {#key travelId}<Journey session={cardSession} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
+      {#key travelId}<Journey session={granted(cardSession)} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
     {:else}
       <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
     {/if}

@@ -83,8 +83,8 @@
   const HANDOVER_END_M = 3e3 * constant("pc");
   /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
   let closeIn = $state(false);
-  // Without a room the player starts at the web (the levels it draws); with one, where the way in says.
-  const from = $derived(ROOM.length && approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
+  // The player starts where the way in says, if it draws that level; else at the web.
+  const from = $derived(approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
   const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
@@ -138,7 +138,8 @@
   let clock = $state(0);
   function tick(now: number) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-    if (plan && playing) {
+    // A players' screen (TL5) never leaves its start before the GM's Play, whatever its stops say.
+    if (plan && playing && !(onready && play === undefined)) {
       const want = journeyHold(plan, t + dt, released);
       const held = readyHold(plan, want, ready, how);
       waiting = held.waiting;
@@ -322,7 +323,7 @@
     <span class="gap"></span>
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
-      >{done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
+      >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
     >
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the journey" data-journey-leave>Leave</button>
   </nav>

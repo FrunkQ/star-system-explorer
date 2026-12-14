@@ -1,9 +1,9 @@
 // Travelogues dropped on a channel (TL5, travelogues design section 6), against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/travelogue-play.e2e.mjs [--screens <dir>]
-// The GM keeps a postcard of Earth on the Globe, sets it to arrive by "Zoom in from our galaxy", goes on air with one screen and
-// puts the postcard on the page as a preset. Fired, the screen waits under a cover with the card's name (a players' seat
-// cannot read the galaxies yet, so it fades in rather than zooms), its light on the Switchboard turns ready, and Play
-// fades it onto Earth, once.
+// The GM keeps a postcard of Earth on the Globe, sets it to arrive by "Zoom in from the galaxies nearby", goes on air with one screen and
+// puts the postcard on the page as a preset. Fired, the screen gets its levels ready at the zoom's start (a players' seat
+// may read the galaxies for the journey it was sent), its light on the Switchboard turns ready, and Play zooms it in
+// and onto Earth, once.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
@@ -21,7 +21,7 @@ try {
   collectErrors(gm, errors, "gm");
   await startAt(gm, server.base, "sol");
   await gm.locator('.area-chart .body[aria-label^="Earth,"]').first().waitFor({ timeout: 60000 });
-  // A postcard of Earth on the Globe (it keeps a camera), set to arrive by a zoom in from our galaxy on its back.
+  // A postcard of Earth on the Globe (it keeps a camera), set to arrive by a zoom in from the galaxies nearby on its back.
   await drive(gm, "world", { address: "u:kestrel/sys:sol/body:2" });
   await drive(gm, "screen", { screen: "body" });
   await gm.locator("[data-motion]").first().waitFor({ timeout: 60000 });
@@ -32,7 +32,7 @@ try {
   }
   await gm.waitForSelector("[data-postcard-back]", { state: "attached", timeout: 30000 });
   await gm.locator("[data-postcard-turn]").first().click();
-  await gm.locator("[data-postcard-arrive-by]").selectOption("zoom:galaxy");
+  await gm.locator("[data-postcard-arrive-by]").selectOption("zoom:cluster");
   await gm.locator("[data-postcard-travelogue]").first().waitFor({ state: "attached" });
   await drive(gm, "desk", { desk: "run" });
 
@@ -61,26 +61,33 @@ try {
   await monitor.locator("[data-monitor-done]").click();
   const id = await monitor.getAttribute("data-monitor");
   await book.locator(`[data-fire='${id}']`).click();
-  // A players' screen cannot read the universe's galaxies (only the GM's machine charts them), so it waits under a
-  // cover with the card's name, says it is ready at once, and fades onto the place when the GM presses Play.
-  const cover = pl.locator("[data-travel-wait]");
-  await cover.waitFor({ timeout: 30000 });
-  assert.equal(await cover.getAttribute("data-travel-wait"), "waiting", "the screen waits for Play");
+  // The screen gets its levels ready at the zoom's start (the place is not shown yet): a players' seat may read the
+  // galaxies for the journey it was sent, and no more (Alex, 14 Dec 2026).
+  const player = pl.locator("[data-journey-player]");
+  await player.waitFor({ timeout: 30000 });
+  assert.equal(await player.getAttribute("data-journey-t"), "0.00", "the screen waits at the start for Play");
   const panel = gm.locator("[data-travel-ready]");
   await panel.waitFor({ timeout: 30000 });
-  await gm.waitForSelector("[data-ready-light][data-state='ready']", { timeout: 60000 });
+  await gm.waitForSelector("[data-ready-light][data-state='ready']", { timeout: 120000 }).catch(async (e) => {
+    const lights = await gm.locator("[data-ready-light]").evaluateAll((ls) => ls.map((l) => `${l.getAttribute("data-ready-light")}=${l.getAttribute("data-state")}`));
+    const text = await player.innerText().catch(() => "");
+    throw new Error(`${e.message}\nlights ${lights.join(" ")}; screen ${text.slice(0, 400)}`);
+  });
   assert.match(await panel.innerText(), /The screen is ready\./);
   await shot(gm, "1-switchboard-ready");
   await shot(pl, "2-screen-waiting");
   await pl.waitForTimeout(1500);
-  assert.equal(await cover.getAttribute("data-travel-wait"), "waiting", "ready is not playing: the GM plays");
+  assert.equal(await player.getAttribute("data-journey-t"), "0.00", "ready is not playing: the GM plays");
   await panel.locator("[data-travel-play]").click();
-  // It fades onto the place and is not played again; the Switchboard has nothing left to play.
-  await cover.waitFor({ state: "detached", timeout: 15000 });
+  await pl.waitForFunction(() => Number(document.querySelector("[data-journey-player]")?.getAttribute("data-journey-t") ?? 0) > 0, null, { timeout: 15000 });
+  await shot(pl, "3-screen-zooming");
+  assert.equal(await pl.locator("[data-journey-step=web]").getAttribute("data-state"), "off", "it starts at the galaxies nearby, as the card says, not the web");
+  // It ends on the place and is not played again; the Switchboard has nothing left to play.
+  await player.waitFor({ state: "detached", timeout: 120000 });
   await gm.locator("[data-travel-ready]").waitFor({ state: "detached", timeout: 10000 });
   await pl.waitForTimeout(2000);
-  assert.equal(await pl.locator("[data-travel-wait]").count(), 0, "played once");
-  await shot(pl, "3-screen-on-the-place");
+  assert.equal(await pl.locator("[data-journey-player]").count(), 0, "played once");
+  await shot(pl, "4-screen-on-the-place");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("travelogue play e2e: ok");
