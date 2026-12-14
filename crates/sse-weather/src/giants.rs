@@ -3,8 +3,8 @@
 //! rule from the Burger number.
 //!
 //! - **Bands**: the S6 cloud deck's layout (`sse-surface` `regimes::cloud_deck`):
-//!   jets = round(sqrt(a Ω / U)) from the Rhines scale, 2 × jets bands with
-//!   edges evenly spaced in sin(latitude). Here the bands are mirrored about
+//!   jets = round(½ sqrt(a Ω / U)) from the Rhines scale, 2 × jets bands of
+//!   one Rhines width each, evenly spaced in latitude. Here the bands are mirrored about
 //!   the equator: an equatorial zone, then belt, zone, ... poleward, so the
 //!   prograde jets sit on the poleward edge of each zone.
 //! - **Polar jet**: one polar Rhines length from the pole, L = (U a² / 2Ω)^⅓
@@ -703,7 +703,7 @@ pub fn jets(a: f64, omega: f64, eddy: f64) -> u32 {
     sse_climate::circulation::giant_jets(a, omega, eddy)
 }
 
-/// The S6 band edges, pole to pole: asin(−1 + 2i / 2J).
+/// The S6 band edges, pole to pole: −90 + 180 i / 2J degrees.
 pub fn band_edges(jets: u32) -> Vec<f64> {
     sse_climate::circulation::giant_band_edges(jets)
 }
@@ -1320,7 +1320,7 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         .collect();
     let why = vec![
         format!(
-            "{nj} jets from the Rhines scale, round(sqrt(a Ω / U)), with a {:.0} km, a {:.2} h day and winds of {u:.0} m/s ({} giant of {me:.0} Earth masses); {} bands with edges evenly spaced in sin(latitude), as the S6 cloud deck.",
+            "{nj} jets from the Rhines scale, round(½ sqrt(a Ω / U)), with a {:.0} km, a {:.2} h day and winds of {u:.0} m/s ({} giant of {me:.0} Earth masses); {} bands of one Rhines width each, evenly spaced in latitude, as the S6 cloud deck.",
             a / 1000.0,
             c.rotation_hours,
             if ice { "an ice" } else { "a gas" },
@@ -1479,9 +1479,9 @@ fn pole(
     }
 }
 
-/// Fractional band coordinate from the equator: x = |sin φ| × jets.
+/// Fractional band coordinate from the equator: x = |φ| / 90° × jets.
 fn band_x(l: &GiantLayout, lat: f64) -> f64 {
-    m::sin(lat.abs() / DEG).min(1.0) * l.jets as f64
+    sse_climate::circulation::giant_band_x(l.jets, lat)
 }
 
 /// Zone (1) or belt (0) weight: zones at even bands from the equator.
@@ -1756,9 +1756,14 @@ fn applies(f: &str, l: &GiantLayout) -> bool {
     }
 }
 
-/// Zones poleward of the equatorial one: (band index from the equator).
+/// Zones poleward of the equatorial one and wholly equatorward of the circumpolar jet: (band index from the
+/// equator). The polar jet and what lies inside it are the polar regime's (a polygon, a ring of cyclones, a cap),
+/// not a band's.
 fn zones(l: &GiantLayout) -> Vec<u32> {
-    (2..l.jets).step_by(2).collect()
+    (2..l.jets)
+        .step_by(2)
+        .filter(|&k| sse_climate::circulation::giant_band_lat(l.jets, (k + 1) as f64) <= l.polar_jet_lat_deg)
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1786,7 +1791,6 @@ fn family(
     let now = m::floor(day / w) as i64;
     let back = m::ceil(f.life_years[1] * YEAR_D / w) as i64;
     let lam = f.per_year * w / YEAR_D;
-    let nj = l.jets as f64;
     // Every vortex whose life can touch today's, or a neighbour's that merges with it (`merge_vortices`): drawn from
     // two lives back to one ahead; the draws are keyed by window, so drawing more changes none of them.
     for i in (now - 2 * back)..=(now + back) {
@@ -1802,9 +1806,9 @@ fn family(
             let hemi = if u(2) < 0.5 { 1.0 } else { -1.0 };
             let (lat, band_km) = if by_zone {
                 let k = zs[(u(3) * zs.len() as f64) as usize % zs.len()] as f64;
-                let s = (k + 0.3 + 0.4 * u(4)) / nj;
-                let wkm = (m::asin(((k + 1.0) / nj).min(1.0)) - m::asin(k / nj)) * a / 1000.0;
-                (hemi * m::asin(s) * DEG, wkm)
+                let at = |x: f64| sse_climate::circulation::giant_band_lat(l.jets, x);
+                let wkm = (at(k + 1.0) - at(k)) / DEG * a / 1000.0;
+                (hemi * at(k + 0.3 + 0.4 * u(4)), wkm)
             } else {
                 (
                     hemi * (f.lat_deg[0] + (f.lat_deg[1] - f.lat_deg[0]) * u(4)),
@@ -1902,8 +1906,7 @@ fn contact(l: &GiantLayout, a: f64, p: &Drawn, q: &Drawn) -> Option<f64> {
     {
         return None;
     }
-    let nj = l.jets.max(1) as f64;
-    let band = |lat: f64| m::floor(m::sin(lat.abs() / DEG) * nj);
+    let band = |lat: f64| m::floor(band_x(l, lat));
     if band(p.s.lat_deg) != band(q.s.lat_deg) {
         return None;
     }
@@ -2664,6 +2667,12 @@ pub fn giant_cell(
             at_nm: c.at_nm,
             // In steps of 1/32, so a face's cells share a few materials.
             absorption: m::round(absorption * 32.0) / 32.0,
+            // Between its belt and zone levels as its amount is, evenly in ln p, in steps of 1/32 of the way.
+            at_bar: c.at_bar.map(|[b, z]| {
+                let f = m::round(k * 32.0) / 32.0;
+                m::exp(m::ln(b) + (m::ln(z) - m::ln(b)) * f)
+            }),
+            width_ln_p: c.width_ln_p,
         });
     }
     let mut precip = "none";
@@ -2741,6 +2750,8 @@ pub fn giant_cell(
                         particle_radius_um: 0.0,
                         at_nm: 0.0,
                         absorption: 1.0,
+                        at_bar: None,
+                        width_ln_p: 0.0,
                     });
                 }
             }

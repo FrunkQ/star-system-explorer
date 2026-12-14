@@ -286,8 +286,7 @@ fn jb1_crossing(
         .filter(|x| x.u_m_s > 0.0)
         .map(|x| x.lat_deg)
         .collect();
-    let jf = l.jets.max(1) as f64;
-    let zone = |la: f64| 0.5 * m::sin(m::PI * m::sin(la.abs() / DEG) * jf);
+    let zone = |la: f64| 0.5 * m::sin(m::PI * sse_climate::circulation::giant_band_x(l.jets, la));
     let (mut w_all, mut w_cross, mut kept, mut own) = (0.0, 0.0, 0.0, 0.0);
     for h in [1.0, -1.0] {
         for i in 0..n_lat {
