@@ -237,6 +237,8 @@ jobs:
       - run: node tests/ui/travelogue.e2e.mjs --screens ui-screens/travelogue
       # Travelogues on the channel (TL5): a screen's ready light on the Switchboard, and one Play.
       - run: node tests/ui/travelogue-play.e2e.mjs --screens ui-screens/travelogue-play
+      # Routes and the ride (TL2, TL3): the shutter keeps a followed ship's route, the back lists its events, the ride sweeps the screen's date.
+      - run: node tests/ui/ride.e2e.mjs --screens ui-screens/ride
       # The ship builder (CM14a): a catalogue ship opened as parts, stretched and clipped, a plan's budgets, 3D, the kernel's verdicts.
       - run: node tests/ui/ship-builder.e2e.mjs --screens ui-screens/ship-builder
       # Ship manifest and crew (track MC): aboard, life support, Known to, pictures, fuel and the ship's log.

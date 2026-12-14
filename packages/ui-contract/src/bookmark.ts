@@ -19,6 +19,8 @@ export const GLOBE_INSTRUMENT = "sse.workspace.gm.body";
 export const SYSTEM_INSTRUMENT = "sse.workspace.gm";
 /** The Shipyard's ship builder: its postcard is a kept ship design drawn from the build camera (`design:<id>`). */
 export const SHIP_BUILDER_INSTRUMENT = "sse.workspace.gm.ship-builder";
+/** Voyages, the flight chart (travelogues TL2): a card of it keeps the route of the party's flight. */
+export const VOYAGES_INSTRUMENT = "sse.workspace.gm.voyages";
 
 /**
  * Where and how, as `go` takes it. Every field but the system may be left out: a place link names a scale, a world and
@@ -50,8 +52,9 @@ export interface ViewRecord {
   route?: RouteRef;
 }
 
-/** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, seconds on
- * the campaign's axis. Left out, the dates are the whole log. A course still being planned is kept as the flight
+/** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, in seconds
+ * from the universe's present (the flight door's axis, as `flight_track` and a pack's logs count them). Left out, the
+ * dates are the track's as the kernel draws it. A course still being planned is kept as the flight
  * computer's inputs instead (TL2). */
 export interface RouteRef {
   ship: string;
@@ -127,6 +130,9 @@ export interface Whereabouts {
   selected: string | null;
   /** The camera of the view in front, when it has one. */
   pose?: Pose | null;
+  /** The route the view in front shows (TL2): the ship selected and the dates of its track as drawn. The shutter keeps
+   * it on the card by itself. */
+  route?: RouteRef | null;
 }
 
 const ID = /^b(\d+)$/;
@@ -164,6 +170,7 @@ export function makeCard(list: readonly Card[], at: Whereabouts, what: string, i
     ...(at.view ? { view: { ...at.view } } : {}),
     selected: at.selected,
     ...(at.pose && poseFrom(at.pose) ? { pose: poseFrom(at.pose)! } : {}),
+    ...(at.route && routeFrom(at.route) ? { route: routeFrom(at.route)! } : {}),
   };
 }
 
