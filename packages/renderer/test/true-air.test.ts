@@ -316,3 +316,40 @@ test("Venus's acid droplets are coloured from the sheet's measured n,k through t
   assert.deepEqual(await readCloudRows({}), {});
   forgetCloudRows();
 });
+
+test("a giant's face keeps most of its bands' contrast: read at GIANT_AIR_N cells a face edge, painted on GIANT_FACE_W", async () => {
+  // Jupiter's belts and zones are 4 to 5 degrees wide (Hubble's OPAL maps): a period of 9 degrees in green between 0.64
+  // and 0.80, as the kernel gives them. Cells spread evenly over the sphere (a Fibonacci lattice), as many as the six
+  // faces hold. At 24 a face edge the blend halved the bands (13 Dec 2026); at 48 it keeps most of them.
+  const { GIANT_AIR_N, GIANT_FACE_W, AIR_N } = await import("../src/true-air.ts");
+  const kept = (perEdge: number) => {
+    const n = 6 * perEdge * perEdge;
+    const cells: WeatherCell[] = [];
+    for (let k = 0; k < n; k++) {
+      const z = 1 - (2 * (k + 0.5)) / n;
+      const lat = (Math.asin(z) * 180) / Math.PI;
+      const lon = (((k * 137.50776405) % 360) + 360) % 360 - 180;
+      const g = 0.72 + 0.08 * Math.cos((2 * Math.PI * lat) / 9);
+      cells.push({ ...cell(lat, lon, [layer("ammonia ice", 1, 10)]), seen_rgb: [g, g, g] });
+    }
+    const look = trueGiant([{ key: { face: 0, level: 0, x: 0, y: 0 }, n: 0, cells }], sheetColours(SHEET), GIANT_FACE_W, GIANT_FACE_W / 2)!;
+    const { width, height, data } = look.tex;
+    const lin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let j = 0; j < height; j++) {
+      const lat = 90 - (180 * (j + 0.5)) / height;
+      if (Math.abs(lat) > 30) continue;
+      let s = 0;
+      for (let i = 0; i < width; i++) s += lin(data[(j * width + i) * 4 + 1]!);
+      const m = s / width;
+      lo = Math.min(lo, m);
+      hi = Math.max(hi, m);
+    }
+    return (hi - lo) / 0.16;
+  };
+  const fine = kept(GIANT_AIR_N);
+  const coarse = kept(AIR_N);
+  assert.ok(fine > 0.7, `at ${GIANT_AIR_N} a face edge the bands keep ${fine.toFixed(2)} of their contrast`);
+  assert.ok(coarse < fine - 0.15, `at ${AIR_N} they kept ${coarse.toFixed(2)}, at ${GIANT_AIR_N} ${fine.toFixed(2)}`);
+});

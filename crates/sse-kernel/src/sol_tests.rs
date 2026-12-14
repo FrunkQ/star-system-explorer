@@ -3190,3 +3190,81 @@ fn ceres_and_pluto_stand_where_horizons_puts_them() {
         }
     }
 }
+
+/// Jupiter's belts against its zones, by latitude and colour, held to Hubble's OPAL maps (Simon et al., HST GO13937,
+/// 2015a, zonal medians of the Minnaert-corrected global maps, doi 10.17909/T9G593, CC BY 4.0): the Equatorial Zone's
+/// reflectance and the North Equatorial Belt's against the zone's at 395, 502 and 631 nm. The disc's mean colour
+/// (`giants_colours_stand_against_observed_albedos`) cannot see this: belts and zones the same colour gave the right
+/// mean (13 Dec 2026, the pale bands). The bounds are the model's honest reach, not the data's error: its zones are
+/// still too absorbing in green for their violet (the chromophore's one index, Braude et al. 2020, serves both).
+#[test]
+fn jupiters_belts_and_zones_stand_against_hubble() {
+    use sse_weather::WeatherBlock;
+    let mut k = open_sol(&[]);
+    let a = world(&mut k, "Jupiter")["address"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (cj, _, _, _) = k.body_conditions(SOL, &a, None).unwrap();
+    let c: sse_climate::Conditions = serde_json::from_value(cj).unwrap();
+    let block = crate::weather::rule_block();
+    let nm = [395.0, 502.0, 631.0];
+    // Mean reflectance by 2 degree band of latitude, over the six faces.
+    let mut bins = vec![([0.0; 3], 0.0); 90];
+    for f in 0..6u8 {
+        let key = sse_surface::atlas::TileKey::new(f, 0, 0, 0).unwrap();
+        let t = block.field(&c, sse_weather::Date { day: 0.0 }, key, 24, &[]);
+        let r = crate::giant_colour::reflectance_at_nm(
+            &block.giants,
+            &c,
+            &k.observe.reference,
+            &t.cells,
+            &nm,
+        )
+        .unwrap();
+        for (cell, v) in t.cells.iter().zip(&r) {
+            let b = (((cell.lat_deg + 90.0) / 2.0) as usize).min(89);
+            for (acc, x) in bins[b].0.iter_mut().zip(v) {
+                *acc += x;
+            }
+            bins[b].1 += 1.0;
+        }
+    }
+    let band = |lo: f64, hi: f64| -> Vec<[f64; 3]> {
+        (0..90)
+            .filter(|&b| {
+                let lat = b as f64 * 2.0 - 89.0;
+                lat >= lo && lat <= hi && bins[b].1 > 0.0
+            })
+            .map(|b| bins[b].0.map(|x| x / bins[b].1))
+            .collect()
+    };
+    // The zone: its brightest row in green within 4 degrees of the equator; the belt: the darkest in green, 4 to 20 N.
+    let zone = band(-4.0, 4.0)
+        .into_iter()
+        .max_by(|x, y| x[1].total_cmp(&y[1]))
+        .unwrap();
+    let belt = band(4.0, 20.0)
+        .into_iter()
+        .min_by(|x, y| x[1].total_cmp(&y[1]))
+        .unwrap();
+    let opal_zone = [0.609, 0.859, 0.869];
+    let opal_belt = [0.340, 0.539, 0.686];
+    for i in 0..3 {
+        let ratio = belt[i] / zone[i];
+        let want = opal_belt[i] / opal_zone[i];
+        eprintln!("{} nm: zone {:.3} (Hubble {:.3}), belt {:.3} (Hubble {:.3}), belt over zone {ratio:.3} (Hubble {want:.3})", nm[i], zone[i], opal_zone[i], belt[i], opal_belt[i]);
+        assert!(
+            (ratio - want).abs() <= 0.15,
+            "{} nm: the belt over the zone {ratio:.3} against Hubble's {want:.3}",
+            nm[i]
+        );
+        assert!(
+            (zone[i] / opal_zone[i] - 1.0).abs() <= 0.10,
+            "{} nm: the zone {:.3} against Hubble's {:.3}",
+            nm[i],
+            zone[i],
+            opal_zone[i]
+        );
+    }
+}

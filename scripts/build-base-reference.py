@@ -784,11 +784,11 @@ MIXTURES = [
      "recipe": {}, "by": "mass", "src": "braude2020", "check": "verified",
      "note": "the red colour-carrier in Jupiter's clouds; its make-up is unknown (Carlson et al. 2016 propose photolysed ammonia reacting with acetylene)",
      "optical": {"refractive_index": {
-         "lambda_nm": [450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
-         "n": [1.4] * 11,
-         "k": [0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
+         "lambda_nm": [350.0, 400.0, 450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
+         "n": [1.4] * 13,
+         "k": [0.068, 0.0474, 0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
          "src": "braude2020", "retrieved_radius_um": 0.05, "size_variance": 0.05,
-         "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
+         "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm (their table starts there) k is carried on log-linearly at their own 450 to 500 nm slope (0.033 over 0.023 for each 50 nm: 0.0474 at 400 nm, 0.068 at 350 nm), as Sromovsky et al. 2017 carried Carlson's index; it was held at the 450 nm row before 13 Dec 2026, which left the colour too weak in violet for its green against Hubble's OPAL maps (sol_tests `jupiters_belts_and_zones_stand_against_hubble`); the 850 nm bump may be a methane-band artefact, as they say"}}},
     # L4: the haze Uranus and Neptune hold where their methane condenses (Irwin et al. 2022's Aerosol-2), the layer
     # that sets how pale each is. Its index is a retrieval from the two worlds' own spectra.
     {"id": "ice-giant-haze", "names": {"physics": "methane-condensation haze (Aerosol-2)", "plain": "ice giant haze", "story": "ice giant haze"},
