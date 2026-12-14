@@ -779,7 +779,9 @@
       walkFrom = [walk.x, walk.y];
     }
     touched = t;
-    touchedKey = lod >= 0 ? `${key}|${lod}` : "";
+    // Kept by the level holding the aim (-1 while none does), so it is worked out again only when finer ground arrives:
+    // a craft whose aim is unfit searches its whole reach, too much to do every frame.
+    touchedKey = `${key}|${lod}`;
     return t;
   }
   /** A floodlamp's colour temperature (a warm white LED): a picture choice, fudge register "The lander on the ground". */

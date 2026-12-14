@@ -254,8 +254,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       // shape the same lamps light less of it (the spill falls as their size over the hull's, squared).
       const lr = (p.lamp_m ?? LAMP_DISC * s) / s;
       uSpill.value.copy(uLamp.value).multiplyScalar(SPILL * Math.min(1, (lr / LAMP_DISC) ** 2));
-      for (const q of parts) if (q.lamp) q.mesh.visible = on;
-      for (const q of ownParts) if (q.lamp) (q.mesh.visible = on, q.mesh.scale.setScalar(lr));
+      // Unlit lamps shrink to nothing rather than hide: they are drawn every frame, so their glow's pipeline is built
+      // with the lander's first frame and the first lit frame (slow on software GL) builds nothing new.
+      for (const q of parts) if (q.lamp) q.mesh.scale.setScalar(on ? 1 : 0);
+      for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(on ? lr : 0);
     },
     place(eye, l) {
       if (!pose) return;

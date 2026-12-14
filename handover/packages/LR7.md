@@ -65,3 +65,27 @@ the aim, which sloped 19°, standing at 14° on every foot; Gusev (-14.6, 175.4)
 project files `sse4/handover-screens/LAND-screens/`. The real-GPU look on the trailer's own shot is owed.
 
 No golden change; no kernel change.
+
+## Follow-up, 14 Dec 2026: the lamps step at night on software GL
+
+The run-through's lamps step (`tests/ui/run-through.e2e.mjs`, the GM's lamps then `data-lander-drawn=lit` within
+15 s) was failing often on CI. Traced frame by frame on SwiftShader (a stage probe of every frame and rest frame, not
+committed):
+
+- No frames run on at night: after the True switch each page draws only on a change (the True switch, night, lamps).
+  Each such frame's processor part is 10 to 100 ms; the rest is the software GPU drawing it and the browser reading it
+  back before the page answers again, about 4 s a page, and both pages' frames share the one GPU process.
+- The first frame at rest after the True switch built the running mean's shader (finish.ts) and held the GM's page
+  12.5 s while the browser waited for the GPU's whole backlog. Now built with the first True frame, though unused
+  then; the first rest frames took 8 to 10 ms of the page in three runs since.
+- LR7 adds no frame at night. One fault found: `touchdownNow` kept no key while the aim's level of detail was -1, so
+  it searched the whole reach every frame until finer ground arrived. Now kept by its level, -1 included.
+- Unlit lamps shrink to nothing instead of hiding, so their glow is built with the lander's first frame. Turning the
+  lamps on and off again and timing the second lit frame showed no shader building in the lit frame: what it costs is
+  drawing the lamps' light over every pixel (glow off saved 0.7 s, the lamps' sums off 3.5 s, of 7.6 s here).
+
+No wait or budget was changed.
+
+Timed on this 4-core cloud machine, lamps click to the GM's lit mark: main 7.5 and 8.4 s, with this change 7.7 and
+10.4 s (noisy; one earlier run of the same build took 20 s). So this does not shorten the lamps step itself: what is
+left is the lit frame's own drawing on both pages.
