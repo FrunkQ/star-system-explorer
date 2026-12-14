@@ -27,7 +27,7 @@ try {
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await drive(gm, "desk", { desk: "run" }); // The start: the Play desk, through the page's door.
 
-  // Bookmark Vault on the chart.
+  // A postcard of Vault on the chart.
   await gm.locator("[role=button][aria-label^='Vault'] circle.hit").first().click();
   await gm.keyboard.press("b");
   await gm.locator("[data-bookmark-add]").click();

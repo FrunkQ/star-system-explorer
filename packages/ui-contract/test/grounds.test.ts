@@ -25,7 +25,7 @@ import {
   pickGround,
 } from "../src/grounds.ts";
 import { envelope, fixDate } from "../src/postcard.ts";
-import { makeBookmark, type Whereabouts } from "../src/bookmark.ts";
+import { makeCard, type Whereabouts } from "../src/bookmark.ts";
 import { poseOfGlobe } from "../src/pose.ts";
 import { waitingLineFits } from "../src/seat.ts";
 import { playbookFrom, showOf, PLAYBOOK_SCHEMA } from "../src/playbook.ts";
@@ -197,12 +197,12 @@ test("one piece of words: a quote or a joke is marked so no waiting line is adde
 
 test("the ground travels per role: a campaign postcard only to a role that knows its place, else the next in turn", () => {
   const mars = {
-    ...fixDate(makeBookmark([], at, "Mars at dawn", "Globe"), 4.6e9),
+    ...fixDate(makeCard([], at, "Mars at dawn", "Globe"), 4.6e9),
     id: "bm-mars",
   };
   const vesta = {
     ...fixDate(
-      makeBookmark(
+      makeCard(
         [],
         {
           ...at,
@@ -217,7 +217,7 @@ test("the ground travels per role: a campaign postcard only to a role that knows
     id: "bm-vesta",
   };
   const plain = {
-    ...makeBookmark([], { ...at, pose: null }, "Not a postcard", "Globe"),
+    ...makeCard([], { ...at, pose: null }, "Not a postcard", "Globe"),
     id: "bm-plain",
   };
   const campaign = campaignGrounds([mars, vesta, plain], (_s, id) =>
@@ -278,7 +278,7 @@ test("the ground travels per role: a campaign postcard only to a role that knows
 test("sets: the universe's default set is the last on the stack with pictures, else the campaign's own; outside postcards need a stamp", () => {
   const card = (id: string, stamp?: string) => ({
     ...envelope(
-      fixDate(makeBookmark([], at, id, "Globe"), 1),
+      fixDate(makeCard([], at, id, "Globe"), 1),
       { how: "address", root: "u:sol", packs: [], made_with: "4.0.0" },
       { id, name: id },
     ),
@@ -340,7 +340,7 @@ test("sets: the universe's default set is the last on the stack with pictures, e
 });
 
 test("a bookmark sent by a preset carries its camera", () => {
-  const bm = { ...makeBookmark([], at, "Mars", "Globe"), id: "bm1" };
+  const bm = { ...makeCard([], at, "Mars", "Globe"), id: "bm1" };
   const p = {
     id: "k1",
     title: "Mars",

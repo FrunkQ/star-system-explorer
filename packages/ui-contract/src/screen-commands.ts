@@ -225,7 +225,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   {
     id: "travel",
     words: "Go to a postcard by its way of arriving (a travelogue): the Grand Zoom from the level it names, ending on its camera; a card without one simply opens.",
-    args: [{ name: "to", kind: "record", words: "The card's record (bookmark.ts Bookmark) with its travel part." }],
+    args: [{ name: "to", kind: "record", words: "The card's record (bookmark.ts Card) with its travel part." }],
     run: (s, a) => s.travel(a.to as ViewRecord),
   },
   { id: "travel_play", words: "Play the travelogue on air: every players' screen starts its zoom together (the Switchboard's Play).", args: [], run: (s) => s.travelPlay() },

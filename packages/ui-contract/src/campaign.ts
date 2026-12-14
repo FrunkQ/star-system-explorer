@@ -59,7 +59,7 @@ export interface CampaignSave {
     /** The party's ship (older saves have none). */
     party?: import("./party.ts").PartyShip | null;
     /** Bookmarks, `sse.bookmark/1` (older saves have none). */
-    bookmarks?: import("./bookmark.ts").Bookmark[];
+    bookmarks?: import("./bookmark.ts").Card[];
     /** The Playbook, `sse.playbook/1` (older saves have none). */
     playbook?: import("./playbook.ts").Playbook;
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */

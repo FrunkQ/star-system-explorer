@@ -4,7 +4,7 @@
 // campaign postcard is somewhere this campaign's roles may not know: a role sees it only if it knows the place the
 // postcard looks at, else the next one in turn, else no ground. A postcard from a set is somewhere else entirely, so
 // there is nothing to hide. Presentation only: never read by physics, never in the state hash.
-import type { Bookmark } from "./bookmark.ts";
+import type { Card } from "./bookmark.ts";
 import type { HoldGround } from "./board.ts";
 import { checkPostcard, isPostcard, type Postcard } from "./postcard.ts";
 import type { HeldGround } from "./seat.ts";
@@ -29,7 +29,7 @@ export interface GroundSet {
 
 /** The campaign's postcards that have a kept picture (a postcard opened on the wall once keeps one). */
 export function campaignGrounds(
-  bookmarks: readonly Bookmark[],
+  bookmarks: readonly Card[],
   stamp: (scope: string, id: string) => string | null,
 ): GroundCandidate[] {
   const out: GroundCandidate[] = [];

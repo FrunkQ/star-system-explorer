@@ -19,7 +19,7 @@
 <script lang="ts">
   import { exposureScale, meteredAt } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
-  import { addBookmark, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
@@ -671,7 +671,7 @@
     const s = stampOf(shot.canvas, STAMP_SIDE);
     // The stamp rides on the card, so it is saved with the campaign (FC1b); the device copy is a quick cache.
     const b = { ...fixDate(ws.markHere(), ws.now_yr), ...(s && isStamp(s) ? { stamp: s } : {}) };
-    ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+    ws.bookmarks = addCard(ws.bookmarks ?? [], b);
     if (s) keepStamp(b.scope, b.id, s);
     keptAsPostcard = `Kept as the postcard "${b.name}". Postcards are on the rail under Look.`;
   }
