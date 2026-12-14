@@ -89,6 +89,17 @@ export const MATERIAL_SHAPE: readonly { hurst: number; repose_deg: number; repos
 ];
 
 /**
+ * The angle a loose layer lying on material `material` rests at, as its tangent: the material's own where it is loose
+ * itself, else the loose cover an airless world grinds (regolith) or a world with air lays down (sediment). Same
+ * stand-in numbers as `MATERIAL_SHAPE` (fudge register "Baked ground: shape numbers by material"); the tangent comes
+ * from the stored tan² by a square root, never a transcendental call, so it is the same on every device.
+ */
+export function looseReposeTan(material: number, air: boolean): number {
+  const own = MATERIAL_SHAPE[material]?.repose_tan2 ?? 0;
+  return Math.sqrt(own > 0 ? own : MATERIAL_SHAPE[air ? 4 : 2]!.repose_tan2);
+}
+
+/**
  * Slope-damped detail: fine bumps are added less where the ground is already steep, by 1 / (1 + (slope / tan θ)²),
  * θ this angle. Plain fractal noise looks like crumpled paper; this one rule gives worn ridges and smooth valley
  * floors with no erosion run. A picture choice, fudge register "Baked ground: slope-damped detail".
@@ -348,6 +359,27 @@ export class GroundClipmap {
     const n = this.s.n;
     if (i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return -1;
     return this.recipe0[(mod(j, n) * n + mod(i, n)) * 4]!;
+  }
+
+  /**
+   * The kernel's loose top layer at a point, m (ground character `loose_cm` at the level-0 sample under it; the site's
+   * `detail.loose_m` where no character was read there; 0 when neither says). Read by true 3D pieces that cut through
+   * it (ground-solids.ts: a loose layer cannot stand in a wall, so an opening's rim slumps to its angle of repose).
+   */
+  looseAt(x: number, y: number): number {
+    const fallback = Number.isFinite(this.s.detail.loose_m) ? Math.max(0, this.s.detail.loose_m!) : 0;
+    const S = this.s.samples;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const i = Math.round(px);
+    const j = Math.round(py);
+    if (i < 0 || j < 0 || i >= this.N0 || j >= this.N0) return fallback;
+    const gt = this.charByKey.get(`${this.face}/${this.s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
+    const v = gt?.channels.loose_cm;
+    if (!gt || !v) return fallback;
+    const step = S / gt.samples;
+    const ga = Math.floor((j - Math.floor(j / S) * S) / step) * gt.samples + Math.floor((i - Math.floor(i / S) * S) / step);
+    const c = v[ga];
+    return c === undefined || c === NONE16 ? fallback : c / 100;
   }
 
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
