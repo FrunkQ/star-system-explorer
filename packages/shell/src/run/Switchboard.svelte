@@ -13,7 +13,7 @@
   import OnThisComputer from "./OnThisComputer.svelte";
   import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addBookmark, addPreset, makeBookmark, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds, readyWords } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds, readyWords } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
@@ -95,7 +95,7 @@
   function keepLive() {
     if (!ws?.markHere) return;
     const b = ws.markHere();
-    ws.bookmarks = addBookmark(bookmarks, b);
+    ws.bookmarks = addCard(bookmarks, b);
     const page = findPage(pb, pageId)?.page;
     const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];
     const r = addPreset(pb, section?.id ?? "", { title: b.name, to: "everyone", steps: [{ show: { bookmark: b.id } }] });
@@ -114,8 +114,8 @@
     const list = ws.bookmarks ?? [];
     // The send was a postcard (PV1): its whole record becomes the bookmark.
     const sh = j.shown;
-    const b = makeBookmark(list, { scope: sh.scope, now_yr: sh.at_yr ?? ws.now_yr, instrument: sh.instrument ?? SYSTEM_INSTRUMENT, ...(sh.scale ? { scale: sh.scale } : {}), ...(sh.above ? { above: sh.above } : {}), ...(sh.site ? { site: sh.site } : {}), ...(sh.view ? { view: sh.view } : {}), selected: sh.selected ?? null, ...(sh.pose ? { pose: sh.pose } : {}) }, sh.title ?? "Sent", "");
-    ws.bookmarks = addBookmark(list, b);
+    const b = makeCard(list, { scope: sh.scope, now_yr: sh.at_yr ?? ws.now_yr, instrument: sh.instrument ?? SYSTEM_INSTRUMENT, ...(sh.scale ? { scale: sh.scale } : {}), ...(sh.above ? { above: sh.above } : {}), ...(sh.site ? { site: sh.site } : {}), ...(sh.view ? { view: sh.view } : {}), selected: sh.selected ?? null, ...(sh.pose ? { pose: sh.pose } : {}) }, sh.title ?? "Sent", "");
+    ws.bookmarks = addCard(list, b);
     const page = findPage(pb, pageId)?.page;
     const section = page?.sections.find((x) => !folded.has(x.id)) ?? page?.sections[0];
     const to = j.dest === "everyone" ? "everyone" : j.dest.startsWith("role:") ? j.dest.slice(5) : (board.screens[j.dest.slice(7)]?.role ?? "everyone");

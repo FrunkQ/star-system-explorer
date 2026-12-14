@@ -4,7 +4,7 @@
      exactly as it was left. Rename, update to where you are now, remove, and drag to reorder. Nothing about players. -->
 <script lang="ts">
   import { ToolButton, opensFrom } from "../../../chart-grammar/src/index.ts";
-  import { bookmarkReachable, isPostcard, moveBookmark, removeBookmark, renameBookmark, updateBookmark, type Bookmark, type Whereabouts } from "../../../ui-contract/src/index.ts";
+  import { cardReachable, isPostcard, moveCard, removeCard, renameCard, updateCard, type Card, type Whereabouts } from "../../../ui-contract/src/index.ts";
 
   let {
     list,
@@ -15,17 +15,17 @@
     onchange,
     postcard,
   }: {
-    list: readonly Bookmark[];
+    list: readonly Card[];
     /** The place in view: another campaign's postcards cannot be opened from here. */
     scope: string;
     /** A new postcard of where the GM is now. */
-    mark: () => Bookmark;
+    mark: () => Card;
     /** Where the GM is now (for "Update to here"). */
     where: () => Whereabouts;
-    go: (b: Bookmark) => void;
-    onchange: (next: Bookmark[]) => void;
+    go: (b: Card) => void;
+    onchange: (next: Card[]) => void;
     /** "Make a postcard" (PC5, postcards design 6): opens it on the wall; returns why it cannot be one yet, or null. */
-    postcard?: (b: Bookmark) => string | null | Promise<string | null>;
+    postcard?: (b: Card) => string | null | Promise<string | null>;
   } = $props();
 
   let open = $state(false);
@@ -47,17 +47,17 @@
     renaming = b.id;
     note = null;
   }
-  function choose(b: Bookmark) {
-    if (!bookmarkReachable(b, scope)) return void (note = `${b.name} is in another campaign.`);
+  function choose(b: Card) {
+    if (!cardReachable(b, scope)) return void (note = `${b.name} is in another campaign.`);
     go(b);
     open = false;
   }
   function commit(id: string, name: string) {
-    onchange(renameBookmark(list, id, name));
+    onchange(renameCard(list, id, name));
     renaming = null;
   }
   function drop(to: number) {
-    if (dragFrom !== null) onchange(moveBookmark(list, dragFrom, to));
+    if (dragFrom !== null) onchange(moveCard(list, dragFrom, to));
     dragFrom = dragOver = null;
   }
   function focusInput(node: HTMLInputElement) {
@@ -90,7 +90,7 @@
             <li
               data-bookmark={b.id}
               class:over={dragOver === i && dragFrom !== i}
-              class:away={!bookmarkReachable(b, scope)}
+              class:away={!cardReachable(b, scope)}
               draggable={renaming !== b.id}
               ondragstart={(e) => ((dragFrom = i), e.dataTransfer?.setData("text/plain", b.id))}
               ondragover={(e) => (e.preventDefault(), (dragOver = i))}
@@ -112,14 +112,14 @@
                   onblur={(e) => renaming === b.id && commit(b.id, e.currentTarget.value)}
                 />
               {:else}
-                <button type="button" class="go" onclick={() => choose(b)} ondblclick={() => (renaming = b.id)} data-bookmark-go={b.id} title={bookmarkReachable(b, scope) ? "Go back there" : "In another campaign"}>{b.name}</button>
+                <button type="button" class="go" onclick={() => choose(b)} ondblclick={() => (renaming = b.id)} data-bookmark-go={b.id} title={cardReachable(b, scope) ? "Go back there" : "In another campaign"}>{b.name}</button>
               {/if}
               {#if isPostcard(b)}<span class="stamp" data-bookmark-stamp={b.id} title="Draws a picture" aria-label="Draws a picture"></span>{/if}
               <span class="acts">
-                {#if postcard && bookmarkReachable(b, scope)}<button type="button" class="act" aria-label="Open {b.name} on the wall" title="Open on the postcard wall" data-bookmark-postcard={b.id} onclick={async () => { const why = await postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
+                {#if postcard && cardReachable(b, scope)}<button type="button" class="act" aria-label="Open {b.name} on the wall" title="Open on the postcard wall" data-bookmark-postcard={b.id} onclick={async () => { const why = await postcard(b); if (why) note = why; else open = false; }}>✉</button>{/if}
                 <button type="button" class="act" aria-label="Rename {b.name}" title="Rename" onclick={() => (renaming = b.id)}>✎</button>
-                <button type="button" class="act" aria-label="Update {b.name} to where I am" title="Update to where I am" data-bookmark-update={b.id} onclick={() => ((note = `${b.name} now keeps where you are.`), onchange(updateBookmark(list, b.id, where())))}>↻</button>
-                <button type="button" class="act" aria-label="Remove {b.name}" title="Remove" data-bookmark-remove={b.id} onclick={() => onchange(removeBookmark(list, b.id))}>×</button>
+                <button type="button" class="act" aria-label="Update {b.name} to where I am" title="Update to where I am" data-bookmark-update={b.id} onclick={() => ((note = `${b.name} now keeps where you are.`), onchange(updateCard(list, b.id, where())))}>↻</button>
+                <button type="button" class="act" aria-label="Remove {b.name}" title="Remove" data-bookmark-remove={b.id} onclick={() => onchange(removeCard(list, b.id))}>×</button>
               </span>
             </li>
           {/each}

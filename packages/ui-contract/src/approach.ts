@@ -92,7 +92,7 @@ export function sharedRung(a: Place, b: Place): LadderRung {
 /** Where a journey starts: a rung, where the viewer is ("here"), or another postcard's place (travelogues TL1: "from x
  * to y"). A card is named by its id in the same campaign or set; the player resolves it to that card's place. */
 export type ApproachFrom = LadderRung | "here" | { card: string };
-/** A card id a way in may name: what `nextBookmarkId` and `postcardId` make, and a set's own ids. */
+/** A card id a way in may name: what `nextCardId` and `postcardId` make, and a set's own ids. */
 const CARD_ID = /^[A-Za-z0-9][\w.:-]{0,63}$/;
 export const isCardFrom = (f: unknown): f is { card: string } => !!f && typeof f === "object" && !Array.isArray(f) && typeof (f as { card?: unknown }).card === "string" && CARD_ID.test((f as { card: string }).card) && Object.keys(f).length === 1;
 export type ApproachStops = "each" | "none" | LadderRung[];

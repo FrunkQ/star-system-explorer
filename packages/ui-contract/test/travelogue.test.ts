@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { approachFrom, approachQuery, checkApproach, splitApproach } from "../src/approach.ts";
-import { addBookmark, bookmarksFrom, routeFrom, travelFrom, withTravel, TRAVEL_MOST_BYTES } from "../src/bookmark.ts";
+import { addCard, cardsFrom, routeFrom, travelFrom, withTravel, TRAVEL_MOST_BYTES } from "../src/bookmark.ts";
 import { journeyPlan } from "../src/journey.ts";
 import { roomCam, roomRungsFor } from "../src/journey-play.ts";
 import { arriveByOf, arriveWords, cardEnd, cardRung, dialsOf, isTravelogue, playTravel, readyLights, readyWords, screenJourney, travelFor, travelKey, travelLine, waitingTravel, withDial, zoomFroms } from "../src/travelogue.ts";
@@ -11,7 +11,7 @@ import type { Board } from "../src/board.ts";
 // Travelogues (TL1, TL4, GZ3): a postcard's optional travel part, the "Arrive by" row and the chart room's levels.
 
 // A Globe card of Earth as a save file holds it (the date follows the campaign's).
-const card = () => bookmarksFrom([{ schema: "sse.bookmark/2", id: "b1", name: "Earth, Globe", scope: "u:sol", at_yr: null, instrument: "sse.workspace.gm.body", scale: "world", view: { style: "true" }, selected: "u:sol/earth" }])[0]!;
+const card = () => cardsFrom([{ schema: "sse.bookmark/2", id: "b1", name: "Earth, Globe", scope: "u:sol", at_yr: null, instrument: "sse.workspace.gm.body", scale: "world", view: { style: "true" }, selected: "u:sol/earth" }])[0]!;
 
 test("a card without a travel part is a still that opens by a cut", () => {
   const b = card();
@@ -21,7 +21,7 @@ test("a card without a travel part is a still that opens by a cut", () => {
 });
 
 test("Arrive by sets and takes off the travel part, and the card's own record is untouched", () => {
-  let list = addBookmark([], card());
+  let list = addCard([], card());
   const t = travelFor({ by: "zoom", from: "galaxy" }, undefined)!;
   list = withTravel(list, "b1", t);
   const b = list[0]!;
@@ -35,10 +35,10 @@ test("Arrive by sets and takes off the travel part, and the card's own record is
 });
 
 test("the travel part rides the save file and a bad one is dropped, never the card", () => {
-  const list = withTravel(addBookmark([], card()), "b1", travelFor({ by: "zoom", from: "system" }, undefined));
-  const back = bookmarksFrom(JSON.parse(JSON.stringify(list)));
+  const list = withTravel(addCard([], card()), "b1", travelFor({ by: "zoom", from: "system" }, undefined));
+  const back = cardsFrom(JSON.parse(JSON.stringify(list)));
   assert.deepEqual(back[0]!.travel, list[0]!.travel);
-  const bad = bookmarksFrom([{ ...list[0], travel: { from: "nowhere" } }]);
+  const bad = cardsFrom([{ ...list[0], travel: { from: "nowhere" } }]);
   assert.equal(bad.length, 1);
   assert.equal(bad[0]!.travel, undefined);
   assert.equal(travelFrom({ from: "web", words: "captions", stops: [{ rung: "galaxy", words: "x".repeat(TRAVEL_MOST_BYTES) }] }), null);

@@ -141,9 +141,9 @@ export interface Workspace {
    */
   sendLanding?: (show: Json) => void;
   /** Bookmarks (PB2b): where the GM was and how they looked, kept with the campaign, in the order the GM put them. */
-  bookmarks?: import("./bookmark.ts").Bookmark[];
-  /** Bookmark where the GM is now, without adding it to the list (Keep on Live, Update from live). Set by the shell. */
-  markHere?: () => import("./bookmark.ts").Bookmark;
+  bookmarks?: import("./bookmark.ts").Card[];
+  /** A card of where the GM is now, without adding it to the list (Keep on Live, Update from live). Set by the shell. */
+  markHere?: () => import("./bookmark.ts").Card;
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;

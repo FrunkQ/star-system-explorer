@@ -2,8 +2,8 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addBookmark, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import Card from "./Card.svelte";
+  import { addCard, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import CardFace from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
   import { packForSending } from "./pack.ts";
@@ -14,9 +14,9 @@
 
   // Every kept view is a postcard (Alex 11 Dec 2026: "Everything is just a postcard"): one kept without a camera, or on a
   // screen that draws no picture yet, is on the wall too, and its card says why it has no picture. Every one is kept with
-  // its date fixed (makeBookmark); one that still follows the campaign's now (hand-made data) is fixed by "Open on the
+  // its date fixed (makeCard); one that still follows the campaign's now (hand-made data) is fixed by "Open on the
   // wall" in the Keep a postcard list.
-  const own = $derived((ws.bookmarks ?? []).filter((b): b is Bookmark & { at_yr: number } => b.at_yr !== null));
+  const own = $derived((ws.bookmarks ?? []).filter((b): b is Card & { at_yr: number } => b.at_yr !== null));
   const ownCards = $derived(own.map((b) => envelope(b, { how: "here" }, { id: b.id, name: b.name })));
   let openId = $state<string | null>(null);
   $effect(() => {
@@ -84,8 +84,8 @@
     const list = ws.bookmarks ?? [];
     const { stamp: _stamp, ...rest } = c.bookmark;
     const words = [chosenLens(view).name, view.hud ? "HUD" : null, view.sky === false ? "no sky" : null].filter(Boolean).join(", ");
-    const b: Bookmark = { ...rest, id: nextBookmarkId(list), name: `${c.name} (${words})`, view };
-    ws.bookmarks = addBookmark(list, b);
+    const b: Card = { ...rest, id: nextCardId(list), name: `${c.name} (${words})`, view };
+    ws.bookmarks = addCard(list, b);
     openId = b.id;
   }
   const reachable = (c: Postcard) => c.bookmark.scope === scene.system;
@@ -97,7 +97,7 @@
     <div class="opened">
       <button type="button" class="back" data-postcard-close onclick={() => (openId = null)}>← All postcards</button>
       {#key opened.card.id}
-        <Card
+        <CardFace
           {ctx}
           {scene}
           card={opened.card}
