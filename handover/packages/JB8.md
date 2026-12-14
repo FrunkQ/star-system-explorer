@@ -84,3 +84,5 @@ Left open, honestly: the zone is still too absorbing in green for its violet (on
 the bands are many and narrow (about 12 jets a hemisphere, evenly spaced in sin latitude, sse_climate
 `giant_band_edges`), where Jupiter's equatorial belts are broad and the bands narrow poleward. That layout feeds the
 winds, storms and stirring, so changing it is its own piece of work.
+
+CI follow-up (14 Dec): engine goldens `weather.json` and `weather-giants.json` re-blessed. Only Jupiter's field hash moved, from the colour change. `chromophore_is_thicker_over_belts_and_decks_carry_their_size` now checks the zone (0.015-0.025) and the belt (0.050-0.065) separately, in place of one shared 0.025-0.065 range.
