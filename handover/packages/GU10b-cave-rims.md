@@ -49,3 +49,27 @@ All in the one solids slot (`packages/renderer/src/ground-solids.ts`); no kernel
 
 Rubble under the standing roof beyond a mouth; overhangs where the tube was wider than its skylight; joints and beds
 in the face (`crack_m`, `layer_dm`); the sky's view factor in a deep pit; the collapse from the one collapse engine.
+
+## GU10b follow-up: no square cuts (14 Dec 2026)
+
+Filmed on the RTX 4070 against live with PR 1183 (trailer shot 18, 04:30 UTC): the wall texture read well, but every
+opening was a rectangle in plan, so a short skylight 50 m long and 120 m wide met the standing roof in straight
+walls across the passage, and the roof between two pits stood as a box slab. Cause: an open run's end at a standing
+roof was a flat wall (the lintel) across the full width.
+
+- **The roof's edge arches in plan** (`wide`, `Zone`): where an open run meets a standing roof, the open width is
+  half an ellipse, as long as the run is wide (no longer than the run, half of it with a roof at both ends), so it
+  narrows to nothing at the mouth. Each slice's cross-section (`section`) runs rim, broken edge, the face down to the
+  roof's underside, the underside (`archU`, the ARCH shape) out to the passage's wall, the wall down to the rubble;
+  with the full width open the underside has no width. The end slice is the whole arch, so it meets the roofed
+  piece with no lintel. The ground is cut per slice to the narrowed width; the loose rim runs round the tip as half
+  a cone (`tipRim`, replacing `mouthRim`). The walk cuts such pieces in eight lengths, open only as wide as each is,
+  with the roof standing beside them.
+- **Rubble roughness** (`rubbleRough`): the heap's top bends by the ground's roughness law at a third of the
+  passage's height, no more than half the heap's depth (a bare floor stays bare).
+- A width step at a joint the roof's edge narrows is closed as beside a roofed piece (to the arch's springing).
+- Checks: new test "the roof's edge arches round in plan" (red on the old code, with the walk and rim tests);
+  `npm run ui:test` 1951 pass. Headless frames `CAVE-screens/GU10b/rounded-*.png`.
+- Still the physics row: the edge's shape is a fixed half ellipse, not worked out from the roof's strength; the
+  site's loose layer is 2 to 3 m, so the slumped rim is a 3 to 4 m band round a 120 m pit and reads sharp at that
+  size; boulders on the rubble wait for features.
