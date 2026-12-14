@@ -2665,6 +2665,10 @@
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
     travel,
+    travelPlay: () => {
+      if (!share?.travel()) return "no travelogue on air is waiting for Play";
+      share.play();
+    },
     desk: chooseDesk,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {

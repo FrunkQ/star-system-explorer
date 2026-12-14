@@ -4,7 +4,9 @@ import { approachFrom, approachQuery, checkApproach, splitApproach } from "../sr
 import { addBookmark, bookmarksFrom, routeFrom, travelFrom, withTravel, TRAVEL_MOST_BYTES } from "../src/bookmark.ts";
 import { journeyPlan } from "../src/journey.ts";
 import { roomCam, roomRungsFor } from "../src/journey-play.ts";
-import { arriveByOf, arriveWords, cardEnd, cardRung, dialsOf, isTravelogue, travelFor, travelLine, withDial, zoomFroms } from "../src/travelogue.ts";
+import { arriveByOf, arriveWords, cardEnd, cardRung, dialsOf, isTravelogue, playTravel, readyLights, readyWords, screenJourney, travelFor, travelKey, travelLine, waitingTravel, withDial, zoomFroms } from "../src/travelogue.ts";
+import { GM_PEER, PlayerReplica, memoryRoom } from "../src/p2p.ts";
+import type { Board } from "../src/board.ts";
 
 // Travelogues (TL1, TL4, GZ3): a postcard's optional travel part, the "Arrive by" row and the chart room's levels.
 
@@ -107,4 +109,69 @@ test("the chart room draws the levels from the system down, and shows the one ne
   assert.equal(roomCam({ views: [v(1, 1)] }, room), null);
   assert.equal(roomCam({ views: [v(2, 1), v(3, 0.2)] }, room)!.entry, 2);
   assert.equal(roomCam({ views: [v(2, 1), v(3, 0.7)] }, room)!.entry, 3);
+});
+
+// --- dropped on a channel (TL5) ---
+
+test("a Show step sends a travelogue with its way of arriving, and a cut card without one", async () => {
+  const { showOf } = await import("../src/playbook.ts");
+  const zoom = { ...card(), travel: travelFor({ by: "zoom", from: "galaxy" }, undefined)! };
+  const preset = { id: "p1", title: "Arrive at Earth", to: "everyone" as const, steps: [{ show: { bookmark: "b1" } }] };
+  const sent = showOf(preset, preset.steps[0]!, [zoom])!;
+  assert.ok("scope" in sent && sent.travel?.from === "galaxy" && sent.play === undefined);
+  const cut = showOf(preset, preset.steps[0]!, [card()])!;
+  assert.ok("scope" in cut && cut.travel === undefined);
+  // From another card or along a route waits for TL2 and TL3: the screens get the card alone.
+  const other = showOf(preset, preset.steps[0]!, [{ ...card(), travel: travelFor({ by: "card", card: "b2" }, undefined)! }])!;
+  assert.ok("scope" in other && other.travel === undefined);
+});
+
+test("a players' screen zooms through the levels it draws, and fades below them", () => {
+  const sent = { scope: "u:sol", scale: "world", instrument: "sse.workspace.gm.body", selected: "u:sol/earth" };
+  assert.deepEqual(screenJourney({ ...sent, travel: { from: "web" } }), { from: "web", to: "galaxy" });
+  assert.deepEqual(screenJourney({ ...sent, travel: { from: "cluster" } }), { from: "cluster", to: "galaxy" });
+  assert.equal(screenJourney({ ...sent, travel: { from: "galaxy" } }), null, "nothing above the place to zoom through on a screen");
+  assert.equal(screenJourney({ ...sent, travel: { from: "system" } }), null, "the system level is not on players' screens yet");
+  assert.equal(screenJourney(sent), null);
+});
+
+test("a ready report names its send by place and way, not by its words or the GM's Play", () => {
+  const s = { scope: "u:sol", selected: "u:sol/earth", travel: { from: "web" as const } };
+  assert.equal(travelKey(s), travelKey({ ...s, title: "Another name", play: 3 } as typeof s));
+  assert.notEqual(travelKey(s), travelKey({ ...s, selected: "u:sol/mars" }));
+  assert.notEqual(travelKey(s), travelKey({ ...s, travel: { from: "galaxy" } }));
+});
+
+test("the Switchboard's lights: one per screen, from its last word on this send", () => {
+  const screens = [{ id: "a", name: "Big screen" }, { id: "b", name: "Tablet" }, { id: "c", name: "Phone" }];
+  const lights = readyLights(screens, { a: { key: "k1", state: "ready" }, b: { key: "k0", state: "ready" }, c: { key: "k1", state: "getting" } }, "k1");
+  assert.deepEqual(lights.map((l) => l.state), ["ready", "waiting", "getting"], "a word about an older send is no word");
+  assert.match(readyWords(lights), /^1 of 3 screens ready/);
+  assert.equal(readyWords(lights.map((l) => ({ ...l, state: "ready" as const }))), "All 3 screens are ready.");
+});
+
+test("Play starts every waiting travelogue on the board once, and nothing else", () => {
+  const place = { scope: "u:sol", title: "Earth", travel: { from: "web" as const } };
+  const board = { over: [], lines: { everyone: { source: place }, "role:crew": { source: { scope: "u:sol", title: "Mars" } } }, screens: {}, signal: {}, redirects: {} } as unknown as Board;
+  assert.equal(waitingTravel(board).length, 1);
+  const played = playTravel(board, 7);
+  assert.equal((played.lines.everyone!.source as { play?: number }).play, 7);
+  assert.equal((played.lines["role:crew"]!.source as { play?: number }).play, undefined);
+  assert.equal(waitingTravel(played).length, 0);
+  assert.equal((playTravel(played, 8).lines.everyone!.source as { play?: number }).play, 7, "a second Play does not restart it");
+});
+
+test("a players' screen tells the GM's machine how ready it is, and only the GM's machine", async () => {
+  const room = memoryRoom();
+  const gm = room.hub(GM_PEER);
+  const other = room.hub("player-2");
+  const heard: unknown[] = [];
+  const overheard: unknown[] = [];
+  gm.onMessage((m) => heard.push(m));
+  other.onMessage((m) => overheard.push(m));
+  const replica = new PlayerReplica(room.hub("player-1"), () => Promise.reject(new Error("no manifest here")), { kernel: "", app: "test", now: () => 0 });
+  replica.ready("scr-1", "k1", "ready");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(heard, [{ t: "ready", from: "player-1", to: GM_PEER, screen: "scr-1", key: "k1", state: "ready" }]);
+  assert.deepEqual(overheard, []);
 });
