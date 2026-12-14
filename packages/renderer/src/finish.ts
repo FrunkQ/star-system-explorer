@@ -63,6 +63,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const sceneRT = new RenderTarget(1, 1, half);
   const acc = [new RenderTarget(1, 1, { ...half, depthBuffer: false }), new RenderTarget(1, 1, { ...half, depthBuffer: false })];
   let accAt = 0;
+  let accBuilt = false;
   const uWeight = uniform(1);
   const prev = texture(acc[0]!.texture);
   const cur = texture(sceneRT.texture);
@@ -148,7 +149,18 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(sceneRT);
       renderer.render(scene, camera);
+      // The running mean's pass is built with the first frame, though it is not used yet: built at the first frame at
+      // rest instead, its shader held the page 12.5 s on software GL (the browser waits for the GPU's whole backlog to
+      // build one), and a press made then waited on it (run-through e2e, the lander's lamps at night, 14 Dec 2026).
+      if (!accBuilt && !(f.accumulate !== undefined && f.accumulate >= 0)) {
+        accBuilt = true;
+        prev.value = acc[accAt]!.texture;
+        uWeight.value = 1;
+        renderer.setRenderTarget(acc[1 - accAt]!);
+        accQuad.render(renderer);
+      }
       if (f.accumulate !== undefined && f.accumulate >= 0) {
+        accBuilt = true;
         // Frame k of the mean weighs 1/(k+1); frame 0 starts it.
         const into = acc[1 - accAt]!;
         prev.value = acc[accAt]!.texture;

@@ -5,6 +5,7 @@
 // of this computer, and the site's relay (worker/index.js) for other devices.
 import { BoardHistory, CardDeck, GROUND_TURN_MS, campaignGrounds, groundCandidates, groundTurns, holdGround, pickGround, stampFor, type Bookmark, type GroundSet, type HoldCard, boardWire, holdingCardsOn, driveTo, emptyBoard, hold, rejoin, release, screenHello, send as boardSend, withReach, type Board, type PlayersReach } from "../../ui-contract/src/index.ts";
 import { GmHost, SealedHost, sealedLink, observeOf, addSeat, checkSeats, updateSeat, oneLayoutPerRole, type SeatChange, broadcastHub, gmRoomKey, defaultPlan, discoverIntent, joinLink, multiHub, relayHub, removeSeat, startIntents, type Audience, type HostState, type Hub, type Json, type PlayerRequest, type SeatPlan, type Session, type Shown, type PackDoc, type HoldingCard } from "../../ui-contract/src/index.ts";
+import { playTravel, readyLights, travelKey, waitingTravel, type ReadyLight, type ScreenReady } from "../../ui-contract/src/index.ts";
 
 declare const __SSE_APP__: string;
 export const APP_VERSION: string = typeof __SSE_APP__ === "string" ? __SSE_APP__ : "dev";
@@ -16,6 +17,10 @@ export interface Share {
   readonly state: HostState & { room: string | null; link: string | null; waiting: PlayerRequest[]; plan: SeatPlan; shown: Shown; board: Board; can_undo: boolean; can_redo: boolean };
   /** Change the Switchboard's board (PB1): `f` gets the board and returns the next; it goes on the board's undo history and out to every screen. */
   act(f: (b: Board) => Board): void;
+  /** The travelogue on air that waits for Play (TL5), with a light per screen; null when there is none. */
+  travel(): { title: string; lights: ReadyLight[] } | null;
+  /** Play the waiting travelogue on every screen together (TL5). */
+  play(): void;
   /** The board's own Undo and Redo (tonight's changes to what screens show; never a reveal). */
   undo(): void;
   redo(): void;
@@ -141,6 +146,10 @@ export async function createShare(session: Session, opening: { universe: { id: s
     host.setState({ shown: wire.shown, seats, screens: wire.screens });
     sealed.forEach((x, id) => void x.host.setShown(wire.roles[id] ?? wire.shown));
   }
+  // Travelogues (TL5): each screen's last word on the one it was sent, by screen id, for the Switchboard's lights.
+  const ready = $state<Record<string, { key: string; state: ScreenReady }>>({});
+  let plays = 0;
+  host.onReady = (r) => (ready[r.screen] = { key: r.key, state: r.state });
   host.onScreen = (h) => {
     hist.board = screenHello(hist.board, h.id, h);
     push();
@@ -155,6 +164,18 @@ export async function createShare(session: Session, opening: { universe: { id: s
     cards,
     state: st,
     act,
+    /** The travelogue on air that waits for Play, with a light per screen; null when there is none. */
+    travel() {
+      const w = waitingTravel(hist.board)[0];
+      if (!w || !("scope" in w)) return null;
+      const screens = Object.entries(hist.board.screens).map(([id, x]) => ({ id, name: x.name || "A screen" }));
+      return { title: w.title ?? "Travelogue", lights: readyLights(screens, ready, travelKey(w)) };
+    },
+    /** Play (design 6.3): every waiting travelogue starts on every screen together. */
+    play() {
+      plays += 1;
+      act((b) => playTravel(b, plays));
+    },
     undo() {
       hist.undo();
       push();

@@ -10,6 +10,7 @@
 import type { ViewChoice } from "./view-controls.ts";
 import { poseFrom, type Pose } from "./pose.ts";
 import type { Place } from "./place.ts";
+import { approachFrom, type Approach } from "./approach.ts";
 
 export const BOOKMARK_SCHEMA = "sse.bookmark/2";
 
@@ -44,6 +45,41 @@ export interface ViewRecord {
   selected?: string | null;
   /** The exact camera (PC1). Absent on an exact record: the view's fixed "Seen from" framing. */
   pose?: Pose;
+  /** Which flight it shows (travelogues TL1): part of what the view is, so a still card of a flight chart draws the
+   * same track with no travel part at all. A pointer into the kernel's flight log, never solved numbers. */
+  route?: RouteRef;
+}
+
+/** A ship's flight as a view shows it (travelogues design section 3): the ship and the stretch of its log, seconds on
+ * the campaign's axis. Left out, the dates are the whole log. A course still being planned is kept as the flight
+ * computer's inputs instead (TL2). */
+export interface RouteRef {
+  ship: string;
+  from_s?: number;
+  to_s?: number;
+}
+/** A route pointer is under this many bytes (design section 3 rule 7). */
+export const ROUTE_MOST_BYTES = 150;
+/** A card's travel part is under this many bytes (design section 3 rule 7). */
+export const TRAVEL_MOST_BYTES = 300;
+
+/** A route pointer read leniently: null when it is not one (the card keeps going without it). */
+export function routeFrom(raw: unknown): RouteRef | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.ship !== "string" || !o.ship || Object.keys(o).some((k) => !["ship", "from_s", "to_s"].includes(k))) return null;
+  const sec = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  if ((o.from_s !== undefined && !sec(o.from_s)) || (o.to_s !== undefined && !sec(o.to_s))) return null;
+  if (sec(o.from_s) && sec(o.to_s) && (o.to_s as number) < (o.from_s as number)) return null;
+  const r: RouteRef = { ship: o.ship, ...(o.from_s !== undefined ? { from_s: o.from_s as number } : {}), ...(o.to_s !== undefined ? { to_s: o.to_s as number } : {}) };
+  return JSON.stringify(r).length < ROUTE_MOST_BYTES ? r : null;
+}
+
+/** A travel part read leniently: null when it is not a good way in or is over its size (the card is then arrived at by
+ * a cut, as any card without one). */
+export function travelFrom(raw: unknown): Approach | null {
+  const a = approachFrom(raw);
+  return a && JSON.stringify(a).length < TRAVEL_MOST_BYTES ? a : null;
 }
 
 export interface Bookmark extends ViewRecord {
@@ -63,6 +99,12 @@ export interface Bookmark extends ViewRecord {
    * a stamp is never the only way to see it.
    */
   stamp?: string;
+  /**
+   * How to arrive (travelogues TL1): the card's optional travel part, the Grand Zoom's way in (`sse.approach/1`) kept
+   * on the card. A card with one is a travelogue; take it off and the card is the still it ends on. Beside the view
+   * record, never inside it: what stays what, how stays how.
+   */
+  travel?: Approach;
 }
 
 /** The most a kept stamp may be, in characters: a 160 px WebP is a few kilobytes; anything far bigger is not a stamp. */
@@ -148,9 +190,20 @@ export function moveBookmark(list: readonly Bookmark[], from: number, to: number
   next.splice(to, 0, b!);
   return next;
 }
-/** "Update from live": the same bookmark, now where the GM is. Keeps its id and name. */
+/** "Update from live": the same bookmark, now where the GM is. Keeps its id, name and way of arriving. */
 export function updateBookmark(list: readonly Bookmark[], id: string, at: Whereabouts): Bookmark[] {
-  return list.map((b) => (b.id === id ? { ...makeBookmark([], at, b.name, ""), id: b.id, name: b.name } : b));
+  return list.map((b) => (b.id === id ? { ...makeBookmark([], at, b.name, ""), id: b.id, name: b.name, ...(b.travel ? { travel: b.travel } : {}) } : b));
+}
+/** The card's way of arriving set (TL4's Arrive by row), or taken off with null (a cut). A way in that does not check
+ * or is over its size leaves the list as it was. */
+export function withTravel(list: readonly Bookmark[], id: string, travel: Approach | null): Bookmark[] {
+  const t = travel ? travelFrom(travel) : null;
+  if (travel && !t) return [...list];
+  return list.map((b) => {
+    if (b.id !== id) return b;
+    const { travel: _old, ...rest } = b;
+    return t ? { ...rest, travel: t } : rest;
+  });
 }
 
 /** The universe an address belongs to: "kestrel" for "u:kestrel/sys:@1"; "" when it names none. */
@@ -202,6 +255,11 @@ export function bookmarksFrom(raw: unknown): Bookmark[] {
     if (pose) out[out.length - 1]!.pose = pose;
     // A stamp that is not a small picture is dropped, never the bookmark.
     if (isStamp(o.stamp)) out[out.length - 1]!.stamp = o.stamp;
+    // A way of arriving or a route that does not read is dropped, never the bookmark: the card is then a still.
+    const travel = o.travel === undefined ? null : travelFrom(o.travel);
+    if (travel) out[out.length - 1]!.travel = travel;
+    const route = o.route === undefined ? null : routeFrom(o.route);
+    if (route) out[out.length - 1]!.route = route;
   }
   return out;
 }

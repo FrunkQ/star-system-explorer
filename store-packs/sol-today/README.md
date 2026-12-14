@@ -1,4 +1,6 @@
-# Sol today (store pack, track RS)
+# History of spaceflight (store pack `sse.sol-today`, track RS)
+
+Shown to people as **History of spaceflight** (Alex, 13 Dec 2026; it was labelled "Sol today" until 0.4.0, which was confused with the Solar System pack). The id stays `sse.sol-today`: ids are reserved for good on Explorers and nobody sees them. It **requires the built-in Solar System** (`sse.base-sol` ^0.1), met by the build's floor without loading it (`handover/design/SSE4-pack-contract.md` section 3).
 
 This pack is published on Explorers and is **not** built into SSE4. Nothing under `store-packs/` is loaded by the kernel or the app; the onboarding tour fetches this pack from the store to teach loading a pack (Alex, 23 Nov 2026).
 

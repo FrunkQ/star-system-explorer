@@ -289,6 +289,8 @@ export interface ViewSession {
    * and a descent planned to a site, on this seat's own kernel, for that body only. Null ends it. A GM needs none.
    */
   grantLanding?(g: { system: string; body: string } | null): void;
+  /** A players' seat may read the upper levels (the web, the galaxies nearby, our galaxy) while it plays a travelogue the GM sent (TL5; Alex 14 Dec 2026). */
+  grantJourney?(on: boolean): void;
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
@@ -343,7 +345,7 @@ export interface ViewSession {
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
   localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
-  /** One map layer's holdings under a place (kernel `holdings_in`, OV3): answers as `who_holds` gives them. */
+  /** One map layer's holdings under a place (kernel command `holdings` with `inside`, OV3): one answer per place held there. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
   planRoute(ask: import("./route.ts").RouteAsk): Promise<{ ok: true; plan: import("./route.ts").RoutePlan } | { ok: false; code: string; message: string }>;
@@ -1411,6 +1413,15 @@ export class Session implements ViewSession {
   grantLanding(g: { system: string; body: string } | null): void {
     this.#landing = g ? { system: g.system, body: g.body } : null;
   }
+  // The upper levels a players' seat may read while it plays a travelogue the GM sent (TL5): Alex, 14 Dec 2026, "Yes,
+  // for the sent journey only". Nothing else of the universe's galaxies opens to a seat.
+  #journey = false;
+  grantJourney(on: boolean): void {
+    this.#journey = on;
+  }
+  #mayChart(): boolean {
+    return this.seat.authority === "gm" || this.#journey;
+  }
   #mayLand(system: string, body: string): boolean {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
@@ -1879,13 +1890,13 @@ export class Session implements ViewSession {
   }
 
   async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
     const r = await this.#call({ op: "galaxy_chart", ...ask });
     return r.type === "galaxy_charted" ? { ok: true, chart: (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
     const r = await this.#call({ op: "home_galaxy" });
     return r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1933,7 +1944,7 @@ export class Session implements ViewSession {
   }
 
   async haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
     const r = await this.#call({ op: "halo_cell", ...ask });
     return r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2103,19 +2114,19 @@ export class Session implements ViewSession {
   }
 
   async webSlice(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebSlice } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebSlice }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async webCube(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebCube } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", cube: true, ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebCube }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async webGalaxies(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", cube: true, haloes: true, ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2222,7 +2233,8 @@ export class Session implements ViewSession {
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "holdings_in", ...ask });
+    const { bounds, ...rest } = ask;
+    const r = await this.#call({ op: "holdings", inside: true, place: bounds, ...rest });
     return r.type === "holdings_listed" ? { ok: true, holdings: (r as unknown as { holdings: import("./overlay.ts").Holding[] }).holdings } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

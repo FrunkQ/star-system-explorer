@@ -2,7 +2,7 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addBookmark, chosenLens, envelope, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Card from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
@@ -117,7 +117,8 @@
             if (!opened.card.bookmark.stamp) toSave[opened.card.id] = uri;
           }}
           onpack={() => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared })}
-          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v) }}
+          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
+          others={opened.visiting ? [] : ownCards.filter((x) => x.id !== opened.card.id && x.bookmark.scope === opened.card.bookmark.scope).map((x) => ({ id: x.id, name: x.name }))}
         />
       {/key}
     </div>
@@ -129,7 +130,7 @@
       <ul class="row" data-postcard-row="campaign">
         {#each ownCards as c (c.id)}
           {@const s = stampOf(c, false)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = c.id)}>{#if s}<img src={s} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span></button></li>
+          <li><button type="button" class="tile" data-postcard-tile={c.id} data-travelogue={isTravelogue(c.bookmark) ? "" : undefined} onclick={() => (openId = c.id)}>{#if s}<img src={s} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{isTravelogue(c.bookmark) ? "▶ " : ""}{c.name}</span></button></li>
         {/each}
       </ul>
     {:else}

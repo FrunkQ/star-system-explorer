@@ -15,7 +15,7 @@ still expects
 still formation_record
 quiet hold # records who holds a thing
 quiet hold_flights # holds a pack's flight logs in memory beside the record; says only how many
-quiet holdings_in # lists what a holder holds
+quiet holdings # reads who holds a place, or every place held inside it
 quiet keep_design # records a ship design; its sum check answers only yes or no
 quiet make_thing # writes a GM-made thing (a place) to the record as one engine record; nothing is drawn or worked out
 quiet join_constructs # docks or merges constructs in the record
@@ -40,7 +40,6 @@ quiet staging_dv # runs only sse.ship.stage_dv, a closed form that reads no cons
 still start_job
 still step_job
 quiet tech_of # reads the tech level recorded
-quiet who_holds # reads the record
 quiet withdraw # withdraws a record entry
 quiet replay # runs one logged request as the GM's; the request itself is gated on its own
 quiet set_caller # says which seat asks; reads no physics

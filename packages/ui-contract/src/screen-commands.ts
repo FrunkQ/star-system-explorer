@@ -126,6 +126,11 @@ export interface ScreenSeat {
   // Bookmarks and postcards.
   /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
   go(to: ViewRecord): Ran;
+  /** A postcard's place by its way of arriving (travelogues TL4): the Grand Zoom from the level it names, ending on its
+   * camera; a card without one simply opens (as `go`). */
+  travel(to: ViewRecord & { travel?: unknown }): Ran;
+  /** Play the travelogue on air on every screen together (TL5); why not when none waits. */
+  travelPlay(): Ran;
   openBookmarks(): void;
   /** Take a postcard of the view; "stay" keeps the view in front (the shutter), "wall" opens the wall on the card. */
   takePostcard(then?: "stay" | "wall"): void;
@@ -217,6 +222,13 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     args: [{ name: "to", kind: "record", words: "The record (bookmark.ts ViewRecord): scope is the system's address; the rest may be left out." }],
     run: (s, a) => s.go(a.to as ViewRecord),
   },
+  {
+    id: "travel",
+    words: "Go to a postcard by its way of arriving (a travelogue): the Grand Zoom from the level it names, ending on its camera; a card without one simply opens.",
+    args: [{ name: "to", kind: "record", words: "The card's record (bookmark.ts Bookmark) with its travel part." }],
+    run: (s, a) => s.travel(a.to as ViewRecord),
+  },
+  { id: "travel_play", words: "Play the travelogue on air: every players' screen starts its zoom together (the Switchboard's Play).", args: [], run: (s) => s.travelPlay() },
   { id: "up", words: "Up one scale; from a world, up to its system.", args: [], run: (s) => s.upAStep() },
   { id: "rail_back", words: "Back to where the rail last came from.", args: [], run: (s) => s.railBack() },
   { id: "show_system", words: "Put another system on the chart.", args: [address("system", "The system's address; empty for the base system.")], run: (s, a) => s.showSystem(str(a, "system")) },

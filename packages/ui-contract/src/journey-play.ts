@@ -264,3 +264,47 @@ export function homeInCube(
   }
   return best;
 }
+
+// --- the chart room's levels (GZ3: system, world and site) ----------------------------------------------------------
+
+/**
+ * The levels below the galaxy, drawn by the chart room behind the player (GZ3): its own System 3D, globe and ground
+ * screens, carried by their camera ports, so the journey ends on the real screen of the place, already drawn ("the
+ * tracks laid in front of the train"). The room shows one screen at a time: rungs drawn by the same screen pass with no
+ * seam (the camera just goes on), and a change of screen is a short dip through the page's ground while the next one
+ * opens (fudge GZ-F1b, beside GZ-F1's cross-fade). The shell implements it; the player only asks.
+ */
+export interface JourneyRoom {
+  /** The rungs the room draws for this journey, in ladder order. */
+  rungs: readonly LadderRung[];
+  /** Which of the room's screens draws a rung: rungs with the same answer share one screen. */
+  screenOf(r: LadderRung): string;
+  /** Open the screen that draws this rung, aimed where the journey first wants it; resolves once it is drawn properly
+   * (ok false with why when it cannot be). */
+  prepare(r: LadderRung, cam: JourneyCamera): Promise<{ ok: boolean; note?: string }>;
+  /** Put the journey's camera on the screen in front (every frame it changes). */
+  set(cam: JourneyCamera): void;
+  /** The journey is over: the card's own view, exactly. */
+  finish(): void;
+}
+
+/** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */
+export const ROOM_DIP_S = 0.25;
+
+/**
+ * Which of the views a journey frame names the room should be carried by: the room draws one picture, so in a seam
+ * between two of its own rungs it follows the one most of the picture is (the outgoing view until it is half faded,
+ * then the incoming one). Null when no room rung is in the frame.
+ */
+export function roomCam(frame: Pick<JourneyFrame, "views">, inRoom: (entry: number) => boolean): JourneyCamera | null {
+  const own = frame.views.filter((v) => inRoom(v.entry));
+  if (!own.length) return null;
+  if (own.length === 1) return own[0]!;
+  const out = own[1]!;
+  return out.opacity >= 0.5 ? out : own[0]!;
+}
+
+/** The room's rungs a journey to `to` passes, given which rungs the room can draw. */
+export function roomRungsFor(to: LadderRung, can: readonly LadderRung[]): LadderRung[] {
+  return RUNGS.filter((r) => can.includes(r) && rungRank(r) <= rungRank(to));
+}

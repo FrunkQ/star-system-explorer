@@ -89,7 +89,12 @@ export function sharedRung(a: Place, b: Place): LadderRung {
   return "world";
 }
 
-export type ApproachFrom = LadderRung | "here";
+/** Where a journey starts: a rung, where the viewer is ("here"), or another postcard's place (travelogues TL1: "from x
+ * to y"). A card is named by its id in the same campaign or set; the player resolves it to that card's place. */
+export type ApproachFrom = LadderRung | "here" | { card: string };
+/** A card id a way in may name: what `nextBookmarkId` and `postcardId` make, and a set's own ids. */
+const CARD_ID = /^[A-Za-z0-9][\w.:-]{0,63}$/;
+export const isCardFrom = (f: unknown): f is { card: string } => !!f && typeof f === "object" && !Array.isArray(f) && typeof (f as { card?: unknown }).card === "string" && CARD_ID.test((f as { card: string }).card) && Object.keys(f).length === 1;
 export type ApproachStops = "each" | "none" | LadderRung[];
 export type ApproachGoOn = "press" | { after_s: number };
 export type ApproachHud = "at_stops" | "always" | "never";
@@ -117,6 +122,9 @@ export interface Approach {
   pace?: ApproachPace;
   /** The camera simply arrives, or the last leg is the kernel's flown descent (a site only). */
   ends?: ApproachEnds;
+  /** Ride the route the card shows (its view record's `route`) over its dates, after any zoom (travelogues TL1; played
+   * by TL3). Left out: no ride. */
+  along?: boolean;
 }
 
 /** An approach with every choice made. `hud: "viewer"` leaves the HUD as the viewer has it. */
@@ -129,11 +137,12 @@ export interface FullApproach {
   style: ApproachStyle;
   pace: ApproachPace;
   ends: ApproachEnds;
+  along: boolean;
 }
 
 /** The default way in when nothing is said (design 5.1 and 5.6): the short zoom from the rung above, no stops, no
  * words, the HUD and the style as the viewer has them. */
-export const SHORT_FORM: Omit<FullApproach, "from"> = { stops: "none", go_on: "press", hud: "viewer", words: "none", style: "viewer", pace: "short", ends: "camera" };
+export const SHORT_FORM: Omit<FullApproach, "from"> = { stops: "none", go_on: "press", hud: "viewer", words: "none", style: "viewer", pace: "short", ends: "camera", along: false };
 
 /** What "Zoom in from" starts with (question 7, accepted 25 Nov): True, a stop at each level, HUD and captions at
  * stops, go on by a press, at the stately pace. */
@@ -162,6 +171,7 @@ export function fullApproach(a: Approach | null | undefined, to: LadderRung): Fu
     style: x.style ?? SHORT_FORM.style,
     pace: x.pace ?? SHORT_FORM.pace,
     ends: x.ends ?? SHORT_FORM.ends,
+    along: x.along ?? SHORT_FORM.along,
   };
 }
 
@@ -175,9 +185,9 @@ export const APPROACH_MAX_S = 3600;
 export function checkApproach(raw: unknown): string | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "the way in is not an object";
   const o = raw as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends"].includes(k)) return `the way in has an unknown key "${k}"`;
+  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along"].includes(k)) return `the way in has an unknown key "${k}"`;
   if (o.schema !== undefined && o.schema !== APPROACH_SCHEMA) return `the way in is not ${APPROACH_SCHEMA}`;
-  if (o.from !== undefined && o.from !== "here" && !isRung(o.from)) return "the way in starts at no rung";
+  if (o.from !== undefined && o.from !== "here" && !isRung(o.from) && !isCardFrom(o.from)) return "the way in starts at no rung and no card";
   if (o.stops !== undefined && o.stops !== "each" && o.stops !== "none" && !(Array.isArray(o.stops) && o.stops.every(isRung))) return "the way in's stops are not each, none or a list of rungs";
   if (o.go_on !== undefined && o.go_on !== "press") {
     const g = o.go_on as Record<string, unknown> | null;
@@ -191,6 +201,7 @@ export function checkApproach(raw: unknown): string | null {
     if (!p || typeof p !== "object" || !finitePos(p.total_s) || p.total_s > APPROACH_MAX_S) return "the way in's pace is not short, brisk, stately, slow or a length in seconds";
   }
   if (o.ends !== undefined && !one(o.ends, ["camera", "landing"])) return "the way in does not end with the camera or the landing";
+  if (o.along !== undefined && typeof o.along !== "boolean") return "the way in's along is not yes or no";
   return null;
 }
 
@@ -201,7 +212,7 @@ export function approachFrom(raw: unknown): Approach | null {
   const o = raw as Approach;
   const out: Approach = {};
   if (o.schema) out.schema = o.schema;
-  if (o.from !== undefined) out.from = o.from;
+  if (o.from !== undefined) out.from = isCardFrom(o.from) ? { card: o.from.card } : o.from;
   if (o.stops !== undefined) out.stops = Array.isArray(o.stops) ? RUNGS.filter((r) => (o.stops as LadderRung[]).includes(r)) : o.stops;
   if (o.go_on !== undefined) out.go_on = o.go_on === "press" ? "press" : { after_s: o.go_on.after_s };
   if (o.hud !== undefined) out.hud = o.hud;
@@ -209,14 +220,15 @@ export function approachFrom(raw: unknown): Approach | null {
   if (o.style !== undefined) out.style = o.style;
   if (o.pace !== undefined) out.pace = typeof o.pace === "string" ? o.pace : { total_s: o.pace.total_s };
   if (o.ends !== undefined) out.ends = o.ends;
+  if (o.along !== undefined) out.along = o.along;
   return out;
 }
 
 // The link form (design 5.1): `&from=web&stops=each` after the place, e.g. `#chart/world/sys/body~screen?site=1,2&from=web`
 // or `#chart/galaxy?from=web` when the place has no settings of its own. Keys in this order, each only when set:
-// from, stops (each, none or rungs joined by "."), go_on (press or seconds), hud, words, style, pace (a name or
-// seconds), ends.
-const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends"] as const;
+// from (a rung, here, or card:<id>), stops (each, none or rungs joined by "."), go_on (press or seconds), hud, words,
+// style, pace (a name or seconds), ends, along (1).
+const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along"] as const;
 
 // Link text, not a figure for people: rounded to a thousandth of a second.
 const num = (x: number) => String(Math.round(x * 1000) / 1000);
@@ -224,7 +236,7 @@ const num = (x: number) => String(Math.round(x * 1000) / 1000);
 /** A way in as link settings, without the leading "?" or "&"; "" when nothing is set. */
 export function approachQuery(a: Approach): string {
   const out: string[] = [];
-  if (a.from) out.push(`from=${a.from}`);
+  if (a.from) out.push(`from=${typeof a.from === "object" ? `card:${a.from.card}` : a.from}`);
   if (a.stops) out.push(`stops=${Array.isArray(a.stops) ? a.stops.join(".") : a.stops}`);
   if (a.go_on) out.push(`go_on=${a.go_on === "press" ? "press" : num(a.go_on.after_s)}`);
   if (a.hud) out.push(`hud=${a.hud}`);
@@ -232,6 +244,7 @@ export function approachQuery(a: Approach): string {
   if (a.style) out.push(`style=${a.style}`);
   if (a.pace) out.push(`pace=${typeof a.pace === "string" ? a.pace : num(a.pace.total_s)}`);
   if (a.ends) out.push(`ends=${a.ends}`);
+  if (a.along) out.push("along=1");
   return out.join("&");
 }
 
@@ -266,6 +279,8 @@ export function splitApproach(hash: string): { hash: string; approach: Approach 
     if (k === "stops") raw.stops = v === "each" || v === "none" ? v : v.split(".");
     else if (k === "go_on") raw.go_on = v === "press" ? "press" : { after_s: Number(v) };
     else if (k === "pace") raw.pace = /^\d/.test(v) ? { total_s: Number(v) } : v;
+    else if (k === "from" && v.startsWith("card:")) raw.from = { card: v.slice(5) };
+    else if (k === "along") raw.along = v === "1";
     else raw[k] = v;
   }
   const back = kept.length ? `${head}?${kept.join("&")}` : head;

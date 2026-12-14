@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, withStamp, isStamp, STAMP_MOST_CHARS, type Whereabouts } from "../src/bookmark.ts";
+import { addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, withStamp, withTravel, isStamp, STAMP_MOST_CHARS, type Whereabouts } from "../src/bookmark.ts";
 
 const at: Whereabouts = { scope: "u:sol", now_yr: 4.6e9, instrument: "sse.workspace.gm.body", scale: "world", view: { style: "true", seen: "free", band: "infrared" }, selected: "u:sol/mars" };
 
@@ -29,6 +29,11 @@ test("rename, reorder, update from live", () => {
   assert.deepEqual(moveBookmark(list, 1, 0).map((b) => b.id), ["b2", "b1"]);
   const u = updateBookmark(list, "b1", { ...at, instrument: "sse.workspace.gm.cutaway", now_yr: 1 })[0]!;
   assert.deepEqual([u.id, u.name, u.instrument, u.at_yr], ["b1", "Mars, Globe", "sse.workspace.gm.cutaway", 1]);
+});
+
+test("update from live keeps the card's way of arriving (travelogues TL1)", () => {
+  const list = withTravel(addBookmark([], makeBookmark([], at, "Mars", "Globe")), "b1", { from: "system", style: "true" });
+  assert.deepEqual(updateBookmark(list, "b1", { ...at, selected: "u:sol/phobos" })[0]!.travel, { from: "system", style: "true" });
 });
 
 test("read back from a save: only real bookmarks; another campaign's are unreachable", () => {
