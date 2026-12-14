@@ -283,6 +283,8 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
   const drawn = ask.drawn ?? rungDrawn;
   const notes: JourneyNote[] = [];
   const to = ask.to;
+  // Another card's place is a place like any other once it is open: the player opens it, then plans from "here".
+  if (typeof a.from === "object") return { ok: false, why: "a journey from another card starts once that card's place is open (plan it from here)" };
   if (!drawn(to)) return { ok: false, why: RUNG_INFO[to].held ?? `${RUNG_WORDS[to]} is not drawn here` };
 
   // 1. The rungs passed.
@@ -325,6 +327,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     for (const r of [from, ...between(rungRank(from), rungRank(to)).filter(drawn), ...(from === to ? [] : [to])]) entries.push({ rung: r, side: "down", aim: ask.down?.[r] ?? {} });
     for (const r of heldBetween(rungRank(from), rungRank(to))) notes.push({ code: "held", words: `${RUNG_WORDS[r]} is passed over: ${RUNG_INFO[r].held}.` });
   }
+  if (a.along) notes.push({ code: "held", words: "Riding the card's route comes with the flight chart's postcards; this journey ends on the card." });
   if (a.ends === "landing" && to !== "site") notes.push({ code: "landing", words: "Ends with the camera: only a site has a flown descent." });
 
   // 2. Widths: each stop narrower than the one above it on its chain, the turn widest.

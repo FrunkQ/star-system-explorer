@@ -49,7 +49,7 @@ pub fn is_physics_key(key: &str) -> bool {
 }
 
 mod door;
-pub use door::{floor, read, try_read, with_floor, Settings};
+pub use door::{floor, read, resolve_on_floor, try_read, with_floor, Settings};
 
 /// The physics in force: built once when a stack loads, never changed.
 pub struct Physics {
@@ -444,6 +444,9 @@ mod tests;
 
 #[cfg(test)]
 mod door_tests;
+
+#[cfg(test)]
+mod floor_requires_tests;
 
 #[cfg(test)]
 mod block_tests;
