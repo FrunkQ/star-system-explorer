@@ -61,7 +61,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { MOTION_STEP_S, anchorOf, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, skyCalendar, universeSecondOf, withPhases, yearsToSeconds, epochSecond, seenSecond } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -91,7 +91,7 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
@@ -384,9 +384,9 @@
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
   const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
-  function markHere(): Bookmark {
+  function markHere(): Card {
     const words = SCREENS[instrumentNow()]?.label ?? instrumentNow();
-    return makeBookmark(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
+    return makeCard(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
   }
   ws.markHere = markHere;
   /**
@@ -398,7 +398,7 @@
   function go(to: ViewRecord): string | void {
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
-    if (!bookmarkReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
+    if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
     if (sys && sys !== (viewing?.system ?? "") && !adoptedSystems.some((x) => x.system === sys)) return "That system is not in this campaign";
     const key = to.instrument === undefined ? undefined : screenOf(to.instrument);
     if (to.instrument !== undefined && !key) return "That instrument is not in this version of SSE4";
@@ -472,11 +472,11 @@
     return takenNote;
   }
   // A kept view becomes a postcard: its date is fixed to now.
-  function fixItsDate(b: Bookmark): void {
+  function fixItsDate(b: Card): void {
     if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
   }
   // "Make a postcard" on a Bookmarks row (PC5): the bookmark's date is fixed and the wall opens on it.
-  function makePostcard(b: Bookmark): string | null {
+  function makePostcard(b: Card): string | null {
     const why = postcardBlocker(b);
     if (why) return why;
     fixItsDate(b);
@@ -569,7 +569,7 @@
   // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
-  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Bookmark; approach?: Approach; room?: JourneyRoom };
+  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
@@ -589,10 +589,10 @@
   // own screens and ends exactly on the card's camera. A card without one simply opens (`go`); one whose journey
   // starts from another card first opens that card, then travels down from there.
   function travel(to: ViewRecord & { travel?: unknown }): string | void {
-    const card = to as Bookmark;
+    const card = to as Card;
     const t = travelFrom(card.travel);
     if (!t || t.from === undefined || t.from === "here") return go(to);
-    if (!bookmarkReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
+    if (!cardReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
     const end = cardRung(card);
     let from: LadderRung;
     if (isCardFrom(t.from)) {
@@ -627,7 +627,7 @@
    * the card's own level is the card's own screen, carried by its port to the card's exact camera. Each is a screen of
    * its own to the player, so a change between them dips through the page's ground (GZ-F1b).
    */
-  function cardRoom(card: Bookmark): JourneyRoom {
+  function cardRoom(card: Card): JourneyRoom {
     const end = cardRung(card);
     const world = card.world ?? card.pose?.about ?? card.selected ?? null;
     const rungs = (["system", "world", "site"] as LadderRung[]).filter((r) => rungRank(r) <= rungRank(end) && (r !== "world" || !!world || end === "world"));
@@ -843,7 +843,7 @@
     const u = save.workspace.unread ?? {};
     const rawMarks = [...(Array.isArray(save.workspace.bookmarks) ? save.workspace.bookmarks : []), ...(u.bookmarks ?? [])] as Json[];
     const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
-    ws.bookmarks = bookmarksFrom(rawMarks);
+    ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
     ws.layouts = layoutsFrom(rawLayouts);
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
@@ -869,7 +869,7 @@
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     // A bookmark from another version says which way it differs, in words (launch review 3.11).
-    const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
+    const markWhy = (unread.bookmarks ?? []).map(cardRefusal).find((x) => !!x);
     if (markWhy) keptNote += ` A postcard there is ${markWhy}.`;
     return save.export;
   }
@@ -967,7 +967,7 @@
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
-      const r = await drawStill(viewContext(), scene, envelope(b as Bookmark & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      const r = await drawStill(viewContext(), scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
       return r.ok ? r.photo.canvas : r.why;
     },
     takePostcard: () => {
@@ -2748,7 +2748,7 @@
     takePostcard: (then = "wall") => {
       // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
       const b = markHere();
-      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).

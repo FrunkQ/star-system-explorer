@@ -51,7 +51,9 @@ caves that branch or connect. Fudge rows GU10-*.
 
 An opening is shaped from the place, never by kind: the loose top layer slumps back to the rock's broken edge at its
 angle of repose, the fallen roof lies on the floor as rubble (swollen, heaped at the same angle, sloping down to each
-mouth), a run that ends below the ground ends round, and the broken face bends by the ground's own roughness law.
+mouth), a run that ends below the ground ends round, where a run meets a standing roof the roof's edge arches round
+in plan (the opening narrows to nothing under it, never a straight cut across the passage), and the broken face bends
+by the ground's own roughness law.
 Rock open to the sky draws in the ground's own material and light (gpu-standing.ts), so the sun and the one shadow
 picture reach its floor as they reach the ground; only rock under a roof keeps the cave's scattered-light share.
 Fudge row GU10-cave-rims; package log `handover/packages/GU10b-cave-rims.md`.

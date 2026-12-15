@@ -7,7 +7,7 @@
   reorder, onto another section, or onto a page in the picker.
 -->
 <script lang="ts">
-  import { addChapter, addPage, addPreset, addSection, findPage, isUp, reveals, wordsOnly, movePreset, movePresetToPage, pages, presetWords, removePart, rename, type Board, type Bookmark, type Playbook, type Preset } from "../../../ui-contract/src/index.ts";
+  import { addChapter, addPage, addPreset, addSection, findPage, isUp, reveals, wordsOnly, movePreset, movePresetToPage, pages, presetWords, removePart, rename, type Board, type Card, type Playbook, type Preset } from "../../../ui-contract/src/index.ts";
   import { KnownEye } from "../../../chart-grammar/src/index.ts";
   import { firedAt } from "./fired.svelte.ts";
 
@@ -27,7 +27,7 @@
   }: {
     pb: Playbook;
     board: Board;
-    bookmarks: readonly Bookmark[];
+    bookmarks: readonly Card[];
     roles: readonly { id: string; label: string }[];
     pageId: string | null;
     folded: Set<string>;
@@ -63,7 +63,7 @@
     else next.add(id);
     folded = next;
   }
-  function add(section: string, kind: "bookmark" | "reveal" | "say" | "hold", bookmark?: Bookmark) {
+  function add(section: string, kind: "bookmark" | "reveal" | "say" | "hold", bookmark?: Card) {
     const to = "everyone";
     const r =
       kind === "reveal" && bookmark?.selected

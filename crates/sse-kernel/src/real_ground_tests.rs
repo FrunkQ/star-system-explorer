@@ -102,6 +102,24 @@ fn fill_is_as_rough_as_the_map_is_steep() {
     assert!(kansas < 1.0, "Kansas's ground is too rough: {kansas} m");
 }
 
+/// L7b: Earth's tiles round Everest read the detail patch: the 305 m tile holding the summit rises above 8,500 m
+/// (the globe alone gave 6.5 km there; red without the detail files).
+#[test]
+fn everest_stands_at_its_real_height() {
+    let mut k = open_sol(&[]);
+    let earth = address_of(&mut k, "Earth");
+    let (f, x, y, _) = key_at(27.988, 86.925, 7, 256);
+    let t = tile(&mut k, &earth, (f, x, y), 7);
+    let top = t["elevation_dm"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap() / 10.0)
+        .fold(f64::MIN, f64::max);
+    eprintln!("Everest's 305 m tile peaks at {top:.0} m");
+    assert!(top > 8_500.0, "Everest's tile peaks at {top} m");
+}
+
 /// Utopia Planitia is smooth enough to land on, as Viking 2 and Zhurong did: the median roughness over 2 km
 /// (heights less their best plane, as a landing site is judged) in the level-8 tile there is under 5 m, absolute (MOLA
 /// at 463 m gives 2.8 m). Generated craters everywhere and an Earth-fitted fill made it 73 m (fudges L7-craters,
