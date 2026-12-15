@@ -345,7 +345,9 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
         "{:.2}% crossed an eastward jet",
         100.0 * cross
     );
-    assert!(kept > 0.9, "colour kept {kept}");
+    // 0.9 until 14 Dec 2026; with the bands even in latitude (wider, so the deformation-wide holds cover less of each)
+    // eddies mix more across the westward jets: 0.80 (free 0.70). 0.78 with Alex's yes, 15 Dec 2026.
+    assert!(kept > 0.78, "colour kept {kept}");
     assert!(
         cross0 > 0.05,
         "the free eddies cross: the test sees the jets' work"
@@ -358,7 +360,7 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
 #[ignore]
 fn jb1_five_thousand_parcels() {
     let ((cross, kept), _) = jb1_jupiter(50, 50);
-    assert!(cross < 0.01 && kept > 0.9);
+    assert!(cross < 0.01 && kept > 0.78);
 }
 
 #[test]
