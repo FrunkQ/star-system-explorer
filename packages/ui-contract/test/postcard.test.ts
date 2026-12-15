@@ -262,6 +262,31 @@ test("the base set beside the base presentation pack reads, every card with its 
   }
 });
 
+test("the History of spaceflight pack's Missions set reads, and is placed in the campaign that holds the pack's Sol (TL6)", async () => {
+  const { placeSet, ageYears, fromPresent, ridesRoute } = await import("../src/index.ts");
+  const pack = JSON.parse(readFileSync(new URL("../../../store-packs/sol-today/pack.json", import.meta.url), "utf8"));
+  const r = postcardSetsOn([pack]);
+  assert.deepEqual(r.problems, []);
+  const set = r.sets.find((s) => s.id === "sse.sol-today.missions");
+  assert.ok(set && set.cards.length >= 2, "a card per log worth riding");
+  assert.equal(set.here, "u:sol/sys:sun", "kept for the pack's own Sol, named as its flight logs name it");
+  const birth_s = fromPresent(0) - 145_000_000_000_000_000n;
+  const placed = placeSet(set, { system: "u:kestrel/sys:sol", birth_s });
+  for (const [i, c] of placed.cards.entries()) {
+    const b = c.bookmark;
+    assert.match(c.stamp ?? "", /^data:image\//, `${c.name} has its stamp`);
+    assert.equal(c.world.how, "here", `${c.name} draws in the campaign that holds the pack`);
+    assert.equal(b.scope, "u:kestrel/sys:sol", `${c.name} is placed in the campaign's Sol`);
+    assert.ok(b.pose?.about.startsWith("u:kestrel/sys:sol/"), `${c.name}'s camera is placed with it: ${b.pose?.about}`);
+    assert.ok(ridesRoute(b), `${c.name} arrives along its route`);
+    assert.equal(b.at_yr, ageYears(fromPresent(b.route!.from_s!), birth_s), "its date is its route's start");
+    assert.equal(set.cards[i]!.bookmark.scope, "u:sol/sys:sun", "the pack's set itself is unchanged");
+  }
+  // A set with no here, and a card kept elsewhere, are left as they are.
+  const base = { ...set, here: undefined };
+  assert.equal(placeSet(base, { system: "u:x/sys:sol", birth_s }), base);
+});
+
 test("a campaign stamp rides on the envelope, never in its bookmark, and never in a link (FC1b)", async () => {
   const { envelope, postcardLink } = await import("../src/postcard.ts");
   const stamp = "data:image/webp;base64,UklGRhIAAABXRUJQVlA4";

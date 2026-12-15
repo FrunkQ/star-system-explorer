@@ -91,7 +91,7 @@
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
-  import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
+  import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
   import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
@@ -1528,6 +1528,19 @@
     const p = ws.party;
     const ship = p && p.ship === followed ? $state.snapshot(p.nav) : undefined;
     untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, sincePresent(at), followed, held, ship));
+  });
+  // The history pack's own postcard sets (TL6, its "Missions") are placed in the Solar System its logs are held in, once
+  // the chart has been there; a pack opened from a folder is read for its sets too, as it is for its logs.
+  let folderPack: Promise<PackDoc | null> | null = null;
+  $effect(() => {
+    const s = session;
+    if (!s || scene.system !== SOL || scene.fixture) return;
+    void status.stack;
+    const birth_s = ws.birth_s ?? PRESENT_S;
+    const folder = packFolder();
+    if (!folder) return void untrack(() => setsHere({ system: SOL, birth_s }));
+    folderPack ??= folderRead(folder)("pack.json").then((d) => (d && typeof d === "object" && !Array.isArray(d) ? (d as unknown as PackDoc) : null));
+    void folderPack.then((doc) => setsHere({ system: SOL, birth_s }, doc));
   });
   // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
   // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn

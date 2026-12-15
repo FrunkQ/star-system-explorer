@@ -9,7 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
-  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
+  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
 
@@ -84,12 +84,23 @@
   const dialWord = (k: keyof TravelDials, v: string, w: string) => (k === "stops" && arrive.by === "route" ? RIDE_STOP_WORDS[v as TravelDials["stops"]] : w);
 
   // The route on the back (TL2, design section 1 point 4): the card points at the flight log and its back lists the
-  // log's events over the route's dates, read from the kernel when the back is turned to. Nothing is copied into the card.
+  // log's events over the route's dates, read from the kernel when the back is turned to. Nothing is copied into the card
+  // kept in its campaign.
   let route = $state.raw<{ name: string; from_s: number; to_s: number; events: RideEvent[] } | null>(null);
   let routeWhy = $state<string | null>(null);
   $effect(() => {
     const r = card.bookmark.route;
-    if (side !== "back" || !r || !ctx.session.flightTrack) return;
+    if (side !== "back" || !r) return;
+    // A sent card carries the campaign's own flight (TL7): its back reads the events from that, with no kernel to ask.
+    const carried = card.world.how === "clip" ? card.world.flight : undefined;
+    if (carried && carried.construct === r.ship) {
+      const from_s = r.from_s ?? Math.min(...carried.events.map((e) => e.at_s));
+      const to_s = r.to_s ?? Math.max(...carried.events.map((e) => e.at_s));
+      routeWhy = null;
+      route = Number.isFinite(from_s) && Number.isFinite(to_s) ? { name: carried.name, from_s, to_s, events: flightEvents(carried, from_s, to_s) } : null;
+      return;
+    }
+    if (!ctx.session.flightTrack) return;
     const scope = card.bookmark.scope;
     untrack(() => {
       routeWhy = null;
