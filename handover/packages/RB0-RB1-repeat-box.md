@@ -16,7 +16,9 @@ over a map, a march or a settle was written in Rust, with only its numbers put i
   rest) and runs no block. Ledger `handover/packages/rust-laws.txt`: **1,073** today. Per file the count may not grow. A
   rename inside a file is accepted (`--shrink` records it). It runs in `scripts/check.sh` and in the CI ledgers job.
   Not scanned: tests, and sse-core, sse-formula, sse-flow and sse-logic (the block machinery and the pinned maths).
-  Plumbing is marked `// plumbing: <why>` in the doc comment or the body.
+  Plumbing is marked `// plumbing: <why>` in the doc comment or the body. An **owed** line
+  (`path::function owed RB2 2026-12-15`) may be new against the base: the coordinator grants it, only for named
+  functions on a branch that predates the gate. The first is the east-west climate branch's map-wide sums, owed to RB2.
 - `sse_physics::law(id)` returns a `Law`, a block held for a loop: `run1`, `run_into`, `run_vec`. It is the block in
   force (its settings, a GM's working). `Atom::eval_into` is new, with a default that calls `eval`. Formula blocks
   override it to run with no allocation (`Compiled::run_into`, `Parsed::run_numbers_into`). `InForce` keeps its

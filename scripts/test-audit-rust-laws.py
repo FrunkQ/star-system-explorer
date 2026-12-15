@@ -100,6 +100,12 @@ def main():
         write(root, LEDGER, "crates/a/src/lib.rs::sat\n")
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 1 and "LEDGER GREW" in out, "a grown ledger goes red against the base", out)
+        write(root, LEDGER, "crates/a/src/lib.rs::sat owed RB2 2026-12-15\n")
+        code, out = run(root, "--check", "--base", "HEAD")
+        expect(code == 0, "an owed line may be new against the base", out)
+        write(root, LEDGER, "crates/a/src/lib.rs::sat owed later\n")
+        code, out = run(root, "--check", "--base", "HEAD")
+        expect(code == 2 and "bad ledger line" in out, "an owed line names a package and a date", out)
 
     for f in fails:
         print("FAIL:", f, file=sys.stderr)

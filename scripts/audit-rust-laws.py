@@ -19,6 +19,12 @@ A new function that does maths must be one of:
   n-body, a solver's stepping, unit changes. Physics laws with a citation
   are never plumbing; a reviewer reads every new mark.
 
+An **owed** line lets a law written before the gate merge while it waits for
+the package that moves it: `path::function owed RB2 2026-12-15`. Only the
+coordinator grants one, for named functions on a branch that predates the
+gate (15 Dec 2026: the east-west climate branch, owed to RB2). Against the
+base, an owed line may be new; every other line may not.
+
 Ledger keys are `path::function` (a second function of the same name in a
 file is `name#2`). Renaming a law inside its file is allowed: per file, the
 count may not grow, and a new name is accepted only in place of one gone.
@@ -144,20 +150,28 @@ def scan(root):
     return found
 
 
-def read_ledger(text):
+OWED = re.compile(r"^owed (RB\d+[a-z]?) (\d{4}-\d\d-\d\d)$")
+
+
+def read_ledger(text, owed=None):
+    """The ledger's keys; `owed` (a dict) gets key -> "owed <package> <date>"."""
     out = set()
     for line in text.split("\n"):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
-        if " " in s or "::" not in s:
-            raise ValueError(f"bad ledger line: {line!r}")
-        out.add(s)
+        key, _, rest = s.partition(" ")
+        if "::" not in key or (rest and not OWED.match(rest)):
+            raise ValueError(f"bad ledger line: {line!r} (a key, or a key then `owed RBn YYYY-MM-DD`)")
+        out.add(key)
+        if rest and owed is not None:
+            owed[key] = rest
     return out
 
 
-def ledger_text(keys):
-    return HEADER + "".join(f"{k}\n" for k in sorted(keys))
+def ledger_text(keys, owed=None):
+    owed = owed or {}
+    return HEADER + "".join(f"{k} {owed[k]}\n" if k in owed else f"{k}\n" for k in sorted(keys))
 
 
 def path_of(key):
@@ -224,9 +238,10 @@ def main(argv):
             f.write(ledger_text(now))
         print(f"ledger written: {len(now)} laws")
         return 0
+    owed = {}
     try:
         with open(ledger_path, encoding="utf-8") as f:
-            led = read_ledger(f.read())
+            led = read_ledger(f.read(), owed)
     except (OSError, ValueError) as e:
         print(f"cannot read the ledger: {e}", file=sys.stderr)
         return 2
@@ -242,7 +257,7 @@ def main(argv):
             )
             return 1
         with open(ledger_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(ledger_text(now))
+            f.write(ledger_text(now, owed))
         print(f"ledger shrunk: {len(now)} laws")
         return 0
 
@@ -276,7 +291,7 @@ def main(argv):
             print(f"cannot read the base ledger: {e}", file=sys.stderr)
             return 2
         if was is not None:
-            for p, keys in grown(led, was):
+            for p, keys in grown(led - set(owed), was):
                 for k in keys:
                     bad.append(f"LEDGER GREW {k}: {p} has more laws than at {base}. The ledger may only shrink.")
     for x in bad:
