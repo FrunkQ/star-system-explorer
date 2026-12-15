@@ -183,6 +183,18 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
 }
 
 /**
+ * The flown eye's height (m, site frame) for the kernel track's height `track_z`: the kernel flies down to its own
+ * ground at the site (`kernel_site_z`), the lander sets down on the drawn ground there (`drawn_site_z`, the baked
+ * ground's finer heights, which can stand tens of metres above it), so the track is lifted by the difference and kept
+ * `clear_m` over the drawn ground under the eye (`drawn_under_z`; NaN where none is drawn). Kept over the kernel's
+ * coarser ground instead, the eye sank inside Kala Patthar's top in the last second of the Everest flight (15 Dec 2026).
+ */
+export function flownEyeZ(track_z: number, kernel_site_z: number, drawn_site_z: number, drawn_under_z: number, clear_m = 3): number {
+  const z = track_z + (Number.isFinite(drawn_site_z) ? drawn_site_z - kernel_site_z : 0);
+  return Number.isFinite(drawn_under_z) ? Math.max(z, drawn_under_z + clear_m) : z;
+}
+
+/**
  * How much of the star's disc the eye sees past the ground (0 to 1): the ground's highest angle above the eye along
  * the star's bearing, against the star's elevation and angular radius (the share of the disc's height above it).
  * `groundAt(x, y)` is the ground's height in the site's frame (m); the curve is taken off with the distance from the

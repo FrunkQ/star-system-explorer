@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -1379,9 +1379,11 @@
    * Any star's face and halo (GP5: the same for the main star and every companion), drawn into `slot` at star time `t`.
    * Returns the face for its GPU item and the halo to add as light (null in X-rays).
    */
-  function paintStar(slot: StarSlot, b: Body3D, s: LiveStar, radius: number, t: number): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean }; halo: GpuGlow | null } {
+  function paintStar(slot: StarSlot, b: Body3D, s: LiveStar, radius: number, t: number, camera: { forward: Vec3; up: Vec3 }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean; roll: number }; halo: GpuGlow | null } {
     const r = relOf(b.id);
     const d = Math.hypot(r[0], r[1], r[2]);
+    // Drawn as seen from where the camera is (star-view.ts): orbit the star and its far side comes round.
+    const seen = starView(b.axes ? b.axes[1] : poleOf(b.tilt_rad), [-r[0], -r[1], -r[2]], camera);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
     const xray = trueBand === "xray";
@@ -1408,23 +1410,28 @@
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
-    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
+    // The eye's place on the star, held to about a pixel's move at the disc's centre, so an orbit redraws the face only
+    // as fast as it shows a change.
+    const step = viewStep(width * disc);
+    const lat = onStep(seen.lat_deg, step);
+    const lon = onStep(seen.lon_deg, step);
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
     if (!kept && (drawn !== slot.drawn || slot.face.width !== width)) {
-      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
       slot.drawn = drawn;
       slot.who = who;
       ++slot.version;
     }
     const version = slot.version;
     return {
-      face: { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: slot.face.data, disc, round: !!slot.now?.round },
-      halo: xray ? null : { key: `star-glow:${b.id}`, version, texture: slot.halo, rel: r, radius: haloSpan },
+      face: { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: slot.face.data, disc, round: !!slot.now?.round, roll: seen.roll_rad },
+      halo: xray ? null : { key: `star-glow:${b.id}`, version, texture: slot.halo, rel: r, radius: haloSpan, roll: seen.roll_rad },
     };
   }
-  function faceFor(b: Body3D, radius: number) {
+  function faceFor(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
     const s = star;
     if (!s || b.parent !== null) return undefined;
-    const got = paintStar(mainSlot, b, s, radius, starT);
+    const got = paintStar(mainSlot, b, s, radius, starT, camera);
     if (mainSlot.now !== starNow) starNow = mainSlot.now;
     halo = got.halo;
     return got.face;
@@ -1454,7 +1461,7 @@
   // read comes; its own face and halo (GP5).
   const companions = new Map<string, LiveStar | null>();
   let companionHalos: GpuGlow[] = [];
-  function companionFace(b: Body3D, radius: number) {
+  function companionFace(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
     let s: LiveStar | null | undefined = companionStars.get(b.id);
     if (!s) {
       s = companions.get(b.id);
@@ -1467,7 +1474,7 @@
     let slot = companionSlots.get(b.id);
     if (!slot) companionSlots.set(b.id, (slot = newSlot()));
     // The companion's own time on the same clock as the main star's.
-    const got = paintStar(slot, b, s, radius, s.age_s + starClockT);
+    const got = paintStar(slot, b, s, radius, s.age_s + starClockT, camera);
     if (got.halo) companionHalos.push(got.halo);
     return got.face;
   }
@@ -1651,7 +1658,7 @@
           const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
           // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
           // the worlds dark (they give off almost none).
-          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
+          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline, camera) : companionFace(b, outline, camera)) : undefined;
           // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
           // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
           const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);

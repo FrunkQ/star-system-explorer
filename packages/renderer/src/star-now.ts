@@ -22,8 +22,13 @@ export interface StarNowAsk {
   light?: StarDraw["light"];
   /** The disc's share of the face's square. */
   disc?: number;
-  /** Tilt of the pole toward the viewer, degrees. */
+  /** Tilt of the pole toward the viewer, degrees (star-view.ts `starView`: the latitude under the eye). */
   lat_deg?: number;
+  /**
+   * The eye's longitude round the spin axis, degrees (star-view.ts `starView`): the face, its spots, flares,
+   * prominences and ejections are drawn as seen from there. Left out, from the frame's zero.
+   */
+  lon_view_deg?: number;
   /** The drawn disc's angular radius as the camera sees it, degrees (for the glare). */
   disc_deg?: number;
   /** The halo's half-width as an angle, degrees; `haloReachDeg(disc_deg)` unless given. */
@@ -74,6 +79,7 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const light = ask.light ?? "visible";
   const disc = ask.disc ?? 0.92;
   const lat = ask.lat_deg ?? 7;
+  const lonView = ask.lon_view_deg ?? 0;
   const conv = (s.activity.convection ?? null) as unknown as Convection | null;
   const discPx = face.width * disc;
   const shown = shownFlares(s, ask.t, ask.clock, ask.calm);
@@ -104,14 +110,14 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
   const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: turnAt(s, ask.t) + lonView, lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
   const rad = Math.PI / 180;
   const reach = Math.tan(reachDeg * rad) / Math.tan(discDeg * rad);
-  const ejections = ejectionsAt(s, ask.t, reach, ask.calm);
-  const prominences = prominencesAt(s, ask.t, reach, ask.calm);
+  const ejections = ejectionsAt(s, ask.t, reach, ask.calm, lonView);
+  const prominences = prominencesAt(s, ask.t, reach, ask.calm, lonView);
   let limb = 0;
   const words: string[] = [];
   if (halo && light === "visible") {
@@ -150,7 +156,7 @@ const faces = new Map<string, { width: number; data: Uint8ClampedArray; version:
 export function liveFace(key: string, s: LiveStar, ask: StarNowAsk & { px: number }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean }; now: StarNow } {
   const disc = ask.disc ?? 0.92;
   const width = FACE_STEPS.find((n) => n >= ask.px / disc) ?? FACE_STEPS[FACE_STEPS.length - 1]!;
-  const drawn = `${width}|${ask.t}|${ask.light ?? "visible"}|${ask.calm ? 1 : 0}|${disc}|${ask.lat_deg ?? 7}`;
+  const drawn = `${width}|${ask.t}|${ask.light ?? "visible"}|${ask.calm ? 1 : 0}|${disc}|${ask.lat_deg ?? 7}|${ask.lon_view_deg ?? 0}`;
   let f = faces.get(key);
   if (!f || f.width !== width) {
     if (faces.size > 64) faces.clear();

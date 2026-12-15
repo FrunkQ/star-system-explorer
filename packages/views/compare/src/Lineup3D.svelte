@@ -14,7 +14,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { readTrueWorld, trueAirs, trueSurfaces } from "../../body/src/true-store.ts";
-  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, ringEdge, spinAt, createStage, trueLook, flowAtWidth, type AirFlow, type GpuItem, type GpuRing, type LineupView, type Stage, type StageCamera, type StageScene, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
+  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, onStep, starView, viewStep, readLiveStar, ringEdge, spinAt, createStage, trueLook, flowAtWidth, type AirFlow, type GpuItem, type GpuRing, type LineupView, type Stage, type StageCamera, type StageScene, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
   import { canvasScale, cycleAt, reachKm, type WireLook, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -246,7 +246,10 @@
         // A live star's face on the picture's clock (CLK1): its age at the campaign's epoch plus the clock's seconds,
         // a picture every tenth of a second while the clock runs, still while it is stopped.
         const live = look === "true" && i.kind === "star" ? stars.get(i.key) : undefined;
-        const starFace = live ? liveFace(`${system}|${i.key}`, live, { t: live.age_s + starT, clock: starRate, span: starRate / 10, calm: still, px: 2 * p.r * dpr }).face : undefined;
+        // Seen as the lineup sees it (star-view.ts): its pole tipped as the globes' are, not always upright.
+        const seen = live ? starView(f[2], [0, 0, 1], { forward: [0, 0, -1], up: [0, 1, 0] }, globeFrame(i.tilt_rad, view, 0)[0]) : null;
+        const step = viewStep(2 * p.r * dpr);
+        const starFace = live && seen ? { ...liveFace(`${system}|${i.key}`, live, { t: live.age_s + starT, clock: starRate, span: starRate / 10, calm: still, px: 2 * p.r * dpr, lat_deg: onStep(seen.lat_deg, step), lon_view_deg: onStep(seen.lon_deg, step) }).face, roll: seen.roll_rad } : undefined;
         const face =
           look === "true"
             ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(lookOf(i.key) ? { surface: lookOf(i.key)!.face } : {}), ...(airOf(i.key)?.flatten ? { flatten: airOf(i.key)!.flatten! } : {}), ...(airOf(i.key)?.stretch ? { stretch: airOf(i.key)!.stretch! } : {}), ...(lookOf(i.key)?.flow ? { flow: { flow: lookOf(i.key)!.flow!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
