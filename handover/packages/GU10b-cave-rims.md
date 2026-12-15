@@ -95,3 +95,29 @@ the next opening was ragged with straight beams across it, and the wall detail p
 - Checks: new test "tapers to the roofed one's" (red on the old code); `npm run ui:test` 1966 pass. Headless frames
   `CAVE-screens/GU10b/fix3-*.png`. Still seen: a saw-toothed light seam on the rubble where it passes under the
   overhang (slice and rubble-point spacing).
+
+## GU10b follow-up 3: what the 18:00 film showed (15 Dec 2026)
+
+Re-filmed on the RTX 4070 at 18:00 UTC with PR 1187: a flat brown floor with pale saw-toothed slabs inside the
+skylight, pale strips still across the second opening, and the wall texture popping in at about 3.2 s.
+
+- **Flat brown floor**: the ground was cut wider than the opening. A rounded end cut a whole disc as wide as the
+  passage, and on a run shorter than that (the skylight's run is 50 m, its disc 64 m) the disc reached past the
+  run's other end over the roof; a bend's disc did the same (68 m at a near-straight node 50 m from each roof). Through
+  those cuts showed the far ground's coarse sheet, laid only under the kernel's ground, so part way down the pit.
+  Headless, with every cave mesh switched off, both pits showed that sheet; switching the far ground off left them
+  empty. Now a rounded end cuts half a disc (an arched cut from the tip back to the end, `Hole.arch` 0), and a bend
+  runs each strip on to the walls' mitre (half · tan(bend / 2)) instead of a disc. In the site's real cave the cut
+  ground with no rock under it went from 242 sample points to 21 (all on the rim's outer edge). The far ground's
+  sunk sheet also goes under the deepest cave rock within its radius.
+- **Saw-toothed slabs**: the `Pt.roofed` split put the rock under the overhang on the roofed path (flat brown, no
+  texture) along a seam that followed the rubble points. Reverted: the whole open run draws in the ground's material,
+  the roof's underside casting its shade in the shadow picture.
+- **Pop-in**: a rebuilt clipmap (a new tier, the ground character arriving) starts unbaked, so the open cuts' faces
+  showed structure 0 until the bake. Each vertex now starts with the structure the last baked ground had there, or
+  the kernel material's own (`recipeOf`), as standing rock already did. Not confirmed on the GPU.
+- Checks: new test "a cut never reaches past its open run into the roof" (red on the old code at the rounded end);
+  `npm run ui:test` 1981 pass. Headless frames `CAVE-screens/GU10b/fix4-*.png`.
+- Still seen headless: part of the second opening's floor stays lit in morning and evening light (the shadow
+  picture does not shade it there; the lighting thread's reach), and thin strips of the roofed passage's floor show
+  through the arched mouth on the roofed path's flat shading.
