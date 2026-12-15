@@ -147,6 +147,25 @@ test("bumps shrink with size by the Hurst exponent and stop at liquid", () => {
   for (let j = L.oy; j < L.oy + 31; j += 4) for (let i = L.ox; i < L.ox + 31; i += 4) assert.equal(wet.node(k, i, j), -5);
 });
 
+test("under part-lying snow the bare ground keeps its own colour, the mean stays the kernel's", () => {
+  // One sample in the world fully hidden (snow 255 at albedo 0.6: the clean snow's), the rest half hidden at 0.45:
+  // the ground under them is (0.45 - 0.5 x 0.6) / 0.5 = 0.3.
+  const base = setup();
+  const tiles = base.tiles.map((t, ti) => {
+    const N = t.samples * t.samples;
+    return { ...t, snow: Array.from({ length: N }, (_, i) => (ti === 0 && i === 0 ? 255 : 128)), albedo: Array.from({ length: N }, (_, i) => (ti === 0 && i === 0 ? 600 : 450)) };
+  });
+  const c = new GroundClipmap({ ...base, tiles });
+  c.update(0, 0);
+  assert.ok(c.snowLook, "the world's clean snow is known");
+  const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const q = 15 * 31 + 15;
+  const u = c.under.slice(q * 4, q * 4 + 4);
+  assert.ok(Math.abs(u[3]! - 128 / 255) < 1e-6, `snow share ${u[3]}`);
+  assert.ok(Math.abs(lum(u[0]!, u[1]!, u[2]!) - (0.45 - (128 / 255) * 0.6) / (1 - 128 / 255)) < 0.01, `bare ground ${lum(u[0]!, u[1]!, u[2]!)}`);
+  assert.ok(Math.abs(lum(c.look[q * 4]!, c.look[q * 4 + 1]!, c.look[q * 4 + 2]!) - 0.45) < 0.01, "the place's mean is the kernel's");
+});
+
 test("ice on land is rough ground, ice on a sea is the flat sea", () => {
   // Everest's summit and glaciers carry the kernel's ice cover (code 4) on land: bumps, rocks and structures as ground
   // (they drew as a flat sheet of sea at the ice's height, 15 Dec 2026). Sea ice floats flat at the sea's level.

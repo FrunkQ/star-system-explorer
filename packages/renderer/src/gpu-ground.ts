@@ -42,6 +42,15 @@ const TALUS_KIND = STRUCTURE[TALUS]!;
 export const KIT_ANISOTROPY = 8;
 /** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
 const MID_VARY = 0.25;
+/**
+ * Where loose snow, frost or dust lying on the ground slides off first: a drawn face steeper than 40 degrees starts to
+ * rank above the flats, one steeper than 60 degrees ranks highest, by STEEP_RANK of the picture's height range (snow
+ * rarely holds past 50 to 60 degrees: McClung and Schaerer, The Avalanche Handbook, 2006). Where the overlay lies is
+ * presentation; how much of the sample it hides stays the kernel's share. Fudge row gu4-steep-sheds-first.
+ */
+const STEEP_HOLD_NZ = 0.766;
+const STEEP_BARE_NZ = 0.5;
+const STEEP_RANK = 0.3;
 /** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
 const HEX_SCALE = 1.5;
 
@@ -129,6 +138,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   look.minFilter = look.magFilter = LinearFilter;
   look.wrapS = look.wrapT = RepeatWrapping;
   look.needsUpdate = true;
+  // The bare ground under part-lying snow and the share it hides (ground-clipmap.ts `under`), and the world's snow.
+  const underData = new Uint16Array(n * n * 4);
+  const underTex = new DataTexture(underData, n, n, RGBAFormat, HalfFloatType);
+  underTex.minFilter = underTex.magFilter = LinearFilter;
+  underTex.wrapS = underTex.wrapT = RepeatWrapping;
+  underTex.needsUpdate = true;
+  const uSnowLook = uniform(new Vector3(1, 1, 1));
   const paramData = new Float32Array(PARAMS * levels * 4);
   const params = new DataTexture(paramData, PARAMS, levels, RGBAFormat, FloatType);
   params.minFilter = params.magFilter = NearestFilter;
@@ -595,7 +611,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const gs = max(ga.add(gb), float(1e-4));
       const fa = ga.div(gs);
       const fb = gb.div(gs);
-      const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb));
+      // Loose snow, frost or dust slides off steep ground first: the steeper the drawn face, the higher it ranks, so the
+      // bare share shows on crags and faces before the flats (fudge row gu4-steep-sheds-first).
+      const steep = float(1).sub(smoothstep(float(STEEP_BARE_NZ), float(STEEP_HOLD_NZ), nMesh.z));
+      const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb)).add(steep.mul(STEEP_RANK));
       // The overlay (dust, snow) lies where the rank falls under the kernel's share, hollows first: its area is the share.
       const cover = float(1).sub(smoothstep(share.sub(0.04), share.add(0.04), rank)).mul(select(share.greaterThan(0.002), float(1), float(0)));
       const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(aF).mul(fa.mul(wFar).mul(0.5))).add(slope(aM).mul(fa.mul(wMid).mul(0.3))).add(slope(bN).mul(fb.mul(wNear)));
@@ -613,7 +632,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
       const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
         .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
-      const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      // Where snow hides part of the sample, bare ground and snow each in their own colour where the picture places them;
+      // past the pictures' reach the sample's mean (the kernel's albedo) as before.
+      const un = texture(underTex, vUv);
+      // Only where the near or far picture resolves the snow's patches: past them the share would place snow per sample,
+      // all or nothing, in blocks; there the sample's mean stands.
+      const detail = max(wNear, wFar);
+      const parted = mix(un.xyz, uSnowLook, cover);
+      const base = mix(lk.xyz, parted, select(un.w.greaterThan(0.002), detail, float(0)));
+      const alb = base.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
@@ -674,6 +701,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         lookVersion = L0.version;
         for (let i = 0; i < n * n * 4; i++) lookData[i] = DataUtils.toHalfFloat(c.look[i]!);
         look.needsUpdate = true;
+        for (let i = 0; i < n * n * 4; i++) underData[i] = DataUtils.toHalfFloat(c.under[i]!);
+        underTex.needsUpdate = true;
+        if (c.snowLook) uSnowLook.value.set(c.snowLook[0], c.snowLook[1], c.snowLook[2]);
         rec0Data.set(c.recipe0);
         rec1Data.set(c.recipe1);
         rec0.needsUpdate = true;
@@ -762,6 +792,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       geom.dispose();
       heights.dispose();
       look.dispose();
+      underTex.dispose();
       params.dispose();
       mats.true.dispose();
       mats.wire.dispose();

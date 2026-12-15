@@ -21,6 +21,7 @@
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { groundColours, siteFrame, wetCover } from "./surface-patch.ts";
+import { cleanSnowAlbedo, groundUnderSnow } from "./ground-optics.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
@@ -238,6 +239,16 @@ export class GroundClipmap {
   readonly levels: Level[];
   /** Level 0's look per node (toroidal like its heights): linear reflectance r, g, b and 1 where a liquid covers it. */
   readonly look: Float32Array;
+  /**
+   * Level 0's ground under its lying snow or frost per node: the bare ground's linear reflectance r, g, b (the kernel's
+   * albedo for the place unmixed, ground-optics `groundUnderSnow`) and the share the snow hides (0 where none lies, it
+   * hides all, or a liquid covers it). The picture lays the snow, in `snowLook`, over the bare ground by that share, so
+   * the place's mean stays the kernel's while bare rock and snow each show in their own colour.
+   */
+  readonly under: Float32Array;
+  /** The world's clean lying snow or frost, linear r, g, b (the darkest fully hidden sample's albedo, in ice's hue); null where no sample is fully hidden. */
+  readonly snowLook: [number, number, number] | null;
+  private cleanSnow: number | undefined;
   /** Level 0's material per node (MATERIALS index) and its surface age bucket (seeds the bumps: renewed ground, new bumps). */
   readonly material: Uint8Array;
   readonly era: Uint8Array;
@@ -289,6 +300,9 @@ export class GroundClipmap {
     const nn = setup.n * setup.n;
     this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), filled: false, version: 0 }));
     this.look = new Float32Array(nn * 4);
+    this.under = new Float32Array(nn * 4);
+    this.cleanSnow = cleanSnowAlbedo(setup.tiles);
+    this.snowLook = this.cleanSnow === undefined ? null : groundColours({ z: 0, cover: 4, material: 3, albedo: this.cleanSnow, depth: 0 }).albedo;
     this.material = new Uint8Array(nn);
     this.era = new Uint8Array(nn);
     this.first = new Float64Array(nn);
@@ -551,6 +565,11 @@ export class GroundClipmap {
     const wet = wetCover(cover, depth);
     const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : 0], q * 4);
+    // The bare ground under snow that hides only part of it, in its own colour (the snow is laid over it by the share).
+    if (!wet && snow > 0.004 && snow < 0.996 && this.cleanSnow !== undefined) {
+      const bare = groundColours({ z, cover: 0, material, albedo: groundUnderSnow(albedo, snow, this.cleanSnow), depth: 0 }).albedo;
+      this.under.set([bare[0], bare[1], bare[2], snow], q * 4);
+    } else this.under.set([c.albedo[0], c.albedo[1], c.albedo[2], 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
