@@ -38,12 +38,20 @@ export async function play(page) {
   await bar.getByRole("button", { name: "Play", exact: true }).first().click({ timeout: 5000 });
 }
 
-/** The camera bar's mode (Human eye, Auto, Manual): opens the bar's dials if it is small, then presses the mode. */
+/** The camera bar's mode (Human eye, Auto, Manual), pressed by script so it works with the bar hidden by the shot's
+ * picture-only css. Manual keeps the shutter Auto was using at that moment (CameraBar pickMode). */
 async function setCamera(page, mode) {
-  const bar = page.locator("[data-camera-bar]").first();
-  const more = bar.locator("[data-bar-more]");
-  if (await more.count().catch(() => 0)) await more.click({ timeout: 5000 }).catch(() => {});
-  await bar.getByRole("group", { name: "Camera", exact: true }).getByRole("button", { name: mode, exact: true }).first().click({ timeout: 10000 });
+  await page.evaluate((m) => {
+    const bar = document.querySelector("[data-camera-bar]");
+    bar?.querySelector("[data-bar-more]")?.click();
+    return new Promise((done) =>
+      requestAnimationFrame(() => {
+        const b = [...(bar?.querySelectorAll('[role="group"][aria-label="Camera"] button') ?? [])].find((x) => x.textContent.trim() === m);
+        b?.click();
+        done(!!b);
+      }),
+    );
+  }, mode);
 }
 
 export const SHOTS = [
@@ -163,15 +171,17 @@ export const SHOTS = [
     },
     async film(f) {
       const phase = () => f.page.locator("[data-surface]").first().getAttribute("data-phase", { timeout: 1000 }).catch(() => null);
-      // The camera as an eye, not Auto: Auto re-meters as the bright sky comes into view and the picture drops dark for
-      // two seconds (run 6); the coordinator's call, 15 Dec: film the flight with exposure held.
-      await setCamera(f.page, "Human eye");
       // Picture time is held, so the flight starts only as frames are taken: press Land, wait while the ground is read.
       await f.page.locator("[data-land]:not([disabled])").first().click({ timeout: 30000 });
       await f.page.waitForFunction(() => ["flying", "down"].includes(document.querySelector("[data-surface]")?.getAttribute("data-phase") ?? ""), null, { timeout: 300000 });
       if ((await phase()) !== "flying") throw new Error("Land went straight down: no flight to film");
       await f.alone();
       f.beat("Load packs: real NASA heights for our own Solar System");
+      // Exposure held from 6 s in: Auto (and Human eye, which adapts too) re-meters as the bright sky comes into view
+      // and the picture drops dark for two seconds (runs 6, 7). Manual keeps the shutter Auto had over the lit ground
+      // (the coordinator's call, 15 Dec). The first 6 s, still metering, are for the cut to trim.
+      await f.hold(6);
+      await setCamera(f.page, "Manual");
       await f.until(async () => (await phase()) !== "flying", 120);
       f.dropLast?.();
     },
@@ -198,15 +208,17 @@ export const SHOTS = [
     },
     async film(f) {
       const phase = () => f.page.locator("[data-surface]").first().getAttribute("data-phase", { timeout: 1000 }).catch(() => null);
-      // The camera as an eye, not Auto: Auto re-meters as the bright sky comes into view and the picture drops dark for
-      // two seconds (run 6); the coordinator's call, 15 Dec: film the flight with exposure held.
-      await setCamera(f.page, "Human eye");
       // Picture time is held, so the flight starts only as frames are taken: press Land, wait while the ground is read.
       await f.page.locator("[data-land]:not([disabled])").first().click({ timeout: 30000 });
       await f.page.waitForFunction(() => ["flying", "down"].includes(document.querySelector("[data-surface]")?.getAttribute("data-phase") ?? ""), null, { timeout: 300000 });
       if ((await phase()) !== "flying") throw new Error("Land went straight down: no flight to film");
       await f.alone();
       f.beat("Load packs: real NASA heights for our own Solar System");
+      // Exposure held from 6 s in: Auto (and Human eye, which adapts too) re-meters as the bright sky comes into view
+      // and the picture drops dark for two seconds (runs 6, 7). Manual keeps the shutter Auto had over the lit ground
+      // (the coordinator's call, 15 Dec). The first 6 s, still metering, are for the cut to trim.
+      await f.hold(6);
+      await setCamera(f.page, "Manual");
       await f.until(async () => (await phase()) !== "flying", 120);
       f.dropLast?.();
     },
