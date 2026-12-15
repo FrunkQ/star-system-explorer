@@ -521,9 +521,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
               const l2 = max(dot(ab, ab), 1e-9);
               const t = dot(site.sub(a.xy), ab).div(l2);
               const off = length(site.sub(a.xy).sub(ab.mul(clamp(t, float(0), float(1)))));
-              const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(b.x));
+              // A roof's arched edge (b.y 2): the strip opens as a quarter ellipse from a, plus its rim (b.w).
+              const u = float(1).sub(clamp(t, float(0), float(1)));
+              const reach = select(b.y.greaterThan(1.5), b.x.mul(sqrt(max(float(1).sub(u.mul(u)), float(0)))).add(b.w), b.x);
+              const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(reach));
               const disc = length(site.sub(a.xy)).lessThan(b.x);
-              Discard(select(b.y.greaterThan(0.5), disc, strip));
+              Discard(select(b.y.greaterThan(0.5).and(b.y.lessThan(1.5)), disc, strip));
             });
           });
         });
@@ -655,7 +658,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       uHoles.value = holes.length;
       holes.forEach((h, i) => {
         (uHoleA.array[i] as Vector4).set(h.ax, h.ay, h.bx, h.by);
-        (uHoleB.array[i] as Vector4).set(h.half, h.ax === h.bx && h.ay === h.by ? 1 : 0, Math.hypot(h.bx - h.ax, h.by - h.ay) / 2 + h.half + 0.01, 0);
+        const shape = h.arch !== undefined ? 2 : h.ax === h.bx && h.ay === h.by ? 1 : 0;
+        (uHoleB.array[i] as Vector4).set(h.half, shape, Math.hypot(h.bx - h.ax, h.by - h.ay) / 2 + h.half + (h.arch ?? 0) + 0.01, h.arch ?? 0);
       });
       const all = c.s.holes ?? [];
       const key = all.length ? `${all.length}|${all[0]!.ax}|${all[0]!.ay}|${all[all.length - 1]!.bx}|${all[all.length - 1]!.by}` : "";
@@ -772,15 +776,17 @@ const HOLE_MASK = 512;
  * Marks, in an RGBA mask of HOLE_MASK texels a side over the box round `holes`, every texel a hole comes within
  * (conservatively: within half a texel's diagonal); returns the box (min x, min y, max x, max y), empty if none.
  */
-export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number }[], out: Uint8Array): [number, number, number, number] {
+export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }[], out: Uint8Array): [number, number, number, number] {
   out.fill(0);
   if (!holes.length) return [0, 0, -1, -1];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  // An arched hole reaches no further than its half-width and its rim.
+  const R = (h: { half: number; arch?: number }) => h.half + (h.arch ?? 0);
   for (const h of holes) {
-    x0 = Math.min(x0, h.ax - h.half, h.bx - h.half);
-    y0 = Math.min(y0, h.ay - h.half, h.by - h.half);
-    x1 = Math.max(x1, h.ax + h.half, h.bx + h.half);
-    y1 = Math.max(y1, h.ay + h.half, h.by + h.half);
+    x0 = Math.min(x0, h.ax - R(h), h.bx - R(h));
+    y0 = Math.min(y0, h.ay - R(h), h.by - R(h));
+    x1 = Math.max(x1, h.ax + R(h), h.bx + R(h));
+    y1 = Math.max(y1, h.ay + R(h), h.by + R(h));
   }
   const tx = Math.max(1e-6, (x1 - x0) / HOLE_MASK);
   const ty = Math.max(1e-6, (y1 - y0) / HOLE_MASK);
@@ -789,7 +795,7 @@ export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number;
     const ex = h.bx - h.ax;
     const ey = h.by - h.ay;
     const l2 = ex * ex + ey * ey;
-    const r = h.half + pad;
+    const r = R(h) + pad;
     const i0 = Math.max(0, Math.floor((Math.min(h.ax, h.bx) - r - x0) / tx));
     const i1 = Math.min(HOLE_MASK - 1, Math.floor((Math.max(h.ax, h.bx) + r - x0) / tx));
     const j0 = Math.max(0, Math.floor((Math.min(h.ay, h.by) - r - y0) / ty));
