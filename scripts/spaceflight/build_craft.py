@@ -173,7 +173,11 @@ FAM_PARTS = [
     crew_part("cap-apollo", "Apollo command module", 3.2, 1.95, [[0, 0.95], [0.06, 1], [0.9, 0.17], [1, 0.15]], 1966),
     part("svc-apollo", "Apollo service module", "shell", "lathe", 7.5, 1.95, profile=[[0, 0.35], [0.3, 0.6], [0.32, 1], [1, 1]], year=1966, why=EST + "; the engine bell drawn as the first 30 per cent"),
     crew_part("lm-ascent", "lunar module ascent stage", 2.8, 1.45, [[0, 0.75], [0.15, 1], [0.8, 1], [1, 0.5]], 1968, sides=8),
-    part("lm-descent", "lunar module descent stage", "shell", "lathe", 1.7, 2.1, sides=8, year=1968),
+    # The descent stage stands on its axis, the descent engine's thrust line: the ascent stage on its front (upper)
+    # face, four legs from its corners down past the engine bell (Alex 15 Dec: it was drawn lying on its side).
+    part("lm-descent", "lunar module descent stage", "shell", "lathe", 1.7, 2.1, sides=8, year=1968,
+         points=body_points(1.7, 2.1) + [pt(f"leg{i + 1}", "port", [0.3, round(1.9 * math.cos(a), 3), round(1.9 * math.sin(a), 3)], [-1, 0, 0], lines=[])
+                                         for i, a in enumerate(math.radians(d) for d in (22.5, 112.5, 202.5, 292.5))]),
     crew_part("soyuz-om", "Soyuz orbital module", 2.98, 1.13, [[0, 0.75], [0.12, 0.98], [0.5, 1], [0.88, 0.9], [0.95, 0.5], [1, 0.3]], 1966),
     crew_part("soyuz-dm", "Soyuz descent module", 2.24, 1.085, [[0, 1], [0.12, 0.98], [0.75, 0.6], [1, 0.4]], 1966),
     part("soyuz-sm", "Soyuz service module", "shell", "lathe", 2.26, 1.36, profile=[[0, 1], [0.6, 1], [0.7, 0.8], [1, 0.8]], year=1966),
@@ -316,14 +320,14 @@ def family_designs():
             bm = b.add("sf-boom", sm, "port", point="bottom", length_m=1.5); b.add("sf-dish", bm, "front", radius_m=0.8, length_m=0.3)
         add(id_, nm, b, yr, "The cone of the command module on its service module." + (" The high-gain antenna stands off the service module." if hg else ""), structure_t=11.9, crew=3)
     b = B("Lunar module"); d = b.add("lm-descent", key="descent")
-    for p_ in ["l1", "l2", "l3", "l4"]:
-        b.add("sf-leg", d, "port", point=p_, length_m=2.6, radius_m=0.08)
-    # Standing as it landed: legs down (-z), the ascent stage on the descent stage's top.
-    b.add("lm-ascent", d, "port", point="top", key="ascent")
+    for p_ in ["leg1", "leg2", "leg3", "leg4"]:
+        b.add("sf-leg", d, "port", point=p_, length_m=2.0, radius_m=0.08)
+    # Standing as it landed, along its thrust axis: legs down (-x) from the corners, the ascent stage on the front face.
+    b.add("lm-ascent", d, "front", key="ascent")
     add("apollo-lm", "Apollo lunar module", b, 1968, "The descent stage on its four legs and the crew's ascent stage on top.", structure_t=4.3, crew=2)
     b = B("Lunar module ascent stage"); b.add("lm-ascent", key="ascent"); add("apollo-lm-ascent", "Apollo lunar module ascent stage", b, 1968, "The ascent stage alone, as it was left in orbit.", structure_t=2.2, crew=2)
     b = B("Lunar module descent stage"); d = b.add("lm-descent", key="descent")
-    for p_ in ["l1", "l2", "l3", "l4"]:
+    for p_ in ["leg1", "leg2", "leg3", "leg4"]:
         b.add("sf-leg", d, "port", point=p_, length_m=2.0, radius_m=0.08)
     add("apollo-lm-descent", "Apollo lunar module descent stage", b, 1968, "The descent stage alone.", structure_t=2.0)
     # Soyuz generations: one design each (Alex: "every soyuz of a generation uses one model").

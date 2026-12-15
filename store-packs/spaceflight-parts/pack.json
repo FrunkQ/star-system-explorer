@@ -328,8 +328,8 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l1",
-         "length_m": 2.6,
+         "point": "leg1",
+         "length_m": 2.0,
          "radius_m": 0.08
         },
         {
@@ -337,8 +337,8 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l2",
-         "length_m": 2.6,
+         "point": "leg2",
+         "length_m": 2.0,
          "radius_m": 0.08
         },
         {
@@ -346,8 +346,8 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l3",
-         "length_m": 2.6,
+         "point": "leg3",
+         "length_m": 2.0,
          "radius_m": 0.08
         },
         {
@@ -355,16 +355,15 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l4",
-         "length_m": 2.6,
+         "point": "leg4",
+         "length_m": 2.0,
          "radius_m": 0.08
         },
         {
          "key": "ascent",
          "part": "lm-ascent",
          "on": "descent",
-         "place": "port",
-         "point": "top"
+         "place": "front"
         }
        ],
        "structure_t": 4.3,
@@ -421,7 +420,7 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l1",
+         "point": "leg1",
          "length_m": 2.0,
          "radius_m": 0.08
         },
@@ -430,7 +429,7 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l2",
+         "point": "leg2",
          "length_m": 2.0,
          "radius_m": 0.08
         },
@@ -439,7 +438,7 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l3",
+         "point": "leg3",
          "length_m": 2.0,
          "radius_m": 0.08
         },
@@ -448,7 +447,7 @@
          "part": "sf-leg",
          "on": "descent",
          "place": "port",
-         "point": "l4",
+         "point": "leg4",
          "length_m": 2.0,
          "radius_m": 0.08
         }
