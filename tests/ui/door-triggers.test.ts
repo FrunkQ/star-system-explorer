@@ -33,7 +33,9 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onpopstate fromHash", 1],
   ["onhashchange fromHash", 1],
   ["onpointerdown (e) => moreOpen && !(e.target as HTMLElement).closest(\".more\") && (moreOpen = false)", 1],
-  ["onclose () => ((journeyOpen = false), (journeyGoes = null))", 1],
+  ["onclose journeyClosed", 1],
+  // The ride (travelogues TL3) closes its own overlay; the ride itself only moves the screen's date.
+  ["onclose () => (riding = null)", 1],
   ["onend endWalk", 1],
   ["onopen fromStart", 1],
   ["onpointerenter () => (peek = true)", 1],

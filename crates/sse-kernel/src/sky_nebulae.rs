@@ -100,7 +100,12 @@ pub(crate) fn nebulae_seen(
         .map_err(|e| err("bad_request", e))?;
     let first: Vec<_> = found
         .iter()
-        .filter(|f| f.class >= plan.floor_class && f.system.mass_msun >= st.params.ns_min_msun)
+        .filter(|f| {
+            f.class >= plan.floor_class
+                && sse_cosmos::death::lone(f.system.mass_msun, f.system.feh)
+                    .kind
+                    .collapses()
+        })
         .map(|f| f.system.clone())
         .collect();
     let yr = JULIAN_YEAR;

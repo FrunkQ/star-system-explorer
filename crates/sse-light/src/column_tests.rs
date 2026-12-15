@@ -79,6 +79,8 @@ fn deck(tau: f64, cover: f64, height_m: f64) -> Deck {
         cover,
         optical_depth: tau,
         height_m,
+        base_m: height_m,
+        top_m: height_m,
     }
 }
 
@@ -141,6 +143,8 @@ fn a_red_haze_on_top_reddens() {
             &[Haze {
                 material: 1,
                 optical_depth: 1.0,
+                height_m: None,
+                half_m: 0.0,
             }],
         )
         .unwrap();
@@ -155,9 +159,64 @@ fn a_red_haze_on_top_reddens() {
             &[deck(10.0, 1.0, 0.0)],
             &[Haze {
                 material: 1,
-                optical_depth: 1.0
+                optical_depth: 1.0,
+                height_m: None,
+                half_m: 0.0,
             }]
         )
         .unwrap()
     );
+}
+
+#[test]
+fn a_haze_inside_a_cloud_is_mixed_through_the_part_it_shares() {
+    let wl = eye().wavelengths_m();
+    let red = Material::new(&Optics::Colour([0.8, 0.45, 0.3]), HAZE_G, 1000.0, 1.5, &wl)
+        .unwrap()
+        .0;
+    let mut p = Painter::new(&eye(), &light(), air(), gas(2e-3), vec![white(), red]).unwrap();
+    let cloud = Deck {
+        material: 0,
+        cover: 1.0,
+        optical_depth: 10.0,
+        height_m: 5_000.0,
+        base_m: 0.0,
+        top_m: 10_000.0,
+    };
+    let haze = |z: Option<f64>, half: f64| Haze {
+        material: 1,
+        optical_depth: 0.3,
+        height_m: z,
+        half_m: half,
+    };
+    let bare = p.reflectance(std::slice::from_ref(&cloud), &[]).unwrap();
+    let inside = p
+        .reflectance(
+            std::slice::from_ref(&cloud),
+            &[haze(Some(8_000.0), 1_500.0)],
+        )
+        .unwrap();
+    let above = p
+        .reflectance(
+            std::slice::from_ref(&cloud),
+            &[haze(Some(20_000.0), 1_500.0)],
+        )
+        .unwrap();
+    let blue = wl.len() / 8;
+    // Mixed in, the haze still takes the blue the cloud sends back; it is not lost or counted twice.
+    assert!(
+        inside[blue] < bare[blue],
+        "bare {} inside {}",
+        bare[blue],
+        inside[blue]
+    );
+    // A haze above every cloud is a layer at its height, not a mixture: it differs from one inside.
+    assert!(inside[blue] != above[blue]);
+    let twice = p
+        .reflectance(
+            std::slice::from_ref(&cloud),
+            &[haze(Some(8_000.0), 1_500.0)],
+        )
+        .unwrap();
+    assert_eq!(inside, twice, "the same ask twice, bit for bit");
 }

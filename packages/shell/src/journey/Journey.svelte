@@ -67,7 +67,8 @@
     play?: number;
     /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
     onready?: (state: "getting" | "ready" | "failed") => void;
-    onclose: () => void;
+    /** Leave the journey; `finished` when it closes itself at its end (a card that rides then rides, TL3). */
+    onclose: (finished?: boolean) => void;
   } = $props();
 
   /** The levels this player can draw today (the galaxy only with a system to close in on). */
@@ -244,7 +245,7 @@
     if ((!handover && !ROOM.length) || !done || leaving) return;
     leaving = true;
     if (ROOM.length) untrack(() => room!.finish());
-    setTimeout(onclose, HANDOVER_MS);
+    setTimeout(() => onclose(true), HANDOVER_MS);
   });
   const width = $derived(frame ? widthLine(frame.width_m) : null);
 
@@ -325,7 +326,7 @@
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
       >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
     >
-    <button type="button" class="quiet" onclick={onclose} aria-label="Leave the journey" data-journey-leave>Leave</button>
+    <button type="button" class="quiet" onclick={() => onclose()} aria-label="Leave the journey" data-journey-leave>Leave</button>
   </nav>
 
   <div class="room" bind:clientWidth={box} bind:clientHeight={boxH}>

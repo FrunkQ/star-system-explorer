@@ -296,3 +296,53 @@ test("where an opening meets a standing roof, the roof's edge arches round in pl
   }
   assert.ok(under > 4, `${under} triangles of the roof's underside`);
 });
+
+test("under a roof's arched edge the open run's passage tapers to the roofed one's: no flat slab across the joint", () => {
+  const [m] = caveSolids(
+    {
+      passages: [
+        {
+          id: "lava-tube@0.1.2.4",
+          kind: "lava-tube",
+          nodes: [
+            { x_m: 0, y_m: 0, ground_m: 100, floor_m: 60 },
+            { x_m: 100, y_m: 0, ground_m: 100, floor_m: 60 },
+            { x_m: 200, y_m: 0, ground_m: 100, floor_m: 60 },
+          ],
+          segments: [
+            { from: 0, to: 1, width_m: 20, height_m: 24, roofed: false },
+            { from: 1, to: 2, width_m: 30, height_m: 24, roofed: true },
+          ],
+        },
+      ],
+    },
+    ground,
+    () => [0.2, 0.2, 0.2],
+    1.7e6,
+  );
+  assert.ok(m && m.open);
+  const p = m.mesh.positions;
+  const sd = m.mesh.caveSide;
+  let wide = 0;
+  for (let k = 0; k < p.length / 3; k++)
+    if (Math.abs(p[k * 3]! - 100) < 0.01 && Math.abs(Math.abs(p[k * 3 + 1]!) - 15) < 0.01) {
+      wide++;
+      // Under the roof's edge: no sun reaches it (the ground over it is no caster in the shadow picture).
+      assert.equal(sd[k * 3 + 2], 2, "rock under the roof's edge is lit as under a roof");
+    }
+  assert.ok(wide >= 4, `the open run's walls reach the roofed passage's 15 m at the mouth (${wide})`);
+  const q = m.mesh.positions;
+  const ix = m.mesh.indices;
+  let slab = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
+    if (v.every((k) => Math.abs(q[k * 3]! - 100) < 1e-6) && v.some((k) => Math.abs(q[k * 3 + 1]!) > 10.01)) slab++;
+  }
+  assert.equal(slab, 0, "nothing stands across the joint beside the narrower passage");
+  // Each mouth's rounded end is cut from the ground as one shape, not a strip per slice (the ground draws the
+  // nearest few dozen cuts only).
+  assert.equal(m.holes.filter((h) => h.arch !== undefined).length, 1);
+  const inEdge = m.holes.filter((h) => Math.min(h.ax, h.bx) >= 89 && Math.max(h.ax, h.bx) <= 101);
+  assert.equal(inEdge.length, 1, `${inEdge.length} cuts under the roof's edge`);
+  assert.ok(m.holes.some((h) => inHole(h, 99, 0)) && !m.holes.some((h) => inHole(h, 99, 8)), "open in the middle near the mouth, roof at the sides");
+});

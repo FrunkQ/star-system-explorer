@@ -2234,6 +2234,7 @@ impl Kernel {
             .map(|c| sse_formation::stars::CompanionPin {
                 mass: c.mass_msun,
                 a_au: c.a_au,
+                e: Some(c.e),
             })
             .collect();
         let pins = serde_json::json!({

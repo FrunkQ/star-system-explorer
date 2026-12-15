@@ -502,13 +502,23 @@ impl Star {
     /// a helium star to the line's end, then explodes.
     fn strip(&mut self, t: f64, core: f64) {
         let mut l = self.star.line.clone();
-        if !collapses(l.remnant) || l.t_end <= self.te(t) {
+        // The bare core ends by its own mass (the one remnant rule): a
+        // stripped star that would have made a black hole alone may leave
+        // a neutron star, or a white dwarf.
+        let feh = sse_core::math::log10(l.z / sse_formation::hurley::Z_SUN);
+        let end = sse_cosmos::death::remnant(l.initial_mass, core, feh, Some(core));
+        if !end.kind.collapses() || l.t_end <= self.te(t) {
             l.remnant = Phase::WhiteDwarf;
             l.remnant_mass = core;
             l.t_end = self.te(t);
         } else {
             l.t_strip = self.te(t);
-            l.remnant_mass = l.remnant_mass.min(core);
+            l.remnant = if end.kind == sse_cosmos::death::Kind::BlackHole {
+                Phase::BlackHole
+            } else {
+                Phase::NeutronStar
+            };
+            l.remnant_mass = end.mass_msun.min(core);
         }
         self.bare = Some(l);
         self.mass = core;

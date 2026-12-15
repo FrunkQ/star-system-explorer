@@ -403,7 +403,7 @@ impl Book {
 /// A cell's column exactly as the painter reads it: each deck's material,
 /// cover, depth and height, then each haze's material and depth, as bits.
 fn column_key(decks: &[Deck], hazes: &[Haze]) -> Vec<u64> {
-    let mut k = Vec::with_capacity(2 + 4 * decks.len() + 2 * hazes.len());
+    let mut k = Vec::with_capacity(2 + 6 * decks.len() + 4 * hazes.len());
     k.push(decks.len() as u64);
     for d in decks {
         k.extend([
@@ -411,11 +411,18 @@ fn column_key(decks: &[Deck], hazes: &[Haze]) -> Vec<u64> {
             d.cover.to_bits(),
             d.optical_depth.to_bits(),
             d.height_m.to_bits(),
+            d.base_m.to_bits(),
+            d.top_m.to_bits(),
         ]);
     }
     k.push(hazes.len() as u64);
     for h in hazes {
-        k.extend([h.material as u64, h.optical_depth.to_bits()]);
+        k.extend([
+            h.material as u64,
+            h.optical_depth.to_bits(),
+            h.height_m.map_or(u64::MAX, f64::to_bits),
+            h.half_m.to_bits(),
+        ]);
     }
     k
 }
@@ -452,14 +459,29 @@ fn stack_cells(
                 cover: l.cloud_cover,
                 optical_depth: l.optical_depth,
                 height_m: 0.5 * (l.base_m + l.top_m),
+                base_m: l.base_m.min(l.top_m),
+                top_m: l.base_m.max(l.top_m),
             });
         }
         let mut hazes = vec![];
         for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
             let (material, optical_depth) = book.haze(sheet, a, said)?;
+            // Heights as the decks' (`set_heights`), z = H ln(1 bar / p).
+            let height_m = a
+                .at_bar
+                .filter(|p| *p > 0.0)
+                .map(|p| -c.scale_height_m() * sse_core::math::ln(p));
+            // Its thickness: a Gaussian in ln p of width w spread evenly over ±w (Braude et al. 2020's profile).
+            let half_m = if height_m.is_some() {
+                c.scale_height_m() * a.width_ln_p
+            } else {
+                0.0
+            };
             hazes.push(Haze {
                 material,
                 optical_depth,
+                height_m,
+                half_m,
             });
         }
         cell_decks.push(decks);

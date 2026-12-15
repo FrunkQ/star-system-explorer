@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-GP2 | packs/base-cosmology/pack.json stars.pairs below_slope and smallest_msun | Companions below a mass ratio of 0.1 drawn flat in q down to 0.1 solar masses, taking their share from the drawn companions rather than adding to them | Moe and Di Stefano 2017 measure only q above 0.1 and never extrapolate; massive stars do have Sun-like partners (Gaia's dormant black holes), so the tail cannot be left empty | A measured rate of extreme mass-ratio companions to B and O stars (eclipsing and Gaia astrometric samples) | stand-in (13 Dec 2026) |

@@ -1194,9 +1194,9 @@
   ],
   "conditions": {
     "alpha_fe_ism": 0.0,
-    "cc_sn_gyr_pc3": 0.00007381997765,
-    "cc_sn_per_msun": 0.0108743524,
-    "cc_sn_so_far_pc3": 0.00047995232297,
+    "cc_sn_gyr_pc3": 0.000071396845869,
+    "cc_sn_per_msun": 0.010517403107,
+    "cc_sn_so_far_pc3": 0.00046419794639,
     "cohorts": [
       {
         "alpha_fe_mean": 0.3,
@@ -1289,10 +1289,10 @@
       "thin": 0.066608097334
     },
     "encounters_per_myr": 11.834079317,
-    "expected_cc_remnants": 0.00061193874727,
+    "expected_cc_remnants": 0.00059185193238,
     "expected_ia_remnants": 0.00005033553493,
     "expected_ionising_stars": 0.00038497556057,
-    "expected_planetary_nebulae": 0.000092709993334,
+    "expected_planetary_nebulae": 0.000092201215443,
     "expected_systems": 308.53605645,
     "feh_ism": 0.0,
     "ia_sn_gyr_pc3": 6.0721241792e-6,
@@ -1300,7 +1300,7 @@
     "ionising_stars_pc3": 9.3988173967e-8,
     "mean_birth_mass_msun": 0.58593402595,
     "model": "milky-way-like.v1",
-    "pn_envelope_msun": 1.5863690254,
+    "pn_envelope_msun": 1.5489861888,
     "rocky_metals_for_gyr": 12.44372749,
     "sfr_msun_gyr_pc3": 0.0067884481697,
     "site": {
@@ -1312,9 +1312,9 @@
       "size_pc": 16.0,
       "z_pc": 20.0
     },
-    "sterilising_sn_per_gyr": 0.17134144183,
+    "sterilising_sn_per_gyr": 0.16614464661,
     "systems_per_pc3": 0.075326185657,
-    "wd_birth_gyr_pc3": 0.00071103223354
+    "wd_birth_gyr_pc3": 0.00071277360847
   },
   "patch": {
     "address": "u:g0/patch:9:solar",
@@ -1346,11 +1346,11 @@
     },
     "facts": {
       "patch.alpha_fe_ism": 0.0,
-      "patch.cc_sn_gyr_pc3": 0.00007381997765,
+      "patch.cc_sn_gyr_pc3": 0.000071396845869,
       "patch.encounters_per_myr": 11.834079317,
-      "patch.expected_cc_remnants": 0.00061193874727,
+      "patch.expected_cc_remnants": 0.00059185193238,
       "patch.expected_ia_remnants": 0.00005033553493,
-      "patch.expected_planetary_nebulae": 0.000092709993334,
+      "patch.expected_planetary_nebulae": 0.000092201215443,
       "patch.feh_ism": 0.0,
       "patch.ia_sn_gyr_pc3": 6.0721241792e-6,
       "patch.ionising_stars_pc3": 9.3988173967e-8,
@@ -1359,14 +1359,14 @@
       "patch.rocky_metals_for_gyr": 12.44372749,
       "patch.sfr_msun_gyr_pc3": 0.0067884481697,
       "patch.size_pc": 16.0,
-      "patch.sterilising_sn_per_gyr": 0.17134144183,
+      "patch.sterilising_sn_per_gyr": 0.16614464661,
       "patch.systems_per_pc3": 0.075326185657,
-      "patch.wd_birth_gyr_pc3": 0.00071103223354,
+      "patch.wd_birth_gyr_pc3": 0.00071277360847,
       "patch.z_pc": 20.0
     },
     "fields": {},
     "legacies": {
-      "supernovae_cc": 1.9658847149,
+      "supernovae_cc": 1.9013547884,
       "supernovae_ia": 0.18217802856
     },
     "life": null,

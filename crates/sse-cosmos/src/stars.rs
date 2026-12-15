@@ -6,7 +6,7 @@
 //!   G4 envelope at the cell's centre and the frame's start, keyed by (cell,
 //!   frame): a Poisson count, then per system its birth time (from the ring's
 //!   own star formation history), initial mass (Kroupa IMF), companions
-//!   (multiplicity and separations by primary mass), abundances (the gas at
+//!   (the one starting table, `crate::pairs`), abundances (the gas at
 //!   birth plus scatter), birth cluster mass, a place in the cell and an
 //!   epicyclic orbit through it (dispersions rising with age);
 //! - **pins**: a promoted system is permanent. Its orbit and life are closed
@@ -17,8 +17,7 @@
 //! - **promotion** is `promote(fill system)`: the same record, now a pin.
 //!
 //! Stellar evolution here is analytic (main-sequence power laws, a short
-//! giant phase, remnants by initial mass: Kalirai et al. 2008 for white
-//! dwarfs); pack tables from published tracks replace it behind the same
+//! giant phase, remnants from the one remnant rule, `crate::death`); pack tables from published tracks replace it behind the same
 //! `state_at`.
 
 use crate::envelope::{GalaxyEnvelope, GreenParams, Place};
@@ -61,22 +60,10 @@ pub struct StarParams {
     /// log L about 5.8 (Humphreys and Davidson 1979, doi:10.1086/157301):
     /// a star whose giant phase would pass it stays hot instead.
     pub cool_limit_lsun: f64,
-    /// White dwarf mass = wd_a x M + wd_b (Kalirai et al. 2008).
-    pub wd_a: f64,
-    pub wd_b: f64,
-    pub ns_min_msun: f64,
-    pub bh_min_msun: f64,
-    pub ns_mass_msun: f64,
-    pub bh_share: f64,
-    /// Multiplicity fraction by primary mass: (mass, fraction), interpolated
-    /// in log mass (Duchene and Kraus 2013).
-    pub multiplicity: Vec<(f64, f64)>,
-    /// Companion separation: log10 a (au) normal with this mean and spread
-    /// (Raghavan et al. 2010), mass ratio uniform from q_min to 1.
-    pub log_a_mean: f64,
-    pub log_a_sd: f64,
-    pub q_min: f64,
-    pub triple_share: f64,
+    /// Companions: how many, at what periods, mass ratios and
+    /// eccentricities, by primary mass. The one starting table formation
+    /// reads too (`crate::pairs`).
+    pub pairs: crate::pairs::PairStarts,
     pub feh_scatter: f64,
     /// Velocity dispersions at 10 Gyr (km/s) and their growth exponent with age.
     pub sigma_r_10: f64,
@@ -127,28 +114,7 @@ impl Default for StarParams {
             mlr_top_msun: 31.0,
             mlr_top_slope: 1.5,
             cool_limit_lsun: 6.3e5,
-            wd_a: 0.109,
-            wd_b: 0.394,
-            ns_min_msun: 8.0,
-            bh_min_msun: 20.0,
-            ns_mass_msun: 1.4,
-            bh_share: 0.3,
-            // Duchene and Kraus 2013 table 1 (the same points as the formation suite).
-            multiplicity: vec![
-                (0.1, 0.22),
-                (0.3, 0.26),
-                (1.0, 0.44),
-                (3.0, 0.5),
-                (12.0, 0.6),
-                (30.0, 0.8),
-                (150.0, 0.8),
-            ],
-            log_a_mean: 1.7,
-            log_a_sd: 1.5,
-            q_min: 0.1,
-            // Raghavan et al. 2010: triples 8 and higher orders 3 of 44 percent of
-            // multiples; systems are capped at three stars, so both count here.
-            triple_share: 0.25,
+            pairs: crate::pairs::PairStarts::default(),
             feh_scatter: 0.1,
             sigma_r_10: 40.0,
             sigma_z_10: 25.0,
@@ -249,7 +215,10 @@ mod orbit_velocity_tests {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Companion {
     pub mass_msun: f64,
+    /// Around everything inside it (a triple's outer star round the pair).
     pub a_au: f64,
+    #[serde(default)]
+    pub e: f64,
 }
 
 /// One system: a fill draw or a pin (same record).
@@ -390,21 +359,14 @@ impl StarParams {
     pub fn lifetime_gyr(&self, mass: f64) -> f64 {
         (self.sun_life_gyr * m::pow(mass, -self.lifetime_slope)).max(0.003)
     }
-    pub(crate) fn multiplicity_at(&self, mass: f64) -> f64 {
-        let t = &self.multiplicity;
-        if mass <= t[0].0 {
-            return t[0].1;
-        }
-        for w in t.windows(2) {
-            if mass <= w[1].0 {
-                let f = (m::ln(mass) - m::ln(w[0].0)) / (m::ln(w[1].0) - m::ln(w[0].0));
-                return w[0].1 + f * (w[1].1 - w[0].1);
-            }
-        }
-        t.last().unwrap().1
-    }
-    /// The primary's state at an age (analytic stand-in for pack tracks).
+    /// The primary's state at an age, at solar metallicity (the class
+    /// draws pick a mass before its metals; a dead star's luminosity barely
+    /// depends on them).
     pub fn state(&self, mass: f64, age_gyr: f64) -> StarState {
+        self.state_at_feh(mass, age_gyr, 0.0)
+    }
+    /// The primary's state at an age and [Fe/H] (analytic stand-in for pack tracks).
+    pub fn state_at_feh(&self, mass: f64, age_gyr: f64, feh: f64) -> StarState {
         let life = self.lifetime_gyr(mass);
         // Eker et al. 2018 six-piece MLR and Demircan and Kahraman 1991 radii,
         // the same relations as the base-physics atoms.
@@ -450,8 +412,10 @@ impl StarParams {
             };
         }
         let cool = age_gyr - life * (1.0 + self.giant_share);
-        if mass < self.ns_min_msun {
-            let wd = self.wd_a * mass + self.wd_b;
+        // The one remnant rule (`crate::death`), at the star's metallicity.
+        let r = crate::death::lone(mass, feh);
+        if r.kind == crate::death::Kind::WhiteDwarf {
+            let wd = r.mass_msun;
             // Mestel cooling with the core's own ions: the same blocks as the
             // life line (`sse.remnant.core_ion_mass`, `sse.remnant.mestel_cooling`).
             let l = {
@@ -475,18 +439,9 @@ impl StarParams {
                 age_gyr,
             };
         }
-        if mass < self.bh_min_msun {
-            return StarState {
-                phase: "neutron star".into(),
-                mass_msun: self.ns_mass_msun,
-                luminosity_lsun: 0.0,
-                teff_k: 0.0,
-                age_gyr,
-            };
-        }
         StarState {
-            phase: "black hole".into(),
-            mass_msun: self.bh_share * mass,
+            phase: r.kind.label().into(),
+            mass_msun: r.mass_msun,
             luminosity_lsun: 0.0,
             teff_k: 0.0,
             age_gyr,
@@ -849,19 +804,17 @@ impl<'a> Stars<'a> {
             ],
             t0,
         );
-        let mut companions = vec![];
-        if d.unit(i(5)) < p.multiplicity_at(mass) {
-            let n_c = if d.unit(i(6)) < p.triple_share { 2 } else { 1 };
-            for j in 0..n_c {
-                let q = p.q_min + (1.0 - p.q_min) * d.unit(i(7 + j));
-                let la = p.log_a_mean + p.log_a_sd * d.normal(i(10 + j));
-                companions.push(Companion {
-                    mass_msun: mass * q,
-                    a_au: m::pow(10.0, la),
-                });
-            }
-            companions.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
-        }
+        // The one starting table, on the star's own keys i(21..30).
+        let companions: Vec<Companion> = p
+            .pairs
+            .draw(mass, None, &|k| d.unit(i(21 + k)))
+            .into_iter()
+            .map(|c| Companion {
+                mass_msun: c.mass_msun,
+                a_au: c.a_au,
+                e: c.e,
+            })
+            .collect();
         // The gas's mix at its birth ring and time (`local`'s arithmetic,
         // without the hazards it also works out).
         let sb = self.env.surface(rc, birth);
@@ -1056,7 +1009,9 @@ impl<'a> Stars<'a> {
     pub fn at(&self, s: &StarSystem, t_myr: f64) -> SystemAt {
         SystemAt {
             xyz_pc: s.orbit.xyz(t_myr),
-            state: self.params.state(s.mass_msun, t_myr / 1000.0 - s.birth_gyr),
+            state: self
+                .params
+                .state_at_feh(s.mass_msun, t_myr / 1000.0 - s.birth_gyr, s.feh),
         }
     }
 
