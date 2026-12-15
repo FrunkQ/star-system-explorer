@@ -1,0 +1,333 @@
+{
+ "format": "sse.assembly/1",
+ "id": "mir",
+ "name": "Mir",
+ "about": "Mir built piece by piece: the core, then Kvant on its stern and four TKS-derived modules round its forward node (the same module body as the ISS's Zarya and Nauka), each from the day it joined. Ports are each module's last; the moves of 1995 are not drawn. x points forward, z up.",
+ "sources": {
+  "mir-sources": "NASA history office, Mir Hardware Heritage (SP-4225 and its diagrams), https://www.nasa.gov/history/SP-4225/diagrams/mir/mir-diagram.htm (unverified until the paper search)"
+ },
+ "elements": [
+  {
+   "key": "core",
+   "part": "dos-core",
+   "placements": [
+    {
+     "from": "1986-02-20"
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "recorded",
+   "why": "the core (DOS-7), launched on a Proton"
+  },
+  {
+   "key": "core-wing-l",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1986-02-20",
+     "on": "core",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 90,
+     "length_m": 3.6,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two arrays, about 10.6 m out each"
+  },
+  {
+   "key": "core-wing-r",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1986-02-20",
+     "on": "core",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 270,
+     "length_m": 3.6,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two arrays"
+  },
+  {
+   "key": "core-wing-top",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1987-06-01",
+     "on": "core",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 0,
+     "length_m": 3.6,
+     "radius_m": 0.3
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "the dorsal array added by the crew in 1987"
+  },
+  {
+   "key": "kvant",
+   "part": "kvant",
+   "placements": [
+    {
+     "from": "1987-04-12",
+     "on": "core",
+     "place": "behind",
+     "flip": true
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "recorded",
+   "why": "docked to the core's stern port; never moved"
+  },
+  {
+   "key": "kvant-2",
+   "part": "tks-module",
+   "placements": [
+    {
+     "from": "1989-12-06",
+     "on": "core",
+     "place": "port",
+     "point": "node-up",
+     "flip": true,
+     "length_m": 12.2
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "docked at the front port, then moved by its arm to the node's upper port, opposite Kristall"
+  },
+  {
+   "key": "kvant-2-wings",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1989-12-06",
+     "on": "kvant-2",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 90,
+     "length_m": 3.0,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two arrays",
+   "sym": "k2"
+  },
+  {
+   "key": "kvant-2-wings-b",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1989-12-06",
+     "on": "kvant-2",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 270,
+     "length_m": 3.0,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two arrays",
+   "sym": "k2"
+  },
+  {
+   "key": "kristall",
+   "part": "tks-module",
+   "placements": [
+    {
+     "from": "1990-06-10",
+     "on": "core",
+     "place": "front",
+     "flip": true,
+     "length_m": 11.9
+    },
+    {
+     "from": "1990-06-11",
+     "on": "core",
+     "place": "port",
+     "point": "node-down",
+     "flip": true,
+     "length_m": 11.9
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "arrived at the front port and was moved to the node's lower port the next day (its 1995 moves are not drawn)"
+  },
+  {
+   "key": "kristall-wings",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1990-06-10",
+     "on": "kristall",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 90,
+     "length_m": 3.0,
+     "radius_m": 0.75
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two folding arrays",
+   "sym": "kr"
+  },
+  {
+   "key": "kristall-wings-b",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1990-06-10",
+     "on": "kristall",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 270,
+     "length_m": 3.0,
+     "radius_m": 0.75
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its two folding arrays",
+   "sym": "kr"
+  },
+  {
+   "key": "spektr",
+   "part": "tks-module",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "on": "core",
+     "place": "port",
+     "point": "node-left",
+     "flip": true,
+     "length_m": 14.4
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "on a side port of the node"
+  },
+  {
+   "key": "spektr-wing-0",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "on": "spektr",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 45,
+     "length_m": 2.5,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its four arrays",
+   "sym": "sp"
+  },
+  {
+   "key": "spektr-wing-1",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "on": "spektr",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 135,
+     "length_m": 2.5,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its four arrays",
+   "sym": "sp"
+  },
+  {
+   "key": "spektr-wing-2",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "on": "spektr",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 225,
+     "length_m": 2.5,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its four arrays",
+   "sym": "sp"
+  },
+  {
+   "key": "spektr-wing-3",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "on": "spektr",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 315,
+     "length_m": 2.5,
+     "radius_m": 0.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "its four arrays",
+   "sym": "sp"
+  },
+  {
+   "key": "docking-module",
+   "part": "docking-module",
+   "placements": [
+    {
+     "from": "1995-11-15",
+     "on": "kristall",
+     "place": "behind"
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "recorded",
+   "why": "brought by Atlantis (STS-74) and left on Kristall's far port"
+  },
+  {
+   "key": "priroda",
+   "part": "tks-module",
+   "placements": [
+    {
+     "from": "1996-04-26",
+     "on": "core",
+     "place": "port",
+     "point": "node-right",
+     "flip": true,
+     "length_m": 11.5
+    }
+   ],
+   "src": "mir-sources",
+   "mark": "estimated",
+   "why": "the last module, on the node's remaining side port"
+  }
+ ]
+}

@@ -332,8 +332,42 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
   return { placed, notes };
 }
 
-/** The placed parts as the designer's pieces, so `shipViews`, `shipMesh` and the call-outs draw a build as any ship.
+/** The placed parts as the designer's pieces, so `shipMesh` draws a build as any ship.
  * A lathe's profile becomes one body per step; a panel reaches out from its root at its clock; a dish is a short body. */
+/** Open trusswork (a part whose shape's look is "open": the N-1's open interstages, a hot-staging ring, a lattice
+ * between any two stages at any size): a ring of thin struts round the part's outline, so the stages either side show
+ * through it. The struts are as many as fit a strut every metre or so round, at least six and at most twenty-four, each
+ * about a fortieth of the ring's radius thick. A drawing only: the part's figures are its own. */
+export function openFrame(x0: number, x1: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string): Piece[] {
+  const n = Math.max(6, Math.min(24, Math.round((2 * Math.PI * R) / 1.2)));
+  const t = Math.max(0.02, R / 40);
+  const out: Piece[] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (2 * Math.PI * k) / n;
+    out.push({ system, shape: "body", x0, x1, r0: t, r1: t, y: y + (R - t) * Math.cos(a), z: z + (R - t) * Math.sin(a), label, part: key, member: key });
+  }
+  // A thin collar at each end, where the struts meet the stages.
+  const c = Math.min(Math.max(t, 0.04 * (x1 - x0)), (x1 - x0) / 4);
+  out.push({ system, shape: "body", x0, x1: x0 + c, r0: R, r1: R, y, z, label, part: key, member: key });
+  out.push({ system, shape: "body", x0: x1 - c, x1, r0: R, r1: R, y, z, label, part: key, member: key });
+  return out;
+}
+
+/** A body's profile, stern to nose: the part's own where it gives one (any hint but a panel), a dish's shallow bowl
+ * opening forward, else a plain cylinder. */
+function profileOf(s: Part["shape"]): [number, number][] {
+  if (s.profile && s.profile.length > 1) return s.profile;
+  if (s.hint === "dish") return DISH_BOWL;
+  return [[0, 1], [1, 1]];
+}
+/** A dish drawn as a bowl: a narrow foot at the stern widening to the rim at the nose. */
+const DISH_BOWL: [number, number][] = [[0, 0.12], [0.45, 0.55], [0.8, 0.88], [1, 1]];
+/** Flat sides round a body: the shape's own count, four for a box, else round. */
+function sidesOf(s: Part["shape"]): number | undefined {
+  if (s.sides !== undefined && s.sides >= 3) return s.sides;
+  return s.hint === "box" ? 4 : undefined;
+}
+
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
   for (const q of placed) {
@@ -352,12 +386,17 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
       continue;
     }
-    const prof = s.hint === "lathe" && s.profile && s.profile.length > 1 ? s.profile : [[0, 1], [1, 1]] as [number, number][];
+    if (s.look === "open") {
+      out.push(...openFrame(q.x0, q.x0 + s.length_m, s.radius_m, q.y, q.z, system, label, q.key));
+      continue;
+    }
+    const prof = profileOf(s);
+    const sides = sidesOf(s);
     for (let i = 1; i < prof.length; i++) {
       const [a, ra] = prof[i - 1]!;
       const [b, rb] = prof[i]!;
       if (b <= a) continue;
-      out.push({ system, shape: "body", x0: q.x0 + a * s.length_m, x1: q.x0 + b * s.length_m, r0: ra * s.radius_m, r1: rb * s.radius_m, y: q.y, z: q.z, label, part: q.key, member: q.key });
+      out.push({ system, shape: "body", x0: q.x0 + a * s.length_m, x1: q.x0 + b * s.length_m, r0: ra * s.radius_m, r1: rb * s.radius_m, y: q.y, z: q.z, ...(sides ? { sides } : {}), label, part: q.key, member: q.key });
     }
   }
   return out;
@@ -394,14 +433,17 @@ function turnedPieces(q: PlacedPart, system: SystemKind, label: string): Piece[]
       const x1 = c[0] + ra.sign * span;
       out.push({ ...base, x0: Math.min(c[0], x1), x1: Math.max(c[0], x1), y: c[1] - (along[1]! * L) / 2, z: c[2] - (along[2]! * L) / 2, span: L, roll_deg: rollOf(along) });
     } else {
-      // Face on to x: seen edge on along the ship, a thin strip.
+      // Face on to x: its root line along y or z, reaching along the other (the arrays of a module at a side port).
       const t = Math.max(0.05, 0.02 * L);
-      out.push({ ...base, x0: c[0] - t, x1: c[0] + t, y: c[1], z: c[2], span, roll_deg: rollOf(reach) });
+      const k = la.k as 1 | 2;
+      out.push({ ...base, x0: c[0] - t, x1: c[0] + t, y: c[1], z: c[2], axis: k === 1 ? "y" : "z", a0: c[k] - L / 2, a1: c[k] + L / 2, span: ra.sign * span });
     }
     return out;
   }
-  const prof = s.hint === "lathe" && s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
+  const prof = profileOf(s);
+  const sides = sidesOf(s);
   const ax = nearestAxis(along);
+  if (s.look === "open" && ax.k === 0) return openFrame(c[0] - s.length_m / 2, c[0] + s.length_m / 2, s.radius_m, c[1], c[2], system, label, q.key);
   const L = s.length_m;
   for (let i = 1; i < prof.length; i++) {
     const [f0, ra] = prof[i - 1]!;
@@ -414,11 +456,11 @@ function turnedPieces(q: PlacedPart, system: SystemKind, label: string): Piece[]
     const r1 = rb * s.radius_m;
     if (ax.k === 0) {
       const [lo, hi, rlo, rhi] = c[0] + e0[0] <= c[0] + e1[0] ? [c[0] + e0[0], c[0] + e1[0], r0, r1] : [c[0] + e1[0], c[0] + e0[0], r1, r0];
-      out.push({ system, shape: "body", x0: lo, x1: hi, r0: rlo, r1: rhi, y: c[1], z: c[2], label, part: q.key, member: q.key });
+      out.push({ system, shape: "body", x0: lo, x1: hi, r0: rlo, r1: rhi, y: c[1], z: c[2], ...(sides ? { sides } : {}), label, part: q.key, member: q.key });
     } else {
       const rm = Math.max(r0, r1);
       const k = ax.k;
-      out.push({ system, shape: "body", x0: c[0] - rm, x1: c[0] + rm, r0, r1, y: c[1], z: c[2], axis: k === 1 ? "y" : "z", a0: c[k] + e0[k]!, a1: c[k] + e1[k]!, label, part: q.key, member: q.key });
+      out.push({ system, shape: "body", x0: c[0] - rm, x1: c[0] + rm, r0, r1, y: c[1], z: c[2], axis: k === 1 ? "y" : "z", a0: c[k] + e0[k]!, a1: c[k] + e1[k]!, ...(sides ? { sides } : {}), label, part: q.key, member: q.key });
     }
   }
   return out;
@@ -528,6 +570,10 @@ export function buildSize(placed: readonly PlacedPart[]): { length_m: number; ac
   const length_m = Math.max(0, ...bodies.map((b) => b.x1));
   // A body lying across the axis (a part at a side port) reaches from the axis to its far end, plus its radius there.
   const reach = (b: (typeof bodies)[number]): number => {
+    if (b.shape === "panel" && b.axis && b.a0 !== undefined && b.a1 !== undefined) {
+      const other = Math.abs(b.axis === "y" ? b.z : b.y) + Math.abs(b.span ?? 0);
+      return Math.max(Math.hypot(b.a0, other), Math.hypot(b.a1, other));
+    }
     if (b.axis && b.a0 !== undefined && b.a1 !== undefined) {
       const other = b.axis === "y" ? b.z : b.y;
       // Its rim at each end: out along the axis it lies on, and its radius sideways off the ship's own axis.

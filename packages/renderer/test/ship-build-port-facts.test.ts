@@ -9,8 +9,8 @@ import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
-const HIST = json("../../../store-packs/sol-today/builds/parts.json").parts;
-const ISS = json("../../../store-packs/sol-today/builds/iss.json") as Assembly;
+const HIST = json("../../../store-packs/spaceflight-parts/builds/parts.json").parts;
+const ISS = json("../../../store-packs/spaceflight-parts/builds/iss.json") as Assembly;
 const PALETTE: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST] };
 const issPorts = (day: string) => {
   const { build } = assemblyAt(ISS, day);

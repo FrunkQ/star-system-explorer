@@ -1,6 +1,6 @@
 // Stations built from their description (renderer station-design.ts), against the built shell
 // (scripts/build-shell.sh first): add the Traveller pack, put a class A highport, a corsair base and a research
-// station in the system, open each one's Picture and check the shape its words picked, its plans and its berths;
+// station in the system, open each one's Picture and check the shape its words picked, its model and its berths;
 // on the Edit desk a remix is kept on the construct as construct.design; the 3D model draws.
 // Usage: node tests/ui/stations.e2e.mjs   (SSE_SHOTS=<dir> for screenshots)
 import "./chart-first.mjs";
@@ -53,7 +53,8 @@ try {
   for (const [name, shape] of [["Black Rock", "hollow_rock"], ["Quiet Lab", "truss"], ["Tarn Highport", "disc"]]) {
     const plans = await open(name);
     assert.equal(await plans.getAttribute("data-shape"), shape, `${name}'s shape`);
-    assert.ok((await plans.locator("svg path").count()) > 3, "plans are drawn");
+    await plans.locator("[data-station-model]").waitFor();
+    assert.equal(await plans.locator("svg path").count(), 0, "the picture is the 3D model, no flat plans");
     await page.waitForTimeout(300);
     await shot(page, `station-${shape}`);
   }

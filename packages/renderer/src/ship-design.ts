@@ -7,7 +7,7 @@ import type { ShipNeeds } from "../../ui-contract/src/index.ts";
 import type { Abilities, Fitted } from "./ship-abilities.ts";
 import type { SkinSpec } from "./ship-mesh.ts";
 import { ringPoints, type PortMark } from "./compound-layout.ts";
-import { drawnTanks, plumeShape, type DriveFacts, type ShipRecord, type TankNeed } from "./ship.ts";
+import { drawnTanks, type DriveFacts, type ShipRecord, type TankNeed } from "./ship.ts";
 
 export type SystemKind = "sensors" | "crew" | "cargo" | "tanks" | "radiators" | "drive" | "spine" | "plume" | "shield" | "wings" | "legs" | "chute" | "scoop" | "bay" | "tether" | "port";
 
@@ -122,10 +122,15 @@ export interface Piece {
    * stays parallel to x whichever way a construct is turned. */
   roll_deg?: number;
   /** A body on the y or z axis (a module at a side port, a truss across): it runs from a0 (radius r0) to a1 (radius
-   * r1) along that axis through (x, y, z), x at the middle of x0..x1, which span its widest radius. Missing is along x. */
+   * r1) along that axis through (x, y, z), x at the middle of x0..x1, which span its widest radius. Missing is along x.
+   * A panel with an axis lies face on to x: its root line runs from a0 to a1 along that axis, and it reaches `span`
+   * along the other one (z for "y", y for "z"), as the arrays on a module at a station's side port do. */
   axis?: "y" | "z";
   a0?: number;
   a1?: number;
+  /** A body drawn with this many flat sides round (a box bus is 4, an octagonal bus 8) in place of a smooth round;
+   * its radius is to the middle of a flat, so a 2 m box is 2 m across its faces. Missing is round. */
+  sides?: number;
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */
@@ -333,141 +338,6 @@ function fitParts(pieces: Piece[], fit: Fitted, length: number, big: number, bod
 /** A handful of remixes: the same ship and style, different choices inside the style's ranges. */
 export function remixes(s: DesignShip, n: Needs, styleId: string, style: ShipStyle, count: number, first = 1): ShipLayout[] {
   return Array.from({ length: count }, (_, i) => designShip(s, n, styleId, style, first + i));
-}
-
-export interface ViewPath {
-  system: SystemKind;
-  d: string;
-  /** The piece's part or construct (the builder picks a part by it). */
-  member?: string;
-}
-
-export interface Callout {
-  system: SystemKind;
-  text: string;
-  anchor: [number, number];
-  label: [number, number];
-  /** Labels above the drawing hang from their baseline; below, from their top. */
-  above: boolean;
-}
-
-export interface ShipView {
-  paths: ViewPath[];
-  callouts: Callout[];
-}
-
-/** Side view (looking along +y: x across, z up) and top view (looking down: x across, y up), at one scale that fits
- * both in frames of `size` pixels with room above and below for call-outs. The drive's plume is drawn behind the stern. */
-export function shipViews(l: ShipLayout & { ports?: readonly PortMark[] }, size: [number, number], fit: "all" | "hull" = "all"): { side: ShipView; top: ShipView; scale: number; plume_m: number; clipped: boolean } {
-  const [W, H] = size;
-  const big = Math.max(...l.pieces.filter((p) => p.shape === "body" && p.system !== "spine").map((p) => Math.max(p.r0, p.r1) + Math.hypot(p.y, p.z)));
-  const plume_m = plumeShape(l.needs.drive).length_r * big;
-  // "hull" fits the ship's own bodies and lets wide radiators run off the frame; "all" fits everything.
-  const bodies = l.pieces.filter((p) => p.shape === "body");
-  const hullLen = Math.max(...bodies.map((p) => p.x1)) - Math.min(0, ...bodies.map((p) => p.x0));
-  const total = (fit === "hull" ? hullLen : l.length_m) + plume_m;
-  const band = 0.56; // the drawing's share of the height; the rest is call-outs
-  const scale = Math.min((W * 0.92) / total, (H * band) / (fit === "hull" ? 2 * big : Math.max(l.across_m, 2 * big)));
-  const clipped = fit === "hull" && (l.across_m > 2 * big * 1.01 || l.length_m > hullLen * 1.01);
-  const x0 = (W - total * scale) / 2 + plume_m * scale;
-  const cy = H / 2;
-  const X = (x: number) => x0 + x * scale;
-  const f = (v: number) => v.toFixed(1);
-  const view = (lat: "y" | "z"): ShipView => {
-    const paths: ViewPath[] = [];
-    const anchors = new Map<SystemKind, { at: [number, number]; text: string }>();
-    const Y = (v: number) => cy - v * scale;
-    for (const p of l.pieces) {
-      let d: string;
-      let at: [number, number];
-      if (p.shape === "body" && p.axis) {
-        // A body across the ship: at its length in the view that sees it side on, as its round end in the other.
-        const xm = (p.x0 + p.x1) / 2;
-        const a0 = p.a0 ?? 0;
-        const a1 = p.a1 ?? 0;
-        if (lat === p.axis) d = `M${f(X(xm - p.r0))} ${f(Y(a0))} L${f(X(xm - p.r1))} ${f(Y(a1))} L${f(X(xm + p.r1))} ${f(Y(a1))} L${f(X(xm + p.r0))} ${f(Y(a0))} Z`;
-        else {
-          const c = lat === "y" ? p.y : p.z;
-          const r = Math.max(p.r0, p.r1);
-          d = `M${f(X(xm - r))} ${f(Y(c + r))} L${f(X(xm + r))} ${f(Y(c + r))} L${f(X(xm + r))} ${f(Y(c - r))} L${f(X(xm - r))} ${f(Y(c - r))} Z`;
-        }
-        at = [X(xm), Y(lat === p.axis ? (a0 + a1) / 2 : lat === "y" ? p.y : p.z)];
-      } else if (p.shape === "body") {
-        const c = lat === "y" ? p.y : p.z;
-        d = `M${f(X(p.x0))} ${f(Y(c + p.r0))} L${f(X(p.x1))} ${f(Y(c + p.r1))} L${f(X(p.x1))} ${f(Y(c - p.r1))} L${f(X(p.x0))} ${f(Y(c - p.r0))} Z`;
-        at = [X((p.x0 + p.x1) / 2), Y(c)];
-      } else if (p.roll_deg) {
-        // A turned panel (a construct on a hull, CM7): its span seen foreshortened in each view, edge on when it
-        // points straight at the viewer.
-        const a = (p.roll_deg * Math.PI) / 180;
-        const k = lat === "y" ? Math.cos(a) : -Math.sin(a);
-        const c = lat === "y" ? p.y : p.z;
-        const s = (p.span ?? 0) * k;
-        const t = Math.max(0.6 / scale, 0.02 * big);
-        const sw = p.sweep ?? 0;
-        const [lo, hi] = Math.abs(s) > t ? [c, c + s] : [c - t, c + t];
-        d = `M${f(X(p.x0))} ${f(Y(lo))} L${f(X(p.x1))} ${f(Y(lo))} L${f(X(p.x1 - sw))} ${f(Y(hi))} L${f(X(p.x0 - sw))} ${f(Y(hi))} Z`;
-        at = [X((p.x0 + p.x1) / 2 - sw / 2), Y((lo + hi) / 2)];
-      } else if (lat === "y") {
-        const s = p.span ?? 0;
-        const sw = p.sweep ?? 0;
-        d = `M${f(X(p.x0))} ${f(Y(p.y))} L${f(X(p.x1))} ${f(Y(p.y))} L${f(X(p.x1 - sw))} ${f(Y(p.y + s))} L${f(X(p.x0 - sw))} ${f(Y(p.y + s))} Z`;
-        at = [X((p.x0 + p.x1) / 2 - sw / 2), Y(p.y + s / 2)];
-      } else {
-        // Edge on: a panel is a thin line in the side view.
-        const t = Math.max(0.6 / scale, 0.02 * big);
-        d = `M${f(X(p.x0))} ${f(Y(p.z + t))} L${f(X(p.x1))} ${f(Y(p.z + t))} L${f(X(p.x1))} ${f(Y(p.z - t))} L${f(X(p.x0))} ${f(Y(p.z - t))} Z`;
-        at = [X((p.x0 + p.x1) / 2), Y(p.z)];
-      }
-      paths.push({ system: p.system, d, ...(p.member !== undefined ? { member: p.member } : {}) });
-      // An anchor off the frame (radiators running off a "hull" picture) is pulled to the frame's edge.
-      at = [Math.min(W - 4, Math.max(4, at[0])), Math.min(cy + (H * band) / 2, Math.max(cy - (H * band) / 2, at[1]))];
-      if (p.label && !anchors.has(p.system)) anchors.set(p.system, { at, text: p.label });
-      else if (p.label && p.system === "tanks") anchors.set(`tanks:${p.label}` as SystemKind, { at, text: p.label });
-    }
-    // Ports (a compound's, CM7): each ring seen at its slant, an ellipse.
-    for (const port of l.ports ?? []) {
-      const pts = ringPoints(port);
-      paths.push({ system: "port", d: pts.map(([x, y, z], i) => `${i ? "L" : "M"}${f(X(x))} ${f(Y(lat === "y" ? y : z))}`).join(" ") + " Z" });
-    }
-    // The plume, from the drive's exit.
-    const drive = l.pieces.find((p) => p.system === "drive");
-    if (drive) {
-      const e = drive.r0;
-      const spread = e + plume_m * Math.tan((plumeShape(l.needs.drive).half_angle_deg * Math.PI) / 180);
-      paths.unshift({ system: "plume", d: `M${f(X(0))} ${f(Y(e))} L${f(X(-plume_m))} ${f(Y(spread))} L${f(X(-plume_m))} ${f(Y(-spread))} L${f(X(0))} ${f(Y(-e))} Z` });
-    }
-    // Call-outs: sorted along the ship, alternating above and below, spread evenly so labels never overlap.
-    const list = [...anchors.entries()].sort((a, b) => a[1].at[0] - b[1].at[0]);
-    const up = list.filter((_, i) => i % 2 === 0);
-    const down = list.filter((_, i) => i % 2 === 1);
-    // Each label sits over its anchor, pushed along just enough to clear its neighbour, then pulled back inside.
-    const place = (all: typeof list, above: boolean): Callout[] => {
-      // A row too long for the frame splits into two staggered lines.
-      const width = all.reduce((a, [, x]) => a + x.text.length * 5.6 + 10, 0);
-      if (width > W * 0.95 && all.length > 1)
-        return [0, 1].flatMap((k) => line(all.filter((_, i) => i % 2 === k), above, k * 13));
-      return line(all, above, 0);
-    };
-    const line = (row: typeof list, above: boolean, drop: number): Callout[] => {
-      const widths = row.map(([, a]) => a.text.length * 5.6 + 10);
-      const xs = row.map(([, a]) => a.at[0]);
-      for (let i = 0; i < xs.length; i++) xs[i] = Math.max(xs[i]!, widths[i]! / 2, i ? xs[i - 1]! + (widths[i - 1]! + widths[i]!) / 2 : 0);
-      for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i]!, W - widths[i]! / 2, i < xs.length - 1 ? xs[i + 1]! - (widths[i + 1]! + widths[i]!) / 2 : W);
-      return row.map(([sys, a], i) => ({
-        system: (sys.startsWith("tanks:") ? "tanks" : sys) as SystemKind,
-        text: a.text,
-        anchor: a.at,
-        label: [xs[i]!, above ? H * 0.1 + drop : H * 0.92 - drop],
-        above,
-      }));
-    };
-    // Draw order: plume, spine and radiators behind the bodies.
-    const rank = (s: SystemKind) => (s === "plume" ? 0 : s === "spine" || s === "tether" ? 1 : s === "radiators" || s === "wings" ? 2 : 3);
-    paths.sort((p, q) => rank(p.system) - rank(q.system));
-    return { paths, callouts: [...place(up, true), ...place(down, false)] };
-  };
-  return { side: view("z"), top: view("y"), scale, plume_m, clipped };
 }
 
 const words = (x: number) => (x >= 1e4 ? Math.round(x).toLocaleString("en-GB") : x >= 100 ? Math.round(x).toString() : x >= 10 ? x.toFixed(0) : x.toPrecision(2));

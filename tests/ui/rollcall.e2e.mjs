@@ -173,6 +173,9 @@ try {
   // CM0: Sol today as one file, through the one Open door, into a campaign.
   const bundle = join(tmpdir(), `sol-today-${port}.json`);
   execFileSync(process.execPath, ["scripts/bundle-pack.mjs", PACK, bundle], { stdio: "pipe" });
+  // Sol today needs its parts and craft pack (Alex 15 Dec 2026: packs stay separate), added first from its own file.
+  const partsBundle = join(tmpdir(), `spaceflight-parts-${port}.json`);
+  execFileSync(process.execPath, ["scripts/bundle-pack.mjs", "store-packs/spaceflight-parts", partsBundle], { stdio: "pipe" });
   try {
     for (const engine of engines) {
       const browser = await pw[engine].launch();
@@ -187,6 +190,11 @@ try {
 
       await more(page, "Campaign…");
       const od = page.getByRole("dialog", { name: "Campaign" });
+      await od.getByLabel("File", { exact: true }).setInputFiles(partsBundle);
+      await od.locator("[data-opened='pack']").waitFor({ timeout: 60000 });
+      await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+      await od.getByRole("button", { name: "Add it to this campaign" }).click();
+      await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
       await od.getByLabel("File", { exact: true }).setInputFiles(bundle);
       await od.locator("[data-opened='pack']").waitFor({ timeout: 60000 });
       await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
@@ -235,6 +243,10 @@ try {
     const link = "https://explorers.starsystemx.com/api/v4/sse.sol-today-0.1.0";
     const bytes = readFileSync(bundle);
     const sha = createHash("sha256").update(bytes).digest("hex");
+    const partsBytes = readFileSync(partsBundle);
+    const partsSha = createHash("sha256").update(partsBytes).digest("hex");
+    const partsVersion = JSON.parse(partsBytes.toString("utf8")).version;
+    const partsMeta = `https://explorers.starsystemx.com/api/v4/sse.spaceflight-parts-${partsVersion}`;
     for (const engine of engines) {
       const browser = await pw[engine].launch();
       const errors = [];
@@ -244,6 +256,14 @@ try {
       await context.route("https://explorers.starsystemx.com/**", (r) => {
         const cors = { "access-control-allow-origin": "*", "access-control-expose-headers": "x-sse-sha256" };
         asked.push(r.request().url());
+        const url = new URL(r.request().url());
+        // The needs sheet's plan, and the parts pack it names (Explorers as the store answers).
+        if (url.pathname === "/api/v4/resolve")
+          return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ packs: [{ id: "sse.spaceflight-parts", version: partsVersion, sha256: partsSha, byteSize: partsBytes.length, licence: "CC-BY-4.0 AND Apache-2.0", maker: { name: "FrunkQ", handle: "frunkq" }, price: "free", listed: true, neededBy: ["sse.sol-today"], metaUrl: partsMeta }], missing: [], totalBytes: partsBytes.length, cut: false }) });
+        if (url.pathname.startsWith("/api/v4/sse.spaceflight-parts-")) {
+          if (url.pathname.endsWith("/file")) return r.fulfill({ status: 200, body: partsBytes, headers: { ...cors, "x-sse-sha256": partsSha } });
+          return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ sha256: partsSha, pack: { id: "sse.spaceflight-parts", version: partsVersion }, source: { site: "Explorers", title: "Spaceflight history: parts and craft", url: partsMeta, creditChain: ["FrunkQ"] } }) });
+        }
         if (r.request().url().endsWith("/file")) return r.fulfill({ status: 200, body: bytes, headers: { ...cors, "x-sse-sha256": sha } });
         return r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify({ sha256: sha, pack: { id: "sse.sol-today", version: "0.1.0" }, source: { site: "Explorers", title: "History of spaceflight", url: link, creditChain: ["FrunkQ"] } }) });
       });
@@ -259,8 +279,12 @@ try {
       await page.goto(`http://localhost:${port}/?explorers=${encodeURIComponent(link)}#chart`);
       await ready();
       const od = page.getByRole("dialog", { name: "Campaign" });
+      // The needs sheet asks before fetching the parts pack; one press fetches it.
+      await od.locator("[data-needs-fetch]").waitFor({ timeout: 120000 });
+      await od.locator("[data-needs-fetch]").click();
+      await od.locator("[data-needs-words]").waitFor({ timeout: 120000 });
       await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
-      await od.getByRole("button", { name: "Add it to this campaign" }).click();
+      await od.getByRole("button", { name: /^Add it/ }).click();
       await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
       await od.getByRole("button", { name: "Close", exact: true }).click();
       await go(page, "rollcall");
@@ -271,6 +295,7 @@ try {
     }
   } finally {
     rmSync(bundle, { force: true });
+    rmSync(partsBundle, { force: true });
   }
 } catch (e) {
   failed = true;

@@ -5,13 +5,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assemblyAt, assemblySteps, heldBuilds, type Assembly } from "../src/assembly.ts";
-import { frameOf, placeBuild } from "../src/ship-build.ts";
+import { buildPieces, frameOf, placeBuild } from "../src/ship-build.ts";
+import { shipMesh } from "../src/ship-mesh.ts";
 import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
-const HIST = json("../../../store-packs/sol-today/builds/parts.json").parts;
-const ISS = json("../../../store-packs/sol-today/builds/iss.json") as Assembly;
+const HIST = json("../../../store-packs/spaceflight-parts/builds/parts.json").parts;
+const ISS = json("../../../store-packs/spaceflight-parts/builds/iss.json") as Assembly;
 const PALETTE: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST] };
 
 test("the ISS grows: Zarya alone, then Unity, then the truss, then the modules; pieces move and leave on their days", () => {
@@ -75,6 +76,21 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
   const got = heldBuilds([bundled.pack]);
   assert.equal(got.parts.length, HIST.length);
   assert.equal(got.assemblies[0]?.id, "iss");
+});
+
+test("Tiangong's lab modules at the side ports keep their arrays' width: face on to the ship's axis, not a line", () => {
+  const sp = (f: string) => json(`../../../store-packs/spaceflight-parts/builds/${f}.json`);
+  const pal: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST, ...sp("craft-parts").parts] };
+  const tg = sp("tiangong") as Assembly;
+  const placed = placeBuild(assemblyAt(tg, "2022-11-03").build, pal);
+  const wings = buildPieces(placed.placed).filter((p) => p.shape === "panel" && /^(wentian|mengtian)-wings/.test(p.member ?? ""));
+  assert.equal(wings.length, 4);
+  for (const w of wings) {
+    const [lo, hi] = shipMesh({ pieces: [w] } as never, { segments: 8, panel_m: 1 }).bounds;
+    const ext = hi.map((v, i) => v - lo[i]!).sort((a, b) => a - b);
+    // Thin through its face, a few metres wide along the module, about 28 m out: never a line.
+    assert.ok(ext[0]! < 0.5 && ext[1]! > 2 && ext[2]! > 20, `${w.member}: ${ext.map((e) => e.toFixed(1)).join(" x ")}`);
+  }
 });
 
 test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
