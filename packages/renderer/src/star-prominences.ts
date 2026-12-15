@@ -60,8 +60,11 @@ export interface ProminenceNow {
 /** Share of a life spent growing in and fading out. */
 const EDGE = 0.1;
 
-/** The prominences standing at star time `t`, out to `reach` stellar radii. Under reduced motion, held at the star's present. */
-export function prominencesAt(s: LiveStar, t: number, reach: number, calm = false): ProminenceNow[] {
+/**
+ * The prominences standing at star time `t`, out to `reach` stellar radii, their longitudes counted from the eye's
+ * (`lon_view`, star-view.ts). Under reduced motion, held at the star's present.
+ */
+export function prominencesAt(s: LiveStar, t: number, reach: number, calm = false, lon_view = 0): ProminenceNow[] {
   const at = calm ? s.age_s : t;
   const out: ProminenceNow[] = [];
   const period = Number(s.activity.rotation_period_s ?? 0);
@@ -87,9 +90,9 @@ export function prominencesAt(s: LiveStar, t: number, reach: number, calm = fals
     } else continue;
     if (k <= 0) continue;
     // Carried round at its latitude's own rate from where it was born (drifting against the equator, whose turn
-    // `turnAt` follows), then seen against the star's turn now.
+    // `turnAt` follows), then seen against the star's turn now, from where the eye is.
     const drift = period > 0 ? ((s.regions ? rateShareOf(s.regions.differential, p.lat_deg) : rateShare(p.lat_deg)) - 1) * 360 * ((at - p.born_s) / period) : 0;
-    const lon = p.lon_deg + drift - turnAt(s, at);
+    const lon = p.lon_deg + drift - turnAt(s, at) - lon_view;
     out.push({ p, k, lat_deg: p.lat_deg, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180, h, half_rad: Math.min(Math.PI / 2, p.length_m / (2 * s.radius)), erupting });
   }
   return out;

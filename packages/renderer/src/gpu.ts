@@ -58,7 +58,7 @@ export interface GpuItem {
    * disc filling `disc` of the square. It faces the camera, so the limb darkening drawn into it is the true one.
    * A new `version` uploads new pixels.
    */
-  face?: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round?: boolean };
+  face?: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round?: boolean; /** Turned on the screen, radians counter-clockwise, so the drawn pole points where the star's pole lies (star-view.ts `roll_rad`). */ roll?: number };
   /** True look in a band other than visible: the body's own light as a mapped grey, 0..1 (0 is dark), not lit. */
   emit?: number;
   /**
@@ -195,6 +195,8 @@ export interface GpuGlow {
   texture: { width: number; data: Uint8ClampedArray };
   rel: Vec3;
   radius: number;
+  /** Turned on the screen, radians counter-clockwise (a star's halo turns with its face: star-view.ts `roll_rad`). */
+  roll?: number;
 }
 
 /**
@@ -539,11 +541,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
   const lamps = { point: new PointLight(0xffffff, STAR_LIGHT, 0, 0), sun: new DirectionalLight(0xffffff, STAR_LIGHT), ambient: new AmbientLight(0xffffff, 0) };
-  const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
+  const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean; roll: { value: number } }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
   // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
-  const roundFace = (tex: DataTexture, disc: number) => {
+  const roundFace = (tex: DataTexture, disc: number, roll: ReturnType<typeof uniform>) => {
     const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false });
+    m.rotationNode = roll;
     const r = length(uvNode().sub(vec2(0.5, 0.5))).mul(float(2 / disc));
     m.colorNode = vec4(textureNode(tex).rgb, float(1));
     m.opacityNode = clamp(float(1).sub(r).div(fwidth(r).max(1e-6)).add(0.5), 0, 1);
@@ -562,9 +565,13 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       tex.colorSpace = SRGBColorSpace;
       tex.magFilter = LinearFilter;
       tex.minFilter = LinearFilter;
-      e = { tex, mat: f.round ? roundFace(tex, f.disc) : new SpriteMaterial({ map: tex, transparent: true, depthWrite: false }), version: -1, width: f.width, round: !!f.round };
+      const roll = uniform(0);
+      e = { tex, mat: f.round ? roundFace(tex, f.disc, roll) : new SpriteMaterial({ map: tex, transparent: true, depthWrite: false }), version: -1, width: f.width, round: !!f.round, roll };
       faces.set(f.key, e);
     }
+    // The face's pole turned to where the star's pole lies on the screen (star-view.ts).
+    if (e.mat instanceof SpriteMaterial) e.mat.rotation = f.roll ?? 0;
+    else e.roll.value = f.roll ?? 0;
     if (e.version !== f.version) {
       // Rows turned over: the face is drawn top row first, a texture's row 0 is the bottom.
       const n = f.width;
@@ -1001,6 +1008,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         let m = glowMats.get(g.key);
         if (!m) glowMats.set(g.key, (m = new SpriteMaterial({ map: tex, transparent: true, blending: AdditiveBlending, depthWrite: false })));
         m.map = tex;
+        m.rotation = g.roll ?? 0;
         const sp = new Sprite(m);
         sp.position.set(g.rel[0], g.rel[1], g.rel[2]);
         sp.scale.setScalar(2 * g.radius);
