@@ -177,3 +177,12 @@ test("RW16a: on a lump the ground lies on the lump, the same one the globe draws
   const span = Math.max(...lumpy.height_m) - Math.min(...lumpy.height_m);
   assert.ok(span > 50, `the lump shapes the ground across 6 km: ${span.toFixed(0)} m`);
 });
+
+test("only liquids and sea ice are drawn wet", async () => {
+  const { wetCover } = await import("../src/surface-patch.ts");
+  assert.equal(wetCover(0, 0), false);
+  assert.equal(wetCover(1, 0), true, "water, even at its shore");
+  assert.equal(wetCover(3, 2), true, "hydrocarbon");
+  assert.equal(wetCover(4, 0), false, "ice on land is ground");
+  assert.equal(wetCover(4, 3), true, "sea ice floats on the sea");
+});
