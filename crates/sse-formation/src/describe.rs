@@ -7,9 +7,7 @@
 use crate::history::Z_FITS;
 use crate::hurley::Fits;
 use crate::inherit::z_of_feh;
-use crate::lifeline::{
-    Level, LifeLine, OutOfRange, Phase, BROWN_DWARF_MIN, MASS_RANGE, M_BH, M_UP_WD,
-};
+use crate::lifeline::{Level, LifeLine, OutOfRange, Phase, BROWN_DWARF_MIN, MASS_RANGE};
 use serde::Serialize;
 use sse_core::sheet::{L_SUN, M_SUN, R_SUN};
 
@@ -83,12 +81,14 @@ pub struct Description {
 
 const MYR: f64 = 1.0e6;
 
-pub fn walls() -> Walls {
+/// The mass walls at a metallicity ([Fe/H]): the remnant ones come from
+/// the remnant blocks, so they move with the star's metals.
+pub fn walls(feh: f64) -> Walls {
     Walls {
         deuterium_msun: BROWN_DWARF_MIN,
         hydrogen_msun: MASS_RANGE.0,
-        white_dwarf_msun: M_UP_WD,
-        black_hole_msun: M_BH,
+        white_dwarf_msun: sse_cosmos::death::collapse_min_msun(feh),
+        black_hole_msun: sse_cosmos::death::black_hole_min_msun(feh),
         fits_msun: MASS_RANGE.1,
     }
 }
@@ -177,7 +177,7 @@ pub fn describe(mass_msun: f64, age_yr: f64, feh: f64) -> Result<Description, Ou
             mass_msun: line.remnant_mass,
             from_yr: from,
         },
-        walls: walls(),
+        walls: walls(feh),
         notes,
         sources: vec![
             "Hurley, Pols and Tout 2000, MNRAS 315, 543 (main sequence, calculated; other phases sketch rules on the same fits)",
