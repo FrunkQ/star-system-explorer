@@ -72,3 +72,11 @@ Venus with its mark floating on an undrawn orbit, and both cards read "In orbit 
   significant events, CC0, fetched 15 Dec 2026 on Alex's PC: the earliest termination, retirement, decommissioning
   or destruction, else the last loss of signal). 23 more were left out because the log already ends (landed or gone)
   or the craft has no log. Venera-2 ends 4 Mar 1966. The pack version is bumped with this PR, and Alex uploads it.
+
+## Model on the card, and the chosen craft's track (15 Dec, late)
+
+- The card opens the craft's Shipyard model once per design (keyed by design and part count). Keying it by the build
+  object re-opened it on every tick, which ran Chromium out of WebGL contexts: the room drew with no model in it.
+- `ships-feed.svelte.ts`: when a later round of held logs landed it redrew with `followed: null`, so a chosen pack
+  craft lost its track (more than 12 travelling: only the followed one is drawn). It now redraws the last view asked
+  for. Gate: `tests/ui/historic-craft.e2e.mjs` waited 90 s for Venera-2's track without the fix; passes with it.
