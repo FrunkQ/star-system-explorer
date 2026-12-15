@@ -22,7 +22,7 @@ const GM_AU_KMS2: f64 = 887.13; // G times one solar mass over one au, (km/s)^2 
 #[test]
 fn a_lone_collapse_without_a_kick_sets_its_planets_loose_as_blaauw_said() {
     let mut st = scenario::settings();
-    st.kick_sigma_kms = 0.0;
+    st.pairs.kick_sigma_kms = 0.0;
     let sp = round(12.0, &["Jupiter", "Neptune"]);
     let a = Ageing::new(&st, &sp).unwrap();
     let r = a.run(a.star.line.t_end + 1.0);

@@ -27,8 +27,10 @@ pub const REF_EGGLETON: &str = "Eggleton, P. P. 1983, ApJ 268, 368: Roche lobe r
 pub const REF_HTP02: &str = "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: critical mass ratios for stable transfer (0.695 for low-mass main-sequence donors, 3 above about 0.7 solar masses as in BSE, 4 in the Hertzsprung gap, eq. 57 on the giant branch). arXiv:astro-ph/0201220";
 pub const REF_WEBBINK: &str = "Webbink, R. F. 1984, ApJ 277, 355; de Kool, M. 1990, ApJ 358, 189: common-envelope energy budget, alpha = 1, lambda = 0.5";
 
-/// Rule-table settings (pack data in a later step; defaults from the papers).
+/// Rule-table settings: the base-time pack's `time.pair_rules` (GP3); the
+/// defaults are the shipped values, from the papers.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct BinaryRules {
     pub q_crit_main_sequence: f64,
     /// Low-mass (deeply convective) main-sequence donors below 0.7 solar masses:
@@ -45,6 +47,12 @@ pub struct BinaryRules {
     pub lambda_ce: f64,
     /// Time grid for the search: steps across each star's life.
     pub search_steps: u32,
+}
+
+impl BinaryRules {
+    pub fn is_default(&self) -> bool {
+        *self == BinaryRules::default()
+    }
 }
 
 impl Default for BinaryRules {

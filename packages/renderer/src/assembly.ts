@@ -75,10 +75,12 @@ export function assemblySteps(a: Assembly): { day: string; key: string; what: "j
 /** The historic parts, assemblies and rockets the packs in a stack hold (`provides.other.builds`: parts files,
  * assembly files and a rockets file, held in the pack as Sol today holds its logs). Later packs add to earlier ones; a
  * part id given twice keeps the later pack's. */
-export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assemblies: Assembly[]; rockets: Rocket[] } {
+export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assemblies: Assembly[]; rockets: Rocket[]; craft: CraftDesign[] } {
   const parts = new Map<string, Part>();
   const assemblies: Assembly[] = [];
   const rockets: Rocket[] = [];
+  const craft = new Map<string, CraftDesign>();
+  for (const d of packDesigns(packs)) craft.set(d.id, d);
   const list = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   for (const p of packs) {
     const held = heldFiles(p);
@@ -91,5 +93,64 @@ export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assembli
     }
     for (const f of list(b.rockets)) for (const r of (held(f) as { rockets?: Rocket[] } | null)?.rockets ?? []) if (r && typeof r.id === "string" && Array.isArray(r.stack)) rockets.push(r);
   }
-  return { parts: [...parts.values()], assemblies, rockets };
+  return { parts: [...parts.values()], assemblies, rockets, craft: [...craft.values()] };
+}
+
+/** A ship design a pack carries (`designs`, `sse.design/1`) that is built from parts: the historic craft of the
+ * spaceflight parts pack, a fan pack's ships. */
+export interface CraftDesign {
+  id: string;
+  name: string;
+  /** A label ("ship", "station", "probe"); never a rule. */
+  class?: string;
+  about?: string;
+  year?: number;
+  build: BuildRecipe;
+}
+
+/** Every design built from parts in the stack's packs, a later pack's design of the same id winning (as the kernel's
+ * `ShipParts::from_stack` reads them). */
+export function packDesigns(packs: readonly unknown[]): CraftDesign[] {
+  const out = new Map<string, CraftDesign>();
+  for (const p of packs) {
+    const list = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
+    if (!Array.isArray(list)) continue;
+    for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; made?: { build?: unknown } }[]) {
+      const b = d?.made?.build as BuildRecipe | undefined;
+      if (typeof d?.id !== "string" || !b || b.format !== "sse.build/1" || !Array.isArray(b.parts)) continue;
+      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: b });
+    }
+  }
+  return [...out.values()];
+}
+
+/** What a real craft looks like (Alex 15 Dec 2026: every craft a Shipyard model; any picture of it is that model from
+ * one angle): the design or station a history pack names for its catalogue id (`provides.other.files.craft_designs`,
+ * `{ by_jcat: { <id>: "design:<id>" | "assembly:<id>" } }`), found among the stack's designs and assemblies. A
+ * station is drawn as it stood on `day` (its whole history's last day when none is given). Null when no pack in the
+ * stack names one, or the one it names is not loaded (the parts pack missing). */
+export function craftModel(packs: readonly unknown[], craftId: string, day?: string): { build: BuildRecipe; name: string; design?: string; assembly?: string } | null {
+  let to: string | undefined;
+  for (const p of packs) {
+    const held = heldFiles(p);
+    const file = (p as { provides?: { other?: { files?: { craft_designs?: unknown } } } }).provides?.other?.files?.craft_designs;
+    if (!held || typeof file !== "string") continue;
+    const by = (held(file) as { by_jcat?: Record<string, unknown> } | null)?.by_jcat;
+    const v = by?.[craftId];
+    if (typeof v === "string") to = v;
+  }
+  if (!to) return null;
+  const { craft, assemblies } = heldBuilds(packs);
+  if (to.startsWith("design:")) {
+    const d = craft.find((x) => x.id === to!.slice(7));
+    return d ? { build: d.build, name: d.name, design: d.id } : null;
+  }
+  if (to.startsWith("assembly:")) {
+    const a = assemblies.find((x) => x.id === to!.slice(9));
+    if (!a) return null;
+    const steps = assemblySteps(a);
+    const at = day ?? steps[steps.length - 1]?.day ?? "9999-12-31";
+    return { build: assemblyAt(a, at).build, name: a.name, assembly: a.id };
+  }
+  return null;
 }

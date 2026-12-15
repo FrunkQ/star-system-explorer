@@ -11,7 +11,7 @@ import { type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
-const RK = json("../../../store-packs/sol-today/builds/rockets.json");
+const RK = json("../../../store-packs/spaceflight-parts/builds/rockets.json");
 const PALETTE: PartsPalette = { ...BASE, parts: [...BASE.parts, ...RK.parts] };
 const ROCKETS = RK.rockets as Rocket[];
 const byId = (id: string) => ROCKETS.find((r) => r.id === id)!;

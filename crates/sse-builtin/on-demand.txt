@@ -9,6 +9,10 @@ packs/base-sol/ground/earth-detail-L4.srg
 packs/base-sol/ground/earth-detail-L5.srg
 packs/base-sol/ground/earth-detail-L6.srg
 packs/base-sol/ground/earth-detail-L7.srg
+packs/base-sol/ground/earth-ice-L0.srg
+packs/base-sol/ground/earth-ice-L1.srg
+packs/base-sol/ground/earth-shelf-L0.srg
+packs/base-sol/ground/earth-shelf-L1.srg
 packs/base-sol/ground/mars-L0.srg
 packs/base-sol/ground/mars-L1.srg
 packs/base-sol/ground/mercury-L0.srg

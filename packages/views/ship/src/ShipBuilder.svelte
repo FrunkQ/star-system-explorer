@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
@@ -81,6 +81,26 @@
   let assemblies = $state<Assembly[]>([]);
   let rockets = $state<Rocket[]>([]);
   let rocketFind = $state("");
+  // Every pack design built from parts (the spaceflight parts pack's historic craft, one per family and probe).
+  let craft = $state<CraftDesign[]>([]);
+  let craftFind = $state("");
+  const craftShown = $derived.by(() => {
+    const words = craftFind.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = craft.filter((d) => words.every((w) => `${d.name} ${d.about ?? ""}`.toLowerCase().includes(w)));
+    return hit.sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).slice(0, 40);
+  });
+  function openCraft(d: CraftDesign) {
+    push();
+    recipe = structuredClone($state.snapshot(d.build)) as BuildRecipe;
+    notes = [];
+    opened = `design:${d.id}`;
+    station = null;
+    selected = null;
+    placing = null;
+    if (d.year !== undefined && d.year > year) year = d.year;
+    reframe++;
+    toast(`${d.name} opened from its parts${d.year ? ` (${d.year})` : ""}. Every part can be picked, swapped or removed.`);
+  }
   // The rockets whose name has every word typed, the most flown first; a few dozen at a time.
   const rocketsShown = $derived.by(() => {
     const words = rocketFind.toLowerCase().split(/\s+/).filter(Boolean);
@@ -99,10 +119,10 @@
     placing = null;
     if (rk.year !== undefined && rk.year > year) year = rk.year;
     reframe++;
-    toast(`${rk.name} opened from its real stages${rk.year ? `, first flown ${rk.year}` : ""}. Every stage and engine can be picked, swapped or removed.`);
+    toast(`${rk.name} opened from its ${rk.flown === false ? "designed" : "real"} stages${rk.year ? `, ${rk.flown === false ? "designed" : "first flown"} ${rk.year}` : ""}. Every stage and engine can be picked, swapped or removed.`);
   }
   function withHeld(pal: PartsPalette): PartsPalette {
-    let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [], rockets: [] };
+    let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [], rockets: [], craft: [] };
     try {
       const stack = ctx.session.stack().base;
       // The palette in force: every stacked pack's parts by id over the base (a set's own parts, a fan pack's drives).
@@ -113,6 +133,7 @@
     }
     assemblies = held.assemblies;
     rockets = held.rockets;
+    craft = held.craft;
     const have = new Set(pal.parts.map((x) => x.id));
     return { ...pal, parts: [...pal.parts, ...held.parts.filter((x) => !have.has(x.id))] };
   }
@@ -191,7 +212,8 @@
   let sym = $state(1);
   let hover = $state<number | null>(null);
   let tab = $state<"part" | "tree" | "fit" | "paint">("part");
-  let viewStyle = $state<"flat" | "3d" | "wire">(untrack(() => look));
+  // Chart is the 3D model seen edge-on (a picture of a ship is its model from one angle: Alex 15 Dec 2026), not a style.
+  let viewStyle = $state<"3d" | "wire">(untrack(() => look));
   // Wireframe's look (WF1): the viewer's one device choice, shared with every other view; a press on Wireframe while
   // it is shown moves to the next look.
   let ownWire = $state<WireLook | undefined>(undefined);
@@ -608,7 +630,7 @@
   // renderer, its size and the frames; the build's scene is made again only when the skin changes.
   let world = $state.raw<Stage | null>(null);
   $effect(() => {
-    if (!canvas || !stage || viewStyle === "flat") return;
+    if (!canvas || !stage) return;
     const s = createStage({
       host: stage,
       canvas,
@@ -626,7 +648,7 @@
         limits: () => CAM_LIMITS,
         fovY: () => scene?.framing().fovY ?? 0.6,
         slide: "screen",
-        enabled: () => viewStyle !== "flat",
+        enabled: () => true,
         onturned: () => seen !== "free" && (seen = "free"),
         onpress: pressAt,
         toPose: (o) => {
@@ -726,7 +748,6 @@
   let tween = 0;
   function seeFrom(s: typeof seen) {
     seen = s;
-    if (viewStyle === "flat") viewStyle = "3d";
     if (s === "free") return;
     const to = PRESET[s];
     const from = { ...cam };
@@ -758,7 +779,7 @@
     return f.place === "hull" ? [{ b: "On the hull" }, ` of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}`] : f.place === "bay" ? [{ b: "Inside" }, ` ${on}`] : f.place === "port" ? [{ b: "At a side port" }, ` of ${on}`] : f.flip ? [{ b: "Nose to nose" }, ` with ${on}`] : [{ b: f.place === "front" ? "In front" : "Behind" }, ` of ${on}`];
   };
   function hoverAt(L: { x: number; y: number; inside: boolean }) {
-    if (!L.inside || viewStyle === "flat") return void (tip = null);
+    if (!L.inside) return void (tip = null);
     const h = pickAt(L.x, L.y);
     if (placing) {
       if (h.marker !== hover) hover = h.marker;
@@ -790,7 +811,6 @@
   }
   function pressAt(e: PointerEvent) {
     const L = local(e);
-    if (viewStyle === "flat") return;
     const h = pickAt(L.x, L.y);
     if (placing) return void (h.marker !== null && commit(h.marker));
     selected = h.part;
@@ -799,7 +819,6 @@
   // Over the chosen part the wheel stretches it (taken here, before the camera controller sees it); elsewhere the
   // controller zooms.
   function stageWheel(e: WheelEvent) {
-    if (viewStyle === "flat") return;
     const L = local(e);
     // Over the selected part the wheel stretches it, Shift widens; elsewhere it zooms.
     if (!placing && selected && !readonly) {
@@ -893,9 +912,6 @@
     return out;
   });
 
-  // --- the plans, for Chart ---
-  const views = $derived(viewStyle === "flat" && layout?.pieces.length ? shipViews(layout, [Math.max(200, box.w - 40), Math.max(120, box.h / 2 - 60)]) : null);
-
   // --- words ---
   const t = (v: number) => (v >= 100 ? `${sayNumber(v, 0, { decimals: 0 })} t` : `${sayNumber(v, 0, { decimals: v >= 10 ? 1 : 2 })} t`);
   const m3 = (v: number) => `${sayNumber(v, 0, { decimals: v >= 100 ? 0 : 1 })} m³`;
@@ -918,31 +934,14 @@
 <svelte:document onpointermove={docMove} onpointerup={docUp} onkeydown={key} />
 
 {#snippet stageView()}
-  <section class="stage" class:flat={viewStyle === "flat"} bind:this={stage} data-builder-stage>
-    {#if viewStyle === "flat"}
-      {#if views}
-        <div class="plans">
-          {#each [["Side · from port", views.side], ["Top · from above", views.top]] as const as [title, v] (title)}
-            <figure>
-              <figcaption class="flatlabel">{title}</figcaption>
-              <svg viewBox="0 0 {Math.max(200, box.w - 40)} {Math.max(120, box.h / 2 - 60)}" role="img" aria-label="{title} of {recipe.name}">
-                {#each v.paths as p, i (i)}
-                  <path class="{p.system}{p.member && groupOf(selected).includes(p.member) ? ' picked' : ''}" d={p.d} data-part-key={p.member} onclick={() => p.member && !readonly && ((selected = p.member), (tab = "part"))} role="presentation" />
-                {/each}
-              </svg>
-            </figure>
-          {/each}
-        </div>
-      {/if}
-    {:else}
+  <section class="stage" bind:this={stage} data-builder-stage>
       <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
-      {#if noGpu}<p class="nogpu">This device cannot draw 3D: Chart shows the build's side and top.</p>{/if}
-    {/if}
+      {#if noGpu}<p class="nogpu">This device cannot draw 3D, so the build is told in words.</p>{/if}
     <div class="viewbar">
       <div class="vgroup"><span class="lbl">View style</span>
         <div class="seg" role="group" aria-label="View style">
-          <button type="button" aria-pressed={viewStyle === "flat"} onclick={() => (viewStyle = "flat")} data-view="chart">Chart</button>
-          <button type="button" aria-pressed={viewStyle === "3d"} onclick={() => showStyle("3d")} data-view="3d">3D</button>
+          <button type="button" aria-pressed={viewStyle === "3d" && seen === "edge"} onclick={() => (showStyle("3d"), seeFrom("edge"))} title="The model seen side on" data-view="chart">Chart</button>
+          <button type="button" aria-pressed={viewStyle === "3d" && seen !== "edge"} onclick={() => (showStyle("3d"), seen === "edge" && seeFrom("tilted"))} data-view="3d">3D</button>
           <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
           <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
@@ -955,13 +954,13 @@
         </div>
       </div>
       {#if !readonly}
-        <button type="button" class="chip" class:on={cut} aria-pressed={cut} onclick={() => ((cut = !cut), viewStyle === "flat" && (viewStyle = "3d"))} title="Open bays and habitats on this side, so what they hold shows" data-cutaway>Cutaway</button>
+        <button type="button" class="chip" class:on={cut} aria-pressed={cut} onclick={() => (cut = !cut)} title="Open bays and habitats on this side, so what they hold shows" data-cutaway>Cutaway</button>
         <button type="button" class="chip" disabled title="Sensor views come with sensor parts and their fields of view (CM13 part 3)">Sensor views</button>
         <button type="button" class="chip" onclick={doUndo} title="Undo (Ctrl+Z)" data-undo>Undo</button>
-        {#if onport}<button type="button" class="chip" disabled={!about || viewStyle === "flat"} onclick={(e) => e.currentTarget.dispatchEvent(new CustomEvent("sse:take-postcard", { bubbles: true }))} title={!about ? "Keep the build as a design first: a postcard draws a kept design" : viewStyle === "flat" ? "A postcard is taken in 3D or Wireframe" : "Take a postcard: this build from this camera, in this look, kept on a card"} data-take-postcard>Take a postcard</button>{/if}
+        {#if onport}<button type="button" class="chip" disabled={!about} onclick={(e) => e.currentTarget.dispatchEvent(new CustomEvent("sse:take-postcard", { bubbles: true }))} title={!about ? "Keep the build as a design first: a postcard draws a kept design" : "Take a postcard: this build from this camera, in this look, kept on a card"} data-take-postcard>Take a postcard</button>{/if}
       {/if}
     </div>
-    {#if !readonly && viewStyle !== "flat"}
+    {#if !readonly}
       <div class="legend" aria-label="Connection points">
         <span style="color: var(--b-accent)"><i></i>In front / behind</span>
         <span style="color: var(--b-good)"><i></i>On the hull</span>
@@ -1200,7 +1199,11 @@
             {#each assemblies as a (a.id)}<button type="button" onclick={() => ((pop = null), openStation(a))} data-assembly={a.id}><b>{a.name}</b><span>built piece by piece, {a.elements.length} pieces; step through the days it grew</span></button>{/each}
             {#if rockets.length}<span class="lbl">Every rocket flown ({rockets.length})</span>
               <input type="search" class="find" placeholder="Find a rocket: N1, Saturn, Soyuz..." bind:value={rocketFind} aria-label="Find a rocket" data-rocket-find />
-              {#each rocketsShown as r (r.id)}<button type="button" onclick={() => ((pop = null), openRocket(r))} data-rocket={r.id}><b>{r.name}</b><span>{r.year ? `first flew ${r.year}` : ""}{r.launches ? ` · ${r.launches} launch${r.launches === 1 ? "" : "es"} in the pack` : ""}</span></button>{/each}
+              {#each rocketsShown as r (r.id)}<button type="button" onclick={() => ((pop = null), openRocket(r))} data-rocket={r.id}><b>{r.name}</b><span>{rocketLine(r)}</span></button>{/each}
+            {/if}
+            {#if craft.length}<span class="lbl">Every craft from its parts ({craft.length})</span>
+              <input type="search" class="find" placeholder="Find a craft: Soyuz, Voyager, Dragon..." bind:value={craftFind} aria-label="Find a craft" data-craft-find />
+              {#each craftShown as d (d.id)}<button type="button" onclick={() => ((pop = null), openCraft(d))} data-craft={d.id}><b>{d.name}</b><span>{d.year ?? ""}{d.class ? ` · ${d.class}` : ""}</span></button>{/each}
             {/if}
             {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
             {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
@@ -1340,14 +1343,7 @@
   .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--b-accent) 18%, transparent); color: var(--b-ink); }
   .seg button:disabled { color: var(--b-faint); cursor: not-allowed; }
   .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--b-stage) 82%, white) 0%, var(--b-stage) 70%); }
-  .stage.flat { --g1: color-mix(in srgb, var(--b-accent) 7%, transparent); --g2: color-mix(in srgb, var(--b-accent) 3.5%, transparent); background-color: var(--b-ground); background-image: linear-gradient(var(--g1) 1px, transparent 1px), linear-gradient(90deg, var(--g1) 1px, transparent 1px), linear-gradient(var(--g2) 1px, transparent 1px), linear-gradient(90deg, var(--g2) 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-  .plans { position: absolute; inset: 52px 20px 20px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
-  .plans figure { margin: 0; position: relative; min-height: 0; }
-  .plans svg { width: 100%; height: 100%; display: block; }
-  .flatlabel { font-family: var(--b-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--b-accent-ink); text-transform: uppercase; }
-  .plans path { stroke: var(--b-accent); stroke-width: 1; fill: color-mix(in srgb, var(--b-accent) 6%, transparent); stroke-linejoin: round; cursor: pointer; }
-  .plans path.picked { stroke: var(--b-ink); stroke-width: 2; fill: color-mix(in srgb, var(--b-accent) 20%, transparent); }
   .viewbar { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; pointer-events: none; }
   .viewbar > * { pointer-events: auto; }
   .viewbar .seg { background: color-mix(in srgb, var(--b-ground) 82%, transparent); backdrop-filter: blur(6px); }

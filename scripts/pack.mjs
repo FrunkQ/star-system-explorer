@@ -54,14 +54,41 @@ function basePacks() {
   return doc.packs.map((p) => join(root, p.replace(/^packs\/(.*)\.json$/, "packs/$1/pack.json"))).filter(existsSync);
 }
 
-/** Kernel reading of the file: content hash, kinds, and whether it resolves over the base. */
-function kernelInfo(text) {
+/** The bundled texts of the store packs this one requires that the base does not hold, needs first (a store pack may
+ * require another of ours, as History of spaceflight requires Spaceflight history: parts and craft). */
+function siblingNeeds(pack, seen = new Set()) {
+  const base = new Set(basePacks().map((p) => JSON.parse(readFileSync(p, "utf8")).id));
+  const out = [];
+  for (const { id } of pack?.requires ?? []) {
+    if (base.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    const dir = readdirSync(join(root, "store-packs")).find((n) => {
+      try {
+        return JSON.parse(readFileSync(join(root, "store-packs", n, "pack.json"), "utf8")).id === id;
+      } catch {
+        return false;
+      }
+    });
+    if (!dir) continue;
+    const f = readFolder(join(root, "store-packs", dir));
+    out.push(...siblingNeeds(f.pack, seen), f.text);
+  }
+  return out;
+}
+
+/** Kernel reading of the file: content hash, kinds, and whether it resolves over the base (and our packs it needs). */
+function kernelInfo(text, needs = []) {
   const dir = mkdtempSync(join(tmpdir(), "sse-pack-"));
   try {
     const f = join(dir, "pack.json");
     writeFileSync(f, text);
+    const lower = needs.map((t, i) => {
+      const p = join(dir, `need-${i}.json`);
+      writeFileSync(p, t);
+      return p;
+    });
     try {
-      return JSON.parse(execFileSync(sse(), ["pack-info", f, ...basePacks()], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+      return JSON.parse(execFileSync(sse(), ["pack-info", f, ...basePacks(), ...lower], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
     } catch (e) {
       if (e.stdout) return JSON.parse(e.stdout);
       return { problems: [String(e.stderr || e.message).trim()] };
@@ -75,7 +102,7 @@ function check(folder, { quiet = false } = {}) {
   const f = readFolder(folder);
   const c = f.pack ? checkPack(f.pack) : { problems: [], warnings: [] };
   const problems = [...f.problems, ...c.problems];
-  const k = problems.length ? { problems: [] } : kernelInfo(f.text);
+  const k = problems.length ? { problems: [] } : kernelInfo(f.text, siblingNeeds(f.pack));
   problems.push(...(k.problems ?? []).map((p) => `kernel: ${p}`));
   const sha256 = f.text ? createHash("sha256").update(f.text).digest("hex") : "";
   if (!quiet) {

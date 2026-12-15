@@ -4,7 +4,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildStation, pickShape, stationPackData, stationViews, type StationLayout } from "../src/station-design.ts";
+import { buildStation, pickShape, stationPackData, type StationLayout } from "../src/station-design.ts";
 import { stationMesh } from "../src/station-mesh.ts";
 import type { StationSums, StationSumsAsk } from "../../ui-contract/src/index.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
@@ -31,8 +31,7 @@ test("about two dozen shapes, on every place, each building without error", asyn
     assert.ok(l.parts.length > 0 && Number.isFinite(l.size_m) && l.size_m > 0, id);
     const m = stationMesh(l, { segments: 12, panel_m: 4 });
     assert.ok(m.triangles > 0, `${id} has a model`);
-    const v = stationViews(l, [560, 240]);
-    assert.ok(v.top.paths.length > 0 && v.side.paths.every((p) => !p.d.includes("NaN")), `${id} plans`);
+    assert.ok(m.bounds.flat().every(Number.isFinite), `${id} model has no NaN`);
   }
 });
 

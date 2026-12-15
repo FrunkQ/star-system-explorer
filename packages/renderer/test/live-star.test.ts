@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawLiveStar, flareProfile, flaresAt, readLiveStar, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
+import { drawLiveStar, flareProfile, flaresAt, partnerOf, readLiveStar, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
 
 const DAY = 86400;
 const sun = (over: Partial<LiveStar> = {}): LiveStar => ({
@@ -64,6 +64,27 @@ test("read from the kernel: facts and activity, or why there is nothing true to 
   assert.equal(got.age_s, 1e17);
   assert.equal(got.activity.regime, "solar");
   assert.match(String(await readLiveStar(reader({}), "sys", "sys/s")), /nothing true to draw/);
+});
+
+test("GP5: a star is read with its nearest partner star, whichever way round the orbit is written", async () => {
+  const facts = {
+    sys: { "system.age": 1e17 },
+    "sys/a": { "body.kind": "star", "star.effective_temperature": 3700, "body.mass": 1e30, "body.radius": 3e8 },
+    "sys/hole": { "body.kind": "star", "body.mass": 1.6e31, "orbit.host": "sys/a", "orbit.semi_major_axis": 1.8e9 },
+    "sys/far": { "body.kind": "star", "star.effective_temperature": 5000, "body.mass": 1.6e30, "orbit.host": "sys/a", "orbit.semi_major_axis": 3e13 },
+    "sys/a/body:1": { "body.kind": "planet", "body.mass": 6e24, "orbit.host": "sys/a", "orbit.semi_major_axis": 1e9 },
+  };
+  // A black hole has no surface temperature: it is still a partner; a planet, closer, is not.
+  assert.deepEqual(partnerOf(facts as never, "sys/a"), { semi_major_axis_m: 1.8e9, mass_kg: 1.6e31 });
+  assert.deepEqual(partnerOf(facts as never, "sys/far"), { semi_major_axis_m: 3e13, mass_kg: 1e30 });
+  assert.equal(partnerOf({ "sys/a": facts["sys/a"] } as never, "sys/a"), null);
+  let asked: unknown = null;
+  const reader: StarReader = {
+    resolvedSystem: async () => ({ ok: true, result: { facts: facts as never } }),
+    readActivity: async (ask) => ((asked = ask.stars[0]), { ok: true, stars: [{ activity: {}, moment: {} } as never] }),
+  };
+  assert.ok(typeof (await readLiveStar(reader, "sys", "sys/a")) !== "string");
+  assert.deepEqual((asked as { partner?: unknown }).partner, { semi_major_axis_m: 1.8e9, mass_kg: 1.6e31 });
 });
 
 test("a picture every span of star time shows a flare that peaked between pictures, however brief", () => {

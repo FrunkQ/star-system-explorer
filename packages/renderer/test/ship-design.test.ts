@@ -6,8 +6,9 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { designShip, narrateDesign, needsFrom, remixes, shipViews, type DesignOverrides, type DesignRules, type DesignShip, type Needs, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
+import { designShip, narrateDesign, needsFrom, remixes, type DesignOverrides, type DesignRules, type DesignShip, type Needs, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
 import { type ShipRecord } from "../src/ship.ts";
+import { shipMesh } from "../src/ship-mesh.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
 
@@ -70,28 +71,14 @@ test("sizes set by hand win and are said", async () => {
   assert.match(narrateDesign(l, STYLES.spine!), /Set by hand: crew\./);
 });
 
-test("side and top views: every system drawn, call-outs inside the frame and clear of each other", async () => {
+test("the model: every ship and style draws, with no NaN, and a torch's radiators reach past its hull", async () => {
   for (const s of [TORCH, CHEM])
     for (const [id, style] of Object.entries(STYLES)) {
       const l = designShip(s, await needsOf(s), id, style, 2);
-      for (const fit of ["all", "hull"] as const) {
-        const v = shipViews(l, [560, 220], fit);
-        for (const view of [v.side, v.top]) {
-          for (const sys of new Set(l.pieces.map((p) => p.system))) assert.ok(view.paths.some((p) => p.system === sys), `${id} ${sys}`);
-          for (const above of [true, false]) {
-            const row = view.callouts.filter((c) => c.above === above).sort((p, q) => p.label[0] - q.label[0]);
-            for (const c of row) assert.ok(c.label[0] >= 0 && c.label[0] <= 560, `${c.text} at ${c.label[0]}`);
-            // Labels that fit side by side never overlap (more text than the frame holds would have to).
-            const room = row.reduce((a, c) => a + c.text.length * 5.6 + 10, 0) <= 560;
-            for (let i = 1; room && i < row.length; i++) {
-              const gap = row[i]!.label[0] - row[i - 1]!.label[0];
-              const need = (row[i]!.text.length + row[i - 1]!.text.length) * 2.8 + 10;
-              assert.ok(gap >= need - 1e-6, `${row[i - 1]!.text} and ${row[i]!.text} overlap`);
-            }
-          }
-        }
-        if (fit === "hull" && s === TORCH) assert.ok(v.clipped, "the torch's radiators run off a hull picture");
-      }
+      const m = shipMesh(l, { segments: 12, panel_m: 2 });
+      assert.ok(m.triangles > 0 && m.bounds.flat().every(Number.isFinite), id);
+      const span = (b: typeof m.bounds) => Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]);
+      if (s === TORCH) assert.ok(span(m.bounds) > span(m.hull_bounds), `${id}: the torch's radiators run off its hull`);
     }
   assert.match(narrateDesign(designShip(TORCH, await needsOf(TORCH), "sleek", STYLES.sleek!, 1), STYLES.sleek!), /nowhere to put this much radiator/);
 });

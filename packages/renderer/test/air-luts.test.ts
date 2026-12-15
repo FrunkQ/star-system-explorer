@@ -40,3 +40,16 @@ test("light scattered many times is blue, grows with thicker air, and is none in
   readMultiple(thick, 0, -0.9, out);
   assert.ok(out[2]! < earth / 50, `night ${out[2]}`);
 });
+
+test("a thin air for its world's size gives finite tables: no NaN from marching into the ground (15 Dec 2026)", () => {
+  // An imported V3 world: 1.03 bar on a 6,913 km radius, scale height 6.8 km (0.00098 radii). The ground row's downward
+  // directions were marched into the world, the density there grew as exp(depth / H) until it overflowed, the
+  // multiple-scattering row went NaN, and True drew the whole lit disc black. Earth (0.0013) sat just above the edge.
+  for (const scale_height of [0.0005, 0.00098, 0.0013]) {
+    const l = airLuts({ beta: EARTH.beta, scale_height }, 64, 20);
+    const bad = [...l.multiple, ...l.transmittance].filter((x) => !Number.isFinite(x)).length;
+    assert.equal(bad, 0, `scale height ${scale_height}: ${bad} entries not finite`);
+    readMultiple(l, 0, 1, out);
+    assert.ok(out[2]! > 0.001 && out[2]! < 0.1, `ground blue ψ_ms ${out[2]} at scale height ${scale_height}`);
+  }
+});

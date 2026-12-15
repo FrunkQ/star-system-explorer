@@ -26,6 +26,16 @@ export interface Hole {
   bx: number;
   by: number;
   half: number;
+  /**
+   * A roof's arched edge at a mouth (see `wide`): the strip opens from nothing at a to `half` at b as a quarter
+   * ellipse each side, plus this much more (the slumped rim) all along. Absent: a plain strip or disc.
+   */
+  arch?: number;
+}
+
+/** How far across a hole reaches at `t` along it (0 at a, 1 at b): its half-width, or its arch's there. */
+export function holeHalfAt(h: Hole, t: number): number {
+  return h.arch === undefined ? h.half : h.half * Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t))) + h.arch;
 }
 
 /** One straight stretch of a solid's walkable inside: floor heights at each end, its height, whether open to the sky. */
@@ -192,6 +202,9 @@ interface Zone {
   Rb: number;
   Ha: number;
   Hb: number;
+  /** The standing roof's passage at each mouth (its half-width and height), which the open run's own tapers to. */
+  Na?: { half: number; h: number };
+  Nb?: { half: number; h: number };
 }
 
 /**
@@ -207,6 +220,29 @@ function wide(q: { half: number; zone?: Zone }, s: number): number {
   if (z.a !== null && z.Ra > 0) h = Math.min(h, arc(s - z.a, z.Ra, z.Ha));
   if (z.b !== null && z.Rb > 0) h = Math.min(h, arc(z.b - s, z.Rb, z.Hb));
   return Math.max(0, h / q.half);
+}
+
+/**
+ * The passage's own cross-section under a roof's arched edge, `s` metres along: its half-width as a share of the
+ * piece's and its height, running from the piece's own to the roofed neighbour's at the mouth, so the passage meets
+ * the passage under the roof with no step (a step across the full height drew as a flat slab, RTX 4070, 15 Dec).
+ */
+function tube(q: { half: number; h: number; zone?: Zone }, s: number): { w: number; h: number } {
+  const z = q.zone;
+  let w = 1;
+  let h = q.h;
+  let best = 0;
+  const near = (d: number, R: number, N?: { half: number; h: number }) => {
+    if (!N || !(R > 0) || d >= R) return;
+    const g = 1 - Math.max(0, d) / R;
+    if (g <= best) return;
+    best = g;
+    w = 1 + g * (N.half / q.half - 1);
+    h = q.h + g * (N.h - q.h);
+  };
+  if (z && z.a !== null) near(s - z.a, z.Ra, z.Na);
+  if (z && z.b !== null) near(z.b - s, z.Rb, z.Nb);
+  return { w, h };
 }
 
 /** Whether any of the stretch s0..s1 lies where a roof's edge narrows the opening. */
@@ -256,7 +292,7 @@ function along(ax: number, ay: number, bx: number, by: number, x: number, y: num
 export function inHole(h: Hole, x: number, y: number): boolean {
   if (h.ax === h.bx && h.ay === h.by) return Math.hypot(x - h.ax, y - h.ay) < h.half;
   const { off, t } = along(h.ax, h.ay, h.bx, h.by, x, y);
-  return t >= 0 && t <= 1 && off < h.half;
+  return t >= 0 && t <= 1 && off < holeHalfAt(h, t);
 }
 
 /** Whether a block's footprint holds (x, y). */
@@ -436,7 +472,17 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const runL = pieces[i1]!.s1 - pieces[i0]!.s0;
     const both = mouthA !== null && mouthB !== null;
     const [Ha, Hb] = [pieces[i0]!.half, pieces[i1]!.half];
-    q.zone = { a: mouthA, b: mouthB, Ra: Math.min(Ha, both ? runL / 2 : runL), Rb: Math.min(Hb, both ? runL / 2 : runL), Ha, Hb };
+    const [na, nb] = [i0 > 0 ? pieces[i0 - 1]! : null, i1 < pieces.length - 1 ? pieces[i1 + 1]! : null];
+    q.zone = {
+      a: mouthA,
+      b: mouthB,
+      Ra: Math.min(Ha, both ? runL / 2 : runL),
+      Rb: Math.min(Hb, both ? runL / 2 : runL),
+      Ha,
+      Hb,
+      ...(na ? { Na: { half: na.half, h: na.h } } : {}),
+      ...(nb ? { Nb: { half: nb.half, h: nb.h } } : {}),
+    };
   }
   // Daylight share at a point `s` metres along: falls off over one width from the nearest open piece.
   const opens = pieces.filter((q) => q.open).map((q) => [q.s0, q.s1, q.half * 2] as const);
@@ -509,8 +555,14 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   const LOW = 3;
   /** Index of the left foot (the first rubble point) in a section. */
   const FOOT = 2 + UP + 3 + LOW;
+  /**
+   * A section point. Rock under the roof's arched edge is drawn with the open cut's own (the ground's material and
+   * light): the roof's underside over it is a caster in the shadow picture, so the sun leaves it where the roof
+   * shades it, the edge of that shade as soft as any shadow's. (Drawn on the roofed rock's path instead, its seam
+   * with the sunlit rubble followed the rubble's points, saw-toothed, and its rock read flat brown: RTX 4070, 15 Dec.)
+   */
   type Pt = { c: number; z: number; kind: "rim" | "edge" | "wall" | "rubble"; t: number };
-  const section = (q: P, u: number, k: number): Pt[] => {
+  const section = (q: P, u: number, kOpen: number): Pt[] => {
     const A = q.rimAt![0];
     const B = q.rimAt![1];
     const cx = q.ax + u * (q.bx - q.ax);
@@ -520,18 +572,24 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const sAt = q.s0 + u * (q.s1 - q.s0);
     const lo = looseOf(q, 0) * (1 - u) + looseOf(q, 1) * u;
     const rw = lo > 0 ? lo / A.tan : 0;
+    // The passage's own width (W, a share of the piece's) and height here: the piece's, or tapering to a roofed
+    // neighbour's under the roof's edge.
+    const T = tube(q, sAt);
+    const W = T.w;
+    const H = T.h;
+    const k = Math.min(kOpen, W);
     const g = (c: number) => groundZ(cx + sd[0] * q.half * c, cy + sd[1] * q.half * c);
-    const edge = (c: number) => (lo > 0 ? g(c) - lo : Math.max(fz + q.h, g(c) + WALL_ABOVE));
-    const heap = (c: number) => heapAt(A.heap, A.tan, q.half, c * q.half) * (1 - u) + heapAt(B.heap, B.tan, q.half, c * q.half) * u;
+    const edge = (c: number) => (lo > 0 ? g(c) - lo : Math.max(fz + H, g(c) + WALL_ABOVE));
+    const heap = (c: number) => heapAt(A.heap, A.tan, q.half * W, c * q.half) * (1 - u) + heapAt(B.heap, B.tan, q.half * W, c * q.half) * u;
     const rub = (c: number) => fz + heap(c);
     const half = (sg: -1 | 1): Pt[] => {
       const e = edge(sg * k);
-      const foot = rub(sg);
+      const foot = rub(sg * W);
       const tOf = (z: number) => (e > foot ? Math.max(0, Math.min(1, (z - foot) / (e - foot))) : 0);
-      const am = Math.max(k, 0.7);
-      const z1 = Math.min(e, Math.max(fz + archU(k) * q.h, rub(sg * k)));
-      const zm = Math.min(z1, Math.max(fz + archU(am) * q.h, rub(sg * am)));
-      const z2 = Math.min(zm, Math.max(fz + archU(1) * q.h, foot));
+      const am = Math.max(k, 0.7 * W);
+      const z1 = Math.min(e, Math.max(fz + archU(k / W) * H, rub(sg * k)));
+      const zm = Math.min(z1, Math.max(fz + archU(am / W) * H, rub(sg * am)));
+      const z2 = Math.min(zm, Math.max(fz + archU(1) * H, foot));
       const out: Pt[] = [
         { c: sg * (k + rw / q.half), z: lo > 0 ? g(sg * (k + rw / q.half)) : e, kind: "rim", t: 0 },
         { c: sg * k, z: e, kind: "edge", t: 1 },
@@ -540,17 +598,17 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         const z = e + (i / (UP + 1)) * (z1 - e);
         out.push({ c: sg * k, z, kind: "wall", t: tOf(z) });
       }
-      out.push({ c: sg * k, z: z1, kind: "wall", t: tOf(z1) }, { c: sg * am, z: zm, kind: "wall", t: tOf(zm) }, { c: sg, z: z2, kind: "wall", t: tOf(z2) });
+      out.push({ c: sg * k, z: z1, kind: "wall", t: tOf(z1) }, { c: sg * am, z: zm, kind: "wall", t: tOf(zm) }, { c: sg * W, z: z2, kind: "wall", t: tOf(z2) });
       for (let i = 1; i <= LOW; i++) {
         const z = z2 + (i / (LOW + 1)) * (foot - z2);
-        out.push({ c: sg, z, kind: "wall", t: tOf(z) });
+        out.push({ c: sg * W, z, kind: "wall", t: tOf(z) });
       }
       return out;
     };
     const across: Pt[] = [];
     for (let i = 0; i <= ACROSS; i++) {
-      const c = -1 + (2 * i) / ACROSS;
-      across.push({ c, z: rub(c) + rubbleRough(q, sAt, c, heap(c)), kind: "rubble", t: 0 });
+      const c = W * (-1 + (2 * i) / ACROSS);
+      across.push({ c, z: rub(c) + rubbleRough(q, sAt, c / W, heap(c)), kind: "rubble", t: 0 });
     }
     return [...half(-1), ...across, ...half(1).reverse()];
   };
@@ -608,7 +666,10 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         quad(rows[j]![i]!, rows[j + 1]![i]!, rows[j + 1]![i + 1]!, rows[j]![i + 1]!, [rm[0] * -up, rm[1] * -up, upright ? 0 : dr]);
       }
     }
-    holes.push({ ax: x, ay: y, bx: x, by: y, half: q.half + Math.max(0, R.rim - HOLE_INSIDE) });
+    // Half a disc beyond the end (a quarter-ellipse hole from the tip back to the end is a half circle): a whole disc
+    // reached back past a short run's other end into the roof there (seen as a flat sheet in the pit, 15 Dec).
+    const rr = q.half + Math.max(0, R.rim - HOLE_INSIDE);
+    holes.push({ ax: x + o[0] * rr, ay: y + o[1] * rr, bx: x, by: y, half: rr, arch: 0 });
     // Feet over the rounded end stand on its floor (a strip most of the way out, so feet never stand in the air).
     const reach = q.half * 0.7;
     extra.push({ ax: x, ay: y, bx: x + o[0] * reach, by: y + o[1] * reach, half: reach, fa: fz, fb: fz, h: q.h, open: true, heap: { tan: R.tan, a: R.heap, b: R.heap } });
@@ -753,19 +814,41 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         quad(rows[j]![i]!, rows[j]![i + 1]!, rows[j + 1]![i + 1]!, rows[j + 1]![i]!, [side[0] * -dz, side[1] * -dz, upright ? 0 : dc]);
       }
     }
-    // The ground cut away: one strip along an open piece, or a strip per slice where the roof's edge narrows it.
+    // The ground cut away: one strip along an open piece; where the roof's edge narrows it at a mouth in this piece,
+    // one half-ellipse there (`Hole.arch`) and a strip for the rest. The ground draws only the nearest few dozen
+    // cuts, so a strip per slice left far openings half cut (ragged, with ground across them: RTX 4070, 15 Dec).
     const t = [(q.bx - q.ax) / (len || 1), (q.by - q.ay) / (len || 1)] as const;
-    if (!narrow) {
-      holes.push({ ax: q.ax - t[0] * 0.01, ay: q.ay - t[1] * 0.01, bx: q.bx + t[0] * 0.01, by: q.by + t[1] * 0.01, half: holeHalf(q) });
+    const at0 = (u: number): [number, number] => [q.ax + u * (q.bx - q.ax), q.ay + u * (q.by - q.ay)];
+    let u0 = 0;
+    let u1 = 1;
+    const rimW = (end: 0 | 1) => Math.max(0, q.rimAt![end].rim - HOLE_INSIDE);
+    if (z && z.a !== null && Math.abs(q.s0 - z.a) < 1e-6 && z.Ra > 0 && z.Ra <= len + 1e-6) {
+      u0 = z.Ra / len;
+      const [ex, ey] = at0(u0);
+      holes.push({ ax: q.ax, ay: q.ay, bx: ex + t[0] * 0.01, by: ey + t[1] * 0.01, half: q.half, arch: rimW(0) });
+    }
+    if (z && z.b !== null && Math.abs(q.s1 - z.b) < 1e-6 && z.Rb > 0 && z.Rb <= len - u0 * len + 1e-6) {
+      u1 = 1 - z.Rb / len;
+      const [sx, sy] = at0(u1);
+      holes.push({ ax: q.bx, ay: q.by, bx: sx - t[0] * 0.01, by: sy - t[1] * 0.01, half: q.half, arch: rimW(1) });
+    }
+    if (!narrow || !zoned(q, q.s0 + u0 * len, q.s0 + u1 * len)) {
+      if (u1 - u0 > 1e-6) {
+        const [ax, ay] = at0(u0);
+        const [bx, by] = at0(u1);
+        holes.push({ ax: ax - t[0] * 0.01, ay: ay - t[1] * 0.01, bx: bx + t[0] * 0.01, by: by + t[1] * 0.01, half: holeHalf(q) });
+      }
       return;
     }
+    // A roof's edge reaching past this piece (rare: a run shorter than its neighbours' pieces): a strip per slice.
     for (let j = 0; j < J; j++) {
       const k = Math.min(ks[j]!, ks[j + 1]!);
-      const u0 = j / J;
-      const u1 = (j + 1) / J;
-      const lo = Math.min(looseOf(q, 0) * (1 - u0) + looseOf(q, 1) * u0, looseOf(q, 0) * (1 - u1) + looseOf(q, 1) * u1);
+      const v0 = j / J;
+      const v1 = (j + 1) / J;
+      if (v1 <= u0 || v0 >= u1) continue;
+      const lo = Math.min(looseOf(q, 0) * (1 - v0) + looseOf(q, 1) * v0, looseOf(q, 0) * (1 - v1) + looseOf(q, 1) * v1);
       const hh = q.half * k + Math.max(0, (lo > 0 ? lo / tan : 0) - HOLE_INSIDE);
-      if (hh > 0) holes.push({ ax: q.ax + u0 * (q.bx - q.ax) - t[0] * 0.01, ay: q.ay + u0 * (q.by - q.ay) - t[1] * 0.01, bx: q.ax + u1 * (q.bx - q.ax) + t[0] * 0.01, by: q.ay + u1 * (q.by - q.ay) + t[1] * 0.01, half: hh });
+      if (hh > 0) holes.push({ ax: q.ax + v0 * (q.bx - q.ax) - t[0] * 0.01, ay: q.ay + v0 * (q.by - q.ay) - t[1] * 0.01, bx: q.ax + v1 * (q.bx - q.ax) + t[0] * 0.01, by: q.ay + v1 * (q.by - q.ay) + t[1] * 0.01, half: hh });
     }
   };
   for (let k = 0; k < pieces.length; k++) {
@@ -799,9 +882,25 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     } else {
       // Open: the cross-section swept from end to end (rim, walls, rubble), the ground cut away above it.
       sweepOpen(q, la, lb, side);
-      // Round a bend in an open stretch, a disc fills the gap between two strips.
-      const hh = q.half * wide(q, q.s0) + Math.max(0, (q.rimAt![0].rim ?? 0) - HOLE_INSIDE);
-      if (k > 0 && pieces[k - 1]!.open && q.sa !== pieces[k - 1]!.sb && hh > 0) holes.push({ ax: q.ax, ay: q.ay, bx: q.ax, by: q.ay, half: hh });
+      // Round a bend in an open stretch the two strips' square ends leave a wedge of ground outside the bend (seen as a
+      // thin beam across the opening: RTX 4070, 15 Dec). The walls meet in a mitre on the node's bisector, so each
+      // strip runs on past the node by half · tan(bend / 2), which ends it exactly at the mitre's corner. (A disc there
+      // reached back past the run's roofed ends into the roof: a flat sheet in the pits, 15 Dec.)
+      const pv = pieces[k - 1];
+      if (pv && pv.open) {
+        const pl = Math.hypot(pv.bx - pv.ax, pv.by - pv.ay) || 1;
+        const tp = [(pv.bx - pv.ax) / pl, (pv.by - pv.ay) / pl] as const;
+        const cos = Math.max(-1, Math.min(1, tp[0] * t[0] + tp[1] * t[1]));
+        const tanHalf = Math.sqrt((1 - cos) / (1 + cos));
+        // Where the roof's arched edge narrows the run, no further than that half ellipse is long.
+        const along = (w: P) => (w.zone ? Math.min(w.zone.a !== null ? w.zone.Ra : Infinity, w.zone.b !== null ? w.zone.Rb : Infinity) : Infinity);
+        const hA = pv.half * wide(pv, pv.s1) + Math.max(0, (pv.rimAt![1].rim ?? 0) - HOLE_INSIDE);
+        const hB = q.half * wide(q, q.s0) + Math.max(0, (q.rimAt![0].rim ?? 0) - HOLE_INSIDE);
+        const eA = Math.min(hA * tanHalf, dl, along(q));
+        const eB = Math.min(hB * tanHalf, pl, along(pv));
+        if (eA > 1e-3) holes.push({ ax: q.ax, ay: q.ay, bx: q.ax + tp[0] * eA, by: q.ay + tp[1] * eA, half: hA });
+        if (eB > 1e-3) holes.push({ ax: q.ax, ay: q.ay, bx: q.ax - t[0] * eB, by: q.ay - t[1] * eB, half: hB });
+      }
     }
     // Where a passage ends, a wall closes the cross-section (the whole arch at a blind end); where open meets roofed
     // the opening has narrowed to nothing under the roof's arched edge, and only its rim runs on round the tip.
@@ -839,8 +938,9 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
       }
       // Where the passage changes width at a joint, the rock between the two cross-sections, seen from the wider
       // piece (else a slit in the walls that shows the ground beyond). Up to the ground beside an open piece, up the
-      // arch's upright sides beside a roofed one.
-      if (end === 1 && nb && Math.abs(nb.half - q.half) > 0.01 * q.half && Math.hypot(nb.ax - q.bx, nb.ay - q.by) < 0.5) {
+      // arch's upright sides beside a roofed one. Not at a mouth: there the open run's own passage tapers to the
+      // roofed one's under the roof's edge (`tube`).
+      if (end === 1 && nb && q.open === nb.open && Math.abs(nb.half - q.half) > 0.01 * q.half && Math.hypot(nb.ax - q.bx, nb.ay - q.by) < 0.5) {
         const W = nb.half > q.half ? nb : q;
         const we = W === nb ? 0 : 1;
         const lo = Math.min(nb.half, q.half) / W.half;
@@ -935,7 +1035,7 @@ export function groundMaterialMesh(parts: readonly { positions: Float32Array; in
   if (!ni) return null;
   const positions = new Float32Array(nv * 3);
   const albedo = new Float32Array(nv * 3);
-  const kind = new Float32Array(nv);
+  const kind = new Float32Array(nv).fill(-1);
   const indices = new Uint32Array(ni);
   let v = 0;
   let i = 0;

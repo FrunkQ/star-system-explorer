@@ -1,0 +1,179 @@
+{
+ "format": "sse.assembly/1",
+ "id": "tiangong",
+ "name": "Tiangong",
+ "about": "China's station built piece by piece: Tianhe, then the Wentian and Mengtian labs, each docked at the front and moved to a side port. Sizes and ports estimated from photographs. x points forward, z up.",
+ "sources": {
+  "cmsa": "China Manned Space Agency mission pages, https://www.cmse.gov.cn/ (unverified until the paper search)"
+ },
+ "elements": [
+  {
+   "key": "tianhe",
+   "part": "tianhe",
+   "placements": [
+    {
+     "from": "2021-04-29"
+    }
+   ],
+   "src": "cmsa",
+   "mark": "recorded",
+   "why": "the core module, launched on a Long March 5B"
+  },
+  {
+   "key": "tianhe-wing-l",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2021-04-29",
+     "on": "tianhe",
+     "place": "hull",
+     "along": 0.6,
+     "clock_deg": 90,
+     "length_m": 2.8,
+     "radius_m": 0.6
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its two arrays"
+  },
+  {
+   "key": "tianhe-wing-r",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2021-04-29",
+     "on": "tianhe",
+     "place": "hull",
+     "along": 0.6,
+     "clock_deg": 270,
+     "length_m": 2.8,
+     "radius_m": 0.6
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its two arrays"
+  },
+  {
+   "key": "wentian",
+   "part": "tcm-lab",
+   "placements": [
+    {
+     "from": "2022-07-24",
+     "on": "tianhe",
+     "place": "front",
+     "flip": true
+    },
+    {
+     "from": "2022-09-30",
+     "on": "tianhe",
+     "place": "port",
+     "point": "node-left",
+     "flip": true
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "docked at the front port and moved round to a side port"
+  },
+  {
+   "key": "wentian-wings",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2022-07-24",
+     "on": "wentian",
+     "place": "hull",
+     "along": 0.15,
+     "clock_deg": 0,
+     "length_m": 4.0,
+     "radius_m": 1.4
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its long arrays",
+   "sym": "wt"
+  },
+  {
+   "key": "wentian-wings-b",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2022-07-24",
+     "on": "wentian",
+     "place": "hull",
+     "along": 0.15,
+     "clock_deg": 180,
+     "length_m": 4.0,
+     "radius_m": 1.4
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its long arrays",
+   "sym": "wt"
+  },
+  {
+   "key": "mengtian",
+   "part": "tcm-lab",
+   "placements": [
+    {
+     "from": "2022-10-31",
+     "on": "tianhe",
+     "place": "front",
+     "flip": true
+    },
+    {
+     "from": "2022-11-03",
+     "on": "tianhe",
+     "place": "port",
+     "point": "node-right",
+     "flip": true
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "docked at the front port and moved round to the other side port"
+  },
+  {
+   "key": "mengtian-wings",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2022-10-31",
+     "on": "mengtian",
+     "place": "hull",
+     "along": 0.15,
+     "clock_deg": 0,
+     "length_m": 4.0,
+     "radius_m": 1.4
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its long arrays",
+   "sym": "mt"
+  },
+  {
+   "key": "mengtian-wings-b",
+   "part": "sf-panel",
+   "placements": [
+    {
+     "from": "2022-10-31",
+     "on": "mengtian",
+     "place": "hull",
+     "along": 0.15,
+     "clock_deg": 180,
+     "length_m": 4.0,
+     "radius_m": 1.4
+    }
+   ],
+   "src": "cmsa",
+   "mark": "estimated",
+   "why": "its long arrays",
+   "sym": "mt"
+  }
+ ]
+}

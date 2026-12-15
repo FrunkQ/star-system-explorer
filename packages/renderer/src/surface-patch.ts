@@ -183,6 +183,18 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
 }
 
 /**
+ * The flown eye's height (m, site frame) for the kernel track's height `track_z`: the kernel flies down to its own
+ * ground at the site (`kernel_site_z`), the lander sets down on the drawn ground there (`drawn_site_z`, the baked
+ * ground's finer heights, which can stand tens of metres above it), so the track is lifted by the difference and kept
+ * `clear_m` over the drawn ground under the eye (`drawn_under_z`; NaN where none is drawn). Kept over the kernel's
+ * coarser ground instead, the eye sank inside Kala Patthar's top in the last second of the Everest flight (15 Dec 2026).
+ */
+export function flownEyeZ(track_z: number, kernel_site_z: number, drawn_site_z: number, drawn_under_z: number, clear_m = 3): number {
+  const z = track_z + (Number.isFinite(drawn_site_z) ? drawn_site_z - kernel_site_z : 0);
+  return Number.isFinite(drawn_under_z) ? Math.max(z, drawn_under_z + clear_m) : z;
+}
+
+/**
  * How much of the star's disc the eye sees past the ground (0 to 1): the ground's highest angle above the eye along
  * the star's bearing, against the star's elevation and angular radius (the share of the disc's height above it).
  * `groundAt(x, y)` is the ground's height in the site's frame (m); the curve is taken off with the distance from the
@@ -208,6 +220,20 @@ export function sunSeenFrom(eye: readonly [number, number, number], sun: readonl
 }
 
 /** One point of ground for a mesh: height above the datum, and what lies there. */
+/** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
+export const COVER_ICE = 4;
+
+/**
+ * Whether a cover is drawn as a liquid's own surface over the floor (the sea's mesh, smooth, no rocks, no structure):
+ * water, magma and hydrocarbon wherever they lie, and ice only where it floats on a sea (its floor below the sea's
+ * level, `depth` > 0). Ice on land is solid ground: Everest's summit and glaciers are drawn as ground in the ice's own
+ * colour with the snow structures and the kernel's heights (they drew as a flat sheet of "sea" at the ice's height,
+ * smooth and grey: the trailer's Everest flight, 15 Dec 2026).
+ */
+export function wetCover(cover: number, depth: number): boolean {
+  return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
+}
+
 export interface GroundPoint {
   z: number;
   cover: number;
@@ -263,8 +289,9 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       positions[k * 3 + 1] = y;
       positions[k * 3 + 2] = g.z - curveDrop(Math.hypot(x, y), radius_m);
       kernel_z[k] = g.kernel_z ?? g.z;
-      wet[k] = g.cover !== 0 ? 1 : 0;
-      depth[k] = g.cover !== 0 ? g.depth : 0;
+      const w = wetCover(g.cover, g.depth);
+      wet[k] = w ? 1 : 0;
+      depth[k] = w ? g.depth : 0;
       floor[k] = g.albedo;
       const c = groundColours(g);
       albedo.set(c.albedo, k * 3);
