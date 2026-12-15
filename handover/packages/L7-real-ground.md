@@ -115,3 +115,23 @@ mountain. Alex chose (13 Dec 17:35) "Yes, a small Everest patch".
   8,500 m; red at 6.5 km without the files), the decode totals check covers detail levels.
 - Known: generated features sized against the globe's resolution (`fills`, about 39 km) still stack on the patch's
   real ground (they would be dropped down to the patch's own 0.6 km there).
+
+## Part 4 (15 Dec): Earth's ice sheets
+Earth's heights (Terrain Tiles, ETOPO1 bedrock) put Greenland at -27 to 1,400 m at 73 N and much of Antarctica below
+sea level, so the climate made 40 to 56% of the 82.5 and 87.5 S bands sea (coordinator 10 Dec, ocean currents test).
+- **Ice map.** `earth-ice-L0/L1.srg`: NOAA ETOPO 2022 (60 arc-second) ice surface minus bedrock, averaged to 4
+  arc-minutes and packed on the kernel's grid on Alex's PC (NOAA is closed to cloud sessions); 47 KB. Cells whose ice
+  surface lay below sea level (the two grids disagreeing about the sea floor) were set to none (86,316 cells).
+- **Ground.** `Measured::height` is the bedrock plus grounded ice; `bed_height`, `ice_m`, `grounded_ice_m` and
+  `ice_floats` read them apart. Grounded ice 20 m or thicker is ice cover (`MEASURED_ICE_COVER_M`).
+- **Where ice floats.** The weight rule (ice 917 over sea water 1,028 kg/m3) grounded the middle of the Ross shelf:
+  the heights' sea floor (ETOPO1) and the ice map's (ETOPO 2022) differ by tens of metres there, and the shelf's
+  margin is only a few. So the shelves come from measured outlines: Natural Earth 1:10m Antarctic ice shelves (public
+  domain), each sample's share per mille in `earth-shelf-L0/L1.srg` (10 KB, `build-real-ground.py` on a 0.02 degree
+  raster); ice floats where over half the sample is shelf. The weight rule stays for a world with ice but no outlines.
+- Test `earths_ice_sheets_stand_on_its_bedrock`: Summit ice over 2,500 m on bedrock under 1,500 m, surface 2.9 to
+  3.5 km; Dome A over 3.5 km; Vostok grounded over 3 km; Byrd grounded on rock below sea level; Ross floats with sea
+  beneath; Sahara no ice; 80 to 90 S 88% land by area (bedrock alone 54%), the rest the Ross and Filchner-Ronne shelves.
+  Red without the ice files (Summit at its bedrock) and without the shelf files (Ross grounded).
+- Not modelled (Alex asked 11 Dec): the ice's weight pressing the bedrock down and its rebound, and melt adding to the
+  sea; the ice is a fixed measured fact.

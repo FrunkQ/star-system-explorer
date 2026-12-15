@@ -151,3 +151,24 @@ test("a zoom then a ride is one way of arriving, kept through a change of start"
   assert.match(travelLine(list[0]!), /^Zoom in from our galaxy: .*, then along the route$/);
   assert.equal(travelLine({ ...base, travel: along }), "Along the route");
 });
+
+test("a route card sent outside takes its route: the campaign's own flight as a clip, a pack's as the pack named, else why (TL7)", async () => {
+  const { routeForSending, flightEvents, flightClipFrom, FLIGHT_CLIP_MOST_BYTES } = await import("../src/index.ts");
+  const route = { ship: "kestrel-1", from_s: 100, to_s: 900 };
+  const log = { construct: "kestrel-1", name: "Kestrel One", pieces: [{ from_s: 0, state: { kind: "orbit" } }], events: [{ at_s: 50, kind: "launch" }, { at_s: 400, kind: "flyby", mark: "recorded" }, { at_s: 800, kind: "capture" }, { kind: "bad" }] };
+  const own = routeForSending(route, log, { id: "sse.sol-today", version: "0.4.0" });
+  assert.ok("flight" in own, "the campaign's own flight goes as a clip, even with a history pack in force");
+  assert.equal(own.flight.events.length, 3, "events that do not read are dropped");
+  assert.deepEqual(flightEvents(own.flight, route.from_s, route.to_s).map((e) => [e.kind, e.mark]), [["flyby", "recorded"], ["capture", ""]]);
+  // A pack's flight is not in the record: no pieces come back for it, and the pack goes named instead of a copy.
+  const empty = { construct: "voyager-2", name: "", pieces: [], events: [] };
+  assert.deepEqual(routeForSending({ ship: "voyager-2" }, empty, { id: "sse.sol-today", version: "0.4.0" }), { pack: { id: "sse.sol-today", version: "0.4.0" } });
+  // Another ship's log is never sent for this route.
+  assert.ok("pack" in routeForSending({ ship: "voyager-2" }, log, { id: "sse.sol-today", version: "0.4.0" }));
+  const none = routeForSending({ ship: "voyager-2" }, empty, null);
+  assert.ok("why" in none && /cannot go with the card/.test(none.why));
+  // One flight, not a history: a log past the cap is not one.
+  const big = { ...log, pieces: Array.from({ length: 2000 }, (_, i) => ({ from_s: i, state: { kind: "orbit", note: "x".repeat(60) } })) };
+  assert.ok(JSON.stringify(big).length > FLIGHT_CLIP_MOST_BYTES);
+  assert.equal(flightClipFrom(big), null);
+});

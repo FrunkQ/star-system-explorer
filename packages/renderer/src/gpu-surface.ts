@@ -93,6 +93,13 @@ export interface SurfaceFrame {
   radius_m: number;
   /** Angular radius of the star's disc, radians. */
   sun_radius: number;
+  /**
+   * How much of the star's disc the eye sees past the ground (0 to 1; `sunSeenFrom`, ground-horizon.ts); 1 when absent.
+   * The grains' narrow forward lobe in the air before a surface is lit only as far as the star is seen: a ray seen
+   * within a few degrees of the star runs along the eye's own line to it, so where a ridge hides the star from the eye
+   * it hides it from that air too, and the ridge stays dark under the hidden star instead of glowing like its disc.
+   */
+  sun_seen?: number;
   exposure: number;
   /** Diagram looks: background, ink and contour interval (metres). */
   ground: string;
@@ -220,6 +227,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uEyeZ = uniform(0);
   const uExp = uniform(1);
   const uSunR = uniform(0.0047);
+  // How much of the star's disc the eye sees past the ground (GpuDraw.sun_seen).
+  const uSunSeen = uniform(1);
   // The sea (V10k): the eye in the site's frame (the waves are fixed to the ground), the peak wavenumber, amplitude
   // and direction, gravity, time and the tide.
   const uEyeXY = uniform(new Vector3(0, 0, 0));
@@ -289,7 +298,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    * Where a unit direction d sits in the view tables (ground-air.ts `readView`): its row from the zenith cosine and
    * its column within a block from its bearing off the sun; and the phases put back: Rayleigh's and the aerosols'.
    */
-  const viewAt = (d: Node<"vec3">) => {
+  const viewAt = (d: Node<"vec3">, lobe: Node<"float"> = float(1)) => {
     const nu = dot(d, uSun);
     const x = sign(d.z).mul(sqrt(abs(d.z)));
     const v = x.add(1).mul(0.5).mul((VT_EL - 1) / VT_EL).add(0.5 / VT_EL);
@@ -299,9 +308,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const col = acos(clamp(c, -1, 1)).mul((VT_AZ - 1) / Math.PI).add(0.5);
     const ray = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
     const ph = vec3(
-      mix(hgN(uGb, nu), hgN(uGd.x, nu), uFd.x),
-      mix(hgN(uGb, nu), hgN(uGd.y, nu), uFd.y),
-      mix(hgN(uGb, nu), hgN(uGd.z, nu), uFd.z),
+      mix(hgN(uGb, nu), hgN(uGd.x, nu).mul(lobe), uFd.x),
+      mix(hgN(uGb, nu), hgN(uGd.y, nu).mul(lobe), uFd.y),
+      mix(hgN(uGb, nu), hgN(uGd.z, nu).mul(lobe), uFd.z),
     );
     const read = (t: DataTexture, block: Node<"float">) => texture(t, vec2(block.mul(VT_AZ).add(col).div(VT_W), v)).level(float(0)).xyz;
     return { ray, ph, read };
@@ -335,7 +344,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
     const dist = length(p);
     const d = p.div(max(dist, 1e-3));
-    const { ray, ph, read } = viewAt(d);
+    // The grains' narrow forward lobe only as far as the eye sees the star (GpuDraw.sun_seen).
+    const { ray, ph, read } = viewAt(d, uSunSeen);
     const sc = sqrt(min(dist.div(uReach), 1)).mul(VT_SL);
     // (sc − fract(sc), not floor(): the sea mesh has an attribute named "floor", which hides the function in GLSL.)
     const k0 = min(sc.sub(fract(sc)), float(VT_SL - 1));
@@ -764,6 +774,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uGb.value = ga.phase.gb;
       uIrrTop.value = IRR_TOP_H * uHs.value;
       uSunR.value = f.sun_radius;
+      uSunSeen.value = Math.max(0, Math.min(1, f.sun_seen ?? 1));
       uC.value = Math.max(1, f.contour_m);
       uLow.value = 0;
       const sea = f.sea;

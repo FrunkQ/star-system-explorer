@@ -4,7 +4,9 @@
 // 1 March 1985, with Voyager 2 between Saturn and Uranus. Followed on Chart 3D, the shutter keeps a postcard whose view
 // record points at its route (TL2); the card's back lists the route's events from the flight log. Arrive by "Along the
 // route" and Go there rides it (TL3): the ride waits for Ride, then sweeps the screen's date forward and stops at the
-// log's first event with its own words and source mark, while the campaign's now stays where it was.
+// log's first event with its own words and source mark, while the campaign's now stays where it was. Sent outside
+// (TL7), the card names the history pack for its route and carries no copy of the log. The pack's Missions set (TL6)
+// is on the wall, placed in this campaign's Sol, and its Voyager 2 card rides the whole route.
 import "./chart-first.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +26,7 @@ const server = await serve();
 try {
   const browser = pinClock(await chromium.launch());
   const errors = [];
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   collectErrors(page, errors);
   await page.route((u) => u.pathname.startsWith("/sol-today/"), async (route) => {
     const rel = new URL(route.request().url()).pathname.slice("/sol-today/".length);
@@ -106,6 +108,38 @@ try {
   await page.waitForFunction(() => document.querySelector("[data-ride]")?.getAttribute("data-ride-stop") === "0", null, { timeout: 10000 });
   await page.locator("[data-ride-leave]").click();
   await ride.waitFor({ state: "detached", timeout: 10000 });
+
+  // TL7: sent outside, a route held from a pack goes as that pack named, never as a copy of its log.
+  await go(page, "postcards");
+  await page.locator('[data-postcard-row="campaign"] [data-postcard-tile]').first().click();
+  await page.locator("[data-postcard-turn]").first().click();
+  await page.locator("[data-postcard-back]").getByRole("button", { name: "Send" }).click();
+  const box = page.locator("[data-postcard-sendbox]");
+  await box.locator("[data-postcard-whatgoes]").waitFor({ timeout: 30000 });
+  assert.match(await box.locator("[data-postcard-whatgoes]").innerText(), /names sse\.sol-today for its route/);
+  const [download] = await Promise.all([page.waitForEvent("download"), box.locator("[data-postcard-file]").click()]);
+  const sent = JSON.parse(readFileSync(await download.path(), "utf8"));
+  assert.ok(sent.world.packs.some((p) => p.id === "sse.sol-today"), "the history pack is named as needed");
+  assert.equal(sent.world.flight, undefined, "a pack's flight log is not copied into the card");
+  assert.equal(sent.bookmark.route.ship, "voyager-2");
+  await box.getByRole("button", { name: "Close" }).click();
+
+  // TL6: the pack's Missions set is on the wall, placed in this campaign's Sol: a card per flight worth riding, each
+  // with its stamp. Voyager 2's card can be gone to here, and arrives along its whole route.
+  await page.locator("[data-postcard-close]").click();
+  const missions = page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile]');
+  await missions.first().waitFor({ timeout: 30000 });
+  const shown = await missions.count();
+  assert.ok(shown >= 2, `the Missions set shows its cards (${shown})`);
+  assert.equal(await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile] img').count(), shown, "each with its stamp");
+  await page.locator('[data-postcard-row="set:sse.sol-today.missions"] [data-postcard-tile="sse.sol-today.missions.voyager-2"]').click();
+  await page.locator("[data-postcard-go]").waitFor({ timeout: 15000 });
+  assert.match(await page.locator("[data-postcard-go]").innerText(), /▶ Go there/, "a travelogue, reachable in this campaign");
+  await shot(page, "4-missions-card");
+  await page.locator("[data-postcard-go]").click();
+  await page.locator("[data-ride='voyager-2']").waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => document.querySelector("[data-ride-go]")?.textContent === "Ride", null, { timeout: 60000 });
+  await page.locator("[data-ride-leave]").click();
   assert.deepEqual(errors, []);
   await browser.close();
   console.log(`ride e2e: ok (${listed} events listed, ${stops} rests)`);

@@ -73,3 +73,25 @@ roof was a flat wall (the lintel) across the full width.
 - Still the physics row: the edge's shape is a fixed half ellipse, not worked out from the roof's strength; the
   site's loose layer is 2 to 3 m, so the slumped rim is a 3 to 4 m band round a 120 m pit and reads sharp at that
   size; boulders on the rubble wait for features.
+
+## GU10b follow-up 2: what the 15 Dec film showed (15 Dec 2026)
+
+Re-filmed on the RTX 4070 at 09:33 UTC with PR 1185: the skylight was a clean oval, but flat slabs showed inside it,
+the next opening was ragged with straight beams across it, and the wall detail popped in about 2.5 s into the clip.
+
+- **Slabs inside the oval**: the open run's passage stepped to its roofed neighbour's width at the mouth as a flat
+  wall the full height of the passage, and the rock under the roof's overhang took full sun (the ground over it is
+  no caster in the shadow picture). Now the open run's own passage tapers to the roofed one's width and height
+  under the roof's edge (`tube`), with no step quad at a mouth, and rock under the overhang (`Pt.roofed`) is drawn
+  as under a roof (no sun, the scattered share).
+- **Ragged openings with beams**: the ground draws only the 48 cuts nearest the eye, and a strip per slice used them
+  all within 380 m of the skylight, so the next opening was half cut. Each rounded end is now one cut
+  (`Hole.arch`, `holeHalfAt`; gpu-ground shape 2, b.w its rim), so 48 reach about 900 m. Bends in a run now get
+  their disc (the old test compared side vectors by reference and missed bends at nodes), no wider than the
+  rounded end is long.
+- **Pop-in** (best reading, not confirmed on the GPU): rock beyond level 0 kept structure 0 until level 0 reached
+  it. `groundMaterialMesh` now marks unknown structure −1, and `gpu-standing` gives such rock the structure most
+  read nearer the eye meanwhile.
+- Checks: new test "tapers to the roofed one's" (red on the old code); `npm run ui:test` 1966 pass. Headless frames
+  `CAVE-screens/GU10b/fix3-*.png`. Still seen: a saw-toothed light seam on the rubble where it passes under the
+  overhang (slice and rubble-point spacing).
