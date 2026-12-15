@@ -43,7 +43,7 @@ export interface StandingMesh {
   positions: Float32Array;
   indices: Uint32Array;
   albedo: Float32Array;
-  /** The ground structure (ground-materials.ts STRUCTURES index) at each vertex's place. */
+  /** The ground structure (ground-materials.ts STRUCTURES index) at each vertex's place; below 0 not yet known. */
   kind: Float32Array;
 }
 
@@ -115,6 +115,8 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
   let tris = 0;
   let kinds: BufferAttribute | null = null;
   let pos: Float32Array | null = null;
+  // Which vertices' structure is known (given, or read from the baked recipe under them).
+  let known: Uint8Array | null = null;
   return {
     group,
     get triangles() {
@@ -125,11 +127,15 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       tris = 0;
       kinds = null;
       pos = null;
+      known = null;
       if (!m || !m.indices.length) return;
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(m.positions, 3));
       g.setAttribute("albedo", new BufferAttribute(m.albedo, 3));
-      kinds = new BufferAttribute(m.kind.slice(), 1);
+      known = new Uint8Array(m.kind.length);
+      const k0 = m.kind.slice();
+      for (let i = 0; i < k0.length; i++) ((known[i] = k0[i]! >= 0 ? 1 : 0), (k0[i] = Math.max(0, k0[i]!)));
+      kinds = new BufferAttribute(k0, 1);
       kinds.setUsage(DynamicDrawUsage);
       g.setAttribute("kind", kinds);
       g.setIndex(new BufferAttribute(m.indices, 1));
@@ -145,13 +151,25 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       pos = m.positions;
     },
     refine(kindAt) {
-      if (!kinds || !pos) return false;
+      if (!kinds || !pos || !known) return false;
       const a = kinds.array as Float32Array;
       let changed = false;
+      // Rock beyond the finest baked ground (whose recipe alone says its structure) takes the structure most read
+      // nearer the eye meanwhile, so a far wall does not change its face when the finest ground reaches it.
+      const count = new Map<number, number>();
+      const unknown: number[] = [];
       for (let i = 0; i < a.length; i++) {
         const k = kindAt(pos[i * 3]!, pos[i * 3 + 1]!);
-        if (k >= 0 && k !== a[i]) ((a[i] = k), (changed = true));
+        if (k >= 0) {
+          known[i] = 1;
+          count.set(k, (count.get(k) ?? 0) + 1);
+          if (k !== a[i]) ((a[i] = k), (changed = true));
+        } else if (!known[i]) unknown.push(i);
       }
+      let most = -1;
+      let n = 0;
+      for (const [k, c] of [...count].sort((x, y) => x[0] - y[0])) if (c > n) ((most = k), (n = c));
+      if (most >= 0) for (const i of unknown) if (a[i] !== most) ((a[i] = most), (changed = true));
       if (changed) kinds.needsUpdate = true;
       return changed;
     },
