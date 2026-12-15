@@ -42,6 +42,28 @@ export interface ImportReport {
   honesty_marks: string[];
   warnings: string[];
   state_hash: string;
+  /** What the import did not bring across at all (V3 ships and stations until ship import is built; rings SSE4's ring
+   * cannot hold), each by name, shown on the import so nothing in the file vanishes without a word. */
+  left_out?: ImportLeftOut[];
+}
+export interface ImportLeftOut {
+  kind: "ship" | "station" | "ring" | string;
+  name: string;
+  system: string;
+  why: string;
+}
+
+/** The left-out list in plain words, grouped by kind: one line each, e.g. "3 ships: Rocinante, Skipper and Sojourn". */
+export function leftOutLines(rep: Pick<ImportReport, "left_out">): { kind: string; line: string; why: string }[] {
+  const by = new Map<string, ImportLeftOut[]>();
+  for (const x of rep.left_out ?? []) by.set(x.kind, [...(by.get(x.kind) ?? []), x]);
+  const plural: Record<string, string> = { ship: "ships", station: "stations", ring: "rings" };
+  const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  return [...by].map(([kind, xs]) => ({
+    kind,
+    line: `${xs.length} ${xs.length === 1 ? kind : (plural[kind] ?? kind + "s")}: ${and(xs.map((x) => `${x.name} (${x.system})`))}`,
+    why: xs[0]!.why,
+  }));
 }
 export interface V3Imported {
   type: "v3_imported";
@@ -257,7 +279,9 @@ export function importedSystems(r: V3Imported): ImportedSystem[] {
     .map((a) => ({ address: a, name: String(r.facts[a]?.["name"]?.value ?? r.facts[a]?.["v3.name"]?.value ?? a), bodies: keys.filter((k) => k.startsWith(a + "/")).length }));
 }
 
-const ROLE_KIND: Record<string, string> = { star: "star", planet: "planet", moon: "moon", belt: "belt", ring: "belt", construct: "station", barycenter: "barycentre", barycentre: "barycentre" };
+// A V3 role SSE4 has no word for must never fall through to "planet": round a planet that reads as a moon (a ship
+// came in as one, 15 Dec 2026), so ships and stations keep their own kinds.
+const ROLE_KIND: Record<string, string> = { star: "star", planet: "planet", moon: "moon", belt: "belt", ring: "belt", construct: "station", station: "station", ship: "ship", barycenter: "barycentre", barycentre: "barycentre" };
 
 /** One imported system as a scene the chart can draw. Values are the save's own (authored); honesty marks become stamps. */
 export function sceneFromImport(r: V3Imported, system: string): SystemScene {
@@ -334,7 +358,7 @@ export function sceneFromImport(r: V3Imported, system: string): SystemScene {
 export function reportSummary(rep: ImportReport): { line: string; outside: ImportDifference[]; within: number } {
   const outside = rep.differences.filter((d) => !d.within);
   const c = rep.counts;
-  const parts = [`${c.systems ?? 0} ${c.systems === 1 ? "system" : "systems"}`, `${c.bodies ?? 0} bodies`, ...(c.constructs ? [`${c.constructs} constructs`] : []), `${c.facts ?? 0} facts`];
+  const parts = [`${c.systems ?? 0} ${c.systems === 1 ? "system" : "systems"}`, `${c.bodies ?? 0} bodies`, `${c.facts ?? 0} facts`];
   return { line: parts.join(", "), outside, within: rep.differences.length - outside.length };
 }
 
