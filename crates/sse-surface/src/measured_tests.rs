@@ -25,7 +25,49 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
             );
             assert_eq!(lv.tile_count(), 6 << (2 * l), "{id} level {l}: every tile");
         }
+        // L7b: detail levels hold only their area's tiles, each decoded exactly as packed.
+        assert_eq!(
+            e.detail_sums.len(),
+            e.detail_files.len(),
+            "{id}: one detail total per level"
+        );
+        for (i, want) in e.detail_sums.iter().enumerate() {
+            let l = (e.files.len() + i) as u8;
+            let lv = mw.level(l).expect("detail level held");
+            assert_eq!(
+                lv.sum(),
+                *want,
+                "{id} detail level {l} decodes to other heights than were packed"
+            );
+        }
     }
+}
+
+/// L7b: Earth's detail patch holds Everest. Its summit (8,849 m) stands above 8,500 m at the patch's 305 m level,
+/// where the globe's 19.5 km level reads it near 6 km; outside the area the patch is not read (the globe's top is
+/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the detail files
+/// (no level past the globe's).
+#[test]
+fn earths_detail_patch_holds_everest() {
+    let earth = load("earth").unwrap();
+    let summit = dir(27.988, 86.925);
+    assert_eq!(earth.top_at(summit), 7);
+    let fine = earth.height(summit, 7);
+    let globe = earth.height(summit, earth.top());
+    eprintln!("Everest: patch {fine:.0} m, globe {globe:.0} m");
+    assert!(
+        fine > 8_500.0 && fine < 8_900.0,
+        "Everest's summit reads {fine} m"
+    );
+    assert!(globe < 7_000.0);
+    assert_eq!(earth.detail_weight(summit), 1.0);
+    // Lhasa, 400 km away, and Kansas read the globe only.
+    for (la, lo) in [(29.65, 91.1), (38.5, -98.5)] {
+        assert_eq!(earth.detail_weight(dir(la, lo)), 0.0);
+        assert_eq!(earth.top_at(dir(la, lo)), earth.top());
+    }
+    let ring = earth.detail_weight(dir(27.988 + 0.42, 86.925)); // about 47 km north
+    assert!(ring > 0.0 && ring < 1.0, "the blend ring reads {ring}");
 }
 
 #[test]

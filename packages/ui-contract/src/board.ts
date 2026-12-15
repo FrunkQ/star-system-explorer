@@ -493,6 +493,8 @@ export interface TablePort {
     cards?: readonly HoldingCard[];
     /** What the players' room would not pass, in words (p2p.ts HostState.problem); absent when all got through. */
     problem?: string;
+    /** A travelogue on air waiting for Play (TL5): its name and a light per screen (travelogue.ts `readyLights`). */
+    travel?: { title: string; lights: readonly import("./travelogue.ts").ReadyLight[] };
   };
   act(f: (b: Board) => Board): void;
   undo(): void;
@@ -510,6 +512,8 @@ export interface TablePort {
    * as themselves. "held" goes to no player; the GM may let it go, warned that it may show what only the GM knows.
    */
   own?: { state(): "none" | "held" | "shown"; set(on: boolean): void };
+  /** Play the travelogue on air (TL5): every screen starts it together. */
+  play?(): void;
   /** The roles themselves, for the role card (PB7). Absent: the board can route but not change roles. */
   seats?: SeatPort;
 }

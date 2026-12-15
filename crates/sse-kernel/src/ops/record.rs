@@ -473,17 +473,26 @@ impl Kernel {
         })
     }
 
-    pub(crate) fn who_holds(
+    pub(crate) fn holdings(
         &mut self,
-        args::WhoHolds {
+        args::Holdings {
             place,
             layer,
+            inside,
             point,
             at_s,
             audience,
             according_to,
-        }: args::WhoHolds,
+            history,
+        }: args::Holdings,
     ) -> Result<Response, Response> {
+        let inside = inside.unwrap_or(false);
+        if inside && point.is_some() {
+            return Err(err(
+                "bad_point",
+                "a point asks about one place: leave out `inside`",
+            ));
+        }
         let rules = self.observe.layers.rules(&layer)?;
         let u = self.universe()?;
         let place = in_universe(&u.root, &place)?;
@@ -494,46 +503,25 @@ impl Kernel {
             according_to,
         };
         let world = territory_world(u, &live, std::slice::from_ref(&place), at)?;
-        let a = match point {
-            Some(p) => sse_record::holdings::who_holds_point(
-                &place, &p.frame, p.xy, &live, &view, &rules, &world,
-            ),
-            None => sse_record::holdings::who_holds(&place, &live, &view, &rules, &world),
-        };
-        Ok(Response::WhoHeld {
-            answer: serde_json::to_value(&a).expect("plain"),
-        })
-    }
-
-    pub(crate) fn holdings_in(
-        &mut self,
-        args::HoldingsIn {
-            bounds,
-            layer,
-            at_s,
-            audience,
-            according_to,
-            history,
-        }: args::HoldingsIn,
-    ) -> Result<Response, Response> {
-        let rules = self.observe.layers.rules(&layer)?;
-        let u = self.universe()?;
-        let bounds = in_universe(&u.root, &bounds)?;
-        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
-        let live = sse_record::holdings::holdings_at(u.record.events(), &layer, at);
-        let view = sse_record::holdings::View {
-            audience: audience.unwrap_or_else(|| "gm".into()),
-            according_to,
-        };
-        let world = territory_world(u, &live, std::slice::from_ref(&bounds), at)?;
-        let holdings = sse_record::holdings::holdings_in(&bounds, &live, &view, &rules, &world)
-            .iter()
-            .map(|a| serde_json::to_value(a).expect("plain"))
-            .collect();
+        let holdings = if inside {
+            sse_record::holdings::holdings_in(&place, &live, &view, &rules, &world)
+        } else {
+            match point {
+                Some(p) => sse_record::holdings::who_holds_point(
+                    &place, &p.frame, p.xy, &live, &view, &rules, &world,
+                ),
+                None => sse_record::holdings::who_holds(&place, &live, &view, &rules, &world),
+            }
+            .into_iter()
+            .collect()
+        }
+        .iter()
+        .map(|a| serde_json::to_value(a).expect("plain"))
+        .collect();
         let changes = if history.unwrap_or(false) {
             sse_record::holdings::history(u.record.events(), &layer, at)
                 .into_iter()
-                .filter(|h| bounds.contains(&h.place) && h.visible_to(&view.audience))
+                .filter(|h| place.contains(&h.place) && h.visible_to(&view.audience))
                 .map(|h| serde_json::to_value(&h).expect("plain"))
                 .collect()
         } else {

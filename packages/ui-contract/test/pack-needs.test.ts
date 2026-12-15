@@ -2,7 +2,9 @@
 // three-way sha256 check as any Explorers link and must be the file the plan named, and only Explorers is trusted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askPlan, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan } from "../src/pack-needs.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { FLOOR_PACKS, askPlan, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan } from "../src/pack-needs.ts";
 import { sha256Hex } from "../src/open-file.ts";
 import type { PackDoc } from "../src/physics.ts";
 
@@ -44,6 +46,19 @@ test("only needs the stack does not meet are asked for, suggestions apart", () =
   assert.deepEqual(u.needs, [{ id: "acme.parts", range: "^1.2" }]);
   assert.deepEqual(u.suggests, [{ id: "acme.liveries", range: "^1" }]);
   assert.deepEqual(unmetNeeds(pack("a.b", "1.0.0"), []), { needs: [], suggests: [] });
+});
+
+test("a need the built-in floor meets (the Solar System) is not asked of Explorers", () => {
+  assert.ok(FLOOR_PACKS.has("sse.base-sol"));
+  const history = pack("acme.history", "1.0.0", { requires: [{ id: "sse.base-sol", range: "^0.1" }, { id: "acme.parts", range: "^1" }] });
+  assert.deepEqual(unmetNeeds(history, []).needs, [{ id: "acme.parts", range: "^1" }]);
+});
+
+test("every floor pack id is sse.<its folder>, as the app reads it", () => {
+  for (const id of FLOOR_PACKS) {
+    const doc = JSON.parse(readFileSync(join(import.meta.dirname, "../../../packs", id.slice(4), "pack.json"), "utf8")) as PackDoc;
+    assert.equal(doc.id, id);
+  }
 });
 
 test("a ship pack brings its parts pack, checked, and names what nobody has published", async () => {

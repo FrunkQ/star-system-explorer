@@ -238,7 +238,7 @@ export function assignSlots(answers: readonly { key: string; prefer?: MapSlot }[
 export type HoldingExtent = { reach: Quantity } | { band: [Quantity, Quantity] } | { outline: [number, number][]; frame: OverlayFrame };
 
 /**
- * One answer at one place, as the kernel's `holdings_in` and `who_holds` give it (OV3; the shape agreed with the
+ * One answer at one place, as the kernel's `holdings` command gives it (OV3; the shape agreed with the
  * kernel thread). `via` says how the answer was reached: held there, inherited from a place it is inside, rolled up
  * from what is inside it, or by a fill rule. `why` is the words behind the "Why?".
  */

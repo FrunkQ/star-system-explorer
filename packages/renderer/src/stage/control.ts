@@ -12,6 +12,28 @@ import type { Vec3 } from "../frames.ts";
 export const TURN_PER_PX = 0.008;
 /** The wheel's zoom step, a factor per notch. */
 export const WHEEL_STEP = 1.12;
+/** A mouse notch in pixels of wheel delta (Chrome and Edge on Windows send 100 a notch, Firefox 3 lines). */
+export const WHEEL_NOTCH_PX = 100;
+/** One wheel event never moves more than this many notches (a flung trackpad or a page-mode wheel). */
+export const WHEEL_MAX_NOTCHES = 3;
+
+/**
+ * How many notches one wheel event is worth, signed (down, positive, is farther). A mouse notch is one; a trackpad
+ * or a pinch sends many small events, each a share of a notch, so the zoom follows the fingers instead of jumping a
+ * whole notch on every event (13 Dec 2026: a 1.2-notch move sent as 171 small events zoomed the lens 1.12^171).
+ * Chrome on macOS sends a mouse notch as a multiple of 4.000244140625 pixels; that is counted as one notch, as
+ * Mapbox GL tells a mouse from a trackpad.
+ */
+export function wheelNotches(e: Pick<WheelEvent, "deltaY" | "deltaMode">): number {
+  const d = e.deltaY;
+  if (!d || !Number.isFinite(d)) return 0;
+  let n: number;
+  if (e.deltaMode === 1) n = d / 3;
+  else if (e.deltaMode === 2) n = d;
+  else if (d % 4.000244140625 === 0) n = Math.sign(d);
+  else n = d / WHEEL_NOTCH_PX;
+  return clamp(n, -WHEEL_MAX_NOTCHES, WHEEL_MAX_NOTCHES);
+}
 /** Arrow keys: a turn, a tilt (radians) and a zoom step (a factor) per press. */
 export const KEY_TURN = 0.12;
 export const KEY_TILT = 0.1;
@@ -215,9 +237,9 @@ export function fovCam(o: OrbitCam, factor: number, fovY: number, range: [number
   return { ...o, fov: clamp((o.fov ?? fovY) * factor, range[0], range[1]) };
 }
 
-/** A wheel notch: down (positive delta) goes farther. */
+/** A wheel event (pixels of delta, `wheelNotches`): down (positive delta) goes farther. */
 export function wheelCam(o: OrbitCam, deltaY: number, lim: Pick<CamLimits, "near" | "far">): OrbitCam {
-  return zoomCam(o, deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP, lim);
+  return zoomCam(o, WHEEL_STEP ** wheelNotches({ deltaY, deltaMode: 0 }), lim);
 }
 
 /** What a key does to the camera; null for a key the controller does not take (the view may). Looking around, the
@@ -550,7 +572,8 @@ export function bindCam(el: HTMLElement, io: CamInput): CamControl {
     // A notes panel over the picture scrolls itself.
     if (off() || io.wheel === false || (io.scrolls && (e.target as HTMLElement | null)?.closest?.(io.scrolls))) return;
     e.preventDefault();
-    zoom(io.get(), e.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
+    const n = wheelNotches(e);
+    if (n) zoom(io.get(), WHEEL_STEP ** n);
   };
   const key = (e: KeyboardEvent): boolean => {
     if (off()) return false;

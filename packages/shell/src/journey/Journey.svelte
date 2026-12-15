@@ -18,9 +18,11 @@
 
   Levels drawn so far: the cosmic web, the galaxies nearby and our galaxy (carried by its camera port, step E, closing in
   on the star cell the system sits in). Local stars is held (no view yet) and passed over, saying why on the place
-  line. Below the galaxy the journey hands over (`handover`): it fades away onto the chart room behind it, which was
-  opened on the destination at the start and has been reading it all along, so the last level is the place's own
-  screen, already drawn ("the tracks laid in front of the train").
+  line. Below the galaxy either the journey hands over (`handover`): it fades away onto the chart room behind it, which
+  was opened on the destination at the start and has been reading it all along; or, with a `room` (GZ3, a postcard's
+  way of arriving), it travels on down through the chart room's own screens: System 3D for the system and the world,
+  then the card's own screen for its last level, each carried by its camera port, ending exactly on the card's camera.
+  The galaxy fades over the room at its seam; a change of the room's screen dips through the page's ground (GZ-F1b).
 -->
 <script lang="ts" module>
   import { pictureFrame, BuildTimes } from "../../../ui-contract/src/index.ts";
@@ -29,12 +31,12 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import Nearby from "../../../views/cluster-map/src/Nearby.svelte";
   import JourneyWeb from "./JourneyWeb.svelte";
   import JourneyGalaxy from "./JourneyGalaxy.svelte";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, constant, ZOOM_IN_FROM, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -43,6 +45,10 @@
     handover = false,
     approach = ZOOM_IN_FROM,
     film = false,
+    room = null,
+    end = undefined,
+    play = undefined,
+    onready = undefined,
     onclose,
   }: {
     session: ViewSession;
@@ -53,11 +59,23 @@
     handover?: boolean;
     approach?: Approach;
     film?: boolean;
-    onclose: () => void;
+    /** The chart room's own screens for the levels below the galaxy (GZ3): the journey travels on down through them. */
+    room?: JourneyRoom | null;
+    /** Where it ends: the card's camera as a width and a line of sight. */
+    end?: { width_m: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
+    play?: number;
+    /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
+    onready?: (state: "getting" | "ready" | "failed") => void;
+    /** Leave the journey; `finished` when it closes itself at its end (a card that rides then rides, TL3). */
+    onclose: (finished?: boolean) => void;
   } = $props();
 
   /** The levels this player can draw today (the galaxy only with a system to close in on). */
-  const DRAWS: readonly LadderRung[] = $derived(system ? ["web", "cluster", "galaxy"] : ["web", "cluster"]);
+  const UPPER: readonly LadderRung[] = $derived(system ? ["web", "cluster", "galaxy"] : ["web", "cluster"]);
+  const ROOM: readonly LadderRung[] = $derived(room && system ? roomRungsFor(to, room.rungs) : []);
+  const DRAWS: readonly LadderRung[] = $derived([...UPPER, ...ROOM]);
+  const roomEntry = (i: number) => !!plan && ROOM.includes(plan.path[i]!.rung);
   const lowest = $derived(DRAWS[DRAWS.length - 1]!);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Handing over below the galaxy, the journey closes in on the system's neighbourhood before it fades: a few
@@ -66,7 +84,9 @@
   const HANDOVER_END_M = 3e3 * constant("pc");
   /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
   let closeIn = $state(false);
-  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from: "web" }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
+  // The player starts where the way in says, if it draws that level; else at the web.
+  const from = $derived(approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
+  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
   let t = $state(0);
@@ -97,7 +117,10 @@
     ready = next;
   };
   const proper = (i: number) => ready[i] === true;
-  const allReady = $derived(!!plan && plan.path.every((_, i) => proper(i)));
+  // A chart-room level on a screen the room is not on yet is made ready when the journey reaches it (the dip covers it),
+  // so it never holds the start.
+  const onArrival = (i: number) => !!room && roomEntry(i) && !opened.includes(i) && roomScreen !== null && room.screenOf(plan!.path[i]!.rung) !== roomScreen;
+  const allReady = $derived(!!plan && plan.path.every((_, i) => proper(i) || onArrival(i)));
   // Went early: Go pressed at the start before every level was ready (never for film).
   let early = $state(false);
   const how = $derived({ early: early && !film, film });
@@ -116,7 +139,8 @@
   let clock = $state(0);
   function tick(now: number) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-    if (plan && playing) {
+    // A players' screen (TL5) never leaves its start before the GM's Play, whatever its stops say.
+    if (plan && playing && !(onready && play === undefined)) {
       const want = journeyHold(plan, t + dt, released);
       const held = readyHold(plan, want, ready, how);
       waiting = held.waiting;
@@ -138,8 +162,47 @@
     if (opened.some((i) => ready[i] === undefined)) return;
     const next = journeyReadNext(plan, { entry: frame.entry, t }, ready, host);
     if (next === null || opened.includes(next)) return;
+    // A room level on a screen other than the one the room is on waits for its seam (the room shows one screen).
+    // It opens once the journey waits at its seam.
+    if (roomEntry(next) && roomScreen !== null && room!.screenOf(plan.path[next]!.rung) !== roomScreen && waiting !== next) return;
     began[next] = performance.now();
     opened = [...opened, next];
+    if (roomEntry(next)) void openRoom(next);
+  });
+
+  // The chart room's levels (GZ3). The screen it is on, the dip through the page's ground at a change of screen, and the
+  // journey's camera put on it each frame.
+  let roomScreen = $state<string | null>(null);
+  let dipping = $state(false);
+  const roomFirst = $derived(plan ? plan.path.findIndex((_, i) => roomEntry(i)) : -1);
+  /** The camera a room level opens at: the journey's own at that level's first moment. */
+  const camAt = (i: number): JourneyCamera => {
+    const e = plan!.path[i]!;
+    const f = journeyAt(plan!, i === 0 ? 0 : e.t_in);
+    return f.views.find((v) => v.entry === i) ?? { entry: i, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 };
+  };
+  async function openRoom(i: number) {
+    const screen = room!.screenOf(plan!.path[i]!.rung);
+    // Same screen as the level before it: nothing to open, ready when that one is.
+    const before = plan!.path.findIndex((p, j) => roomEntry(j) && room!.screenOf(p.rung) === screen);
+    if (roomScreen === screen && before < i && ready[before] !== undefined) return readyOf(i)({ ok: ready[before] === true });
+    const switching = roomScreen !== null && roomScreen !== screen;
+    if (switching) {
+      dipping = true;
+      await new Promise((r) => setTimeout(r, ROOM_DIP_S * 1000));
+    }
+    roomScreen = screen;
+    const r = await room!.prepare(plan!.path[i]!.rung, camAt(i));
+    readyOf(i)({ ok: r.ok, note: r.note ?? (r.ok ? "" : "the place could not be drawn") });
+    for (let j = i + 1; j < plan!.path.length; j++) if (roomEntry(j) && room!.screenOf(plan!.path[j]!.rung) === screen && ready[j] === undefined) ((began[j] = performance.now()), (opened = [...opened, j]), readyOf(j)({ ok: r.ok }));
+    if (switching) dipping = false;
+  }
+  // The journey's camera on the room's screen, each frame it changes (not while it dips to another screen).
+  const roomShows = $derived(!!frame && frame.views.some((v) => roomEntry(v.entry)));
+  $effect(() => {
+    if (!room || !frame || dipping || !roomShows) return;
+    const c = roomCam(frame, roomEntry);
+    if (c && roomScreen === room.screenOf(c.rung)) untrack(() => room!.set(c));
   });
   const mayRead = (i: number) => opened.includes(i);
   const steps = $derived(plan && frame ? journeySteps(plan, frame) : []);
@@ -179,9 +242,10 @@
   const HANDOVER_MS = reduced ? REDUCED_FADE_S * 1000 : 800;
   let leaving = $state(false);
   $effect(() => {
-    if (!handover || !done || leaving) return;
+    if ((!handover && !ROOM.length) || !done || leaving) return;
     leaving = true;
-    setTimeout(onclose, HANDOVER_MS);
+    if (ROOM.length) untrack(() => room!.finish());
+    setTimeout(() => onclose(true), HANDOVER_MS);
   });
   const width = $derived(frame ? widthLine(frame.width_m) : null);
 
@@ -190,6 +254,19 @@
   // The room's padding (8 px a side) is inside its client size: the square fits within it, never past the window.
   const side = $derived(Math.max(0, Math.min(box, boxH) - 16));
 
+  // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
+  const readyNow = $derived<"getting" | "ready" | "failed">(failed ? "failed" : allReady ? "ready" : "getting");
+  $effect(() => {
+    const r = readyNow;
+    untrack(() => onready?.(r));
+  });
+  let played: number | undefined;
+  $effect(() => {
+    const p = play;
+    if (p === undefined || p === played || !plan) return;
+    played = p;
+    untrack(() => t === 0 && !done && goOn());
+  });
   function goOn() {
     if (!plan) return;
     if (done) return void ((t = 0), (released = 0), (playing = true));
@@ -228,7 +305,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" class:leaving style:--handover-ms="{HANDOVER_MS}ms" aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving class:roomy={roomShows} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button
@@ -247,17 +324,18 @@
     <span class="gap"></span>
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
-      >{done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
+      >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
     >
-    <button type="button" class="quiet" onclick={onclose} aria-label="Leave the journey" data-journey-leave>Leave</button>
+    <button type="button" class="quiet" onclick={() => onclose()} aria-label="Leave the journey" data-journey-leave>Leave</button>
   </nav>
 
   <div class="room" bind:clientWidth={box} bind:clientHeight={boxH}>
     {#if !planned.ok}
       <p class="say" role="alert">{planned.why}</p>
     {:else if plan}
-      <div class="square" style:width="{side}px" style:height="{side}px" style:background={SPACE_CSS}>
+      <div class="square" style:width="{side}px" style:height="{side}px" style:background={roomShows ? "transparent" : SPACE_CSS}>
         {#each plan.path as e, i (i)}
+          {#if !roomEntry(i)}
           {@const pic = layerShown(i) ? picture(i) : null}
           <div class="layer" class:hidden={!layerShown(i)} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={pic ?? undefined}>
             {#if !mayRead(i)}
@@ -271,6 +349,7 @@
               <Nearby {session} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
             {/if}
           </div>
+          {/if}
         {/each}
         {#if frame?.stop && atStop}
           <div class="caption" data-journey-caption>
@@ -287,6 +366,8 @@
     {/if}
     {#if failed}<p class="say" role="alert">{failed}</p>{/if}
   </div>
+  <!-- GZ-F1b: the dip through the page's ground while the room changes screen. -->
+  <div class="dip" class:on={dipping} aria-hidden="true" data-journey-dip={dipping ? "" : undefined}></div>
 </section>
 
 <style>
@@ -298,6 +379,24 @@
     flex-direction: column;
     background: var(--sse-ground);
     color: var(--sse-ink);
+  }
+  .journey.roomy {
+    background: transparent;
+  }
+  .journey.roomy .line {
+    background: var(--sse-ground);
+  }
+  .dip {
+    position: absolute;
+    inset: 0;
+    background: var(--sse-ground);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dip-s) ease-in-out;
+    z-index: 5;
+  }
+  .dip.on {
+    opacity: 1;
   }
   .journey.leaving {
     opacity: 0;

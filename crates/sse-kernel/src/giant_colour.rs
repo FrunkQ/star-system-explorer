@@ -420,18 +420,22 @@ fn column_key(decks: &[Deck], hazes: &[Haze]) -> Vec<u64> {
     k
 }
 
-pub(crate) fn colour_cells(
+/// Each cell's decks and hazes as the painter reads them, with what is the
+/// same for the whole world.
+type Stacked = (Prepared, Book, Vec<Vec<Deck>>, Vec<Vec<Haze>>);
+
+fn stack_cells(
     gs: &sse_weather::giants::GiantSettings,
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
     cells: &[Cell],
-) -> Result<Coloured, String> {
+    said: &mut Vec<String>,
+) -> Result<Stacked, String> {
     if c.solid_surface {
         return Err("a cell's colour from above is worked out for a world with no ground under its air (a giant); a world with ground is drawn over its ground".into());
     }
-    let mut said = vec![];
-    let prep = prepare(gs, c, sheet, light_t_k, &mut said)?;
+    let prep = prepare(gs, c, sheet, light_t_k, said)?;
     let mut book = Book::new(&prep.wl);
     let mut cell_decks = vec![];
     let mut cell_hazes = vec![];
@@ -442,7 +446,7 @@ pub(crate) fn colour_cells(
             .iter()
             .filter(|l| !l.condensate.is_empty() && l.cloud_cover > 0.0 && l.optical_depth > 0.0)
         {
-            let material = book.deck(sheet, &l.condensate, l.particle_radius_um, &mut said)?;
+            let material = book.deck(sheet, &l.condensate, l.particle_radius_um, said)?;
             decks.push(Deck {
                 material,
                 cover: l.cloud_cover,
@@ -452,7 +456,7 @@ pub(crate) fn colour_cells(
         }
         let mut hazes = vec![];
         for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
-            let (material, optical_depth) = book.haze(sheet, a, &mut said)?;
+            let (material, optical_depth) = book.haze(sheet, a, said)?;
             hazes.push(Haze {
                 material,
                 optical_depth,
@@ -461,6 +465,50 @@ pub(crate) fn colour_cells(
         cell_decks.push(decks);
         cell_hazes.push(hazes);
     }
+    Ok((prep, book, cell_decks, cell_hazes))
+}
+
+/// Each cell's reflectance from above at the given wavelengths, nm (the
+/// light the colour is read from, before the eye): for checks against
+/// narrowband pictures such as Hubble's.
+#[cfg(test)]
+pub(crate) fn reflectance_at_nm(
+    gs: &sse_weather::giants::GiantSettings,
+    c: &Conditions,
+    sheet: &sse_reference::Reference,
+    cells: &[Cell],
+    nm: &[f64],
+) -> Result<Vec<Vec<f64>>, String> {
+    let mut said = vec![];
+    let (prep, book, cell_decks, cell_hazes) = stack_cells(gs, c, sheet, None, cells, &mut said)?;
+    let w: Vec<f64> = prep.wl.iter().map(|x| x * 1e9).collect();
+    let mut painter = Painter::new(&prep.eye, &prep.light, prep.shape, prep.gas, book.materials)?;
+    let mut out = vec![];
+    for (d, h) in cell_decks.iter().zip(&cell_hazes) {
+        let r = painter.reflectance(d, h)?;
+        out.push(
+            nm.iter()
+                .map(|&x| {
+                    let i = w.iter().position(|v| *v >= x).unwrap_or(w.len() - 1).max(1);
+                    let f = ((x - w[i - 1]) / (w[i] - w[i - 1])).clamp(0.0, 1.0);
+                    r[i - 1] + (r[i] - r[i - 1]) * f
+                })
+                .collect(),
+        );
+    }
+    Ok(out)
+}
+
+pub(crate) fn colour_cells(
+    gs: &sse_weather::giants::GiantSettings,
+    c: &Conditions,
+    sheet: &sse_reference::Reference,
+    light_t_k: Option<f64>,
+    cells: &[Cell],
+) -> Result<Coloured, String> {
+    let mut said = vec![];
+    let (prep, book, cell_decks, cell_hazes) =
+        stack_cells(gs, c, sheet, light_t_k, cells, &mut said)?;
     let mut painter = Painter::new(&prep.eye, &prep.light, prep.shape, prep.gas, book.materials)?;
     // A giant's face has thousands of cells but only a few hundred distinct
     // columns (Jupiter 213, Saturn 427: audit `slow-work-2026-12-06` item 1),

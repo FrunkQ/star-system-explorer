@@ -1236,6 +1236,12 @@
         },
         fromPose: camOfPose,
         place: placeFor,
+        // GZ3: where a body is drawn, in metres about the centred world (a journey aims at its world from afar).
+        where: (id) => {
+          const at = drawnAt(id);
+          const f = camFrame();
+          return at && f ? [at[0] * f.m_per_unit, at[1] * f.m_per_unit, at[2] * f.m_per_unit] : null;
+        },
       },
       onstatus: (s) => {
         using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";

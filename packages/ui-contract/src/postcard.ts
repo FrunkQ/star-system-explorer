@@ -5,7 +5,7 @@
 // a bookmark with a pose and a fixed date is a postcard. `sse.postcard/1` is only the envelope one travels in.
 // Nothing about players is in it (no role, look or knowledge). Presentation only: never read by physics, never in the
 // state hash.
-import { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, bookmarkRefusal, bookmarksFrom, makeBookmark, type Bookmark, type Whereabouts } from "./bookmark.ts";
+import { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, VOYAGES_INSTRUMENT, cardRefusal, cardsFrom, makeCard, type Card, type Whereabouts } from "./bookmark.ts";
 import { placeClip, readClip, type Clip, type ClipEvent, type ClipNode } from "./clip.ts";
 import type { Json } from "./json.ts";
 import { checkPicture } from "./picture.ts";
@@ -32,8 +32,8 @@ export const CAPTION_MAX = 400;
 export const POSTCARD_MAX = 512_000;
 
 /** The instruments a still can be drawn from (screen document ids). The globe and the system chart draw one today; the rest
- * as the renderer's still tier reaches them (PC2). */
-export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, "sse.workspace.gm.surface", "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT] as const;
+ * as the renderer's still tier reaches them (PC2). Voyages, the flight chart, joined with the travelogues (TL2). */
+export const STILL_INSTRUMENTS = [GLOBE_INSTRUMENT, SYSTEM_INSTRUMENT, "sse.workspace.gm.surface", "sse.workspace.gm.galaxy", "sse.workspace.gm.cluster", "sse.workspace.gm.web", "sse.workspace.gm.explore", SHIP_BUILDER_INSTRUMENT, VOYAGES_INSTRUMENT] as const;
 
 export interface PackNamed {
   id: string;
@@ -137,7 +137,7 @@ export interface Postcard {
   /** The maker's words, optional. */
   caption?: string;
   /** The bookmark, with a fixed date and an instrument that can draw a still. Its pose, when present, is the camera. */
-  bookmark: Bookmark & { at_yr: number; view?: PostcardView };
+  bookmark: Card & { at_yr: number; view?: PostcardView };
   world: PostcardWorld;
   /** Who made it, oldest first, as a clip's creditChain. */
   credit: string[];
@@ -209,8 +209,8 @@ export function checkPostcard(raw: unknown): PostcardRead {
   if (raw.schema !== POSTCARD_SCHEMA) return no(typeof raw.schema === "string" && raw.schema.startsWith("sse.postcard/") ? `it is ${raw.schema}, newer than this version reads` : "it has no postcard schema");
   if (typeof raw.id !== "string" || !raw.id) return no("it has no id");
   if (typeof raw.name !== "string" || !plain(raw.name)) return no("it has no name");
-  const [b] = bookmarksFrom([raw.bookmark]);
-  if (!b) return no(`its view is ${bookmarkRefusal(raw.bookmark) ?? "not one that reads"}`);
+  const [b] = cardsFrom([raw.bookmark]);
+  if (!b) return no(`its view is ${cardRefusal(raw.bookmark) ?? "not one that reads"}`);
   if (b.at_yr === null) return no("it has no fixed date");
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return no(`its instrument "${b.instrument}" cannot draw a picture`);
   if (isObj(raw.bookmark) && raw.bookmark.pose !== undefined && !b.pose) return no("its camera does not read");
@@ -236,7 +236,7 @@ export function checkPostcard(raw: unknown): PostcardRead {
       id: raw.id,
       name: plain(raw.name).slice(0, NAME_MAX),
       ...(caption ? { caption } : {}),
-      bookmark: b as Bookmark & { at_yr: number },
+      bookmark: b as Card & { at_yr: number },
       world,
       credit,
       ...(stamp ? { stamp } : {}),
@@ -247,12 +247,12 @@ export function checkPostcard(raw: unknown): PostcardRead {
 }
 
 /** Inside a campaign, a bookmark with a camera and a fixed date is a postcard (one store). */
-export function isPostcard(b: Bookmark): boolean {
+export function isPostcard(b: Card): boolean {
   return b.at_yr !== null && !!b.pose && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
 }
 
 /** Why a bookmark cannot be a postcard yet, one line; null when it can. */
-export function postcardBlocker(b: Bookmark): string | null {
+export function postcardBlocker(b: Card): string | null {
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return "This screen cannot draw a picture, so it cannot be a postcard.";
   if (!b.pose) return "No camera was kept with this postcard: open it, then Update to where I am.";
   return null;
@@ -260,7 +260,7 @@ export function postcardBlocker(b: Bookmark): string | null {
 
 /** "Make a postcard" on a bookmark: the same bookmark with its date fixed (a bookmark that follows the campaign's now
  * is fixed at `now_yr`). Kept in the campaign's bookmarks; the world is `here`. */
-export function fixDate(b: Bookmark, now_yr: number): Bookmark & { at_yr: number } {
+export function fixDate(b: Card, now_yr: number): Card & { at_yr: number } {
   return { ...b, at_yr: b.at_yr ?? now_yr };
 }
 
@@ -273,7 +273,7 @@ export function postcardId(rand: () => number = Math.random): string {
 }
 
 /** Wrap a bookmark in the envelope it travels in. The bookmark's date must be fixed. */
-export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
+export function envelope(b: Card & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
   const caption = opts.caption ? plain(opts.caption).slice(0, CAPTION_MAX) : "";
   // The campaign's own stamp (FC1b) travels on the envelope, never inside the bookmark, so a link stays light.
   const { stamp: kept, ...bare } = b;
@@ -284,7 +284,7 @@ export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, 
     id: opts.id ?? postcardId(),
     name: plain(opts.name ?? b.name).slice(0, NAME_MAX) || b.name,
     ...(caption ? { caption } : {}),
-    bookmark: { ...bare, schema: BOOKMARK_SCHEMA },
+    bookmark: { ...bare, schema: CARD_SCHEMA },
     world,
     credit: (opts.credit ?? []).map(plain).filter(Boolean),
     ...(stamp ? { stamp } : {}),
@@ -292,8 +292,8 @@ export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, 
 }
 
 /** "Make a postcard" from where I am: a bookmark here, its date fixed at now, in its envelope. */
-export function postcardHere(list: readonly Bookmark[], at: Whereabouts, what: string, instrumentWords: string, world: PostcardWorld, opts: { credit?: readonly string[]; caption?: string } = {}): Postcard {
-  const b = makeBookmark(list, at, what, instrumentWords);
+export function postcardHere(list: readonly Card[], at: Whereabouts, what: string, instrumentWords: string, world: PostcardWorld, opts: { credit?: readonly string[]; caption?: string } = {}): Postcard {
+  const b = makeCard(list, at, what, instrumentWords);
   return envelope(fixDate(b, at.now_yr), world, opts);
 }
 

@@ -1622,35 +1622,20 @@ OV3: a holding on a map layer, one dated record event. `status` is `holds` (one 
 | `withdraw` | true or false | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
-## `who_holds`
+## `holdings`
 
-OV3: who holds a place (or a point drawn on a place: `point` is `{frame, xy}`, in `body-latlon` or `galaxy-plane-pc`) on a layer at `at_s` (absent: latest), seen by `audience` (absent: the GM), drawn as `according_to` (an actor whose claims read as held). The answer has `via` (held, inherited, rolled-up, rule), `divided` below a 0.6 share, the claims and influences there (`also`) and `why`.
+OV3, one command for the holdings of a layer (DR9a: `who_holds` and `holdings_in` merged). Without `inside`: who holds `place` (or a `point` drawn on it, `{frame, xy}` in `body-latlon` or `galaxy-plane-pc`), as one answer, or none for bare paper. With `inside`: the answers for `place` and every place held, claimed or influenced inside it. Each answer has `via` (held, inherited, rolled-up, rule), `divided` below a 0.6 share, the claims and influences there (`also`) and `why`. At `at_s` (absent: latest), seen by `audience` (absent: the GM), drawn as `according_to` (an actor whose claims read as held). With `history`, also every holding there that started by `at_s`, with `until_s` on those that ended (the ruler's border changes).
 
 - light, reads; needs seat; settling
-- Answers: `who_held`
-- Edge: one place on one layer: its holdings, inherited and rolled up, linear in the layer's holdings
+- Answers: `holdings_listed`
+- Edge: one place, or every place held inside it, on one layer: linear in the layer's holdings (with history, every dated change)
 
 | argument | type | | what |
 |---|---|---|---|
 | `place` | text | required |  |
 | `layer` | text | required |  |
+| `inside` | true or false | optional |  |
 | `point` | HoldPoint | optional |  |
-| `at_s` | date (universe seconds) | optional |  |
-| `audience` | text | optional |  |
-| `according_to` | text | optional |  |
-
-## `holdings_in`
-
-OV3: the answers for `bounds` and every place held, claimed or influenced inside it on a layer, as `who_holds` gives them; with `history`, also every holding there that started by `at_s`, with `until_s` on those that ended (the ruler's border changes).
-
-- light, reads; needs seat; settling
-- Answers: `holdings_listed`
-- Edge: every place held inside the bounds on one layer, linear in the layer's holdings (with history, every dated change)
-
-| argument | type | | what |
-|---|---|---|---|
-| `bounds` | text | required |  |
-| `layer` | text | required |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `audience` | text | optional |  |
 | `according_to` | text | optional |  |

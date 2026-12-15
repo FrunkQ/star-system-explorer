@@ -4,6 +4,7 @@ import type { SeatBrand } from "./brand.ts";
 import type { Json } from "./json.ts";
 import { GM } from "./access.ts";
 import type { ViewRecord } from "./bookmark.ts";
+import type { Approach } from "./approach.ts";
 import type { Freedom } from "./freedom.ts";
 import { INTENT_KINDS, type IntentKind } from "./intent.ts";
 
@@ -41,6 +42,13 @@ export interface ShownPlace extends ViewRecord {
   photo?: SentPhoto;
   /** A photograph went with this send to other roles, not this one (PV2, `photoFor`): what it showed, in words. */
   photo_withheld?: string;
+  /**
+   * The postcard's way of arriving (travelogues TL5): the screens zoom in to the place instead of cutting to it. Each
+   * screen gets its levels ready, says so to the GM (a `ready` on the wire), and waits for `play`.
+   */
+  travel?: Approach;
+  /** The GM pressed Play on this travelogue (TL5): every screen starts it together. Absent, the screens wait. */
+  play?: number;
 }
 
 /**

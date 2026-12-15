@@ -75,7 +75,7 @@ export function heldRoll(packs: readonly unknown[]): { read: PackRead; label: st
 }
 
 /** Open a pack's roll, from its folder or from the stack. Null with the reason when it cannot be read. */
-export async function openPack(read: PackRead, label = "Sol today"): Promise<RollFeed | { why: string }> {
+export async function openPack(read: PackRead, label = "History of spaceflight"): Promise<RollFeed | { why: string }> {
   const [pack, index] = await Promise.all([read("pack.json"), read("logs/index.json")]);
   const other = (pack as { provides?: { other?: { crews?: unknown; in_memory?: unknown; memorials?: unknown; calendar?: Calendar } } } | null)?.provides?.other;
   const fileOf = (f: unknown) => (typeof f === "string" && !f.includes("..") ? f : null);
@@ -85,7 +85,7 @@ export async function openPack(read: PackRead, label = "Sol today"): Promise<Rol
   const [crews, memDoc, carDoc] = await Promise.all([read(crewsFile), memFile ? read(memFile) : null, carFile ? read(carFile) : null]);
   if (!crews) return { why: `No crews could be read from ${label}.` };
   const cal = other?.calendar;
-  if (!cal) return { why: "This copy of the pack gives no calendar, so its days cannot be written. A newer copy of Sol today has one." };
+  if (!cal) return { why: "This copy of the pack gives no calendar, so its days cannot be written. A newer copy of the History of spaceflight pack has one." };
   // logs/index.json: { about, logs: [{ construct, path (under logs/), name, gcat, from_s, to_s }] }.
   const listed = (index as { logs?: unknown } | null)?.logs;
   const rows = Array.isArray(listed) ? (listed as { construct: string; path: string; gcat?: string }[]) : null;

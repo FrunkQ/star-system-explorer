@@ -578,6 +578,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // the hull's underside): a surface of normal n sees the ground below by (1 − n_z) / 2, lit by the sun on level ground.
   const shadow = createSunShadow();
   let landerKey = "";
+  let keyShip: unknown = null;
+  let shipN = 0;
   // The ground's reflectance round the site for the bounce (GpuDraw.groundAlbedo; fudge row LT2-bounce-albedo).
   const uGroundAlb = uniform(new Vector3(0.18, 0.18, 0.18));
   const bounce = (p: Node<"vec3">, n: Node<"vec3">) => uGroundAlb.mul(sunLightOn(vec3(0, 0, 1), p)).mul(float(1).sub(n.z).mul(0.5));
@@ -684,7 +686,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     setLander(l) {
       lander.set(l);
-      landerKey = l ? JSON.stringify(l) : "";
+      // The shadow pass's key: where it stands and how it is set (it re-settles as the drawn ground under it sharpens);
+      // the ship's model only by its identity, never its mesh's numbers.
+      if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
+      landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}` : "";
     },
     landerLamps() {
       return lander.lamps();

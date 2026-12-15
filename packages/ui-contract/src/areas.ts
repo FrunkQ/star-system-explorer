@@ -180,7 +180,7 @@ function reachField(seeds: readonly Seed[], p: readonly [number, number]): numbe
 }
 
 /**
- * Holdings (the kernel's `holdings_in`) to areas in the view's frame. Holds compete by the reach rule; each
+ * Holdings (the kernel's `holdings` command) to areas in the view's frame. Holds compete by the reach rule; each
  * claimant's claims and each influence are drawn on their own (they may overlap a holder: disputed ground). An outline
  * in this frame is drawn as stored. Places the view cannot place, and answers that end up empty, are left out.
  */
