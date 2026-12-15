@@ -34,5 +34,16 @@
    "why": "the slingshot leaves it in orbit about the Sun; its elements are not on record here yet"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": -929439921,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 1969"
+  }
+ ]
 }

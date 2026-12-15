@@ -846,7 +846,9 @@ fn every_track_reaches_the_craft_on_the_date_read() {
         let p = l.pieces.iter().rfind(|p| p.from_s <= now).unwrap();
         if let State::Orbit { elements, .. } = &p.state {
             if elements.e < 1.0 {
-                let lap = 2.0 * std::f64::consts::PI * (elements.a_m.powi(3) / sys.mu()).sqrt();
+                let lap = 2.0
+                    * sse_core::math::PI
+                    * sse_core::math::sqrt(elements.a_m * elements.a_m * elements.a_m / sys.mu());
                 let mine: Vec<i64> = tr
                     .runs
                     .iter()
@@ -896,4 +898,24 @@ fn a_craft_long_on_its_orbit_draws_that_orbit_not_its_old_transfer() {
     // Just after the fly-by it is still drawn with the transfer that brought it there.
     let after = last.from_s + 30 * 86_400;
     assert!(l.track_span(after, &sys).unwrap().0 < last.from_s);
+}
+
+/// A craft with nothing logged for over a year is taken as past its mission (Alex, 15 Dec 2026: "Anything not logged
+/// means end of mission is a good guess"), marked as an estimate; a mission named as still working is not.
+#[test]
+fn a_craft_with_nothing_logged_is_probably_over_unless_still_working() {
+    let ls = logs();
+    let dec_2026 = FIX_J2000 + 850_000_000;
+    let p4 = ls["pioneer-4"]
+        .ended_at(dec_2026)
+        .expect("Pioneer 4 is long over");
+    assert_eq!(p4.mark, Mark::Estimated);
+    assert!(
+        p4.why.as_deref().unwrap_or("").contains("1959"),
+        "{:?}",
+        p4.why
+    );
+    for live in ["voyager-1", "voyager-2", "mars-reconnaissance-orbiter"] {
+        assert!(!ls[live].ended_by(dec_2026), "{live} is still working");
+    }
 }

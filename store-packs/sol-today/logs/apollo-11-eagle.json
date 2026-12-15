@@ -189,6 +189,16 @@
    "writer": "pack",
    "with": "apollo-11",
    "why": "docks with Columbia"
+  },
+  {
+   "at_s": -929254670,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 1969"
   }
  ]
 }

@@ -13,6 +13,10 @@ mission:
 Which date ends a mission: the earliest mission termination, retirement, decommissioning or destruction; failing
 those, the last loss of signal. A log that already ends (landed or gone) before that date is left alone, since its
 own end says more, and so is a date after the pack's present or before the log begins.
+
+Every other craft still flying (Alex, 15 Dec 2026: "Anything not logged means end of mission is a good guess") gets an
+estimated end a year after the last thing its log records, unless `ongoing_missions.csv` names it as still working
+(Voyager-type missions meant to keep going) or that year has not yet passed by the pack's present.
 """
 import datetime
 import json
@@ -69,6 +73,34 @@ def ends():
     return out
 
 
+GRACE_S = 31_557_600  # one Julian year after the last logged event
+
+
+def ongoing():
+    out = set()
+    with open(os.path.join(HERE, "ongoing_missions.csv"), encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                out.add(line.split(",", 1)[0])
+    return out
+
+
+def estimate(log, events, present_s):
+    """An estimated end for a craft still flying with no dated end: a year after its last logged event."""
+    last = log["pieces"][-1]
+    if last["state"]["kind"] in ("landed", "gone", "docked"):
+        return None
+    if any(e.get("type") == "end_of_mission" for e in events):
+        return None
+    latest = max([e["at_s"] for e in events] + [p["from_s"] for p in log["pieces"]])
+    at = latest + GRACE_S
+    if at > present_s:
+        return None
+    year = datetime.date(2000, 1, 1) + datetime.timedelta(seconds=latest)
+    return {"at_s": at, "kind": "stop", "mark": "estimated", "src": "estimate", "writer": "pack", "type": "end_of_mission", "text": "mission probably over", "why": f"nothing logged after {year.year}"}
+
+
 def main(check):
     cat = json.load(open(os.path.join(PACK, "catalogue.json"), encoding="utf-8"))
     jcat_of = {r["piece"]: r["jcat"] for k in ("departed", "landings") for r in cat[k]}
@@ -78,11 +110,14 @@ def main(check):
     by_gcat = {e["gcat"]: e for e in index if e.get("gcat")}
     by_construct = {e["construct"]: e for e in index}
     added, skipped, stale = 0, [], []
+    keep = ongoing()
+    dated = set()
     for cospar, (code, day, prec) in sorted(ends().items()):
         entry = by_gcat.get(jcat_of.get(cospar)) or by_construct.get(construct_of.get(cospar))
         if not entry:
             skipped.append(f"{cospar}: no log")
             continue
+        dated.add(entry["path"])
         path = os.path.join(PACK, "logs", entry["path"])
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -109,6 +144,35 @@ def main(check):
             if not check:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.write(new)
+    # The rest: estimated, unless still working.
+    piece_of = {r["jcat"]: r["piece"] for k in ("departed", "landings") for r in cat[k]}
+    cospar_of = {c["id"]: c.get("cospar") for c in craft}
+    present_s = tt_seconds(PRESENT)
+    guessed, kept = 0, 0
+    for entry in index:
+        if entry["path"] in dated:
+            continue
+        path = os.path.join(PACK, "logs", entry["path"])
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        log = json.loads(text)
+        events = [e for e in log.get("events", []) if not (e.get("type") == "end_of_mission" and e.get("src") in ("wikidata", "estimate"))]
+        names = {entry["construct"], piece_of.get(entry.get("gcat")), cospar_of.get(entry["construct"])}
+        ev = None if names & keep else estimate(log, events, present_s)
+        if names & keep:
+            kept += 1
+        if ev:
+            events.append(ev)
+            guessed += 1
+        events.sort(key=lambda e: e["at_s"])
+        log["events"] = events
+        new = json.dumps(log, indent=1 if text.startswith("{\n") else None, ensure_ascii=False) + "\n"
+        if new != text:
+            stale.append(entry["path"])
+            if not check:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(new)
+    print(f"estimated end of mission: {guessed} logs; {kept} named as still working")
     print(f"end of mission: {added} logs; skipped {len(skipped)}")
     for s in skipped:
         print("  " + s)

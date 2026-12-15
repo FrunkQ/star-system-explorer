@@ -15,7 +15,9 @@
 //! drawn coast is closed in a straight line across the flight.
 
 use crate::flightlog::{elements_from_state, At};
-use crate::flightlog::{Course, Ephemeris, FlightLog, Mark, OrbitElements, Piece, State, What};
+use crate::flightlog::{
+    Course, Ephemeris, FlightLog, LogEvent, Mark, OrbitElements, Piece, State, What,
+};
 use crate::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use serde::Serialize;
 use sse_core::math as m;
@@ -1189,7 +1191,13 @@ impl FlightLog {
     /// Whether the craft's mission has ended by `t_s` (a `stop` of type `end_of_mission` at or before it): from then
     /// on it drifts, dead, and the chart greys it.
     pub fn ended_by(&self, t_s: i64) -> bool {
-        self.events.iter().any(|e| {
+        self.ended_at(t_s).is_some()
+    }
+
+    /// The end of mission that has passed by `t_s`, the earliest: its mark
+    /// says whether a source dates it or it is an estimate.
+    pub fn ended_at(&self, t_s: i64) -> Option<&LogEvent> {
+        self.events.iter().find(|e| {
             e.at_s <= t_s && matches!(&e.what, What::Stop(s) if s.kind == "end_of_mission")
         })
     }

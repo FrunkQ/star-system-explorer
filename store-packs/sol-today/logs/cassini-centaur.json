@@ -18,5 +18,16 @@
    "why": "follows Cassini's departure; its own elements are not read yet"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": -38263557,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 1997"
+  }
+ ]
 }

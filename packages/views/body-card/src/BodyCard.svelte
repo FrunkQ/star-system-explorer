@@ -33,7 +33,7 @@
     if (x.v_m_s) out.push({ label: "Speed round the star", text: say(Math.hypot(...x.v_m_s), "speed").text });
     if (typeof x.progress === "number") out.push({ label: "Of the way", text: `${Math.round(x.progress * 100)}%` });
     out.push({ label: "Log", text: x.source === "record" ? "this campaign's own" : `held from a pack (${x.source})` });
-    if (x.ended) out.push({ label: "Mission", text: "over: drifting" });
+    if (x.ended) out.push({ label: "Mission", text: x.ended_guess !== undefined ? `probably over: drifting${x.ended_guess ? ` (${x.ended_guess})` : ""}` : "over: drifting" });
     return out;
   });
   // Light delay (ship flight design 9.1, Alex 1 Dec: "a general piece of information we need at the construct selection

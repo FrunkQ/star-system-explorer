@@ -1098,9 +1098,13 @@ pub(crate) fn ships_at(
                 None => {
                     let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
                     let mut v = ship_json(&l.construct, &l.name, &src, &at, stood);
-                    if l.ended_by(at_s) {
+                    if let Some(e) = l.ended_at(at_s) {
                         // Past its end of mission: drifting, drawn greyed (Alex, 15 Dec 2026).
+                        // An estimated end (no source dates it) says so.
                         v["ended"] = true.into();
+                        if e.mark != sse_nav::flightlog::Mark::Recorded {
+                            v["ended_guess"] = e.why.clone().unwrap_or_default().into();
+                        }
                     }
                     ships.push(v);
                 }
