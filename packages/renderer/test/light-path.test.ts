@@ -83,7 +83,8 @@ test("the picture repeats the kernel: its rays land where the kernel's traced po
     assert.ok(r.ok, JSON.stringify(r));
     const table = r.bend_table as unknown as BendTable;
     const paths = r.paths as unknown as (LightPathsRead & { table: { hash: string } })[];
-    assert.equal(paths.length, 3);
+    // X1 and Cygnus X-1 (the pack's showcase pairs, GP4), the quasar and the starved nucleus.
+    assert.equal(paths.length, 4);
     const discs: Table[] = [];
     assert.equal(table.flat.length, 256 * 260);
     for (const p of paths) {

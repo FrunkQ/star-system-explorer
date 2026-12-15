@@ -623,6 +623,12 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
         if (l !== undefined) out.push(f("luminosity_sun", "Luminosity", l / L_SUN_W, "L☉", srcOf(a, "star.luminosity"), at("star.luminosity", L_SUN_W)));
         const ph = str(a, "star.phase");
         if (ph) out.push(f("phase", "Phase", ph.replace(/[-_]/g, " "), undefined, srcOf(a, "star.phase")));
+        // A companion's orbit's shape, and the gas a star in a close pair is giving its partner (GP3): what the
+        // drawing of the pair reads (pair-look.ts), and a GM's fact.
+        const se = num(a, "orbit.eccentricity");
+        if (se !== undefined && a !== primary) out.push(f("eccentricity", "Eccentricity", se, undefined, srcOf(a, "orbit.eccentricity"), at("orbit.eccentricity")));
+        const tr = num(a, "star.transfer_rate");
+        if (tr !== undefined && tr > 0) out.push(f("transfer_msun_yr", "Gas given", (tr * constant("yr_julian")) / M_SUN, "M☉/yr", srcOf(a, "star.transfer_rate")));
       } else {
         if (sma !== undefined) out.push(f("a_au", "Orbit", sma / AU_M, "AU", srcOf(a, "orbit.semi_major_axis"), at("orbit.semi_major_axis", AU_M)));
         const e = num(a, "orbit.eccentricity");

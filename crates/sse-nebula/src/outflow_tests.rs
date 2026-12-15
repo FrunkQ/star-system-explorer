@@ -80,6 +80,7 @@ fn a_young_star_fires_knotted_jets_along_its_axis_while_it_feeds() {
         launch_radius_m: None,
         knot_period_s: None,
         ambient_h_m3: 1e9,
+        ambient_sound_m_s: None,
     };
     let at = 1000.0 * YEAR_S;
     let d = young_jet(&seed, &p, at).unwrap().unwrap();
@@ -92,4 +93,31 @@ fn a_young_star_fires_knotted_jets_along_its_axis_while_it_feeds() {
     assert_eq!(d.lobes.as_ref().unwrap().axis, [0.0, 0.0, 1.0]);
     assert!(d.light.lines[0].power_w > 0.0);
     assert!(young_jet(&seed, &p, 2e6 * YEAR_S).unwrap().is_none());
+    // GP6: the gas it pushes into slows its head (sse.outflow.jet_reach): after
+    // a thousand years it is short of where it would coast to, and it has blown
+    // a bubble; in empty space it coasts.
+    assert!(
+        j.length_m < 0.5 * j.speed_m_s * at,
+        "{} {}",
+        j.length_m,
+        j.speed_m_s * at
+    );
+    assert_eq!(d.shells.len(), 1);
+    assert!(d.shells[0].radius_m > 0.0);
+    let empty = young_jet(
+        &seed,
+        &YoungStarInput {
+            ambient_h_m3: 0.0,
+            ..p.clone()
+        },
+        at,
+    )
+    .unwrap()
+    .unwrap();
+    let e = empty.jet.as_ref().unwrap();
+    assert!(
+        (e.length_m / (e.speed_m_s * at) - 1.0).abs() < 1e-9,
+        "{}",
+        e.length_m
+    );
 }

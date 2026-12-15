@@ -31,9 +31,9 @@ fn refs(id: &str) -> Vec<Reference> {
 /// Speed of a giant's dusty wind when none is given, m/s: the middle of the
 /// 5 to 30 km/s measured round AGB stars (Höfner and Olofsson 2018, section 2).
 const WIND_M_S: f64 = 15e3;
-/// Full opening of a young star's jet when none is given, rad (a few
-/// degrees: Bally 2016, section 3).
-const JET_OPENING_RAD: f64 = 0.1;
+/// Sound speed of the cold molecular gas a young star is born in when none is
+/// given, m/s (gas at about 20 K: Bergin and Tafalla 2007, ARA&A 45, 339).
+const COLD_CLOUD_SOUND_M_S: f64 = 300.0;
 /// Most knots listed per jet.
 const MAX_KNOTS: usize = 12;
 
@@ -187,6 +187,10 @@ pub struct YoungStarInput {
     pub knot_period_s: Option<f64>,
     #[serde(default)]
     pub ambient_h_m3: f64,
+    /// GP6: the sound speed of the gas round it, m/s (default cold molecular
+    /// gas); with `ambient_h_m3` it sets where the jets stall.
+    #[serde(default)]
+    pub ambient_sound_m_s: Option<f64>,
 }
 
 /// A young star's jets at a date, while it accretes.
@@ -195,14 +199,23 @@ pub fn young_jet(seed: &Seed, p: &YoungStarInput, at_s: f64) -> Result<Option<De
         return Ok(None);
     }
     let rl = p.launch_radius_m.unwrap_or(5.0 * p.radius_m);
-    let o = run("sse.outflow.young_jet", &[p.accretion_kg_s, p.mass_kg, rl])?;
-    let (mj, vj, pj, ls) = (o[0], o[1], o[2], o[3]);
     let age = at_s - p.started_s;
-    let length = vj * age;
+    // GP6: the one jet block for anything that feeds (`sse.outflow.jet`); the
+    // gas round it per hydrogen atom weighs 1.4 protons (helium with it).
+    let m_p = sse_physics::constant_or_base("m_p").ok_or("the sheet has no m_p")?;
+    let rho = p.ambient_h_m3.max(0.0) * 1.4 * m_p;
+    let cs = p.ambient_sound_m_s.unwrap_or(COLD_CLOUD_SOUND_M_S);
+    let o = run("sse.outflow.jet", &[p.accretion_kg_s, p.mass_kg, rl])?;
+    let (mj, vj, pj, ls, opening) = (o[0], o[1], o[2], o[3], o[6]);
+    let r = run(
+        "sse.outflow.jet_reach",
+        &[mj, vj, pj, opening, rho, cs, age],
+    )?;
+    let (length, bubble) = (r[0], r[1]);
     let period = p.knot_period_s.unwrap_or(20.0 * YEAR_S);
     let mut knots = vec![];
     let mut k = 1.0;
-    while knots.len() < MAX_KNOTS && k * period <= age {
+    while knots.len() < MAX_KNOTS && k * period <= age && vj * k * period <= length {
         knots.push(Knot {
             distance_m: vj * k * period,
             age_s: k * period,
@@ -224,9 +237,14 @@ pub fn young_jet(seed: &Seed, p: &YoungStarInput, at_s: f64) -> Result<Option<De
             vj / 1e3
         ),
         format!(
-            "After {:.0} years each jet reaches {:.3} pc; bursts of feeding every {:.0} years leave {} knots along it, glowing red where they hit slower gas ({:.1e} W in hydrogen alpha).",
+            "After {:.0} years each jet reaches {:.3} pc{}; bursts of feeding every {:.0} years leave {} knots along it, glowing red where they hit slower gas ({:.1e} W in hydrogen alpha).",
             age / YEAR_S,
             length / PC_M,
+            if bubble > 0.0 {
+                format!(", slowed by the gas it pushes into, and has blown a bubble {:.3} pc across", 2.0 * bubble / PC_M)
+            } else {
+                String::new()
+            },
             period / YEAR_S,
             knots.len(),
             ls
@@ -244,16 +262,27 @@ pub fn young_jet(seed: &Seed, p: &YoungStarInput, at_s: f64) -> Result<Option<De
         age_s: age,
         fades_s: p.ends_s,
         phase: "accreting".into(),
-        shells: vec![],
+        shells: if bubble > 0.0 {
+            vec![Shell {
+                label: "bubble blown by the jets".into(),
+                radius_m: bubble,
+                speed_m_s: 0.6 * bubble / age.max(1.0),
+                thickness_m: 0.1 * bubble,
+                mass_kg: rho * 4.0 / 3.0 * sse_core::math::PI * bubble * bubble * bubble,
+                n_e_m3: None,
+            }]
+        } else {
+            vec![]
+        },
         lobes: Some(Lobes {
             axis: p.axis,
-            ratio: 2.0 / JET_OPENING_RAD,
+            ratio: 2.0 / opening,
             why: "the jets leave along the star's spin axis".into(),
         }),
         jet: Some(Jet {
             length_m: length,
             speed_m_s: vj,
-            opening_rad: JET_OPENING_RAD,
+            opening_rad: opening,
             mass_rate_kg_s: mj,
             knots,
         }),
@@ -265,10 +294,10 @@ pub fn young_jet(seed: &Seed, p: &YoungStarInput, at_s: f64) -> Result<Option<De
         light,
         why,
         stand_ins: vec![
-            format!("the jets run out at one speed for ever while accretion lasts ({pj:.1e} W), never slowed by the gas they push into"),
+            format!("the jets run out at one speed ({pj:.1e} W), their heads slowed only by the gas's push in one dimension, their bubble round and energy-driven (fudge F-GP6)"),
             "knots come at one steady period, not from the star's own accretion history".into(),
             "a fixed share of the jets' power leaves as hydrogen alpha (F57)".into(),
         ],
-        references: refs("sse.outflow.young_jet"),
+        references: [refs("sse.outflow.jet"), refs("sse.outflow.jet_reach")].concat(),
     }))
 }

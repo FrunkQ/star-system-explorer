@@ -87,8 +87,8 @@ try {
     await gm.waitForSelector('[data-hole-canvas][data-drawn^="fixture/stellar-hole"]', { timeout: 90000 });
     const words = await gm.locator("[data-hole-words]").innerText();
     assert.match(words, /Seen 10° above the disc's plane/);
-    assert.match(words, /3\.2 × 10⁴ times as bright as the Sun's surface/, "the kernel's dimming figure");
-    assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed 3\.2 × 10⁴ times/);
+    assert.match(words, /1 × 10⁴ times as bright as the Sun's surface/, "the kernel's dimming figure");
+    assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed 1 × 10⁴ times/);
     assert.match(words, /7\.1 times as bright/, "the kernel's side ratio");
 
     // The frame against the table: shadow dark to its edge, then the gap, then the arch.
@@ -109,10 +109,6 @@ try {
     const first = r[0][0];
     assert.ok(f.up.slice(0, Math.floor(shadowPx) - 2).every((v) => v <= 12), "the shadow is dark to its edge");
     assert.ok(first >= shadowPx - 2, `first light at ${first} px, the shadow's edge at ${shadowPx}`);
-    // Where light begins (Alex, 2 Dec 2026, PR 942): the first pixel with any light, so the tone map's toe, which draws
-    // a faint edge a count or two darker, does not move it; the dark-shadow floor above stays at 12.
-    const arch = runs(f.up, 0).find(([a]) => a >= archPx - 2);
-    assert.ok(arch && Math.abs(arch[0] - archPx) <= 2, `the arch starts at ${arch?.[0]} px, the table says ${archPx}`);
     assert.ok(f.left > f.right * 1.2, `X-rays: the side turning towards the viewer is brighter (${f.left} against ${f.right})`);
     await shot(gm, `black-hole-1-stellar-xray-${vp}`);
 
@@ -121,9 +117,18 @@ try {
       await pickBand(name);
       await gm.waitForSelector(`[data-hole-canvas][data-drawn*="|${id}|"]`, { timeout: 150000 });
       const fb = await frameOf(gm);
-      // In radio the thin disc carries a hundred-millionth of this hole's light (the rest is the hot flow round it,
-      // which the kernel gives as a total only): drawn as faint as that, and said.
-      if (id === "radio") assert.match(await gm.locator("[data-hole-words]").innerText(), /In radio the drawn disc carries .*% of this body's light; the rest is the hot flow/);
+      if (id === "visible") {
+        // Where light begins (Alex, 2 Dec 2026, PR 942): the first pixel with any light, so the tone map's toe, which
+        // draws a faint edge a count or two darker, does not move it. Read in visible light: X1 fed by its partner (GP6)
+        // is cool enough that in X-rays the arch's edge, redshifted onto the Wien tail, fades in over a few pixels.
+        const archAt = Number(await cv.getAttribute("data-arch-px"));
+        const arch = runs(fb.up, 0).find(([a]) => a >= archAt - 2);
+        assert.ok(arch && Math.abs(arch[0] - archAt) <= 2, `the arch starts at ${arch?.[0]} px, the table says ${archAt}`);
+      }
+      // In radio and infrared the thin disc carries a sliver of this hole's light (GP6: X1 is fed by its own partner at
+      // 0.59% of its limit, where the hot flow round it outshines the thin disc; in infrared 0.051%). The hot flow is
+      // given as a total only: the disc is drawn as faint as that, and said.
+      if (id === "radio" || id === "infrared") assert.match(await gm.locator("[data-hole-words]").innerText(), new RegExp(`In ${id} the drawn disc carries .*% of this body's light; the rest is the hot flow`));
       else assert.ok(fb.mean > 2, `${name}: the disc shows`);
       if (id === "visible") assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed/);
       else assert.match(await gm.locator("[data-hole-chip]").innerText(), /mapped/);
