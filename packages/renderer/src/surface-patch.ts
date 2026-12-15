@@ -183,14 +183,6 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
 }
 
 /**
- * Whether a point's top is a liquid's surface, drawn as one (the sea and its tide, its mirror and body): a liquid
- * cover, or ice afloat over one (a frozen sea, which has depth under it). Ice lying on land (a glacier, an ice cap:
- * nothing under it) is ground, coloured by its cover; drawn as water it lay over the ground as a second dark mirror,
- * fighting it for depth (Everest's glaciers as black combs, 15 Dec 2026).
- */
-export const liquidTop = (g: Pick<GroundPoint, "cover" | "depth">): boolean => g.cover !== 0 && (SURFACE_COVERS[g.cover] !== "ice" || g.depth > 0);
-
-/**
  * How much of the star's disc the eye sees past the ground (0 to 1): the ground's highest angle above the eye along
  * the star's bearing, against the star's elevation and angular radius (the share of the disc's height above it).
  * `groundAt(x, y)` is the ground's height in the site's frame (m); the curve is taken off with the distance from the
@@ -271,9 +263,8 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       positions[k * 3 + 1] = y;
       positions[k * 3 + 2] = g.z - curveDrop(Math.hypot(x, y), radius_m);
       kernel_z[k] = g.kernel_z ?? g.z;
-      const liquid = liquidTop(g);
-      wet[k] = liquid ? 1 : 0;
-      depth[k] = liquid ? g.depth : 0;
+      wet[k] = g.cover !== 0 ? 1 : 0;
+      depth[k] = g.cover !== 0 ? g.depth : 0;
       floor[k] = g.albedo;
       const c = groundColours(g);
       albedo.set(c.albedo, k * 3);
