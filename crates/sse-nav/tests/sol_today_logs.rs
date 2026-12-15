@@ -890,6 +890,9 @@ fn a_craft_long_on_its_orbit_draws_that_orbit_not_its_old_transfer() {
         tr.runs.iter().all(|r| r.from_s >= last.from_s),
         "no transfer arc drawn"
     );
+    // Its mission ended on 4 Mar 1966 (Wikidata, scripts/spaceflight/add_mission_ends.py): by 1971 it drifts, greyed.
+    assert!(l.ended_by(july_1971));
+    assert!(!l.ended_by(last.from_s - 86_400 * 30));
     // Just after the fly-by it is still drawn with the transfer that brought it there.
     let after = last.from_s + 30 * 86_400;
     assert!(l.track_span(after, &sys).unwrap().0 < last.from_s);

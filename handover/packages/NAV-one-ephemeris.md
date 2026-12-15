@@ -67,3 +67,8 @@ Venus with its mark floating on an undrawn orbit, and both cards read "In orbit 
 - End of mission: a log `stop` of type `end_of_mission` marks the craft ended (`FlightLog::ended_by`); `ships_at` says
   `ended`, the chart greys the mark and track, the card says "Mission: over, drifting". The pack carries no such
   dates yet (GCAT gives none for craft left in space); they wait on a Wikidata fetch.
+- End-of-mission dates: `scripts/spaceflight/add_mission_ends.py` (re-runnable, `--check` in scripts/check.sh) adds
+  one `end_of_mission` stop to 52 History of spaceflight logs from `wikidata_mission_ends.csv` (Wikidata P793
+  significant events, CC0, fetched 15 Dec 2026 on Alex's PC: the earliest termination, retirement, decommissioning
+  or destruction, else the last loss of signal). 23 more were left out because the log already ends (landed or gone)
+  or the craft has no log. Venera-2 ends 4 Mar 1966. The pack version is bumped with this PR, and Alex uploads it.
