@@ -98,3 +98,47 @@ fn every_craft_is_built_of_parts_that_exist() {
     }
     assert!(missing.is_empty(), "{missing:?}");
 }
+
+/// Every crewed, cargo and station craft moves on its own main engine, or
+/// says it had none (Alex, 15 Dec 2026: "no engines on ascent and descnt
+/// modules - how do they move"). Probes (`craft-*`) wait on their references.
+#[test]
+fn every_family_craft_has_its_engine_or_says_it_had_none() {
+    let p = pack();
+    let o = &p["provides"]["other"];
+    let mut kind: std::collections::BTreeMap<String, String> = Default::default();
+    let base = read("packs/base-parts/pack.json");
+    let lists = [base["provides"]["other"]["palette"]["parts"].clone()]
+        .into_iter()
+        .chain(
+            o["contents"]
+                .as_object()
+                .unwrap()
+                .values()
+                .map(|f| f["parts"].clone()),
+        );
+    for parts in lists {
+        for x in parts.as_array().into_iter().flatten() {
+            kind.insert(
+                x["id"].as_str().unwrap().to_string(),
+                x["kind"].as_str().unwrap_or("").to_string(),
+            );
+        }
+    }
+    let mut bare = vec![];
+    for d in o["designs"].as_array().unwrap() {
+        let id = d["id"].as_str().unwrap();
+        if id.starts_with("craft-") {
+            continue;
+        }
+        let engined = d["made"]["build"]["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| kind.get(x["part"].as_str().unwrap()).map(String::as_str) == Some("engine"));
+        if !engined && !d["about"].as_str().unwrap_or("").contains("no main engine") {
+            bare.push(id.to_string());
+        }
+    }
+    assert!(bare.is_empty(), "no engine and not said: {bare:?}");
+}

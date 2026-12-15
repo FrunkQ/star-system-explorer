@@ -689,6 +689,124 @@ def studies():
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Spacecraft engines (Alex 15 Dec 2026: "no engines on ascent and descnt modules - how do they move"). GCAT's engine
+# table covers launchers only, so a craft's own main engine is a part here, with thrust and specific impulse only
+# where a source states them; an engine no source here figures is drawn as `sf-engine`, with no figures.
+# ---------------------------------------------------------------------------------------------------------------
+
+G0 = {c["id"]: c["value"]["v"] for c in json.load(open(os.path.join(ROOT, "packs/base-reference/pack.json"), encoding="utf-8"))["provides"]["reference"]["constants"]}["g0"]
+LBF = 4.4482216152605
+KGF = G0
+
+ENGINE_SOURCES = {
+    "sp-4029": "NASA SP-4029, Apollo by the Numbers, Launch Vehicle/Spacecraft Key Facts: service propulsion engine rated thrust 20,500 lbf, https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_18-12_Launch_Vehicle-Spacecraft_Key_Facts.htm",
+    "enginehistory-sps": "Aircraft Engine Historical Society, The SM Service Propulsion System: specific impulse 314 s, https://enginehistory.org/Rockets/RPE09.30/RPE09.31.shtml",
+    "alsj-lm-propulsion": "Apollo Lunar Surface Journal, LM news reference, Main Propulsion: descent engine 9,900 lb at full throttle, ascent engine 3,500 lb in vacuum, https://www.nasa.gov/wp-content/uploads/static/history/alsj/LM09_Main_Propulsion_ppMP1-22.pdf",
+    "wiki-ktdu-35": "Wikipedia, KTDU-35: main engine S5.60, 4.09 kN vacuum, 278 s; Soyuz 7K-OK to 7K-T and Progress 7K-TG, https://en.wikipedia.org/wiki/KTDU-35",
+    "wiki-ktdu-80": "Wikipedia, KTDU-80: main engine S5.80, 2.95 kN, 302 s; Soyuz TM onward and Progress, https://en.wikipedia.org/wiki/KTDU-80",
+    "wiki-s5-4": "Wikipedia, S5.4 (TDU-1): 15.83 kN vacuum, 266 s; Vostok and Voskhod braking engine, https://en.wikipedia.org/wiki/S5.4",
+    "wiki-draco": "Wikipedia, SpaceX Draco: Draco 400 N vacuum, 300 s; SuperDraco 73,000 N, eight on Crew Dragon, https://en.wikipedia.org/wiki/SpaceX_Draco",
+    "rsw-blok-e": "RussianSpaceWeb, LK Blok E: RD-858 main thrust 2,050 kgf, specific impulse 315 s, https://www.russianspaceweb.com/lk-block-e.html",
+    "l3harris-r4d": "L3Harris (Aerojet Rocketdyne) bipropellant rocket engines data sheet: R-4D-11 378 to 511 N, 311 s at 164:1, https://www.l3harris.com/sites/default/files/2024-02/L24789-AJRD-LHX-Bipropellant-Rocket-Engines-SpecSheet-APPROVED-022224.pdf",
+}
+
+
+def sc_engine(id_, name, L, R, year, thrust=None, isp=None, src=None, thrust_mark="cited", thrust_why=None):
+    figs = {}
+    if thrust is not None:
+        figs["thrust_n"] = {"v": round(thrust, 1), "unit": "N", "src": src[0], "mark": thrust_mark, "check": "unverified", **({"why": thrust_why} if thrust_why else {})}
+    if isp is not None:
+        figs["isp_s"] = {"v": isp, "unit": "s", "src": src[-1], "mark": "cited", "check": "unverified"}
+        figs["exhaust_km_s"] = {"v": round(isp * G0 / 1000, 4), "unit": "km s-1", "src": src[-1], "mark": "derived", "why": "the specific impulse times the master data sheet's standard gravity"}
+    return {"id": id_, "name": name, "kind": "engine", "alone": False, "figures": figs,
+            "points": [pt("mount", "front", [L, 0, 0], [1, 0, 0], size=R, lines=["propellant", "power"])],
+            "shape": {"hint": "lathe", "length_m": L, "radius_m": R, "profile": [[0, 1], [0.7, 0.45], [1, 0.35]], "shape_src": EST},
+            "scale": {"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only: no figure follows it"},
+            "year": year, "year_src": "first flight", "credit": "authored", "check": "unverified"}
+
+
+SC_ENGINES = [
+    sc_engine("sc-engine-sps", "Apollo service propulsion engine (AJ10-137)", 2.8, 1.25, 1966, 20500 * LBF, 314, ["sp-4029", "enginehistory-sps"]),
+    sc_engine("sc-engine-lm-descent", "lunar module descent engine", 1.5, 0.75, 1968, 9900 * LBF, None, ["alsj-lm-propulsion"]),
+    sc_engine("sc-engine-lm-ascent", "lunar module ascent engine", 0.8, 0.4, 1968, 3500 * LBF, None, ["alsj-lm-propulsion"]),
+    sc_engine("sc-engine-ktdu-35", "Soyuz main engine (KTDU-35, S5.60)", 0.6, 0.25, 1966, 4090, 278, ["wiki-ktdu-35"]),
+    sc_engine("sc-engine-s5-80", "Soyuz and Progress main engine (KTDU-80, S5.80)", 0.6, 0.25, 1986, 2950, 302, ["wiki-ktdu-80"]),
+    sc_engine("sc-engine-tdu-1", "Vostok braking engine (TDU-1, S5.4)", 0.7, 0.25, 1960, 15830, 266, ["wiki-s5-4"]),
+    sc_engine("sc-engine-draco", "Draco thruster", 0.3, 0.08, 2010, 400, 300, ["wiki-draco"]),
+    sc_engine("sc-engine-superdraco", "SuperDraco engine pair", 0.6, 0.2, 2015, 2 * 73000, None, ["wiki-draco"], thrust_mark="derived", thrust_why="two SuperDracos of 73,000 N each in a pod"),
+    sc_engine("sc-engine-rd-858", "LK lander main engine (RD-858, Blok E)", 0.8, 0.3, 1970, 2050 * KGF, 315, ["rsw-blok-e"]),
+    sc_engine("sc-engine-r-4d-11", "R-4D-11 thruster", 0.6, 0.15, 2008, 445, 311, ["l3harris-r4d"], thrust_mark="estimated", thrust_why="the middle of the maker's 378 to 511 N"),
+    sc_engine("sf-engine", "spacecraft main engine (figures not yet cited)", 0.6, 0.25, 1957),
+]
+
+# design id -> engines: (part, where, count, ring_m, length_m, radius_m); where is "stern" (behind the root part) or
+# ("hull", key) round that part. None: the craft had no main engine of its own, said in its about line.
+ENGINE_FIT = {
+    "vostok": [("sc-engine-tdu-1", "stern", 1, 0, None, None)], "voskhod": [("sc-engine-tdu-1", "stern", 1, 0, None, None)],
+    "mercury": None, "gemini": [("sf-engine", "stern", 1, 0, 0.4, 0.15)],
+    "agena-target": [("lv-engine-bell-8096", "stern", 1, 0, 1.5, 0.5)],
+    "apollo-csm": [("sc-engine-sps", "stern", 1, 0, None, None)], "apollo-csm-block-1": [("sc-engine-sps", "stern", 1, 0, None, None)],
+    "apollo-lm": [("sc-engine-lm-descent", "stern", 1, 0, None, None)],
+    "apollo-lm-ascent": [("sc-engine-lm-ascent", "stern", 1, 0, None, None)], "apollo-lm-descent": [("sc-engine-lm-descent", "stern", 1, 0, None, None)],
+    "soyuz-7k-ok": [("sc-engine-ktdu-35", "stern", 1, 0, None, None)], "soyuz-7k-t": [("sc-engine-ktdu-35", "stern", 1, 0, None, None)],
+    "soyuz-t": [("sf-engine", "stern", 1, 0, None, None)],
+    "soyuz-tm": [("sc-engine-s5-80", "stern", 1, 0, None, None)], "soyuz-tma": [("sc-engine-s5-80", "stern", 1, 0, None, None)], "soyuz-ms": [("sc-engine-s5-80", "stern", 1, 0, None, None)],
+    "zond": [("sf-engine", "stern", 1, 0, None, None)],
+    "progress": [("sc-engine-ktdu-35", "stern", 1, 0, None, None)], "progress-m": [("sc-engine-s5-80", "stern", 1, 0, None, None)], "progress-m-so": [("sc-engine-s5-80", "stern", 1, 0, None, None)],
+    "shenzhou": [("sf-engine", "stern", 4, 0.8, None, None)], "shenzhou-om": None,
+    "dragon": [("sc-engine-draco", ("hull", "capsule"), 4, 0, None, None)],
+    "dragon-2": [("sc-engine-superdraco", ("hull", "capsule"), 4, 0, None, None)],
+    "starliner": [("sf-engine", "stern", 4, 1.2, 0.5, 0.2)], "orion": [("lv-engine-aj10-190", "stern", 1, 0, 1.9, 0.55)],
+    "cygnus": [("sf-engine", "stern", 1, 0, 0.5, 0.2)], "htv": [("sf-engine", "stern", 4, 1.2, 0.5, 0.15)],
+    "atv": [("sc-engine-r-4d-11", "stern", 4, 1.2, None, None)], "tianzhou": [("sf-engine", "stern", 4, 1.0, 0.5, 0.15)],
+    "qingzhou": [("sf-engine", "stern", 1, 0, None, None)],
+    "tks": [("sf-engine", "stern", 2, 1.0, None, None)], "tks-va": None, "tks-module": [("sf-engine", "stern", 2, 1.0, None, None)],
+    "kvant": None, "dos-station": [("sf-engine", "stern", 2, 0.6, None, None)], "almaz": [("sf-engine", "stern", 2, 0.6, None, None)],
+    "tiangong-lab": [("sf-engine", "stern", 2, 0.6, None, None)], "skylab": None, "bigelow": None,
+    "haven-demo": [("sf-engine", "stern", 1, 0, 0.2, 0.08)], "mengzhou-test": [("sf-engine", "stern", 1, 0, None, None)],
+    "lk": [("sc-engine-rd-858", ("port", "cabin", "bottom"), 1, 0, None, None)], "bor-4": None,
+    "space-shuttle-orbiter": [], "buran-orbiter": [("sf-engine", "stern", 2, 1.0, 0.8, 0.3)], "ov4": None,
+}
+NO_ENGINE = {
+    "mercury": " It had no main engine: its only rockets were the three solid retro-rockets in the retro pack.",
+    "shenzhou-om": " The orbital module flew on alone with no main engine.",
+    "tks-va": " The return capsule had no main engine, only small solid rockets for its landing.",
+    "kvant": " Kvant had no main engine: a tug brought it to Mir and was cast off.",
+    "skylab": " Skylab had no main engine; it was steered by gyroscopes and cold-gas thrusters.",
+    "bigelow": " Genesis had no main engine.",
+    "bor-4": " A test glider with no main engine.",
+    "ov4": " It had no main engine.",
+}
+
+
+def fit_engines(designs):
+    """Every family design gets its main engine (ENGINE_FIT), or says it had none."""
+    for d in designs:
+        fit = ENGINE_FIT[d["id"]]
+        parts = d["made"]["build"]["parts"]
+        if fit is None:
+            d["about"] += NO_ENGINE[d["id"]]
+            continue
+        root = parts[0]["key"]
+        for part_id, where, count, ring, L, R in fit:
+            for i in range(count):
+                x = {"key": f"engine-{i + 1}" if count > 1 else "engine", "part": part_id}
+                if where == "stern":
+                    x.update({"on": root, "place": "behind"})
+                    if count > 1:
+                        x.update({"ring_m": ring, "clock_deg": round(45 + i * 360 / count, 3), "sym": "engines"})
+                elif where[0] == "hull":
+                    x.update({"on": where[1], "place": "hull", "along": 0.08, "clock_deg": round(45 + i * 360 / count, 3), **({"sym": "engines"} if count > 1 else {})})
+                else:
+                    x.update({"on": where[1], "place": "port", "point": where[2]})
+                if L:
+                    x["length_m"] = L
+                if R:
+                    x["radius_m"] = R
+                parts.append(x)
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -696,6 +814,7 @@ def main():
     cat = json.load(open(os.path.join(HIST_PACK, "catalogue.json"), encoding="utf-8"))
     stations = json.load(open(os.path.join(HIST_PACK, "stations.json"), encoding="utf-8"))
     families = family_designs()
+    fit_engines(families)
     fam_ids = {d["id"] for d in families}
     index = {}
     unknown_words = {}
@@ -757,7 +876,8 @@ def main():
     th["points"] = [x for x in th["points"] if x["place"] != "port"] + [dict(x, at=[0.93 * 16.6, x["at"][1], x["at"][2]]) for x in TG_NODE]
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "parts": GENERIC + FAM_PARTS})
+        "sources": ENGINE_SOURCES,
+        "parts": GENERIC + FAM_PARTS + SC_ENGINES})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())

@@ -1,5 +1,16 @@
 {
  "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
+ "sources": {
+  "sp-4029": "NASA SP-4029, Apollo by the Numbers, Launch Vehicle/Spacecraft Key Facts: service propulsion engine rated thrust 20,500 lbf, https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_18-12_Launch_Vehicle-Spacecraft_Key_Facts.htm",
+  "enginehistory-sps": "Aircraft Engine Historical Society, The SM Service Propulsion System: specific impulse 314 s, https://enginehistory.org/Rockets/RPE09.30/RPE09.31.shtml",
+  "alsj-lm-propulsion": "Apollo Lunar Surface Journal, LM news reference, Main Propulsion: descent engine 9,900 lb at full throttle, ascent engine 3,500 lb in vacuum, https://www.nasa.gov/wp-content/uploads/static/history/alsj/LM09_Main_Propulsion_ppMP1-22.pdf",
+  "wiki-ktdu-35": "Wikipedia, KTDU-35: main engine S5.60, 4.09 kN vacuum, 278 s; Soyuz 7K-OK to 7K-T and Progress 7K-TG, https://en.wikipedia.org/wiki/KTDU-35",
+  "wiki-ktdu-80": "Wikipedia, KTDU-80: main engine S5.80, 2.95 kN, 302 s; Soyuz TM onward and Progress, https://en.wikipedia.org/wiki/KTDU-80",
+  "wiki-s5-4": "Wikipedia, S5.4 (TDU-1): 15.83 kN vacuum, 266 s; Vostok and Voskhod braking engine, https://en.wikipedia.org/wiki/S5.4",
+  "wiki-draco": "Wikipedia, SpaceX Draco: Draco 400 N vacuum, 300 s; SuperDraco 73,000 N, eight on Crew Dragon, https://en.wikipedia.org/wiki/SpaceX_Draco",
+  "rsw-blok-e": "RussianSpaceWeb, LK Blok E: RD-858 main thrust 2,050 kgf, specific impulse 315 s, https://www.russianspaceweb.com/lk-block-e.html",
+  "l3harris-r4d": "L3Harris (Aerojet Rocketdyne) bipropellant rocket engines data sheet: R-4D-11 378 to 511 N, 311 s at 164:1, https://www.l3harris.com/sites/default/files/2024-02/L24789-AJRD-LHX-Bipropellant-Rocket-Engines-SpecSheet-APPROVED-022224.pdf"
+ },
  "parts": [
   {
    "id": "sf-cyl",
@@ -17753,6 +17764,824 @@
    "check": "unverified",
    "year": 1966,
    "year_src": "first flight"
+  },
+  {
+   "id": "sc-engine-sps",
+   "name": "Apollo service propulsion engine (AJ10-137)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 91188.5,
+     "unit": "N",
+     "src": "sp-4029",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 314,
+     "unit": "s",
+     "src": "enginehistory-sps",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 3.0793,
+     "unit": "km s-1",
+     "src": "enginehistory-sps",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 1.25,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      2.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 2.8,
+    "radius_m": 1.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1966,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-lm-descent",
+   "name": "lunar module descent engine",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 44037.4,
+     "unit": "N",
+     "src": "alsj-lm-propulsion",
+     "mark": "cited",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.75,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      1.5,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.5,
+    "radius_m": 0.75,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1968,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-lm-ascent",
+   "name": "lunar module ascent engine",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 15568.8,
+     "unit": "N",
+     "src": "alsj-lm-propulsion",
+     "mark": "cited",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.4,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.8,
+    "radius_m": 0.4,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1968,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-ktdu-35",
+   "name": "Soyuz main engine (KTDU-35, S5.60)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 4090,
+     "unit": "N",
+     "src": "wiki-ktdu-35",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 278,
+     "unit": "s",
+     "src": "wiki-ktdu-35",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.7262,
+     "unit": "km s-1",
+     "src": "wiki-ktdu-35",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.25,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.6,
+    "radius_m": 0.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1966,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-s5-80",
+   "name": "Soyuz and Progress main engine (KTDU-80, S5.80)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 2950,
+     "unit": "N",
+     "src": "wiki-ktdu-80",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 302,
+     "unit": "s",
+     "src": "wiki-ktdu-80",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.9616,
+     "unit": "km s-1",
+     "src": "wiki-ktdu-80",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.25,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.6,
+    "radius_m": 0.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1986,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-tdu-1",
+   "name": "Vostok braking engine (TDU-1, S5.4)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 15830,
+     "unit": "N",
+     "src": "wiki-s5-4",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 266,
+     "unit": "s",
+     "src": "wiki-s5-4",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.6086,
+     "unit": "km s-1",
+     "src": "wiki-s5-4",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.25,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.7,
+    "radius_m": 0.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1960,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-draco",
+   "name": "Draco thruster",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 400,
+     "unit": "N",
+     "src": "wiki-draco",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 300,
+     "unit": "s",
+     "src": "wiki-draco",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 2.942,
+     "unit": "km s-1",
+     "src": "wiki-draco",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.08,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.3,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.3,
+    "radius_m": 0.08,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 2010,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-superdraco",
+   "name": "SuperDraco engine pair",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 146000,
+     "unit": "N",
+     "src": "wiki-draco",
+     "mark": "derived",
+     "check": "unverified",
+     "why": "two SuperDracos of 73,000 N each in a pod"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.2,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.6,
+    "radius_m": 0.2,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 2015,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-rd-858",
+   "name": "LK lander main engine (RD-858, Blok E)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 20103.6,
+     "unit": "N",
+     "src": "rsw-blok-e",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "isp_s": {
+     "v": 315,
+     "unit": "s",
+     "src": "rsw-blok-e",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 3.0891,
+     "unit": "km s-1",
+     "src": "rsw-blok-e",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.3,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.8,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.8,
+    "radius_m": 0.3,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1970,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sc-engine-r-4d-11",
+   "name": "R-4D-11 thruster",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 445,
+     "unit": "N",
+     "src": "l3harris-r4d",
+     "mark": "estimated",
+     "check": "unverified",
+     "why": "the middle of the maker's 378 to 511 N"
+    },
+    "isp_s": {
+     "v": 311,
+     "unit": "s",
+     "src": "l3harris-r4d",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "exhaust_km_s": {
+     "v": 3.0499,
+     "unit": "km s-1",
+     "src": "l3harris-r4d",
+     "mark": "derived",
+     "why": "the specific impulse times the master data sheet's standard gravity"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.15,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.6,
+    "radius_m": 0.15,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 2008,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
+   "id": "sf-engine",
+   "name": "spacecraft main engine (figures not yet cited)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 0.25,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 0.6,
+    "radius_m": 0.25,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
+   },
+   "year": 1957,
+   "year_src": "first flight",
+   "credit": "authored",
+   "check": "unverified"
   }
  ]
 }

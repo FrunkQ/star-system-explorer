@@ -78,6 +78,12 @@
          "place": "port",
          "point": "left",
          "length_m": 1.2
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-tdu-1",
+         "on": "svc",
+         "place": "behind"
         }
        ],
        "structure_t": 4.73,
@@ -126,6 +132,12 @@
          "point": "left",
          "length_m": 2.5,
          "radius_m": 0.6
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-tdu-1",
+         "on": "svc",
+         "place": "behind"
         }
        ],
        "structure_t": 5.68,
@@ -142,7 +154,7 @@
      "id": "mercury",
      "name": "Mercury",
      "class": "ship",
-     "about": "The one-person capsule, its retro pack strapped to the heat shield.",
+     "about": "The one-person capsule, its retro pack strapped to the heat shield. It had no main engine: its only rockets were the three solid retro-rockets in the retro pack.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -190,6 +202,14 @@
          "part": "cap-gemini",
          "on": "adapter",
          "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "adapter",
+         "place": "behind",
+         "length_m": 0.4,
+         "radius_m": 0.15
         }
        ],
        "structure_t": 3.8,
@@ -223,6 +243,14 @@
          "place": "front",
          "length_m": 0.8,
          "radius_m": 0.7
+        },
+        {
+         "key": "engine",
+         "part": "lv-engine-bell-8096",
+         "on": "agena",
+         "place": "behind",
+         "length_m": 1.5,
+         "radius_m": 0.5
         }
        ],
        "structure_t": 3.2
@@ -266,6 +294,12 @@
          "place": "front",
          "radius_m": 0.8,
          "length_m": 0.3
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-sps",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 11.9,
@@ -297,6 +331,12 @@
          "part": "cap-apollo",
          "on": "sm",
          "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-sps",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 11.9,
@@ -364,6 +404,12 @@
          "part": "lm-ascent",
          "on": "descent",
          "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-lm-descent",
+         "on": "descent",
+         "place": "behind"
         }
        ],
        "structure_t": 4.3,
@@ -389,6 +435,12 @@
         {
          "key": "ascent",
          "part": "lm-ascent"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-lm-ascent",
+         "on": "ascent",
+         "place": "behind"
         }
        ],
        "structure_t": 2.2,
@@ -450,6 +502,12 @@
          "point": "leg4",
          "length_m": 2.0,
          "radius_m": 0.08
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-lm-descent",
+         "on": "descent",
+         "place": "behind"
         }
        ],
        "structure_t": 2.0
@@ -505,6 +563,12 @@
          "length_m": 1.4,
          "radius_m": 0.177,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-ktdu-35",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -542,6 +606,12 @@
          "part": "soyuz-om",
          "on": "dm",
          "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-ktdu-35",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -601,6 +671,12 @@
          "length_m": 1.4,
          "radius_m": 0.197,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -660,6 +736,12 @@
          "length_m": 1.4,
          "radius_m": 0.197,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-s5-80",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -719,6 +801,12 @@
          "length_m": 1.4,
          "radius_m": 0.1995,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-s5-80",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -778,6 +866,12 @@
          "length_m": 1.4,
          "radius_m": 0.1995,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-s5-80",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.1,
@@ -840,6 +934,12 @@
          "point": "top",
          "radius_m": 0.75,
          "length_m": 0.25
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 5.4
@@ -867,6 +967,12 @@
          "part": "progress-cargo",
          "on": "sm",
          "place": "front"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-ktdu-35",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.0
@@ -916,6 +1022,12 @@
          "length_m": 1.4,
          "radius_m": 0.197,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-s5-80",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.2
@@ -945,6 +1057,12 @@
          "place": "front",
          "length_m": 4.1,
          "radius_m": 1.275
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-s5-80",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 7.0
@@ -1022,6 +1140,42 @@
          "length_m": 1.0,
          "radius_m": 0.12,
          "sym": "om-arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind",
+         "ring_m": 0.8,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind",
+         "ring_m": 0.8,
+         "clock_deg": 135.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-3",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind",
+         "ring_m": 0.8,
+         "clock_deg": 225.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-4",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind",
+         "ring_m": 0.8,
+         "clock_deg": 315.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 7.8,
@@ -1038,7 +1192,7 @@
      "id": "shenzhou-om",
      "name": "Shenzhou orbital module",
      "class": "ship",
-     "about": "The orbital module left flying on its own after a crew came home.",
+     "about": "The orbital module left flying on its own after a crew came home. The orbital module flew on alone with no main engine.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1120,6 +1274,42 @@
          "length_m": 2.0,
          "radius_m": 0.32,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sc-engine-draco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sc-engine-draco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 135.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-3",
+         "part": "sc-engine-draco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 225.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-4",
+         "part": "sc-engine-draco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 315.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 4.2
@@ -1149,6 +1339,42 @@
          "part": "cap-dragon2",
          "on": "trunk",
          "place": "front"
+        },
+        {
+         "key": "engine-1",
+         "part": "sc-engine-superdraco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sc-engine-superdraco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 135.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-3",
+         "part": "sc-engine-superdraco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 225.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-4",
+         "part": "sc-engine-superdraco",
+         "on": "capsule",
+         "place": "hull",
+         "along": 0.08,
+         "clock_deg": 315.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 9.5,
@@ -1182,6 +1408,50 @@
          "part": "cap-starliner",
          "on": "trunk",
          "place": "front"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "trunk",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 45.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "trunk",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 135.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "engine-3",
+         "part": "sf-engine",
+         "on": "trunk",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 225.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "engine-4",
+         "part": "sf-engine",
+         "on": "trunk",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 315.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.2
         }
        ],
        "structure_t": 10.0,
@@ -1257,6 +1527,14 @@
          "length_m": 2.0,
          "radius_m": 0.35,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "lv-engine-aj10-190",
+         "on": "esm",
+         "place": "behind",
+         "length_m": 1.9,
+         "radius_m": 0.55
         }
        ],
        "structure_t": 16.0,
@@ -1314,6 +1592,14 @@
          "length_m": 2.0,
          "radius_m": 0.185,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "svc",
+         "place": "behind",
+         "length_m": 0.5,
+         "radius_m": 0.2
         }
        ],
        "structure_t": 7.5
@@ -1337,6 +1623,50 @@
          "part": "cyl-module",
          "length_m": 9.8,
          "radius_m": 2.2
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "htv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 45.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "htv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 135.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-3",
+         "part": "sf-engine",
+         "on": "htv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 225.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-4",
+         "part": "sf-engine",
+         "on": "htv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 315.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
         }
        ],
        "structure_t": 10.5
@@ -1404,6 +1734,42 @@
          "length_m": 1.8,
          "radius_m": 0.4,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sc-engine-r-4d-11",
+         "on": "atv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sc-engine-r-4d-11",
+         "on": "atv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 135.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-3",
+         "part": "sc-engine-r-4d-11",
+         "on": "atv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 225.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-4",
+         "part": "sc-engine-r-4d-11",
+         "on": "atv",
+         "place": "behind",
+         "ring_m": 1.2,
+         "clock_deg": 315.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 10.5
@@ -1449,6 +1815,50 @@
          "length_m": 2.0,
          "radius_m": 0.3,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "tz",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 45.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "tz",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 135.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-3",
+         "part": "sf-engine",
+         "on": "tz",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 225.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
+        },
+        {
+         "key": "engine-4",
+         "part": "sf-engine",
+         "on": "tz",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 315.0,
+         "sym": "engines",
+         "length_m": 0.5,
+         "radius_m": 0.15
         }
        ],
        "structure_t": 6.5
@@ -1472,6 +1882,12 @@
          "part": "cyl-module",
          "length_m": 6.0,
          "radius_m": 1.6
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "qz",
+         "place": "behind"
         }
        ],
        "structure_t": 4.0
@@ -1521,6 +1937,24 @@
          "length_m": 3.0,
          "radius_m": 0.325,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "fgb",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "fgb",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 225.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 17.5
@@ -1533,7 +1967,7 @@
      "id": "tks-va",
      "name": "TKS return capsule (VA)",
      "class": "ship",
-     "about": "The return capsule alone, as flown on its own tests.",
+     "about": "The return capsule alone, as flown on its own tests. The return capsule had no main engine, only small solid rockets for its landing.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1589,6 +2023,24 @@
          "length_m": 3.0,
          "radius_m": 0.35,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "module",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "module",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 225.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 19.0
@@ -1601,7 +2053,7 @@
      "id": "kvant",
      "name": "Kvant",
      "class": "ship",
-     "about": "Mir's astrophysics module, on the core's stern port.",
+     "about": "Mir's astrophysics module, on the core's stern port. Kvant had no main engine: a tug brought it to Mir and was cast off.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1663,6 +2115,24 @@
          "clock_deg": 0.0,
          "length_m": 3.0,
          "radius_m": 0.325
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "core",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "core",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 225.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 18.9
@@ -1706,6 +2176,24 @@
          "length_m": 2.5,
          "radius_m": 0.4,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "core",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "core",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 225.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 18.9
@@ -1749,6 +2237,24 @@
          "length_m": 3.0,
          "radius_m": 0.425,
          "sym": "arrays"
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "lab",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 45.0,
+         "sym": "engines"
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "lab",
+         "place": "behind",
+         "ring_m": 0.6,
+         "clock_deg": 225.0,
+         "sym": "engines"
         }
        ],
        "structure_t": 8.5
@@ -1761,7 +2267,7 @@
      "id": "skylab",
      "name": "Skylab",
      "class": "station",
-     "about": "A Saturn V third stage made into a workshop, the solar telescope's four arrays in an X beside it, one workshop wing (the other was torn away at launch).",
+     "about": "A Saturn V third stage made into a workshop, the solar telescope's four arrays in an X beside it, one workshop wing (the other was torn away at launch). Skylab had no main engine; it was steered by gyroscopes and cold-gas thrusters.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1853,7 +2359,7 @@
      "id": "bigelow",
      "name": "Genesis (inflatable module)",
      "class": "station",
-     "about": "Bigelow's inflatable test module.",
+     "about": "Bigelow's inflatable test module. Genesis had no main engine.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1951,6 +2457,14 @@
          "length_m": 0.8,
          "radius_m": 0.1,
          "sym": "arrays"
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "body",
+         "place": "behind",
+         "length_m": 0.2,
+         "radius_m": 0.08
         }
        ],
        "structure_t": 0.4
@@ -1982,6 +2496,12 @@
          "place": "front",
          "length_m": 3.0,
          "radius_m": 2.25
+        },
+        {
+         "key": "engine",
+         "part": "sf-engine",
+         "on": "sm",
+         "place": "behind"
         }
        ],
        "structure_t": 21.6
@@ -2039,6 +2559,13 @@
          "point": "l4",
          "length_m": 1.6,
          "radius_m": 0.06
+        },
+        {
+         "key": "engine",
+         "part": "sc-engine-rd-858",
+         "on": "cabin",
+         "place": "port",
+         "point": "bottom"
         }
        ],
        "structure_t": 5.5,
@@ -2055,7 +2582,7 @@
      "id": "bor-4",
      "name": "BOR-4",
      "class": "ship",
-     "about": "A small lifting body flown to test the Buran's tiles.",
+     "about": "A small lifting body flown to test the Buran's tiles. A test glider with no main engine.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -2217,6 +2744,28 @@
          "place": "hull",
          "along": 0.12,
          "clock_deg": 0
+        },
+        {
+         "key": "engine-1",
+         "part": "sf-engine",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 45.0,
+         "sym": "engines",
+         "length_m": 0.8,
+         "radius_m": 0.3
+        },
+        {
+         "key": "engine-2",
+         "part": "sf-engine",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 1.0,
+         "clock_deg": 225.0,
+         "sym": "engines",
+         "length_m": 0.8,
+         "radius_m": 0.3
         }
        ],
        "structure_t": 78.0
@@ -2229,7 +2778,7 @@
      "id": "ov4",
      "name": "OV4",
      "class": "ship",
-     "about": "A small test satellite.",
+     "about": "A small test satellite. It had no main engine.",
      "made": {
       "build": {
        "format": "sse.build/1",
