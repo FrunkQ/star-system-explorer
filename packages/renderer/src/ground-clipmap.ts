@@ -20,7 +20,7 @@
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { groundColours, siteFrame } from "./surface-patch.ts";
+import { groundColours, siteFrame, wetCover } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
@@ -547,8 +547,10 @@ export class GroundClipmap {
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
+    // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
+    const wet = wetCover(cover, depth);
     const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
-    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], cover !== 0 ? 1 : 0], q * 4);
+    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
@@ -559,7 +561,7 @@ export class GroundClipmap {
     this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
-    this.rockShare[q] = cover !== 0 ? 0 : rockShare;
+    this.rockShare[q] = wet ? 0 : rockShare;
     this.rockMax[q] = rockMax;
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;
