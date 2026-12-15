@@ -49,7 +49,9 @@ const heapMid = 70 + heapLevel(1.5 * 6 * 20, 10, TAN35, 30) + 10 * TAN35;
 test("the walk drops in at an opening onto the fallen roof's rubble, follows the floor under the roof, and is stopped by rock", () => {
   assert.ok(Math.abs(standAt([cave], 250, 0, 100, 100) - heapMid) < 1e-9, "through the opening onto the rubble");
   assert.ok(heapMid > 80 && heapMid < 85, `the rubble heaps ${heapMid - 70} m over the floor`);
-  assert.ok(standAt([cave], 201, 0, 100, 100) < 71, "it slopes down to the mouth, so the passage under the roof stays open");
+  assert.ok(standAt([cave], 203, 0, 100, 100) < 73, "it slopes down to the mouth, so the passage under the roof stays open");
+  assert.equal(standAt([cave], 201, 0, 100, 100), 100, "on the ground over the roof's arched edge, beside the mouth");
+  assert.equal(standAt([cave], 201, 0, 70, 100), 70, "under that edge, on the passage's floor");
   assert.equal(standAt([cave], 400, 0, 100, 100), 100, "on the ground over the roof");
   assert.equal(standAt([cave], 400, 0, 70, 100), 70, "inside under the roof");
   assert.equal(standAt([cave], 400, 30, 70, 100), 100, "beside the passage is rock: only the ground over it");
@@ -64,7 +66,8 @@ test("the surfaces face inward and are lit by the openings", () => {
   for (let t = 0; t < ix.length; t += 3) {
     const [a, b, c] = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
     const z = (k: number) => p[k * 3 + 2]!;
-    const inCut = (k: number) => p[k * 3]! > 201 && p[k * 3]! < 299 && Math.abs(p[k * 3 + 1]!) < 9.99 && z(k) < 99;
+    // Below the arch's springing (70 + 0.6 × 24 m): the roof's underside over the mouths faces down, as it should.
+    const inCut = (k: number) => p[k * 3]! > 201 && p[k * 3]! < 299 && Math.abs(p[k * 3 + 1]!) < 9.99 && z(k) < 84;
     if (!inCut(a) || !inCut(b) || !inCut(c)) continue;
     const e1 = [p[b * 3]! - p[a * 3]!, p[b * 3 + 1]! - p[a * 3 + 1]!];
     const e2 = [p[c * 3]! - p[a * 3]!, p[c * 3 + 1]! - p[a * 3 + 1]!];
@@ -230,9 +233,9 @@ test("a loose layer slumps back from the cut's broken edge to the ground at its 
       rimSeen++;
     }
   assert.ok(rimSeen > 0);
-  // Round the mouths it runs on: over the lintel and round each corner (a quarter cone, its own disc of ground cut).
-  assert.ok(holed(200 - rim / 2, 0) && holed(300 + rim / 2, 0), "over each mouth");
-  assert.ok(holed(200 - rim * 0.6, 10 + rim * 0.6) && !holed(200 - rim, 10 + rim), "round the corner, not square");
+  // Round each mouth's tip it runs on (half a cone, its own disc of ground cut); the roof's edge leaves the corners.
+  assert.ok(holed(200 - rim / 2, 0) && holed(300 + rim / 2, 0), "round the tip of each mouth");
+  assert.ok(!holed(200 - rim * 0.6, 10 + rim * 0.6) && !holed(201, 10), "no square corner: the roof stands there");
 });
 
 test("an open cut that ends with its passage below the ground ends round", () => {
@@ -271,4 +274,25 @@ test("an open cut that ends with its passage below the ground ends round", () =>
   }
   assert.ok(beyond > 20);
   assert.ok(standAt([r], 205, 0, 100, 100) < 90, "and one stands down in it, not in the air");
+});
+
+test("where an opening meets a standing roof, the roof's edge arches round in plan: no straight cut across the passage", () => {
+  const holed = (x: number, y: number) => cave.holes.some((h) => inHole(h, x, y));
+  // Half an ellipse as long as the passage is wide (10 m here): narrow near the mouth, the full width 10 m on.
+  assert.ok(holed(202, 0) && holed(298, 0), "open in the middle almost to the mouth");
+  assert.ok(!holed(201, 6) && !holed(299, 6), "the roof still stands at the sides near each mouth");
+  assert.ok(holed(205, 7) && !holed(205, 9.5), "half way in, open to about nine tenths of the width");
+  assert.ok(holed(211, 9.5) && holed(289, 9.5), "a width in, open wall to wall");
+  // Under that edge the roof's underside faces down into the passage, in the open cut's own rock.
+  const p = cave.mesh.positions;
+  const ix = cave.mesh.indices;
+  let under = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
+    if (!v.every((k) => p[k * 3]! > 199.9 && p[k * 3]! < 210 && p[k * 3 + 2]! > 84 && p[k * 3 + 2]! < 94.1)) continue;
+    const e1 = [p[v[1]! * 3]! - p[v[0]! * 3]!, p[v[1]! * 3 + 1]! - p[v[0]! * 3 + 1]!];
+    const e2 = [p[v[2]! * 3]! - p[v[0]! * 3]!, p[v[2]! * 3 + 1]! - p[v[0]! * 3 + 1]!];
+    if (e1[0]! * e2[1]! - e1[1]! * e2[0]! < -1e-6) under++;
+  }
+  assert.ok(under > 4, `${under} triangles of the roof's underside`);
 });
