@@ -223,7 +223,12 @@ try {
       await shot(page, `desk-roll-call-installed-${engine}`);
 
       // Kept: the save names the pack by its hash, and is small enough for local storage.
-      await page.waitForFunction(() => (localStorage.getItem("sse4.campaign") ?? "").includes('"sse.pack.kept/1"'), null, { timeout: 30000 });
+      // Both packs named by their stubs (the parts pack's stub alone is written first: a reload before Sol today's
+      // lands would reopen without it).
+      await page.waitForFunction(() => {
+        const s = localStorage.getItem("sse4.campaign") ?? "";
+        return ["sse.spaceflight-parts", "sse.sol-today"].every((id) => s.includes(`"format":"sse.pack.kept/1","id":"${id}"`));
+      }, null, { timeout: 60000 });
       const kept = await page.evaluate(() => localStorage.getItem("sse4.campaign").length);
       assert.ok(kept < 1e6, `the kept save is ${kept} characters`);
 
