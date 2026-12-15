@@ -1,6 +1,6 @@
 # SSE4: travelogues, postcards that carry a journey or a route (track TL)
 
-Status: **ACCEPTED by Alex, 13 Dec 2026 17:47 UTC** ("yes to your queries", cmsg_01GfHXPYo5jriztTyorb19BH4WP47QmboPoA3L5PSgPgoh: all nine questions in section 9 as recommended). Proposed 11 Dec 2026. TL1, TL4 and the Grand Zoom's GZ3 (system and world levels) built 13 Dec 2026 by the thread "Build postcards that arrive by Grand Zoom" (`status/travelogues.md`). Read from main at `80b900b6` and PR 1151's branch. TL is a code only, never shown in the product.
+Status: **ACCEPTED by Alex, 13 Dec 2026 17:47 UTC** ("yes to your queries", cmsg_01GfHXPYo5jriztTyorb19BH4WP47QmboPoA3L5PSgPgoh: all nine questions in section 9 as recommended). Proposed 11 Dec 2026. TL1, TL4 and the Grand Zoom's GZ3 (system and world levels) built 13 Dec 2026 by the thread "Build postcards that arrive by Grand Zoom" (`status/travelogues.md`). TL5 built 14 Dec; TL2 and TL3 built 14 Dec by the thread "Build postcards that carry routes and flights". Read from main at `80b900b6` and PR 1151's branch. TL is a code only, never shown in the product.
 
 Alex's words, 11 Dec 2026:
 

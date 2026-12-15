@@ -9,7 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
-  import { DIAL_CHOICES, DIAL_WORDS, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, isTravelogue, travelFor, travelLine, withDial, zoomFroms, type Approach, type ArriveBy, type TravelDials } from "../../../ui-contract/src/index.ts";
+  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
 
@@ -76,6 +76,32 @@
     if (t) ontravel?.(withDial(t, dial, value));
   }
   const travelling = $derived(isTravelogue(card.bookmark));
+  // "Then ride the route" (TL3): a card that zooms in, or starts at another card, and shows a route rides it after.
+  function pickAlong(on: boolean) {
+    const t = card.bookmark.travel;
+    if (t) ontravel?.(withAlong(t, on));
+  }
+  const dialWord = (k: keyof TravelDials, v: string, w: string) => (k === "stops" && arrive.by === "route" ? RIDE_STOP_WORDS[v as TravelDials["stops"]] : w);
+
+  // The route on the back (TL2, design section 1 point 4): the card points at the flight log and its back lists the
+  // log's events over the route's dates, read from the kernel when the back is turned to. Nothing is copied into the card.
+  let route = $state.raw<{ name: string; from_s: number; to_s: number; events: RideEvent[] } | null>(null);
+  let routeWhy = $state<string | null>(null);
+  $effect(() => {
+    const r = card.bookmark.route;
+    if (side !== "back" || !r || !ctx.session.flightTrack) return;
+    const scope = card.bookmark.scope;
+    untrack(() => {
+      routeWhy = null;
+      void ctx.session.flightTrack!({ construct: r.ship, at_s: Math.round(r.from_s ?? r.to_s ?? 0), ...(r.from_s !== undefined ? { from_s: r.from_s } : {}), ...(r.to_s !== undefined ? { to_s: r.to_s } : {}), system: scope, points: 2 }).then((x) => {
+        if (card.bookmark.route !== r) return;
+        if (!x.ok) return void ((route = null), (routeWhy = "Its flight log is read when the place is open at the route's dates."));
+        const from_s = r.from_s ?? x.track.from_s;
+        const to_s = r.to_s ?? x.track.to_s;
+        route = { name: x.track.name, from_s, to_s, events: routeEvents(x.track.marks, from_s, to_s) };
+      });
+    });
+  });
 
   // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
   // Lens, HUD and Sky (and exposure) can be changed here while its camera, zoom and date stay fixed. That changes the
@@ -256,15 +282,33 @@
                   <label class:off
                     >{DIAL_WORDS[k]}
                     <select data-postcard-dial={k} value={dials[k]} disabled={off} title={off ? "One smooth zoom has no stops, HUD or words" : undefined} onchange={(e) => pickDial(k, e.currentTarget.value as never)}>
-                      {#each DIAL_CHOICES[k] as [v, w] (v)}<option value={v}>{w}</option>{/each}
+                      {#each DIAL_CHOICES[k] as [v, w] (v)}<option value={v}>{dialWord(k, v, w)}</option>{/each}
                     </select></label
                   >
                 {/each}
               </span>
             {/if}
           {/if}
+          {#if ontravel && b.route && (arrive.by === "zoom" || arrive.by === "card")}
+            <label class="then"><input type="checkbox" data-postcard-then-ride checked={!!b.travel?.along} onchange={(e) => pickAlong(e.currentTarget.checked)} /> Then ride the route</label>
+          {/if}
           <span class="line" data-postcard-arrive-line>{travelLine(card.bookmark, nameOf)}.</span>
         </dd>
+        {#if b.route}
+          <dt>Route</dt>
+          <dd data-postcard-route={b.route.ship}>
+            {#if route}
+              {route.name}, {dateWords(fromPresent(route.from_s), calendar, true)} to {dateWords(fromPresent(route.to_s), calendar, true)}{route.events.length ? `, ${route.events.length} events` : ""}.
+              {#if route.events.length}
+                <ol class="events" data-postcard-route-events>
+                  {#each route.events as e (`${e.at_s}:${e.kind}:${e.words}`)}<li data-route-event={e.kind}><span class="quiet">{dateWords(fromPresent(e.at_s), calendar, true)}</span> {stopCaption({ events: [e] }, "captions")}</li>{/each}
+                </ol>
+              {/if}
+            {:else}
+              {b.route.ship}{routeWhy ? `. ${routeWhy}` : "…"}
+            {/if}
+          </dd>
+        {/if}
       </dl>
       {#if needed.length}
         <ul class="packs" data-postcard-packs>
@@ -466,6 +510,17 @@
   }
   .dials label.off {
     opacity: 0.55;
+  }
+  .then {
+    display: block;
+    margin-top: 4px;
+  }
+  .events {
+    max-height: 12em;
+    overflow: auto;
+    margin: 4px 0 0;
+    padding-left: 1.4em;
+    font-size: 0.92em;
   }
   .arrive .line {
     flex-basis: 100%;
