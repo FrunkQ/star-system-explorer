@@ -21,6 +21,7 @@ test("a GCAT craft's card says its mission from the catalogue row its log names 
   assert.equal(f["Went to"], "orbit round the Sun, the Moon, back past Earth");
   assert.match(m.about ?? "", /^Zond-3 \(1965-056A/);
   assert.equal(m.link?.href, "https://www.wikidata.org/wiki/Q769448");
+  assert.equal(m.jcat, "D00079");
   assert.match(m.credit ?? "", /GCAT/);
 });
 

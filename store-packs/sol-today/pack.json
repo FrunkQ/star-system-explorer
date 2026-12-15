@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "kind": [
     "universe"
   ],

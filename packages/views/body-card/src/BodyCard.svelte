@@ -4,13 +4,14 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
+  import { craftModel } from "../../../renderer/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
@@ -51,6 +52,22 @@
     }
     return null;
   });
+  // What it looks like (Alex, 15 Dec 2026: every craft a Shipyard model; any picture of it is that model from one
+  // angle): the model its pack names for its catalogue id, a station as it stood on the date shown. Drawn by the
+  // Shipyard's own builder, read-only, loaded only when a craft with a model is chosen.
+  const craftDay = $derived.by(() => {
+    // The date in view, as the pack's days count it (seconds from the present, which is J2000.0 for the real Sol).
+    const d = new Date(Date.UTC(2000, 0, 1, 12) + sincePresent(seenSecond(ws)) * 1000);
+    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
+  });
+  const model = $derived.by(() => {
+    if (!mission?.jcat) return null;
+    void ws.revision;
+    return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
+  });
+  // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
+  // new drawing surface, and re-opening on every tick of the clock ran the page out of them (a blank room).
+  const modelKey = $derived(model ? `${model.design ?? model.assembly}|${model.build.parts.length}` : null);
   // The note promises a track only where the chart has one to draw (a craft circling a world has none).
   const shipTrack = $derived(!!shipNow && (ctx.ships?.()?.tracks.get(shipNow.construct)?.runs.length ?? 0) > 0);
   const shipFigs = $derived(shipNow ? (ctx.ships?.()?.figures ?? null) : null);
@@ -289,6 +306,11 @@
             </dd>
           {/if}
         </dl>
+        {#if model}
+          {#await import("../../ship/src/ShipBuilder.svelte") then B}
+            {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><B.default {ctx} saved={model.build} readonly /></div>{/key}
+          {/await}
+        {/if}
         {#if mission}
           <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
             {#if mission.about}<p class="prose">{mission.about}</p>{/if}

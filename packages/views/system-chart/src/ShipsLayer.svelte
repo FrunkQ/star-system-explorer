@@ -161,6 +161,11 @@
     filter: grayscale(1);
     opacity: 0.5;
   }
+  /* Chosen, it is still read clearly: grey, not faint. */
+  .ship.ended.sel,
+  .track.ended.sel {
+    opacity: 0.9;
+  }
   .tick {
     fill: var(--sse-ink, currentColor);
     opacity: 0.55;

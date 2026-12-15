@@ -14,6 +14,8 @@ export interface MissionFact {
 
 export interface Mission {
   facts: MissionFact[];
+  /** The craft's GCAT catalogue id (its row's `jcat`), which names its Shipyard model; absent when no row matched. */
+  jcat?: string;
   /** The log's own sentence about the craft, when it has one. */
   about?: string;
   /** Where to read more: the craft's source page, or its Wikidata entry. */
@@ -75,6 +77,7 @@ export function missionOf(read: HeldRead, construct: string): Mission | null {
   const link = src ? { href: src, label: "Its source record" } : wiki && /^Q\d+$/.test(wiki) ? { href: `https://www.wikidata.org/wiki/${wiki}`, label: "More on Wikidata" } : undefined;
   return {
     facts,
+    ...(text(row?.jcat) ? { jcat: text(row?.jcat)! } : {}),
     ...(text(log?.about) ? { about: text(log?.about)! } : {}),
     ...(link ? { link } : {}),
     ...(row && text(catalogue?.credit) ? { credit: text(catalogue?.credit)! } : {}),
