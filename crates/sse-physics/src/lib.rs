@@ -35,6 +35,8 @@ mod blocks;
 pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
+pub mod repeat;
+pub use repeat::{repeat, Repeat, RepeatDoc};
 pub mod table;
 pub mod warmth;
 
@@ -532,3 +534,5 @@ mod floor_requires_tests;
 mod block_tests;
 #[cfg(test)]
 mod law_tests;
+#[cfg(test)]
+mod repeat_tests;

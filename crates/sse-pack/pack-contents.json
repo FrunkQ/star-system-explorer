@@ -739,6 +739,14 @@
       "about": "The master data sheet, value by value (provides.reference)."
     },
     {
+      "key": "repeats",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Repeat boxes: a block run over a map, a march or a settle (RB1)."
+    },
+    {
       "key": "resources",
       "rule": "by_id",
       "physics": true,
