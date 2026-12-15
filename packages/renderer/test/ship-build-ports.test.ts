@@ -4,7 +4,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shipViews } from "../src/ship-design.ts";
 import { buildLayout, buildPieces, frameOf, freePoints, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { partShapes } from "../src/builder-shapes.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
@@ -108,14 +107,12 @@ test("free points include each open side port, placed by the part's frame", () =
   assert.ok(near(lab.at, [c[0] - 2, c[1], c[2]]), `${lab.at}`);
 });
 
-test("plans and model draw a body across the ship at its length side on, and as its round end in the other view", async () => {
+test("the model draws a body across the ship at its length side on, and as its round end in the other view", async () => {
   const l = await lay(station);
   const truss = l.pieces.filter((p) => p.member === "truss");
   assert.ok(truss.length >= 1 && truss.every((p) => p.axis === "y"));
   const lab = l.pieces.filter((p) => p.member === "lab");
   assert.ok(lab.every((p) => p.axis === "z"));
-  const v = shipViews(l, [800, 400]);
-  assert.ok(v.top.paths.length > 4 && v.side.paths.length > 4);
   const m = shipMesh(l, { segments: 12, panel_m: 2 });
   // The model reaches the end habitat, 1 + 10 + 8 m out along +y, and the solar wing on the truss 0.5 + 10 m up.
   assert.ok(m.bounds[1][1] > 18.9 && m.bounds[1][1] < 19.1, `${m.bounds[1][1]}`);

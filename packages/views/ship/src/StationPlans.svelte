@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  // A station or land construct built from its description (renderer station-design.ts): plans from above and from the
-  // side with call-outs, or the 3D model; a shape switch and a remix. Every figure is the kernel's station sums (SS2,
+  // A station or land construct built from its description (renderer station-design.ts), drawn as its 3D model (Chart
+  // is that model side on from a fixed angle: a picture of a construct is its model from one angle, Alex 15 Dec 2026);
+  // a shape switch and a remix. Every figure is the kernel's station sums (SS2,
   // asked twice: what the shape is sized from, then the frame it drew); the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { buildStation, createStage, modelOfPose, poseOfModel, type OrbitCam, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage, type Looks } from "../../../renderer/src/index.ts";
+  import { buildStation, createStage, modelOfPose, poseOfModel, type OrbitCam, narrateStation, pickShape, SHIP_DEVICE, stationLayer, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView3D, type Stage, type Looks } from "../../../renderer/src/index.ts";
   import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type StationSums, type StationSumsAsk, type ViewChoice, type ViewControlsSpec, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
@@ -49,15 +50,14 @@
   // The station itself first: power arrays for a big port run to kilometres and would make it a dot.
   let framing = $state<"all" | "core">("core");
   let view = $state<ViewChoice>({ ...DEFAULT_VIEW, wire: deviceWireLook() });
-  // The model is drawn in 3D and in Wireframe (WF1: the same model through the shared Wireframe looks).
-  const modelShown = $derived(view.style === "3d" || view.style === "wireframe");
+  // Every style draws the one model (WF1: Wireframe through the shared Wireframe looks); Chart holds it side on.
+  // Chart (the only other style here; True is held) is the model side on.
+  const sideOn = $derived(view.style !== "3d" && view.style !== "wireframe");
   const wireNow = $derived(view.style === "wireframe" ? viewOptions(CONTROLS, view).shown.wire : null);
   function setView(c: ViewChoice) {
     if (c.wire && c.wire !== view.wire) keepWireLook(c.wire);
     view = c;
   }
-  const W = 560;
-  const H = 240;
   // The kernel's sums, two asks per design; only the latest design's answer lands.
   let layout = $state.raw<StationLayout | null>(null);
   let sumsFailed = $state<string | null>(null);
@@ -75,7 +75,6 @@
       .then((l) => id === asked && ((layout = l), (sumsFailed = null)))
       .catch((e) => id === asked && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
-  const views = $derived(layout ? stationViews(layout, [W, H], framing) : null);
   const words = $derived(layout ? narrateStation(layout, shapes[layout.shape]!) : "");
   const canClose = $derived(layout?.parts.some((p) => p.surface === "solar" || p.surface === "radiators") ?? false);
 
@@ -89,14 +88,14 @@
   let zoom = $state(1);
   let pan = $state<[number, number]>([0, 0]);
   let failed = $state(false);
-  const pitch = $derived(view.seen === "free" ? freePitch : (SEEN_ELEVATION[view.seen] * 180) / Math.PI);
+  const pitch = $derived(sideOn ? 0 : view.seen === "free" ? freePitch : (SEEN_ELEVATION[view.seen] * 180) / Math.PI);
   // Picking a fixed "Seen from" frames the model afresh (turn, zoom and slide), even the one already shown.
   $effect(() => {
     void view.framed;
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (!modelShown || !host || !canvas) return;
+    if (!host || !canvas) return;
     const c = canvas;
     const s = createStage({
       host,
@@ -113,7 +112,7 @@
         limits: () => CAM_LIMITS,
         fovY: () => MODEL_FOV,
         slide: "screen",
-        enabled: () => view.seen === "free",
+        enabled: () => view.seen === "free" && !sideOn,
         toPose: (o) => {
           const f = modelFrame();
           return f ? poseOfModel(o, f) : null;
@@ -126,7 +125,7 @@
       drawLayer: (f) => {
         if (!model) return false;
         const cs = getComputedStyle(c);
-        model.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: f.width, height: f.height, ground: cs.getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: cs.getPropertyValue("--sse-ink").trim() || cs.color } : null });
+        model.draw({ yaw_deg: sideOn ? 90 : yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: f.width, height: f.height, ground: cs.getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: cs.getPropertyValue("--sse-ink").trim() || cs.color } : null });
         return true;
       },
     });
@@ -148,7 +147,7 @@
     });
   });
   $effect(() => {
-    void [yaw, pitch, zoom, pan, framing, wireNow];
+    void [yaw, pitch, zoom, pan, framing, wireNow, sideOn];
     untrack(() => stage?.moved());
   });
   // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts): turn and tilt in
@@ -181,20 +180,6 @@
   }
 </script>
 
-{#snippet plan(v: StationView, title: string)}
-  <figure>
-    <figcaption>{title}</figcaption>
-    <svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="{title}: {words}">
-      {#each v.paths as p, i (i)}<path class={p.surface} d={p.d} fill-rule="evenodd" />{/each}
-      {#each v.callouts as c, i (i)}
-        <path class="leader" d="M{c.anchor[0]} {c.anchor[1]} L{c.label[0]} {c.label[1] + (c.above ? 4 : -12)}" />
-        <circle class="dot" cx={c.anchor[0]} cy={c.anchor[1]} r="2" />
-        <text x={c.label[0]} y={c.label[1]} text-anchor="middle">{c.text}</text>
-      {/each}
-    </svg>
-  </figure>
-{/snippet}
-
 <section class="plans" data-station-plans data-shape={layout?.shape} data-mega={layout?.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
   <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
@@ -210,21 +195,17 @@
       <button type="button" aria-pressed={framing === "all"} onclick={() => (framing = framing === "core" ? "all" : "core")} data-station-arrays>Show the power arrays whole</button>
     {/if}
   </div>
-  {#if modelShown && skin}
+  {#if skin}
     <figure>
-      <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
+      <figcaption>{failed ? "This device cannot draw 3D, so the station is told in words below." : sideOn ? "Side on" : "Model"}</figcaption>
       <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model></canvas></div>
     </figure>
   {/if}
   {#if sumsFailed}
     <p class="notes" data-station-sums-failed>The station's sums could not be worked out: {sumsFailed}</p>
-  {:else if !layout || !views}
+  {:else if !layout}
     <p class="words" data-station-sums-waiting>Working out the station's sums…</p>
   {:else}
-  {#if !modelShown || failed || !skin}
-    {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
-    {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
-  {/if}
   <p class="words">{words}</p>
   {#if layout.mega}
     <p class="mega" data-megastructure>
@@ -245,19 +226,8 @@
   .bar { display: flex; gap: 0.75em; align-items: center; flex-wrap: wrap; }
   figure { margin: 0; }
   figcaption { color: var(--sse-ink-muted); font-size: 0.8em; }
-  svg { display: block; height: auto; background: var(--sse-chart-ground); }
   .model { width: 100%; aspect-ratio: 560 / 240; }
   canvas { display: block; background: var(--sse-chart-ground); touch-action: none; }
-  path { stroke: var(--sse-ink); stroke-width: 1; fill: var(--sse-ground-raised); stroke-linejoin: round; }
-  .truss { fill: var(--sse-ink-faint); }
-  .radiators { fill: var(--sse-zone); fill-opacity: 0.35; stroke: var(--sse-zone-ink); }
-  .solar { fill: var(--sse-ink-muted); fill-opacity: 0.35; }
-  .glass { fill: var(--sse-ink-muted); fill-opacity: 0.5; }
-  .rock { fill: var(--sse-ink-faint); fill-opacity: 0.8; }
-  .dock { fill: var(--sse-accent); fill-opacity: 0.5; stroke: var(--sse-accent); }
-  .leader { fill: none; stroke: var(--sse-ink-muted); stroke-width: 0.6; }
-  .dot { fill: var(--sse-ink); }
-  text { fill: var(--sse-ink); font-size: 10px; }
   .words, .mega { color: var(--sse-ink-muted); font-size: 0.85em; line-height: 1.4; margin: 0; }
   .mega .mark { font-variant: small-caps; letter-spacing: 0.06em; color: var(--sse-accent-ink); border: 1px solid currentColor; padding: 0 0.3em; margin-right: 0.3em; }
   .notes { margin: 0; padding-left: 1.2em; font-size: 0.8em; color: var(--sse-ink-muted); }

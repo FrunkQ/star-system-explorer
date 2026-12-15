@@ -2,7 +2,7 @@
 // Usage: node tests/ui/ship-builder.e2e.mjs [--screens <dir>]
 // Open the Solar System on the Edit desk; the Workshop lists "Ship builder". A catalogue ship opens as parts in 3D
 // over the blueprint room; a tank made longer grows the delta-v; a part armed from the list shows glowing points, and
-// pressing one clips it on; the shopping list for a plan shows its bars; Chart draws the plans; "What can it do?" asks
+// pressing one clips it on; the shopping list for a plan shows its bars; Chart is the model side on; "What can it do?" asks
 // the kernel; Example ships opens a blank build that a part starts. Phone width fits. Nothing is written.
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -93,10 +93,11 @@ try {
     await b.locator("[data-budget=tanks]").waitFor();
     await shot("plan");
 
-    // Chart: the plans, every part a path.
+    // Chart: the model itself, side on (no flat drawing: a picture of a ship is its 3D model from one angle).
     await b.locator("[data-view=chart]").click();
-    await b.locator(".plans svg path[data-part-key]").first().waitFor();
-    assert.ok((await b.locator(".plans svg").first().locator("path[data-part-key]").count()) >= 3);
+    await gm.waitForFunction(() => document.querySelector("[data-builder] [data-view=chart]")?.getAttribute("aria-pressed") === "true");
+    assert.equal(await b.locator(".plans svg").count(), 0, "no flat plans");
+    await model.waitFor();
     await b.locator("[data-view='3d']").click();
     await model.waitFor();
 

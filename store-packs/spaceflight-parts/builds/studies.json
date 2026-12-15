@@ -1,0 +1,391 @@
+{
+ "about": "Rockets designed but never flown, built from the same kind of parts as the flown ones (Alex 15 Dec 2026: Sea Dragon in the pack as not flown). Authored by scripts/spaceflight/build_craft.py.",
+ "sources": {
+  "sea-dragon": "Truax, R. C. (1963), Sea Dragon concept, Aerojet-General study for NASA MSFC, NTRS 19630034440, https://ntrs.nasa.gov/citations/19630034440 (figures via its summary; unverified until the paper search)"
+ },
+ "parts": [
+  {
+   "id": "sd-stage-1",
+   "name": "Sea Dragon first stage",
+   "kind": "stage",
+   "alone": true,
+   "figures": {
+    "wet_t": {
+     "v": 16200.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "dry_t": {
+     "v": 1800.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "estimated",
+     "check": "unverified",
+     "why": "a pressure-fed stage's thick walls: about a tenth of its fuelled mass"
+    },
+    "propellant_t": {
+     "v": 14400.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "derived",
+     "why": "wet less dry"
+    },
+    "thrust_n": {
+     "v": 355800000.0,
+     "unit": "N",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "burn_s": {
+     "v": 81,
+     "unit": "s",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "engine_count": {
+     "v": 1,
+     "unit": "",
+     "src": "sea-dragon",
+     "mark": "cited"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 23.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      80.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 23.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 80.0,
+    "radius_m": 11.5,
+    "shape_src": "estimated: the 150 m, 23 m vehicle shared between its two stages"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "engine": "sd-engine-1",
+   "year": 1962,
+   "year_src": "the study's year: never built or flown",
+   "credit": "sea-dragon",
+   "check": "unverified"
+  },
+  {
+   "id": "sd-stage-2",
+   "name": "Sea Dragon second stage",
+   "kind": "stage",
+   "alone": true,
+   "figures": {
+    "wet_t": {
+     "v": 2100.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "dry_t": {
+     "v": 230.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "estimated",
+     "check": "unverified",
+     "why": "a pressure-fed stage's thick walls: about a tenth of its fuelled mass"
+    },
+    "propellant_t": {
+     "v": 1870.0,
+     "unit": "t",
+     "src": "sea-dragon",
+     "mark": "derived",
+     "why": "wet less dry"
+    },
+    "thrust_n": {
+     "v": 62800000.0,
+     "unit": "N",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "burn_s": {
+     "v": 260,
+     "unit": "s",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    },
+    "engine_count": {
+     "v": 1,
+     "unit": "",
+     "src": "sea-dragon",
+     "mark": "cited"
+    }
+   },
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 23.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      55.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 23.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 55.0,
+    "radius_m": 11.5,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.8,
+      1
+     ],
+     [
+      1,
+      0.55
+     ]
+    ],
+    "shape_src": "estimated: the 150 m, 23 m vehicle shared between its two stages"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "a study's figures"
+   },
+   "engine": "sd-engine-2",
+   "year": 1962,
+   "year_src": "the study's year: never built or flown",
+   "credit": "sea-dragon",
+   "check": "unverified"
+  },
+  {
+   "id": "sd-engine-1",
+   "name": "Sea Dragon first-stage engine (RP-1 and oxygen, pressure-fed)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 355800000.0,
+     "unit": "N",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 9.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      12.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 12.0,
+    "radius_m": 9.0,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: one very large pressure-fed bell"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only"
+   },
+   "year": 1962,
+   "year_src": "the study's year",
+   "credit": "sea-dragon",
+   "check": "unverified"
+  },
+  {
+   "id": "sd-engine-2",
+   "name": "Sea Dragon second-stage engine (hydrogen and oxygen, pressure-fed)",
+   "kind": "engine",
+   "alone": false,
+   "figures": {
+    "thrust_n": {
+     "v": 62800000.0,
+     "unit": "N",
+     "src": "sea-dragon",
+     "mark": "cited",
+     "check": "unverified"
+    }
+   },
+   "points": [
+    {
+     "id": "mount",
+     "place": "front",
+     "size_m": 8.0,
+     "lines": [
+      "propellant",
+      "power"
+     ],
+     "at": [
+      10.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 10.0,
+    "radius_m": 8.0,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.7,
+      0.45
+     ],
+     [
+      1,
+      0.35
+     ]
+    ],
+    "shape_src": "estimated: one very large pressure-fed bell"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only"
+   },
+   "year": 1962,
+   "year_src": "the study's year",
+   "credit": "sea-dragon",
+   "check": "unverified"
+  }
+ ],
+ "rockets": [
+  {
+   "id": "sea-dragon",
+   "name": "Sea Dragon",
+   "family": "Sea Dragon",
+   "year": 1962,
+   "launches": 0,
+   "flown": false,
+   "about": "Robert Truax's 1962 design at Aerojet: 150 m tall and 23 m across, floated out and launched from the sea, to put about 550 t in orbit. Never built or flown.",
+   "stack": [
+    {
+     "no": 1,
+     "stage": "sd-stage-1",
+     "count": 1
+    },
+    {
+     "no": 2,
+     "stage": "sd-stage-2",
+     "count": 1
+    }
+   ]
+  }
+ ]
+}

@@ -104,10 +104,16 @@ fn shipped_packs_say_what_they_touch() {
     let t = get("traveller");
     assert!(t.kinds.contains(&PackKind::Physics), "{t:?}");
     assert!(t.physics_from.contains(&"gas_mixes".to_string()));
-    // Sol today adds things and changes no physics.
+    // Sol today adds things and changes no physics; its parts and craft are
+    // their own pack (Alex, 15 Dec 2026), on the constructs and parts shelf.
     let s = get("sol-today");
     assert!(!s.kinds.contains(&PackKind::Physics), "{s:?}");
-    assert!(s.shelves.contains(&"constructs-and-parts".to_string()));
+    let p = get("spaceflight-parts");
+    assert!(!p.kinds.contains(&PackKind::Physics), "{p:?}");
+    assert!(
+        p.shelves.contains(&"constructs-and-parts".to_string()),
+        "{p:?}"
+    );
     // The shipped ship list is written base-physics; it shows what it adds.
     let b = get("base-ships");
     assert!(b.what.contains(&"constructs".to_string()));

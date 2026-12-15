@@ -3,7 +3,7 @@
 
 Usage: python3 -I scripts/spaceflight/build_rockets.py <dir with GCAT lv.tsv, lvs.tsv, stages.tsv, engines.tsv>
 
-Writes store-packs/sol-today/builds/rockets.json: a builder part for every stage and engine any launched rocket
+Writes store-packs/spaceflight-parts/builds/rockets.json: a builder part for every stage and engine any launched rocket
 used (length, diameter, masses, thrust and burn time as GCAT gives them), and a rocket for every launcher variant
 in the pack's launch list: its stages in order, strap-ons by count. The builder lays each rocket out from that
 (renderer rockets.ts): stages end to end, strap-ons round the core, each stage's engines in a ring under it.
@@ -16,7 +16,7 @@ import math, json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHEET = json.load(open(os.path.join(ROOT, "packs/base-reference/pack.json"), encoding="utf-8"))["provides"]["reference"]
 G0 = {c["id"]: c["value"]["v"] for c in SHEET["constants"]}["g0"]
-PACK = os.path.join(ROOT, "store-packs/sol-today")
+PACK = os.path.join(ROOT, "store-packs/spaceflight-parts")
 
 # Hand-checked shapes (HC4): GCAT gives a stage's length and widest diameter; these say where the real shape differs.
 # taper: the stage narrows from its own diameter at the bottom to this one at the top, over its whole length.
@@ -142,7 +142,7 @@ lv = rd(os.path.join(src, "lv.tsv"))
 lvs = rd(os.path.join(src, "lvs.tsv"))
 stages = {r["Stage_Name"]: r for r in rd(os.path.join(src, "stages.tsv"))}
 engines = {r["Name"]: r for r in rd(os.path.join(src, "engines.tsv"))}
-cat = json.load(open(os.path.join(PACK, "catalogue.json"), encoding="utf-8"))
+cat = json.load(open(os.path.join(ROOT, "store-packs/sol-today/catalogue.json"), encoding="utf-8"))
 first = {}
 count = {}
 # GCAT's own launch list, when it is beside the tables, counts every orbital and deep-space launch (the pack's

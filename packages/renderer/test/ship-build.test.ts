@@ -6,7 +6,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { designShip, needsFrom, shipViews, type DesignShip, type ShipStyle } from "../src/ship-design.ts";
+import { designShip, needsFrom, type DesignShip, type ShipStyle } from "../src/ship-design.ts";
 import { budgets, buildLayout, freePoints, fromLayout, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
@@ -55,10 +55,9 @@ test("parts clip end to end on the axis and onto the hull, the stern at 0", asyn
   assert.ok(at.dish!.z > 1.99);
 });
 
-test("a build draws in the plans and the 3D model like any ship", async () => {
+test("a build draws in the 3D model like any ship", async () => {
   const l = (await lay(stack));
-  const v = shipViews(l, [600, 300]);
-  assert.ok(v.side.paths.length >= 4, "parts drawn in the side view");
+  assert.ok(l.pieces.length >= 4, "parts laid out as pieces");
   const m = shipMesh(l, { segments: 12 });
   assert.ok(Object.keys(m.surfaces).length >= 3, "hull, tanks and drive surfaces");
   assert.ok(l.length_m > 12 && l.length_m < 20, `${l.length_m}`);

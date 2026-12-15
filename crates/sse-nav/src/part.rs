@@ -214,7 +214,9 @@ pub struct Shape {
     /// A lathe drawn with this many flat sides (a faceted bus).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides: Option<u32>,
-    /// A drawing variant the renderer knows ("capsule", "port"): presentation only.
+    /// A drawing variant the renderer knows ("capsule", "port", "open"
+    /// trusswork, "flat" panel facing along its carrier's axis):
+    /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

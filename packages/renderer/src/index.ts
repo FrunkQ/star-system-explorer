@@ -97,11 +97,11 @@ export { MAG_SYSTEM_LINES, magExtent, magShape, placeMag } from "./mag-true.ts";
 export type { MagRun, MagShape } from "./mag-true.ts";
 export type { Bubble, ChartCut, FieldCamera, FieldLine, FieldModel, FieldReadJson, FieldTrace, Pen, Run, TraceOptions } from "./field.ts";
 // V3 gap item 14, part 1: ship hulls and drive plumes built from the ship record's own physics.
-export { bandOf, drawnTanks, HULL_SHAPE, hullFromShip, hullProfile, hullShell, narrateShip, plumeShape, SHIP_REFS, shipPaths } from "./ship.ts";
-export type { DriveFacts, Hull, HullPart, HullPartKind, PlumeShape, ShipRecord, TankNeed } from "./ship.ts";
+export { drawnTanks, STAND_IN_KG_M3 } from "./ship.ts";
+export type { DriveFacts, ShipRecord, TankNeed } from "./ship.ts";
 // V3 gap item 14, stage 2: ships designed from their parts, in styles from the base-ships pack.
-export { designShip, narrateDesign, needsFrom, remixes, shipViews } from "./ship-design.ts";
-export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, DesignShip, Needs, Piece, ShipLayout, ShipStyle, ShipView, SystemKind, ViewPath } from "./ship-design.ts";
+export { designShip, narrateDesign, needsFrom, remixes } from "./ship-design.ts";
+export type { DesignBay, DesignOverrides, DesignRecipe, DesignRules, DesignShip, Needs, Piece, ShipLayout, ShipStyle, SystemKind } from "./ship-design.ts";
 // V3 gap item 14, stage 3: the 3D model from the same layout; its surfaces from the material library (below).
 export { compoundMesh, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 // YD9: one material and texture library for every built thing (the Yard design 10.3 and 10.4). The GPU side
@@ -120,9 +120,9 @@ export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSiz
 export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
-export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";
-export type { Assembly, AssemblyElement, Placement as AssemblyPlacement } from "./assembly.ts";
-export { engineRing, rocketRecipe } from "./rockets.ts";
+export { assemblyAt, assemblySteps, craftModel, dayOf, heldBuilds, packDesigns } from "./assembly.ts";
+export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
+export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
@@ -140,8 +140,8 @@ export function shipLayer(...a: Parameters<typeof import("./gpu-ship.ts").shipLa
   return async (d: StageDevice) => (await import("./gpu-ship.ts")).shipLayer(...a)(d);
 }
 // Stations and land constructs built from their description (Alex, 24 Nov): a self-contained builder, swappable.
-export { buildStation, designStation, narrateStation, pickShape, stationAsk, stationPackData, stationViews } from "./station-design.ts";
-export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface, StationView } from "./station-design.ts";
+export { buildStation, designStation, narrateStation, pickShape, stationAsk, stationPackData } from "./station-design.ts";
+export type { Axis, DockClass, Megastructure, Part, StationForm, StationLayout, StationOverrides, StationPlace, StationRecipe, StationRecord, StationRules, StationShape, StationSurface } from "./station-design.ts";
 export { stationMesh } from "./station-mesh.ts";
 export type { StationMesh } from "./station-mesh.ts";
 export type { StationSkin, StationView3D } from "./gpu-station.ts";

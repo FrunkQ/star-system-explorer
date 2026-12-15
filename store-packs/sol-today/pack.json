@@ -1,13 +1,17 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "kind": [
     "universe"
   ],
   "requires": [
     {
       "id": "sse.base-sol",
+      "range": "^0.1"
+    },
+    {
+      "id": "sse.spaceflight-parts",
       "range": "^0.1"
     }
   ],
@@ -45,7 +49,7 @@
         "crews": "crews.json",
         "in_memory": "in-memory.json",
         "memorials": "memorials.json",
-        "builds": "builds/"
+        "craft_designs": "craft-designs.json"
       },
       "calendar": {
         "name": "Gregorian (UTC days, read on TT)",
@@ -111,16 +115,6 @@
         "leap_month": 1,
         "format": "{mday} {month} {year}",
         "about": "Days start at midnight UTC on J2000's day, counted in seconds from J2000.0 on TT; TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
-      },
-      "builds": {
-        "parts": [
-          "builds/parts.json",
-          "builds/rockets.json"
-        ],
-        "assemblies": [
-          "builds/iss.json"
-        ],
-        "rockets": "builds/rockets.json"
       },
       "postcard_sets": [
         {
