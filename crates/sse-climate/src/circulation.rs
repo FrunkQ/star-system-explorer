@@ -48,12 +48,21 @@ pub struct Circulation {
     pub spin_sign: f64,
     /// Wind scale used, m/s.
     pub wind_m_s: f64,
+    /// The share of the circulation's own wind its heat engine keeps up
+    /// near the ground against the drag there, 0 to 1 (`wind::surface_scale`):
+    /// the prevailing wind's strength.
+    #[serde(default = "one")]
+    pub surface_k: f64,
     /// Tropopause height used, m.
     pub tropopause_m: f64,
     /// The process strengths (W7b) the layout and winds read.
     pub strengths: Strengths,
     /// Every step, in words, for "Why?".
     pub why: Vec<String>,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 fn deg(x: f64) -> f64 {
@@ -155,7 +164,7 @@ pub fn circulation(cs: &ClimateSettings, c: &Conditions) -> Circulation {
     if c.retrograde() {
         why.push("The spin runs backwards, so trade winds blow from the west and storms turn the other way.".into());
     }
-    Circulation {
+    let mut out = Circulation {
         regime: rule.regime.clone(),
         regime_label: cc.regimes[&rule.regime].clone(),
         because: rule.because.clone(),
@@ -170,10 +179,13 @@ pub fn circulation(cs: &ClimateSettings, c: &Conditions) -> Circulation {
         solar_day_hours: day,
         spin_sign,
         wind_m_s: wind,
+        surface_k: 1.0,
         tropopause_m: h,
         why: why.into_iter().chain(st.why.iter().cloned()).collect(),
         strengths: st,
-    }
+    };
+    out.surface_k = crate::wind::surface_scale(cs, c, &out);
+    out
 }
 
 impl Circulation {
@@ -181,23 +193,63 @@ impl Circulation {
     /// the rising cells, westerlies in the eddy-driven ones (sign alternates
     /// cell by cell), all reversed on a backward-spinning world.
     pub fn prevailing_wind(&self, lat_deg: f64) -> f64 {
+        self.surface_k * self.pattern_wind(lat_deg)
+    }
+
+    /// The circulation's own wind pattern at a latitude, before the ground's
+    /// drag holds it down: the eddy wind across each cell, peaking at its
+    /// middle (the storm track, where the eddies' momentum lands, in an
+    /// eddy-driven cell).
+    pub fn pattern_wind(&self, lat_deg: f64) -> f64 {
         let a = lat_deg.abs();
         let e = &self.edges_deg;
         for i in 0..e.len().saturating_sub(1) {
             if a >= e[i] && a <= e[i + 1] {
                 let f = (a - e[i]) / (e[i + 1] - e[i]).max(1e-9);
                 let shape = m::sin(f * m::PI);
-                let sign = if i % 2 == 0 { -1.0 } else { 1.0 };
+                let easterly = i % 2 == 0;
+                let sign = if easterly { -1.0 } else { 1.0 };
+                let amp = if easterly { self.easterly_share() } else { 1.0 };
                 // Air that is not a fluid moves no wind (collisional strength).
                 return self.spin_sign
                     * sign
-                    * 0.4
+                    * amp
                     * self.wind_m_s
                     * shape
                     * self.strengths.collisional;
             }
         }
         0.0
+    }
+
+    /// EW0: the easterly cells' strength against the westerlies'. The ground
+    /// can give the air no net spin over a year, so the torque the easterlies
+    /// put in, the stress (as u|u|) times the arm cos φ over the area cos φ,
+    /// balances what the westerlies take out (Peixoto and Oort 1992, ch. 11):
+    /// the eddy-driven westerlies carry the eddy wind, and the easterlies
+    /// whatever squares the account. 1 with no westerly cell.
+    pub fn easterly_share(&self) -> f64 {
+        let e = &self.edges_deg;
+        let (mut east, mut west) = (0.0, 0.0);
+        for i in 0..e.len().saturating_sub(1) {
+            let steps = 24;
+            let mut s = 0.0;
+            for k in 0..steps {
+                let f = (k as f64 + 0.5) / steps as f64;
+                let lat = (e[i] + f * (e[i + 1] - e[i])) * m::PI / 180.0;
+                let shape = m::sin(f * m::PI);
+                s += shape * shape * m::cos(lat) * m::cos(lat) * (e[i + 1] - e[i]) / steps as f64;
+            }
+            if i % 2 == 0 {
+                east += s;
+            } else {
+                west += s;
+            }
+        }
+        if west <= 0.0 || east <= 0.0 {
+            return 1.0;
+        }
+        m::sqrt(west / east).min(1.0)
     }
 
     /// Whether the prevailing surface wind at a latitude blows from the east.

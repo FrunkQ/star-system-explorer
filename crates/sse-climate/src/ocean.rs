@@ -212,10 +212,9 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     };
     // The year's mean wind, read from the steady first guess (the seasonal
     // cycle this feeds comes after it).
-    let (t0, a0) = ebm::steady(cs, c, &q);
-    let absorbed: Vec<f64> = q.iter().zip(&a0).map(|(x, a)| x * (1.0 - a)).collect();
+    let (t0, _) = ebm::steady(cs, c, &q);
     let circ = crate::circulation::circulation(cs, c);
-    let (mean, gust) = crate::wind::ten_metre_of(cs, c, &circ, &lat, &t0, &absorbed);
+    let (mean, gust) = crate::wind::ten_metre_of(cs, c, &circ, &lat, &t0);
     let tau = stress(cs, oc, c, &t0, &mean, &gust);
     let f = ebm::band_land(cs, c);
     let coasts = ebm::resample(&c.coasts_by_lat, n, f64::INFINITY)

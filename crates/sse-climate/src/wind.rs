@@ -33,33 +33,44 @@ pub(crate) const GH: [(f64, f64); 10] = [
 /// Per band: the mean eastward wind at 10 m and the transient spread σ of
 /// each component, m/s.
 pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
-    ten_metre_of(
-        cs,
-        &cl.conditions,
-        &cl.circulation,
-        &cl.lat_deg,
-        &cl.t_k,
-        &cl.annual.absorbed_w_m2,
-    )
+    ten_metre_of(cs, &cl.conditions, &cl.circulation, &cl.lat_deg, &cl.t_k)
 }
 
 /// [`ten_metre`] from the parts of a climate it reads: the world, its
-/// circulation, and each band's latitude, temperature and absorbed
-/// sunlight (OC1 reads it from the steady first guess, before the seasonal
-/// cycle that the climate is built from).
+/// circulation, and each band's latitude and temperature (OC1 reads it from
+/// the steady first guess, before the seasonal cycle that the climate is
+/// built from). The ground's drag is the circulation's own
+/// [`Circulation::surface_k`](crate::Circulation), worked out once with it.
 pub fn ten_metre_of(
     cs: &ClimateSettings,
     c: &Conditions,
     circ: &crate::Circulation,
     lat_deg: &[f64],
     t_k: &[f64],
-    absorbed: &[f64],
+) -> (Vec<f64>, Vec<f64>) {
+    let (mean, gust) = pattern(cs, c, circ, lat_deg, Some(t_k));
+    let k = circ.surface_k;
+    (
+        mean.iter().map(|u| u * k).collect(),
+        gust.iter().map(|g| g * k).collect(),
+    )
+}
+
+/// The circulation's own 10 m wind per band before the ground's drag holds
+/// it down: its pattern wind and the storms' spread, m/s (at the bands'
+/// temperatures `t_k`, or the world's mean temperature).
+pub fn pattern(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    circ: &crate::Circulation,
+    lat_deg: &[f64],
+    t_k: Option<&[f64]>,
 ) -> (Vec<f64>, Vec<f64>) {
     let st = &circ.strengths;
     let mo = &cs.moisture;
     let width = mo.hadley_width_x * m::sin(rad(circ.hadley_edge_deg.clamp(1.0, 90.0)))
         / m::sin(rad(mo.hadley_reference_deg));
-    let mean: Vec<f64> = lat_deg.iter().map(|l| circ.prevailing_wind(*l)).collect();
+    let mean: Vec<f64> = lat_deg.iter().map(|l| circ.pattern_wind(*l)).collect();
     let gust: Vec<f64> = lat_deg
         .iter()
         .enumerate()
@@ -70,7 +81,8 @@ pub fn ten_metre_of(
             } else {
                 0.0
             };
-            let rho = crate::saltation::air_density_of(c, t_k[j]);
+            let t = t_k.map_or(c.t_surface_k, |v| v[j]);
+            let rho = crate::saltation::air_density_of(c, t);
             let dense = if rho > 0.0 {
                 m::cbrt(cs.saltation.impact_reference_kg_m3 / rho).min(1.0)
             } else {
@@ -79,11 +91,20 @@ pub fn ten_metre_of(
             cs.wind10.gust_share * st.eddy_wind_m_s * (1.0 - hadley) * dense * st.collisional
         })
         .collect();
-    let k = drag_scale_of(cs, c, lat_deg, t_k, absorbed, &mean, &gust);
-    (
-        mean.iter().map(|u| u * k).collect(),
-        gust.iter().map(|g| g * k).collect(),
-    )
+    (mean, gust)
+}
+
+/// The circulation's [`Circulation::surface_k`]: [`drag_scale_of`] on its
+/// own pattern wind, over the climate's bands at the world's mean
+/// temperature and absorbed sunlight (the one balance every reader of the
+/// prevailing wind shares; done once, with the circulation).
+pub fn surface_scale(cs: &ClimateSettings, c: &Conditions, circ: &crate::Circulation) -> f64 {
+    let lat = crate::ebm::lats(cs);
+    let n = lat.len();
+    let (mean, gust) = pattern(cs, c, circ, &lat, None);
+    let t = vec![c.t_surface_k; n];
+    let q = vec![c.absorbed_w_m2(); n];
+    drag_scale_of(cs, c, &lat, &t, &q, &mean, &gust)
 }
 
 /// W10 part 1: the factor that brings the world's 10 m wind to what its
@@ -136,11 +157,34 @@ pub fn drag_scale_of(
     if ln_z <= 0.0 {
         return 1.0;
     }
-    let c_d = (cs.saltation.karman / ln_z) * (cs.saltation.karman / ln_z);
+    let kap = cs.saltation.karman;
+    let z = cs.saltation.wind_height_m;
+    let land_cd = (kap / ln_z) * (kap / ln_z);
+    // EW0: each band's own ground. Land has the pack's roughness; a sea is
+    // roughened by its own waves, z0 = alpha u*^2 / g (Charnock 1955), so
+    // the same wind loses far less to a sea than to land.
+    let land: Vec<f64> = if crate::ebm::liquid(cs, c).is_some() && n == cs.bands as usize {
+        crate::ebm::band_land(cs, c)
+    } else {
+        vec![1.0; n]
+    };
+    let g = c.gravity_m_s2.max(1e-6);
+    let sea_cd = |speed: f64| -> f64 {
+        let Some(oc) = cs.ocean.as_ref() else {
+            return land_cd;
+        };
+        let mut cd = land_cd;
+        for _ in 0..oc.roughness_iterations.max(1) {
+            let z0 = (oc.charnock * cd * speed * speed / g).max(1e-7);
+            let l = m::ln(z / z0).max(1.0);
+            cd = (kap / l) * (kap / l);
+        }
+        cd
+    };
     let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let sun = crate::ebm::surface_sun_fraction(cs, c);
-    // Area weights, density, the wind's ⟨|V|³⟩ and mean speed, the ground's
-    // sunlight and radiative slope, per band.
+    // Area weights, density, the wind's <|V|^3> and mean speed, the
+    // ground's sunlight and radiative slope, per band.
     let bands: Vec<(f64, f64, f64, f64, f64, f64)> = (0..n)
         .map(|j| {
             let t = t_k[j].max(1.0);
@@ -154,21 +198,22 @@ pub fn drag_scale_of(
             (area, rho, cube, speed, ground, r)
         })
         .collect();
-    let area: f64 = bands.iter().map(|b| b.0).sum();
-    let drag: f64 = bands.iter().map(|b| b.0 * b.1 * c_d * b.2).sum::<f64>() / area.max(1e-12);
-    if drag <= 0.0 {
-        return 1.0;
-    }
+    let cd_at = |j: usize, k: f64| {
+        let f = land[j].clamp(0.0, 1.0);
+        f * land_cd + (1.0 - f) * sea_cd(k * bands[j].3)
+    };
     let mut k = 1.0;
     for _ in 0..w.drag_iterations {
-        let heat: f64 = bands
-            .iter()
-            .map(|(a, rho, _, speed, ground, r)| {
-                let h = rho * cp * c_d * k * speed;
-                a * ground * h / (h + r).max(1e-12)
-            })
-            .sum::<f64>()
-            / area.max(1e-12);
+        let (mut drag, mut heat) = (0.0, 0.0);
+        for (j, (a, rho, cube, speed, ground, r)) in bands.iter().enumerate() {
+            let cd = cd_at(j, k);
+            drag += a * rho * cd * cube;
+            let h = rho * cp * cd * k * speed;
+            heat += a * ground * h / (h + r).max(1e-12);
+        }
+        if drag <= 0.0 {
+            return 1.0;
+        }
         k = m::cbrt((w.dissipation_share * heat / drag).max(0.0)).min(1.0);
     }
     k
