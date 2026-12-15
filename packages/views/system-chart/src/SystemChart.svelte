@@ -25,7 +25,7 @@
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
+  import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
@@ -1225,6 +1225,76 @@
     const star = out.find((b) => b.parent === null)?.id;
     return looksTrue && star && smalls?.key === scene.system ? [...out, ...smalls.list.map((s) => fromSmallSample(s, star))] : out;
   });
+  // GP5: every other star read the same way as the main one (its activity, spots, flares and halo), its spin held to a
+  // close partner's orbit by tides in the kernel. Kept per system and star like the main star's.
+  let companionStars = $state.raw<Map<string, LiveStar>>(new Map());
+  const companionsAsked = new Set<string>();
+  $effect(() => {
+    const sys = scene.system;
+    if (!looksTrue || ctx.session.seat.authority !== "gm") return;
+    const top = primaryOf(scene);
+    const others = scene.subjects.filter((x) => x.kind === "star" && x !== top);
+    const have = new Map<string, LiveStar>();
+    for (const o of others) {
+      const key = `${sys}|${o.address}`;
+      const kept = liveStars.get(key);
+      if (kept !== undefined) {
+        if (typeof kept !== "string") have.set(o.address, kept);
+        continue;
+      }
+      if (companionsAsked.has(key)) continue;
+      companionsAsked.add(key);
+      const num = (k: string) => Number(o.facts.find((x) => x.field === k)?.value);
+      const given = { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
+      void readLiveStar(ctx.session as unknown as StarReader, sys, o.address, given).then((r) => {
+        liveStars.set(key, r);
+        companionsAsked.delete(key);
+        if (typeof r !== "string" && untrack(() => scene.system) === sys) companionStars = new Map(untrack(() => companionStars)).set(o.address, r);
+      });
+    }
+    untrack(() => {
+      const same = have.size === companionStars.size && [...have].every(([k, v]) => companionStars.get(k) === v);
+      if (!same) companionStars = have;
+    });
+  });
+  // GP5: the flows between the system's close stars as they are now (kernel `pair_now`), from their facts: any pair, a
+  // hand-placed or hand-edited one included. Read again when a star's facts or orbit change.
+  let pairFlows = $state.raw<{ key: string; flows: PairFlowRead[] }>({ key: "", flows: [] });
+  let pairsAsking = "";
+  $effect(() => {
+    if (!looksTrue) return;
+    const top = primaryOf(scene);
+    const v = (s: SceneSubject, k: string) => s.facts.find((x) => x.field === k)?.value;
+    const starOf = (s: SceneSubject) => {
+      const m = v(s, "mass_sun");
+      const r = v(s, "radius_sun");
+      const tr = v(s, "transfer_msun_yr");
+      const t = v(s, "teff_k");
+      return typeof m === "number" && m > 0 ? { address: s.address, mass_msun: m, radius_rsun: typeof r === "number" ? r : 0, phase: String(v(s, "phase") ?? "main sequence"), ...(typeof t === "number" && t > 0 ? { teff_k: t } : {}), ...(typeof tr === "number" && tr > 0 ? { transfer_msun_yr: tr } : {}) } : null;
+    };
+    const asks: Json[] = [];
+    for (const s of scene.subjects) {
+      if (s.kind !== "star" || !s.orbit || s === top) continue;
+      const host = scene.subjects.find((x) => x.address === (s.parent ?? top?.address));
+      if (!host || host.kind !== "star") continue;
+      const a = starOf(host);
+      const b = starOf(s);
+      const e = v(s, "eccentricity");
+      if (a && b && s.orbit.a_au > 0) asks.push({ a, b, separation_au: s.orbit.a_au, eccentricity: typeof e === "number" ? e : 0 } as unknown as Json);
+    }
+    const key = `${scene.system}|${JSON.stringify(asks)}`;
+    if (!asks.length) {
+      if (pairFlows.key !== "") pairFlows = { key: "", flows: [] };
+      return;
+    }
+    if (pairFlows.key === key || pairsAsking === key) return;
+    pairsAsking = key;
+    void ctx.session.pairNow(asks).then((r) => {
+      if (pairsAsking !== key) return;
+      pairsAsking = "";
+      pairFlows = { key, flows: r.ok ? (r.flows as unknown as PairFlowRead[]) : [] };
+    });
+  });
   // Shadows in True (renderer eclipse-read.ts): the light each world's air bends into its shadow on its moons, and each
   // moon's on its world, read once per system and set of orbits (the places move; the distances do not).
   let umbras = $state.raw<Map<string, [number, number, number]>>(new Map());
@@ -1281,7 +1351,11 @@
     const out = new Map<string, Map<string, number>>();
     if (!lightReads) return out;
     const radii = new Map(bodies3d.filter((b) => b.radius_m).map((b) => [b.id, b.radius_m!]));
-    for (const band of wholeBands) out.set(band, wholeBodyLevels(lightReads.reads, radii, band));
+    // GP6: each pair's jets are one more body on the same scale, their light the kernel's (pair-look.ts jetLights).
+    const jets = jetLights(pairFlows.flows);
+    for (const [k, r] of jets.radii) radii.set(k, r);
+    const reads = [...lightReads.reads, ...(jets.reads as BodyLightRead[])];
+    for (const band of wholeBands) out.set(band, wholeBodyLevels(reads, radii, band));
     return out;
   });
   // PC2 through the port (step E): the 3D camera, a pose in metres about the centred world, kept on the workspace for
@@ -1339,7 +1413,7 @@
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
+      <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

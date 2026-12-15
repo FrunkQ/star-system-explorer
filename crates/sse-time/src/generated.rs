@@ -155,14 +155,11 @@ pub fn long_life(
             from: "formation".into(),
         })
         .collect();
-    let binaries: Vec<_> = crate::binary::interactions(
-        &run.history,
-        &settings.star,
-        &crate::binary::BinaryRules::default(),
-    )
-    .into_iter()
-    .filter(|i| i.age_myr <= target_myr)
-    .collect();
+    let binaries: Vec<_> =
+        crate::binary::interactions(&run.history, &settings.star, &settings.pair_rules)
+            .into_iter()
+            .filter(|i| i.age_myr <= target_myr)
+            .collect();
     story.extend(binaries.iter().map(|i| StoryLine {
         age_myr: i.age_myr,
         kind: i.outcome.clone(),

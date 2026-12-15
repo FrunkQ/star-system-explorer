@@ -3,6 +3,7 @@
 // Numerical code: index loops mirror the published equations.
 #![allow(clippy::needless_range_loop)]
 
+pub mod aged_pairs;
 pub mod binary;
 pub mod branch;
 pub mod earth;
@@ -21,9 +22,13 @@ pub mod star;
 pub mod white_dwarf;
 
 #[cfg(test)]
+mod aged_pairs_tests;
+#[cfg(test)]
 mod binary_tests;
 #[cfg(test)]
 mod flow_tests;
+#[cfg(test)]
+mod gaia_scoreboard_tests;
 #[cfg(test)]
 mod generated_tests;
 #[cfg(test)]

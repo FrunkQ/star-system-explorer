@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-GP4 | crates/sse-time/src/aged_pairs.rs, crates/sse-kernel/src/adopt.rs run_facts | A formed multiple's stars are written as the pair stepper leaves them, but its worlds are still aged and lit by each star's own lone life line, and are not handed to the stepper (so a world round a star that swelled or merged in its pair is not swallowed or moved by it) | GP3 makes the stars general first; the worlds' ageing (epoch.rs) runs round one star at a time, and BX6b owns ageing companion worlds | Pass every world to `pair::age_node` with its host and read each world's light from the aged stars' rows | stand-in (13 Dec 2026) |
