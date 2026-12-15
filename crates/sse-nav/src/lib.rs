@@ -592,6 +592,9 @@ pub struct Belt {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct NavSystem {
     pub name: String,
+    /// The star's own name ("Sun"), where the system's name is another ("Sol"): what a card says a craft circles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub star_name: Option<String>,
     pub star_mass_msun: f64,
     pub star_luminosity_lsun: f64,
     #[serde(default = "one")]

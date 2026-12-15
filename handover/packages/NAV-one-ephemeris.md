@@ -43,3 +43,21 @@ solved against those wrong planets, so a craft "arrived" where no planet was. Th
 No change and no re-solve needed: every Lambert leg in the pack's 48 logs stores only its target and `arrive_s` (or is a
 "planned" leg in words), and the kernel solves the legs when it holds a log, so they pick up the right planets by
 themselves. Parking orbits are elements about their world and are unchanged. Nothing in the pack keeps a solved figure.
+
+## Historic craft on the chart (Alex, 15 Dec 2026)
+
+Alex chose Zond-3 and Mariner 2 from the History of spaceflight pack: Zond-3 drew no track, Mariner 2's track stopped at
+Venus with its mark floating on an undrawn orbit, and both cards read "In orbit around u:kestrel/sys:sol".
+
+- Cause of the tracks: the last piece of a log is open-ended (an orbit round the Sun with no `to_s`), and the track
+  ended every piece at its own start, so it was never drawn. `FlightLog::drawn_end` now ends an open piece at the
+  date read; `lap_s` draws a closed orbit round the star for one lap at most, the flown part behind the craft first and
+  the plan ahead filling the lap out (Alex: "at least one full loop to it makes the connection").
+- Cause of the name: `name_of` knew the star only as "star"; one `is_star` rule now serves placing and naming, and
+  NAV carries the star's own name (`star_name`, "Sun" where the system is "Sol").
+- The card promises a track only where one is drawn, and shows the craft's mission from the pack (ui-contract
+  `missionOf`: the log index, the GCAT catalogue row, a showcase craft's own record).
+- Check: `sol_today_logs::every_track_reaches_the_craft_on_the_date_read` reads every pack log in 2026; for each craft
+  circling the Sun the flown track ends at its mark (under 1 km) and its orbit is one lap. Red with either fix removed.
+- Left: GCAT orbits give shape and tilt but not orientation, so a log's later orbit may not start where the earlier
+  piece ended; the track shows that as a gap. Craft looks (a Shipyard model for every craft) go to their own thread.

@@ -803,3 +803,70 @@ fn the_pack_flies_from_its_logs_solved_once() {
     assert!(tr.runs.iter().all(|r| r.pen == "ink" && r.recorded));
     assert_eq!(tr.marks.iter().filter(|m| m.kind == "flyby").count(), 4);
 }
+
+/// A chosen craft's track reaches its mark (Alex, 15 Dec 2026: Mariner 2's path stopped at Venus while its mark sat on
+/// the undrawn Sun orbit after it; Zond-3 drew no path at all). Every log, read in 2026: where the craft is placed
+/// circling the star, the track's last point is that place, and a closed orbit is drawn for one lap at most. Its card
+/// names the star by name, never by the system's address.
+#[test]
+fn every_track_reaches_the_craft_on_the_date_read() {
+    let sys = sol();
+    let now = FIX_J2000 + 26 * 31_557_600;
+    let mut checked = 0;
+    for (id, l) in &logs() {
+        let at = l.at(now, &sys);
+        if at.kind != "orbit" || !at.with.as_deref().is_some_and(|w| w.ends_with("sys:sun")) {
+            continue;
+        }
+        assert!(
+            !at.words.contains("sys:"),
+            "{id}: card reads {:?}",
+            at.words
+        );
+        let Some(span) = l.track_span(now) else {
+            panic!("{id}: no track span while circling the star")
+        };
+        let tr = l.track(&sys, span.0, span.1, now, 48);
+        // The flown part ends at the date read (the plan ahead, if any, starts there).
+        let last = tr
+            .runs
+            .iter()
+            .filter(|r| r.pen == "ink")
+            .flat_map(|r| r.points.iter())
+            .max_by_key(|p| p.t_s)
+            .unwrap_or_else(|| panic!("{id}: no track drawn"));
+        assert_eq!(last.t_s, now, "{id}: track stops before the date read");
+        let gap = norm(sub(last.r_m, at.r_m.unwrap()));
+        assert!(
+            gap < 1.0,
+            "{id}: track ends {} km from the craft",
+            gap / 1e3
+        );
+        // The orbit it is on now: one lap at most (an earlier flight leg is drawn once, as before).
+        let p = l.pieces.iter().rfind(|p| p.from_s <= now).unwrap();
+        if let State::Orbit { elements, .. } = &p.state {
+            if elements.e < 1.0 {
+                let lap = 2.0 * std::f64::consts::PI * (elements.a_m.powi(3) / sys.mu()).sqrt();
+                let mine: Vec<i64> = tr
+                    .runs
+                    .iter()
+                    .filter(|r| r.from_s >= p.from_s && r.to_s <= p.to_s.unwrap_or(i64::MAX))
+                    .flat_map(|r| r.points.iter())
+                    .map(|q| q.t_s)
+                    .collect();
+                let first = *mine.iter().min().unwrap();
+                let span = mine.iter().max().unwrap() - first;
+                assert!(span as f64 <= lap + 1.0, "{id}: more than one lap drawn");
+                assert!(
+                    (now - first) as f64 >= lap.min((now - p.from_s) as f64) - 1.0,
+                    "{id}: less than one lap drawn"
+                );
+            }
+        }
+        checked += 1;
+    }
+    assert!(
+        checked >= 100,
+        "only {checked} craft circling the Sun in 2026"
+    );
+}

@@ -321,3 +321,4 @@ export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/fac
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
 export { SHIP_DESIGN_FORMAT, designRefOf, aboardOf, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
+export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";

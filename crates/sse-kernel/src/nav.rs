@@ -178,6 +178,13 @@ fn from_system(
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
     let mut sys = NavSystem {
         name: spec.name.clone(),
+        star_name: star
+            .and_then(|r| r.get("name").or_else(|| r.get("v3.name")))
+            .and_then(|v| match v {
+                Value::Text(t) => Some(t.clone()),
+                _ => None,
+            })
+            .filter(|n| *n != spec.name),
         star_mass_msun: spec.star_mass,
         star_luminosity_lsun: lum,
         star_radius_rsun: radius,

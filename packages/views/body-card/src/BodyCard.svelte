@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -37,6 +37,21 @@
   // Light delay (ship flight design 9.1, Alex 1 Dec: "a general piece of information we need at the construct selection
   // level... default to its nominal home"): the kernel's straight range at the date shown over c, to the construct's home
   // or the object chosen for it here (kept per construct on this device). Players choose among what their scene shows.
+  // A historic craft's mission (Alex, 15 Dec 2026): what the pack it is held from says of it. The top pack holding a
+  // flight log index is read; nothing is fetched or worked out.
+  const mission = $derived.by(() => {
+    if (!shipNow || shipNow.source === "record") return null;
+    void ws.revision;
+    for (const p of [...ctx.session.stack().base].reverse()) {
+      const read = heldFiles(p);
+      if (!read || !read("logs/index.json")) continue;
+      const m = missionOf(read, shipNow.construct);
+      if (m) return m;
+    }
+    return null;
+  });
+  // The note promises a track only where the chart has one to draw (a craft circling a world has none).
+  const shipTrack = $derived(!!shipNow && (ctx.ships?.()?.tracks.get(shipNow.construct)?.runs.length ?? 0) > 0);
   const shipFigs = $derived(shipNow ? (ctx.ships?.()?.figures ?? null) : null);
   const light = $derived(shipFigs && shipFigs.construct === shipNow?.construct ? (shipFigs.light ?? null) : null);
   const lightChoices = $derived.by(() => {
@@ -273,7 +288,15 @@
             </dd>
           {/if}
         </dl>
-        <p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>
+        {#if mission}
+          <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
+            {#if mission.about}<p class="prose">{mission.about}</p>{/if}
+            <dl class="ship-facts">{#each mission.facts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
+            {#if mission.link}<p class="note"><a href={mission.link.href} target="_blank" rel="noopener noreferrer">{mission.link.label}</a></p>{/if}
+            {#if mission.credit}<p class="note credit">{mission.credit}</p>{/if}
+          </section>
+        {/if}
+        {#if shipTrack}<p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>{/if}
       </div>
     </Card>
   {:else}

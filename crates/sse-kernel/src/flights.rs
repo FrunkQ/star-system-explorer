@@ -1159,6 +1159,7 @@ impl crate::Kernel {
             return Ok((
                 sse_nav::NavSystem {
                     name: String::new(),
+                    star_name: None,
                     star_mass_msun: 0.0,
                     star_luminosity_lsun: 0.0,
                     star_radius_rsun: 0.0,
