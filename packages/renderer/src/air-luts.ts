@@ -66,8 +66,9 @@ function toSphere(r: number, mu: number, R: number, near: boolean): number {
 
 /** Optical depth (column of relative density) from radius r along zenith cosine mu to the top; Infinity if it meets the ground. */
 function column(a: AirShape, r: number, mu: number, top: number, steps = 40): number {
+  // From the ground itself (r = 1) a downward ray meets it at once (distance 0): that counts as meeting it.
   const ground = toSphere(r, mu, 1, true);
-  if (ground > 0 && mu < 0) return Infinity;
+  if (ground >= 0 && mu < 0) return Infinity;
   const t = toSphere(r, mu, top, false);
   if (!(t > 0)) return 0;
   const ds = t / steps;
@@ -136,8 +137,12 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
       const L2 = [0, 0, 0];
       const F = [0, 0, 0];
       for (const d of D) {
+        // A downward direction from the ground row (r0 = 1) meets the ground at distance 0 and gathers nothing. Taken
+        // as missing it, it marched into the world, where the density grows as exp(depth / H): with a scale height
+        // under about a thousandth of the radius that overflowed, the row went NaN, and the air's shell drew every lit
+        // disc black (imported V3 worlds of about 1 bar, 15 Dec 2026). Earth sat just above that edge.
         const ground = toSphere(r0, d[2], 1, true);
-        const t = ground > 0 && d[2] < 0 ? ground : toSphere(r0, d[2], top, false);
+        const t = ground >= 0 && d[2] < 0 ? ground : toSphere(r0, d[2], top, false);
         if (!(t > 0)) continue;
         const ds = t / steps;
         const tau = [0, 0, 0];
