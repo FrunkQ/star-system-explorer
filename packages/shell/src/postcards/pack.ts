@@ -1,12 +1,43 @@
 // Packing a campaign postcard for sending (design section 4 rule 1): the world goes as a clip of the bodies in frame
 // and what they orbit, through what the maker's seat can see. A GM's campaign that has been shared goes "as the table
 // sees it"; before that, as the GM sees it. Notes, secrets and Known-to records are never in a clip.
-import { clipThroughSeat, copyClip, goesInOrigin, type PostcardOrigin, envelope, primaryOf, subtree, within, type Bookmark, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+//
+// A route card (travelogues TL7, design section 4) takes its route with it: the campaign's own flight as a clip of its
+// one log beside the world clip, a flight held from a pack as that pack named as needed; a route that is neither cannot
+// go, and Send says why.
+import { clipThroughSeat, copyClip, goesInOrigin, routeForSending, type FlightClip, type PackDoc, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { folderRead, packFolder } from "../rollcall/feed.ts";
 
-export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Bookmark & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
+/** The History of spaceflight pack opened from a `?spaceflight=` folder (not on the stack), by name and version. */
+async function folderLogPack(): Promise<{ id: string; version: string } | null> {
+  const folder = packFolder();
+  const doc = folder ? ((await folderRead(folder)("pack.json")) as PackDoc | null) : null;
+  return doc && typeof doc.id === "string" && typeof doc.version === "string" ? logPackOf([doc]) : null;
+}
+
+/** The pack in force whose flight logs the chart holds (the History of spaceflight), by name and version, if any. */
+export function logPackOf(stack: readonly PackDoc[]): { id: string; version: string } | null {
+  for (const p of [...stack].reverse()) {
+    const files = (p.provides?.other as { files?: { logs?: unknown } } | undefined)?.files;
+    if (typeof files?.logs === "string") return { id: p.id, version: p.version };
+  }
+  return null;
+}
+
+export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";
+  // The route first: a card whose route cannot go is not sent without saying so.
+  let flight: FlightClip | null = null;
+  let logPack: { id: string; version: string } | null = null;
+  if (b.route) {
+    const log = await ctx.session.flightLog({ construct: b.route.ship });
+    const r = routeForSending(b.route, log.ok ? log.log : null, logPackOf(ctx.session.stack().base) ?? (await folderLogPack()));
+    if ("why" in r) return r.why;
+    if ("flight" in r) flight = r.flight;
+    else logPack = r.pack;
+  }
   const about = b.pose?.about ?? b.selected ?? primary.address;
   const tree = subtree(scene, primary.address);
   const copied = copyClip(scene, primary.address, { packs: opts.packs, credit: [...opts.credit] });
@@ -56,5 +87,6 @@ export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Bo
     }
   }
   const origin: PostcardOrigin = { universe: { id: ctx.session.universe.id, seed: ctx.session.universe.seed }, system: scene.system, nodes, facts };
-  return envelope(b, { how: "clip", clip, packs: clip.packs, made_with: opts.kernel, ...(node ? { about: node } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
+  const packs = logPack && !clip.packs.some((p) => p.id === logPack.id) ? [...clip.packs, logPack] : clip.packs;
+  return envelope(b, { how: "clip", clip, packs, made_with: opts.kernel, ...(flight ? { flight } : {}), ...(node ? { about: node } : {}), ...(typeof age === "number" && age > 0 ? { age_s: age } : {}), ...(facts.length ? { origin } : {}) }, { name: b.name, credit: opts.credit });
 }

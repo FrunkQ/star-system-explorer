@@ -18,6 +18,11 @@ fn read(rel: &str) -> J {
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
 
+/// History of spaceflight needs its parts and craft pack below it (Alex, 15 Dec 2026: packs stay separate).
+fn parts() -> J {
+    read("store-packs/spaceflight-parts/pack.json")
+}
+
 fn ask(k: &mut Kernel, v: J) -> J {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
 }
@@ -28,7 +33,7 @@ fn sol_today_stacks_and_its_calendar_is_the_campaigns() {
     let mut k = Kernel::new();
     let r = ask(
         &mut k,
-        json!({"op": "load_stack", "packs": [read("packs/base-physics/pack.json"), pack]}),
+        json!({"op": "load_stack", "packs": [read("packs/base-physics/pack.json"), parts(), pack]}),
     );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let c = ask(&mut k, json!({"op": "calendar"}));
@@ -53,7 +58,10 @@ fn a_calendar_without_an_about_line_reads_as_before() {
         .unwrap()
         .remove("about");
     let mut k = Kernel::new();
-    let r = ask(&mut k, json!({"op": "load_stack", "packs": [pack]}));
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [parts(), pack]}),
+    );
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let c = ask(&mut k, json!({"op": "calendar"}));
     assert!(c["calendar"].get("about").is_none(), "{c}");

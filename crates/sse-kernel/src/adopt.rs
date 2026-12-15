@@ -561,16 +561,68 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
     out.insert(sys.clone(), row);
     let fits = sse_formation::hurley::Fits::new(h.inheritance.z);
     let tags = sse_formation::stars::stability(&h.stars);
+    // GP3: a multiple's stars are aged together through their history (the
+    // pair stepper, with the stack's pair settings and rule table), and are
+    // written as they are now; a lone star reads its own life line. Without
+    // time settings in the stack the stars stay as they would alone.
+    let aged = match sse_physics::try_read::<sse_time::epoch::TimeSettings>() {
+        Ok(time) => sse_time::aged_pairs::aged_stars(run, &time).unwrap_or_else(|e| {
+            // Said, not hidden: the stars stay as they would alone.
+            if let Some(r) = out.get_mut(&sys) {
+                r.insert(
+                    "system.pairs_unaged".to_string(),
+                    t(&format!("the stars could not be aged together: {e}")),
+                );
+            }
+            None
+        }),
+        Err(_) => None,
+    };
     for (k, star) in h.stars.iter().enumerate() {
         let s = star.life.state_at(&fits, spec.age_myr);
+        let together = aged
+            .as_ref()
+            .and_then(|a| a.stars.get(&star.address.to_string()));
         let mut row = BTreeMap::new();
         row.insert("body.kind".to_string(), t("star"));
         row.insert("parent".to_string(), t(&sys.to_string()));
-        row.insert("body.mass".to_string(), f(s.mass * M_SUN_KG));
-        row.insert("body.radius".to_string(), f(s.radius * R_SUN));
-        row.insert("star.effective_temperature".to_string(), f(s.teff));
-        row.insert("star.luminosity".to_string(), f(s.luminosity * L_SUN));
-        row.insert("star.phase".to_string(), t(s.phase.label()));
+        match together {
+            Some(x) => {
+                let n = &x.now;
+                row.insert("body.mass".to_string(), f(n.mass_msun * M_SUN_KG));
+                row.insert("body.radius".to_string(), f(n.radius_rsun * R_SUN));
+                row.insert("star.effective_temperature".to_string(), f(n.teff_k));
+                row.insert("star.luminosity".to_string(), f(n.luminosity_lsun * L_SUN));
+                row.insert("star.phase".to_string(), t(&n.phase));
+                row.insert(
+                    "star.initial_mass".to_string(),
+                    f(x.initial_mass_msun * M_SUN_KG),
+                );
+                row.insert("star.lobe_fill".to_string(), f(n.lobe_fill));
+                if x.transfer_msun_yr > 0.0 {
+                    row.insert(
+                        "star.transfer_rate".to_string(),
+                        f(x.transfer_msun_yr * M_SUN_KG / JULIAN_YEAR),
+                    );
+                }
+                if x.merged {
+                    row.insert("star.merged".to_string(), Value::Bool(true));
+                }
+                if x.unbound {
+                    row.insert("star.unbound".to_string(), Value::Bool(true));
+                }
+                if !x.history.is_empty() {
+                    row.insert("star.pair_history".to_string(), t(&x.history.join(" ")));
+                }
+            }
+            None => {
+                row.insert("body.mass".to_string(), f(s.mass * M_SUN_KG));
+                row.insert("body.radius".to_string(), f(s.radius * R_SUN));
+                row.insert("star.effective_temperature".to_string(), f(s.teff));
+                row.insert("star.luminosity".to_string(), f(s.luminosity * L_SUN));
+                row.insert("star.phase".to_string(), t(s.phase.label()));
+            }
+        }
         let own =
             sse_formation::body::self_light(&fits, star.life.initial_mass, spec.age_myr, None);
         row.insert("body.light_source".to_string(), t(&json_name(&own.source)));
@@ -581,12 +633,17 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         }
         if k > 0 {
             if let Some(o) = &star.orbit {
-                row.insert("orbit.host".to_string(), t(&h.stars[0].address.to_string()));
-                row.insert(
-                    "orbit.semi_major_axis".to_string(),
-                    f(o.semi_major_axis_au * AU),
-                );
-                row.insert("orbit.eccentricity".to_string(), f(o.eccentricity));
+                // The orbit it is on now when aged with its partners (none
+                // once merged or set loose), else the one it was born on.
+                let now = match together {
+                    Some(x) => x.orbit.map(|(a, e, _)| (a, e)),
+                    None => Some((o.semi_major_axis_au, o.eccentricity)),
+                };
+                if let Some((a, e)) = now {
+                    row.insert("orbit.host".to_string(), t(&h.stars[0].address.to_string()));
+                    row.insert("orbit.semi_major_axis".to_string(), f(a * AU));
+                    row.insert("orbit.eccentricity".to_string(), f(e));
+                }
             }
         }
         out.insert(star.address.clone(), row);

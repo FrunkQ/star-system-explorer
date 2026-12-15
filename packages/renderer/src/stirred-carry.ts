@@ -305,10 +305,15 @@ export function polygonHold(t: CarryTable, lat: number, lon: number): number {
   return Math.exp(-z * z);
 }
 
+/** A giant's band coordinate at a latitude, bands counted from the equator: |φ| / 90° × jets (kernel `giant_band_x`). */
+export function bandX(jets: number, lat: number): number {
+  return Math.min(Math.abs(lat) / 90, 1) * Math.max(jets, 1);
+}
+
 /** The jets' count, a band's index as the kernel files them (kernel `band_of`). */
 export function bandOf(t: CarryTable, lat: number): number {
   const j = Math.max(t.jets, 1);
-  const k = Math.min(Math.floor(Math.sin(Math.abs(lat) / DEG) * j), j - 1);
+  const k = Math.min(Math.floor(bandX(j, lat)), j - 1);
   return lat >= 0 ? k : j + k;
 }
 

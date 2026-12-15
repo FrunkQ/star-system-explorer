@@ -414,7 +414,7 @@ fn planet(a: f64, star: u32, n: u32) -> PlanetIn {
 }
 
 /// BX2: with no kick, a wide circular pair whose 10 solar mass star collapses
-/// to a 1.4 solar mass neutron star jumps just as Blaauw (1961) worked out:
+/// to a neutron star jumps just as Blaauw (1961) worked out:
 /// a' = a Ma / (2 Ma - Mb), e = (Mb - Ma) / Ma. Its own planet loses more than
 /// half its star's pull at once and flies off; the partner's planet is untouched.
 #[test]
@@ -436,8 +436,10 @@ fn a_death_without_a_kick_jumps_as_blaauw_said() {
     let sn: Vec<_> = l.events.iter().filter(|e| e.kind == "supernova").collect();
     assert_eq!(sn.len(), 1, "{:?}", l.events);
     let n = &sn[0].numbers;
-    let (mb, ma) = (19.0, 10.4);
-    assert!((n["remnant_mass"] - 1.4).abs() < 1e-12);
+    // The neutron star's mass is the remnant rule's (`sse.remnant.from_core`).
+    let r = n["remnant_mass"];
+    assert!(r > 1.1 && r < 2.5, "a neutron star, not {r}");
+    let (mb, ma) = (19.0, 9.0 + r);
     let want_a = 500.0 * ma / (2.0 * ma - mb);
     assert!(
         (n["separation_after_au"] / want_a - 1.0).abs() < 1e-9,
@@ -450,7 +452,11 @@ fn a_death_without_a_kick_jumps_as_blaauw_said() {
     let last = l.rows.last().unwrap();
     assert!(!last.apart);
     assert!((last.separation_au / want_a - 1.0).abs() < 1e-9);
-    assert!((last.lost_msun - 8.6).abs() < 1e-9, "{}", last.lost_msun);
+    assert!(
+        (last.lost_msun - (10.0 - r)).abs() < 1e-9,
+        "{}",
+        last.lost_msun
+    );
     assert_eq!(l.planets[0].fate, "unbound");
     assert!((l.planets[0].at_myr.unwrap() - sn[0].age_myr).abs() < 1e-12);
     assert_eq!(l.planets[1].fate, "kept");

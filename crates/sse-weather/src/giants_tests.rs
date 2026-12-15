@@ -160,7 +160,7 @@ fn jet_profile_reads_the_eddy_speed_and_matches_the_bands() {
 
 #[test]
 fn band_edges_match_the_s6_cloud_deck() {
-    // sse-surface regimes::cloud_deck, same inputs (its formula, restated).
+    // sse-surface regimes::cloud_deck, same inputs (its formula, restated): edges even in latitude.
     let gs = base_settings();
     for f in fixtures() {
         let c = &f.conditions;
@@ -170,7 +170,7 @@ fn band_edges_match_the_s6_cloud_deck() {
         let jets = m::round(0.5 * m::sqrt(c.radius_m * omega / u)).clamp(1.0, 60.0) as u32;
         let nb = 2 * jets;
         let edges: Vec<f64> = (0..=nb)
-            .map(|i| m::asin(-1.0 + 2.0 * i as f64 / nb as f64).to_degrees())
+            .map(|i| -90.0 + 180.0 * i as f64 / nb as f64)
             .collect();
         assert_eq!(l.jets, jets, "{}", c.label);
         assert_eq!(l.band_edges_deg.len(), edges.len());
@@ -195,7 +195,7 @@ fn zones_and_belts_alternate_symmetrically() {
     let l = layout(&gs, &c);
     let nj = l.jets as f64;
     for k in 0..l.jets {
-        let lat = m::asin((k as f64 + 0.5) / nj) * 180.0 / m::PI;
+        let lat = 90.0 * (k as f64 + 0.5) / nj;
         let wn = zone_weight(&gs, &l, lat);
         let ws = zone_weight(&gs, &l, -lat);
         assert_eq!(wn, ws);
@@ -205,7 +205,7 @@ fn zones_and_belts_alternate_symmetrically() {
         );
     }
     // Prograde jet on the poleward edge of the first zone, retrograde next.
-    let edge = |k: f64| m::asin(k / nj) * 180.0 / m::PI;
+    let edge = |k: f64| 90.0 * k / nj;
     assert!(
         zonal_wind(&gs, &l, c.radius_m, edge(1.0))
             > 0.9 * l.wind_scale_m_s * m::cos(edge(1.0) / DEG)
@@ -380,8 +380,9 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let c = fixture("Jupiter");
     let p = prepare(&gs, &c, Date { day: 0.0 });
     let l = &p.layout;
-    // Braude et al. 2020 table 5 (L4): 0.027 over the Equatorial Zone to 0.060 over the North Equatorial Belt at
-    // 890 nm, radius 0.05 µm, before the world's own draw inside the row's spread (TC1).
+    // Braude et al. 2020 table 5 (L4): 0.060 over the North Equatorial Belt at 890 nm, radius 0.05 µm, before the
+    // world's own draw inside the row's spread (TC1). Both amounts were refit to Hubble OPAL belt/zone colour on
+    // 13 and 14 Dec 2026: belt 0.078, zone_share 0.246, so the zone ~0.019 (Braude's own zone was 0.027).
     let row = gs
         .clouds
         .colourants
@@ -390,7 +391,7 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
         .unwrap();
     let drawn = crate::colourants::drawn_factor(&c, row);
     let nj = l.jets as f64;
-    let at = |x: f64| m::asin(x / nj) * 180.0 / m::PI;
+    let at = |x: f64| 90.0 * x / nj;
     let read = |lat: f64| {
         let cell = giant_cell(&gs, &c, &p, lat, 0.0);
         let a = cell
@@ -404,9 +405,9 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let (z, rz) = read(at(0.5)); // zone centre (band 0 from the equator)
     let (b, _) = read(at(1.5)); // belt centre (band 1)
     assert!(b.optical_depth > z.optical_depth);
-    for a in [&z, &b] {
+    for (a, band) in [(&z, 0.015..=0.025), (&b, 0.070..=0.085)] {
         assert!(
-            (0.025..=0.065).contains(&(a.optical_depth / drawn)),
+            band.contains(&(a.optical_depth / drawn)),
             "{} drawn {drawn}",
             a.optical_depth
         );
@@ -439,8 +440,8 @@ fn cells_show_belts_zones_and_storms() {
         .expect("an oval");
     let l = &p.layout;
     let nj = l.jets as f64;
-    let zone = m::asin(2.5 / nj) * 180.0 / m::PI;
-    let belt = m::asin(1.5 / nj) * 180.0 / m::PI;
+    let zone = 90.0 * 2.5 / nj;
+    let belt = 90.0 * 1.5 / nj;
     // Away from any storm: pick the longitude farthest from every system.
     let quiet = |lat: f64| {
         (0..72)

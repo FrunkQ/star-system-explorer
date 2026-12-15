@@ -845,6 +845,112 @@
    }
   },
   {
+   "id": "sse.orbit.stream_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "period",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stream_width",
+     "letter": "w"
+    }
+   ],
+   "constants": {
+    "k_B": "sheet/k_B",
+    "m_u": "sheet/m_u"
+   },
+   "models": {
+    "mu": {
+     "value": 0.6,
+     "grade": "assumed",
+     "source": "the mean mass per particle of fully ionised gas of the Sun's mix; cool donors' gas at the inner Lagrange point is partly neutral and heavier per particle (up to about 1.3), which narrows the stream by up to a third"
+    }
+   },
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Lubow, S. H. and Shu, F. H. 1975, Gas dynamics of semidetached binaries, ApJ 198, 383: gas leaves the inner Lagrange point in a stream whose width is of order the sound speed over the orbit's angular speed. https://doi.org/10.1086/153614",
+    "Frank, J., King, A. and Raine, D. 2002, Accretion Power in Astrophysics, 3rd ed., section 4.4: the stream's cross-section at L1 is about c_s/Omega across."
+   ],
+   "shown": "w ≈ cₛ / Ω = √(k_B T / μ m_u) · P / 2π",
+   "equation": {
+    "name": "How wide the stream of gas leaving a star for its partner is",
+    "formula": "cs = sqrt(k_B * T / (mu * m_u))\nw = cs * P / (2 * pi)",
+    "inputs": {
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "the giving star's surface temperature"
+     },
+     "P": {
+      "kind": "orbit.period",
+      "unit": "s",
+      "name": "the pair's orbital period"
+     },
+     "k_B": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann's constant"
+     },
+     "m_u": {
+      "kind": "constant.m_u",
+      "unit": "kg",
+      "name": "atomic mass unit"
+     },
+     "mu": {
+      "kind": "model.mean_particle_mass",
+      "unit": "1",
+      "name": "mean mass per particle, atomic mass units"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "binary.stream_width",
+      "unit": "m",
+      "name": "the stream's width where it leaves"
+     }
+    },
+    "source": {
+     "text": "Lubow, S. H. and Shu, F. H. 1975, ApJ 198, 383",
+     "url": "https://doi.org/10.1086/153614",
+     "where": "section on the stream near L1"
+    },
+    "explain": {
+     "curious": "The gas a star spills onto its partner leaves through a narrow neck. How wide it is depends on how hot the gas is against how fast the pair turns.",
+     "science": "Gas at the inner Lagrange point is pushed through the saddle by its own pressure; it spreads sideways at about its sound speed for about the time the orbit takes to swing it round, so the stream is about c_s/Omega wide, a few percent of the separation for a hot donor on a short orbit. Order of magnitude, not a profile; values from memory, unverified until the paper search returns (13 Dec 2026)."
+    },
+    "examples": [
+     {
+      "T": 15000.0,
+      "P": 90000.0,
+      "w": 206514113.80808672
+     },
+     {
+      "T": 5800.0,
+      "P": 43200.0,
+      "w": 61639533.41762394
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.orbit.gw_decay",
    "version": "1.0.0",
    "cost": "trivial",

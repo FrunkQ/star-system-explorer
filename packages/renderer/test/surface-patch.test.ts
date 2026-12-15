@@ -4,7 +4,7 @@
 // sun low down, nothing with no air).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airMass, curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, horizonDistance, levelFor, localToDir, siteFrame, skyIrradiance, skyRadiance, sunDirection, sunTransmittance } from "../src/index.ts";
+import { airMass, curveDrop, descentTrack, floorFromRefusal, flownEyeZ, groundColours, groundMesh, horizonDistance, levelFor, localToDir, siteFrame, skyIrradiance, skyRadiance, sunDirection, sunSeenFrom, sunTransmittance } from "../src/index.ts";
 
 const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
 const EARTH_R = 6.371e6;
@@ -70,6 +70,42 @@ test("a liquid the sheet has no optics for is drawn clear, never blue (Alex 6 De
     assert.deepEqual(sea.chart.map((v) => Math.round(v * 50)), floor.chart.map((v) => Math.round(v * 50)), `cover ${cover}: the floor's own hue`);
     assert.ok(!(sea.chart[2] > sea.chart[0] + 0.05), `cover ${cover}: not blue`);
   }
+});
+
+test("the flown eye comes down onto the drawn ground, never inside it (Kala Patthar, 15 Dec)", () => {
+  // The kernel's ground at the site 5552 m, the drawn ground 5569 m: the track's last point (the kernel's ground + 4 m)
+  // ends 4 m over the drawn ground, and no point of the way down is under it.
+  assert.equal(flownEyeZ(5556, 5552, 5569, 5569), 5573);
+  for (let z = 5556; z < 7000; z += 37) assert.ok(flownEyeZ(z, 5552, 5569, 5569) >= 5569 + 3, `at ${z}`);
+  assert.equal(flownEyeZ(9000, 5552, 5569, 6200), 9017, "high up the lift alone");
+  assert.equal(flownEyeZ(6000, 5552, 5569, 6100), 6103, "over a drawn ridge, kept clear of it");
+  assert.equal(flownEyeZ(6000, 5552, Number.NaN, Number.NaN), 6000, "nothing drawn: the kernel's track");
+});
+
+test("the star seen past the ground: whole over a plain, gone behind a ridge, rising into sight on its line", () => {
+  const r = 0.0047;
+  const deg = Math.PI / 180;
+  const sunAt = (elev: number): [number, number, number] => [Math.cos(elev), 0, Math.sin(elev)];
+  const plain = () => 0;
+  // A ridge 1 km above the eye's ground, 5 km east: 11.3 degrees up from an eye on the ground.
+  const ridge = (x: number) => (x > 4800 && x < 5200 ? 1000 : 0);
+  const eye: [number, number, number] = [0, 0, 0];
+  assert.equal(sunSeenFrom([0, 0, 2], sunAt(5 * deg), r, EARTH_R, 120e3, plain), 1, "over a plain");
+  assert.equal(sunSeenFrom(eye, sunAt(5 * deg), r, EARTH_R, 120e3, ridge), 0, "behind the ridge");
+  assert.equal(sunSeenFrom(eye, sunAt(20 * deg), r, EARTH_R, 120e3, ridge), 1, "above it");
+  // Raised through the ridge's line, the disc comes into sight steadily, over its own width, at the ridge's angle.
+  let last = 0;
+  let first = Number.NaN;
+  for (let e = 10 * deg; e < 13 * deg; e += 0.0002) {
+    const v = sunSeenFrom(eye, sunAt(e), r, EARTH_R, 120e3, ridge);
+    assert.ok(v >= last, `seen share never falls as the star rises (${v} after ${last} at ${e / deg} degrees)`);
+    if (v > 0 && v < 1 && Number.isNaN(first)) first = e;
+    last = v;
+  }
+  assert.ok(first > Math.atan2(1000, 5200) - 2 * r && first < Math.atan2(1000, 4800) + r, `comes into sight at the ridge's line (${first / deg} degrees)`);
+  const behind: [number, number, number] = [-Math.cos(5 * deg), 0, Math.sin(5 * deg)];
+  assert.equal(sunSeenFrom(eye, behind, r, EARTH_R, 120e3, ridge), 1, "a ridge behind the eye hides nothing");
+  assert.equal(sunSeenFrom(eye, sunAt(-5 * deg), r, EARTH_R, 120e3, plain), 0, "below the horizon");
 });
 
 test("the flown track ends on the site and starts back along the way in", () => {
@@ -150,4 +186,13 @@ test("RW16a: on a lump the ground lies on the lump, the same one the globe draws
   }
   const span = Math.max(...lumpy.height_m) - Math.min(...lumpy.height_m);
   assert.ok(span > 50, `the lump shapes the ground across 6 km: ${span.toFixed(0)} m`);
+});
+
+test("only liquids and sea ice are drawn wet", async () => {
+  const { wetCover } = await import("../src/surface-patch.ts");
+  assert.equal(wetCover(0, 0), false);
+  assert.equal(wetCover(1, 0), true, "water, even at its shore");
+  assert.equal(wetCover(3, 2), true, "hydrocarbon");
+  assert.equal(wetCover(4, 0), false, "ice on land is ground");
+  assert.equal(wetCover(4, 3), true, "sea ice floats on the sea");
 });

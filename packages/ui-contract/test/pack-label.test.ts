@@ -32,7 +32,7 @@ test("every key a shipped pack carries is named in the table", () => {
 
 test("shipped packs read their titles, credits and notices", () => {
   const sol = aboutOf(get("sol-today"));
-  assert.equal(sol.title, "Sol today");
+  assert.equal(sol.title, "History of spaceflight");
   assert.ok(sol.summary!.startsWith("Real spaceflight from 1957"));
   assert.ok(sol.credits.length > 0);
   const t = aboutOf(get("traveller"));
@@ -48,7 +48,7 @@ test("the Traveller pack is also physics, Sol today is not, and the card says so
   assert.ok(!s.kinds.includes("physics"));
   const card = packSummary(get("traveller"));
   assert.ok(card.lines.includes("Changes physics. Everything it touches is marked."));
-  assert.equal(packSummary(get("sol-today")).title, "Sol today");
+  assert.equal(packSummary(get("sol-today")).title, "History of spaceflight");
 });
 
 test("a new top-level about block wins over the old spelling, field by field", () => {

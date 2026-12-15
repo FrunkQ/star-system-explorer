@@ -15,6 +15,7 @@ import type { HoleLayer } from "../../../renderer/src/gpu-light-path.ts";
  */
 export const BACKDROPS: Record<string, { l_deg: number; b_deg: number; cone_deg: number; why: string }> = {
   "fixture/stellar-hole": { l_deg: 71.33, b_deg: 3.07, cone_deg: 25, why: "The sky behind is the one in the direction of Cygnus X-1, an X-ray binary like this one: the fixture has no place in the galaxy of its own." },
+  "fixture/cygnus-x-1": { l_deg: 71.33, b_deg: 3.07, cone_deg: 25, why: "The sky behind Cygnus X-1 itself, in Cygnus near the plane of the Milky Way." },
   "fixture/quasar": { l_deg: 289.95, b_deg: 64.36, cone_deg: 25, why: "The sky behind is the one in the direction of the quasar 3C 273: the fixture has no place in the galaxy of its own." },
   "fixture/starved-nucleus": { l_deg: 359.94, b_deg: -0.05, cone_deg: 25, why: "The sky behind is the one towards the galaxy's centre, where this hole sits." },
 };

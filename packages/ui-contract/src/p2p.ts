@@ -106,6 +106,8 @@ export type Wire =
   | { t: "sealed"; to: string; sealed: SealedManifest }
   /** V10 sealed seat: a finished, filtered scene built on the GM's machine. */
   | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string }
+  /** A screen's word on a travelogue it was sent (TL5): getting its levels ready, ready, or could not; `key` names the send (`travelKey`). To the GM's machine only. */
+  | { t: "ready"; from: string; to?: string; screen: string; key: string; state: "getting" | "ready" | "failed" }
   /** The room would not pass a message this screen sent (worker/index.js says why): never dropped in silence. */
   | { t: "refused"; reason: string }
   /** A message split into parts (`splitWire`) arrived incomplete: the receiver asks again rather than wait for ever. */
@@ -476,6 +478,8 @@ export class GmHost {
   onChange: (s: HostState) => void = () => {};
   /** A screen said hello with its id, name and wanted role (Switchboard). */
   onScreen: (s: ScreenHello) => void = () => {};
+  /** A screen said how ready it is for the travelogue it was sent (TL5): the Switchboard's lights. */
+  onReady: (r: { screen: string; key: string; state: "getting" | "ready" | "failed" }) => void = () => {};
 
   constructor(session: Session, hub: Hub | null, base: { run: string; kernel: string; epoch?: number; app: string; universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; opening_hash: string; clock_yr: number; data_views?: string[]; seats?: Seat[]; shown?: Shown }) {
     this.#session = session;
@@ -525,6 +529,7 @@ export class GmHost {
           this.#sendManifest(hub, m.from);
           this.#changed();
         } else if (m.t === "request" && m.run === this.#base.run) void this.#request(m);
+        else if (m.t === "ready" && typeof m.screen === "string" && typeof m.key === "string" && (m.state === "getting" || m.state === "ready" || m.state === "failed")) this.onReady({ screen: m.screen, key: m.key, state: m.state });
         else if (m.t === "refused") {
           this.#problem = `The players' room would not pass a message: ${m.reason}`;
           this.#changed();
@@ -798,6 +803,11 @@ export class PlayerReplica {
     this.#hub.send(this.#hello);
   }
   #hello: Wire | null = null;
+
+  /** Tell the GM's machine how ready this screen is for the travelogue it was sent (TL5, design 6.3). */
+  ready(screen: string, key: string, state: "getting" | "ready" | "failed") {
+    this.#hub.send({ t: "ready", from: this.#hub.id, to: GM_PEER, screen, key, state });
+  }
 
   /**
    * Ask the GM for a change (V5). The seat decides locally first: what it may

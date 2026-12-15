@@ -191,10 +191,18 @@ try {
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");
   // Clicked in the page: Playwright's check() waits on many frames after the click, and a lit frame on software GL is slow.
   await gm.locator("[data-walk-pad] [data-lamps]").evaluate((el) => { if (!el.checked) el.click(); });
-  await gm.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
+  // The lit frame takes 4 to 20 s on a software GPU (SwiftShader on CI; both pages' frames share it), against well under
+  // a second on a real one: the lamps get 60 s there and keep 15 s on a real GPU (Alex, 15 Dec 2026).
+  const softwareGpu = await gm.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    return /swiftshader|llvmpipe|lavapipe|software/i.test(gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "");
+  });
+  const lampsWait = softwareGpu ? 60000 : 15000;
+  await gm.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: lampsWait });
   // The table hears the switch with the GM's pose; if it stays dark, say what each screen holds (7 Dec 2026: a pose
   // change whose one frame fell inside the 250 ms between sends was never sent).
-  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 }).catch(async (e) => {
+  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: lampsWait }).catch(async (e) => {
     const marks = (p) => p.locator("[data-surface]").evaluate((s) => ({ drawn: s.dataset.landerDrawn, verdict: s.dataset.verdict, tier: s.dataset.tier, phase: s.dataset.phase, walk: s.dataset.walk }));
     throw new Error(`${e.message}\nGM screen: ${JSON.stringify(await marks(gm))}; table: ${JSON.stringify(await marks(pl))}`);
   });

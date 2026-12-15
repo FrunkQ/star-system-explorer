@@ -25,7 +25,142 @@ fn every_shipped_world_decodes_to_the_packed_totals() {
             );
             assert_eq!(lv.tile_count(), 6 << (2 * l), "{id} level {l}: every tile");
         }
+        assert_eq!(
+            e.ice_sums.len(),
+            e.ice_files.len(),
+            "{id}: one ice total per level"
+        );
+        for (l, want) in e.ice_sums.iter().enumerate() {
+            let lv = mw.ice_level(l as u8).expect("ice level held");
+            assert_eq!(
+                lv.sum(),
+                *want,
+                "{id} ice level {l} decodes to other thicknesses than were packed"
+            );
+        }
+        assert_eq!(
+            e.shelf_sums.len(),
+            e.shelf_files.len(),
+            "{id}: one shelf total per level"
+        );
+        for (l, want) in e.shelf_sums.iter().enumerate() {
+            let lv = mw.shelf_level(l as u8).expect("shelf level held");
+            assert_eq!(
+                lv.sum(),
+                *want,
+                "{id} shelf level {l} decodes to other shares than were packed"
+            );
+        }
+        // L7b: detail levels hold only their area's tiles, each decoded exactly as packed.
+        assert_eq!(
+            e.detail_sums.len(),
+            e.detail_files.len(),
+            "{id}: one detail total per level"
+        );
+        for (i, want) in e.detail_sums.iter().enumerate() {
+            let l = (e.files.len() + i) as u8;
+            let lv = mw.level(l).expect("detail level held");
+            assert_eq!(
+                lv.sum(),
+                *want,
+                "{id} detail level {l} decodes to other heights than were packed"
+            );
+        }
     }
+}
+
+/// Earth's heights are bedrock; its ice sheets stand on them (NOAA ETOPO 2022, surface minus bed). Greenland's
+/// Summit (72.58 N, 38.46 W) is about 3,200 m up on ice about 3,000 m thick, with rock near sea level beneath; the
+/// East Antarctic plateau near Dome A (80.37 S, 77.35 E) stands over 3,500 m on ice; Vostok's lake basin
+/// (77.5 S, 106 E) lies under ice over 3,000 m; the Ross Ice Shelf (81 S, 175 W) floats, so the ground there is
+/// the sea floor; the Sahara has no ice. Without the ice map Summit reads its bedrock, under 1,500 m, and fails; without the shelf outlines the weight rule
+/// grounds the middle of the Ross shelf (the heights' and the ice map's sea floors differ) and fails.
+#[test]
+fn earths_ice_sheets_stand_on_its_bedrock() {
+    let earth = load("earth").unwrap();
+    let summit = dir(72.58, -38.46);
+    let (bed, ice, top) = (
+        earth.bed_height(summit, 1),
+        earth.ice_m(summit, 1),
+        earth.height(summit, 1),
+    );
+    assert!(ice > 2_500.0, "Summit's ice {ice} m");
+    assert!(bed < 1_500.0, "Summit's bedrock {bed} m");
+    assert!(
+        top > 2_900.0 && top < 3_500.0,
+        "Summit's ice surface {top} m"
+    );
+    assert!(earth.height(dir(-80.37, 77.35), 1) > 3_500.0, "Dome A");
+    assert!(
+        earth.grounded_ice_m(dir(-77.5, 106.0), 1) > 3_000.0,
+        "Vostok"
+    );
+    let ross = dir(-81.0, -175.0);
+    assert!(earth.ice_floats(ross, 1), "the Ross Ice Shelf floats");
+    // Byrd Station (80 S, 119.5 W): the West Antarctic sheet rests on rock far below sea level and is grounded.
+    let byrd = dir(-80.0, -119.5);
+    assert!(
+        earth.bed_height(byrd, 1) < 0.0 && earth.grounded_ice_m(byrd, 1) > 1_500.0,
+        "Byrd's ice is grounded"
+    );
+    assert!(
+        earth.height(ross, 1) < 0.0,
+        "under the Ross Ice Shelf is sea"
+    );
+    assert_eq!(earth.ice_m(dir(23.0, 12.0), 1), 0.0, "no ice in the Sahara");
+    // The climate reads land and sea by latitude off `height` (climate::land_extra): the bands round the South Pole
+    // are land, not the 40 to 56% sea their bedrock made them (coordinator, 10 Dec). Area-weighted over 80 to 90 S;
+    // what stays sea is the floating Ross and Filchner-Ronne shelves (about 0.45 million km2 of the band's 3.9
+    // million, so about 0.88 land).
+    let land_share = |h: &dyn Fn([f64; 3]) -> f64| {
+        let (mut land, mut all) = (0.0, 0.0);
+        for i in 0..40 {
+            let la = -80.0 - 0.25 * i as f64 - 0.125;
+            let w = sse_core::math::cos(la.to_radians());
+            for j in 0..360 {
+                let d = dir(la, -180.0 + j as f64 + 0.5);
+                all += w;
+                if h(d) > 0.0 {
+                    land += w;
+                }
+            }
+        }
+        land / all
+    };
+    let ground = land_share(&|d| earth.height(d, 1));
+    let bedrock = land_share(&|d| earth.bed_height(d, 1));
+    eprintln!("land 80-90 S: ground {ground:.2}, bedrock {bedrock:.2}");
+    assert!(
+        ground > 0.85 && bedrock < 0.7,
+        "ground {ground}, bedrock {bedrock}"
+    );
+}
+
+/// L7b: Earth's detail patch holds Everest. Its summit (8,849 m) stands above 8,500 m at the patch's 305 m level,
+/// where the globe's 19.5 km level reads it near 6 km; outside the area the patch is not read (the globe's top is
+/// the finest level), and the weight falls from 1 inside 35 km to 0 past 60 km. Went red without the detail files
+/// (no level past the globe's).
+#[test]
+fn earths_detail_patch_holds_everest() {
+    let earth = load("earth").unwrap();
+    let summit = dir(27.988, 86.925);
+    assert_eq!(earth.top_at(summit), 7);
+    let fine = earth.height(summit, 7);
+    let globe = earth.height(summit, earth.top());
+    eprintln!("Everest: patch {fine:.0} m, globe {globe:.0} m");
+    assert!(
+        fine > 8_500.0 && fine < 8_900.0,
+        "Everest's summit reads {fine} m"
+    );
+    assert!(globe < 7_000.0);
+    assert_eq!(earth.detail_weight(summit), 1.0);
+    // Lhasa, 400 km away, and Kansas read the globe only.
+    for (la, lo) in [(29.65, 91.1), (38.5, -98.5)] {
+        assert_eq!(earth.detail_weight(dir(la, lo)), 0.0);
+        assert_eq!(earth.top_at(dir(la, lo)), earth.top());
+    }
+    let ring = earth.detail_weight(dir(27.988 + 0.42, 86.925)); // about 47 km north
+    assert!(ring > 0.0 && ring < 1.0, "the blend ring reads {ring}");
 }
 
 #[test]

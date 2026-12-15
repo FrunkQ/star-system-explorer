@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -45,6 +45,7 @@
     trueLook = false,
     surfaces = new Map(),
     plumes = new Map(),
+    pairs = [],
     aurorae = new Map(),
     airs = new Map(),
     umbras = new Map(),
@@ -54,6 +55,7 @@
     realScale = false,
     hud = true,
     star = null,
+    companionStars = new Map(),
     band = "visible",
     glow,
     fields = new Map(),
@@ -109,6 +111,9 @@
     surfaces?: ReadonlyMap<string, TrueTexture>;
     /** True look: each world's plume facts by body id (the kernel's surface record, plumes.ts), when it has any. */
     plumes?: ReadonlyMap<string, PlumeFacts>;
+    /** GP5: the flows between the system's close stars as they are now (kernel `pair_now`): each star's shape drawn out
+     * by its partner, the stream between them and the disc it feeds (renderer pair-look.ts). */
+    pairs?: readonly PairFlowRead[];
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
@@ -128,6 +133,8 @@
     orbitLines?: boolean;
     hud?: boolean;
     /** True look: the star as the kernel has it (live-star.ts), drawn turning, spotted and flaring. */
+    /** GP5: each companion star's read activity, by address (the chart reads them as it reads the main star). */
+    companionStars?: Map<string, LiveStar>;
     star?: LiveStar | null;
     /** True look: the band it is seen in (rule 12). Visible, X-ray (the star's corona; worlds dark) and Infrared (each
      * body's own heat, mapped grey) are drawn; the others draw Visible and say so. */
@@ -1229,6 +1236,12 @@
         },
         fromPose: camOfPose,
         place: placeFor,
+        // GZ3: where a body is drawn, in metres about the centred world (a journey aims at its world from afar).
+        where: (id) => {
+          const at = drawnAt(id);
+          const f = camFrame();
+          return at && f ? [at[0] * f.m_per_unit, at[1] * f.m_per_unit, at[2] * f.m_per_unit] : null;
+        },
       },
       onstatus: (s) => {
         using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
@@ -1355,15 +1368,22 @@
   // (renderer star-now.ts FACE_STEPS, up to 512 for the star close-up).
   const FACE_DISC = 0.92;
   const XRAY_DISC = 0.6;
-  let faceBuf: { width: number; data: Uint8ClampedArray } | null = null;
   /** The band a star's face is drawn in (the primary's and every companion's alike): X-ray, else visible light. */
   const faceLight = () => (trueBand === "xray" ? "xray" : "visible");
-  let faceVersion = 0;
-  function faceFor(b: Body3D, radius: number) {
-    const s = star;
-    if (!s || b.parent !== null) return undefined;
+  /** One star's face and halo buffers and what they were last drawn for (the main star's, and each companion's). */
+  type StarSlot = { face: { width: number; data: Uint8ClampedArray } | null; halo: { width: number; data: Uint8ClampedArray } | null; drawn: string; who: string; version: number; now: StarNow | null };
+  const newSlot = (): StarSlot => ({ face: null, halo: null, drawn: "", who: "", version: 0, now: null });
+  const mainSlot = newSlot();
+  const companionSlots = new Map<string, StarSlot>();
+  /**
+   * Any star's face and halo (GP5: the same for the main star and every companion), drawn into `slot` at star time `t`.
+   * Returns the face for its GPU item and the halo to add as light (null in X-rays).
+   */
+  function paintStar(slot: StarSlot, b: Body3D, s: LiveStar, radius: number, t: number, camera: { forward: Vec3; up: Vec3 }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean; roll: number }; halo: GpuGlow | null } {
     const r = relOf(b.id);
     const d = Math.hypot(r[0], r[1], r[2]);
+    // Drawn as seen from where the camera is (star-view.ts): orbit the star and its far side comes round.
+    const seen = starView(b.axes ? b.axes[1] : poleOf(b.tilt_rad), [-r[0], -r[1], -r[2]], camera);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
     const xray = trueBand === "xray";
@@ -1372,9 +1392,9 @@
     // selected"). It is drawn afresh at its new size once the camera rests (`tweening` turns false, the scene is built
     // again).
     const who = `${b.id}|${starId(s)}|${xray ? 1 : 0}`;
-    const kept = tweening && !!faceBuf && (xray || !!haloBuf) && faceWho === who;
-    const width = kept ? faceBuf!.width : (FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!);
-    if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
+    const kept = tweening && !!slot.face && (xray || !!slot.halo) && slot.who === who;
+    const width = kept ? slot.face!.width : (FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!);
+    if (!slot.face || slot.face.width !== width) slot.face = { width, data: new Uint8ClampedArray(width * width * 4) };
     // In X-rays the corona reaches past the disc: the disc takes less of the square.
     const disc = xray ? XRAY_DISC : FACE_DISC;
     // The glow round the star (star-glow.ts) is an angle on the screen: the disc's angular radius sets its shape.
@@ -1385,40 +1405,78 @@
     const reachDeg = haloReachDeg(discDeg);
     const haloSpan = d * Math.tan((reachDeg * Math.PI) / 180);
     const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
-    const haloWidth = kept && haloBuf ? haloBuf.width : (HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!);
-    if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
+    const haloWidth = kept && slot.halo ? slot.halo.width : (HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!);
+    if (!slot.halo || slot.halo.width !== haloWidth) slot.halo = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
-    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
-    if (!kept && (drawn !== faceDrawn || faceBuf.width !== width)) {
-      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
-      faceDrawn = drawn;
-      faceWho = who;
-      ++faceVersion;
+    // The eye's place on the star, held to about a pixel's move at the disc's centre, so an orbit redraws the face only
+    // as fast as it shows a change.
+    const step = viewStep(width * disc);
+    const lat = onStep(seen.lat_deg, step);
+    const lon = onStep(seen.lon_deg, step);
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
+    if (!kept && (drawn !== slot.drawn || slot.face.width !== width)) {
+      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
+      slot.drawn = drawn;
+      slot.who = who;
+      ++slot.version;
     }
-    const version = faceVersion;
-    halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan };
-    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
+    const version = slot.version;
+    return {
+      face: { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: slot.face.data, disc, round: !!slot.now?.round, roll: seen.roll_rad },
+      halo: xray ? null : { key: `star-glow:${b.id}`, version, texture: slot.halo, rel: r, radius: haloSpan, roll: seen.roll_rad },
+    };
   }
-  let faceDrawn = "";
-  let faceWho = "";
-  // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
-  // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
+  function faceFor(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
+    const s = star;
+    if (!s || b.parent !== null) return undefined;
+    const got = paintStar(mainSlot, b, s, radius, starT, camera);
+    if (mainSlot.now !== starNow) starNow = mainSlot.now;
+    halo = got.halo;
+    return got.face;
+  }
+  // GP5: a star's shape in its pair, its mesh made once per shape (pair-look.ts), framed toward its partner.
+  const rocheMeshes = new Map<object, ReturnType<typeof rocheMesh> & { key: string }>();
+  let rocheCount = 0;
+  function rocheOf(b: Body3D) {
+    for (const p of pairs) {
+      const side = p.a === b.id ? 0 : p.b === b.id ? 1 : null;
+      const shape = side === null ? null : p.shapes?.[side];
+      if (!shape || shape.fill < 0.3) continue;
+      const partner = side === 0 ? p.b : p.a;
+      if (!byId(partner)) continue;
+      let m = rocheMeshes.get(shape);
+      if (!m) {
+        if (rocheMeshes.size > 32) rocheMeshes.clear();
+        rocheMeshes.set(shape, (m = { ...rocheMesh(shape, b.t_k ?? 5800), key: `roche:${b.id}:${++rocheCount}` }));
+      }
+      const f = pairFrame(relOf(b.id), relOf(partner), [0, 0, 1]);
+      return { radius: f.scale, roche: m, frame: frameAxes(f) };
+    }
+    return null;
+  }
+  // A companion star: drawn from its own read activity (`companionStars`, read by the chart the same way as the main
+  // star's, its spin held by tides to a close partner's orbit), else bare from its scene facts (readingStar) while that
+  // read comes; its own face and halo (GP5).
   const companions = new Map<string, LiveStar | null>();
-  function companionFace(b: Body3D, radius: number) {
-    let s = companions.get(b.id);
-    if (s === undefined) {
-      s = b.t_k && b.radius_m && b.mass_kg ? readingStar(b.id, { teff_k: b.t_k, radius_sun: b.radius_m / constant("R_sun"), mass_sun: b.mass_kg / constant("M_sun") }) : null;
-      companions.set(b.id, s);
+  let companionHalos: GpuGlow[] = [];
+  function companionFace(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
+    let s: LiveStar | null | undefined = companionStars.get(b.id);
+    if (!s) {
+      s = companions.get(b.id);
+      if (s === undefined) {
+        s = b.t_k && b.radius_m && b.mass_kg ? readingStar(b.id, { teff_k: b.t_k, radius_sun: b.radius_m / constant("R_sun"), mass_sun: b.mass_kg / constant("M_sun") }) : null;
+        companions.set(b.id, s);
+      }
     }
     if (!s) return undefined;
-    const r = relOf(b.id);
-    const d = Math.hypot(r[0], r[1], r[2]);
-    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-    const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr;
-    const xray = trueBand === "xray";
-    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
+    let slot = companionSlots.get(b.id);
+    if (!slot) companionSlots.set(b.id, (slot = newSlot()));
+    // The companion's own time on the same clock as the main star's.
+    const got = paintStar(slot, b, s, radius, s.age_s + starClockT, camera);
+    if (got.halo) companionHalos.push(got.halo);
+    return got.face;
   }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
@@ -1426,7 +1484,6 @@
   const starId = (x: object) => starIds.get(x) ?? (starIds.set(x, ++starCount), starCount);
   // The halo: the eye's glare round the star and any mass ejection leaving it, added to the scene as light.
   const HALO_STEPS = [160, 320, 640];
-  let haloBuf: { width: number; data: Uint8ClampedArray } | null = null;
   let halo: GpuGlow | null = null;
 
   // Mag lines in camera-relative points: each world's field drawn to its drawn size, x toward the star. Readable
@@ -1567,6 +1624,7 @@
       // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
       const tex = (b: Body3D) => surfaces.get(b.id);
       halo = null;
+      companionHalos = [];
       // Shadows and eclipses (renderer eclipse.ts): every body where it really is, each world's casters turned onto
       // the way the drawing lights it. Visible light only; a star casts none on itself.
       const placed = trueBand === "visible" && !mag ? placedBodies(bodies) : null;
@@ -1600,7 +1658,7 @@
           const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
           // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
           // the worlds dark (they give off almost none).
-          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
+          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline, camera) : companionFace(b, outline, camera)) : undefined;
           // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
           // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
           const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
@@ -1613,8 +1671,46 @@
           const a = airs.get(b.id);
           const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t, ...(!ROLL_OFF && a?.flow && a.faceAt_s !== undefined && epoch_s !== undefined && epoch_s + pictureT !== a.faceAt_s ? { roll: { flow: a.flow, since_s: Math.max(-GIANT_ROLL_CAP_S, Math.min(GIANT_ROLL_CAP_S, epoch_s + pictureT - a.faceAt_s)) } } : {}) } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
           const shade = emit === undefined && !isStar ? shadeOf(b) : null;
+          // GP5: a star drawn out by its partner is drawn as its shape, to the pair's own scale (its size against the
+          // drawn separation is its true size against the real one), wearing its face.
+          const drawnOut = face && trueBand === "visible" && !far ? rocheOf(b) : null;
+          if (drawnOut) return { id: b.id, rel: relOf(b.id), radius: drawnOut.radius, selected: b.id === selection, ...look, roche: drawnOut.roche, frame: drawnOut.frame };
           return { id: b.id, rel: relOf(b.id), radius, ring: !far && (b.mark?.ring ?? false), selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
         };
+      // GP5: the stream and disc of each pair passing gas, in the visible band, both stars in the frame.
+      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[]; hot: GpuGlow[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], hot: [], discs: [] };
+      if (trueBand === "visible" && !mag) {
+        const inFrame = new Set(shown.map((x) => x.id));
+        for (const p of pairs) {
+          const st = p.stream;
+          if (!st || !inFrame.has(st.fed) || !inFrame.has(st.donor)) continue;
+          const f = pairFrame(relOf(st.fed), relOf(st.donor), [0, 0, 1]);
+          const donorK = byId(st.donor)?.t_k ?? 5800;
+          const line = streamLine(st, f, p.separation_au, donorK);
+          pairLooks.flows.push(line);
+          // Where the stream strikes: the hot spot at the kernel's temperature for it, the stream's width across.
+          const spot = hotSpotGlow(st, f, p.separation_au, donorK);
+          if (spot) pairLooks.hot.push(spot);
+          if (st.disc) pairLooks.discs.push(discRings(st.disc, f, p.separation_au, donorK));
+          // GP6: a disc fed past its limit hides behind its wind's photosphere.
+          const wind = windGlow(st, f, p.separation_au, donorK);
+          if (wind) pairLooks.hot.push(wind);
+        }
+      }
+      // GP6: jets shine mostly in radio. In a band drawn body by body (whole-body), each pair's jets are one more
+      // "body" on the same log scale (SystemChart adds their light), drawn as two beams along the disc's pole to their
+      // real reach, the one coming toward the eye brightened by beaming. In Visible their beams give off nothing.
+      if (trueBand === "whole" && glow && !mag) {
+        const inFrame = new Set(shown.map((x) => x.id));
+        for (const p of pairs) {
+          const st = p.stream;
+          const j = st?.disc?.jet;
+          const level = st ? glow.get(jetKey(st.fed)) : undefined;
+          if (!st || !j || !level || !inFrame.has(st.fed) || !inFrame.has(st.donor)) continue;
+          const f = pairFrame(relOf(st.fed), relOf(st.donor), [0, 0, 1]);
+          pairLooks.flows.push(...jetBeams(j, f, p.separation_au, level, neg(relOf(st.fed)), WHOLE_BODY_DECADES));
+        }
+      }
       // The frame's own bodies, then the rest of the system behind them.
       const items = [...shown.map(trueItem), ...rest.map((r) => trueItem(r.b))];
       return {
@@ -1624,7 +1720,9 @@
           rings: [...(hud && orbitLines ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
-          glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
+          ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
+          ...(pairLooks.discs.length ? { discs: pairLooks.discs } : {}),
+          glows: [...(halo ? [halo] : []), ...companionHalos, ...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
           ground,
           light: lightFor(),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so

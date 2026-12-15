@@ -67,10 +67,6 @@ sse.orbit.circularisation_radius crates/sse-time/src/flow.rs
 sse.orbit.gw_decay crates/sse-time/src/pair.rs
 sse.orbit.kick_jump crates/sse-time/src/epoch.rs
 sse.orbit.kick_jump crates/sse-time/src/pair.rs
-sse.orbit.overflow_rate crates/sse-atoms/src/binary.rs
-sse.orbit.overflow_rate crates/sse-time/src/pair.rs
-sse.orbit.roche_lobe crates/sse-atoms/src/binary.rs
-sse.orbit.roche_lobe crates/sse-time/src/pair.rs
 sse.orbit.semi_major_axis_from_period crates/sse-activity/src/prominence.rs
 sse.orbit.semi_major_axis_from_period crates/sse-atoms/src/activity.rs
 sse.shape.spin_flattening crates/sse-small/src/figure.rs
@@ -83,8 +79,6 @@ sse.star.nova_ignition crates/sse-atoms/src/binary.rs
 sse.star.nova_ignition crates/sse-time/src/pair.rs
 sse.star.nova_peak crates/sse-atoms/src/binary.rs
 sse.star.nova_peak crates/sse-time/src/pair.rs
-sse.star.thermal_timescale crates/sse-atoms/src/binary.rs
-sse.star.thermal_timescale crates/sse-time/src/pair.rs
 sse.star.white_dwarf_burning crates/sse-atoms/src/binary.rs
 sse.star.white_dwarf_burning crates/sse-time/src/pair.rs
 sse.surface.ice_share_from_density crates/sse-atoms/src/ice_ground.rs

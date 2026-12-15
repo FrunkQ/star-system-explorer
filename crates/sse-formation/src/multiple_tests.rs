@@ -14,12 +14,14 @@ fn pinned(seed: &str, n: u64, primary: f64, companions: &[(f64, f64)]) -> Format
     let mut man = Manifest::new(seed, system(n), crate::scenario::envelope());
     man.star_pins = StarPins {
         primary_mass: Some(primary),
-        count: None,
+        // A lone star is one star; otherwise the companions set the count.
+        count: companions.is_empty().then_some(1),
         companions: companions
             .iter()
             .map(|(mass, a_au)| CompanionPin {
                 mass: *mass,
                 a_au: *a_au,
+                e: None,
             })
             .collect(),
     };

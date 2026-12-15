@@ -554,6 +554,7 @@ dependencies = [
  "sse-core",
  "sse-import-v3",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]
@@ -1093,6 +1094,7 @@ dependencies = [
  "sse-builtin",
  "sse-chronicle",
  "sse-core",
+ "sse-cosmos",
  "sse-flow",
  "sse-formation",
  "sse-pack",

@@ -20,7 +20,7 @@
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { groundColours, siteFrame } from "./surface-patch.ts";
+import { groundColours, siteFrame, wetCover } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
@@ -87,6 +87,17 @@ export const MATERIAL_SHAPE: readonly { hurst: number; repose_deg: number; repos
   { hurst: 0.85, repose_deg: 30, repose_tan2: TAN2_30 },
   { hurst: 0.8, repose_deg: 30, repose_tan2: TAN2_30 },
 ];
+
+/**
+ * The angle a loose layer lying on material `material` rests at, as its tangent: the material's own where it is loose
+ * itself, else the loose cover an airless world grinds (regolith) or a world with air lays down (sediment). Same
+ * stand-in numbers as `MATERIAL_SHAPE` (fudge register "Baked ground: shape numbers by material"); the tangent comes
+ * from the stored tan² by a square root, never a transcendental call, so it is the same on every device.
+ */
+export function looseReposeTan(material: number, air: boolean): number {
+  const own = MATERIAL_SHAPE[material]?.repose_tan2 ?? 0;
+  return Math.sqrt(own > 0 ? own : MATERIAL_SHAPE[air ? 4 : 2]!.repose_tan2);
+}
 
 /**
  * Slope-damped detail: fine bumps are added less where the ground is already steep, by 1 / (1 + (slope / tan θ)²),
@@ -350,6 +361,27 @@ export class GroundClipmap {
     return this.recipe0[(mod(j, n) * n + mod(i, n)) * 4]!;
   }
 
+  /**
+   * The kernel's loose top layer at a point, m (ground character `loose_cm` at the level-0 sample under it; the site's
+   * `detail.loose_m` where no character was read there; 0 when neither says). Read by true 3D pieces that cut through
+   * it (ground-solids.ts: a loose layer cannot stand in a wall, so an opening's rim slumps to its angle of repose).
+   */
+  looseAt(x: number, y: number): number {
+    const fallback = Number.isFinite(this.s.detail.loose_m) ? Math.max(0, this.s.detail.loose_m!) : 0;
+    const S = this.s.samples;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const i = Math.round(px);
+    const j = Math.round(py);
+    if (i < 0 || j < 0 || i >= this.N0 || j >= this.N0) return fallback;
+    const gt = this.charByKey.get(`${this.face}/${this.s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
+    const v = gt?.channels.loose_cm;
+    if (!gt || !v) return fallback;
+    const step = S / gt.samples;
+    const ga = Math.floor((j - Math.floor(j / S) * S) / step) * gt.samples + Math.floor((i - Math.floor(i / S) * S) / step);
+    const c = v[ga];
+    return c === undefined || c === NONE16 ? fallback : c / 100;
+  }
+
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
   dirOfNode(px: number, py: number): V3 {
     return direction(this.face, ((px + 0.5) / this.N0) * 2 - 1, ((py + 0.5) / this.N0) * 2 - 1);
@@ -515,8 +547,10 @@ export class GroundClipmap {
     // The drawn ground is the floor; where a liquid covers it the sea is drawn over it as its own surface.
     L.h[q] = z;
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
+    // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
+    const wet = wetCover(cover, depth);
     const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
-    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], cover !== 0 ? 1 : 0], q * 4);
+    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
@@ -527,7 +561,7 @@ export class GroundClipmap {
     this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
-    this.rockShare[q] = cover !== 0 ? 0 : rockShare;
+    this.rockShare[q] = wet ? 0 : rockShare;
     this.rockMax[q] = rockMax;
     this.rockRound[q] = Math.round(255 * rockRoundness(this.era[q]!, slope));
     for (const row of this.cellCache) if (row) row[q] = undefined;

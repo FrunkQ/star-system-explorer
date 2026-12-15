@@ -18,8 +18,10 @@ fn every_shipped_part_reads_as_sse_part_1() {
     let base = json("packs/base-parts/pack.json");
     let files = [
         base["provides"]["other"]["palette"]["parts"].clone(),
-        json("store-packs/sol-today/builds/parts.json")["parts"].clone(),
-        json("store-packs/sol-today/builds/rockets.json")["parts"].clone(),
+        json("store-packs/spaceflight-parts/builds/parts.json")["parts"].clone(),
+        json("store-packs/spaceflight-parts/builds/rockets.json")["parts"].clone(),
+        json("store-packs/spaceflight-parts/builds/craft-parts.json")["parts"].clone(),
+        json("store-packs/spaceflight-parts/builds/studies.json")["parts"].clone(),
     ];
     for parts in files {
         for p in parts.as_array().expect("parts") {

@@ -3,9 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addChapter, addPage, addPreset, addSection, emptyPlaybook, findPage, findPreset, fire, isUp, movePreset, movePresetToPage, playbookFrom, presetWords, presetsInView, removePart, removePreset, rename, updatePreset, type Preset } from "../src/playbook.ts";
 import { emptyBoard, resolve, send, type Board } from "../src/board.ts";
-import { makeBookmark } from "../src/bookmark.ts";
+import { makeCard } from "../src/bookmark.ts";
 
-const bm = [makeBookmark([], { scope: "u:k/sys:tarn", now_yr: 1, instrument: "sse.workspace.gm.body", selected: "u:k/sys:tarn/iv" }, "Tarn IV", "Globe")];
+const bm = [makeCard([], { scope: "u:k/sys:tarn", now_yr: 1, instrument: "sse.workspace.gm.body", selected: "u:k/sys:tarn/iv" }, "Tarn IV", "Globe")];
 const title = (b: Board, role: string) => {
   const r = resolve(b, role);
   return r.held ? "held" : "off" in r.shown ? "off" : r.shown.title;

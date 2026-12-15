@@ -10,6 +10,8 @@ mod adopt;
 mod adopt_bary_tests;
 #[cfg(test)]
 mod adopt_v3_record_tests;
+#[cfg(test)]
+mod aged_pairs_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;
@@ -60,6 +62,8 @@ mod faces_tests;
 mod fact_table_ts_tests;
 #[cfg(test)]
 mod fact_units_tests;
+#[cfg(test)]
+mod feed_jet_tests;
 mod fields;
 mod flight_figures;
 #[cfg(test)]
@@ -2244,6 +2248,7 @@ impl Kernel {
             .map(|c| sse_formation::stars::CompanionPin {
                 mass: c.mass_msun,
                 a_au: c.a_au,
+                e: Some(c.e),
             })
             .collect();
         let pins = serde_json::json!({

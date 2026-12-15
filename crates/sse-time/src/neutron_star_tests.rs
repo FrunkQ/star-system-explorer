@@ -46,9 +46,16 @@ fn a_pulsar_slows_and_its_age_reads_true_once_old() {
         &s,
     )
     .unwrap();
-    // Size: about 1.7e38 kg m2 at 1.4 solar masses and 12.4 km (Lattimer and Schutz 2005).
+    // Size: about 1.7e38 kg m2 at 1.4 solar masses and 12.4 km (Lattimer and
+    // Schutz 2005); the remnant rule gives this star its own mass, so the
+    // moment is set against that mass's: I/(M R^2) of 0.3 to 0.5 for real
+    // neutron stars (their fig. 1), and the 1.4 figure scaled by mass.
+    let msun = 1.989e30;
+    let shape = r.moment_of_inertia / (r.mass_msun * msun * r.radius_m * r.radius_m);
+    assert!(shape > 0.3 && shape < 0.5, "{shape}");
+    let scaled = r.moment_of_inertia * 1.4 / r.mass_msun;
     assert!(
-        r.moment_of_inertia > 1.2e38 && r.moment_of_inertia < 2.2e38,
+        scaled > 1.2e38 && scaled < 2.2e38,
         "{}",
         r.moment_of_inertia
     );

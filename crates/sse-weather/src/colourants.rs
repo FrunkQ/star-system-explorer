@@ -41,6 +41,13 @@ pub struct Colourant {
     pub t_eq_below_k: Option<f64>,
     /// `cloud_top`: on the top deck, thicker over belts than zones; `high`: an even layer above the weather.
     pub sits: String,
+    /// Where its layer peaks over belts and over zones, bar, as retrieved (its place among the clouds the light
+    /// passes); none: drawn over the top of the air.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_bar: Option<[f64; 2]>,
+    /// Its layer's width about that peak in ln p (a Gaussian's e-folding half-width), as retrieved.
+    #[serde(default)]
+    pub width_ln_p: f64,
     /// The parent share where making it half fills (the parent column's ultraviolet becomes thick): the amount
     /// follows 1 − exp(−x / half_share), linear well below it and full well above.
     pub half_share: f64,
@@ -112,6 +119,11 @@ pub struct Made {
     pub material: String,
     pub name: String,
     pub sits: String,
+    /// Where its layer peaks over belts and over zones, bar, and its width in ln p (the row's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_bar: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub width_ln_p: f64,
     /// Optical depth over belts and over zones at `at_nm`.
     pub tau_belt: f64,
     pub tau_zone: f64,
@@ -480,6 +492,12 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
             material: r.material.clone(),
             name: r.name.clone(),
             sits: r.sits.clone(),
+            at_bar: r.at_bar,
+            width_ln_p: if r.at_bar.is_some() {
+                r.width_ln_p
+            } else {
+                0.0
+            },
             tau_belt: tau,
             tau_zone: tau * r.zone_share,
             at_nm: r.reference.at_nm,
@@ -517,4 +535,8 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
         ) });
     }
     (out, not)
+}
+
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
 }

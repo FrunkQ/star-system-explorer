@@ -5,13 +5,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assemblyAt, assemblySteps, heldBuilds, type Assembly } from "../src/assembly.ts";
-import { frameOf, placeBuild } from "../src/ship-build.ts";
+import { buildPieces, frameOf, placeBuild } from "../src/ship-build.ts";
+import { shipMesh } from "../src/ship-mesh.ts";
 import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
-const HIST = json("../../../store-packs/sol-today/builds/parts.json").parts;
-const ISS = json("../../../store-packs/sol-today/builds/iss.json") as Assembly;
+const HIST = json("../../../store-packs/spaceflight-parts/builds/parts.json").parts;
+const ISS = json("../../../store-packs/spaceflight-parts/builds/iss.json") as Assembly;
 const PALETTE: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST] };
 
 test("the ISS grows: Zarya alone, then Unity, then the truss, then the modules; pieces move and leave on their days", () => {
@@ -75,6 +76,50 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
   const got = heldBuilds([bundled.pack]);
   assert.equal(got.parts.length, HIST.length);
   assert.equal(got.assemblies[0]?.id, "iss");
+});
+
+test("Tiangong's lab modules at the side ports keep their arrays' width: face on to the ship's axis, not a line", () => {
+  const sp = (f: string) => json(`../../../store-packs/spaceflight-parts/builds/${f}.json`);
+  const pal: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST, ...sp("craft-parts").parts] };
+  const tg = sp("tiangong") as Assembly;
+  const placed = placeBuild(assemblyAt(tg, "2022-11-03").build, pal);
+  const wings = buildPieces(placed.placed).filter((p) => p.shape === "panel" && /^(wentian|mengtian)-wings/.test(p.member ?? ""));
+  assert.equal(wings.length, 4);
+  for (const w of wings) {
+    const [lo, hi] = shipMesh({ pieces: [w] } as never, { segments: 8, panel_m: 1 }).bounds;
+    const ext = hi.map((v, i) => v - lo[i]!).sort((a, b) => a - b);
+    // Thin through its face, a few metres wide along the module, about 28 m out: never a line.
+    assert.ok(ext[0]! < 0.5 && ext[1]! > 2 && ext[2]! > 20, `${w.member}: ${ext.map((e) => e.toFixed(1)).join(" x ")}`);
+  }
+});
+
+test("four-wing arrays lie flat across the axis: ATV's X faces along the ship, Skylab's telescope wings face the Sun", () => {
+  const sp = (f: string) => json(`../../../store-packs/spaceflight-parts/${f}.json`);
+  const pal: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST, ...sp("builds/craft-parts").parts] };
+  const designs = sp("pack").provides.other.designs as { id: string; made: { build: never } }[];
+  const wingsOf = (id: string, member: RegExp) => {
+    const placed = placeBuild(designs.find((d) => d.id === id)!.made.build, pal);
+    return buildPieces(placed.placed).filter((p) => p.shape === "panel" && member.test(p.part ?? ""));
+  };
+  const extent = (w: never) => {
+    const [lo, hi] = shipMesh({ pieces: [w] } as never, { segments: 8, panel_m: 1 }).bounds;
+    return { lo, hi, ext: hi.map((v, i) => v - lo[i]!) };
+  };
+  const atv = wingsOf("atv", /^p\d+$/);
+  assert.equal(atv.length, 4);
+  for (const w of atv) {
+    const { lo, hi, ext } = extent(w as never);
+    // Thin along the ship's axis, and reaching well out from its 2.25 m hull in y and z.
+    assert.ok(ext[0]! < 0.3, `ATV wing ${w.part} is ${ext[0]!.toFixed(2)} m along x: it lies along the hull, not across it`);
+    const far = Math.max(Math.hypot(lo[1]!, lo[2]!), Math.hypot(hi[1]!, hi[2]!));
+    assert.ok(far > 6, `ATV wing ${w.part} reaches ${far.toFixed(1)} m out`);
+  }
+  const atm = wingsOf("skylab", /^p\d+$/).filter((p) => p.part !== "p8");
+  assert.equal(atm.length, 4);
+  for (const w of atm) {
+    const { ext } = extent(w as never);
+    assert.ok(Math.min(...ext) === ext[2] && ext[2]! < 0.3, `Skylab wing ${w.part}: ${ext.map((e) => e.toFixed(1)).join(" x ")}`);
+  }
 });
 
 test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {

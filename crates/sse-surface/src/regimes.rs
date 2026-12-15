@@ -801,9 +801,11 @@ impl CloudDeck {
     /// a storm out of reach adds its shift times 0.0, as `exp` would give).
     pub fn at_with(&self, v: [f64; 3], radius_km: f64, reach: &[([f64; 3], f64)]) -> (f64, f64) {
         let nb = self.band_edges_deg.len() - 1;
-        // Zones (w = 1) and belts (w = 0) alternate smoothly in sin(latitude);
-        // the bands either side of the equator are zones, mirrored about it.
-        let x = (v[2].abs().min(1.0) + 1.0) * 0.5 * nb as f64;
+        // Zones (w = 1) and belts (w = 0) alternate smoothly in latitude (the
+        // band edges, `giant_band_edges`); the bands either side of the
+        // equator are zones, mirrored about it.
+        let lat = m::asin(v[2].abs().min(1.0)) * (180.0 / m::PI);
+        let x = (lat / 90.0 + 1.0) * 0.5 * nb as f64;
         let sign = if (self.jets as usize).is_multiple_of(2) {
             1.0
         } else {

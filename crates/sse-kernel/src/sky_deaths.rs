@@ -214,14 +214,18 @@ pub(crate) struct Plan {
     pub first_radius_pc: f64,
 }
 
-fn typical(p: &sse_cosmos::stars::StarParams, n_h: f64) -> SnrInput {
+fn typical(n_h: f64) -> SnrInput {
     SnrInput {
         address: String::new(),
         star: String::new(),
         exploded_at_s: 0.0,
         core_collapse: true,
         energy_j: SN_ENERGY_J,
-        ejecta_kg: (p.ns_min_msun - p.ns_mass_msun) * sse_nebula::MSUN_KG,
+        ejecta_kg: {
+            // The lightest collapsing star at solar metals, less its remnant.
+            let m0 = sse_cosmos::death::collapse_min_msun(0.0);
+            (m0 - sse_cosmos::death::lone(m0, 0.0).mass_msun) * sse_nebula::MSUN_KG
+        },
         ambient_h_m3: n_h,
         remnant: None,
     }
@@ -237,20 +241,25 @@ pub(crate) fn plan(
     let p = &st.params;
     // A star that will collapse is at least as bright as its main sequence
     // at the lightest such mass, from its birth to its end.
-    let floor_class = p.class_of(p.state(p.ns_min_msun, 0.0).luminosity_lsun);
+    // The lightest collapse at the most metal-rich gas the disc holds (the
+    // remnant blocks' limit falls a little with fewer metals).
+    let floor_class = p.class_of(
+        p.state(sse_cosmos::death::collapse_min_msun(0.5), 0.0)
+            .luminosity_lsun,
+    );
     // Massive stars die near the midplane: within two of the gas's scale
     // heights, so in gas no thinner than e⁻² of the midplane's thinnest.
     let (n_lo, n_max) = gas_range(&ctx, sky.max_radius_pc);
     let gas = if n_max > 0.0 {
         with_fades(
-            &typical(p, n_max),
+            &typical(n_max),
             &bound_densities(n_lo * m::exp(-2.0), n_max),
             &SnrSettings::default(),
         )
     } else {
         vec![]
     };
-    let bound = remnant_bound_over_w(&typical(p, n_max), &gas, 0.0, |w, r| ctx.big_enough(w, r))
+    let bound = remnant_bound_over_w(&typical(n_max), &gas, 0.0, |w, r| ctx.big_enough(w, r))
         .map_err(|e| err("bad_nebula", e))?;
     Ok(Plan {
         n_lo,
@@ -350,7 +359,7 @@ fn collapses(
             plan.first_radius_pc
         } else {
             let age_min_s = ((t - t1) * 1e6 * yr - light_r * ctx.ask.pc_m / C).max(0.0);
-            let bound = remnant_bound_over_w(&typical(p, n_max), &plan.gas, age_min_s, |w, r| {
+            let bound = remnant_bound_over_w(&typical(n_max), &plan.gas, age_min_s, |w, r| {
                 ctx.big_enough(w, r)
             })
             .map_err(|e| err("bad_nebula", e))?;
@@ -375,7 +384,8 @@ fn collapses(
                 .collect()
         };
         for s in found {
-            if s.mass_msun < p.ns_min_msun {
+            let end = sse_cosmos::death::lone(s.mass_msun, s.feh);
+            if !end.kind.collapses() {
                 continue;
             }
             let died_myr =
@@ -401,11 +411,7 @@ fn collapses(
             if !seen_addr.insert(address.clone()) {
                 continue;
             }
-            let remnant_msun = if s.mass_msun < p.bh_min_msun {
-                p.ns_mass_msun
-            } else {
-                p.bh_share * s.mass_msun
-            };
+            let remnant_msun = end.mass_msun;
             let input = SnrInput {
                 address,
                 star: s.address.to_string(),
@@ -520,8 +526,7 @@ fn from_rates(
     // the life line gives it (Paczynski 1970) and the core temperature the
     // planetary nebula builder takes. Its radius, m.
     let core = |envelope_msun: f64| -> f64 {
-        let mi = (envelope_msun + p.wd_b) / (1.0 - p.wd_a);
-        let mc = p.wd_a * mi + p.wd_b;
+        let (_, mc) = sse_cosmos::death::white_dwarf_for_envelope(envelope_msun, 0.0);
         let l = (sse_formation::lifeline::PACZYNSKI_A
             * (mc - sse_formation::lifeline::PACZYNSKI_B))
             .max(1.0)
@@ -540,7 +545,10 @@ fn from_rates(
     let max_r = ctx.sky.max_radius_pc;
     // How far any planetary nebula could be seen: the brightest core a star
     // below the collapse floor leaves.
-    let top_env = p.ns_min_msun - (p.wd_a * p.ns_min_msun + p.wd_b);
+    let top_env = {
+        let m0 = sse_cosmos::death::collapse_min_msun(0.0);
+        m0 - sse_cosmos::death::lone(m0 * (1.0 - 1e-9), 0.0).mass_msun
+    };
     let top_q = sse_atoms::nebula::ionising_photons(
         sse_nebula::CORE_TEFF_K,
         core(top_env),

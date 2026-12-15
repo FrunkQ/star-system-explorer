@@ -52,13 +52,18 @@ pub struct TimeSettings {
     /// White dwarf colour bands: lower Teff bound and name, hottest first.
     pub colours: Vec<(f64, String)>,
     pub pollution_delay_myr: f64,
-    /// BX2: the spread of a newborn neutron star's kick, km/s in each of three
-    /// directions (Hobbs et al. 2005).
-    #[serde(default = "kick_sigma")]
-    pub kick_sigma_kms: f64,
-    /// BX2: a black hole's kick is the spread times this mass (solar) over its own.
-    #[serde(default = "kick_reference")]
-    pub kick_reference_msun: f64,
+    /// GP3: how two stars side by side are aged together (`pair.rs`), the
+    /// newborn remnant's kick included (a lone star's too: BX2). The shipped
+    /// values are the default, as for white dwarfs and neutron stars.
+    #[serde(default, skip_serializing_if = "crate::pair::PairSettings::is_default")]
+    pub pairs: crate::pair::PairSettings,
+    /// GP3: the rule table at first contact (`binary.rs`: critical mass
+    /// ratios, the common envelope's budget), the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::binary::BinaryRules::is_default"
+    )]
+    pub pair_rules: crate::binary::BinaryRules,
     /// B3a: white dwarf surfaces (`white_dwarf.rs`); the shipped values are
     /// the default, so a stack without them reads the same.
     #[serde(
@@ -74,13 +79,6 @@ pub struct TimeSettings {
     pub neutron_star: crate::neutron_star::NeutronStarSettings,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
-}
-
-fn kick_sigma() -> f64 {
-    265.0
-}
-fn kick_reference() -> f64 {
-    1.4
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -231,6 +229,15 @@ pub struct Ageing<'a> {
 }
 
 impl TimeSettings {
+    /// GP3: the pair stepper's settings as the stack gives them, with the
+    /// stack's neutron stars (a fed one's spin and field).
+    pub fn pair_settings(&self) -> crate::pair::PairSettings {
+        crate::pair::PairSettings {
+            neutron_star: self.neutron_star.clone(),
+            ..self.pairs.clone()
+        }
+    }
+
     pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
         let v = stack
             .iter()
@@ -685,10 +692,10 @@ impl<'a> Ageing<'a> {
         let star = &self.spec.star_address;
         let what = self.star.line.phase_at(t);
         let d = pair::draws_on(&seed, star, KICK_STREAM);
-        let sigma = s.kick_sigma_kms
+        let sigma = s.pairs.kick_sigma_kms
             * 1e3
             * if what == Phase::BlackHole {
-                s.kick_reference_msun / rem
+                s.pairs.kick_reference_msun / rem
             } else {
                 1.0
             };

@@ -240,6 +240,110 @@ pub(crate) fn read_light(
     })
 }
 
+/// GP4: a showcase pair of stars, pack data (base-cosmology
+/// `stars.showcase_pairs`): its two stars and orbit as they are now, and how
+/// its hole is seen. What feeds the hole is the pair's own flow (`pair_now`),
+/// never a stated rate.
+#[derive(serde::Deserialize)]
+struct ShowcasePair {
+    address: String,
+    name: String,
+    #[serde(default)]
+    about: Option<String>,
+    /// The fed star (a black hole) and its partner.
+    hole: sse_time::flow::StarNow,
+    donor: sse_time::flow::StarNow,
+    period_days: f64,
+    #[serde(default)]
+    eccentricity: f64,
+    viewer: ShowcaseViewer,
+}
+
+#[derive(serde::Deserialize)]
+struct ShowcaseViewer {
+    distance_pc: f64,
+    tilt_deg: f64,
+}
+
+/// The Black holes view's bodies: the pack's showcase pairs, each fed by its
+/// partner as the pair's state gives, then the design's two galactic holes
+/// (`sse_light::scenario::fixtures`, a quasar and a starved nucleus). The
+/// light crate's own stellar column stays only as its tests' reference.
+fn black_hole_fixtures() -> Result<Vec<sse_light::paths::PathsAsk>, String> {
+    use sse_core::quantity::consts::{AU, DAY, G};
+    use sse_light::feed::FeedSource;
+    let cosmology = sse_physics::settings("cosmology")
+        .ok_or("no pack in the stack provides cosmology settings")?;
+    let rows = serde_json::to_value(&cosmology)
+        .map_err(|e| e.to_string())?
+        .pointer("/stars/showcase_pairs")
+        .cloned()
+        .unwrap_or(serde_json::Value::Array(vec![]));
+    let rows: Vec<ShowcasePair> =
+        serde_json::from_value(rows).map_err(|e| format!("stars.showcase_pairs: {e}"))?;
+    let msun = sse_physics::constant_or_base("M_sun").ok_or("no M_sun")?;
+    let pc = sse_physics::constant_or_base("pc").ok_or("no pc")?;
+    let mut out = vec![];
+    for r in rows {
+        // The orbit from its period (Kepler's third law).
+        let total = (r.hole.mass_msun + r.donor.mass_msun) * msun;
+        let p = r.period_days * DAY;
+        let pi = sse_core::math::PI;
+        let sep_m = sse_core::math::cbrt(G * total * p * p / (4.0 * pi * pi));
+        let pair = sse_time::flow::PairNow {
+            a: r.hole.clone(),
+            b: r.donor.clone(),
+            separation_au: sep_m / AU,
+            eccentricity: r.eccentricity,
+        };
+        let read = sse_time::flow::flows_now(&[pair], &pair_settings(None), &feed_disc)
+            .map_err(|e| format!("{}: {e}", r.address))?;
+        let flow = read.flows.first();
+        let fill = flow.map_or(0.0, |f| f.fill[1]);
+        let feed = flow
+            .and_then(|f| f.stream.as_ref())
+            .map(|s| FeedSource::Companion {
+                rate_kg_s: s.rate_msun_yr * msun / (365.25 * DAY),
+                separation_m: sep_m,
+                donor_mass_kg: r.donor.mass_msun * msun,
+                donor: Some(format!("{} overflowing its lobe", r.donor.address)),
+            });
+        let mut about = r.about.unwrap_or_default();
+        if feed.is_none() {
+            about.push_str(&format!(
+                " Its partner fills {:.0} percent of its lobe and passes no gas over it; the wind it is fed by waits for the massive-star winds block (fudge register F-GP3).",
+                fill * 100.0
+            ));
+        }
+        out.push(sse_light::paths::PathsAsk {
+            address: r.address,
+            name: Some(r.name),
+            mass_kg: r.hole.mass_msun * msun,
+            radius_m: 0.0,
+            spin: 0.0,
+            magnetic_moment_a_m2: 0.0,
+            feed,
+            viewer: sse_light::paths::Viewer {
+                distance_m: r.viewer.distance_pc * pc,
+                tilt_deg: r.viewer.tilt_deg,
+            },
+            about: Some(about.trim().to_string()),
+        });
+    }
+    let showcase = out.len();
+    out.extend(
+        sse_light::scenario::fixtures()
+            .into_iter()
+            .filter(|f| f.address != "fixture/stellar-hole"),
+    );
+    // The first showcase pair leads, as the view's first pick; the rest follow the galactic holes.
+    if showcase > 1 {
+        let rest: Vec<_> = out.drain(1..showcase).collect();
+        out.extend(rest);
+    }
+    Ok(out)
+}
+
 /// Light near a mass (XO2, XO3): design 3.4's fixtures or given bodies.
 pub(crate) fn read_light_paths(
     fixture: Option<&str>,
@@ -251,7 +355,7 @@ pub(crate) fn read_light_paths(
         (_, Some(list)) => ("given".to_string(), list),
         (Some("black-holes"), None) => (
             "fixture:black-holes".to_string(),
-            sse_light::scenario::fixtures(),
+            black_hole_fixtures().map_err(bad)?,
         ),
         (f, None) => {
             return Err(bad(format!(
@@ -478,7 +582,7 @@ pub(crate) fn read_shadow_light(
         base = sse_reference::Reference::base();
         &base
     };
-    let table = sse_light::table::LightTable::base();
+    let table = light_table();
     let mut out = vec![];
     for (i, a) in items.iter().enumerate() {
         let bad = |e: String| err("bad_shadow", format!("item {i}: {e}"));
@@ -924,7 +1028,7 @@ pub(crate) fn read_photometry(stars: Vec<serde_json::Value>, bands: Vec<String>)
         #[serde(flatten)]
         sight: Sight,
     }
-    let table = sse_light::LightTable::base();
+    let table = light_table();
     let pb = bands_of(&table, &bands).map_err(|e| err("bad_photometry", e))?;
     let mut out = vec![];
     for (n, v) in stars.into_iter().enumerate() {
@@ -953,12 +1057,21 @@ pub(crate) fn read_activity(
 ) -> Out {
     use sse_activity::*;
     use sse_core::time::Instant;
+    /// GP5: the star's nearest partner, so its spin can be held to their
+    /// orbit by tides (the period from `sse.orbit.period`).
+    #[derive(serde::Deserialize)]
+    struct Partner {
+        semi_major_axis_m: f64,
+        mass_kg: f64,
+    }
     #[derive(serde::Deserialize)]
     struct Item {
         #[serde(flatten)]
         star: Star,
         #[serde(default)]
         targets: Vec<Target>,
+        #[serde(default)]
+        partner: Option<Partner>,
     }
     #[derive(serde::Deserialize)]
     struct Window {
@@ -989,8 +1102,18 @@ pub(crate) fn read_activity(
         .transpose()?;
     let mut out = vec![];
     for (n, v) in stars.into_iter().enumerate() {
-        let it: Item =
+        let mut it: Item =
             serde_json::from_value(v).map_err(|e| err("bad_activity", format!("star {n}: {e}")))?;
+        if let (None, Some(p)) = (it.star.companion_period_s, &it.partner) {
+            if p.semi_major_axis_m > 0.0 && p.mass_kg > 0.0 {
+                let got = sse_physics::run(
+                    "sse.orbit.period",
+                    &[p.semi_major_axis_m, it.star.mass_kg + p.mass_kg],
+                )
+                .map_err(|e| err("bad_activity", format!("star {n}: partner: {e}")))?;
+                it.star.companion_period_s = got.first().copied();
+            }
+        }
         let a = activity(&seed, &it.star, &set).map_err(|e| err("bad_activity", e))?;
         let age = match at_s {
             Some(t) => t.0,
@@ -1059,7 +1182,7 @@ pub(crate) fn read_light_curve(
     };
     let seed = sse_core::Seed::from_text(seed.unwrap_or("sse4"));
     let set = sse_activity::Settings::default();
-    let table = sse_light::LightTable::base();
+    let table = light_table();
     let vis = table.band("visible").map(|b| (b.from_m, b.to_m));
     let visible = |r_m: f64, t_k: f64| -> Option<f64> {
         let (a, b) = vis?;
@@ -1220,7 +1343,7 @@ pub(crate) fn pair_flow(
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
-    use sse_time::flow::{flows_at, Disc, DiscAsk};
+    use sse_time::flow::flows_at;
     use sse_time::pair::*;
     if !(age_myr.is_finite() && age_myr >= 0.0) {
         return Err(err("bad_age", "age_myr must be an age of 0 or more"));
@@ -1237,54 +1360,140 @@ pub(crate) fn pair_flow(
         age_myr,
         &[],
         &time.star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
-    // The disc round a fed star is the feed's (XO2): its edges, flows and
-    // light; its temperatures are the thin disc's law.
-    let disc = |ask: &DiscAsk| -> Option<Disc> {
-        use sse_light::feed::*;
-        let feed = describe(&FeedAsk {
-            mass_kg: ask.mass_kg,
-            radius_m: ask.radius_m,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
-            source: FeedSource::Companion {
-                rate_kg_s: ask.rate_kg_s,
-                separation_m: ask.separation_m,
-                donor_mass_kg: ask.donor_mass_kg,
-                donor: Some(ask.donor.clone()),
-            },
-        })
-        .ok()?;
-        let (r_in, r_out) = (feed.disc.inner_m, feed.disc.outer_m);
-        if r_out <= r_in {
-            return None;
-        }
-        let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
-        let au = sse_core::quantity::consts::AU;
-        Some(Disc {
-            inner_au: r_in / au,
-            inner_set_by: serde_json::to_value(feed.disc.inner_set_by)
-                .ok()?
-                .as_str()?
-                .to_string(),
-            outer_au: r_out / au,
-            hottest_k: t((49.0 / 36.0 * r_in).min(r_out)),
-            rim_k: t(r_out),
-            luminosity_w: feed.luminosity_w,
-            eddington_share: feed.eddington_share,
-            flows: serde_json::to_value(&feed.flows).ok()?,
-            blocks: feed.blocks.clone(),
-            stand_ins: feed.stand_ins.clone(),
-        })
+    let read = flows_at(
+        &line,
+        age_myr,
+        sse_time::flow::Around::of(&time.pair_settings()).map_err(|e| err("bad_pair", e))?,
+        &feed_disc,
+    );
+    Ok(Response::PairFlowed {
+        flows: serde_json::to_value(read).expect("plain data"),
+    })
+}
+
+/// The disc round a fed star is the feed's (XO2): its edges, flows and
+/// light; its temperatures are the thin disc's law, its rim warmed by the
+/// inner disc's light (`sse.light.neighbour_heating`, grazing at the rim's
+/// own flaring); thick past the limit and with jets where a flow launches
+/// them (GP6).
+fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
+    use sse_light::feed::*;
+    use sse_time::flow::Disc;
+    let feed = describe(&FeedAsk {
+        mass_kg: ask.mass_kg,
+        radius_m: ask.radius_m,
+        spin: 0.0,
+        magnetic_moment_a_m2: 0.0,
+        source: FeedSource::Companion {
+            rate_kg_s: ask.rate_kg_s,
+            separation_m: ask.separation_m,
+            donor_mass_kg: ask.donor_mass_kg,
+            donor: Some(ask.donor.clone()),
+        },
+    })
+    .ok()?;
+    let (r_in, r_out) = (feed.disc.inner_m, feed.disc.outer_m);
+    if r_out <= r_in {
+        return None;
+    }
+    let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
+    let au = sse_core::quantity::consts::AU;
+    let strength = |k: FlowKind| {
+        feed.flows
+            .iter()
+            .find(|f| f.kind == k)
+            .map_or(0.0, |f| f.strength)
     };
-    let read = flows_at(&line, age_myr, &disc);
+    // Light leaving evenly (the hot flow's and the thick disc's) and the thin
+    // disc's own, which leaves from its faces.
+    let thin_w =
+        strength(FlowKind::Thin) * ask.rate_kg_s * feed.efficiency * sse_light::C * sse_light::C;
+    let round_w = (feed.luminosity_w - thin_w).max(0.0);
+    // The rim's own heat, then warmed: the inner disc's light strikes the
+    // rim's flared face at about 2/7 of its height over its radius (Chiang
+    // and Goldreich 1997), the height from the gas's sound speed over its
+    // orbital speed there.
+    let rim_own = t(r_out);
+    let cs = sse_core::math::sqrt(constant("k_B")? * rim_own.max(1.0) / (0.6 * constant("m_p")?));
+    let vk = sse_core::math::sqrt(sse_core::quantity::consts::G * ask.mass_kg / r_out);
+    let h = cs / vk;
+    let rim = sse_physics::run(
+        "sse.light.neighbour_heating",
+        &[rim_own, round_w + thin_w * 2.0 * h, r_out, 2.0 / 7.0 * h],
+    )
+    .map_or(rim_own, |v| v[0]);
+    let table = light_table();
+    let jet = jet(
+        &feed,
+        ask.mass_kg,
+        Surroundings {
+            density_kg_m3: ask.around.density_kg_m3,
+            sound_m_s: ask.around.sound_m_s,
+        },
+        ask.feeding_s,
+        &table,
+    )
+    .ok()
+    .flatten();
+    let mut blocks = feed.blocks.clone();
+    blocks.push("sse.light.neighbour_heating".into());
+    let mut stand_ins = feed.stand_ins.clone();
+    if let Some(j) = &jet {
+        blocks.push("sse.outflow.jet".into());
+        blocks.push("sse.outflow.jet_reach".into());
+        stand_ins.extend(j.stand_ins.iter().cloned());
+    }
+    Some(Disc {
+        inner_au: r_in / au,
+        inner_set_by: serde_json::to_value(feed.disc.inner_set_by)
+            .ok()?
+            .as_str()?
+            .to_string(),
+        outer_au: r_out / au,
+        hottest_k: t((49.0 / 36.0 * r_in).min(r_out)),
+        rim_k: rim,
+        luminosity_w: feed.luminosity_w,
+        eddington_share: feed.eddington_share,
+        flows: serde_json::to_value(&feed.flows).ok()?,
+        round_w,
+        thin_w,
+        rim_own_k: rim_own,
+        thick: feed
+            .thick
+            .as_ref()
+            .and_then(|t| serde_json::to_value(t).ok()),
+        jet: jet.as_ref().and_then(|j| serde_json::to_value(j).ok()),
+        blocks,
+        stand_ins,
+    })
+}
+
+/// GP6: the pair stepper's settings, from the stack's time settings, or the
+/// ones in force when none are handed over, or the shipped defaults.
+fn pair_settings(time: Option<&sse_time::epoch::TimeSettings>) -> sse_time::pair::PairSettings {
+    if let Some(t) = time {
+        return t.pair_settings();
+    }
+    sse_physics::settings("time")
+        .and_then(|v| serde_json::to_value(&v).ok())
+        .and_then(|v| serde_json::from_value::<sse_time::epoch::TimeSettings>(v).ok())
+        .map(|t| t.pair_settings())
+        .unwrap_or_default()
+}
+
+/// GP5: the flow between the stars of pairs as they are now (op `pair_now`).
+pub(crate) fn pair_now(
+    pairs: Vec<sse_time::flow::PairNow>,
+    time: Option<&sse_time::epoch::TimeSettings>,
+) -> Out {
+    let set = pair_settings(time);
+    let read =
+        sse_time::flow::flows_now(&pairs, &set, &feed_disc).map_err(|e| err("bad_pair", e))?;
     Ok(Response::PairFlowed {
         flows: serde_json::to_value(read).expect("plain data"),
     })
@@ -1301,8 +1510,8 @@ pub(crate) fn age_pair(
 ) -> Out {
     use sse_time::pair::*;
     let planets: Vec<PlanetIn> = planets.unwrap_or_default();
-    // The stack's time settings (its ageing star); the rule table and the
-    // pair settings are their defaults until they join the stack.
+    // The stack's time settings: its ageing star, the pair stepper's
+    // settings and the rule table at first contact (GP3).
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",
@@ -1316,11 +1525,8 @@ pub(crate) fn age_pair(
         to_myr,
         &planets,
         &star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1359,11 +1565,8 @@ pub(crate) fn read_novae(
         to_myr,
         &[],
         &time.star,
-        &sse_time::binary::BinaryRules::default(),
-        &PairSettings {
-            neutron_star: time.neutron_star.clone(),
-            ..PairSettings::default()
-        },
+        &time.pair_rules,
+        &time.pair_settings(),
         &seed,
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1443,4 +1646,15 @@ pub(crate) fn read_neutron_star(
     Ok(Response::NeutronStarRead {
         neutron_star: serde_json::to_value(r).expect("plain data"),
     })
+}
+
+/// The light table the pair reads draw with: one place it is taken (the
+/// shipped table, until the light door gives this file the one in force).
+fn light_table() -> sse_light::LightTable {
+    sse_light::LightTable::base()
+}
+
+/// A constant of the sheet in force (the shipped one outside a call).
+fn constant(id: &str) -> Option<f64> {
+    sse_physics::constant_or_base(id)
 }

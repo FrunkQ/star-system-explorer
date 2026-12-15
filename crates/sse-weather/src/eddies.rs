@@ -85,8 +85,8 @@ pub fn eddy_speed(c: &Conditions, eps: f64, width_m: f64) -> f64 {
     .unwrap_or(0.0)
 }
 
-/// One band of a hemisphere: band `k` (0 at the equator) spans sin(latitude) from k/jets to (k+1)/jets, so every
-/// band holds the same area.
+/// One band of a hemisphere: band `k` (0 at the equator) spans latitude from 90° k/jets to 90° (k+1)/jets, one
+/// Rhines width each (`sse_climate::circulation::giant_band_edges`).
 #[derive(Clone, Copy, Debug)]
 pub struct Band {
     pub north: bool,
@@ -100,9 +100,12 @@ impl Band {
     pub fn width_m(&self, a_m: f64) -> f64 {
         (self.lat_hi_deg - self.lat_lo_deg).abs() / DEG * a_m
     }
-    /// Its area, m².
-    pub fn area_m2(&self, a_m: f64, jets: u32) -> f64 {
-        2.0 * m::PI * a_m * a_m / jets.max(1) as f64
+    /// Its area, m²: 2π a² (sin φ_hi − sin φ_lo).
+    pub fn area_m2(&self, a_m: f64) -> f64 {
+        2.0 * m::PI
+            * a_m
+            * a_m
+            * (m::sin(self.lat_hi_deg / DEG) - m::sin(self.lat_lo_deg / DEG)).abs()
     }
     /// The latitude at its middle (by area), degrees, signed.
     pub fn mid_deg(&self) -> f64 {
@@ -118,8 +121,8 @@ pub fn bands(l: &GiantLayout) -> Vec<Band> {
     for north in [true, false] {
         let h = if north { 1.0 } else { -1.0 };
         for k in 0..j {
-            let lo = m::asin(k as f64 / j as f64) * DEG;
-            let hi = m::asin(((k + 1) as f64 / j as f64).min(1.0)) * DEG;
+            let lo = sse_climate::circulation::giant_band_lat(j, k as f64);
+            let hi = sse_climate::circulation::giant_band_lat(j, (k + 1) as f64);
             out.push(Band {
                 north,
                 k,
@@ -241,8 +244,7 @@ pub fn eddies_between(
             }
             // One turn of the class's middle eddy at its edge; a window is its life.
             let window = st.eddy_life_turns * m::PI * mid / u_mid / DAY_S;
-            let alive =
-                st.eddy_area_share_per_octave * b.area_m2(a, l.jets) / (m::PI * 0.25 * mid * mid);
+            let alive = st.eddy_area_share_per_octave * b.area_m2(a) / (m::PI * 0.25 * mid * mid);
             let first = m::floor(day0 / window) as i64 - 1;
             let last = m::floor(day1 / window) as i64;
             for wi in first..=last {

@@ -74,7 +74,11 @@ test("the script writes the same one file, and the Open door reads it as a pack 
     const k = nodeKernel();
     try {
       const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [base]);
-      const r = await s.send({ kind: "stack_packs", packs: [sniffed.doc as never] });
+      // History of spaceflight needs its parts and craft pack below it (Alex 15 Dec 2026: packs stay separate).
+      const partsOut = join(dir, "spaceflight-parts.json");
+      execFileSync(process.execPath, [join(ROOT, "scripts/bundle-pack.mjs"), join(ROOT, "store-packs/spaceflight-parts"), partsOut], { stdio: "pipe" });
+      const parts = JSON.parse(readFileSync(partsOut, "utf8"));
+      const r = await s.send({ kind: "stack_packs", packs: [parts, sniffed.doc as never] });
       assert.equal(r.status, "applied", JSON.stringify(r));
       assert.ok(s.stack().added.some((p) => p.id === "sse.sol-today"));
       const c = await s.calendar();

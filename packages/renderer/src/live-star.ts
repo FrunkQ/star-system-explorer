@@ -131,7 +131,9 @@ export async function readLiveStar(session: StarReader, system: string, address:
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
   const age_s = age > 0 ? age : 4.6e9 * constant("yr_julian");
   const aim = targets === "system" ? targetsFromFacts(rs.result.facts as Record<string, Record<string, Json>>, address) : targets;
-  const star = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}) };
+  // Its nearest partner star, if it has one: the kernel holds its spin to their orbit by tides when they are close.
+  const partner = partnerOf(rs.result.facts as Record<string, Record<string, Json>>, address);
+  const star = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}), ...(partner ? { partner } : {}) };
   // Whether it pulsates (XO19): asked beside its activity, from the same facts and its metal content.
   const z = Number(f["star.metallicity_z"]);
   const lc = session.readLightCurve ? session.readLightCurve({ stars: [{ address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(z >= 0 && Number.isFinite(z) ? { metallicity_z: z } : {}) } as unknown as Json], at_s: age_s }) : null;
@@ -141,6 +143,26 @@ export async function readLiveStar(session: StarReader, system: string, address:
   const pulse = lr?.ok ? pulseFrom(lr.stars[0]) : undefined;
   const one = r.stars[0] as unknown as { activity: Record<string, Json>; moment: Record<string, Json>; flares?: { flares?: Flare[] }; prominences?: { prominences?: Prominence[]; corona?: Record<string, Json> | null }; regions?: Regions };
   return { address, teff, mass, radius, lum, age_s, activity: one.activity, moment: one.moment, flares: one.flares?.flares ?? [], prominences: one.prominences?.prominences ?? [], ...(one.prominences?.corona ? { corona: one.prominences.corona } : {}), ...(one.regions ? { regions: one.regions } : {}), ...(pulse ? { pulse } : {}) };
+}
+
+/**
+ * A star's nearest partner star in the system's facts (GP5): the star it orbits (`orbit.host`) or a star orbiting it,
+ * whichever is closest, with their separation and the partner's mass. Null for a star alone.
+ */
+export function partnerOf(facts: Record<string, Record<string, Json>>, address: string): { semi_major_axis_m: number; mass_kg: number } | null {
+  // A star of any phase, a white dwarf, neutron star or black hole included (all written as `body.kind` star).
+  const isStar = (row: Record<string, Json> | undefined) => !!row && (row["body.kind"] === "star" || Number(row["star.effective_temperature"]) > 0);
+  const me = facts[address];
+  let best: { semi_major_axis_m: number; mass_kg: number } | null = null;
+  const take = (other: string, a: number) => {
+    const row = facts[other];
+    const m = Number(row?.["body.mass"]);
+    if (isStar(row) && a > 0 && m > 0 && (!best || a < best.semi_major_axis_m)) best = { semi_major_axis_m: a, mass_kg: m };
+  };
+  const host = me?.["orbit.host"];
+  if (typeof host === "string") take(host, Number(me?.["orbit.semi_major_axis"]));
+  for (const [k, row] of Object.entries(facts)) if (k !== address && row["orbit.host"] === address) take(k, Number(row["orbit.semi_major_axis"]));
+  return best;
 }
 
 /** Where the star is in its cycle: progress from minimum and the cycle's number, or null with no clean cycle. */

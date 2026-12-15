@@ -588,7 +588,7 @@ export function carryProgram() {
   /** The ages a place's cloud is read at, by its band (stirred-pack.ts `ages`, up to MOST_READS). */
   const agesAt = (lat: N): N => {
     const j = jets;
-    const k = min(floor(sinCos(abs(lat).div(DEG)).x.mul(j)), j.sub(1));
+    const k = min(floor(min(abs(lat).div(90), 1).mul(j)), j.sub(1));
     return at(textures.ages, select(lat.greaterThanEqual(0), k, j.add(k)));
   };
   /** Read age `k` (a uniform or a number) of a vec4 of ages, and the one before it (0 before the first). */

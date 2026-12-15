@@ -1,0 +1,97 @@
+# GU10b Cave mouths with rims, rounded walls and a lit floor (14 Dec 2026)
+
+Thread "Give cave mouths rims and walls". Alex, 14 Dec: "Yes to the cave mouth and rims" (a builder to give cave
+openings a rim, rounded walls and a lit floor, so the trailer's Moon skylight reads as a pit, not as flat dark slabs).
+
+## What changed
+
+All in the one solids slot (`packages/renderer/src/ground-solids.ts`); no kernel change, no golden moves.
+
+- **Shape from the state of the place, per open piece end** (`rimOf`): the kernel's loose top layer there
+  (`GroundClipmap.looseAt`, the ground character's `loose_cm`) cannot stand in a wall, so it slumps back from the
+  rock's broken edge to the ground at its angle of repose (`looseReposeTan`, the material's own, else regolith on an
+  airless world, sediment with air). The roof that fell (the kernel's roof thickness, ground less floor less
+  passage height) lies on the floor as rubble swollen by 1.5, with the slumped loose layer, heaped across the cut at
+  the same angle (`heapLevel` solves the heap's level so its area is exactly that), never over the broken edge, and
+  sloping down to each mouth so the passage under a standing roof stays open. Thick roofs over low passages choke
+  their own collapse (the rubble fills the cut), as real ones do. No class names anywhere: a solution cave's shaft
+  and a lunar skylight take the same sums.
+- **Rounded ends**: a fallen run that ends with its passage below the ground ends in a half circle (its half
+  cross-section turned about the end); over a mouth the slumped rim runs on over the lintel and round each corner as
+  a quarter cone.
+- **Rough faces** (`faceOff`): the broken face bends by the ground's own self-affine law (site roughness at the
+  fact floor, the material's Hurst exponent) at two scales a face's height apart, keyed to the passage and place,
+  still at the joints and run ends so nothing opens a slit. Each open piece is drawn in slices along it, the rim and
+  broken edge set on the drawn ground at every slice (a long piece no longer leaves its wall top under a bump).
+- **Light**: an open cut's rim, walls and rubble are drawn in True by the ground's own material path
+  (`gpu-standing.ts`, as standing rock since GU13b): the ground's rock-face texture, the one lighting system's sun
+  and shadow picture (the cut casts there, so a wall's shadow falls across the rubble), sky and bounce. Only what
+  lies under a roof stays on the old cave path (`GroundSolid.open.inside`). Wireframe draws the whole mesh as before.
+- **Walk**: `standAt` stands on the rubble and on the slumped rim; a rounded end has a floor piece.
+- `holesNear` measured a disc hole as distance 0 from everywhere (it ranked every shaft and bend disc first);
+  fixed.
+
+## Checks
+
+- `packages/renderer/test/ground-solids.test.ts`: the rubble holds the fallen roof's swollen area (integrated),
+  caps at the edge, none for none; the rim's slope and its hole; walls end at the broken edge; round the corner not
+  square at a mouth; a half-circle end with its walls 10 m from the end; standing on the rubble and its slope to
+  the mouth. `npm run ui:test` 1950 pass.
+- Headless (SwiftShader, WebGL2) at the trailer's Moon skylight (lava-tube@19.-2.1.1, 120 m across, 123 m deep):
+  frames in project files `sse4/handover-screens/CAVE-screens/GU10b/` (before, midday, 09:07, 15:37). Not yet seen on
+  the RTX 4070.
+
+## Fudge rows
+
+`GU10-cave-rims` (new); `GU10-cave-daylight` now covers rock under a roof only.
+
+## Not done
+
+Rubble under the standing roof beyond a mouth; overhangs where the tube was wider than its skylight; joints and beds
+in the face (`crack_m`, `layer_dm`); the sky's view factor in a deep pit; the collapse from the one collapse engine.
+
+## GU10b follow-up: no square cuts (14 Dec 2026)
+
+Filmed on the RTX 4070 against live with PR 1183 (trailer shot 18, 04:30 UTC): the wall texture read well, but every
+opening was a rectangle in plan, so a short skylight 50 m long and 120 m wide met the standing roof in straight
+walls across the passage, and the roof between two pits stood as a box slab. Cause: an open run's end at a standing
+roof was a flat wall (the lintel) across the full width.
+
+- **The roof's edge arches in plan** (`wide`, `Zone`): where an open run meets a standing roof, the open width is
+  half an ellipse, as long as the run is wide (no longer than the run, half of it with a roof at both ends), so it
+  narrows to nothing at the mouth. Each slice's cross-section (`section`) runs rim, broken edge, the face down to the
+  roof's underside, the underside (`archU`, the ARCH shape) out to the passage's wall, the wall down to the rubble;
+  with the full width open the underside has no width. The end slice is the whole arch, so it meets the roofed
+  piece with no lintel. The ground is cut per slice to the narrowed width; the loose rim runs round the tip as half
+  a cone (`tipRim`, replacing `mouthRim`). The walk cuts such pieces in eight lengths, open only as wide as each is,
+  with the roof standing beside them.
+- **Rubble roughness** (`rubbleRough`): the heap's top bends by the ground's roughness law at a third of the
+  passage's height, no more than half the heap's depth (a bare floor stays bare).
+- A width step at a joint the roof's edge narrows is closed as beside a roofed piece (to the arch's springing).
+- Checks: new test "the roof's edge arches round in plan" (red on the old code, with the walk and rim tests);
+  `npm run ui:test` 1951 pass. Headless frames `CAVE-screens/GU10b/rounded-*.png`.
+- Still the physics row: the edge's shape is a fixed half ellipse, not worked out from the roof's strength; the
+  site's loose layer is 2 to 3 m, so the slumped rim is a 3 to 4 m band round a 120 m pit and reads sharp at that
+  size; boulders on the rubble wait for features.
+
+## GU10b follow-up 2: what the 15 Dec film showed (15 Dec 2026)
+
+Re-filmed on the RTX 4070 at 09:33 UTC with PR 1185: the skylight was a clean oval, but flat slabs showed inside it,
+the next opening was ragged with straight beams across it, and the wall detail popped in about 2.5 s into the clip.
+
+- **Slabs inside the oval**: the open run's passage stepped to its roofed neighbour's width at the mouth as a flat
+  wall the full height of the passage, and the rock under the roof's overhang took full sun (the ground over it is
+  no caster in the shadow picture). Now the open run's own passage tapers to the roofed one's width and height
+  under the roof's edge (`tube`), with no step quad at a mouth, and rock under the overhang (`Pt.roofed`) is drawn
+  as under a roof (no sun, the scattered share).
+- **Ragged openings with beams**: the ground draws only the 48 cuts nearest the eye, and a strip per slice used them
+  all within 380 m of the skylight, so the next opening was half cut. Each rounded end is now one cut
+  (`Hole.arch`, `holeHalfAt`; gpu-ground shape 2, b.w its rim), so 48 reach about 900 m. Bends in a run now get
+  their disc (the old test compared side vectors by reference and missed bends at nodes), no wider than the
+  rounded end is long.
+- **Pop-in** (best reading, not confirmed on the GPU): rock beyond level 0 kept structure 0 until level 0 reached
+  it. `groundMaterialMesh` now marks unknown structure −1, and `gpu-standing` gives such rock the structure most
+  read nearer the eye meanwhile.
+- Checks: new test "tapers to the roofed one's" (red on the old code); `npm run ui:test` 1966 pass. Headless frames
+  `CAVE-screens/GU10b/fix3-*.png`. Still seen: a saw-toothed light seam on the rubble where it passes under the
+  overhang (slice and rubble-point spacing).

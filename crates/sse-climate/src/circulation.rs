@@ -214,27 +214,44 @@ impl Circulation {
 
 /// A giant's prograde jets pole to pole from the Rhines scale, 1 to 60 (the
 /// S6 cloud deck and the giant weather read this one count). One jet is
-/// π sqrt(2U/β) wide and eastward jets sit twice that apart, so with
-/// β = 2Ω/a the half circumference π a holds round(½ sqrt(a |Ω| / U)) of
-/// them. `eddy_m_s` is the local eddy speed (10 to 40 m/s on Jupiter), not
-/// the jet speed (Rhines 1975; Gastine et al. 2014).
+/// π sqrt(2U/β) wide and eastward jets sit twice that apart. With β = 2Ω cos φ / a
+/// and the eddy speed U falling poleward with the band winds' own cos φ
+/// envelope (the jets' local speed sets their spacing: Rhines 1975 with the
+/// local speed, as Jupiter's jets sit near u_yy ≈ β, Ingersoll et al. 1981),
+/// the width is the same at every latitude, so the half circumference π a
+/// holds round(½ sqrt(a |Ω| / U)) of them, U the equator's eddy speed (10 to
+/// 40 m/s on Jupiter), not the jet speed (Rhines 1975; Gastine et al. 2014).
 pub fn giant_jets(radius_m: f64, spin_rate: f64, eddy_m_s: f64) -> u32 {
     m::round(0.5 * m::sqrt(radius_m * spin_rate / eddy_m_s)).clamp(1.0, 60.0) as u32
 }
 
 /// The Rhines width of one jet at a latitude, m: π sqrt(2U/β) with
-/// β = 2Ω cos φ / a.
+/// β = 2Ω cos φ / a and U the equator's eddy speed (the width with the eddy
+/// speed held; [`giant_jets`] lets it fall with the winds' cos φ envelope).
 pub fn rhines_width_m(radius_m: f64, spin_rate: f64, eddy_m_s: f64, lat_deg: f64) -> f64 {
     let beta = 2.0 * spin_rate.abs() * m::cos(lat_deg * m::PI / 180.0).max(1e-6) / radius_m;
     m::PI * m::sqrt(2.0 * eddy_m_s / beta)
 }
 
-/// A giant's band edges pole to pole, degrees: 2 × jets bands evenly spaced
-/// in sin(latitude), asin(−1 + 2i / 2J).
+/// A giant's band coordinate at a latitude: bands counted from the equator,
+/// x = |φ| / 90° × jets (each hemisphere holds `jets` bands of one Rhines
+/// width, [`giant_jets`]). The one mapping every band reader uses (zones,
+/// winds, storms, eddies, stirring, the renderer's carry).
+pub fn giant_band_x(jets: u32, lat_deg: f64) -> f64 {
+    (lat_deg.abs() / 90.0).min(1.0) * jets.max(1) as f64
+}
+
+/// The latitude, degrees north, of band coordinate `x` ([`giant_band_x`]).
+pub fn giant_band_lat(jets: u32, x: f64) -> f64 {
+    90.0 * (x / jets.max(1) as f64).min(1.0)
+}
+
+/// A giant's band edges pole to pole, degrees: 2 × jets bands of one Rhines
+/// width each, evenly spaced in latitude, −90 + 180 i / 2J.
 pub fn giant_band_edges(jets: u32) -> Vec<f64> {
     let nb = 2 * jets;
     (0..=nb)
-        .map(|i| m::asin(-1.0 + 2.0 * i as f64 / nb as f64) * (180.0 / m::PI))
+        .map(|i| -90.0 + 180.0 * i as f64 / nb as f64)
         .collect()
 }
 

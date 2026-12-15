@@ -9,7 +9,6 @@ import { designShip, needsFrom, type DesignRules, type DesignShip, type ShipStyl
 import { fitAbilities, fittedChecks, outlineOf, passGlow, type AbilityRules, type AskShipAtWorld } from "../src/ship-abilities.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { constant } from "../../ui-contract/src/index.ts";
-import { shipViews } from "../src/ship-design.ts";
 import { needsOnce } from "./ship-kernel.ts";
 
 const pack = (n: string) => JSON.parse(readFileSync(new URL(`../../../packs/${n}/pack.json`, import.meta.url), "utf8"));
@@ -104,10 +103,8 @@ test("fitted parts appear in the plans and the model", async () => {
   assert.deepEqual(l.needs, plain.needs, "abilities never resize the systems");
   const m = shipMesh(l, { segments: 16, panel_m: 2 });
   assert.ok(m.surfaces.shield && m.surfaces.shield.indices.length > 0);
-  // Wings hang low on the hull in the model as in the side view.
-  const v = shipViews(l, [560, 220]);
-  assert.ok(v.side.paths.some((p) => p.system === "wings"));
-  assert.ok(v.top.callouts.some((c) => /^wings, \d+ m²$/.test(c.text)));
+  // Wings are drawn in the model (any picture of the ship is this model from one angle).
+  assert.ok(l.pieces.some((p) => p.system === "wings"));
 });
 
 test("the pass glow: the shield face sits at radiative balance, the bow shock stands off per Billig", () => {

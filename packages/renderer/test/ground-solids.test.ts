@@ -1,10 +1,10 @@
 // True 3D pieces joined to the drawn ground (GU10): cave passages as holes, walls and floors one can stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caveSolids, holesNear, inHole, standAt } from "../src/ground-solids.ts";
+import { caveSolids, heapAt, heapLevel, holesNear, inHole, standAt } from "../src/ground-solids.ts";
 
 // Flat ground at 100 m. A passage running east: roofed, then a fallen stretch (a trench), then roofed to a blind end,
-// with a shaft down at its first node.
+// with a shaft down at its first node. Its roof is 6 m thick over a 24 m passage.
 const ground = (_x: number, _y: number) => 100;
 const survey = {
   passages: [
@@ -18,9 +18,9 @@ const survey = {
         { x_m: 500, y_m: 0, ground_m: 100, floor_m: 70 },
       ],
       segments: [
-        { from: 0, to: 1, width_m: 20, height_m: 12, roofed: true },
-        { from: 1, to: 2, width_m: 20, height_m: 12, roofed: false },
-        { from: 2, to: 3, width_m: 20, height_m: 12, roofed: true },
+        { from: 0, to: 1, width_m: 20, height_m: 24, roofed: true },
+        { from: 1, to: 2, width_m: 20, height_m: 24, roofed: false },
+        { from: 2, to: 3, width_m: 20, height_m: 24, roofed: true },
       ],
       openings: [
         { kind: "sinkhole", form: "shaft", node: 0, to_node: 0, width_m: 20 },
@@ -42,8 +42,16 @@ test("openings take the ground away exactly, and only there", () => {
   assert.ok(holesNear([cave], 250, 0, 1)[0] && inHole(holesNear([cave], 250, 0, 1)[0]!, 250, 0), "nearest first");
 });
 
-test("the walk drops in at an opening, follows the floor under the roof, and is stopped by rock", () => {
-  assert.equal(standAt([cave], 250, 0, 100, 100), 70, "through the opening to the floor");
+// Rubble from the fallen roof (6 m of rock over 20 m, swollen by half as it broke) heaped at tan 35° in the cut.
+const TAN35 = Math.sqrt(0.49029059656570206);
+const heapMid = 70 + heapLevel(1.5 * 6 * 20, 10, TAN35, 30) + 10 * TAN35;
+
+test("the walk drops in at an opening onto the fallen roof's rubble, follows the floor under the roof, and is stopped by rock", () => {
+  assert.ok(Math.abs(standAt([cave], 250, 0, 100, 100) - heapMid) < 1e-9, "through the opening onto the rubble");
+  assert.ok(heapMid > 80 && heapMid < 85, `the rubble heaps ${heapMid - 70} m over the floor`);
+  assert.ok(standAt([cave], 203, 0, 100, 100) < 73, "it slopes down to the mouth, so the passage under the roof stays open");
+  assert.equal(standAt([cave], 201, 0, 100, 100), 100, "on the ground over the roof's arched edge, beside the mouth");
+  assert.equal(standAt([cave], 201, 0, 70, 100), 70, "under that edge, on the passage's floor");
   assert.equal(standAt([cave], 400, 0, 100, 100), 100, "on the ground over the roof");
   assert.equal(standAt([cave], 400, 0, 70, 100), 70, "inside under the roof");
   assert.equal(standAt([cave], 400, 30, 70, 100), 100, "beside the passage is rock: only the ground over it");
@@ -53,17 +61,19 @@ test("the surfaces face inward and are lit by the openings", () => {
   const p = cave.mesh.positions;
   const ix = cave.mesh.indices;
   assert.ok(ix.length > 0 && ix.length % 3 === 0);
-  // Every floor triangle (all three corners at the floor) faces up.
+  // Every rubble triangle (all three corners inside the cut's walls and below the rim) faces up.
   let floors = 0;
   for (let t = 0; t < ix.length; t += 3) {
     const [a, b, c] = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
     const z = (k: number) => p[k * 3 + 2]!;
-    if (Math.abs(z(a) - z(b)) > 0.5 || Math.abs(z(a) - z(c)) > 0.5 || z(a) > 75) continue;
+    // Below the arch's springing (70 + 0.6 × 24 m): the roof's underside over the mouths faces down, as it should.
+    const inCut = (k: number) => p[k * 3]! > 201 && p[k * 3]! < 299 && Math.abs(p[k * 3 + 1]!) < 9.99 && z(k) < 84;
+    if (!inCut(a) || !inCut(b) || !inCut(c)) continue;
     const e1 = [p[b * 3]! - p[a * 3]!, p[b * 3 + 1]! - p[a * 3 + 1]!];
     const e2 = [p[c * 3]! - p[a * 3]!, p[c * 3 + 1]! - p[a * 3 + 1]!];
     const nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
     if (Math.abs(nz) < 1e-6) continue;
-    assert.ok(nz > 0, "a floor faces up into the passage");
+    assert.ok(nz > 0, "the rubble faces up into the cut");
     floors++;
   }
   assert.ok(floors > 10);
@@ -84,15 +94,16 @@ test("the surfaces face inward and are lit by the openings", () => {
   }
   assert.ok(lit > 4 * dark, `${lit} ${dark}`);
   assert.ok(roofed > 0 && open > 0, `roofed ${roofed} open ${open}`);
-  // The open cut's floor knows its place in the cross-section: 10 m either side of the middle, 30 m below the rim.
+  // The rubble knows its place in the cross-section, for the sun's test: where across (its own place, within the
+  // 10 m half-width) and how far below the rim (100 m here).
   let floorSeen = 0;
   for (let k = 0; k < p.length / 3; k++) {
-    if (!(p[k * 3]! > 205 && p[k * 3]! < 295 && Math.abs(p[k * 3 + 2]! - 70) < 0.5)) continue;
-    assert.ok(Math.abs(Math.abs(cv[k * 4]!) - 10) < 1e-6 && cv[k * 4 + 1] === 10, `across ${cv[k * 4]} half ${cv[k * 4 + 1]}`);
-    assert.ok(Math.abs(cv[k * 4 + 2]! - 30) < 0.5, `depth ${cv[k * 4 + 2]}`);
+    if (!(p[k * 3]! > 205 && p[k * 3]! < 295 && Math.abs(p[k * 3 + 1]!) < 9.99 && p[k * 3 + 2]! < 95)) continue;
+    assert.ok(Math.abs(cv[k * 4]! - p[k * 3 + 1]!) < 1e-4 && cv[k * 4 + 1] === 10, `across ${cv[k * 4]} half ${cv[k * 4 + 1]}`);
+    assert.ok(Math.abs(cv[k * 4 + 2]! - (100 - p[k * 3 + 2]!)) < 0.05, `depth ${cv[k * 4 + 2]} (the mesh follows the world's curve)`);
     floorSeen++;
   }
-  assert.ok(floorSeen > 0);
+  assert.ok(floorSeen > 20);
 });
 
 test("a passage rising to the ground opens there (a mouth), with no hole where rock is thick", () => {
@@ -130,7 +141,8 @@ test("a passage hangs from the drawn ground whatever datum the kernel's heights 
   const shifted = { passages: survey.passages.map((p) => ({ ...p, nodes: p.nodes.map((n) => ({ ...n, ground_m: n.ground_m + 2000, floor_m: n.floor_m + 2000 })) })) };
   const [moved] = caveSolids(shifted, ground, () => [0.2, 0.2, 0.2], 1.7e6);
   assert.ok(moved);
-  assert.equal(standAt([moved], 250, 0, 100, 100), 70, "30 m down, as the kernel says, under the drawn ground");
+  assert.ok(Math.abs(standAt([moved], 250, 0, 100, 100) - heapMid) < 1e-9, "30 m down, as the kernel says, under the drawn ground");
+  assert.equal(standAt([moved], 400, 0, 70, 100), 70, "and its floor under the roof");
 });
 
 test("the ground's hole mask marks every texel a hole reaches, and little else", async () => {
@@ -183,4 +195,154 @@ test("where an open cut widens, rock closes the step between its walls (no slit 
     }
     assert.ok(faces >= 2, `the step on side ${side} is closed (${faces} triangles)`);
   }
+});
+
+test("the rubble holds the fallen roof's swollen area, heaped at its angle of repose and never over its cap", () => {
+  const across = (e: number, cap: number) => {
+    let a = 0;
+    for (let i = 0; i < 20000; i++) a += heapAt({ e, cap, taper: Infinity }, TAN35, 10, -10 + (i + 0.5) * (20 / 20000)) * (20 / 20000);
+    return a;
+  };
+  for (const area of [10, 70, 180, 400]) assert.ok(Math.abs(across(heapLevel(area, 10, TAN35, 30), 30) - area) < 0.01 * area, `area ${area}`);
+  assert.equal(heapLevel(5000, 10, TAN35, 30), 30, "more than fills the cut: level with the broken edge");
+  assert.ok(heapLevel(0, 10, TAN35, 30) <= -10 * TAN35 + 1e-9, "none: no rubble");
+});
+
+// The same passage with a 3 m loose layer over its rock, resting at tan 35°.
+const LOOSE = 3;
+const [loose] = caveSolids(survey, ground, () => [0.2, 0.2, 0.2], 1.7e6, () => ({ depth_m: LOOSE, tan: TAN35 }));
+
+test("a loose layer slumps back from the cut's broken edge to the ground at its angle of repose", () => {
+  assert.ok(loose);
+  const rim = LOOSE / TAN35;
+  const holed = (x: number, y: number) => loose.holes.some((h) => inHole(h, x, y));
+  assert.ok(holed(250, 10 + rim - 0.1) && !holed(250, 10 + rim + 0.1), "the ground is cut out to the rim");
+  // Half way up the slumped slope one stands half way between the rock's edge and the ground.
+  assert.ok(Math.abs(standAt([loose], 250, 10 + rim / 2, 100, 100) - (100 - LOOSE / 2)) < 1e-9);
+  // The walls end at the rock's broken edge, 3 m down; nothing in the cut rises over the ground.
+  const p = loose.mesh.positions;
+  let top = -Infinity;
+  for (let k = 0; k < p.length / 3; k++) if (p[k * 3]! > 205 && p[k * 3]! < 295) top = Math.max(top, p[k * 3 + 2]!);
+  assert.ok(top <= 100 + 1e-3, `highest ${top}`);
+  // The slumped slope is open sky to the sun's test (across 0, no depth) and faces up.
+  const cv = loose.mesh.cave;
+  let rimSeen = 0;
+  for (let k = 0; k < p.length / 3; k++)
+    if (p[k * 3]! > 205 && p[k * 3]! < 295 && Math.abs(Math.abs(p[k * 3 + 1]!) - (10 + rim)) < 1e-3) {
+      assert.ok(cv[k * 4] === 0 && cv[k * 4 + 2] === 0);
+      rimSeen++;
+    }
+  assert.ok(rimSeen > 0);
+  // Round each mouth's tip it runs on (half a cone, its own disc of ground cut); the roof's edge leaves the corners.
+  assert.ok(holed(200 - rim / 2, 0) && holed(300 + rim / 2, 0), "round the tip of each mouth");
+  assert.ok(!holed(200 - rim * 0.6, 10 + rim * 0.6) && !holed(201, 10), "no square corner: the roof stands there");
+});
+
+test("an open cut that ends with its passage below the ground ends round", () => {
+  const [r] = caveSolids(
+    {
+      passages: [
+        {
+          id: "lava-tube@0.1.2.3",
+          kind: "lava-tube",
+          nodes: [
+            { x_m: 0, y_m: 0, ground_m: 100, floor_m: 70 },
+            { x_m: 100, y_m: 0, ground_m: 100, floor_m: 70 },
+            { x_m: 200, y_m: 0, ground_m: 100, floor_m: 70 },
+          ],
+          segments: [
+            { from: 0, to: 1, width_m: 20, height_m: 24, roofed: true },
+            { from: 1, to: 2, width_m: 20, height_m: 24, roofed: false },
+          ],
+        },
+      ],
+    },
+    ground,
+    () => [0.2, 0.2, 0.2],
+    1.7e6,
+  );
+  assert.ok(r);
+  const holed = (x: number, y: number) => r.holes.some((h) => inHole(h, x, y));
+  assert.ok(holed(209, 0) && holed(206, 6) && !holed(208, 8), "a half circle past the end, not a square");
+  // The wall goes round: some of it stands straight beyond the end, every point of it 10 m from the end.
+  const p = r.mesh.positions;
+  let beyond = 0;
+  for (let k = 0; k < p.length / 3; k++) {
+    if (p[k * 3]! <= 200.01) continue;
+    assert.ok(Math.hypot(p[k * 3]! - 200, p[k * 3 + 1]!) <= 10 + 1e-3);
+    beyond++;
+  }
+  assert.ok(beyond > 20);
+  assert.ok(standAt([r], 205, 0, 100, 100) < 90, "and one stands down in it, not in the air");
+});
+
+test("where an opening meets a standing roof, the roof's edge arches round in plan: no straight cut across the passage", () => {
+  const holed = (x: number, y: number) => cave.holes.some((h) => inHole(h, x, y));
+  // Half an ellipse as long as the passage is wide (10 m here): narrow near the mouth, the full width 10 m on.
+  assert.ok(holed(202, 0) && holed(298, 0), "open in the middle almost to the mouth");
+  assert.ok(!holed(201, 6) && !holed(299, 6), "the roof still stands at the sides near each mouth");
+  assert.ok(holed(205, 7) && !holed(205, 9.5), "half way in, open to about nine tenths of the width");
+  assert.ok(holed(211, 9.5) && holed(289, 9.5), "a width in, open wall to wall");
+  // Under that edge the roof's underside faces down into the passage, in the open cut's own rock.
+  const p = cave.mesh.positions;
+  const ix = cave.mesh.indices;
+  let under = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
+    if (!v.every((k) => p[k * 3]! > 199.9 && p[k * 3]! < 210 && p[k * 3 + 2]! > 84 && p[k * 3 + 2]! < 94.1)) continue;
+    const e1 = [p[v[1]! * 3]! - p[v[0]! * 3]!, p[v[1]! * 3 + 1]! - p[v[0]! * 3 + 1]!];
+    const e2 = [p[v[2]! * 3]! - p[v[0]! * 3]!, p[v[2]! * 3 + 1]! - p[v[0]! * 3 + 1]!];
+    if (e1[0]! * e2[1]! - e1[1]! * e2[0]! < -1e-6) under++;
+  }
+  assert.ok(under > 4, `${under} triangles of the roof's underside`);
+});
+
+test("under a roof's arched edge the open run's passage tapers to the roofed one's: no flat slab across the joint", () => {
+  const [m] = caveSolids(
+    {
+      passages: [
+        {
+          id: "lava-tube@0.1.2.4",
+          kind: "lava-tube",
+          nodes: [
+            { x_m: 0, y_m: 0, ground_m: 100, floor_m: 60 },
+            { x_m: 100, y_m: 0, ground_m: 100, floor_m: 60 },
+            { x_m: 200, y_m: 0, ground_m: 100, floor_m: 60 },
+          ],
+          segments: [
+            { from: 0, to: 1, width_m: 20, height_m: 24, roofed: false },
+            { from: 1, to: 2, width_m: 30, height_m: 24, roofed: true },
+          ],
+        },
+      ],
+    },
+    ground,
+    () => [0.2, 0.2, 0.2],
+    1.7e6,
+  );
+  assert.ok(m && m.open);
+  const p = m.mesh.positions;
+  const sd = m.mesh.caveSide;
+  let wide = 0;
+  for (let k = 0; k < p.length / 3; k++)
+    if (Math.abs(p[k * 3]! - 100) < 0.01 && Math.abs(Math.abs(p[k * 3 + 1]!) - 15) < 0.01) {
+      wide++;
+      // Under the roof's edge: no sun reaches it (the ground over it is no caster in the shadow picture).
+      assert.equal(sd[k * 3 + 2], 2, "rock under the roof's edge is lit as under a roof");
+    }
+  assert.ok(wide >= 4, `the open run's walls reach the roofed passage's 15 m at the mouth (${wide})`);
+  const q = m.mesh.positions;
+  const ix = m.mesh.indices;
+  let slab = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const v = [ix[t]!, ix[t + 1]!, ix[t + 2]!];
+    if (v.every((k) => Math.abs(q[k * 3]! - 100) < 1e-6) && v.some((k) => Math.abs(q[k * 3 + 1]!) > 10.01)) slab++;
+  }
+  assert.equal(slab, 0, "nothing stands across the joint beside the narrower passage");
+  // Each mouth's rounded end is cut from the ground as one shape, not a strip per slice (the ground draws the
+  // nearest few dozen cuts only).
+  assert.equal(m.holes.filter((h) => h.arch !== undefined).length, 1);
+  const inEdge = m.holes.filter((h) => Math.min(h.ax, h.bx) >= 89 && Math.max(h.ax, h.bx) <= 101);
+  assert.equal(inEdge.length, 1, `${inEdge.length} cuts under the roof's edge`);
+  assert.ok(m.holes.some((h) => inHole(h, 99, 0)) && !m.holes.some((h) => inHole(h, 99, 8)), "open in the middle near the mouth, roof at the sides");
 });

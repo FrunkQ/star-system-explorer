@@ -18,7 +18,7 @@ fn body(label: &str) -> Body {
 }
 
 /// The base stack's physics, as a kernel call puts it in force.
-fn physics() -> std::sync::Arc<sse_physics::Physics> {
+pub(crate) fn physics() -> std::sync::Arc<sse_physics::Physics> {
     let packs: Vec<sse_pack::PackManifest> = ["base-reference", "base-physics"]
         .iter()
         .map(|n| {

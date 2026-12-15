@@ -1,5 +1,5 @@
 // Every rocket as a build (track HC4): a rocket is its stages in order with their strap-ons by count, as GCAT lists
-// them (store-packs/sol-today/builds/rockets.json); this lays it out with the builder's own joins. Stages go end to
+// them (store-packs/spaceflight-parts/builds/rockets.json); this lays it out with the builder's own joins. Stages go end to
 // end, strap-ons round the first stage with their bottoms level with it, each stage's engines in rings under it, a
 // fairing on top when the rocket had one. One mechanism for all 565 launchers, flown or studied; nothing per rocket.
 import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
@@ -28,7 +28,16 @@ export interface Rocket {
   family?: string;
   year?: number;
   launches?: number;
+  /** False for a rocket designed but never flown (Sea Dragon): `year` is then the design's year. */
+  flown?: boolean;
+  about?: string;
   stack: RocketStage[];
+}
+
+/** A rocket's line in a list: when it first flew and how often, or that it was only ever designed. */
+export function rocketLine(r: Rocket): string {
+  if (r.flown === false) return `designed${r.year ? ` ${r.year}` : ""}, never flown`;
+  return `${r.year ? `first flew ${r.year}` : ""}${r.launches ? ` · ${r.launches} launch${r.launches === 1 ? "" : "es"} in the pack` : ""}`;
 }
 
 /** Where n engines sit under a stage of radius R: each bell's radius, and each one's distance out and clock. The

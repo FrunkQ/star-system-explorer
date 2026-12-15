@@ -64,6 +64,60 @@ macro_rules! setup {
     };
 }
 
+/// A logged probe, not a gate (Gaia DR4 scoreboard): black holes within
+/// `SSE_PROBE_PC` (default 100) pc of the Sun and what their partners are
+/// now, birth orbits as drawn (no pair ageing: the aged scoreboard is
+/// sse-time's `gaia_black_hole_scoreboard`, fed by `SSE_PROBE_OUT`). Run with
+/// `cargo test --release -p sse-cosmos black_hole_partners_probe -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn black_hole_partners_probe() {
+    setup!(st, now, sun, now_myr);
+    let r: f64 = std::env::var("SSE_PROBE_PC")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(100.0);
+    let all = census(&st, sun, r, now, &[]);
+    let mut partners = std::collections::BTreeMap::<String, usize>::new();
+    let (mut holes, mut sunlike_au) = (0, 0);
+    // GP3: with SSE_PROBE_OUT set, each black hole system's birth pair is
+    // written out (one JSON line each) for the pair ageing scoreboard in
+    // sse-time (`gaia_scoreboard_tests`).
+    let mut lines = vec![];
+    for s in &all {
+        let at = st.at(s, now_myr).state;
+        if at.phase != "black hole" {
+            continue;
+        }
+        holes += 1;
+        lines.push(
+            serde_json::json!({
+                "mass_msun": s.mass_msun,
+                "feh": s.feh,
+                "age_myr": at.age_gyr * 1000.0,
+                "companions": s.companions.iter().map(|c| serde_json::json!({
+                    "mass_msun": c.mass_msun, "a_au": c.a_au, "e": c.e,
+                })).collect::<Vec<_>>(),
+            })
+            .to_string(),
+        );
+        for c in &s.companions {
+            let cs = st.params.state_at_feh(c.mass_msun, at.age_gyr, s.feh);
+            *partners.entry(cs.phase.clone()).or_default() += 1;
+            if cs.phase == "main sequence" && c.mass_msun < 1.5 && (0.5..10.0).contains(&c.a_au) {
+                sunlike_au += 1;
+            }
+        }
+    }
+    println!(
+        "{} systems within {r} pc; {holes} with a black hole; partners {partners:?}; Sun-like at 0.5 to 10 au: {sunlike_au}",
+        all.len()
+    );
+    if let Ok(path) = std::env::var("SSE_PROBE_OUT") {
+        std::fs::write(&path, lines.join("\n")).expect("probe file written");
+    }
+}
+
 #[test]
 fn the_suns_neighbourhood_against_observation() {
     setup!(st, now, sun, now_myr);
