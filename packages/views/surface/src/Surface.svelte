@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -363,6 +363,9 @@
   let phase = $state<"choose" | "loading" | "flying" | "down">("choose");
   let near = $state<Patch | null>(null);
   let far = $state<Patch | null>(null);
+  // Between them, the middle ground two levels finer than the far (Everest's ridges 8 to 30 km off drawn from the
+  // kernel's 300 m samples, not the far ground's 1.5 km ones, which drew them as a flat angular outline).
+  let mid = $state<Patch | null>(null);
   // The report speaks for the whole band of latitude: only a patch with a sea in it hears of waves and tide.
   const seaHere = $derived(patchHasSea(near) || patchHasSea(far));
   const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaHere ? seaRead : null);
@@ -384,6 +387,7 @@
   // The sea's clock wraps once a day of clock time (CLK1; see the sea in `frame`).
   const SEA_WRAP_S = constant("day");
   const FAR_HALF = 120000;
+  const MID_HALF = 30000;
   /** How far from the landing the walk and the drone may go (the baked ground follows the eye wherever it is). */
   const WALK_HALF = 1900;
   /** The most the walk climbs in one go, m: out of a cave only where the ground is that close (a mouth, a ramp). */
@@ -510,10 +514,11 @@
     groundFailed = null;
     const spacing0 = tiles[0]!.spacing_m;
     const fine = levelFor(spacing0, 100);
-    // The near ground on a grid at the kernel's own spacing; the far ground four levels coarser.
+    // The near ground on a grid at the kernel's own spacing; the middle ground two levels coarser and the far ground
+    // four.
     const n2 = await readGround(fine, NEAR_HALF, (sp) => Math.min(321, Math.round((2 * NEAR_HALF) / sp) + 1));
     if (typeof n2 === "string") return void ((groundFailed = n2), (phase = "choose"));
-    const b = await readGround(Math.max(0, n2.level - 4), FAR_HALF, () => 161);
+    const [m2, b] = await Promise.all([readGround(Math.max(0, n2.level - 2), MID_HALF, (sp) => Math.min(257, Math.round((2 * MID_HALF) / sp) + 1)), readGround(Math.max(0, n2.level - 4), FAR_HALF, () => 161)]);
     if (typeof b === "string") return void ((groundFailed = b), (phase = "choose"));
     // The baked ground's own tiles: the near level over the largest tier's level 0 and the walk beyond it.
     const clipHalf = ((CLIPMAP_TIERS.ultra.n - 1) / 2) * n2.spacing_m + WALK_HALF + 2 * n2.spacing_m;
@@ -538,6 +543,8 @@
     } else ({ openings, survey: caveSurvey } = await finish());
     near = n2;
     far = b;
+    // The middle ground only where it is finer than the far (a world whose floor stops it reads the far's level).
+    mid = typeof m2 !== "string" && m2.step_m < b.step_m / 2 ? m2 : null;
     built = false;
     groundChar = null;
     if (!arrive) void readCharacter();
@@ -672,6 +679,7 @@
     caveSurvey = null;
     near = null;
     far = null;
+    mid = null;
     built = false;
     dropGround();
   }
@@ -685,6 +693,7 @@
     plan = null;
     near = null;
     far = null;
+    mid = null;
     built = false;
     dropGround();
   }
@@ -1025,6 +1034,7 @@
     builtPending = charPending;
     const R = world!.radius_m;
     const nf = far;
+    const nm = mid;
     const nr = near;
     const { n, finest_m } = CLIPMAP_TIERS[tier];
     const f = siteFrame(site!.lat, site!.lon);
@@ -1049,7 +1059,7 @@
           ...(world!.figure ? { lump: smallBodyShape(world!.figure, subject!.address).mean } : {}),
           beyond: (d) => {
             const [x, y] = local(d);
-            const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nf, x, y);
+            const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y);
             return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo };
           },
           detail: { roughness_m: charPending ? 0 : roughness },
@@ -1102,11 +1112,12 @@
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
     const riversDrawn = groundChar?.rivers.length ? riverMesh(groundChar.rivers, local, R, world!.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, liquidOf(undefined, subject!.address) ?? undefined) : null;
-    // The far ground's coarse cells chord across valleys, so where it overlaps the baked ground it would stand above a
-    // valley floor as a flat sheet (seen on the RTX 4070 once WebGPU drew it, 11 Dec 2026). Inside the radius the
-    // baked ground always covers, it is laid below the lowest near ground, out of sight under the baked ground; it
-    // rises to its own heights by the hole's edge.
-    const sinkR = clip ? Math.max(0, covered - nf.step_m) : 0;
+    // The coarser ground's cells (the middle ground's, or the far's with none) chord across valleys, so where it overlaps
+    // the baked ground it would stand above a valley floor as a flat sheet (seen on the RTX 4070 once WebGPU drew it,
+    // 11 Dec 2026). Inside the radius the baked ground always covers, it is laid below the lowest near ground, out of
+    // sight under the baked ground; it rises to its own heights by the hole's edge.
+    const nc = nm ?? nf;
+    const sinkR = clip ? Math.max(0, covered - nc.step_m) : 0;
     let lowZ = Number.POSITIVE_INFINITY;
     if (sinkR > 0)
       for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) lowZ = Math.min(lowZ, patchPoint(nr, (a / 32) * Math.min(covered, nr.half_m), (b / 32) * Math.min(covered, nr.half_m)).z);
@@ -1116,13 +1127,17 @@
       for (const sd of solids)
         for (let i = 0; i < sd.mesh.positions.length; i += 3)
           if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
-    const farAt = (x: number, y: number) => {
-      const p = patchPoint(nf, x, y);
-      return sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
+    const sunk = (q: Patch) => (x: number, y: number) => {
+      const p = patchPoint(q, x, y);
+      return q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
     };
-    const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1);
+    // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
+    // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
+    const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
+    const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), nm ? 2 : 1);
     gpu.setMeshes([
-      groundMesh("far", nf.n, nf.half_m, clip ? Math.max(0, covered - 2 * nf.step_m) : NEAR_HALF - 2 * nf.step_m, R, farAt),
+      groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf)),
+      ...(nm ? [groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1)] : []),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
@@ -1443,7 +1458,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts];
+    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, site, near, mid, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts];
     untrack(() => groundStage)?.invalidate();
   });
   /** The eye and the way it looks at this moment: along the descent, or where the walk (or the GM's) stands. */
@@ -1466,12 +1481,18 @@
       const f = kb > ka ? Math.min(1, Math.max(0, (u - ka) / (kb - ka))) : 1;
       const tt = a.t_s + (b.t_s - a.t_s) * f;
       const p: [number, number, number] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
-      const ground = groundHeightAt(near, Math.max(-NEAR_HALF, Math.min(NEAR_HALF, p[0])), Math.max(-NEAR_HALF, Math.min(NEAR_HALF, p[1])));
-      p[2] = Math.max(p[2], ground + 3);
+      // The kernel flies down to its own ground at the site; the lander sets down on the drawn ground (LR7), which the
+      // baked ground's finer heights can put tens of metres above it (Kala Patthar 18 m). The track is lifted by that
+      // much and kept clear of the drawn ground under it, never the kernel's coarser one: under it the eye sank inside
+      // the hill in the last second (dark shards in the sky, the sky through its far side, the exposure jumping).
+      const top = heightFar(0, 0);
+      const siteTop = Number.isFinite(top) ? top : siteZ;
+      const under = heightFar(p[0], p[1]);
+      p[2] = flownEyeZ(p[2], siteZ, top, Number.isFinite(under) ? under : groundHeightAt(near, Math.max(-NEAR_HALF, Math.min(NEAR_HALF, p[0])), Math.max(-NEAR_HALF, Math.min(NEAR_HALF, p[1]))));
       eye = p;
       // Look toward the site from high up, ahead along the track as the ground comes near.
-      const alt = p[2] - siteZ;
-      const toSite = [-p[0], -p[1], siteZ - p[2]];
+      const alt = p[2] - siteTop;
+      const toSite = [-p[0], -p[1], siteTop - p[2]];
       const l = Math.hypot(toSite[0]!, toSite[1]!, toSite[2]!) || 1;
       const s = Math.min(1, Math.max(0, 1 - alt / 3000));
       fwd = [(toSite[0]! / l) * (1 - s) + s, (toSite[1]! / l) * (1 - s), (toSite[2]! / l) * (1 - s) - 0.08 * s];
@@ -1523,13 +1544,14 @@
     if (heading !== headingNow) headingNow = heading;
     return { eye, fwd };
   }
-  /** The drawn ground's height anywhere it is drawn (the baked ground, else the near patch, else the far), NaN beyond. */
+  /** The drawn ground's height anywhere it is drawn (the baked ground, else the near, middle or far ground), NaN beyond. */
   function heightFar(x: number, y: number): number {
     if (!near || !far) return Number.NaN;
     if (Math.abs(x) < near.half_m && Math.abs(y) < near.half_m) {
       const b = clip ? clip.heightAt(x, y) : Number.NaN;
       return Number.isFinite(b) ? b : patchPoint(near, x, y).z;
     }
+    if (mid && Math.abs(x) < mid.half_m && Math.abs(y) < mid.half_m) return patchPoint(mid, x, y).z;
     return Math.abs(x) < far.half_m && Math.abs(y) < far.half_m ? patchPoint(far, x, y).z : Number.NaN;
   }
   /** No GPU: the ground's lines (the stage's plain picture). */

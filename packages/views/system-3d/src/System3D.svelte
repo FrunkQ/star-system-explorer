@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -1365,11 +1365,13 @@
   /** The band a star's face is drawn in (the primary's and every companion's alike): X-ray, else visible light. */
   const faceLight = () => (trueBand === "xray" ? "xray" : "visible");
   let faceVersion = 0;
-  function faceFor(b: Body3D, radius: number) {
+  function faceFor(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
     const s = star;
     if (!s || b.parent !== null) return undefined;
     const r = relOf(b.id);
     const d = Math.hypot(r[0], r[1], r[2]);
+    // Drawn as seen from where the camera is (star-view.ts): orbit the star and its far side comes round.
+    const seen = starView(b.axes ? b.axes[1] : poleOf(b.tilt_rad), [-r[0], -r[1], -r[2]], camera);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
     const xray = trueBand === "xray";
@@ -1396,23 +1398,28 @@
     // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
     // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
-    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
+    // The eye's place on the star, held to about a pixel's move at the disc's centre, so an orbit redraws the face only
+    // as fast as it shows a change.
+    const step = viewStep(width * disc);
+    const lat = onStep(seen.lat_deg, step);
+    const lon = onStep(seen.lon_deg, step);
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
     if (!kept && (drawn !== faceDrawn || faceBuf.width !== width)) {
-      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
       faceWho = who;
       ++faceVersion;
     }
     const version = faceVersion;
-    halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan };
-    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
+    halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan, roll: seen.roll_rad };
+    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round, roll: seen.roll_rad };
   }
   let faceDrawn = "";
   let faceWho = "";
   // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
   // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
   const companions = new Map<string, LiveStar | null>();
-  function companionFace(b: Body3D, radius: number) {
+  function companionFace(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
     let s = companions.get(b.id);
     if (s === undefined) {
       s = b.t_k && b.radius_m && b.mass_kg ? readingStar(b.id, { teff_k: b.t_k, radius_sun: b.radius_m / constant("R_sun"), mass_sun: b.mass_kg / constant("M_sun") }) : null;
@@ -1424,7 +1431,11 @@
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr;
     const xray = trueBand === "xray";
-    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
+    const disc = xray ? XRAY_DISC : FACE_DISC;
+    const seen = starView(b.axes ? b.axes[1] : poleOf(b.tilt_rad), [-r[0], -r[1], -r[2]], camera);
+    const step = viewStep(px);
+    const face = liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc, lat_deg: onStep(seen.lat_deg, step), lon_view_deg: onStep(seen.lon_deg, step) }).face;
+    return { ...face, roll: seen.roll_rad };
   }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
@@ -1606,7 +1617,7 @@
           const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
           // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
           // the worlds dark (they give off almost none).
-          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
+          const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline, camera) : companionFace(b, outline, camera)) : undefined;
           // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
           // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
           const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
