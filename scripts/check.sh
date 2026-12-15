@@ -68,6 +68,15 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-block-copies.py --check
 fi
+# Rust laws (Alex 15 Dec 2026, question 2 of sse4/designs/SSE4-physics-debt-and-repeat-blocks.md): no new
+# physics maths in Rust that runs no block; the ledger may only shrink. Write the law as a block (or mark
+# true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
+python3 scripts/test-audit-rust-laws.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-rust-laws.py --check --base origin/main
+else
+  python3 scripts/audit-rust-laws.py --check
+fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null

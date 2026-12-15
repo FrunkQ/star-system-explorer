@@ -97,6 +97,22 @@ impl Compiled {
         }
         Ok((outs, c.used))
     }
+
+    /// [`Compiled::run`] into `outs` (one place per output, in order), with
+    /// no allocation: the same steps, so the same bits.
+    pub fn run_into(&self, x: &[f64], outs: &mut [f64]) -> Result<(), String> {
+        let mut c = Ctx {
+            x,
+            lines: &self.lines,
+            memo: [0.0; MAX_SLOTS],
+            done: 0,
+            used: 0,
+        };
+        for &(k, o) in &self.outputs {
+            outs[o] = line(k, &mut c)?;
+        }
+        Ok(())
+    }
 }
 
 fn op_of(b: Bin) -> Func {
