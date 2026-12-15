@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "kind": [
     "universe"
   ],
@@ -24,6 +24,107 @@
         "text": "Real spaceflight from 1957 to now: every orbital launch, every station, every craft that left Earth orbit and every landing on another world, with a flight log for every craft that left Earth orbit (full detail for the showcase missions). Real craft are assembled from their real parts.",
         "fictional": false,
         "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
+      },
+      "introduction": {
+        "what": "Real spaceflight from Sputnik to now on this campaign's Solar System: every orbital launch, every station, everyone who has flown, and a flight log for every craft that left Earth orbit.",
+        "how": [
+          "Roll call says who was in space on any day, and aboard what.",
+          "Step from launch to launch, or type a date; the whole campaign's clock moves with you.",
+          "The chart draws the craft flying on that date. Press one to follow it and draw its path.",
+          "Play on the ruler runs the clock, and the craft fly their real paths."
+        ],
+        "opens": {
+          "screen": "rollcall"
+        },
+        "walk": {
+          "schema": "sse.guide/1",
+          "id": "history-of-spaceflight",
+          "title": "History of spaceflight",
+          "summary": "Roll call, the clock and the craft on the chart",
+          "opens": {
+            "door": "sol"
+          },
+          "needs": [
+            "sol"
+          ],
+          "steps": [
+            {
+              "id": "rollcall",
+              "caption": "Roll call is where this pack lives: who was in space on any day, and aboard what.",
+              "target": {
+                "css": ".rail [data-go=\"rollcall\"]"
+              },
+              "turn": "Your turn: open Roll call.",
+              "done": {
+                "screen": "rollcall"
+              }
+            },
+            {
+              "id": "event",
+              "caption": "These step from one launch, docking or landing to the next. The whole campaign's date moves with them.",
+              "target": {
+                "css": "[data-rollcall-step=\"event-back\"]"
+              },
+              "turn": "Your turn: press ‹ Event.",
+              "done": {
+                "moved": true
+              }
+            },
+            {
+              "id": "date",
+              "caption": "Press the date to go straight to any day.",
+              "target": {
+                "css": "[data-rollcall-date]"
+              },
+              "turn": "Your turn: press the date.",
+              "done": {
+                "shows": "[data-rollcall-type]"
+              }
+            },
+            {
+              "id": "type",
+              "caption": "Type a day such as 20 July 1969 and press Enter, or Escape to stay where you are.",
+              "target": {
+                "css": "[data-rollcall-type]"
+              },
+              "gesture": "none"
+            },
+            {
+              "id": "craft",
+              "caption": "Each arrow on the chart is a craft flying on this date. Press one to follow it: its path so far is drawn in ink, the plan ahead in pencil.",
+              "target": {
+                "css": ".area-chart [data-ship]"
+              },
+              "turn": "Your turn: press a craft.",
+              "done": {
+                "shows": ".area-chart [data-ship][aria-pressed=\"true\"]"
+              }
+            },
+            {
+              "id": "play",
+              "caption": "Play runs the campaign's clock, and every craft flies its real path.",
+              "target": {
+                "css": "button[aria-label=\"Play\"]"
+              },
+              "turn": "Your turn: press Play.",
+              "done": {
+                "moved": true
+              }
+            },
+            {
+              "id": "pause",
+              "caption": "Stop the clock whenever you like.",
+              "target": {
+                "css": "button[aria-label=\"Pause\"]"
+              },
+              "turn": "Your turn: press Pause.",
+              "done": {
+                "pressed": true
+              }
+            }
+          ],
+          "end": "Roll call's Records and On this day hold more, and every craft that left Earth orbit has its flight log."
+        }
       },
       "dates": {
         "count_from": "present",

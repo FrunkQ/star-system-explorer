@@ -12,7 +12,7 @@
   import { fade } from "svelte/transition";
   import { MADE_LINE, SUPPORT_LINKS, V3_URL } from "./alpha.ts";
   import { BUILD, buildLine } from "./site.ts";
-  import { opensKey, pickLine, safeHref, shownLines, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
+  import { opensKey, pickLine, safeHref, shownLines, type PackIntro, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
@@ -51,6 +51,7 @@
     ready,
     walks,
     walked,
+    intros = [],
     onopen,
     onfresh,
   }: {
@@ -63,6 +64,9 @@
     walks: ReadonlySet<string>;
     /** The walks this device has walked. */
     walked: readonly string[];
+    /** The added packs that introduce themselves (`provides.other.introduction`), offered at the top (Alex, 15 Dec
+     * 2026: "When the history pack is loaded it should offer itself on the First page - at the top"). */
+    intros?: readonly PackIntro[];
     onopen: (a: StartAction) => void;
     /** Start fresh (alpha aid, Alex 27 Nov: "just during alpha - at beta we can calm down"). */
     onfresh?: () => void;
@@ -139,6 +143,24 @@
         {/if}
       </div>
     </header>
+
+    <!-- Packs added to this campaign introduce themselves first: what each is, how it is used, and its walk. -->
+    {#if intros.length}
+      <section class="intros" aria-label="Added to this campaign" data-pack-intros>
+        {#each intros as p (p.pack)}
+          <article class="intro" aria-labelledby="intro-{p.pack}" data-pack-intro={p.pack}>
+            <p class="eyebrow">Added to this campaign</p>
+            <h2 id="intro-{p.pack}">{p.headline}</h2>
+            <p class="what">{p.what}</p>
+            {#if p.how.length}<ul class="how">{#each p.how as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
+            <p class="acts">
+              {#if p.walk}<button type="button" class="go" disabled={!ready} onclick={() => open({ walk: p.walk!.id })} data-pack-walk={p.walk.id}>{walked.includes(p.walk.id) ? "Walk me through it again" : "Show me how"} ›</button>{/if}
+              {#if p.opens}<button type="button" class="linkbtn" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack}>Open it ›</button>{/if}
+            </p>
+          </article>
+        {/each}
+      </section>
+    {/if}
 
     <!-- Alex, 24 Nov: say plainly that this is an alpha preview, and point anyone who wants to use it for real to V3. -->
     <aside class="alpha" aria-label="Alpha" data-alpha>
@@ -275,6 +297,62 @@
   .made a {
     color: var(--sse-accent);
     text-underline-offset: 3px;
+  }
+  .intros {
+    display: grid;
+    gap: 12px;
+    margin-top: -12px;
+  }
+  .intro {
+    padding: 14px 18px;
+    border: var(--sse-line, 1px) solid var(--sse-accent);
+    background: var(--sse-ground-raised);
+    max-width: 80ch;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .intro .eyebrow {
+    margin: 0 0 2px;
+    font-family: var(--sse-font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .intro h2 {
+    margin: 0 0 6px;
+    font-family: inherit;
+    font-size: 20px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sse-ink);
+  }
+  .intro .what {
+    margin: 0;
+  }
+  .intro .how {
+    margin: 8px 0 0;
+    padding-left: 1.2em;
+    color: var(--sse-ink-muted);
+  }
+  .intro .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin: 12px 0 0;
+  }
+  .intro .go {
+    font: inherit;
+    padding: 6px 14px;
+    border: var(--sse-line, 1px) solid var(--sse-ink);
+    background: var(--sse-ink);
+    color: var(--sse-ground);
+    cursor: pointer;
+  }
+  .intro .go:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .alpha {
     margin-top: -12px;
