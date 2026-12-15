@@ -829,6 +829,7 @@ pub fn wear(
             climate,
             &g,
             r,
+            !dry_now,
             &(0..nc).map(&land).collect::<Vec<_>>(),
             &h.iter().map(|x| x - datum).collect::<Vec<_>>(),
             &water_now,

@@ -250,8 +250,10 @@ fn real_places_carry_their_iau_names() {
         "every adopted Mars name: {}",
         feats.len()
     );
+    // The climate's extremes are named for what they are (Hottest place), never invented.
     for f in feats {
-        if !f["id"].as_str().unwrap().starts_with("iau@") {
+        let id = f["id"].as_str().unwrap();
+        if !id.starts_with("iau@") && !id.starts_with("climate@") {
             assert!(
                 f["extent_km"].as_f64().unwrap() < 42.0,
                 "invented name kept for a mapped feature: {f}"

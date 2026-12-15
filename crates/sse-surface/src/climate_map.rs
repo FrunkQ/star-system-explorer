@@ -109,12 +109,15 @@ impl ClimateMap {
 
 /// The map and extremes of a worn world: `water` is each cell's water and
 /// temperatures as the wear read them (W9), `land` whether the cell stands
-/// above the sea, `height_m` its height above the sea (or the datum).
+/// above the sea, `height_m` its height above the sea (or the datum on a
+/// world with no sea now, `sea` false).
+#[allow(clippy::too_many_arguments)]
 pub fn climate_map(
     cs: &sse_climate::ClimateSettings,
     climate: &WorldClimate,
     g: &Grid,
     radius_m: f64,
+    sea: bool,
     land: &[bool],
     height_m: &[f64],
     water: &[WaterSupply],
@@ -154,7 +157,7 @@ pub fn climate_map(
         cell_km,
         extremes: vec![],
     };
-    map.extremes = extremes(cs, climate, g, land, height_m, water, &map);
+    map.extremes = extremes(cs, climate, g, sea, land, height_m, water, &map);
     map
 }
 
@@ -215,10 +218,12 @@ fn best(land: &[usize], key: impl Fn(usize) -> (f64, f64)) -> Option<(usize, (f6
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn extremes(
     cs: &sse_climate::ClimateSettings,
     climate: &WorldClimate,
     g: &Grid,
+    sea: bool,
     land: &[bool],
     height_m: &[f64],
     water: &[WaterSupply],
@@ -232,15 +237,18 @@ fn extremes(
     let lapse = climate.lapse_k_km;
     // The climate's own reading at the sea's level at a cell's latitude, and
     // what the cell's height takes off it.
+    let level = if sea { "the sea's level" } else { "the datum" };
     let height_words = |c: usize| {
         let h = height_m[c];
-        if h < 100.0 {
-            "low ground near the sea's level".to_string()
+        if h.abs() < 100.0 {
+            format!("ground near {level}")
         } else {
             format!(
-                "ground {:.0} m up, {:.0} K cooler than the sea's level at {:.1} K a km",
-                h,
-                lapse * h / 1000.0,
+                "ground {:.0} m {}, {:.0} K {} than {level} at {:.1} K a km",
+                h.abs(),
+                if h > 0.0 { "up" } else { "down" },
+                lapse * h.abs() / 1000.0,
+                if h > 0.0 { "cooler" } else { "warmer" },
                 lapse
             )
         }
@@ -268,7 +276,7 @@ fn extremes(
                 c,
                 hi,
                 format!(
-                    "A yearly mean of {}, the warmest of any land on the world: {} the climate's year averages {} at the sea's level, and this is {}.",
+                    "A yearly mean of {}, the warmest of any land on the world: {} the climate's year averages {} at {level}, and this is {}.",
                     temp(hi),
                     lat_words(lat(c)),
                     temp(band(c)),
@@ -281,7 +289,7 @@ fn extremes(
                 c,
                 -lo,
                 format!(
-                    "A yearly mean of {}, the coldest of any land on the world: {} the climate's year averages {} at the sea's level, and this is {}.",
+                    "A yearly mean of {}, the coldest of any land on the world: {} the climate's year averages {} at {level}, and this is {}.",
                     temp(-lo),
                     lat_words(lat(c)),
                     temp(band(c)),
