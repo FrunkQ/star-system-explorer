@@ -87,9 +87,30 @@ export type PostcardWorld =
   /** A place in the generated universe: its address, the universe's root and the packs it was made under. */
   | { how: "address"; root: string; packs: PackNamed[]; made_with: string }
   /** An authored place: a clip of the bodies in frame and what they orbit, as authored facts. Never for the shop. */
-  | { how: "clip"; clip: Clip; packs: PackNamed[]; made_with: string; /** The clip node the camera is about (its pose names the maker's address, which means nothing elsewhere). */ about?: string; /** The age of the system's star, seconds: with it a visit can work the worlds out again. */ age_s?: number; /** Where it was made, so a visit can open the same world. */ origin?: PostcardOrigin }
+  | { how: "clip"; clip: Clip; packs: PackNamed[]; made_with: string; /** The clip node the camera is about (its pose names the maker's address, which means nothing elsewhere). */ about?: string; /** The age of the system's star, seconds: with it a visit can work the worlds out again. */ age_s?: number; /** Where it was made, so a visit can open the same world. */ origin?: PostcardOrigin; /** The one flight a route card shows, when that flight is the campaign's own (travelogues TL7): its log as the kernel keeps it, made at sending as the clip is. A flight from a pack is never copied: the pack is named as needed. */ flight?: FlightClip }
   /** Kept inside its own campaign: the world is already there. */
   | { how: "here" };
+
+/** One flight's log carried by a sent route card (TL7): the construct, its name, the log's pieces and events, as the
+ * kernel's `flight_log` gives them (dates in seconds from the present). Read as data: never laid into a record. */
+export interface FlightClip {
+  construct: string;
+  name: string;
+  pieces: Json[];
+  events: { at_s: number; kind: string; mark?: string }[];
+}
+/** The most a carried flight may be, in bytes of JSON: one flight's pieces are a few kilobytes (design section 4). */
+export const FLIGHT_CLIP_MOST_BYTES = 100_000;
+
+/** A carried flight read leniently: null when it is not one, or too big to be one flight. */
+export function flightClipFrom(raw: unknown): FlightClip | null {
+  if (!isObj(raw) || typeof raw.construct !== "string" || !raw.construct || !Array.isArray(raw.pieces) || !raw.pieces.length) return null;
+  if (JSON.stringify(raw).length > FLIGHT_CLIP_MOST_BYTES) return null;
+  const events = (Array.isArray(raw.events) ? raw.events : [])
+    .filter((e): e is Record<string, unknown> => isObj(e) && typeof e.at_s === "number" && Number.isFinite(e.at_s) && typeof e.kind === "string")
+    .map((e) => ({ at_s: e.at_s as number, kind: e.kind as string, ...(typeof e.mark === "string" ? { mark: e.mark } : {}) }));
+  return { construct: raw.construct, name: typeof raw.name === "string" && raw.name ? plain(raw.name).slice(0, NAME_MAX) : raw.construct, pieces: raw.pieces as Json[], events };
+}
 
 /** Where a clip postcard was made (PC4 part 2): the universe and the addresses its bodies had there, with every
  * authored fact those bodies hold that shapes how they look (the clip keeps only the few a paste needs). A visit opens
@@ -179,7 +200,8 @@ function worldFrom(raw: unknown): PostcardWorld | string {
     const about = typeof raw.about === "string" && c.clip.nodes.some((n) => n.id === raw.about) ? raw.about : undefined;
     const age_s = typeof raw.age_s === "number" && Number.isFinite(raw.age_s) && raw.age_s > 0 ? raw.age_s : undefined;
     const origin = originFrom(raw.origin, c.clip.nodes);
-    return { how: "clip", clip: c.clip, packs, made_with, ...(about ? { about } : {}), ...(age_s ? { age_s } : {}), ...(origin ? { origin } : {}) };
+    const flight = raw.flight !== undefined ? flightClipFrom(raw.flight) : null;
+    return { how: "clip", clip: c.clip, packs, made_with, ...(about ? { about } : {}), ...(age_s ? { age_s } : {}), ...(origin ? { origin } : {}), ...(flight ? { flight } : {}) };
   }
   return "it does not say how to get its world";
 }
@@ -337,7 +359,11 @@ export function goesWith(p: Postcard): { bodies: string[]; facts: number; words:
   });
   // The origin's facts are the bodies' own (the clip's few are among them); a postcard without one has the clip's alone.
   const facts = w.origin ? new Set([...w.origin.facts.map((f) => `${f.address}|${f.field}`), ...c.events.map((e) => `${w.origin!.nodes[e.node] ?? e.node}|${e.field}`)]).size : c.events.length;
-  return { bodies, facts, words: `${listWords(bodies)}: ${facts === 1 ? "one fact" : `${facts} facts`}, nothing else.` };
+  // A route goes as one flight's log, or as the pack that holds it, named (TL7).
+  const rode = w.flight ? ` and ${w.flight.name}'s flight log` : "";
+  const extra = p.bookmark.route && !w.flight ? w.packs.filter((x) => !c.packs.some((y) => y.id === x.id)).map((x) => x.id) : [];
+  const tail = extra.length ? `, and it names ${listWords(extra)} for its route` : ", nothing else";
+  return { bodies, facts, words: `${listWords(bodies)}: ${facts === 1 ? "one fact" : `${facts} facts`}${rode}${tail}.` };
 }
 
 function listWords(xs: readonly string[]): string {

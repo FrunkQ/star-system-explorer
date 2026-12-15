@@ -8,6 +8,7 @@
 // differs from the campaign's now (question 7, Alex 13 Dec 2026). Pure: no clock, no DOM, no kernel. Presentation
 // only: never read by physics, never in the state hash. Every position on the way is the kernel's (`ships_at`,
 // `flight_track`); nothing here places a ship.
+import { flightClipFrom } from "./postcard.ts";
 import { fullApproach, type Approach, type ApproachWords, type FullApproach } from "./approach.ts";
 import { routeFrom, type RouteRef } from "./bookmark.ts";
 import { REDUCED_FADE_S, REDUCED_HOLD_S } from "./journey.ts";
@@ -203,4 +204,30 @@ export function routeHere(selected: string | null | undefined, tracks: ReadonlyM
   const tr = tracks.get(selected);
   if (!tr || !Number.isFinite(tr.from_s) || !Number.isFinite(tr.to_s) || !(tr.to_s > tr.from_s)) return null;
   return routeFrom({ ship: selected, from_s: Math.round(tr.from_s), to_s: Math.round(tr.to_s) });
+}
+
+/**
+ * How a route goes when its card is sent outside the campaign (TL7, design section 4): the campaign's own flight goes
+ * as a clip of its one log (made at sending, as the world clip is); a flight held from a pack (the History of
+ * spaceflight) goes as the pack named as needed, never copied; a route that is neither cannot go, and says why.
+ * `log` is the kernel's `flight_log` for the ship (a pack's flight is not in the record, so it has no pieces there);
+ * `pack` is the pack in force whose logs the chart holds, if any.
+ */
+export function routeForSending(
+  route: RouteRef,
+  log: unknown,
+  pack: { id: string; version: string } | null,
+): { flight: import("./postcard.ts").FlightClip } | { pack: { id: string; version: string } } | { why: string } {
+  const flight = flightClipFrom(log);
+  if (flight && flight.construct === route.ship) return { flight };
+  if (pack) return { pack };
+  return { why: `Its route (${route.ship}) is in neither this campaign's record nor a pack, so it cannot go with the card. Take the route off, or save the card instead.` };
+}
+
+/** A carried flight's events over a route's dates (TL7): the back of a sent card lists them with no kernel to ask. */
+export function flightEvents(f: Pick<import("./postcard.ts").FlightClip, "events">, from_s: number, to_s: number): RideEvent[] {
+  return f.events
+    .filter((e) => e.at_s >= from_s && e.at_s <= to_s)
+    .map((e) => ({ at_s: e.at_s, kind: e.kind, words: "", mark: e.mark ?? "" }))
+    .sort((a, b) => a.at_s - b.at_s);
 }
