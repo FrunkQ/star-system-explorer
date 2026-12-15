@@ -126,6 +126,9 @@ export interface Piece {
    * A panel with an axis lies face on to x: its root line runs from a0 to a1 along that axis, and it reaches `span`
    * along the other one (z for "y", y for "z"), as the arrays on a module at a station's side port do. */
   axis?: "y" | "z";
+  /** A panel lying flat across the x axis (a part whose look is "flat"): its root line, this long, runs across the
+   * span at (y, z) and the middle of x0..x1, and its face looks along x. Missing is a panel whose root runs along x. */
+  flat?: number;
   a0?: number;
   a1?: number;
   /** A body drawn with this many flat sides round (a box bus is 4, an octagonal bus 8) in place of a smooth round;

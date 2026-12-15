@@ -383,6 +383,14 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       const span = s.span_m ?? Math.max(4 * s.radius_m, s.length_m);
       // Its plane turned so it reaches straight out along its clock: Piece.roll_deg puts the span along
       // (cos roll, -sin roll) in (y, z), and outward at clock c is (sin c, cos c), so roll = c - 90.
+      if (s.look === "flat") {
+        // A wing lying flat across the body's axis, facing along it (four-wing arrays that face the Sun together:
+        // ATV, Orion, Skylab's telescope mount, Mariner): its root line runs round the body at its clock.
+        const t = Math.max(0.02, 0.01 * s.length_m);
+        const xm = q.x0 + s.length_m / 2;
+        out.push({ system, shape: "panel", x0: xm - t, x1: xm + t, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, roll_deg: q.roll_deg - 90, flat: s.length_m, label, part: q.key, member: q.key });
+        continue;
+      }
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
       continue;
     }
@@ -428,6 +436,18 @@ function turnedPieces(q: PlacedPart, system: SystemKind, label: string): Piece[]
     const base = { system, shape: "panel" as const, r0: s.radius_m, r1: s.radius_m, sweep: 0, label, part: q.key, member: q.key };
     // roll puts the span along (cos roll, -sin roll) in (y, z).
     const rollOf = (d: readonly number[]) => (Math.atan2(-d[2]!, d[1]!) * 180) / Math.PI;
+    if (s.look === "flat") {
+      // Flat across the part's axis: its width runs round the part (across = axis x reach), its face along the axis.
+      const across = [along[1]! * reach[2]! - along[2]! * reach[1]!, along[2]! * reach[0]! - along[0]! * reach[2]!, along[0]! * reach[1]! - along[1]! * reach[0]!];
+      if (la.k === 0) {
+        const t = Math.max(0.02, 0.01 * L);
+        out.push({ ...base, x0: c[0] - t, x1: c[0] + t, y: c[1], z: c[2], span, roll_deg: rollOf(reach), flat: L });
+      } else if (ra.k === 0) {
+        const x1 = c[0] + ra.sign * span;
+        out.push({ ...base, x0: Math.min(c[0], x1), x1: Math.max(c[0], x1), y: c[1] - (across[1]! * L) / 2, z: c[2] - (across[2]! * L) / 2, span: L, roll_deg: rollOf(across) });
+      } else out.push({ ...base, x0: c[0] - L / 2, x1: c[0] + L / 2, y: c[1], z: c[2], span, roll_deg: rollOf(reach) });
+      return out;
+    }
     if (la.k === 0) out.push({ ...base, x0: c[0] - L / 2, x1: c[0] + L / 2, y: c[1], z: c[2], span, roll_deg: rollOf(reach) });
     else if (ra.k === 0) {
       const x1 = c[0] + ra.sign * span;

@@ -93,6 +93,35 @@ test("Tiangong's lab modules at the side ports keep their arrays' width: face on
   }
 });
 
+test("four-wing arrays lie flat across the axis: ATV's X faces along the ship, Skylab's telescope wings face the Sun", () => {
+  const sp = (f: string) => json(`../../../store-packs/spaceflight-parts/${f}.json`);
+  const pal: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST, ...sp("builds/craft-parts").parts] };
+  const designs = sp("pack").provides.other.designs as { id: string; made: { build: never } }[];
+  const wingsOf = (id: string, member: RegExp) => {
+    const placed = placeBuild(designs.find((d) => d.id === id)!.made.build, pal);
+    return buildPieces(placed.placed).filter((p) => p.shape === "panel" && member.test(p.part ?? ""));
+  };
+  const extent = (w: never) => {
+    const [lo, hi] = shipMesh({ pieces: [w] } as never, { segments: 8, panel_m: 1 }).bounds;
+    return { lo, hi, ext: hi.map((v, i) => v - lo[i]!) };
+  };
+  const atv = wingsOf("atv", /^p\d+$/);
+  assert.equal(atv.length, 4);
+  for (const w of atv) {
+    const { lo, hi, ext } = extent(w as never);
+    // Thin along the ship's axis, and reaching well out from its 2.25 m hull in y and z.
+    assert.ok(ext[0]! < 0.3, `ATV wing ${w.part} is ${ext[0]!.toFixed(2)} m along x: it lies along the hull, not across it`);
+    const far = Math.max(Math.hypot(lo[1]!, lo[2]!), Math.hypot(hi[1]!, hi[2]!));
+    assert.ok(far > 6, `ATV wing ${w.part} reaches ${far.toFixed(1)} m out`);
+  }
+  const atm = wingsOf("skylab", /^p\d+$/).filter((p) => p.part !== "p8");
+  assert.equal(atm.length, 4);
+  for (const w of atm) {
+    const { ext } = extent(w as never);
+    assert.ok(Math.min(...ext) === ext[2] && ext[2]! < 0.3, `Skylab wing ${w.part}: ${ext.map((e) => e.toFixed(1)).join(" x ")}`);
+  }
+});
+
 test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
   const { buildLayout } = await import("../src/ship-build.ts");
   const { heldPack, shipKernel } = await import("./ship-kernel.ts");

@@ -141,6 +141,7 @@ function body(b: Builder, p: Piece, segments: number, panel: number): void {
 /** A flat panel in the x-y plane, root from x0 to x1 at y, reaching `span` out with its tip swept back, `t` thick. */
 function panelPiece(b: Builder, p: Piece, t: number, panel: number): void {
   if (p.axis && p.a0 !== undefined && p.a1 !== undefined) return acrossPanel(b, p, t, panel);
+  if (p.flat) return flatPanel(b, p, t, panel);
   const s = p.span ?? 0;
   const sw = p.sweep ?? 0;
   const corners: [number, number][] = [[p.x0, p.y], [p.x1, p.y], [p.x1 - sw, p.y + s], [p.x0 - sw, p.y + s]];
@@ -156,6 +157,28 @@ function panelPiece(b: Builder, p: Piece, t: number, panel: number): void {
     });
     // Keep both faces wound outward whichever way the panel reaches.
     const flip = face * Math.sign(s || 1) < 0;
+    flip ? b.i.push(q[0]!, q[2]!, q[1]!, q[0]!, q[3]!, q[2]!) : b.i.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
+  }
+}
+
+/** A panel lying flat across x (Piece.flat): its root line, `flat` long, runs across the span direction at (y, z),
+ * reaching `span` along (cos roll, -sin roll) in (y, z), `t` thick along x. */
+function flatPanel(b: Builder, p: Piece, t: number, panel: number): void {
+  const xm = (p.x0 + p.x1) / 2;
+  const s = p.span ?? 0;
+  const half = (p.flat ?? 0) / 2;
+  const a = ((p.roll_deg ?? 0) * Math.PI) / 180;
+  const out = [Math.cos(a), -Math.sin(a)];
+  const across = [Math.sin(a), Math.cos(a)];
+  const at = (u: number, v: number): [number, number] => [p.y + u * across[0]! + v * out[0]!, p.z + u * across[1]! + v * out[1]!];
+  const corners: [number, number][] = [[-half, 0], [half, 0], [half, s], [-half, s]];
+  for (const face of [1, -1]) {
+    const q = corners.map(([u, v]) => {
+      const [y, z] = at(u, v);
+      return b.vert(xm + face * t, y, z, face, 0, 0, u / panel, v / panel);
+    });
+    // (across, out, x) is left-handed, so the +x face winds the other way round.
+    const flip = face * Math.sign(s || 1) > 0;
     flip ? b.i.push(q[0]!, q[2]!, q[1]!, q[0]!, q[3]!, q[2]!) : b.i.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
   }
 }

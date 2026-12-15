@@ -215,7 +215,8 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
-    /// trusswork): presentation only.
+    /// trusswork, "flat" panel facing along its carrier's axis):
+    /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

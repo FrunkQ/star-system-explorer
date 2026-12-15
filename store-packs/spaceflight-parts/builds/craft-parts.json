@@ -4628,6 +4628,60 @@
    "check": "unverified"
   },
   {
+   "id": "sf-panel-flat",
+   "name": "solar array wing, flat across the axis",
+   "kind": "solar",
+   "alone": false,
+   "figures": {
+    "area_m2": {
+     "v": 1.0,
+     "unit": "m2",
+     "src": "geometry",
+     "mark": "derived",
+     "why": "its length times its span, one face"
+    }
+   },
+   "points": [
+    {
+     "id": "root",
+     "place": "hull",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.5,
+      0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "panel",
+    "length_m": 1,
+    "radius_m": 0.05,
+    "span_m": 1,
+    "look": "flat",
+    "shape_src": "a plain shape: its span is twenty times its radius, its width (length) lies round the hull, its face along the axis"
+   },
+   "scale": {
+    "law": "area",
+    "stretch": true,
+    "widen": true,
+    "with_area": [
+     "area_m2"
+    ],
+    "src": "geometry: widening it lengthens its span"
+   },
+   "credit": "authored",
+   "check": "unverified"
+  },
+  {
    "id": "sf-plate",
    "name": "flat deck or plate",
    "kind": "shell",
@@ -5558,6 +5612,238 @@
       -1,
       0,
       0
+     ]
+    },
+    {
+     "id": "top",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.5,
+      0,
+      2
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "bottom",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.5,
+      0,
+      -2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "left",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.5,
+      2,
+      0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "right",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.5,
+      -2,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.5,
+      2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.5,
+      2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.5,
+      -2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w5",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      1.5,
+      -2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w6",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.5,
+      -2,
+      -1.1
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "l1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.44999999999999996,
+      1.3,
+      -2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.44999999999999996,
+      -1.3,
+      -2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.55,
+      1.3,
+      -2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      2.55,
+      -1.3,
+      -2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
      ]
     }
    ],
@@ -7838,14 +8124,10 @@
     "profile": [
      [
       0,
-      0.35
+      0.95
      ],
      [
-      0.3,
-      0.6
-     ],
-     [
-      0.32,
+      0.02,
       1
      ],
      [
@@ -7853,7 +8135,7 @@
       1
      ]
     ],
-    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search; the engine bell drawn as the first 30 per cent"
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search; the drum alone: the SPS engine is its own part"
    },
    "scale": {
     "law": "volume",
@@ -7873,7 +8155,7 @@
    "alone": true,
    "figures": {
     "volume_m3": {
-     "v": 16.318,
+     "v": 31.044,
      "unit": "m3",
      "src": "geometry",
      "mark": "derived",
@@ -7933,7 +8215,7 @@
      "at": [
       1.4,
       0,
-      1.45
+      2.0
      ],
      "facing": [
       0,
@@ -7953,7 +8235,7 @@
      "at": [
       1.4,
       0,
-      -1.45
+      -2.0
      ],
      "facing": [
       0,
@@ -7972,7 +8254,7 @@
      ],
      "at": [
       1.4,
-      1.45,
+      2.0,
       0
      ],
      "facing": [
@@ -7992,7 +8274,7 @@
      ],
      "at": [
       1.4,
-      -1.45,
+      -2.0,
       0
      ],
      "facing": [
@@ -8008,8 +8290,8 @@
      "lines": [],
      "at": [
       0.4666666666666666,
-      1.45,
-      -0.7975
+      2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8024,8 +8306,8 @@
      "lines": [],
      "at": [
       1.4,
-      1.45,
-      -0.7975
+      2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8040,8 +8322,8 @@
      "lines": [],
      "at": [
       2.3333333333333335,
-      1.45,
-      -0.7975
+      2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8056,8 +8338,8 @@
      "lines": [],
      "at": [
       0.4666666666666666,
-      -1.45,
-      -0.7975
+      -2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8072,8 +8354,8 @@
      "lines": [],
      "at": [
       1.4,
-      -1.45,
-      -0.7975
+      -2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8088,8 +8370,8 @@
      "lines": [],
      "at": [
       2.3333333333333335,
-      -1.45,
-      -0.7975
+      -2.0,
+      -1.1
      ],
      "facing": [
       0,
@@ -8104,8 +8386,8 @@
      "lines": [],
      "at": [
       0.42,
-      0.9425,
-      -1.45
+      1.3,
+      -2.0
      ],
      "facing": [
       0,
@@ -8120,8 +8402,8 @@
      "lines": [],
      "at": [
       0.42,
-      -0.9425,
-      -1.45
+      -1.3,
+      -2.0
      ],
      "facing": [
       0,
@@ -8136,8 +8418,8 @@
      "lines": [],
      "at": [
       2.38,
-      0.9425,
-      -1.45
+      1.3,
+      -2.0
      ],
      "facing": [
       0,
@@ -8152,8 +8434,8 @@
      "lines": [],
      "at": [
       2.38,
-      -0.9425,
-      -1.45
+      -1.3,
+      -2.0
      ],
      "facing": [
       0,
@@ -8165,7 +8447,7 @@
    "shape": {
     "hint": "lathe",
     "length_m": 2.8,
-    "radius_m": 1.45,
+    "radius_m": 2.0,
     "profile": [
      [
       0,
@@ -12764,14 +13046,10 @@
     "profile": [
      [
       0,
-      0.3
+      0.95
      ],
      [
-      0.25,
-      0.5
-     ],
-     [
-      0.27,
+      0.03,
       1
      ],
      [
@@ -12779,7 +13057,7 @@
       1
      ]
     ],
-    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search; the drum alone: the main engine is its own part"
    },
    "scale": {
     "law": "volume",
@@ -16498,6 +16776,364 @@
      "volume_m3"
     ],
     "src": "geometry"
+   },
+   "credit": "authored",
+   "check": "unverified",
+   "year": 1970,
+   "year_src": "first flight"
+  },
+  {
+   "id": "lk-frame",
+   "name": "LK landing unit",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "top",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.55,
+      0,
+      1.3
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "bottom",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.55,
+      0,
+      -1.3
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "left",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.55,
+      1.3,
+      0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "right",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0.55,
+      -1.3,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.18333333333333335,
+      1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.55,
+      1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.9166666666666667,
+      1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "w4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.18333333333333335,
+      -1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w5",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.55,
+      -1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "w6",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.9166666666666667,
+      -1.3,
+      -0.7150000000000001
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    },
+    {
+     "id": "l1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.165,
+      0.8450000000000001,
+      -1.3
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.165,
+      -0.8450000000000001,
+      -1.3
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.935,
+      0.8450000000000001,
+      -1.3
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "l4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.935,
+      -0.8450000000000001,
+      -1.3
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "leg1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.2,
+      0.884,
+      0.884
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "leg2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.2,
+      -0.884,
+      0.884
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "leg3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.2,
+      -0.884,
+      -0.884
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "leg4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [],
+     "at": [
+      0.2,
+      0.884,
+      -0.884
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 1.1,
+    "radius_m": 1.3,
+    "look": "open",
+    "shape_src": "estimated: rounded from the agencies' pages and photographs; a drawing size, unverified until the paper search"
+   },
+   "scale": {
+    "law": "volume",
+    "stretch": true,
+    "widen": true,
+    "src": "a drawing size only: no figure follows it"
    },
    "credit": "authored",
    "check": "unverified",
