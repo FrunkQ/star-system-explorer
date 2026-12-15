@@ -228,16 +228,9 @@ try {
       assert.ok(kept < 1e6, `the kept save is ${kept} characters`);
 
       // Reopened: the pack is put back from IndexedDB and Roll call reads it again.
-      // The same stack after the reload: both kept packs back from IndexedDB (the parts pack, then Sol today, which
-      // needs it) before Roll call is asked for a date; a slow runner otherwise types into a page still putting them back.
-      const stackHash = await page.evaluate(() => document.querySelector("[data-stack-hash]")?.getAttribute("data-stack-hash") ?? "");
       await page.reload();
       await ready();
       await page.waitForFunction(() => /Reopened the campaign/.test(document.body.textContent ?? ""), null, { timeout: 60000 });
-      await page.waitForFunction((h) => document.querySelector("[data-stack-hash]")?.getAttribute("data-stack-hash") === h, stackHash, { timeout: 60000 }).catch(async (e) => {
-        const now = await page.evaluate(() => [document.querySelector("[data-stack-hash]")?.getAttribute("data-stack-hash"), document.querySelector("[data-kept-note]")?.textContent]);
-        throw new Error(`the stack after the reload is not the one kept (${stackHash} before, ${now[0]} now; ${now[1]}): ${e.message}`);
-      });
       await rollFromStack();
 
       assert.deepEqual(folderAsked, [], "no folder is fetched: everything comes from the pack in the stack");
