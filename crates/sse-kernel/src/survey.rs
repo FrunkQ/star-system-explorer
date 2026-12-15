@@ -472,6 +472,10 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                 }),
                 // OC1: the gyres' warm and cold current lines (empty without gyres).
                 "currents": l.currents,
+                // Climate zones on the wear's cube grid (one character a cell, `.`
+                // under the sea) and the climate's extremes, the same places the
+                // register lists as `climate@<role>`.
+                "zones": sv.climate_map.as_ref().map(|cm| zones_json(cs, cm)),
                 // Tides and wind waves, from the formula blocks.
                 "sea": crate::sea::summary(r.reference, cs, &body, k, &moons),
                 // W8: the main gas's ice moving between ground and air.
@@ -555,6 +559,57 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         o.insert("register".into(), reg_json);
     }
     Ok(out)
+}
+
+/// A world's climate zones and extremes for screens: the cube grid's size,
+/// a code character per cell, each area's label, rule and share of the
+/// land, and each extreme where it stands.
+fn zones_json(
+    cs: &sse_climate::ClimateSettings,
+    cm: &sse_surface::climate_map::ClimateMap,
+) -> serde_json::Value {
+    let shares = cm.shares();
+    let areas: Vec<serde_json::Value> = cm
+        .areas
+        .iter()
+        .zip(shares)
+        .map(|(a, share)| {
+            serde_json::json!({
+                "area": a,
+                "label": cs.areas.labels.get(a).cloned().unwrap_or_else(|| a.clone()),
+                "because": cs.areas.rules.iter().find(|r| &r.area == a).map(|r| r.because.clone()).unwrap_or_default(),
+                "share": share,
+            })
+        })
+        .collect();
+    let extremes: Vec<serde_json::Value> = cm
+        .extremes
+        .iter()
+        .map(|x| {
+            let name = sse_surface::climate_map::ROLES
+                .iter()
+                .find(|r| r.0 == x.role)
+                .map(|r| r.1)
+                .unwrap_or_default();
+            serde_json::json!({
+                "id": format!("climate@{}", x.role),
+                "role": x.role,
+                "name": name,
+                "lat_deg": sse_core::math::asin(x.dir[2].clamp(-1.0, 1.0)).to_degrees(),
+                "lon_deg": sse_core::math::atan2(x.dir[1], x.dir[0]).to_degrees(),
+                "value": x.value,
+                "height_m": x.height_m,
+                "area": x.area,
+                "because": x.because,
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "n": cm.n,
+        "codes": cm.codes_text(),
+        "areas": areas,
+        "extremes": extremes,
+    })
 }
 
 /// The first `limit` of `order` (all when 0), back in their original order.

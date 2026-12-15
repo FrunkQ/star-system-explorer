@@ -96,6 +96,7 @@ export * from "./placed-lights.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
 export * from "./points-of-interest.ts";
+export * from "./planet-map.ts";
 export * from "./map-controls.ts";
 export * from "./place-event.ts";
 export * from "./atlas/index.ts";

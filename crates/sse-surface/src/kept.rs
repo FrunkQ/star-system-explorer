@@ -44,13 +44,14 @@ impl Survey {
         let mut h = sse_kept::Hashing::new("sse-surface.survey");
         h.bytes(&ak.0);
         let rest = format!(
-            "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
+            "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
             self.envelope,
             self.level,
             self.aerostat,
             self.tubes,
             self.seed,
             self.climate,
+            self.climate_map,
             self.stages,
             self.weathering,
             self.ice_ground,

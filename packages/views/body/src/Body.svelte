@@ -11,9 +11,11 @@
   no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
   const climates = new Map<string, ClimateSummary>();
+  // The planet map's places (the survey register's, read with the climate when the map opens); kept per system and body.
+  const mapPlaces = new Map<string, { list: Landmark[]; made: PointOfInterest[]; measured: boolean }>();
 </script>
 
 <script lang="ts">
@@ -31,6 +33,8 @@
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
+  import PlanetMap from "./PlanetMap.svelte";
+  import { poisFromPlaces, type MapOverlay } from "../../../ui-contract/src/index.ts";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
@@ -151,7 +155,50 @@
       climateOpen = false;
       climateBusy = false;
       climateFailed = null;
+      places = mapPlaces.get(key) ?? null;
+      mapOpen = false;
+      mapBusy = false;
+      mapFailed = null;
+      zonesOnGlobe = false;
     });
+  });
+
+  // The planet map: one flat map with overlays switched on together (points of interest, climate zones, ocean
+  // currents). Opening it reads the climate and the register's places in one quick survey (kept by the kernel).
+  let places = $state.raw<{ list: Landmark[]; made: PointOfInterest[]; measured: boolean } | null>(null);
+  let mapOpen = $state(false);
+  let mapBusy = $state(false);
+  let mapFailed = $state<string | null>(null);
+  let mapOn = $state<MapOverlay[]>(["places", "zones", "currents"]);
+  /** The climate zones laid over the globe's land too. */
+  let zonesOnGlobe = $state(false);
+  async function openMap(overlays?: MapOverlay[]) {
+    if (overlays) mapOn = overlays;
+    if (mapOpen && !overlays) return void (mapOpen = false);
+    mapOpen = true;
+    const sub = subject;
+    if ((climate && places) || !sub) return;
+    const key = `${scene.system}|${sub.address}`;
+    mapBusy = true;
+    mapFailed = null;
+    const r = await ctx.session.surveyClimate(scene.system, sub.address, { places: 60 });
+    // The world's record: hand-made places (NAV5), and whether its ground is measured (L7: no made-up names then).
+    const rs = r.ok ? await ctx.session.resolvedSystem(scene.system) : null;
+    if (ws.selection !== sub.address) return;
+    mapBusy = false;
+    if (!r.ok) return void (mapFailed = r.message);
+    const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
+    const f = facts[sub.address] ?? {};
+    const p = { list: r.places ?? [], made: poisFromPlaces(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
+    climates.set(key, r.climate);
+    climate = r.climate;
+    mapPlaces.set(key, p);
+    places = p;
+  }
+  const globeZones = $derived(zonesOnGlobe ? (climate?.zones ?? null) : null);
+  $effect(() => {
+    const z = globeZones;
+    untrack(() => run)?.setZones(z);
   });
   async function toggleClimate() {
     if (climateOpen) return void (climateOpen = false);
@@ -630,6 +677,8 @@
     });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
+    const z0 = untrack(() => globeZones);
+    if (z0) r.setZones(z0);
     // Read untracked: a giant's better face (its coloured decks first, then its storms and stirring) goes to this
     // runtime by the decks effect above; read here tracked, each one tore the globe down and built it again, a blank
     // frame each time (9 Dec 2026).
@@ -950,10 +999,22 @@
           </dd>
           {#if climateOpen && climate}
             <div class="span">
-              <ClimateWhy {climate} label={subject.label} depth={ws.depth ?? "science"} from={() => climateBtn} onclose={() => (climateOpen = false)} />
+              <ClimateWhy {climate} label={subject.label} depth={ws.depth ?? "science"} from={() => climateBtn} onclose={() => (climateOpen = false)} onmap={() => openMap(["zones", "currents"])} />
             </div>
           {:else if climateOpen && climateFailed}
             <p class="note span" data-climate-failed>No climate: {climateFailed}</p>
+          {/if}
+          <dt>Map</dt>
+          <dd data-map>
+            <button class="link" aria-expanded={mapOpen} data-map-toggle onclick={() => openMap()}>{mapBusy ? "Reading the map…" : mapOpen ? "Hide the map" : "Show the map"}</button>
+            {#if mapOpen && climate?.zones?.areas.length}<label class="inline"><input type="checkbox" bind:checked={zonesOnGlobe} data-zones-globe /> Climate zones on the globe</label>{/if}
+          </dd>
+          {#if mapOpen && climate}
+            <div class="span">
+              <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} />
+            </div>
+          {:else if mapOpen && mapFailed}
+            <p class="note span" data-map-failed>No map: {mapFailed}</p>
           {/if}
           {#if epoch !== undefined}
             <dt>As of</dt>
@@ -1175,6 +1236,10 @@
     background: var(--sse-line);
   }
   .photos a,
+  .inline {
+    margin-left: 10px;
+    font-size: 12px;
+  }
   .link {
     font: inherit;
     color: var(--sse-accent);
