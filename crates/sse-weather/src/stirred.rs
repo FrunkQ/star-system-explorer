@@ -210,7 +210,7 @@ fn frame(lat: f64, lon: f64) -> ([f64; 3], [f64; 3]) {
 /// Which band a latitude is in, as [`bands`] lists them.
 fn band_of(l: &GiantLayout, lat: f64) -> usize {
     let j = l.jets.max(1) as usize;
-    let k = ((m::sin(lat.abs() / DEG) * j as f64) as usize).min(j - 1);
+    let k = (sse_climate::circulation::giant_band_x(l.jets, lat) as usize).min(j - 1);
     if lat >= 0.0 {
         k
     } else {

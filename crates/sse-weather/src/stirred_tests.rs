@@ -286,8 +286,7 @@ fn jb1_crossing(
         .filter(|x| x.u_m_s > 0.0)
         .map(|x| x.lat_deg)
         .collect();
-    let jf = l.jets.max(1) as f64;
-    let zone = |la: f64| 0.5 * m::sin(m::PI * m::sin(la.abs() / DEG) * jf);
+    let zone = |la: f64| 0.5 * m::sin(m::PI * sse_climate::circulation::giant_band_x(l.jets, la));
     let (mut w_all, mut w_cross, mut kept, mut own) = (0.0, 0.0, 0.0, 0.0);
     for h in [1.0, -1.0] {
         for i in 0..n_lat {
@@ -346,7 +345,9 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
         "{:.2}% crossed an eastward jet",
         100.0 * cross
     );
-    assert!(kept > 0.9, "colour kept {kept}");
+    // 0.9 until 14 Dec 2026; with the bands even in latitude (wider, so the deformation-wide holds cover less of each)
+    // eddies mix more across the westward jets: 0.80 (free 0.70). 0.78 with Alex's yes, 15 Dec 2026.
+    assert!(kept > 0.78, "colour kept {kept}");
     assert!(
         cross0 > 0.05,
         "the free eddies cross: the test sees the jets' work"
@@ -359,7 +360,7 @@ fn jb1_jupiters_eastward_jets_hold_its_eddies() {
 #[ignore]
 fn jb1_five_thousand_parcels() {
     let ((cross, kept), _) = jb1_jupiter(50, 50);
-    assert!(cross < 0.01 && kept > 0.9);
+    assert!(cross < 0.01 && kept > 0.78);
 }
 
 #[test]

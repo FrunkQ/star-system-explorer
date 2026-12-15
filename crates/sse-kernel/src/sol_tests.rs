@@ -3254,10 +3254,19 @@ fn jupiters_belts_and_zones_stand_against_hubble() {
         let ratio = belt[i] / zone[i];
         let want = opal_belt[i] / opal_zone[i];
         eprintln!("{} nm: zone {:.3} (Hubble {:.3}), belt {:.3} (Hubble {:.3}), belt over zone {ratio:.3} (Hubble {want:.3})", nm[i], zone[i], opal_zone[i], belt[i], opal_belt[i]);
+        // 0.10: the 13 Dec state (green 0.76 against 0.63, belts too faint to see on screen) fails it.
         assert!(
-            (ratio - want).abs() <= 0.15,
+            (ratio - want).abs() <= 0.10,
             "{} nm: the belt over the zone {ratio:.3} against Hubble's {want:.3}",
             nm[i]
+        );
+        // The belt itself within 10% of Hubble's at every wavelength (13 Dec: 12% too light in green).
+        assert!(
+            (belt[i] / opal_belt[i] - 1.0).abs() <= 0.10,
+            "{} nm: the belt {:.3} against Hubble's {:.3}",
+            nm[i],
+            belt[i],
+            opal_belt[i]
         );
         assert!(
             (zone[i] / opal_zone[i] - 1.0).abs() <= 0.10,
@@ -3267,4 +3276,28 @@ fn jupiters_belts_and_zones_stand_against_hubble() {
             opal_zone[i]
         );
     }
+    // A broad North Equatorial Belt, as Hubble's (about 7 to 18N, 11 degrees): the run of 2 degree rows around the
+    // darkest that stay darker in green than halfway between it and the zone. The bands spaced in sin(latitude)
+    // before 14 Dec 2026 gave belts about 4 degrees wide.
+    let rows = band(0.0, 30.0);
+    let darkest = (0..rows.len())
+        .min_by(|&x, &y| rows[x][1].total_cmp(&rows[y][1]))
+        .unwrap();
+    let half = 0.5 * (rows[darkest][1] + zone[1]);
+    let mut lo = darkest;
+    while lo > 0 && rows[lo - 1][1] < half {
+        lo -= 1;
+    }
+    let mut hi = darkest;
+    while hi + 1 < rows.len() && rows[hi + 1][1] < half {
+        hi += 1;
+    }
+    let wide = 2.0 * (hi - lo + 1) as f64;
+    eprintln!(
+        "the darkest belt north of the equator is {wide:.0} degrees wide (Hubble's about 11)"
+    );
+    assert!(
+        wide >= 6.0,
+        "the belt is {wide:.0} degrees wide, Hubble's about 11"
+    );
 }

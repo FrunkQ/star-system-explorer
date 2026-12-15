@@ -632,6 +632,8 @@ pub fn imprint(
             particle_radius_um: fs.dust.particle_radius_um,
             at_nm: 0.0,
             absorption: 1.0,
+            at_bar: None,
+            width_ln_p: 0.0,
         });
     }
     // The same row's wet side: a world whose surface liquid rains out of its air keeps a thin haze of fine grains
@@ -653,6 +655,8 @@ pub fn imprint(
                 particle_radius_um: eh.particle_radius_um,
                 at_nm: 0.0,
                 absorption: 1.0,
+                at_bar: None,
+                width_ln_p: 0.0,
             });
         }
     }
@@ -825,6 +829,8 @@ pub fn imprint(
                     particle_radius_um: fs.dust.particle_radius_um,
                     at_nm: 0.0,
                     absorption: 1.0,
+                    at_bar: None,
+                    width_ln_p: 0.0,
                 });
                 cell.layers[0].turbulence = cell.layers[0].turbulence.max(0.5 * core);
             }
