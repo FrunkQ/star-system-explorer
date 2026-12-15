@@ -14,7 +14,9 @@ test("History of spaceflight introduces itself: well formed, with a walk that ca
   assert.equal(p!.pack, "sse.sol-today");
   assert.equal(p!.headline, "History of spaceflight");
   assert.equal(p!.walk?.id, "history-of-spaceflight");
-  assert.deepEqual(p!.opens, { screen: "rollcall" });
+  assert.deepEqual(p!.opens, { screen: "postcards" }, "a pack with postcards starts on them");
+  assert.ok(p!.postcards >= 10);
+  assert.equal(p!.walk?.steps[0]?.id, "postcards");
 });
 
 test("introduction is a neutral key of the pack contents table: never physics, read by screens", () => {
@@ -45,4 +47,14 @@ test("a walk is dropped, not the introduction, when it cannot be played here or 
   assert.equal(packIntros([pack("p", { what: "x", walk: { ...walk, needs: ["globe-bands"] } })], built)[0]!.walk, null);
   assert.equal(packIntros([pack("p", { what: "x", walk })], built, new Set(["my-pack"]))[0]!.walk, null);
   assert.equal(packIntros([pack("p", { what: "x", needs: ["globe-bands"] })], built).length, 0, "an introduction that needs something unbuilt is held");
+});
+
+test("a pack with postcards is offered even with no introduction, opening on its postcards", () => {
+  const sets = [{ schema: "sse.postcards/1", id: "s", title: "S", cards: [{}, {}] }];
+  const p = { id: "a.cards", version: "1.0.0", provides: { other: { about: { label: "Cards", text: "Two places." }, postcard_sets: sets } } };
+  const [got] = packIntros([p], built);
+  assert.equal(got!.what, "Two places.");
+  assert.equal(got!.postcards, 2);
+  assert.deepEqual(got!.opens, { screen: "postcards" });
+  assert.equal(packIntros([{ ...p, provides: { other: { about: { label: "Cards" } } } }], built).length, 0, "no postcards, no introduction: nothing");
 });

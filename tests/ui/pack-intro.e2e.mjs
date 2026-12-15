@@ -2,7 +2,7 @@
 // (scripts/build-shell.sh first). A fresh start sheet offers no pack: packs stay optional. Then History of spaceflight
 // (and the parts pack it needs) is added as files through Campaign…, like any pack; the start sheet, reopened from
 // More, offers it at the top with what it is and how it is used, and "Show me how" plays the pack's own walk to its
-// end on the real app by doing what each step asks: Roll call, stepping the campaign's date, the craft on the chart,
+// end on the real app by doing what each step asks: a mission postcard and Go there, Roll call, stepping the campaign's date, the craft on the chart,
 // the clock. The walk is the pack's, so no walk in it promises what the app does not do.
 // Usage: node tests/ui/pack-intro.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
@@ -58,6 +58,7 @@ try {
   for (const l of intro.how) assert.ok(text.includes(l), `how: ${l}`);
   const [introTop, alphaTop] = await Promise.all([card, page.locator("[data-alpha]")].map((l) => l.evaluate((e) => e.getBoundingClientRect().top)));
   assert.ok(introTop < alphaTop, "offered at the top");
+  assert.ok(Number(await card.locator("[data-pack-postcards]").getAttribute("data-pack-postcards")) >= 10, "it starts on its postcards");
   await shot(page, "start-sheet");
 
   // Show me how: the pack's walk, played as walks.e2e plays the app's own.
@@ -68,8 +69,8 @@ try {
     if (phase !== "done" && s.target && s.gesture !== "none") {
       const t = page.locator("[data-walk-target]").first();
       await t.waitFor({ timeout: 60000 }).catch(() => assert.fail(`step ${s.id} found no control on the page`));
-      // A craft on the chart is pressed as a pointer goes down (ShipsLayer).
-      if (s.id === "craft") await t.dispatchEvent("pointerdown"), await t.dispatchEvent("pointerup");
+      // A craft on Chart 2D is pressed as a pointer goes down (ShipsLayer, an SVG mark); on Chart 3D it is a button.
+      if ((await t.evaluate((e) => e.tagName.toLowerCase())) === "g") await t.dispatchEvent("pointerdown"), await t.dispatchEvent("pointerup");
       else await t.click();
     }
     await shot(page, `walk-${i + 1}-${s.id}`);

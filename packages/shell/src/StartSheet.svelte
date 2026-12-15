@@ -154,8 +154,10 @@
             <p class="what">{p.what}</p>
             {#if p.how.length}<ul class="how">{#each p.how as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
             <p class="acts">
-              {#if p.walk}<button type="button" class="go" disabled={!ready} onclick={() => open({ walk: p.walk!.id })} data-pack-walk={p.walk.id}>{walked.includes(p.walk.id) ? "Walk me through it again" : "Show me how"} ›</button>{/if}
-              {#if p.opens}<button type="button" class="linkbtn" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack}>Open it ›</button>{/if}
+              <!-- A pack with postcards starts on them (Alex, 15 Dec 2026); its walk is beside them. -->
+              {#if p.opens && p.postcards}<button type="button" class="go" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack} data-pack-postcards={p.postcards}>{p.postcards === 1 ? "See its postcard" : `See its ${p.postcards} postcards`} ›</button>{/if}
+              {#if p.walk}<button type="button" class="go" class:alt={!!p.postcards} disabled={!ready} onclick={() => open({ walk: p.walk!.id })} data-pack-walk={p.walk.id}>{walked.includes(p.walk.id) ? "Walk me through it again" : "Show me how"} ›</button>{/if}
+              {#if p.opens && !p.postcards}<button type="button" class="linkbtn" disabled={!ready} onclick={() => open(p.opens!)} data-pack-open={p.pack}>Open it ›</button>{/if}
             </p>
           </article>
         {/each}
@@ -349,6 +351,10 @@
     background: var(--sse-ink);
     color: var(--sse-ground);
     cursor: pointer;
+  }
+  .intro .go.alt {
+    background: transparent;
+    color: var(--sse-ink);
   }
   .intro .go:disabled {
     opacity: 0.5;

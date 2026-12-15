@@ -3,7 +3,9 @@
 // any pack: an optional `provides.other.introduction` (a neutral key of `crates/sse-pack/pack-contents.json`, never
 // physics) says what the pack is, a few lines on how it is used, and carries a guided walk (`sse.guide/1`, the same
 // documents the front page's own walks are) that shows it on the real app. The start sheet offers every added pack
-// that has one, at the top. Packs stay optional: an introduction shows only once a pack has been added by hand.
+// that has one, at the top. A pack that carries postcards (`provides.other.postcard_sets`) starts there (Alex, 15 Dec
+// 2026: "make the spaceflight pack (or any pack with postcards) starts on that postcards level"): it is offered even
+// without an introduction, and "Open it" goes to the postcards unless its introduction says otherwise. Packs stay optional: an introduction shows only once a pack has been added by hand.
 // Writing one is Orac's (his handbook's passage "pack-introductions"); an editor for it can follow.
 import { checkGuide, guideShown, type GuideDoc } from "./guide.ts";
 import type { StartOpens } from "./start.ts";
@@ -36,7 +38,12 @@ export interface PackIntro {
   opens: StartOpens | null;
   /** The walk, when it is well formed and can be played here. */
   walk: GuideDoc | null;
+  /** How many postcards the pack carries, over all its sets (0: none). */
+  postcards: number;
 }
+
+/** The postcards screen: where a pack with postcards starts. */
+export const POSTCARDS_OPENS: StartOpens = { screen: "postcards" };
 
 const LINES_MAX = 6;
 
@@ -63,17 +70,29 @@ export function packIntros(packs: readonly unknown[], built: ReadonlySet<string>
   const out: PackIntro[] = [];
   const seen = new Set<string>();
   for (const p of [...packs].reverse()) {
-    const doc = p as { id?: unknown; version?: unknown; provides?: { other?: { introduction?: unknown; about?: { label?: unknown; title?: unknown } } } } | null;
-    const intro = doc?.provides?.other?.introduction;
-    if (!intro || typeof doc?.id !== "string" || seen.has(doc.id)) continue;
-    if (checkIntroduction(intro).length) continue;
-    const i = intro as PackIntroduction;
+    const doc = p as { id?: unknown; version?: unknown; provides?: { other?: { introduction?: unknown; postcard_sets?: unknown; about?: { label?: unknown; title?: unknown; text?: unknown } } } } | null;
+    if (typeof doc?.id !== "string" || seen.has(doc.id)) continue;
+    const other = doc.provides?.other;
+    const postcards = postcardCount(other?.postcard_sets);
+    const about = other?.about;
+    const intro = other?.introduction;
+    let i: PackIntroduction;
+    if (intro !== undefined && !checkIntroduction(intro).length) i = intro as PackIntroduction;
+    // No introduction (or a broken one): a pack with postcards still offers them, in its own words.
+    else if (postcards && typeof about?.text === "string" && about.text.trim()) i = { what: about.text };
+    else continue;
     if (!(i.needs ?? []).every((n) => built.has(n))) continue;
     seen.add(doc.id);
-    const about = doc.provides?.other?.about;
     const label = typeof about?.label === "string" ? about.label : typeof about?.title === "string" ? about.title : doc.id;
     const walk = i.walk && !taken.has(i.walk.id) && guideShown(i.walk, built) ? i.walk : null;
-    out.push({ pack: doc.id, version: typeof doc.version === "string" ? doc.version : "", label, headline: i.headline ?? label, what: i.what, how: i.how ?? [], opens: i.opens ?? null, walk });
+    const opens = i.opens ?? (postcards ? POSTCARDS_OPENS : null);
+    out.push({ pack: doc.id, version: typeof doc.version === "string" ? doc.version : "", label, headline: i.headline ?? label, what: i.what, how: i.how ?? [], opens, walk, postcards });
   }
   return out;
+}
+
+/** The cards in a pack's postcard sets (`sse.postcards/1` documents), counted. */
+function postcardCount(sets: unknown): number {
+  if (!Array.isArray(sets)) return 0;
+  return sets.reduce((n: number, x) => n + (x && typeof x === "object" && Array.isArray((x as { cards?: unknown }).cards) ? (x as { cards: unknown[] }).cards.length : 0), 0);
 }

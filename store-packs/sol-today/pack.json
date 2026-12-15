@@ -26,21 +26,22 @@
         "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
       },
       "introduction": {
-        "what": "Real spaceflight from Sputnik to now on this campaign's Solar System: every orbital launch, every station, everyone who has flown, and a flight log for every craft that left Earth orbit.",
+        "what": "Real spaceflight from Sputnik to now on this campaign's Solar System: every orbital launch, every station, everyone who has flown, and a flight log for every craft that left Earth orbit. Ten showcase missions each have a postcard that flies the whole mission.",
         "how": [
+          "Start with a mission postcard: Go there flies it, from launch to its end.",
           "Roll call says who was in space on any day, and aboard what.",
           "Step from launch to launch, or type a date; the whole campaign's clock moves with you.",
           "The chart draws the craft flying on that date. Press one to follow it and draw its path.",
           "Play on the ruler runs the clock, and the craft fly their real paths."
         ],
         "opens": {
-          "screen": "rollcall"
+          "screen": "postcards"
         },
         "walk": {
           "schema": "sse.guide/1",
           "id": "history-of-spaceflight",
           "title": "History of spaceflight",
-          "summary": "Roll call, the clock and the craft on the chart",
+          "summary": "Mission postcards, Roll call, the clock and the craft on the chart",
           "opens": {
             "door": "sol"
           },
@@ -48,6 +49,50 @@
             "sol"
           ],
           "steps": [
+            {
+              "id": "postcards",
+              "caption": "This pack starts on its postcards: one for each showcase mission, from Apollo 11 to the James Webb Space Telescope.",
+              "target": {
+                "css": ".rail [data-go=\"postcards\"]"
+              },
+              "turn": "Your turn: open Postcards.",
+              "done": {
+                "screen": "postcards"
+              }
+            },
+            {
+              "id": "mission",
+              "caption": "Press a mission to turn its card over.",
+              "target": {
+                "css": "[data-postcard-row=\"set:sse.sol-today.missions\"] [data-postcard-tile]"
+              },
+              "turn": "Your turn: press a mission.",
+              "done": {
+                "shows": "[data-postcard-go]"
+              }
+            },
+            {
+              "id": "fly",
+              "caption": "Go there flies the mission on the real clock, from launch to its end. The bar at the top rides it event by event.",
+              "target": {
+                "css": "[data-postcard-go]"
+              },
+              "turn": "Your turn: press Go there.",
+              "done": {
+                "pressed": true
+              }
+            },
+            {
+              "id": "leave",
+              "caption": "Leave the ride when you have seen enough. The campaign stays on the mission's date.",
+              "target": {
+                "css": "[data-ride-leave]"
+              },
+              "turn": "Your turn: press Leave.",
+              "done": {
+                "pressed": true
+              }
+            },
             {
               "id": "rollcall",
               "caption": "Roll call is where this pack lives: who was in space on any day, and aboard what.",
@@ -82,16 +127,8 @@
               }
             },
             {
-              "id": "type",
-              "caption": "Type a day such as 20 July 1969 and press Enter, or Escape to stay where you are.",
-              "target": {
-                "css": "[data-rollcall-type]"
-              },
-              "gesture": "none"
-            },
-            {
               "id": "craft",
-              "caption": "Each arrow on the chart is a craft flying on this date. Press one to follow it: its path so far is drawn in ink, the plan ahead in pencil.",
+              "caption": "Each arrow or pin on the chart is a craft flying on this date. Press one to follow it: its path so far is drawn in ink, the plan ahead in pencil.",
               "target": {
                 "css": ".area-chart [data-ship]"
               },
