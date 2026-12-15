@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookmarksFrom, makeBookmark, type Whereabouts } from "../src/bookmark.ts";
+import { cardsFrom, makeCard, type Whereabouts } from "../src/bookmark.ts";
 import { checkPose, fovToFit, globeOfPose, poseFrom, poseOfGlobe, type Pose } from "../src/pose.ts";
 import {
   DEFAULT_MESSAGE,
@@ -59,17 +59,17 @@ test("the kept box decides the field of view on any screen shape", () => {
 });
 
 test("a bookmark keeps the camera, and a bad camera is dropped, never the bookmark", () => {
-  const b = makeBookmark([], at, "Mars", "Globe");
+  const b = makeCard([], at, "Mars", "Globe");
   assert.deepEqual(b.pose, pose);
-  assert.ok(!("pose" in makeBookmark([], { ...at, pose: null }, "Mars", "Globe")));
-  const [read] = bookmarksFrom([{ ...b, pose: { about: "u:sol/mars", eye_dir: "north" } }]);
+  assert.ok(!("pose" in makeCard([], { ...at, pose: null }, "Mars", "Globe")));
+  const [read] = cardsFrom([{ ...b, pose: { about: "u:sol/mars", eye_dir: "north" } }]);
   assert.equal(read?.name, "Mars, Globe");
   assert.ok(!("pose" in read!));
-  assert.deepEqual(bookmarksFrom([b])[0]!.pose, pose);
+  assert.deepEqual(cardsFrom([b])[0]!.pose, pose);
 });
 
 test("inside a campaign a bookmark with a camera and a fixed date is a postcard", () => {
-  const b = makeBookmark([], at, "Mars", "Globe");
+  const b = makeCard([], at, "Mars", "Globe");
   assert.ok(isPostcard(b));
   assert.ok(!isPostcard({ ...b, at_yr: null }));
   assert.ok(!isPostcard({ ...b, pose: undefined }));
@@ -165,7 +165,7 @@ test("an authored place goes through what the maker's seat can see", () => {
   // A body the seat cannot see takes everything under it with it.
   assert.deepEqual(clipThroughSeat(clip, { body: (n) => n.id !== "n1", fact: () => true })!.nodes.map((n) => n.id), ["n0", "n3"]);
   assert.equal(clipThroughSeat(clip, { body: () => false, fact: () => true }), null);
-  const p = envelope(fixDate(makeBookmark([], at, "Vault", "Globe"), 1), { how: "clip", clip: seen, packs: seen.packs, made_with: "4.0.0" });
+  const p = envelope(fixDate(makeCard([], at, "Vault", "Globe"), 1), { how: "clip", clip: seen, packs: seen.packs, made_with: "4.0.0" });
   assert.deepEqual(goesWith(p).bodies, ["Kestrel", "Vault", "Pip"]);
   assert.match(goesWith(p).words, /Kestrel, Vault and Pip: 4 facts, nothing else/);
   assert.ok(checkPostcard(JSON.parse(postcardText(p))).ok);
@@ -179,9 +179,9 @@ test("the back lists the packs needed with their state; the shop takes only publ
   assert.deepEqual(need.map((n) => [n.id, n.state, n.have]), [["base-physics", "have", undefined], ["kestrel-reach", "paid", undefined], ["traveller", "other-version", "1.9.0"]]);
   assert.match(shopRefusal(p, (id) => id !== "kestrel-reach")!, /does not hold kestrel-reach/);
   assert.equal(shopRefusal(p, () => true), null);
-  const authored = envelope(fixDate(makeBookmark([], at, "Vault", "Globe"), 1), { how: "clip", clip, packs: [], made_with: "4.0.0" });
+  const authored = envelope(fixDate(makeCard([], at, "Vault", "Globe"), 1), { how: "clip", clip, packs: [], made_with: "4.0.0" });
   assert.match(shopRefusal(authored, () => true)!, /publish this world first/);
-  assert.match(shopRefusal(envelope(fixDate(makeBookmark([], at, "x", "y"), 1), { how: "here" }), () => true)!, /packed/);
+  assert.match(shopRefusal(envelope(fixDate(makeCard([], at, "x", "y"), 1), { how: "here" }), () => true)!, /packed/);
 });
 
 test("nothing about players travels", () => {
@@ -215,13 +215,13 @@ test("a visit lays a clip out as a system of its own, the star on the system's o
 });
 
 test("a postcard's origin carries the world's own facts, never notes, and only at its own addresses", () => {
-  const b = fixDate(makeBookmark([], at, "Vault", "Body"), 4.6e9);
+  const b = fixDate(makeCard([], at, "Vault", "Body"), 4.6e9);
   const origin = {
     universe: { id: "kestrel", seed: "kestrel reach campaign" },
     system: "u:kestrel/sys:1",
     nodes: { n0: "u:kestrel/sys:1", n1: "u:kestrel/sys:1/body:3", n9: "u:kestrel/sys:1/body:9" },
     facts: [
-      { address: "u:kestrel/sys:1/body:3", field: "body.surface_water_oceans", value: 1 },
+      { address: "u:kestrel/sys:1/body:3", field: "hydrosphere.water_mass", value: 1.4e21 },
       { address: "u:kestrel/sys:1/body:3", field: "v3.gmNotes", value: "the vault holds the key" },
       { address: "u:kestrel/sys:1/body:3", field: "v3.roleHint", value: "planet" },
       { address: "u:elsewhere/sys:2", field: "body.mass", value: 1 },
@@ -233,11 +233,11 @@ test("a postcard's origin carries the world's own facts, never notes, and only a
   assert.ok(w.how === "clip" && w.origin);
   assert.equal(w.about, "n1");
   assert.deepEqual(w.origin.nodes, { n0: "u:kestrel/sys:1", n1: "u:kestrel/sys:1/body:3" }, "only the clip's own nodes");
-  assert.deepEqual(w.origin.facts.map((f) => f.field), ["body.surface_water_oceans"], "no notes, no import bookkeeping, nothing from another system");
+  assert.deepEqual(w.origin.facts.map((f) => f.field), ["hydrosphere.water_mass"], "no notes, no import bookkeeping, nothing from another system");
 });
 
 test("postcard sets read from packs; a later pack's set of the same id replaces it", () => {
-  const b = fixDate(makeBookmark([], at, "Mars", "Body"), 4.6e9);
+  const b = fixDate(makeCard([], at, "Mars", "Body"), 4.6e9);
   const card = JSON.parse(postcardText(envelope(b, address, { id: "c1", name: "Mars" })));
   const pack = (id: string, sets: unknown) => ({ id, version: "1.0.0", provides: { other: { postcard_sets: sets } } }) as never;
   const r = postcardSetsOn([
@@ -274,7 +274,7 @@ test("a campaign stamp rides on the envelope, never in its bookmark, and never i
 });
 
 test("the Shipyard's ship builder takes postcards: a kept design from its build camera", () => {
-  const ship = makeBookmark([], { ...at, instrument: "sse.workspace.gm.ship-builder", scale: "workshop", view: { style: "wireframe", seen: "free" }, selected: null, pose: { ...pose, about: "design:chemical-transfer-ship" } }, "Chemical transfer ship", "Ship builder");
+  const ship = makeCard([], { ...at, instrument: "sse.workspace.gm.ship-builder", scale: "workshop", view: { style: "wireframe", seen: "free" }, selected: null, pose: { ...pose, about: "design:chemical-transfer-ship" } }, "Chemical transfer ship", "Ship builder");
   assert.equal(postcardBlocker(ship), null);
   assert.ok(isPostcard({ ...ship, at_yr: 2026 }));
   assert.match(postcardBlocker({ ...ship, pose: undefined }) ?? "", /No camera/);

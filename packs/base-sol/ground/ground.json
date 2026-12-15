@@ -29,7 +29,22 @@
    "ice_files": ["packs/base-sol/ground/earth-ice-L0.srg", "packs/base-sol/ground/earth-ice-L1.srg"],
    "ice_made_from": "NOAA ETOPO 2022 (v1, 60 arc-second) ice surface minus bedrock, NOAA National Centers for Environmental Information (2022), doi:10.25921/fd45-gt74, public domain: averaged to 4 arc-minutes, cells whose ice surface lies below sea level set to none (where the two grids disagree about the sea floor). The heights stay the bedrock; the kernel's ground is bedrock plus grounded ice, and ice that floats (shelves) leaves the sea open beneath (measured.rs floats). Thickness under a shelf also counts the water beneath it.",
    "ice_sums": [20385846, 83375806],
-   "sums": [-979545684, -3915799756]
+   "shelf_files": ["packs/base-sol/ground/earth-shelf-L0.srg", "packs/base-sol/ground/earth-shelf-L1.srg"],
+   "shelf_made_from": "Natural Earth 1:10m Antarctic ice shelves (public domain; github.com/nvkelso/natural-earth-vector 10m_physical/ne_10m_antarctic_ice_shelves_polys), rasterised at 0.02 degrees to 1000 inside, packed by scripts/build-real-ground.py earth-shelf <tif> 6371000 0 1 <out> as each sample's share per mille",
+   "shelf_sums": [1059981, 4319138],
+   "sums": [-979545684, -3915799756],
+   "detail_files": [
+    "packs/base-sol/ground/earth-detail-L2.srg",
+    "packs/base-sol/ground/earth-detail-L3.srg",
+    "packs/base-sol/ground/earth-detail-L4.srg",
+    "packs/base-sol/ground/earth-detail-L5.srg",
+    "packs/base-sol/ground/earth-detail-L6.srg",
+    "packs/base-sol/ground/earth-detail-L7.srg"
+   ],
+   "detail_spacing_m": 90,
+   "detail_made_from": "Everest and the Khumbu (L7b): AWS Terrain Tiles zoom 11 GeoTIFF (SRTM 3 arc-second in the Himalaya, public domain; Mapzen joerd), 156 tiles over 85.95-87.9 E, 27.1-28.85 N, packed by scripts/build-real-detail.py earth packs/base-sol/ground 6371000 7 27.988 86.925 60000 <tiles> <out>, levels 2 to 7 (305 m)",
+   "detail_sums": [130852575, 160549992, 371730058, 805413539, 972665079, 1693761939],
+   "detail_area": {"lat_deg": 27.988, "lon_deg": 86.925, "inner_m": 35000, "outer_m": 60000, "radius_m": 6371000}
   },
   "mars": {
    "fill_gain": 0.5,

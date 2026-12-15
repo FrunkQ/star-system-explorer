@@ -6,7 +6,7 @@
 // - otherwise the open campaign: its people (manifest entries) and its constructs' flight logs, read from the kernel.
 // The logs of the day's craft are read as they are needed; a pack's `logs/index.json` says where each one is (RS9
 // part 2); without it the feed looks in the pack's three log folders and cannot follow a docking by catalogue id.
-import { GREGORIAN, heldFiles, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, drawnSecond, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { GREGORIAN, heldFiles, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, epochSecond, sincePresent, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
 
 export interface RollFeed {
   ix: RollIndex;
@@ -75,7 +75,7 @@ export function heldRoll(packs: readonly unknown[]): { read: PackRead; label: st
 }
 
 /** Open a pack's roll, from its folder or from the stack. Null with the reason when it cannot be read. */
-export async function openPack(read: PackRead, label = "Sol today"): Promise<RollFeed | { why: string }> {
+export async function openPack(read: PackRead, label = "History of spaceflight"): Promise<RollFeed | { why: string }> {
   const [pack, index] = await Promise.all([read("pack.json"), read("logs/index.json")]);
   const other = (pack as { provides?: { other?: { crews?: unknown; in_memory?: unknown; memorials?: unknown; calendar?: Calendar } } } | null)?.provides?.other;
   const fileOf = (f: unknown) => (typeof f === "string" && !f.includes("..") ? f : null);
@@ -85,7 +85,7 @@ export async function openPack(read: PackRead, label = "Sol today"): Promise<Rol
   const [crews, memDoc, carDoc] = await Promise.all([read(crewsFile), memFile ? read(memFile) : null, carFile ? read(carFile) : null]);
   if (!crews) return { why: `No crews could be read from ${label}.` };
   const cal = other?.calendar;
-  if (!cal) return { why: "This copy of the pack gives no calendar, so its days cannot be written. A newer copy of Sol today has one." };
+  if (!cal) return { why: "This copy of the pack gives no calendar, so its days cannot be written. A newer copy of the History of spaceflight pack has one." };
   // logs/index.json: { about, logs: [{ construct, path (under logs/), name, gcat, from_s, to_s }] }.
   const listed = (index as { logs?: unknown } | null)?.logs;
   const rows = Array.isArray(listed) ? (listed as { construct: string; path: string; gcat?: string }[]) : null;
@@ -174,7 +174,7 @@ export async function openCampaign(ctx: ViewContext, system: string): Promise<Ro
   const pc = ws.pack_calendar;
   const calendar: Calendar = pc
     ? { name: pc.name, epoch_s: pc.epoch_s, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), format: pc.format }
-    : { name: "Days", epoch_s: Number(drawnSecond(ws.birth_s, ws.campaign_epoch_yr ?? 0)), day_s: GREGORIAN.day_s, year_days: 365, format: "Year {year}, day {day}" };
+    : { name: "Days", epoch_s: sincePresent(epochSecond(ws)), day_s: GREGORIAN.day_s, year_days: 365, format: "Year {year}, day {day}" };
   const ix = indexRoll(sourceFromManifest(entries, logs, undefined));
   return { ix, calendar, from: "this campaign", allLogs: true, need: async () => null };
 }

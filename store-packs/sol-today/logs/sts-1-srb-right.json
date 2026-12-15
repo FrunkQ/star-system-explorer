@@ -4,7 +4,7 @@
  "about": "Separated at T+2:12, came down under parachutes in the Atlantic and was recovered for reuse.",
  "pieces": [
   {
-   "from_s": 62524396987,
+   "from_s": -590803013,
    "state": {
     "kind": "course",
     "course": {
@@ -16,10 +16,10 @@
    "src": "nasa-sts-1-press-kit",
    "writer": "pack",
    "why": "separated at 49.7 km (plan)",
-   "to_s": 62524397275
+   "to_s": -590802725
   },
   {
-   "from_s": 62524397275,
+   "from_s": -590802725,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -34,7 +34,7 @@
  ],
  "events": [
   {
-   "at_s": 62524397275,
+   "at_s": -590802725,
    "kind": "landing",
    "mark": "estimated",
    "src": "nasa-sts-1-press-kit",

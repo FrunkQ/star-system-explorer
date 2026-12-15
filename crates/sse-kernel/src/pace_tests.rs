@@ -251,19 +251,19 @@ fn packs_add_replace_and_are_refused_by_form() {
         json!([{"flow": "processes/list/star.activity", "pack": "sse.base-time", "range": "^0.1"}]);
     top["provides"]["other"] = json!({"processes": {"list": [
         {"id": "star.activity", "says": "Flares, as this setting has them", "shape": "stream",
-         "anchor": "system.birth_s", "tau": {"marks": "the setting's own flare tables"},
+         "anchor": "system.birth", "tau": {"marks": "the setting's own flare tables"},
          "ops": ["read_activity"], "how": "replaced"},
-        {"id": "toy.fourth", "says": "A fourth shape", "shape": "wave", "anchor": "system.birth_s",
+        {"id": "toy.fourth", "says": "A fourth shape", "shape": "wave", "anchor": "system.birth",
          "tau": {"marks": "x"}, "ops": ["read_activity"], "how": "x"},
-        {"id": "toy.march", "says": "A march with no grid", "shape": "march", "anchor": "system.birth_s",
+        {"id": "toy.march", "says": "A march with no grid", "shape": "march", "anchor": "system.birth",
          "tau": {"driver": "star.life"}, "ops": ["look_ahead"], "how": "x"},
         {"id": "toy.anchor", "says": "Its own zero", "shape": "line", "anchor": "my_epoch",
          "tau": {"marks": "x"}, "ops": ["look_ahead"], "how": "x"},
-        {"id": "toy.driver", "says": "Driven by nothing", "shape": "line", "anchor": "system.birth_s",
+        {"id": "toy.driver", "says": "Driven by nothing", "shape": "line", "anchor": "system.birth",
          "tau": {"driver": "nobody"}, "ops": ["look_ahead"], "how": "x"},
-        {"id": "toy.op", "says": "An op that is not", "shape": "line", "anchor": "system.birth_s",
+        {"id": "toy.op", "says": "An op that is not", "shape": "line", "anchor": "system.birth",
          "tau": {"marks": "x"}, "ops": ["tide_at"], "how": "x"},
-        {"id": "toy.typed", "says": "A typed number", "shape": "line", "anchor": "system.birth_s",
+        {"id": "toy.typed", "says": "A typed number", "shape": "line", "anchor": "system.birth",
          "tau": {"seconds": 86400}, "ops": ["look_ahead"], "how": "x"}
     ]}});
     let r = send(

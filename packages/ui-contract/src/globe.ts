@@ -37,6 +37,10 @@ export interface SurfaceTile {
   dust?: Channel;
   /** L5: share of bare ground under sand the wind caught on a crater floor, 0 to 255 (darkness already in `albedo`); absent where none lies. */
   sand?: Channel;
+  /** L5: share of bare ground under red short-chain sulphur a Pele-type plume laid, 0 to 255; absent where none lies. */
+  plume_s?: Channel;
+  /** L5: share of bare ground under SO2 frost a Prometheus-type plume laid, 0 to 255; absent where none lies. */
+  plume_so2?: Channel;
   /**
    * PQ10a: the kernel's top layer of open airless ice, reflectance at 650, 550 and 450 nm in thousandths, three per
    * sample (0, 0, 0 where the ground is not open airless ice). Its 550 nm value is `albedo`.
@@ -118,6 +122,8 @@ const PACKED_CHANNELS: Readonly<Record<string, readonly [1 | 2 | 4, boolean]>> =
   snow: [1, false],
   dust: [1, false],
   sand: [1, false],
+  plume_s: [1, false],
+  plume_so2: [1, false],
   top_rgb: [2, false],
 };
 

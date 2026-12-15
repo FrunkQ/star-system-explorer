@@ -370,7 +370,7 @@ pub fn biospheres() -> Vec<(String, crate::biosphere::Biosphere)> {
         Some(66.0),
         &physics("earth"),
         sse_core::Seed::from_text("earth"),
-        9_230_000_000 - 4_570_000_000,
+        (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )
     .expect("earth biosphere");
     let early_caps: Vec<String> = ["chemotrophy", "dormancy", "anoxygenic"]
@@ -386,7 +386,7 @@ pub fn biospheres() -> Vec<(String, crate::biosphere::Biosphere)> {
         None,
         &physics("earth-archean"),
         sse_core::Seed::from_text("earth"),
-        9_230_000_000 - 4_570_000_000,
+        (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )
     .expect("archean biosphere");
     vec![("earth".into(), today), ("earth-archean".into(), early)]
@@ -429,7 +429,7 @@ pub fn europa_biosphere() -> crate::biosphere::Biosphere {
         None,
         &physics("europa"),
         sse_core::Seed::from_text("europa"),
-        9_230_000_000 - 4_570_000_000,
+        (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )
     .expect("europa biosphere")
 }

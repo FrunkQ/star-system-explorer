@@ -36,11 +36,11 @@ const SHAPES: &[&str] = &["line", "stream", "march"];
 pub(crate) const ANCHORS: &[&str] = &[
     "time.origin",
     "time.present_s",
-    "campaign.now_s",
-    "system.birth_s",
-    "time.j2000_s",
+    "campaign.now",
+    "system.birth",
+    "time.j2000_from_present",
     "calendar.epoch_s",
-    "orbit.epoch_s",
+    "orbit.epoch",
 ];
 
 #[derive(Deserialize)]

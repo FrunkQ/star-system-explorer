@@ -175,6 +175,14 @@ pub struct Tile {
     /// none lies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sand: Vec<u8>,
+    /// L5: share of bare ground under red short-chain sulphur a Pele-type
+    /// plume has laid (`vents.rs`), 0 to 255. Empty where none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plume_s: Vec<u8>,
+    /// L5: share of bare ground under SO2 frost a Prometheus-type plume has
+    /// laid, 0 to 255. Empty where none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plume_so2: Vec<u8>,
     /// PQ10a: the top layer's reflectance at 650, 550 and 450 nm, thousandths,
     /// three per sample (0, 0, 0 where the ground is not open airless ice).
     /// `albedo` is its 550 nm value. Empty where no sample has one.
@@ -230,6 +238,9 @@ pub struct Atlas {
     airless: bool,
     /// L5: 0 (plains reflect as highland soil) to 1 (as mare soil).
     plains_iron: f64,
+    /// L5: the world's active vents and the settings their marks read
+    /// (`vents.rs`): new lava on their floors, plume deposits round them.
+    vents: Option<std::sync::Arc<(crate::vents::VentSettings, crate::vents::Vents)>>,
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
@@ -550,6 +561,7 @@ impl Atlas {
             ice_ground: false,
             airless: false,
             plains_iron: 1.0,
+            vents: None,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
@@ -603,11 +615,12 @@ impl Atlas {
     /// None on a generated world, or at a wavelength the map itself holds.
     pub fn fill_rms_at(&self, d: [f64; 3], wavelength_m: f64) -> Option<(f64, f64)> {
         let mw = self.measured.as_ref()?;
-        let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        let lt = mw.top_at(d);
+        let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
         if !(wavelength_m > 0.0 && wavelength_m < top) {
             return None;
         }
-        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, lt);
         let corner = self.fill.corner_m;
         let rms = self.fill.slope_gain
             * slope
@@ -648,11 +661,11 @@ impl Atlas {
     }
 
     /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
-    /// carries them, capped at the map's finest.
-    fn measured_level(&self, mw: &crate::measured::Measured, octaves: u32) -> u8 {
-        (0..=mw.top())
+    /// carries them, capped at `top` (the map's finest here).
+    fn measured_level_to(&self, mw: &crate::measured::Measured, top: u8, octaves: u32) -> u8 {
+        (0..=top)
             .find(|&l| self.octaves_for(self.measured_spacing_m(mw, l)) >= octaves)
-            .unwrap_or(mw.top())
+            .unwrap_or(top)
     }
 
     /// The surveyed atlas: heights from the plate history (S2) instead of the
@@ -828,6 +841,21 @@ impl Atlas {
         self.stamp_cache = Default::default();
         self.plains_iron = share.clamp(0.0, 1.0);
         self
+    }
+
+    /// L5: the world's active vents (`vents::vents`): their floors draw as
+    /// new lava and their plumes' deposits fill the tiles' `plume_s` (red
+    /// short-chain sulphur, Pele type) and `plume_so2` (SO2 frost, Prometheus
+    /// type) channels. None or no vents: nothing changes.
+    pub fn with_vents(mut self, s: &crate::vents::VentSettings, v: crate::vents::Vents) -> Self {
+        self.ground_cache = Default::default();
+        self.vents = (!v.vents.is_empty()).then(|| std::sync::Arc::new((s.clone(), v)));
+        self
+    }
+
+    /// L5: the world's active vents, if it has any.
+    pub fn vents(&self) -> Option<&crate::vents::Vents> {
+        self.vents.as_deref().map(|x| &x.1)
     }
 
     /// PQ12: fresh ice settling on the ground, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`).
@@ -1075,6 +1103,14 @@ impl Atlas {
             .as_ref()
             .and_then(|p| p.flow.as_ref())
             .map(|f| f.iter().map(|x| x.2).collect())
+    }
+
+    /// Whether the world's plates moved (a mobile lid): its rocks were
+    /// carried, folded and tilted. False for a world whose lid never moved.
+    pub fn plates_moved(&self) -> bool {
+        self.plates
+            .as_ref()
+            .is_some_and(|p| p.land_material.is_none())
     }
 
     /// The height a tile at `level` gives at a direction, m (the same sum
@@ -1402,21 +1438,58 @@ impl Atlas {
         d: [f64; 3],
         octaves: u32,
     ) -> (f64, crate::sketch::Point) {
-        let lv = self.measured_level(mw, octaves);
+        // L7b: inside a detail area the finer tiles; across its outer ring a blend of them and the globe, so the
+        // patch has no edge (both carry their own fill below their finest level).
+        let w = mw.detail_weight(d);
+        let h = if w >= 1.0 {
+            self.measured_height_from(mw, d, octaves, mw.top_at(d))
+        } else if w <= 0.0 {
+            self.measured_height_from(mw, d, octaves, mw.top())
+        } else {
+            let fine = self.measured_height_from(mw, d, octaves, mw.top_at(d));
+            let globe = self.measured_height_from(mw, d, octaves, mw.top());
+            globe + (fine - globe) * w
+        };
+        let mut p = match &self.plates {
+            Some(ps) => {
+                let [a_lo, a_hi] = self.model.def().albedo;
+                let liquid = ps.oceans && h < 0.0;
+                crate::sketch::Point {
+                    height_m: h,
+                    albedo: if liquid { a_lo } else { a_hi },
+                    liquid,
+                }
+            }
+            None => self.model.at(d),
+        };
+        p.height_m = h;
+        (h, p)
+    }
+
+    /// L7: a measured world's height read with `lt` as its finest level: the map at the level the octaves ask for,
+    /// then past `lt` the fill.
+    fn measured_height_from(
+        &self,
+        mw: &crate::measured::Measured,
+        d: [f64; 3],
+        octaves: u32,
+        lt: u8,
+    ) -> f64 {
+        let lv = self.measured_level_to(mw, lt, octaves);
         let mut h = mw.height(d, lv);
-        if lv == mw.top() {
+        if lv == lt {
             // The fill carries on from the measured ground's own steepness: each octave as tall as the map's local
             // slope times its wavelength (times the calibrated gain), so the Himalaya's hillsides come out rough and
             // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
             // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
             // slope times the wavelength up to the corner, and level above it, where what the map misses stops growing.
-            let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+            let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
             let mut k0 = 0;
             while k0 < 40 && self.octave(k0).0 * self.radius_m >= top {
                 k0 += 1;
             }
             if k0 < octaves {
-                let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+                let slope = mw.slope_at_level(d, lt) / self.measured_spacing_m(mw, lt);
                 let base = self.fill.slope_gain * slope / noise_rms();
                 let corner = self.fill.corner_m;
                 for k in k0..octaves {
@@ -1433,20 +1506,7 @@ impl Atlas {
                 }
             }
         }
-        let mut p = match &self.plates {
-            Some(ps) => {
-                let [a_lo, a_hi] = self.model.def().albedo;
-                let liquid = ps.oceans && h < 0.0;
-                crate::sketch::Point {
-                    height_m: h,
-                    albedo: if liquid { a_lo } else { a_hi },
-                    liquid,
-                }
-            }
-            None => self.model.at(d),
-        };
-        p.height_m = h;
-        (h, p)
+        h
     }
 
     /// The deepest level a survey state discloses for this tile.
@@ -2060,7 +2120,15 @@ impl Atlas {
         if let Some(mw) = &self.measured {
             // L7: say where the heights come from, and where the generated fill starts.
             feats.tags.push(format!("measured:{}", mw.source));
-            if key.level > mw.top() {
+            let c = {
+                let n = (1u64 << key.level) as f64;
+                direction(
+                    key.face,
+                    -1.0 + 2.0 * (key.x as f64 + 0.5) / n,
+                    -1.0 + 2.0 * (key.y as f64 + 0.5) / n,
+                )
+            };
+            if key.level > mw.top_at(c) {
                 let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
                 feats
                     .tags
@@ -2152,6 +2220,16 @@ impl Atlas {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
         };
+        // L5: active vents' floors, new lava (`vents.rs`).
+        let floors = self.vents.as_deref();
+        let floor_blocks = near_blocks(key, s, floors.map_or(0, |v| v.1.vents.len()), |k| {
+            let v = &floors.expect("counted").1.vents[k];
+            (
+                v.dir,
+                m::cos((v.patera_radius_m / self.radius_m).min(m::PI)),
+            )
+        });
+        let lava = MATERIALS.iter().position(|x| *x == "lava").expect("lava") as u8;
         let mut k = 0;
         for j in 0..s as usize {
             for i in 0..s as usize {
@@ -2165,7 +2243,7 @@ impl Atlas {
                 let sl = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
                 slope.push(m::round(sl * 10.0) as u16);
                 elevation_dm.push(m::round(h * 10.0) as i32);
-                let g = self.ground_base(
+                let mut g = self.ground_base(
                     dirs[c],
                     h,
                     p.liquid,
@@ -2175,6 +2253,19 @@ impl Atlas {
                         .iter()
                         .map(|&k| &lands.regions[k as usize]),
                 );
+                // L5: an active vent's patera floor is lava erupted now.
+                if let Some(v) = floors {
+                    if COVERS[g.cover as usize] == "none"
+                        && floor_blocks.at(i + 1, j + 1).iter().any(|&q| {
+                            let vt = &v.1.vents[q as usize];
+                            crate::sketch::dot(vt.dir, dirs[c])
+                                >= m::cos((vt.patera_radius_m / self.radius_m).min(m::PI))
+                        })
+                    {
+                        g.material = lava;
+                        g.age_myr = 0.0;
+                    }
+                }
                 material.push(g.material);
                 cover.push(g.cover);
                 age.push(m::round(g.age_myr) as u32);
@@ -2274,6 +2365,18 @@ impl Atlas {
         let streak_blocks = near_blocks(key, s, feats.streaks.len(), |k| {
             (feats.streaks[k].dir, feats.streak_cut[k])
         });
+        // L5: the vents whose plume deposits can reach the tile.
+        let vents = self.vents.as_deref();
+        let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
+            let (vs, v) = vents.expect("counted");
+            let reach = crate::vents::reach_m(vs, &v.vents[k]);
+            let cut = if v.vents[k].ring_radius_m > 0.0 {
+                m::cos((reach / self.radius_m).min(m::PI))
+            } else {
+                2.0
+            };
+            (v.vents[k].dir, cut)
+        });
         let rk = self.radius_m / 1000.0;
         let oct = g.oct;
         let cnt = (s * s) as usize;
@@ -2288,6 +2391,8 @@ impl Atlas {
         let mut snow: Vec<u8> = vec![];
         let mut dust: Vec<u8> = vec![];
         let mut sand: Vec<u8> = vec![];
+        let mut plume_s: Vec<u8> = vec![];
+        let mut plume_so2: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -2352,6 +2457,28 @@ impl Atlas {
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
+                }
+                // L5: what the vents' plumes have laid here, on bare ground
+                // older than the newest lava: red sulphur from Pele types,
+                // SO2 frost from Prometheus types (1 − Π(1 − deposit)).
+                if let Some((vs, v)) = vents {
+                    let (mut red, mut white) = (1.0, 1.0);
+                    if COVERS[cover[k] as usize] == "none"
+                        && MATERIALS[material[k] as usize] != "lava"
+                    {
+                        for &q in plume_blocks.at(i + 1, j + 1) {
+                            let vt = &v.vents[q as usize];
+                            let d = crate::vents::deposit_at(vs, vt, dc, self.radius_m);
+                            match vt.kind.as_str() {
+                                "pele" => red *= 1.0 - d,
+                                "prometheus" => white *= 1.0 - d,
+                                _ => {}
+                            }
+                        }
+                    }
+                    let byte = |x: f64| m::round((1.0 - x).clamp(0.0, 1.0) * 255.0) as u8;
+                    plume_s.push(byte(red));
+                    plume_so2.push(byte(white));
                 }
                 // The time bare ground has lain open: the younger of its
                 // surface age and the youngest crater whose ejecta cover it.
@@ -2485,6 +2612,12 @@ impl Atlas {
         if sand.iter().all(|x| *x == 0) {
             sand.clear();
         }
+        if plume_s.iter().all(|x| *x == 0) {
+            plume_s.clear();
+        }
+        if plume_so2.iter().all(|x| *x == 0) {
+            plume_so2.clear();
+        }
         // The tile's hash: canonical CBOR of its channels as nested tuples,
         // written in one pass (KR5; test `tile_hashes_stream_as_tuples`).
         let hash = {
@@ -2545,6 +2678,14 @@ impl Atlas {
         } else {
             ContentHash::of(&(&hash, &sand)).expect("hash").hex()
         };
+        // L5: and one with plume deposits, those.
+        let hash = if plume_s.is_empty() && plume_so2.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &plume_s, &plume_so2))
+                .expect("hash")
+                .hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -2586,6 +2727,8 @@ impl Atlas {
             snow,
             dust,
             sand,
+            plume_s,
+            plume_so2,
             top_rgb,
             hash,
         }

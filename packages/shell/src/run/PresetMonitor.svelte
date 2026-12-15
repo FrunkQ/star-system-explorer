@@ -5,7 +5,7 @@
   never sends: what is on screens stays as it was sent until it is fired again. Done or Escape goes back to Live.
 -->
 <script lang="ts">
-  import { addBookmark, findPreset, wordsOnly, isUp, presetWords, removePreset, updatePreset, type Board, type Bookmark, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook, type Preset, type Step } from "../../../ui-contract/src/index.ts";
+  import { addCard, findPreset, wordsOnly, isUp, presetWords, removePreset, updatePreset, type Board, type Card, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook, type Preset, type Step } from "../../../ui-contract/src/index.ts";
   import { firedAt } from "./fired.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
 
@@ -26,14 +26,14 @@
     pb: Playbook;
     id: string;
     board: Board;
-    bookmarks: readonly Bookmark[];
+    bookmarks: readonly Card[];
     roles: readonly { id: string; label: string }[];
     /** Layouts a Show step may bring (PB13): shipped files and the campaign's made ones; "" keeps the role's own. */
     layouts?: readonly { id: string; label: string }[];
     editing: boolean;
-    markHere?: () => Bookmark;
+    markHere?: () => Card;
     onchange: (next: Playbook) => void;
-    onbookmarks: (next: Bookmark[]) => void;
+    onbookmarks: (next: Card[]) => void;
     onfire: (p: Preset) => void;
     onclose: () => void;
   } = $props();
@@ -51,7 +51,7 @@
   function updateFromLive(i: number) {
     if (!k || !markHere) return;
     const b = markHere();
-    onbookmarks(addBookmark(bookmarks, { ...b, name: `${k.title} (from live)` }));
+    onbookmarks(addCard(bookmarks, { ...b, name: `${k.title} (from live)` }));
     const was = k.steps[i];
     setStep(i, { show: { bookmark: b.id, ...(was && "show" in was && was.show.layout ? { layout: was.show.layout } : {}) } });
     note = "Now shows where you are. Fire again to send it.";
@@ -103,7 +103,7 @@
               >Shows
               <select value={s.show.bookmark} data-edit-bookmark onchange={(e) => setStep(i, { show: { ...s.show, bookmark: e.currentTarget.value } })}>
                 {#each bookmarks as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
-                {#if !bookmarks.some((b) => b.id === s.show.bookmark)}<option value={s.show.bookmark}>a bookmark that has gone</option>{/if}
+                {#if !bookmarks.some((b) => b.id === s.show.bookmark)}<option value={s.show.bookmark}>a postcard that has gone</option>{/if}
               </select>
             </label>
             {#if layouts.length}

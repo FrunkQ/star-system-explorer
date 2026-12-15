@@ -7,8 +7,9 @@
   import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
   import { bodyControlsFor } from "../../../views/body/src/controls.ts";
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
-  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { DIAL_CHOICES, DIAL_WORDS, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, isTravelogue, travelFor, travelLine, withDial, zoomFroms, type Approach, type ArriveBy, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
 
@@ -27,6 +28,8 @@
     onstamp,
     onpack,
     onkeepnew,
+    ontravel,
+    others = [],
   }: {
     ctx: ViewContext;
     scene: SystemScene;
@@ -51,7 +54,28 @@
     onpack?: () => Promise<Postcard | string>;
     /** Keep the card as seen now (another lens, HUD or sky) as a new postcard; the card itself never changes. */
     onkeepnew?: (view: PostcardView) => void;
+    /** TL4: the card's way of arriving changed in its Arrive by row (null: a cut). Absent: the row is read-only. */
+    ontravel?: (travel: Approach | null) => void;
+    /** The other cards a journey may start from ("From another card"), by id and name. */
+    others?: readonly { id: string; name: string }[];
   } = $props();
+
+  // Arrive by (travelogues TL4, design section 5): one row on the back, Cut or Zoom in from a level or From another
+  // card or Along the route, then the four dials. A change is kept on the card at once; Go there plays it.
+  const arrive = $derived(arriveByOf(card.bookmark));
+  const dials = $derived(dialsOf(card.bookmark.travel));
+  const froms = $derived(zoomFroms(card.bookmark));
+  const nameOf = (id: string) => others.find((o) => o.id === id)?.name;
+  const arriveKey = (a: ArriveBy) => (a.by === "zoom" ? `zoom:${a.from}` : a.by === "card" ? `card:${a.card}` : a.by);
+  function pickArrive(key: string) {
+    const a: ArriveBy = key.startsWith("zoom:") ? { by: "zoom", from: key.slice(5) as never } : key.startsWith("card:") ? { by: "card", card: key.slice(5) } : key === "route" ? { by: "route" } : { by: "cut" };
+    ontravel?.(travelFor(a, card.bookmark.travel));
+  }
+  function pickDial<K extends keyof TravelDials>(dial: K, value: TravelDials[K]) {
+    const t = card.bookmark.travel;
+    if (t) ontravel?.(withDial(t, dial, value));
+  }
+  const travelling = $derived(isTravelogue(card.bookmark));
 
   // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
   // Lens, HUD and Sky (and exposure) can be changed here while its camera, zoom and date stay fixed. That changes the
@@ -82,11 +106,13 @@
   let sending = $state(false);
   const blocker = $derived(stillBlocker(card, scene));
 
+  // The front is drawn again only when what it shows changes: a new way of arriving (TL4) or a kept stamp is not that.
+  const drawSig = $derived(JSON.stringify(shownCard, (k, v) => (k === "travel" || k === "stamp" ? undefined : v)));
   $effect(() => {
-    const c = shownCard;
+    void drawSig;
     const host = canvasHost;
     if (!host) return;
-    untrack(() => void draw(c, host));
+    untrack(() => void draw(shownCard, host));
   });
   let gen = 0;
   async function draw(c: Postcard, host: HTMLElement) {
@@ -139,17 +165,32 @@
   const credit = $derived(creditWords(card.credit));
   const STATE_WORDS: Record<string, string> = { have: "you have it", "other-version": "you have another version", free: "free to get", paid: "in the shop", unknown: "not found" };
 
-  function savePicture() {
+  // Save picture (PC9, Alex 11 Dec 2026): the PNG carries this card's record inside it, so dropping the picture back on
+  // SSE4 reopens the view. A campaign postcard is packed as for sending, so the picture reopens anywhere; if it cannot
+  // be packed it keeps the campaign's own record, which reopens in this campaign. The picture is as drawn now, so a card
+  // seen under another lens saves that look.
+  async function savePicture() {
     const c = drawn;
     if (!c) return;
-    c.toBlob((blob) => {
-      if (!blob) return void (note = "The browser would not make the picture.");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${card.name.replace(/[^\w -]+/g, "").trim() || "postcard"}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }, "image/png");
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/png"));
+    if (!blob) return void (note = "The browser would not make the picture.");
+    let record: Postcard = shownCard;
+    if (record.world.how === "here" && onpack) {
+      const packed = await onpack();
+      if (typeof packed !== "string") record = { ...packed, bookmark: { ...packed.bookmark, ...(shownCard.bookmark.view ? { view: shownCard.bookmark.view } : {}), ...(shownCard.bookmark.pose ? { pose: shownCard.bookmark.pose } : {}) } };
+    }
+    const raw = new Uint8Array(await blob.arrayBuffer());
+    let bytes: Uint8Array = raw;
+    try {
+      bytes = postcardPng(raw, record);
+    } catch {
+      // The picture still saves; it just will not reopen its view.
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+    a.download = `${card.name.replace(/[^\w -]+/g, "").trim() || "postcard"}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 </script>
 
@@ -158,11 +199,12 @@
     <div class="picture" bind:this={canvasHost}>
       {#if !drawn && stamp}<img class="stamp" src={stamp} alt="Kept picture of {card.name}" data-postcard-stamp />{/if}
     </div>
+    {#if travelling}<span class="mark" data-postcard-travelogue title={travelLine(card.bookmark, nameOf)}>▶ {TRAVELOGUE_WORD}</span>{/if}
     {#if progress}<div class="refine" data-postcard-progress>{progress}</div>{/if}
     {#if why && !progress}<p class="why" data-postcard-why>{stamp ? "Kept picture. " : ""}{why}</p>{/if}
     <div class="corner">
       <button type="button" class="ctl" data-postcard-turn onclick={() => (side = "back")}>Turn over</button>
-      {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo}>Go there</button>{/if}
+      {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo} title={travelling ? travelLine(card.bookmark, nameOf) : undefined}>{travelling ? "▶ Go there" : "Go there"}</button>{/if}
       <button type="button" class="ctl" data-postcard-send onclick={() => (sending = true)}>Send</button>
       <button type="button" class="ctl" aria-expanded={restyling} data-postcard-relook title="See this card under another lens, with or without the HUD and sky: the camera, zoom and date stay as taken" onclick={() => (restyling = !restyling)}>Lens, HUD, Sky</button>
     </div>
@@ -197,6 +239,32 @@
         <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
         <dt>Travels as</dt><dd data-postcard-goes>{goes.words}</dd>
+        <dt>Arrive by</dt>
+        <dd class="arrive" data-postcard-arrive>
+          {#if ontravel}
+            <select aria-label="Arrive by" data-postcard-arrive-by value={arriveKey(arrive)} onchange={(e) => pickArrive(e.currentTarget.value)}>
+              <option value="cut">{arriveWords({ by: "cut" })}</option>
+              {#each froms as f (f)}<option value={`zoom:${f}`}>{arriveWords({ by: "zoom", from: f })}</option>{/each}
+              {#each others as o (o.id)}<option value={`card:${o.id}`}>{arriveWords({ by: "card", card: o.id }, nameOf)}</option>{/each}
+              {#if card.bookmark.route || arrive.by === "route"}<option value="route">{arriveWords({ by: "route" })}</option>{/if}
+            </select>
+            {#if arrive.by !== "cut"}
+              <span class="dials" data-postcard-dials>
+                {#each Object.keys(DIAL_CHOICES) as d (d)}
+                  {@const k = d as keyof TravelDials}
+                  {@const off = k !== "stops" && k !== "pace" && dials.stops === "none"}
+                  <label class:off
+                    >{DIAL_WORDS[k]}
+                    <select data-postcard-dial={k} value={dials[k]} disabled={off} title={off ? "One smooth zoom has no stops, HUD or words" : undefined} onchange={(e) => pickDial(k, e.currentTarget.value as never)}>
+                      {#each DIAL_CHOICES[k] as [v, w] (v)}<option value={v}>{w}</option>{/each}
+                    </select></label
+                  >
+                {/each}
+              </span>
+            {/if}
+          {/if}
+          <span class="line" data-postcard-arrive-line>{travelLine(card.bookmark, nameOf)}.</span>
+        </dd>
       </dl>
       {#if needed.length}
         <ul class="packs" data-postcard-packs>
@@ -210,7 +278,7 @@
       {#if reachable && ongo}<button type="button" class="ctl" onclick={ongo}>Go there</button>{/if}
       {#if onkeep}<button type="button" class="ctl" data-postcard-keep onclick={onkeep}>Keep this system</button>{/if}
       <button type="button" class="ctl" onclick={() => (sending = true)}>Send</button>
-      <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG" : (blocker ?? "Still drawing")} onclick={savePicture}>Save picture</button>
+      <button type="button" class="ctl" data-postcard-save disabled={!drawn} title={drawn ? "Save the picture as a PNG: drop it back on SSE4 and it reopens this view" : (blocker ?? "Still drawing")} onclick={() => void savePicture()}>Save picture</button>
     </div>
   </div>
   {#if sending}<Send {card} {stamp} {onpack} onclose={() => (sending = false)} />{/if}
@@ -365,6 +433,43 @@
   .visiting {
     font-weight: 600;
     margin: 0 0 8px;
+  }
+  .mark {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    padding: 2px 8px;
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #eee;
+    border-radius: 2px;
+  }
+  .arrive {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .arrive select {
+    font: inherit;
+    min-height: 30px;
+  }
+  .dials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .dials label {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .dials label.off {
+    opacity: 0.55;
+  }
+  .arrive .line {
+    flex-basis: 100%;
+    color: var(--sse-ink-muted, var(--sse-ink));
   }
   dl {
     display: grid;

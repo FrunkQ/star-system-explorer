@@ -16,7 +16,7 @@
     return max > 0 ? all.slice(0, max) : all;
   });
   const story = $derived(subject && ctx.params.show_story !== false ? subject.facts.filter((f) => f.field.startsWith("story.") && typeof f.value === "string") : []);
-  const kind = $derived(subject ? subject.facts.find((f) => f.field === "kind") : undefined);
+  const kind = $derived(subject ? subject.facts.find((f) => f.field === "body.kind") : undefined);
 </script>
 
 <article class="ptext size-{String(ctx.params.size ?? "normal")}" aria-label="About {subject ? subjectName(subject) : 'nothing'}">

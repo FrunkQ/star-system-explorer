@@ -850,8 +850,18 @@ export function readSheetSubstances(k: AirReader): Promise<SheetSubstance[]> {
   return sheetRows;
 }
 
-/** Cells per face edge for the system view: enough for a giant's bands (Jupiter's are a few degrees wide). */
+/** Cells per face edge for the system view. */
 export const AIR_N = 24;
+/**
+ * Cells per face edge for a giant's face: 48, about 1.7 degrees a cell. Each pixel blends the cells round it with a
+ * Gaussian of half a cell, and Jupiter's belts and zones are 4 to 5 degrees wide: at 24 cells (3.5 degrees) that
+ * blend halved their contrast before the finer face was drawn over it (13 Dec 2026, against Hubble's OPAL maps);
+ * at 48 it keeps about four fifths. The kernel works out each distinct column's colour once, so the cost is the
+ * field's cells, not their colours.
+ */
+export const GIANT_AIR_N = 48;
+/** A giant's first face, the one the finer face (giant-detail.ts) is stretched from: about 1.4 degrees a pixel. */
+export const GIANT_FACE_W = 256;
 /**
  * Cells per face edge for a world with ground (W-synoptic's hand-on, owed since 26 Nov): its day's fronts, comma
  * heads and dry slots are a few hundred kilometres across, finer than 24 cells (about 420 km on Earth) can show;
@@ -882,7 +892,7 @@ export async function readAirTiles(k: AirReader, system: string, body: string, o
 /** The kernel doors a True face needs (a ViewSession has them all). */
 export interface FaceReader extends AirReader {
   surfaceTiles(system: string, body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: unknown[]; record?: unknown; kind?: string } | { ok: false; message: string }>;
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; message: string }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint; set?: boolean } | { ok: false; message: string }>;
   /** For the air's rim (VP-A3); a reader without them draws no air shell. */
   resolvedSystem?(system: string): Promise<{ ok: true; result: { surfaces: { address: string }[]; facts: Record<string, Record<string, Json>> } } | { ok: false; message: string }>;
   readAirOptics?(airs: Json[], wavelengths_m?: number[]): Promise<{ ok: true; airs: Json[] } | { ok: false; message: string }>;
@@ -1063,8 +1073,8 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
-  const at_s = opts.at_s ?? (now && now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined);
-  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, ...(ground ? { n: AIR_N_GROUND } : {}) });
+  const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
+  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
@@ -1086,7 +1096,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);
   await breathe();
-  const giant = trueGiant(air.tiles, colours, 128, 64, gg?.tint ?? null, gg?.deep ?? null);
+  const giant = trueGiant(air.tiles, colours, GIANT_FACE_W, GIANT_FACE_W / 2, gg?.tint ?? null, gg?.deep ?? null);
   if (!giant) return groundWhy;
   if (at_s !== undefined) giant.at_s = at_s;
   opts.first?.(giant);

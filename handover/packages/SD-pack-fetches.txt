@@ -2,7 +2,6 @@
 # file  count. Checked by packages/ui-contract/test/pack-fetches.test.ts. SD5 replaces each with session.settings(key)
 # and lowers its line; never add one.
 packages/shell/src/AddHere.svelte 1
-packages/shell/src/App.svelte 1
 packages/shell/src/MakeSystem.svelte 1
 packages/shell/src/postcards/sets.svelte.ts 1
 packages/shell/src/share.svelte.ts 1

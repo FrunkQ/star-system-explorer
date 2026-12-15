@@ -447,9 +447,10 @@ fn present_is_stated_to_the_second() {
     let present = p["present_s"]
         .as_i64()
         .expect("present_s is a whole number of seconds");
-    let gyr = p["now_gyr"].as_f64().unwrap();
-    let years = sse_core::math::round(gyr * 1.0e9) as i64;
-    assert_eq!(present, years * sse_core::sheet::YR_JULIAN as i64);
-    // The cosmology still reads its settings with it present.
-    CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
+    assert_eq!(present, 13_800_000_000 * sse_core::sheet::YR_JULIAN as i64);
+    // Stated once: the old Gyr setting is gone, and the cosmology's Gyr is it divided.
+    assert!(p.get("now_gyr").is_none());
+    let cp = CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
+    assert_eq!(cp.present_s, present);
+    assert_eq!(cp.params.now_gyr, 13.8);
 }

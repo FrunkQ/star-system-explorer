@@ -109,7 +109,10 @@ fn every_digit_answers_why() {
         .iter()
         .find(|t| t.tag == "traveller.prep.oxygen")
         .unwrap();
-    assert!(ox.evidence.iter().any(|e| e.field == "atmosphere.pp.o2"));
+    assert!(ox
+        .evidence
+        .iter()
+        .any(|e| e.field == "atmosphere.partial_pressure.o2"));
     // The social digits were absent and read as 0: the reading says so.
     let gov = r.segment("government").unwrap();
     let Why::Classified { defaulted, .. } = &gov.why else {
@@ -393,7 +396,7 @@ fn the_extended_profile_reads_off_the_physics() {
     assert_eq!(r.line("surface"), Some("71% liquid, 288 K"));
     assert_eq!(r.segment("year").unwrap().symbol, "1.00");
     let mut bare = body("Earth");
-    bare.facts.remove("atmosphere.pp.o2");
+    bare.facts.remove("atmosphere.partial_pressure.o2");
     let r = c.read(sheet, &bare, None);
     assert_eq!(r.segment("oxygen").unwrap().symbol, UNKNOWN);
     // A sheet dividing by a constant the sheet does not have is refused.

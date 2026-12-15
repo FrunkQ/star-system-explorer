@@ -1,7 +1,8 @@
-// The session clock, sse.clock/1 (TP3): whole seconds everywhere, years only read from it.
+// The session clock, sse.clock/2 (TP3): whole seconds everywhere, years only read from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOCK_SCHEMA, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAt, makeNow, reopenAt, shiftTo, stepBy, universeSecond } from "../src/clock.ts";
+import { CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAt, makeNow, reopenAt, stepBy } from "../src/clock.ts";
+import { PRESENT_S, fromPresent, sincePresent } from "../src/present.ts";
 import { YEAR_S } from "../src/intent.ts";
 
 const AGE = fromYears(4.61e9);
@@ -35,14 +36,16 @@ test("looking elsewhere keeps the campaign's now; Make this now keeps the view",
   assert.equal(clockElapsed(made), YEAR_S * 1000n);
 });
 
-test("moving to another system's present keeps the campaign's elapsed time exactly", () => {
-  const c = stepBy(clockStarting(AGE), 17n * DAY + 3n);
-  const other = fromYears(2.1e9);
-  const moved = shiftTo(c, other);
-  assert.equal(moved.epoch_s, other);
-  assert.equal(moved.now_s - other, 17n * DAY + 3n);
-  assert.equal(moved.view_s, moved.now_s);
-  const kept = reopenAt(moved, fromYears(5e9));
+test("a date is a date: another system's star reads its own age at it, and a kept look-ahead reopens there", () => {
+  // One axis (TP2): nothing moves when the chart shows another system; only the star's age read from the date does.
+  const c = stepBy(clockStarting(PRESENT_S), 17n * DAY + 3n);
+  const sol = PRESENT_S - fromYears(4.567e9);
+  const young = PRESENT_S - fromYears(2.1e9);
+  // An age in years is a display: read back, it is good to a year double's grain there (tens of seconds), never kept.
+  const back = atAge(sol, ageYears(c.now_s, sol)) - c.now_s;
+  assert.ok(back <= 64n && back >= -64n, `${back}`);
+  assert.ok(Math.abs(ageYears(c.now_s, young) - 2.1e9 - 17 / 365.25) < 1e-5);
+  const kept = reopenAt(c, fromYears(5e9));
   assert.equal(kept.now_s, kept.epoch_s);
   assert.equal(kept.view_s, kept.epoch_s);
 });
@@ -51,8 +54,8 @@ test("years are a display read from seconds: whole years exact, the rest well un
   assert.equal(clockYears(YEAR_S * 4_610_000_000n), 4_610_000_000);
   assert.equal(clockYears(-YEAR_S * 3n), -3);
   assert.ok(Math.abs(clockYears(fromYears(1.25)) - 1.25) < 1e-12);
-  assert.equal(universeSecond(1_000n, 5n), 1_005n);
-  assert.equal(universeSecond(null, 5n), 5n);
+  assert.equal(ageYears(YEAR_S * 7n + 1_000n, 1_000n), 7);
+  assert.equal(atAge(1_000n, 7), YEAR_S * 7n + 1_000n);
 });
 
 test("rate and pace: a stopped clock is 0, never negative or NaN", () => {
@@ -68,28 +71,15 @@ test("a save keeps seconds as digits and reopens stopped, to the second", () => 
   const c = clockPace(clockRate(stepBy(clockStarting(big), 7n), 1e6), "catch");
   const kept = JSON.parse(JSON.stringify(clockSaved(c)));
   assert.equal(kept.schema, CLOCK_SCHEMA);
-  assert.deepEqual(clockFromSave(kept, { view: 1, now: 1, epoch: 1 }), { ...c, rate: 0 });
+  assert.deepEqual(clockFromSave(kept), { ...c, rate: 0 });
 });
 
-test("a save from before TP3 is read from its years once; a clock with a rounded number in it is not trusted", () => {
-  const old = clockFromSave(undefined, { view: 4.61e9 + 2, now: 4.61e9 + 1, epoch: 4.61e9 });
-  assert.equal(old.view_s, fromYears(4.61e9 + 2));
-  assert.equal(old.now_s, fromYears(4.61e9 + 1));
-  assert.equal(old.epoch_s, fromYears(4.61e9));
-  assert.equal(old.rate, 0);
-  const bad = clockFromSave({ schema: CLOCK_SCHEMA, now_s: 1.5e17, view_s: "1", epoch_s: "1", pace: "free" }, { view: 3, now: 3, epoch: 3 });
-  assert.equal(bad.view_s, fromYears(3));
-});
-
-test("the kernel is moved by the campaign's span, never sent the screens' own axis", async () => {
-  const { campaignWrites } = await import("../src/clock.ts");
-  const present = 435_494_880_000_000_000n;
-  assert.deepEqual(campaignWrites(undefined, present, 0n), []);
-  // Never set: the universe's present first, so the kernel's elapsed time is the campaign's.
-  assert.deepEqual(campaignWrites(undefined, present, 14n * DAY), [present, present + 14n * DAY]);
-  // Set by the Sol door on its own axis: moved from there, so the axes never mix.
-  const sol = 63_115_200_000n + 27n * YEAR_S;
-  assert.deepEqual(campaignWrites(sol, present, -3600n), [sol - 3600n]);
+test("a save with no clock, or a rounded number in it, gives none: the fresh clock stays", () => {
+  assert.equal(clockFromSave(undefined), null);
+  assert.equal(clockFromSave({ schema: CLOCK_SCHEMA, now_s: 1.5e17, view_s: "1", epoch_s: "1", pace: "free" }), null);
+  // sse.clock/1 counted from the viewed star's birth; read as universe seconds it would land near the Big Bang.
+  assert.equal(CLOCK_SCHEMA, "sse.clock/2");
+  assert.equal(clockFromSave({ schema: "sse.clock/1", now_s: "100", view_s: "100", epoch_s: "0", pace: "free" }), null);
 });
 
 test("the universe's present is read from the stack's cosmology, exactly", async () => {
@@ -100,4 +90,12 @@ test("the universe's present is read from the stack's cosmology, exactly", async
   assert.equal(presentSecond([{ id: "x" }, JSON.parse(text)]), BigInt(digits));
   assert.equal(presentSecond([{ provides: { other: { cosmology: { params: { present_s: 1.5 } } } } }]), null);
   assert.equal(presentSecond([]), null);
+});
+
+test("seconds from the present are exact plain numbers for 285 million years either side", () => {
+  assert.equal(PRESENT_S % 64n, 0n, "the present is a whole multiple of a double's step there");
+  assert.equal(BigInt(Number(PRESENT_S)), PRESENT_S);
+  const later = PRESENT_S + 9_007_199_254_740_000n;
+  assert.equal(fromPresent(sincePresent(later)), later);
+  assert.equal(sincePresent(PRESENT_S - 43_200n), -43_200);
 });

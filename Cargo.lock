@@ -554,6 +554,7 @@ dependencies = [
  "sse-core",
  "sse-import-v3",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]
@@ -947,6 +948,7 @@ dependencies = [
  "sse-light-door",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
  "sse-sift",
  "sse-world",
 ]

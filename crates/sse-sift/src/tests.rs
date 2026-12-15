@@ -33,11 +33,11 @@ fn reading(t: i64, temp: f64) -> Subject {
     Subject {
         address: Some(body(1)),
         facts: facts(&[
-            ("surface_temp_k", Value::Float(temp)),
-            ("pressure_bar", Value::Float(1.2)),
-            ("has_ocean", Value::Bool(true)),
-            ("o2_bar", Value::Float(0.2)),
-            ("ocean_fraction", Value::Float(0.7)),
+            ("planet.surface_temperature", Value::Float(temp)),
+            ("atmosphere.surface_pressure", Value::Float(1.2e5)),
+            ("body.oceans", Value::Bool(true)),
+            ("atmosphere.partial_pressure.o2", Value::Float(2.0e4)),
+            ("surface.liquid_fraction", Value::Float(0.7)),
         ]),
         now_s: t,
         ..Default::default()
@@ -96,15 +96,15 @@ fn tags_have_hysteresis() {
     assert!(lost
         .evidence
         .iter()
-        .any(|r| r.field == "surface_temp_k" && r.value == Value::Float(316.0)));
+        .any(|r| r.field == "planet.surface_temperature" && r.value == Value::Float(316.0)));
 }
 
 #[test]
 fn compare_reads_the_parent() {
     let c = content();
-    let mut s = Subject::new(facts(&[("orbit_m", Value::Float(1.1e7))]));
+    let mut s = Subject::new(facts(&[("orbit.semi_major_axis", Value::Float(1.1e7))]));
     s.address = Some(body(2));
-    s.parent = facts(&[("roche_m", Value::Float(1.0e7))]);
+    s.parent = facts(&[("body.roche_limit", Value::Float(1.0e7))]);
     let tags = c.rules.apply(&s, &BTreeMap::new());
     let t = &tags["roche-danger"];
     assert_eq!(
@@ -112,7 +112,7 @@ fn compare_reads_the_parent() {
             .iter()
             .map(|r| r.field.as_str())
             .collect::<Vec<_>>(),
-        vec!["orbit_m", "parent.roche_m"]
+        vec!["orbit.semi_major_axis", "parent.body.roche_limit"]
     );
     // applies_to: a system never gets body tags.
     s.address = Some("u:k8/sys:0".parse().unwrap());
@@ -123,13 +123,14 @@ fn compare_reads_the_parent() {
 fn classification_deepest_fit_with_working() {
     let a = content().atlas;
     let mut s = reading(0, 290.0);
-    s.facts.insert("tidally_locked".into(), Value::Bool(true));
+    s.facts.insert("spin.host_locked".into(), Value::Bool(true));
     let l = a.label("test", &s, None);
     assert_eq!(l.base.as_deref(), Some("world/temperate/ocean"));
     assert_eq!(l.fit, 1.0);
     assert_eq!(l.modifiers, vec!["locked".to_string()]);
     // A near miss says what would have to change.
-    s.facts.insert("ocean_fraction".into(), Value::Float(0.2));
+    s.facts
+        .insert("surface.liquid_fraction".into(), Value::Float(0.2));
     let l = a.label("test", &s, None);
     assert_eq!(l.base.as_deref(), Some("world/temperate"));
     let ocean = l
@@ -155,7 +156,8 @@ fn labels_are_sticky_and_changes_are_dated() {
         .map(|(i, t)| reading(i as i64, *t))
         .collect();
     for s in &mut series {
-        s.facts.insert("ocean_fraction".into(), Value::Float(0.0));
+        s.facts
+            .insert("surface.liquid_fraction".into(), Value::Float(0.0));
     }
     let changes = a.track("test", &series);
     // At 312 K "hot" fits 1.0 but temperate still fits 0.93: kept. At 330 K it flips.
@@ -197,14 +199,14 @@ fn sifter_hits_carry_evidence() {
     let orbit = roche[0]
         .evidence
         .iter()
-        .find(|e| e.field == "orbit_m")
+        .find(|e| e.field == "orbit.semi_major_axis")
         .unwrap();
     assert_eq!(orbit.event, Some(cp.moon_event));
     assert_eq!(orbit.value, Value::Float(2.0e7));
     assert!(roche[0]
         .evidence
         .iter()
-        .any(|e| e.field == "roche_m" && e.address == cp.moon.parent().unwrap()));
+        .any(|e| e.field == "body.roche_limit" && e.address == cp.moon.parent().unwrap()));
     assert_eq!(by("day-is-year").len(), 1);
     assert_eq!(by("players-learned").len(), 1);
     assert!(by("players-learned")[0].evidence[0].event.is_some());
@@ -255,7 +257,7 @@ fn seeded_chance_depends_only_on_seed_address_and_rule() {
     let rule = |id: &str, chance: f64| -> Rule {
         serde_json::from_value(serde_json::json!({
             "id": id, "tag": id.split('.').next().unwrap(), "applies_to": ["body"],
-            "when": {"if": "has", "field": "mass_kg"}, "chance": chance
+            "when": {"if": "has", "field": "body.mass"}, "chance": chance
         }))
         .unwrap()
     };
@@ -269,7 +271,7 @@ fn seeded_chance_depends_only_on_seed_address_and_rule() {
     let subjects: Vec<Subject> = (0..500)
         .map(|n| Subject {
             address: Some(body(n)),
-            facts: facts(&[("mass_kg", Value::Float(1e24))]),
+            facts: facts(&[("body.mass", Value::Float(1e24))]),
             ..Default::default()
         })
         .collect();
@@ -336,7 +338,7 @@ fn seeded_chance_depends_only_on_seed_address_and_rule() {
         .evidence
         .iter()
         .any(|r| r.field == "chance" && r.value == Value::Float(0.3)));
-    assert!(hit.evidence.iter().any(|r| r.field == "mass_kg"));
+    assert!(hit.evidence.iter().any(|r| r.field == "body.mass"));
     // Odds outside 0..1 are refused.
     let bad = RuleSet {
         rules: vec![rule("bad.v1", 1.5)],

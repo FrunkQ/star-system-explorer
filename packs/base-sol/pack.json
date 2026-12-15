@@ -48,35 +48,35 @@
          "src": "connelly2012",
          "note": "age of the first solids (CAIs), 4567.30 ± 0.16 Myr"
         },
-        "system.frame.pole_l_deg": {
+        "system.frame.pole_l": {
          "v": 96.384,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic north pole in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.pole_b_deg": {
+        "system.frame.pole_b": {
          "v": 29.8114,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic north pole in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.zero_l_deg": {
+        "system.frame.zero_l": {
          "v": 96.3373,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "system.frame.zero_b_deg": {
+        "system.frame.zero_b": {
          "v": -60.1886,
          "unit": "deg",
          "src": "hipparcos1997",
          "note": "J2000 ecliptic equinox (longitude zero) in galactic coordinates, from the obliquity (hilton2006) and A_G"
         },
-        "time.j2000_s": {
-         "v": 63115200000,
+        "time.j2000_from_present": {
+         "v": 0,
          "unit": "s",
          "src": "sse-sol-clock",
-         "note": "the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from"
+         "note": "J2000.0 (2000 January 1, 12:00 TT), the date the motion tables count from, in seconds after the universe's present: the present is defined as J2000.0 for the real Sol"
         }
        }
       },
@@ -162,7 +162,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 500.0,
          "unit": "m",
          "src": "mdis-166m",
@@ -317,7 +317,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 400.0,
          "unit": "m",
          "src": "saunders1992",
@@ -381,11 +381,11 @@
          "unit": "1",
          "src": "nssdca-earth"
         },
-        "body.surface_water_oceans": {
-         "v": 1.0,
-         "unit": "earth_oceans",
+        "hydrosphere.water_mass": {
+         "v": 1.4e+21,
+         "unit": "kg",
          "src": "charette-smith2010",
-         "note": "1 by definition of the unit (1.335e18 m3 of ocean)"
+         "note": "one Earth ocean by definition: 1.335e18 m3 of sea water, the sheet's M_ocean_earth (1.4e21 kg)"
         },
         "planet.surface_temperature": {
          "v": 288.0,
@@ -498,7 +498,7 @@
          "src": "iers2010",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/earth-orientation.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 30.0,
          "unit": "m",
          "src": "sentinel2",
@@ -588,7 +588,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 300.0,
          "unit": "m",
          "src": "lroc-wac-100m",
@@ -758,7 +758,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 15.0,
          "unit": "m",
          "src": "dickson2024",
@@ -867,7 +867,7 @@
          "note": "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 5.444,
          "unit": "W/m2",
          "src": "hanel1981",
@@ -995,7 +995,7 @@
          "src": "sromovsky2021-sol",
          "note": "by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 2.01,
          "unit": "W/m2",
          "src": "hanel1983",
@@ -1112,7 +1112,7 @@
          "note": "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 0.0412,
          "unit": "W/m2",
          "src": "pearl1990",
@@ -1222,7 +1222,7 @@
          "note": "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2",
          "check": "unverified"
         },
-        "interior.internal_heat_flux": {
+        "interior.heat_flow": {
          "v": 0.4338,
          "unit": "W/m2",
          "src": "pearl-conrath1991",
@@ -1261,14 +1261,16 @@
          "note": "volumetric mean radius"
         },
         "orbit.semi_major_axis": {
-         "v": 5869656000000.0,
+         "v": 5884997092625.043,
          "unit": "m",
-         "src": "nssdca-pluto"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
         },
         "orbit.eccentricity": {
-         "v": 0.2444,
+         "v": 0.2471799973493831,
          "unit": "1",
-         "src": "nssdca-pluto"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
         },
         "body.rotation_period": {
          "v": 551854.08,
@@ -1324,22 +1326,34 @@
          "note": "by volume, trace HCN and C2Hx hydrocarbons left out"
         },
         "orbit.inclination": {
-         "v": 17.14175,
+         "v": 17.17601285574844,
          "unit": "deg",
-         "src": "nssdca-pluto",
-         "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
         },
         "orbit.ascending_node": {
-         "v": 110.30347,
+         "v": 110.3363705645826,
          "unit": "deg",
-         "src": "nssdca-pluto",
-         "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
         },
         "orbit.argument_of_periapsis": {
-         "v": 113.76329,
+         "v": 113.150546032376,
          "unit": "deg",
-         "src": "nssdca-pluto",
-         "note": "J2000 ecliptic, from the sheet's mean orbital elements (longitude of perihelion less the node)"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
+        },
+        "orbit.mean_anomaly_at_epoch": {
+         "v": 53.2803693655697,
+         "unit": "deg",
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (Pluto Barycenter (9) {source: DE441})"
+        },
+        "orbit.epoch_from_present": {
+         "v": 820497600,
+         "unit": "s",
+         "src": "jpl-horizons",
+         "note": "the elements' epoch, JD 2461041.5 TDB, in seconds after J2000.0 (the universe's present for the real Sol)"
         },
         "spin.model": {
          "v": "iau-wgccre:pluto",
@@ -1488,7 +1502,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-io-1km",
@@ -1626,7 +1640,7 @@
          "src": "archinal2018",
          "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
         },
-        "surface.charted_m": {
+        "surface.charted": {
          "v": 3000.0,
          "unit": "m",
          "src": "usgs-callisto-1km",
@@ -2712,15 +2726,16 @@
          "note": "geometric mean radius"
         },
         "orbit.semi_major_axis": {
-         "v": 414086906097.6,
+         "v": 413721487184.2388,
          "unit": "m",
-         "src": "nssdca-asteroid",
-         "note": "2.768 AU as printed"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
         },
         "orbit.eccentricity": {
-         "v": 0.0758,
+         "v": 0.07960223186188,
          "unit": "1",
-         "src": "nssdca-asteroid"
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
         },
         "body.rotation_period": {
          "v": 32666.399999999998,
@@ -2744,6 +2759,36 @@
          "src": "li2016",
          "check": "unverified",
          "note": "the paper's Ceres average in the clear filter; whether it is a Bond albedo was not confirmed from the text"
+        },
+        "orbit.inclination": {
+         "v": 10.58794645426135,
+         "unit": "deg",
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
+        },
+        "orbit.ascending_node": {
+         "v": 80.249108694232,
+         "unit": "deg",
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
+        },
+        "orbit.argument_of_periapsis": {
+         "v": 73.30682825990756,
+         "unit": "deg",
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
+        },
+        "orbit.mean_anomaly_at_epoch": {
+         "v": 240.3212260946607,
+         "unit": "deg",
+         "src": "jpl-horizons",
+         "note": "JPL Horizons osculating element at JD 2461041.5 TDB, ecliptic and mean equinox of J2000 (1 Ceres (A801 AA) {source: JPL#48})"
+        },
+        "orbit.epoch_from_present": {
+         "v": 820497600,
+         "unit": "s",
+         "src": "jpl-horizons",
+         "note": "the elements' epoch, JD 2461041.5 TDB, in seconds after J2000.0 (the universe's present for the real Sol)"
         },
         "spin.model": {
          "v": "iau-wgccre:ceres",
@@ -3096,6 +3141,12 @@
        "doi": "10.1029/2022JE007189"
       },
       {
+       "id": "jpl-horizons",
+       "text": "JPL Horizons System, Solar System Dynamics Group, Jet Propulsion Laboratory: osculating elements of 1 Ceres (orbit solution JPL#48) and the Pluto system barycentre (DE441), retrieved 12 Dec 2026",
+       "status": "verified",
+       "url": "https://ssd.jpl.nasa.gov/horizons/"
+      },
+      {
        "id": "kaib-volk2022",
        "text": "Kaib, N. A. and Volk, K. 2022, Dynamical population of comet reservoirs, arXiv:2206.00010 (the Galactic tide sets the Oort cloud's outer limit near 1 to 2 × 10^5 au)",
        "status": "verified",
@@ -3375,9 +3426,9 @@
       },
       {
        "id": "sse-sol-clock",
-       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at 63,115,200,000 s, as the Sol today pack's calendar counts them (store-packs/sol-today)",
+       "text": "SSE4's Sol clock: universe seconds on TT, J2000.0 at the universe's present (base-cosmology present_s, time design ruling 12A.1); the Sol today pack counts its dates in seconds from J2000.0 (store-packs/sol-today)",
        "status": "verified",
-       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/store-packs/sol-today/pack.json"
+       "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/handover/design/SSE4-time-scales-design.md"
       },
       {
        "id": "staehler2021",

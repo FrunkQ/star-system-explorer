@@ -16,6 +16,7 @@
 // daylight that falls off with distance from the nearest opening (fudge register, GU10-cave-daylight). So a mouth
 // reads dark against the sunlit ground. Formations, wet rock, lamps and things to find come later.
 
+import { placeHash, seedOf, unit } from "./place-noise.ts";
 import { curveDrop } from "./surface-patch.ts";
 
 /** Where the height-map ground is removed: a strip of half-width `half` along a→b, or a disc where a = b. */
@@ -38,6 +39,79 @@ export interface Piece {
   fb: number;
   h: number;
   open: boolean;
+  /**
+   * An open piece's rim: the loose top layer's depth (m) and how far beyond `half` it slumps back (m), so the ground
+   * falls from `rim` out to the rock's broken edge `loose` below it. Absent: the walls go straight up to the ground.
+   */
+  loose?: number;
+  rim?: number;
+  /** Rubble on an open piece's floor at each end, read by `heapAt` (absent: a bare floor). */
+  heap?: { tan: number; a: Heap; b: Heap };
+}
+
+/** The rubble across one end of an open piece: see `heapAt`. */
+export interface Heap {
+  /** Its height at the walls, m above the floor (below 0: its toe stops short of them). */
+  e: number;
+  /** Highest it can lie, m above the floor (the rock's broken edge). */
+  cap: number;
+  /** Highest it lies here because it slopes down to a mouth at its angle of repose, m. */
+  taper: number;
+}
+
+/** The rubble's height above the floor at `off` metres from the middle of a piece of half-width `half`. */
+export function heapAt(h: Heap, tan: number, half: number, off: number): number {
+  return Math.max(0, Math.min(h.cap, h.taper, h.e + (half - Math.abs(off)) * tan));
+}
+
+/**
+ * How high the broken roof's rubble lies (`e`, see `heapAt`) when `area` square metres of it fill a cut `half` wide
+ * each side: it heaps in the middle at its angle of repose (`tan`), against the walls once it is deep enough, and no
+ * higher than `cap`. The area is the roof that fell (swollen as it broke) and the loose rim that slumped in.
+ */
+export function heapLevel(area: number, half: number, tan: number, cap: number): number {
+  if (!(area > 0) || !(half > 0) || !(cap > 0)) return -half * tan;
+  if (area >= 2 * half * cap) return cap;
+  const across = (e: number) => {
+    // Twice the integral over one side of clamp(e + (half − o) tan, 0, cap), o from 0 to half: closed form.
+    if (!(tan > 0)) return 2 * half * Math.max(0, Math.min(cap, e));
+    const hi = (cap - e) / tan; // o past which the heap is under cap: half − hi
+    const lo = -e / tan; // o past which it is at 0: half − lo
+    let a = 0;
+    const o0 = Math.max(0, Math.min(half, half - hi)); // [0, o0): at cap
+    const o1 = Math.max(0, Math.min(half, half - lo)); // [o0, o1): sloping
+    a += cap * o0;
+    const f = (o: number) => (e + half * tan) * o - (tan * o * o) / 2;
+    a += f(o1) - f(o0);
+    return 2 * a;
+  };
+  let lo = -half * tan;
+  let hi = cap;
+  for (let i = 0; i < 48; i++) {
+    const mid = (lo + hi) / 2;
+    if (across(mid) < area) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Rock standing out of the ground (ground-standing.ts): an upright prism between `z0` and `z1`, its footprint an
+ * ellipse (`round`) or a rectangle of half-sizes `hx` along `(cos, sin)` and `hy` across it, centred at (cx, cy). Feet
+ * cannot pass into it below its top less a step; feet at its top stand on it.
+ */
+export interface Block {
+  /** The kernel's id of the feature it belongs to. */
+  id: string;
+  cx: number;
+  cy: number;
+  cos: number;
+  sin: number;
+  hx: number;
+  hy: number;
+  round: boolean;
+  z0: number;
+  z1: number;
 }
 
 export interface GroundSolid {
@@ -46,8 +120,16 @@ export interface GroundSolid {
   kind: string;
   holes: Hole[];
   pieces: Piece[];
+  /** Rock standing out of the ground, which the walk goes round or stands on (outward solids). */
+  blocks?: Block[];
   /** `cave` and `caveSide` as gpu-surface.ts reads them: where the sun reaches inside, and the scattered share. */
   mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; cave: Float32Array; caveSide: Float32Array; indices: Uint32Array; layer: number };
+  /**
+   * The rock open to the sky (an open cut's rim, walls and rubble), to be drawn in the ground's own material and light
+   * (True: gpu-standing.ts, the one lighting system's sun and shadow picture, the ground's rock faces and bounce),
+   * where `mesh` keeps only what lies under a roof (`inside`: its triangles' indices into `mesh`). Absent: none open.
+   */
+  open?: { positions: Float32Array; albedo: Float32Array; indices: Uint32Array; inside: Uint32Array };
 }
 
 type Node = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
@@ -74,6 +156,92 @@ const THIN_ROOF = 0.1;
 const WALL_ABOVE = 0.5;
 /** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
 const DARKEST = 0.02;
+/**
+ * How much more room rock takes once broken into rubble (its swell, or bulking, factor): about 1.5 for broken hard rock
+ * (Hoek and Bray, "Rock Slope Engineering", and mining practice, 1.3 to 1.7). Fudge register GU10-cave-rims.
+ */
+const SWELL = 1.5;
+/** Rubble's angle of repose where no loose layer is read: tan 35 degrees, as tan² stored (talus rests at 34 to 37). */
+const RUBBLE_TAN = Math.sqrt(0.49029059656570206);
+/** Rows drawn down each wall of an open cut, so a rough face can bend. */
+const WALL_ROWS = 6;
+/** A loose layer thinner than this (m) is drawn as no rim. */
+const MIN_LOOSE = 0.05;
+/** The ground is cut this far (m) inside a slumped rim's outer edge, so the drawn ground laps over the seam. */
+const HOLE_INSIDE = 0.05;
+
+/** An open piece's end: its loose rim and the rubble on its floor. */
+interface Rim {
+  /** Depth of the loose layer the cut goes through, m (0: none drawn). */
+  loose: number;
+  /** How far back from the rock's broken edge that layer slumps, m: loose / tan. */
+  rim: number;
+  tan: number;
+  heap: Heap;
+}
+
+/**
+ * Where an open run meets a standing roof (a mouth) at `a` or `b` metres along the passage (null: no roof there): the
+ * roof's broken edge stands as an arch in plan, half an ellipse `Ra` (`Rb`) long across the run's width `Ha` (`Hb`)
+ * there, so the opening narrows to nothing at the mouth and the passage runs on under the roof's edge.
+ */
+interface Zone {
+  a: number | null;
+  b: number | null;
+  Ra: number;
+  Rb: number;
+  Ha: number;
+  Hb: number;
+}
+
+/**
+ * How much of a piece's width is open to the sky `s` metres along the passage, as a share of its half-width: all of it
+ * away from a mouth; nearer one, the half-ellipse of the roof's edge (a roof breaks back to an arch, never to a
+ * straight edge across the span, so collapse pits are round to oval: Robinson et al. 2012, Wagner and Robinson 2014).
+ */
+function wide(q: { half: number; zone?: Zone }, s: number): number {
+  const z = q.zone;
+  if (!z) return 1;
+  let h = q.half;
+  const arc = (d: number, R: number, H: number) => (d >= R ? Infinity : H * Math.sqrt(Math.max(0, 1 - ((R - Math.max(0, d)) / R) ** 2)));
+  if (z.a !== null && z.Ra > 0) h = Math.min(h, arc(s - z.a, z.Ra, z.Ha));
+  if (z.b !== null && z.Rb > 0) h = Math.min(h, arc(z.b - s, z.Rb, z.Hb));
+  return Math.max(0, h / q.half);
+}
+
+/** Whether any of the stretch s0..s1 lies where a roof's edge narrows the opening. */
+function zoned(q: { zone?: Zone }, s0: number, s1: number): boolean {
+  const z = q.zone;
+  return !!z && ((z.a !== null && s0 - z.a < z.Ra) || (z.b !== null && z.b - s1 < z.Rb));
+}
+
+/** The roof's underside over a passage (ARCH) at `a` across (share of the half-width, 0 middle to 1 wall), as a share of its height. */
+function archU(a: number): number {
+  const x = Math.min(1, Math.abs(a));
+  return x <= 0.7 ? 1 - (0.08 * x) / 0.7 : 0.92 - (0.32 * (x - 0.7)) / 0.3;
+}
+
+/**
+ * An open piece's rim and rubble at one end, from the place itself: the loose layer there cannot stand in a wall, so
+ * it slumps back at its angle of repose to the rock's broken edge (never deeper than the rock over the passage, never
+ * wider than the cut); the roof that fell lies on the floor as rubble, swollen as it broke (`SWELL`), with the slumped
+ * loose layer on top, heaped at the same angle, no higher than the broken edge and sloping down to a mouth `toMouth`
+ * metres along (Infinity: none).
+ */
+function rimOf(q: Piece, end: 0 | 1, toMouth: number, groundZ: (x: number, y: number) => number, looseAt?: LooseAt): Rim {
+  const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
+  const fz = end ? q.fb : q.fa;
+  const depth = groundZ(x, y) - fz;
+  const roof = depth - q.h;
+  const lo = looseAt?.(x, y);
+  const tan = lo && lo.tan > 0 ? lo.tan : RUBBLE_TAN;
+  let loose = lo && Number.isFinite(lo.depth_m) ? Math.min(Math.max(0, lo.depth_m), Math.max(0, roof), q.half * tan) : 0;
+  if (loose < MIN_LOOSE) loose = 0;
+  const rim = loose > 0 ? loose / tan : 0;
+  const area = SWELL * Math.max(0, roof - loose) * 2 * q.half + loose * rim;
+  const cap = Math.max(0, depth - loose);
+  return { loose, rim, tan, heap: { e: heapLevel(area, q.half, tan, cap), cap, taper: Number.isFinite(toMouth) ? Math.max(0, toMouth) * tan : cap } };
+}
 
 /** Distance from (x, y) off the line a→b and how far along it, 0..1 (unclamped `t`). */
 function along(ax: number, ay: number, bx: number, by: number, x: number, y: number): { off: number; t: number } {
@@ -91,26 +259,53 @@ export function inHole(h: Hole, x: number, y: number): boolean {
   return t >= 0 && t <= 1 && off < h.half;
 }
 
+/** Whether a block's footprint holds (x, y). */
+export function inBlock(b: Block, x: number, y: number, pad = 0): boolean {
+  const dx = x - b.cx;
+  const dy = y - b.cy;
+  const u = (dx * b.cos + dy * b.sin) / (b.hx + pad);
+  const v = (-dx * b.sin + dy * b.cos) / (b.hy + pad);
+  return b.round ? u * u + v * v < 1 : Math.abs(u) < 1 && Math.abs(v) < 1;
+}
+
+/**
+ * Whether rock stands in the way of feet at `feet` stepping to (x, y): a block whose footprint holds the point, whose
+ * top is more than a step above the feet, and whose bottom is below the top of a body `body` tall (so one walks under
+ * an overhang or an arch that clears one's head, never into the rock). The body is `reach` wide each side, so the
+ * eye never comes nearer the rock than the camera's near plane and sees through it (seen on the RTX 4070, 11 Dec).
+ */
+export function blockedAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, step = 0.6, body = 1.8, reach = 0.4): boolean {
+  for (const s of solids)
+    for (const b of s.blocks ?? []) if (feet < b.z1 - step && feet + body > b.z0 && inBlock(b, x, y, reach)) return true;
+  return false;
+}
+
 /**
  * Where feet at height `feet` come to stand at (x, y): the floor of a solid's open piece there (the ground is gone,
- * so one drops in), the floor of a roofed piece when already inside it (feet below its ceiling), else `surface`.
- * Of several, the highest floor not above the feet by more than a step.
+ * so one drops in), the floor of a roofed piece when already inside it (feet below its ceiling), the top of standing
+ * rock when already up on it, else `surface`. Of several, the highest floor not above the feet by more than a step.
  */
 export function standAt(solids: readonly GroundSolid[], x: number, y: number, feet: number, surface: number, step = 0.6): number {
   let best: number | null = null;
+  let top: number | null = null;
+  for (const s of solids)
+    for (const b of s.blocks ?? []) if (b.z1 > surface && feet >= b.z0 && feet >= b.z1 - step && (top === null || b.z1 > top) && inBlock(b, x, y)) top = b.z1;
   for (const s of solids)
     for (const p of s.pieces) {
-      if (x < Math.min(p.ax, p.bx) - p.half || x > Math.max(p.ax, p.bx) + p.half || y < Math.min(p.ay, p.by) - p.half || y > Math.max(p.ay, p.by) + p.half) continue;
+      const reach = p.half + (p.open ? (p.rim ?? 0) : 0);
+      if (x < Math.min(p.ax, p.bx) - reach || x > Math.max(p.ax, p.bx) + reach || y < Math.min(p.ay, p.by) - reach || y > Math.max(p.ay, p.by) + reach) continue;
       const { off, t } = along(p.ax, p.ay, p.bx, p.by, x, y);
-      if (t < 0 || t > 1 || off >= p.half) continue;
-      const f = p.fa + t * (p.fb - p.fa);
+      if (t < 0 || t > 1 || off >= reach) continue;
+      // On the slumped rim the ground falls from the drawn ground to the rock's broken edge; below it, the rubble.
+      const heap = p.heap ? heapAt(p.heap.a, p.heap.tan, p.half, off) * (1 - t) + heapAt(p.heap.b, p.heap.tan, p.half, off) * t : 0;
+      const f = off >= p.half ? surface - (p.loose ?? 0) * (1 - (off - p.half) / Math.max(p.rim ?? 1, 1e-6)) : p.fa + t * (p.fb - p.fa) + heap;
       if (!p.open && feet >= f + p.h - 0.3) continue;
       if (f > feet + step && best !== null) continue;
       if (best === null || (f <= feet + step && (best > feet + step || f > best))) best = f;
     }
   // Out of the passage onto the ground only where the ground is within a step (a mouth, a ramp); else stay inside.
-  if (best === null) return surface;
-  return best;
+  if (best === null) return top ?? surface;
+  return top !== null && top > best ? top : best;
 }
 
 /** Whether (x, y) with feet at `feet` is inside a solid (under its roof or down in its opening). */
@@ -124,18 +319,34 @@ export function insideSolid(solids: readonly GroundSolid[], x: number, y: number
  * surfaces. `groundZ` is the drawn ground's height at a point (the walls meet it), `rockAt` the rock's reflectance
  * at a point (the ground's own, over the passage), `radius_m` the world's (the mesh follows its curve).
  */
-export function caveSolids(survey: unknown, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number): GroundSolid[] {
+export function caveSolids(survey: unknown, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number, loose?: LooseAt, rough?: Roughness): GroundSolid[] {
   const ps = (survey as { passages?: PassageRec[] } | null)?.passages;
   if (!Array.isArray(ps)) return [];
   const out: GroundSolid[] = [];
   for (const p of ps) {
-    const s = passageSolid(p, groundZ, rockAt, radius_m);
+    const s = passageSolid(p, groundZ, rockAt, radius_m, loose, rough);
     if (s) out.push(s);
   }
   return out;
 }
 
-function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number): GroundSolid | null {
+/**
+ * The ground's loose top layer at a point: how deep (m) and the tangent of the angle it rests at. Where none is given
+ * an opening's walls go straight up to the ground and its rubble heaps at `RUBBLE_TAN`.
+ */
+export type LooseAt = (x: number, y: number) => { depth_m: number; tan: number };
+
+/**
+ * The ground's roughness as the kernel gives it: RMS height `sigma_m` over a baseline `baseline_m` (its fact floor),
+ * growing with baseline L as (L / baseline)^hurst (Shepard et al. 2001). Rock faces cut through that ground bend by it.
+ */
+export interface Roughness {
+  sigma_m: number;
+  baseline_m: number;
+  hurst: number;
+}
+
+function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number, looseAt?: LooseAt, rough?: Roughness): GroundSolid | null {
   const nodes = p.nodes ?? [];
   const segs = p.segments ?? [];
   if (nodes.length < 2 || !segs.length) return null;
@@ -171,7 +382,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     return [(mx / ml) * scale, (my / ml) * scale] as const;
   });
   // Pieces: each segment cut into lengths of about its width (at least 2 m).
-  type P = Piece & { sa: readonly [number, number]; sb: readonly [number, number]; s0: number; s1: number };
+  type P = Piece & { sa: readonly [number, number]; sb: readonly [number, number]; s0: number; s1: number; rimAt?: [Rim, Rim]; zone?: Zone };
   const pieces: P[] = [];
   let run = 0;
   for (let si = 0; si < segs.length; si++) {
@@ -202,6 +413,30 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
       pieces.push({ ax, ay, bx, by, half: w / 2, fa, fb, h, open, sa: k === 0 ? nodeSide[i]! : segSide[si]!, sb: k === n - 1 ? nodeSide[j]! : segSide[si]!, s0: run + u0 * len, s1: run + u1 * len });
     }
     run += len;
+  }
+  // Each open piece's rim and rubble at each end, worked out from that end's own place, so two pieces meeting there
+  // agree. Its rubble slopes down at its angle of repose to wherever the run of open pieces meets a standing roof (a
+  // mouth), so the passage under the roof stays open beyond it.
+  for (let k = 0; k < pieces.length; k++) {
+    const q = pieces[k]!;
+    if (!q.open) continue;
+    let i0 = k;
+    while (i0 > 0 && pieces[i0 - 1]!.open) i0--;
+    let i1 = k;
+    while (i1 < pieces.length - 1 && pieces[i1 + 1]!.open) i1++;
+    const mouthA = i0 > 0 ? pieces[i0]!.s0 : null;
+    const mouthB = i1 < pieces.length - 1 ? pieces[i1]!.s1 : null;
+    const toMouth = (sAt: number) => Math.min(mouthA === null ? Infinity : sAt - mouthA, mouthB === null ? Infinity : mouthB - sAt);
+    q.rimAt = [rimOf(q, 0, toMouth(q.s0), groundZ, looseAt), rimOf(q, 1, toMouth(q.s1), groundZ, looseAt)];
+    q.loose = Math.min(q.rimAt[0].loose, q.rimAt[1].loose);
+    q.rim = Math.min(q.rimAt[0].rim, q.rimAt[1].rim);
+    q.heap = { tan: q.rimAt[0].tan, a: q.rimAt[0].heap, b: { ...q.rimAt[1].heap } };
+    // Where the run meets a standing roof, the roof's edge holds as an arch in plan (`wide`): half an ellipse across
+    // the run's own width, no longer than the run (half of it with a roof at both ends).
+    const runL = pieces[i1]!.s1 - pieces[i0]!.s0;
+    const both = mouthA !== null && mouthB !== null;
+    const [Ha, Hb] = [pieces[i0]!.half, pieces[i1]!.half];
+    q.zone = { a: mouthA, b: mouthB, Ra: Math.min(Ha, both ? runL / 2 : runL), Rb: Math.min(Hb, both ? runL / 2 : runL), Ha, Hb };
   }
   // Daylight share at a point `s` metres along: falls off over one width from the nearest open piece.
   const opens = pieces.filter((q) => q.open).map((q) => [q.s0, q.s1, q.half * 2] as const);
@@ -239,20 +474,300 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     if (n[0]! * want[0] + n[1]! * want[1] + n[2]! * want[2] >= 0) idx.push(a, b, c, a, c, d);
     else idx.push(a, c, b, a, d, c);
   };
-  /** A point of a piece's end cross-section: `c` across (−1 right … 1 left), `z` absolute height. */
-  const at = (q: P, end: 0 | 1, c: number, z: number, share: number) => {
+  /** How deep the loose layer an open piece's end cuts through lies (0: none, or a roofed piece). */
+  const looseOf = (q: P, end: 0 | 1) => q.rimAt?.[end].loose ?? 0;
+  /**
+   * A point of a piece's end cross-section: `c` across (−1 right … 1 left), `z` absolute height. In an open piece the
+   * sun's test takes the rock's broken edge as the opening's rim (the slumped loose layer above it never shades);
+   * `onRim` marks a point on that slumped slope, which the sun reaches as it reaches the ground.
+   */
+  const at = (q: P, end: 0 | 1, c: number, z: number, share: number, onRim = false) => {
     const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
     const sd = end ? q.sb : q.sa;
     const px = x + sd[0] * q.half * c;
     const py = y + sd[1] * q.half * c;
-    return vert(px, py, z, share, q.half * c, q.half, q.open ? groundZ(px, py) - z : 0, sd, q.open);
+    if (onRim) return vert(px, py, z, 1, 0, q.half, 0, sd, true);
+    return vert(px, py, z, share, q.half * c, q.half, q.open ? groundZ(px, py) - looseOf(q, end) - z : 0, sd, q.open);
   };
+  /** Where an open piece's wall ends at the top: the rock's broken edge under a loose rim, else a little over the ground. */
   const top = (q: P, end: 0 | 1, c: number) => {
     const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
     const sd = end ? q.sb : q.sa;
-    return groundZ(x + sd[0] * q.half * c, y + sd[1] * q.half * c) + WALL_ABOVE;
+    const L = looseOf(q, end);
+    return groundZ(x + sd[0] * q.half * c, y + sd[1] * q.half * c) + (L > 0 ? -L : WALL_ABOVE);
+  };
+  /**
+   * An open piece's cross-section `u` of the way along it (0 at a, 1 at b), left to right, with `k` of its width open
+   * to the sky (`wide`): the rim where the slumped loose layer meets the ground, the rock's broken edge, the face down
+   * to the roof's underside, the underside out to the passage's wall, the wall down to the rubble, the rubble across,
+   * and the same up the other side. With all of it open the underside has no width and the face runs down to the
+   * rubble. `c` across as in `at`; a rim point sits on the edge itself when there is no loose layer, so every section
+   * has the same points.
+   */
+  const ACROSS = 12;
+  const UP = 3;
+  const LOW = 3;
+  /** Index of the left foot (the first rubble point) in a section. */
+  const FOOT = 2 + UP + 3 + LOW;
+  type Pt = { c: number; z: number; kind: "rim" | "edge" | "wall" | "rubble"; t: number };
+  const section = (q: P, u: number, k: number): Pt[] => {
+    const A = q.rimAt![0];
+    const B = q.rimAt![1];
+    const cx = q.ax + u * (q.bx - q.ax);
+    const cy = q.ay + u * (q.by - q.ay);
+    const sd = [q.sa[0] + u * (q.sb[0] - q.sa[0]), q.sa[1] + u * (q.sb[1] - q.sa[1])] as const;
+    const fz = q.fa + u * (q.fb - q.fa);
+    const sAt = q.s0 + u * (q.s1 - q.s0);
+    const lo = looseOf(q, 0) * (1 - u) + looseOf(q, 1) * u;
+    const rw = lo > 0 ? lo / A.tan : 0;
+    const g = (c: number) => groundZ(cx + sd[0] * q.half * c, cy + sd[1] * q.half * c);
+    const edge = (c: number) => (lo > 0 ? g(c) - lo : Math.max(fz + q.h, g(c) + WALL_ABOVE));
+    const heap = (c: number) => heapAt(A.heap, A.tan, q.half, c * q.half) * (1 - u) + heapAt(B.heap, B.tan, q.half, c * q.half) * u;
+    const rub = (c: number) => fz + heap(c);
+    const half = (sg: -1 | 1): Pt[] => {
+      const e = edge(sg * k);
+      const foot = rub(sg);
+      const tOf = (z: number) => (e > foot ? Math.max(0, Math.min(1, (z - foot) / (e - foot))) : 0);
+      const am = Math.max(k, 0.7);
+      const z1 = Math.min(e, Math.max(fz + archU(k) * q.h, rub(sg * k)));
+      const zm = Math.min(z1, Math.max(fz + archU(am) * q.h, rub(sg * am)));
+      const z2 = Math.min(zm, Math.max(fz + archU(1) * q.h, foot));
+      const out: Pt[] = [
+        { c: sg * (k + rw / q.half), z: lo > 0 ? g(sg * (k + rw / q.half)) : e, kind: "rim", t: 0 },
+        { c: sg * k, z: e, kind: "edge", t: 1 },
+      ];
+      for (let i = 1; i <= UP; i++) {
+        const z = e + (i / (UP + 1)) * (z1 - e);
+        out.push({ c: sg * k, z, kind: "wall", t: tOf(z) });
+      }
+      out.push({ c: sg * k, z: z1, kind: "wall", t: tOf(z1) }, { c: sg * am, z: zm, kind: "wall", t: tOf(zm) }, { c: sg, z: z2, kind: "wall", t: tOf(z2) });
+      for (let i = 1; i <= LOW; i++) {
+        const z = z2 + (i / (LOW + 1)) * (foot - z2);
+        out.push({ c: sg, z, kind: "wall", t: tOf(z) });
+      }
+      return out;
+    };
+    const across: Pt[] = [];
+    for (let i = 0; i <= ACROSS; i++) {
+      const c = -1 + (2 * i) / ACROSS;
+      across.push({ c, z: rub(c) + rubbleRough(q, sAt, c, heap(c)), kind: "rubble", t: 0 });
+    }
+    return [...half(-1), ...across, ...half(1).reverse()];
   };
   const holes: Hole[] = [];
+  const extra: Piece[] = [];
+  /** Where a cross-section point `c` across lies, site metres. */
+  const offAt = (q: P, end: 0 | 1, c: number): [number, number] => {
+    const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
+    const sd = end ? q.sb : q.sa;
+    return [x + sd[0] * q.half * c, y + sd[1] * q.half * c];
+  };
+  /** How wide the ground is cut over an open piece: to just inside its rim (the narrower end's). */
+  const holeHalf = (q: P) => q.half + Math.max(0, (q.rim ?? 0) - HOLE_INSIDE);
+  /**
+   * An open run that ends with the passage: its cross-section's right half turned through half a circle about the
+   * end, so the cut ends round, as a roof falls (rock arches over a hole, so a fall stops in a curve, not a corner).
+   */
+  const roundEnd = (q: P, end: 0 | 1, share: number, t: readonly [number, number]) => {
+    const R = q.rimAt![end];
+    const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
+    const sd = end ? q.sb : q.sa;
+    const sl = Math.hypot(sd[0], sd[1]) || 1;
+    const su = [sd[0] / sl, sd[1] / sl] as const;
+    const o = end ? t : ([-t[0], -t[1]] as const);
+    const fz = end ? q.fb : q.fa;
+    const half = section(q, end, 1).filter((pt) => pt.c >= 0);
+    const TURN = 10;
+    const rows: number[][] = [];
+    const dirs: (readonly [number, number])[] = [];
+    for (let j = 0; j <= TURN; j++) {
+      const th = (j / TURN - 0.5) * Math.PI;
+      const r = [o[0] * Math.cos(th) + su[0] * Math.sin(th), o[1] * Math.cos(th) + su[1] * Math.sin(th)] as const;
+      dirs.push(r);
+      rows.push(
+        half.map((pt) => {
+          const rho = pt.c * q.half;
+          const px = x + r[0] * rho;
+          const py = y + r[1] * rho;
+          const g = groundZ(px, py);
+          const edge = R.loose > 0 ? g - R.loose : Math.max(fz + q.h, g + WALL_ABOVE);
+          if (pt.kind === "rim") return vert(px, py, R.loose > 0 ? g : edge, 1, 0, q.half, 0, r, true);
+          const foot = fz + heapAt(R.heap, R.tan, q.half, q.half);
+          const z = pt.kind === "edge" ? edge : pt.kind === "wall" ? foot + pt.t * (edge - foot) : pt.z;
+          return vert(px, py, z, pt.kind === "edge" ? 1 : share, rho, q.half, g - R.loose - z, r, true);
+        }),
+      );
+    }
+    for (let j = 0; j < TURN; j++) {
+      const rm = [(dirs[j]![0] + dirs[j + 1]![0]) / 2, (dirs[j]![1] + dirs[j + 1]![1]) / 2] as const;
+      for (let i = 0; i + 1 < half.length; i++) {
+        const dr = (half[i + 1]!.c - half[i]!.c) * q.half;
+        // A wall's own height is set per direction; its face is upright whatever the profile's ends say.
+        const upright = Math.abs(dr) < 1e-9;
+        const up = upright ? 1 : half[i + 1]!.z - half[i]!.z;
+        quad(rows[j]![i]!, rows[j + 1]![i]!, rows[j + 1]![i + 1]!, rows[j]![i + 1]!, [rm[0] * -up, rm[1] * -up, upright ? 0 : dr]);
+      }
+    }
+    holes.push({ ax: x, ay: y, bx: x, by: y, half: q.half + Math.max(0, R.rim - HOLE_INSIDE) });
+    // Feet over the rounded end stand on its floor (a strip most of the way out, so feet never stand in the air).
+    const reach = q.half * 0.7;
+    extra.push({ ax: x, ay: y, bx: x + o[0] * reach, by: y + o[1] * reach, half: reach, fa: fz, fb: fz, h: q.h, open: true, heap: { tan: R.tan, a: R.heap, b: R.heap } });
+  };
+  /**
+   * At a mouth the opening has narrowed to nothing under the roof's arched edge; the loose layer slumps round that
+   * tip too, as half a cone from the rock's edge back to the ground, so the rim runs on round the cut's end.
+   */
+  const tipRim = (q: P, end: 0 | 1, t: readonly [number, number]) => {
+    const R = q.rimAt![end];
+    if (!(R.loose > 0)) return;
+    const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
+    const sd = end ? q.sb : q.sa;
+    const sl = Math.hypot(sd[0], sd[1]) || 1;
+    const su = [sd[0] / sl, sd[1] / sl] as const;
+    const o = end ? t : ([-t[0], -t[1]] as const);
+    const v = (pp: readonly [number, number], z: number) => vert(pp[0], pp[1], z, 1, 0, q.half, 0, sd, true);
+    const ci = v([x, y], groundZ(x, y) - R.loose);
+    const ARC = 8;
+    let prev = -1;
+    let pd: readonly [number, number] = [0, 0];
+    for (let i = 0; i <= ARC; i++) {
+      const ph = (i / ARC) * Math.PI;
+      const d = [-su[0] * Math.cos(ph) + o[0] * Math.sin(ph), -su[1] * Math.cos(ph) + o[1] * Math.sin(ph)] as const;
+      const pp = [x + R.rim * d[0], y + R.rim * d[1]] as const;
+      const pi = v(pp, groundZ(pp[0], pp[1]));
+      if (prev >= 0) quad(ci, prev, pi, pi, [-(d[0] + pd[0]) / 2, -(d[1] + pd[1]) / 2, 1]);
+      prev = pi;
+      pd = d;
+    }
+    const inside = Math.max(0, R.rim - HOLE_INSIDE);
+    if (inside > 0) holes.push({ ax: x, ay: y, bx: x, by: y, half: inside });
+  };
+  // Rough walls: the broken rock face bent by the ground's own roughness law (σ(L) = σ₀ (L / L₀)^H, the kernel's
+  // roughness at its fact floor), keyed to the passage and the place along it, two scales a face's height apart.
+  const seed = seedOf(String(p.id ?? ""));
+  const fold = (si: number, a: number, b: number, o: number) => unit(placeHash(seed, si, a, b, o)) * 2 - 1;
+  const valueNoise = (si: number, x: number, y: number, o: number) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = fold(si, ix, iy, o) + sx * (fold(si, ix + 1, iy, o) - fold(si, ix, iy, o));
+    const b = fold(si, ix, iy + 1, o) + sx * (fold(si, ix + 1, iy + 1, o) - fold(si, ix, iy + 1, o));
+    return a + sy * (b - a);
+  };
+  // Where the face may not move: the ends of every open run (a mouth's lintel, a rounded end) and wherever an open
+  // run changes width (the rock closing the step there is drawn straight).
+  const fixedAt: number[] = [];
+  for (let k = 0; k < pieces.length; k++) {
+    const q = pieces[k]!;
+    if (!q.open) continue;
+    const pv = pieces[k - 1];
+    const nx = pieces[k + 1];
+    if (!pv || !pv.open || Math.abs(pv.half - q.half) > 0.01 * q.half) fixedAt.push(q.s0);
+    if (!nx || !nx.open || Math.abs(nx.half - q.half) > 0.01 * q.half) fixedAt.push(q.s1);
+  }
+  /** How far the broken face stands out (+) or back (−) from the kernel's width at `sAt` metres along, height z, m. */
+  const faceOff = (q: P, sideSign: number, sAt: number, z: number, faceH: number) => {
+    if (!rough || !(rough.sigma_m > 0) || !(faceH > 0)) return 0;
+    const l1 = Math.max(2, faceH / 3);
+    const sig = (l: number) => rough.sigma_m * Math.pow(l / Math.max(1, rough.baseline_m), rough.hurst);
+    const room = Math.min(1, Math.min(...fixedAt.map((f) => Math.abs(sAt - f))) / l1);
+    const amp = Math.min(0.12 * q.half, sig(l1));
+    const si = sideSign > 0 ? 1 : 2;
+    const v = valueNoise(si, sAt / l1, z / l1, 1) * amp + valueNoise(si, sAt / (l1 / 2), z / (l1 / 2), 2) * Math.min(0.06 * q.half, sig(l1 / 2));
+    return v * room;
+  };
+  /**
+   * The fallen roof's rubble is broken rock, as rough as the faces it fell from: its top bent by the same law at the
+   * scale of the blocks (a third of the passage's height), never by more than half the heap's own depth there, so a
+   * bare floor stays bare and the heap never sinks below it.
+   */
+  const rubbleRough = (q: P, sAt: number, c: number, depth: number) => {
+    if (!rough || !(rough.sigma_m > 0) || !(depth > 0)) return 0;
+    const l1 = Math.max(2, q.h / 3);
+    const amp = Math.min(0.5 * depth, 0.12 * q.half, rough.sigma_m * Math.pow(l1 / Math.max(1, rough.baseline_m), rough.hurst));
+    return valueNoise(3, sAt / l1, (c * q.half) / l1, 3) * amp * (1 - c * c);
+  };
+  /**
+   * An open piece drawn: its cross-sections (`section`) in slices along it, each as wide open as the roof's edge
+   * leaves it (`wide`), the rim and the broken edge set on the drawn ground at every slice, the rock face bent by
+   * `faceOff`, and the ground cut away over it out to a little inside the rim, so the drawn ground laps over the
+   * rim's outer edge.
+   */
+  const sweepOpen = (q: P, la: number, lb: number, side: readonly [number, number]) => {
+    const p0 = section(q, 0, 1);
+    const p1 = section(q, 1, 1);
+    const len = Math.hypot(q.bx - q.ax, q.by - q.ay);
+    const faceH = Math.max(p0[1]!.z - p0[FOOT]!.z, p1[1]!.z - p1[FOOT]!.z);
+    const step = rough && rough.sigma_m > 0 ? Math.max(2, Math.min(q.half / 2, faceH / 8)) : len;
+    const z = q.zone;
+    const narrow = zoned(q, q.s0, q.s1);
+    // Where the roof's edge curves, slices close enough to draw the curve (an eighth of its length each).
+    const curve = narrow && z ? Math.min(z.a !== null ? z.Ra : Infinity, z.b !== null ? z.Rb : Infinity) / 8 : Infinity;
+    const J = Math.max(1, Math.min(64, Math.ceil(len / Math.min(step, Math.max(1, curve)))));
+    const tan = q.rimAt![0].tan;
+    const rows: number[][] = [];
+    const secs: Pt[][] = [];
+    const ks: number[] = [];
+    for (let j = 0; j <= J; j++) {
+      const u = j / J;
+      const cx = q.ax + u * (q.bx - q.ax);
+      const cy = q.ay + u * (q.by - q.ay);
+      const sd = [q.sa[0] + u * (q.sb[0] - q.sa[0]), q.sa[1] + u * (q.sb[1] - q.sa[1])] as const;
+      const sl = Math.hypot(sd[0], sd[1]) || 1;
+      const sAt = q.s0 + u * (q.s1 - q.s0);
+      const share = la + u * (lb - la);
+      const lo = looseOf(q, 0) * (1 - u) + looseOf(q, 1) * u;
+      const k = wide(q, sAt);
+      const pts = section(q, u, k);
+      secs.push(pts);
+      ks.push(k);
+      rows.push(
+        pts.map((A) => {
+          const px0 = cx + sd[0] * q.half * A.c;
+          const py0 = cy + sd[1] * q.half * A.c;
+          const g = groundZ(px0, py0);
+          if (A.kind === "rim") return vert(px0, py0, A.z, 1, 0, q.half, 0, sd, true);
+          // The face bends where it is rock: not at its foot (the rubble meets it there) nor, without a loose rim, at
+          // its top (the ground's cut edge is straight).
+          const rockFace = A.kind === "edge" || A.kind === "wall";
+          const w = rockFace ? (lo > 0 ? A.t || 1 : 4 * A.t * (1 - A.t)) : 0;
+          const d = w > 0 ? faceOff(q, Math.sign(A.c), sAt, A.z, faceH) * w : 0;
+          const px = px0 + (sd[0] / sl) * Math.sign(A.c) * d;
+          const py = py0 + (sd[1] / sl) * Math.sign(A.c) * d;
+          return vert(px, py, A.z, A.kind === "edge" ? 1 : share, q.half * A.c, q.half, g - lo - A.z, sd, true);
+        }),
+      );
+    }
+    for (let j = 0; j < J; j++) {
+      const S = secs[j]!;
+      for (let i = 0; i + 1 < S.length; i++) {
+        const [U, V] = [S[i]!, S[i + 1]!];
+        // The face's normal in the cross-section, (−dz, d across): up off the rubble and the rim, in off the walls,
+        // down and in off the roof's underside.
+        const dc = (V.c - U.c) * q.half;
+        const upright = Math.abs(dc) < 1e-9;
+        const dz = upright ? (U.c < 0 ? -1 : 1) : V.z - U.z;
+        quad(rows[j]![i]!, rows[j]![i + 1]!, rows[j + 1]![i + 1]!, rows[j + 1]![i]!, [side[0] * -dz, side[1] * -dz, upright ? 0 : dc]);
+      }
+    }
+    // The ground cut away: one strip along an open piece, or a strip per slice where the roof's edge narrows it.
+    const t = [(q.bx - q.ax) / (len || 1), (q.by - q.ay) / (len || 1)] as const;
+    if (!narrow) {
+      holes.push({ ax: q.ax - t[0] * 0.01, ay: q.ay - t[1] * 0.01, bx: q.bx + t[0] * 0.01, by: q.by + t[1] * 0.01, half: holeHalf(q) });
+      return;
+    }
+    for (let j = 0; j < J; j++) {
+      const k = Math.min(ks[j]!, ks[j + 1]!);
+      const u0 = j / J;
+      const u1 = (j + 1) / J;
+      const lo = Math.min(looseOf(q, 0) * (1 - u0) + looseOf(q, 1) * u0, looseOf(q, 0) * (1 - u1) + looseOf(q, 1) * u1);
+      const hh = q.half * k + Math.max(0, (lo > 0 ? lo / tan : 0) - HOLE_INSIDE);
+      if (hh > 0) holes.push({ ax: q.ax + u0 * (q.bx - q.ax) - t[0] * 0.01, ay: q.ay + u0 * (q.by - q.ay) - t[1] * 0.01, bx: q.ax + u1 * (q.bx - q.ax) + t[0] * 0.01, by: q.ay + u1 * (q.by - q.ay) + t[1] * 0.01, half: hh });
+    }
+  };
   for (let k = 0; k < pieces.length; k++) {
     const q = pieces[k]!;
     const la = light(q.s0);
@@ -282,25 +797,14 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         quad(a0, a1, b1, b0, [mid[0], mid[1], mid[2]]);
       }
     } else {
-      // Open: floor, and walls up to the ground; the ground is cut away above it.
-      const f0 = at(q, 0, -1, fz[0], la);
-      const f1 = at(q, 0, 1, fz[0], la);
-      const g1 = at(q, 1, 1, fz[1], lb);
-      const g0 = at(q, 1, -1, fz[1], lb);
-      quad(f0, f1, g1, g0, [0, 0, 1]);
-      for (const c of [-1, 1]) {
-        const lo0 = at(q, 0, c, fz[0], la);
-        const lo1 = at(q, 1, c, fz[1], lb);
-        const hi1 = at(q, 1, c, Math.max(fz[1] + q.h, top(q, 1, c)), 1);
-        const hi0 = at(q, 0, c, Math.max(fz[0] + q.h, top(q, 0, c)), 1);
-        quad(lo0, lo1, hi1, hi0, [-side[0] * c, -side[1] * c, 0]);
-      }
-      holes.push({ ax: q.ax - t[0] * 0.01, ay: q.ay - t[1] * 0.01, bx: q.bx + t[0] * 0.01, by: q.by + t[1] * 0.01, half: q.half });
+      // Open: the cross-section swept from end to end (rim, walls, rubble), the ground cut away above it.
+      sweepOpen(q, la, lb, side);
       // Round a bend in an open stretch, a disc fills the gap between two strips.
-      if (k > 0 && pieces[k - 1]!.open && q.sa !== pieces[k - 1]!.sb) holes.push({ ax: q.ax, ay: q.ay, bx: q.ax, by: q.ay, half: q.half });
+      const hh = q.half * wide(q, q.s0) + Math.max(0, (q.rimAt![0].rim ?? 0) - HOLE_INSIDE);
+      if (k > 0 && pieces[k - 1]!.open && q.sa !== pieces[k - 1]!.sb && hh > 0) holes.push({ ax: q.ax, ay: q.ay, bx: q.ax, by: q.ay, half: hh });
     }
-    // Where open meets roofed (or a passage ends), a wall closes the cross-section: above the arch up to the ground
-    // into an opening (the lintel of a mouth), or the whole arch at a blind end.
+    // Where a passage ends, a wall closes the cross-section (the whole arch at a blind end); where open meets roofed
+    // the opening has narrowed to nothing under the roof's arched edge, and only its rim runs on round the tip.
     for (const end of [0, 1] as const) {
       const nb = pieces[k + (end ? 1 : -1)];
       const face: [number, number, number] = end ? [-t[0], -t[1], 0] : [t[0], t[1], 0];
@@ -317,7 +821,13 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
             const b = at(q, end, c1, z0 + u1 * q.h, sh);
             quad(c, a, b, b, face);
           }
+        } else if (groundZ(...offAt(q, end, 0)) - z0 > WALL_ABOVE) {
+          // An open run that ends with the passage below the ground: the cut ends round, its half cross-section
+          // turned about the end.
+          roundEnd(q, end, sh, t);
         } else {
+          // A floor that has come up to the ground (a mouth where the passage meets daylight): closed where the
+          // ground beside it stands higher.
           const a = at(q, end, -1, z0, sh);
           const b = at(q, end, 1, z0, sh);
           const tb = top(q, end, 1);
@@ -325,17 +835,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           if (tb > z0 + 0.05 || ta > z0 + 0.05) quad(a, b, at(q, end, 1, Math.max(z0, tb), 1), at(q, end, -1, Math.max(z0, ta), 1), face);
         }
       } else if (q.open && !nb.open) {
-        // The lintel over the roofed neighbour's mouth, seen from this open piece, cut to the neighbour's own arch.
-        const r = nb.half / q.half;
-        for (let e = 2; e < ARCH.length; e++) {
-          const [c0, u0] = ARCH[e]!;
-          const [c1, u1] = ARCH[(e + 1) % ARCH.length]!;
-          const a = at(q, end, c0 * r, z0 + u0 * nb.h, sh);
-          const b = at(q, end, c1 * r, z0 + u1 * nb.h, sh);
-          const tb = at(q, end, c1 * r, Math.max(z0 + u1 * nb.h, top(q, end, c1 * r)), 1);
-          const ta = at(q, end, c0 * r, Math.max(z0 + u0 * nb.h, top(q, end, c0 * r)), 1);
-          quad(a, b, tb, ta, face);
-        }
+        tipRim(q, end, t);
       }
       // Where the passage changes width at a joint, the rock between the two cross-sections, seen from the wider
       // piece (else a slit in the walls that shows the ground beyond). Up to the ground beside an open piece, up the
@@ -345,32 +845,116 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         const we = W === nb ? 0 : 1;
         const lo = Math.min(nb.half, q.half) / W.half;
         const wf: [number, number, number] = W === nb ? [t[0], t[1], 0] : [-t[0], -t[1], 0];
+        // Where the roof's edge narrows the opening at the joint, the step lies under the roof, as beside a roofed piece.
+        const sJ = we === 0 ? W.s0 : W.s1;
+        const Wopen = W.open && wide(W, sJ) >= 1;
         for (const c of [-1, 1]) {
-          const zt = (cc: number) => (W.open ? Math.max(z0, top(W, we, cc)) : z0 + ARCH[2]![1] * W.h);
-          quad(at(W, we, c * lo, z0, sh), at(W, we, c, z0, sh), at(W, we, c, zt(c), W.open ? 1 : sh), at(W, we, c * lo, zt(c * lo), W.open ? 1 : sh), wf);
+          const zt = (cc: number) => (Wopen ? Math.max(z0, top(W, we, cc)) : z0 + ARCH[2]![1] * W.h);
+          quad(at(W, we, c * lo, z0, sh), at(W, we, c, z0, sh), at(W, we, c, zt(c), Wopen ? 1 : sh), at(W, we, c * lo, zt(c * lo), Wopen ? 1 : sh), wf);
+          // Both open with a slumped rim: the narrower rim's slope carried round to the wider one's.
+          const N = W === nb ? q : nb;
+          const ne = W === nb ? 1 : 0;
+          if (Wopen && N.open && looseOf(W, we) > 0 && N.rimAt) {
+            const wo = 1 + W.rimAt![we].rim / W.half;
+            const no = lo + N.rimAt[ne as 0 | 1].rim / W.half;
+            quad(at(W, we, c * lo, zt(c * lo), 1), at(W, we, c, zt(c), 1), at(W, we, c * wo, groundZ(...offAt(W, we, c * wo)), 1, true), at(W, we, c * no, groundZ(...offAt(W, we, c * no)), 1, true), [0, 0, 1]);
+          }
         }
       }
     }
   }
+  /**
+   * A piece as the walk reads it. Where the roof's edge narrows an opening, the piece is cut in short lengths, each
+   * open only as wide as the narrower end of it is, with the roof standing over the full width beside it, so feet on
+   * the ground over the roof's edge stay up and feet under it walk the passage's floor.
+   */
+  const walkPieces = (q: P): Piece[] => {
+    const base = { ax: q.ax, ay: q.ay, bx: q.bx, by: q.by, half: q.half, fa: q.fa, fb: q.fb, h: q.h, open: q.open };
+    if (!q.open || !q.heap) return [base];
+    if (!zoned(q, q.s0, q.s1)) return [{ ...base, loose: q.loose, rim: q.rim, heap: q.heap }];
+    const N = 8;
+    const out: Piece[] = [];
+    const lerp = (a: number, b: number, u: number) => a + u * (b - a);
+    const heapAtU = (u: number): Heap => ({ e: lerp(q.heap!.a.e, q.heap!.b.e, u), cap: lerp(q.heap!.a.cap, q.heap!.b.cap, u), taper: lerp(q.heap!.a.taper, q.heap!.b.taper, u) });
+    for (let i = 0; i < N; i++) {
+      const [u0, u1] = [i / N, (i + 1) / N];
+      const seg = { ax: lerp(q.ax, q.bx, u0), ay: lerp(q.ay, q.by, u0), bx: lerp(q.ax, q.bx, u1), by: lerp(q.ay, q.by, u1), fa: lerp(q.fa, q.fb, u0), fb: lerp(q.fa, q.fb, u1), h: q.h };
+      const k = Math.min(wide(q, lerp(q.s0, q.s1, u0)), wide(q, lerp(q.s0, q.s1, u1)));
+      if (k < 1) out.push({ ...seg, half: q.half, open: false });
+      if (k > 0.01) out.push({ ...seg, half: q.half * k, open: true, loose: q.loose, rim: q.rim, heap: { tan: q.heap.tan, a: heapAtU(u0), b: heapAtU(u1) } });
+    }
+    return out;
+  };
   const n = pos.length / 3;
   const positions = new Float32Array(pos);
   const kernel_z = new Float32Array(n);
   for (let i = 0; i < n; i++) kernel_z[i] = positions[i * 3 + 2]!;
   const albedo = new Float32Array(alb);
+  // Split: triangles wholly open to the sky go to the ground's own material; the rest stay under the roof.
+  const remap = new Map<number, number>();
+  const oPos: number[] = [];
+  const oAlb: number[] = [];
+  const oIdx: number[] = [];
+  const inside: number[] = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const tri = [idx[t]!, idx[t + 1]!, idx[t + 2]!];
+    if (!tri.every((v) => cside[v * 3 + 2] === 1)) {
+      inside.push(...tri);
+      continue;
+    }
+    for (const v of tri) {
+      let o = remap.get(v);
+      if (o === undefined) {
+        o = oPos.length / 3;
+        remap.set(v, o);
+        oPos.push(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
+        oAlb.push(albedo[v * 3]!, albedo[v * 3 + 1]!, albedo[v * 3 + 2]!);
+      }
+      oIdx.push(o);
+    }
+  }
   return {
     id: String(p.id ?? ""),
     kind: String(p.kind ?? "cave"),
     holes,
-    pieces: pieces.map(({ ax, ay, bx, by, half, fa, fb, h, open }) => ({ ax, ay, bx, by, half, fa, fb, h, open })),
+    pieces: [...pieces.flatMap(walkPieces), ...extra],
     mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0 },
+    ...(oIdx.length ? { open: { positions: new Float32Array(oPos), albedo: new Float32Array(oAlb), indices: new Uint32Array(oIdx), inside: new Uint32Array(inside) } } : {}),
   };
 }
 let out_key = 0;
+
+/**
+ * Rock drawn in the ground's own material (gpu-standing.ts) from several solids as one mesh: standing rock with its
+ * ground structure per vertex, and open cuts' faces (structure -1 until the baked ground's recipe refines it, 0 drawn
+ * meanwhile).
+ */
+export function groundMaterialMesh(parts: readonly { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind?: Float32Array }[]): { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind: Float32Array } | null {
+  const nv = parts.reduce((a, m) => a + m.positions.length / 3, 0);
+  const ni = parts.reduce((a, m) => a + m.indices.length, 0);
+  if (!ni) return null;
+  const positions = new Float32Array(nv * 3);
+  const albedo = new Float32Array(nv * 3);
+  const kind = new Float32Array(nv);
+  const indices = new Uint32Array(ni);
+  let v = 0;
+  let i = 0;
+  for (const m of parts) {
+    positions.set(m.positions, v * 3);
+    albedo.set(m.albedo, v * 3);
+    if (m.kind) kind.set(m.kind, v);
+    for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k]! + v;
+    v += m.positions.length / 3;
+    i += m.indices.length;
+  }
+  return { positions, indices, albedo, kind };
+}
 
 /** Every solid's holes, nearest the eye first, at most `max`. */
 export function holesNear(solids: readonly { holes: readonly Hole[] }[], x: number, y: number, max: number): Hole[] {
   const all = solids.flatMap((s) => s.holes);
   const d = (h: Hole) => {
+    if (h.ax === h.bx && h.ay === h.by) return Math.hypot(x - h.ax, y - h.ay);
     const { off, t } = along(h.ax, h.ay, h.bx, h.by, x, y);
     const tt = Math.max(0, Math.min(1, t));
     return tt === t ? off : Math.hypot(x - (h.ax + tt * (h.bx - h.ax)), y - (h.ay + tt * (h.by - h.ay)));

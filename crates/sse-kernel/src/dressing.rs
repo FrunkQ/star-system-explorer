@@ -274,7 +274,10 @@ pub fn orphans(
         else {
             continue;
         };
-        if matches!(f.get("retired"), Some(Value::Bool(true))) {
+        if matches!(
+            f.get(sse_trigger::templates::fields::RETIRED),
+            Some(Value::Bool(true))
+        ) {
             continue;
         }
         if d.get(rule).is_some_and(|(p, _)| p == pack) {

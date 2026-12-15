@@ -45,7 +45,7 @@ export interface CampaignSave {
     redo: AppliedEdit[];
     /** The time in view in years, kept for readers of the save; the clock below is the authority. */
     now_yr: number;
-    /** The session clock in whole seconds, `sse.clock/1` (TP3; older saves have none and are read from their years). */
+    /** The session clock in whole seconds, `sse.clock/2` (TP3; older saves have none and are read from their years). */
     clock?: import("./clock.ts").ClockSaved;
     /** Before TP3: the campaign's now and where its calendar starts (U11), in years. Read on old saves only. */
     campaign_now_yr?: number;
@@ -59,7 +59,7 @@ export interface CampaignSave {
     /** The party's ship (older saves have none). */
     party?: import("./party.ts").PartyShip | null;
     /** Bookmarks, `sse.bookmark/1` (older saves have none). */
-    bookmarks?: import("./bookmark.ts").Bookmark[];
+    bookmarks?: import("./bookmark.ts").Card[];
     /** The Playbook, `sse.playbook/1` (older saves have none). */
     playbook?: import("./playbook.ts").Playbook;
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */

@@ -18,7 +18,7 @@ fn t(y: i64) -> UniverseTime {
 fn reg() -> Registry {
     let pack = serde_json::json!({
         "kept": [
-            {"id": "trade.credits", "shape": "number", "unit": "Cr", "range": [-1.0e9, 1.0e12],
+            {"id": "trade.credits", "shape": "number", "unit": "1", "range": [-1.0e9, 1.0e12],
              "default": 0, "tier": "obvious", "writers": ["gm", "intent.trade"],
              "describes": "the party's purse"},
             {"id": "politics.standing", "shape": "number", "range": [-10.0, 10.0], "default": 0,

@@ -98,7 +98,7 @@ fn access_labels_follow_the_facts_on_sol_and_kestrel() {
         .map(|e| e.field.as_str())
         .collect();
     assert!(
-        why.contains(&"surface_k") && why.contains(&"mass_earth"),
+        why.contains(&"planet.surface_temperature") && why.contains(&"body.mass"),
         "{why:?}"
     );
 }

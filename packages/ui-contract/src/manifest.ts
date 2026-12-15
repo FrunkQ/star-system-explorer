@@ -14,7 +14,7 @@ export const ABOARD = {
   role: "aboard.role",
   state: "aboard.state",
   being: "aboard.being",
-  age: "aboard.age_yr",
+  age: "aboard.age",
   what: "aboard.what",
   amount: "aboard.amount",
   unit: "aboard.unit",
@@ -66,7 +66,7 @@ export function entryFrom(actor: { address: string; name: string; kind: string }
     ...(text(k(ABOARD.role)?.value) ? { role: text(k(ABOARD.role)?.value)! } : {}),
     state: (STATES as readonly string[]).includes(state ?? "") ? (state as AboardState) : "awake",
     ...(text(k(ABOARD.being)?.value) ? { being: text(k(ABOARD.being)?.value)! } : {}),
-    ...(num(age?.value) !== undefined ? { age_yr: num(age?.value)!, age_set_s: last?.at_s ?? 0 } : {}),
+    ...(num(age?.value) !== undefined ? { age_yr: num(age?.value)! / Number(YEAR_S), age_set_s: last?.at_s ?? 0 } : {}),
     ...(text(k(ABOARD.what)?.value) ? { what: text(k(ABOARD.what)?.value)! } : {}),
     ...(num(k(ABOARD.amount)?.value) !== undefined ? { amount: num(k(ABOARD.amount)?.value)! } : {}),
     ...(text(k(ABOARD.unit)?.value) ? { unit: text(k(ABOARD.unit)?.value)! } : {}),
@@ -278,7 +278,7 @@ export function startingValues(kind: string, on: string, f: { role?: string; bei
   if (kind === PERSON) {
     t(ABOARD.role, f.role);
     t(ABOARD.being, f.being);
-    if (f.age_yr !== undefined && Number.isFinite(f.age_yr)) out.push([ABOARD.age, f.age_yr]);
+    if (f.age_yr !== undefined && Number.isFinite(f.age_yr)) out.push([ABOARD.age, f.age_yr * Number(YEAR_S)]);
     if (f.state && f.state !== "awake") out.push([ABOARD.state, f.state]);
   } else {
     t(ABOARD.what, f.what);
@@ -307,8 +307,10 @@ export function crewAboard(subject: { address: string; facts: readonly { field: 
 // ("propellant now, default full"; a jump drive's "fuel aboard now"), so a voyage planned from `fuelNow` starts from
 // what is in the tanks.
 
-export const FUEL_FIELDS = { propellant: "fuel.propellant_t", jump: "fuel.jump_t" } as const;
+export const FUEL_FIELDS = { propellant: "fuel.propellant", jump: "fuel.jump" } as const;
 export type FuelTank = keyof typeof FUEL_FIELDS;
+/** Kilograms per tonne: the kept fuel levels hold kg (the fact table's SI); the gauges and voyage panels speak tonnes. */
+export const KG_PER_T = 1000;
 /** Words for the manifest's kept kinds on a ship's own record, for its log. */
 export const MANIFEST_WORDS: Record<string, string> = { [FUEL_FIELDS.propellant]: "Reaction mass", [FUEL_FIELDS.jump]: "Jump fuel", "life_support.recycled": "Recycled share", "picture.own": "Pictures", "picture.shown": "Opens on", "construct.design": "Design" };
 
@@ -331,7 +333,7 @@ export interface FuelShip {
   jump?: { tank_t: number; fuel_t?: number; fuel?: string } | null;
 }
 
-const level = (v: unknown, full: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(full, v)) : full);
+const level = (kg: unknown, full: number) => (typeof kg === "number" && Number.isFinite(kg) ? Math.max(0, Math.min(full, kg / KG_PER_T)) : full);
 
 /** A gauge per tank the ship has (reaction mass, and jump fuel when it has a jump drive); kept levels, else full. */
 export function fuelGauges(ship: FuelShip, kept: (field: string) => unknown): FuelGauge[] {

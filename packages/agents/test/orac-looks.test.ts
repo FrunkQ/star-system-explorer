@@ -94,7 +94,7 @@ test("data views: Player data's setup check, never a GM-only tier; accept applie
 test("Orac drafts a screen: the composer's problems go back, the fixed one is offered, nothing opens before accept", async () => {
   const opened: ScreenDoc[] = [];
   const target = screenTarget({ views: () => VIEWS, taken: () => [], dataViews: () => SETUP.views.map((v) => v.id), styles: () => ({ registry: STYLES, tier: "standard" }), themes: () => ["chart-room", "green-phosphor"], symbologies: () => SYMBOLOGIES.map((s) => s.id), open: (d) => opened.push(d) });
-  const screen = (area: string) => ({ schema: "sse.screen/1", id: "mine.helm", label: "Helm", audience: "players", layout: "stack", theme: "green-phosphor", symbology: SYMBOLOGIES[0]!.id, vocab: "plain", items: [{ view: "sse.view.chart", area: "1" }, { view: "sse.view.readout", area, params: { field: "surface.temp_mean_k", style: "gauge" } }] });
+  const screen = (area: string) => ({ schema: "sse.screen/1", id: "mine.helm", label: "Helm", audience: "players", layout: "stack", theme: "green-phosphor", symbology: SYMBOLOGIES[0]!.id, vocab: "plain", items: [{ view: "sse.view.chart", area: "1" }, { view: "sse.view.readout", area, params: { field: "planet.surface_temperature", style: "gauge" } }] });
   const p = await mockProvider({ replies: [fence({ note: "A helm screen.", make: [{ kind: "screen", title: "Helm", doc: screen("b") }] }), fence({ note: "Fixed the area.", make: [{ kind: "screen", title: "Helm", doc: screen("2") }] })] });
   try {
     const r = await runOrac({ request: "A green-screen helm display: the chart, then a temperature gauge.", targets: [target], catalogue: lookEntries({ views: VIEWS, styles: STYLES, symbologies: SYMBOLOGIES }), ask: asker(linkedTo(p.base), "building") });

@@ -136,6 +136,25 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
             });
         }
     }
+    // A leg not charted yet (the solver could not reach its place) still leaves on a burn when it
+    // departs; its size is not known until the leg is charted, so it is shown without one.
+    for p in &log.pieces[s..=e] {
+        if let State::Course {
+            course: Course::Planned { course },
+        } = &p.state
+        {
+            let leave = sse_nav::flightlog::planned_departure(p, course);
+            out.push(Burn {
+                start_s: (leave - now) as f64,
+                len_s: None,
+                dv_m_s: None,
+                accel_m_s2: None,
+                kind: "burn".into(),
+                words: "leaving on a planned course not charted yet, so its size is not known"
+                    .into(),
+            });
+        }
+    }
     let tr = log.track(eph, from, to, now, 2);
     for m in tr.marks {
         if !matches!(m.kind.as_str(), "burn" | "capture") {

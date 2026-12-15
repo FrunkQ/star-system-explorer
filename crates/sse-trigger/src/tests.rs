@@ -58,7 +58,7 @@ fn ladder() -> J {
     json!({"rules": [{
         "id": "sensor-ladder",
         "when": {"on_condition": {
-            "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": "observer.sensor.range_m"},
+            "condition": {"if": "compare", "left": "pair.distance_m", "op": "le", "right": "observer.sensor.range"},
             "hold_s": 3600
         }},
         "scope": {"under": "u:t/sys:0", "pairs": {"observer_tag": "ship"}},
@@ -80,9 +80,9 @@ fn world() -> World {
         0,
         &[
             ("name", text("Tarn")),
-            ("pos.x_m", Value::Float(0.0)),
-            ("pos.y_m", Value::Float(0.0)),
-            ("pos.z_m", Value::Float(0.0)),
+            ("pos.x", Value::Float(0.0)),
+            ("pos.y", Value::Float(0.0)),
+            ("pos.z", Value::Float(0.0)),
         ],
     );
     set(
@@ -91,15 +91,15 @@ fn world() -> World {
         0,
         &[
             ("tag.ship", Value::Bool(true)),
-            ("sensor.range_m", Value::Float(1.0e9)),
-            ("pos.x_m", Value::Float(5.0e9)),
-            ("pos.y_m", Value::Float(0.0)),
-            ("pos.z_m", Value::Float(0.0)),
+            ("sensor.range", Value::Float(1.0e9)),
+            ("pos.x", Value::Float(5.0e9)),
+            ("pos.y", Value::Float(0.0)),
+            ("pos.z", Value::Float(0.0)),
         ],
     );
     // The ship closes in at 1000 s, leaves at 7000 s, returns at 8000 s.
     for (t, x) in [(1000, 5.0e8), (7000, 4.0e9), (8000, 2.0e8)] {
-        set(&mut u, &ship(), t, &[("pos.x_m", Value::Float(x))]);
+        set(&mut u, &ship(), t, &[("pos.x", Value::Float(x))]);
     }
     World {
         universe: u,

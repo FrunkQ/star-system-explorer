@@ -85,6 +85,34 @@ export function shutterFor(L_cd_m2: number): number {
   return L_cd_m2 > 0 ? (METER_K * CAMERA_F * CAMERA_F) / (L_cd_m2 * CAMERA_ISO) : Infinity;
 }
 
+/**
+ * What a camera would be set to for an exposure time `t` at f/8, ISO 100 (the magical camera's honest numbers; Alex,
+ * 9 Dec 2026): the shutter takes it where a real one can (1/8000 s to 30 s); past 30 s the sensitivity rises; under
+ * 1/8000 s the iris closes. Nothing is capped, so a star's face reads f/1400 and a cave's dark ISO 4 000 000.
+ */
+export function settingsFor(t: number): { shutter_s: number; f: number; iso: number } {
+  const lo = SHUTTER_STEPS[0]!;
+  const hi = 30;
+  if (!(t > 0) || !Number.isFinite(t)) return { shutter_s: hi, f: CAMERA_F, iso: CAMERA_ISO };
+  if (t > hi) return { shutter_s: hi, f: CAMERA_F, iso: (CAMERA_ISO * t) / hi };
+  if (t < lo) return { shutter_s: lo, f: CAMERA_F * Math.sqrt(lo / t), iso: CAMERA_ISO };
+  return { shutter_s: t, f: CAMERA_F, iso: CAMERA_ISO };
+}
+
+/** A whole number with its thousands spaced ("4 000 000"), as a camera's display or a spec sheet writes it. */
+function spaced(n: number): string {
+  const s = String(Math.round(n));
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, "\u2009");
+}
+/** An f-number as a lens writes it: "f/8", "f/2.8", "f/1400". */
+export function fWords(f: number): string {
+  return `f/${f < 10 ? Math.round(f * 10) / 10 : spaced(f)}`;
+}
+/** A sensitivity as a camera writes it: "ISO 100", "ISO 4 000 000". */
+export function isoWords(iso: number): string {
+  return `ISO ${spaced(iso)}`;
+}
+
 /** The nearest offered shutter time (by stops). */
 export function nearestShutter(t: number): number {
   if (!(t > 0) || !Number.isFinite(t)) return t > 0 ? SHUTTER_STEPS[SHUTTER_STEPS.length - 1]! : SHUTTER_STEPS[0]!;

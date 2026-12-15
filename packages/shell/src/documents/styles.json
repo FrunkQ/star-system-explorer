@@ -35,7 +35,7 @@
       "name": "Brief card",
       "description": "Only the headline facts, tight rows, no moons.",
       "view": "sse.view.card",
-      "settings": { "fields": ["kind", "size_class", "orbit.semi_major_axis_m", "surface.temp_mean_k"], "only_fields": true, "show_moons": false, "density": "compact" }
+      "settings": { "fields": ["body.kind", "body.size_label", "orbit.semi_major_axis", "planet.surface_temperature"], "only_fields": true, "show_moons": false, "density": "compact" }
     },
     {
       "schema": "sse.style/1",

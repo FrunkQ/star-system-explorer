@@ -45,7 +45,7 @@ test("the loader reads each system back, counts it, and keeps one it cannot read
     source: "v3",
     facts: {
       u: { "v3.distanceUnit": "ly" },
-      "u/sys:1": { "system.position_map_units": { x: 3, y: 4, z: 0 } },
+      "u/sys:1": { "map.position": { x: 3, y: 4, z: 0 } },
       "u/sys:1/star:1": { "body.kind": "star", "body.mass": 2e30, "v3.name": "Kestrel" },
       "u/sys:1/planet:1": { "body.mass": 6e24, "orbit.semi_major_axis": 1.5e11, "v3.name": "Tarn" },
     },

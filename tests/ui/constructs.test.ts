@@ -50,7 +50,7 @@ test("a scene's constructs: by kind or tag, retired ones gone", () => {
 test("fact words: plain labels, units from the suffix", () => {
   assert.deepEqual(fieldWords("traveller.cargo_dt"), { label: "cargo", unit: "dT" });
   assert.deepEqual(fieldWords("construct.crew_max"), { label: "crew max" });
-  assert.deepEqual(fieldWords("sensor.passive_rf.range_m"), { label: "passive rf range", unit: "m" });
+  assert.deepEqual(fieldWords("sensor.passive_rf.range"), { label: "passive rf range", unit: "m" });
   assert.equal(valueWords(1.4959787e13), "1.5 × 10^13");
   assert.equal(valueWords(4), "4");
   assert.equal(valueWords(true), "yes");

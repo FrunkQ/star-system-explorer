@@ -62,9 +62,9 @@
     },
     "ice": {
      "albedo_step": 0.3,
-     "t_ice_k": 263.15,
+     "edge_below_freezing_k": 7.9,
      "width_k": 3.0,
-     "source": "Ice-albedo step on water worlds, smoothed; edge and step fitted, base albedo renormalised so the world's Bond albedo is kept (docs/fudges.md)."
+     "source": "Ice-albedo step on any world with a sea, smoothed; edge and step fitted, base albedo renormalised so the world's Bond albedo is kept (docs/fudges.md). The edge is fitted on Earth at 263.15 K and kept as its depth below the sea's own freezing point (Earth's 3.5 % salt sea freezes at 271.05 K by the sheet's measured liquidus), so a methane, nitrogen or ammonia-water sea has its edge below its own freezing point."
     },
     "heat_capacity": {
      "mixed_layer_m": 50.0,
@@ -226,6 +226,12 @@
      }
     },
     "defaults": {
+     "sea_dissolved": {
+      "h2o": {
+       "nacl": 0.035
+      }
+     },
+     "sea_dissolved_source": "A sea whose make-up is not stated carries what Earth's does: about 35 g of salt per kg of water (the sheet's seawater, practical salinity 35), counted as sodium chloride, the sheet's salt-water solution (docs/fudges.md). A sea of any other liquid carries nothing dissolved unless stated.",
      "rotation_hours": 10.0,
      "obliquity_deg": 20.0,
      "gases": {

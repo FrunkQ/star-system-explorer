@@ -36,14 +36,13 @@ try {
     const control = gm.locator(".ruler-side .light");
     const vc = gm.locator("[data-view-controls]").first();
     const starMark = () => gm.locator(`.area-chart .body[data-address="${STAR}"] [data-mark]`).first().getAttribute("data-mark");
-    const lensGroup = () => vc.getByRole("group", { name: "Lens", exact: true });
+    const lensGroup = () => gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens", exact: true });
     // The chart: its own colours, no Lens in the Show fold, no legend chip.
     assert.equal(await vc.getAttribute("data-view-lens"), "symbols", "opens on the chart's own colours");
     assert.equal(await control.count(), 0, "the chart's own colours need no legend chip");
     assert.equal(await gm.locator(".ruler-side").getByRole("button", { name: /^Light:/ }).count(), 0, "no second chooser: the Light control is gone");
-    await vc.locator("[data-view-more]").click();
+    assert.equal(await gm.locator("[data-sensor-open]").count(), 0, "the chart has no sensor: the Lens is True's alone");
     assert.equal(await lensGroup().count(), 0, "the chart has no Lens: it is True's alone");
-    await vc.locator("[data-view-more]").click();
     const before = await starMark();
     const h0 = await hash();
     // True: the Lens is there.

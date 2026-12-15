@@ -46,10 +46,10 @@ try {
   await earth.locator(".hit").click();
 
   // A plain bookmark of the chart, then a postcard kept from the globe.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await gm.locator("[data-bookmark-add]").click();
   await gm.keyboard.press("Enter");
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   await go(gm, "body");
   await gm.waitForSelector(
     "[data-body] [data-tier]:not([data-tier='']):not([data-frames='0'])",
@@ -60,7 +60,7 @@ try {
   await gm.locator("[data-kept-postcard]").waitFor();
 
   // The Bookmarks list: the postcard has its stamp; the plain bookmark cannot be one yet and says why.
-  await gm.getByRole("button", { name: "Bookmarks" }).first().click();
+  await gm.getByRole("button", { name: "Keep a postcard" }).first().click();
   const rows = gm.locator("[data-bookmarks-list] li[data-bookmark]");
   assert.equal(await rows.count(), 2, "two bookmarks");
   const plainId = await rows.nth(0).getAttribute("data-bookmark");

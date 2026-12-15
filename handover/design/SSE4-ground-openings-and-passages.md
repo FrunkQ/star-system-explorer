@@ -46,3 +46,14 @@ rock (Alex: "a good future thought", not now) would be other producers of the sa
 Interiors drawn well (cross-sections per kind, wet rock, formations, lamps, light bounced in), things to find, a
 cave's own label from the shared labeller (waits on that thread's function), sublimation caves and other ices,
 caves that branch or connect. Fudge rows GU10-*.
+
+## An open cut's shape and light (GU10b, 14 Dec 2026)
+
+An opening is shaped from the place, never by kind: the loose top layer slumps back to the rock's broken edge at its
+angle of repose, the fallen roof lies on the floor as rubble (swollen, heaped at the same angle, sloping down to each
+mouth), a run that ends below the ground ends round, where a run meets a standing roof the roof's edge arches round
+in plan (the opening narrows to nothing under it, never a straight cut across the passage), and the broken face bends
+by the ground's own roughness law.
+Rock open to the sky draws in the ground's own material and light (gpu-standing.ts), so the sun and the one shadow
+picture reach its floor as they reach the ground; only rock under a roof keeps the cave's scattered-light share.
+Fudge row GU10-cave-rims; package log `handover/packages/GU10b-cave-rims.md`.

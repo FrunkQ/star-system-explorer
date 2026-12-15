@@ -222,10 +222,11 @@ fn pack_info(args: &[String]) -> ExitCode {
         }
     }
     let pack = stack.last().expect("the pack itself");
-    let problems: Vec<String> = match sse_pack::resolve(&stack, env!("CARGO_PKG_VERSION")) {
-        Ok(_) => Vec::new(),
-        Err(issues) => issues.iter().map(|i| i.to_string()).collect(),
-    };
+    let problems: Vec<String> =
+        match sse_physics::resolve_on_floor(&stack, env!("CARGO_PKG_VERSION")) {
+            Ok(_) => Vec::new(),
+            Err(issues) => issues.iter().map(|i| i.to_string()).collect(),
+        };
     let out = serde_json::json!({
         "id": pack.id,
         "version": pack.version,

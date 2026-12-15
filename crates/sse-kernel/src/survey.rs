@@ -65,7 +65,7 @@ pub(crate) type Surveyed = (
 /// named thing, a feature's address being the body's child `feature:<id>`).
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub(crate) struct Record {
-    /// `surface.charted_m`: features this size or larger start known.
+    /// `surface.charted`: features this size or larger start known.
     pub charted_m: Option<f64>,
     /// Typed common names by feature id.
     pub typed: BTreeMap<String, String>,
@@ -75,7 +75,7 @@ impl Record {
     fn of(facts: &crate::adopt::Facts, body: &Address) -> Self {
         let charted_m = facts
             .get(body)
-            .and_then(|r| r.get("surface.charted_m"))
+            .and_then(|r| r.get("surface.charted"))
             .and_then(crate::adopt::as_f64);
         let typed = facts
             .iter()
@@ -401,6 +401,10 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
     }
     if let Some(a) = aerostat_refused {
         o.insert("aerostat_refused".into(), a.into());
+    }
+    // L5: its active vents (level `vent`), drawn or read back from their records.
+    if let Some(vs) = sv.atlas.vents() {
+        o.insert("vents".into(), v(vs));
     }
     if let Some(l) = ly {
         // The one climate, summarised (the full climate comes from the

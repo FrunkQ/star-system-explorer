@@ -20,7 +20,7 @@ export interface DesignShip extends ShipRecord {
   /** How it refuels (base-nav): "scoop" draws an intake. */
   refuel?: string[];
   /** Bays (compound ships, CM7): room inside the ship for what it carries, sized by `sizeBays` in compound-layout.ts
-   * from what each holds, or from the kernel's typed `part.<id>.bay_length_m` and `bay_radius_m`. */
+   * from what each holds, or from the kernel's typed `part.<id>.bay_length` and `bay_radius_m`. */
   bays?: DesignBay[];
 }
 

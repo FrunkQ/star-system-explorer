@@ -10,6 +10,7 @@
  "provides": {
   "other": {
       "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.", "groups": [], "tags": [{"id": "toy.large", "label": "large"}, {"id": "toy.note.big", "label": "big"}, {"id": "toy-generated", "label": "toy generated"}]},
+      "facts": {"about": "Fact names this toy pack writes.", "kinds": [{"id": "toy.**", "shape": "any", "stability": "internal", "describes": "the toy scheme's own facts"}]},
    "schemes": [
     {
      "id": "toy.size",

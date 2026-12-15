@@ -4,7 +4,7 @@
  "about": "MSL from Cape Canaveral to Gale crater. The cruise stage, heat shield, back shell and sky crane each split off as their own constructs and end on Mars; the rover stays at Bradbury Landing in this log (its drives are not logged yet). Cruise from JPL Horizons; the entry and landing times (spacecraft time at Mars, UTC) and the site are from memory, marked.",
  "pieces": [
   {
-   "from_s": 63485607786,
+   "from_s": 370407786,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "on the pad before launch",
-   "to_s": 63490791786
+   "to_s": 375591786
   },
   {
-   "from_s": 63490791786,
+   "from_s": 375591786,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "ascent; RS5 flies it",
-   "to_s": 63490792386
+   "to_s": 375592386
   },
   {
-   "from_s": 63490792386,
+   "from_s": 375592386,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,33 +44,33 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 63490792386
+     "epoch_s": 375592386
     }
    },
    "mark": "estimated",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "a 185 km parking orbit stands in for the upper stage's coast before departure",
-   "to_s": 63490793586
+   "to_s": 375593586
   },
   {
-   "from_s": 63490793586,
+   "from_s": 375593586,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:mars",
-     "arrive_s": 63512701913
+     "arrive_s": 397501913
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "cruise to Mars; the trajectory corrections (the largest about 5 m/s) are below the big-burns line",
-   "to_s": 63512701913
+   "to_s": 397501913
   },
   {
-   "from_s": 63512701913,
+   "from_s": 397501913,
    "state": {
     "kind": "course",
     "course": {
@@ -82,10 +82,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "entry interface 05:10:46, about 125 km up (NSSDCA); guided entry flown by sse-nav entry.rs",
-   "to_s": 63512702344
+   "to_s": 397502344
   },
   {
-   "from_s": 63512702344,
+   "from_s": 397502344,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:mars",
@@ -100,14 +100,14 @@
  ],
  "events": [
   {
-   "at_s": 63490791786,
+   "at_s": 375591786,
    "kind": "launch",
    "mark": "recorded",
    "src": "nssdca-craft",
    "writer": "pack"
   },
   {
-   "at_s": 63490793586,
+   "at_s": 375593586,
    "kind": "burn",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -117,7 +117,7 @@
    "why": "impulsive equivalent from a 185 km parking orbit to Horizons' Earth-relative hyperbola (v-infinity 3.274 km/s on 2011-Nov-27); the upper stage's real burns wait on RS5"
   },
   {
-   "at_s": 63490793586,
+   "at_s": 375593586,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -129,7 +129,7 @@
    "why": "the upper stage separates after the departure burn"
   },
   {
-   "at_s": 63512701313,
+   "at_s": 397501313,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -141,7 +141,7 @@
    "why": "cruise stage separates ten minutes before entry (from memory)"
   },
   {
-   "at_s": 63512701913,
+   "at_s": 397501913,
    "kind": "entry",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -149,7 +149,7 @@
    "why": "entry interface (from memory)"
   },
   {
-   "at_s": 63512702132,
+   "at_s": 397502132,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -161,7 +161,7 @@
    "why": "heat shield released under the parachute (from memory)"
   },
   {
-   "at_s": 63512702267,
+   "at_s": 397502267,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -173,7 +173,7 @@
    "why": "back shell and parachute released; powered descent (from memory)"
   },
   {
-   "at_s": 63512702344,
+   "at_s": 397502344,
    "kind": "landing",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -181,7 +181,7 @@
    "why": "touchdown 05:17:57 UTC at Mars (from memory)"
   },
   {
-   "at_s": 63512702345,
+   "at_s": 397502345,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",

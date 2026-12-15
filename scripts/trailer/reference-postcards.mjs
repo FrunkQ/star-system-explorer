@@ -99,7 +99,7 @@ async function make() {
       opened = true;
       await frameShot(page, s, rec, { settleMs: 500, alone: false });
       // A bookmark made where a camera is kept is a postcard already (its date is fixed when made).
-      await page.getByRole("button", { name: "Bookmarks" }).first().click();
+      await page.getByRole("button", { name: "Keep a postcard" }).first().click();
       const marks = page.locator("[data-bookmarks-list]");
       await marks.locator("[data-bookmark-add]").click();
       await marks.locator("[data-bookmark-name]").fill(s.id);

@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, shipViews, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords } from "../../../ui-contract/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
 
   let {
@@ -493,7 +493,7 @@
   const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
   let brokerName = $state(storedBroker() || "Halvard Yards");
   const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };
-  const where = $derived(chart ? navFromScene(chart) : null);
+  const where = $derived(chart ? navFromScene(chart, [], seenFromPresent(ctx.workspace)) : null);
   const places = $derived(where?.bodies ?? []);
   const placeName = (a: string) => places.find((b) => b.address === a)?.label ?? a;
   let job = $state<BrokerJob>({ name: "", what: "cargo", cargo_t: 50, crew: 3, from: "", to: "", back: true, loaded: "out", reuse: true, refuel: false, pace: "cheap", year: untrack(() => year) });

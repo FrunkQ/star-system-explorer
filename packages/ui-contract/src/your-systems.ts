@@ -1,6 +1,6 @@
 // Your systems (V3 gaps 17 and 39, U6 part 2b): the campaign's own systems on one map, each saying what it holds on
 // hover. V3's home screen was this map; SSE4 keeps it one step above a system. Part 1 places a system where its own
-// data puts it (a V3 starmap's `position`, kept by the importer as `system.position_map_units`); a system with no
+// data puts it (a V3 starmap's `position`, kept by the importer as `map.position`); a system with no
 // place yet is listed beside the map, never put somewhere made up. Placing systems in the galaxy's own star cells is
 // the kernel's G7 step. Presentation only: the kernel's facts, read back with `resolved_system` (no tiles).
 import type { ListedSystem, SystemResolved } from "./make.ts";
@@ -45,7 +45,7 @@ export function mapUnit(r: Pick<SystemResolved, "facts"> & { system?: string }):
     if (typeof u === "string" && u.trim()) return u.trim();
   }
   // A system placed by hand on the map (P5a) keeps the unit it was placed in beside its position.
-  const own = r.system ? r.facts[r.system]?.["system.position_unit"] : undefined;
+  const own = r.system ? r.facts[r.system]?.["map.unit"] : undefined;
   return typeof own === "string" && own.trim() ? own.trim() : null;
 }
 
@@ -56,7 +56,7 @@ export function campaignSystem(r: SystemResolved, title?: string, source?: strin
     system: r.system,
     title: title ?? scene.title,
     source: source ?? r.source,
-    position: mapPoint(r.facts[r.system]?.["system.position_map_units"]),
+    position: mapPoint(r.facts[r.system]?.["map.position"]),
     unit: mapUnit(r),
     subjects: scene.subjects,
     summary: systemSummary(scene.subjects),

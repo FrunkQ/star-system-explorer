@@ -112,6 +112,9 @@ impl Kernel {
             ));
         }
         let a = in_universe(&self.universe()?.root, address)?;
+        if a.last().kind() == "feature" && a.last().key().starts_with("vent@") {
+            return self.keep_vent(&a, why);
+        }
         if !a.to_string().contains("/sys:") || a.last().kind() != "sys" {
             return Err(err(
                 "no_level",

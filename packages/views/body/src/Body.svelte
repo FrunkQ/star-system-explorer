@@ -19,7 +19,7 @@
 <script lang="ts">
   import { exposureScale, meteredAt } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
-  import { addBookmark, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
@@ -225,7 +225,7 @@
       void ctx.session
         .campaignNow()
         .then((now) => {
-          const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+          const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
           return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: at_s / DAY_S } : { day: 0 }) });
         })
         .then((r) => {
@@ -501,7 +501,7 @@
       weather.loading = true;
       weather.error = null;
       const now = await ctx.session.campaignNow();
-      const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+      const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
       const day = at_s !== undefined ? at_s / DAY_S : 0;
       const where = { system: scene.system, body: sub.address, ...(at_s !== undefined ? { at_s } : {}), day };
       const tiles: WeatherTile[] = [];
@@ -671,7 +671,7 @@
     const s = stampOf(shot.canvas, STAMP_SIDE);
     // The stamp rides on the card, so it is saved with the campaign (FC1b); the device copy is a quick cache.
     const b = { ...fixDate(ws.markHere(), ws.now_yr), ...(s && isStamp(s) ? { stamp: s } : {}) };
-    ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+    ws.bookmarks = addCard(ws.bookmarks ?? [], b);
     if (s) keepStamp(b.scope, b.id, s);
     keptAsPostcard = `Kept as the postcard "${b.name}". Postcards are on the rail under Look.`;
   }

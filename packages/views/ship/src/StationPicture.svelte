@@ -52,12 +52,12 @@
   const record = $derived.by<StationRecord>(() => {
     const modules = fact("construct.modules");
     const r: StationRecord = { name, population: num("construct.crew_max") ?? num("construct.crew") ?? 1, place, tags, words: words ?? "" };
-    const mass = num("construct.mass_kg");
-    const mw = num("construct.power_mw");
-    const cargo = num("construct.cargo_t");
+    const mass = num("construct.mass");
+    const mw = num("construct.power");
+    const cargo = num("construct.cargo_capacity");
     if (mass !== undefined) r.mass_kg = mass;
-    if (mw !== undefined) r.power_w = mw * 1e6;
-    if (cargo !== undefined) r.cargo_t = cargo;
+    if (mw !== undefined) r.power_w = mw; // W (the fact table's SI)
+    if (cargo !== undefined) r.cargo_t = cargo / 1e3; // the fact holds kg
     if (Array.isArray(modules)) r.modules = modules.map(String);
     if (gravity_g !== undefined) r.gravity_g = gravity_g;
     return r;

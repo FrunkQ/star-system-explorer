@@ -76,7 +76,7 @@ fn shipped_packs_read_their_titles_and_credits() {
     let all = shipped();
     let get = |n: &str| &all.iter().find(|(x, _)| x == n).unwrap().1;
     let sol = about_of(get("sol-today"));
-    assert_eq!(sol.title.as_deref(), Some("Sol today"));
+    assert_eq!(sol.title.as_deref(), Some("History of spaceflight"));
     assert!(sol
         .summary
         .unwrap()

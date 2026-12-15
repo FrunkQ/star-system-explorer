@@ -1,20 +1,19 @@
-// The session's clock, `sse.clock/1` (time scales design section 9, package TP3).
+// The session's clock, `sse.clock/2` (time scales design section 9, package TP3).
 //
 // One object holds every time the screens keep: the campaign's now, the time being looked at, where the campaign's
 // calendar starts, how fast time is passing and how play is paced. Every date in it is a whole number of seconds
 // (`bigint`), never years in a double (design section 5): a double of years resolves only about 30 s at a star's
 // age, so a jump of exactly 14 days could land a minute out.
 //
-// The axis (TP3's first part): seconds since the viewed system's star was born, the axis the screens have always
-// counted their years on. The universe second a screen draws is the system's birth second plus this (`universeSecond`,
-// the same mapping as sky-clock.ts `drawnSecond`). TP2 puts every system on the one universe axis; this object's
-// fields keep their meaning and only the anchor moves.
+// The axis is the one universe axis (TP2, TP3c): whole seconds from the origin, the same seconds the kernel keeps.
+// A star's age at a date is the date less the star's birth second (`ageYears`), read for display only; nothing is
+// re-anchored when the chart moves to another system, because a date is a date.
 //
-// Years are a display only: `clockYears` reads them, and nothing writes the clock in years except the hand-overs
-// still marked TP3 (the ruler, the Play desk's clock and the players' copy), each through `fromYears`.
+// Years are a display only: `clockYears` reads a span in them, and `ageYears` a star's age.
 import { YEAR_S, yearsToSeconds } from "./intent.ts";
 
-export const CLOCK_SCHEMA = "sse.clock/1";
+// /2 (TP2): its seconds are universe seconds from the origin; /1 counted from the viewed star's birth, so a /1 save is not read.
+export const CLOCK_SCHEMA = "sse.clock/2";
 
 /** How play is paced (design section 9): run at the set rate, ease down for a coming mark, or stop at the next one. */
 export type Pace = "free" | "catch" | "stop-at";
@@ -47,9 +46,14 @@ export function clockYears(s: bigint): number {
   return Number(whole) + Number(s - whole * YEAR_S) / Number(YEAR_S);
 }
 
-/** The universe second drawn for a clock date: the viewed system's birth second plus the date. */
-export function universeSecond(birth_s: bigint | null | undefined, s: bigint): bigint {
-  return (birth_s ?? 0n) + s;
+/** A star's age at a date, in years, for display and for the year-reading views: the date less its birth second. */
+export function ageYears(at_s: bigint, birth_s: bigint): number {
+  return clockYears(at_s - birth_s);
+}
+
+/** The date a star reaches an age given in years (a ruler stroke, a bookmark): its birth second plus the age. */
+export function atAge(birth_s: bigint, yr: number): bigint {
+  return birth_s + fromYears(yr);
 }
 
 /** Look at another time; the campaign's now stays. */
@@ -70,15 +74,6 @@ export function stepBy(c: SessionClock, span_s: bigint): SessionClock {
 
 /** Seconds of campaign time elapsed since the calendar's start. */
 export const clockElapsed = (c: SessionClock): bigint => c.now_s - c.epoch_s;
-
-/**
- * Re-anchor on another system's present (the chart switched systems): the calendar starts there, the time elapsed in
- * the campaign is kept, and the view comes to the campaign's now.
- */
-export function shiftTo(c: SessionClock, present_s: bigint): SessionClock {
-  const now_s = present_s + clockElapsed(c);
-  return { ...c, epoch_s: present_s, now_s, view_s: now_s };
-}
 
 /** A kept look-ahead moved the system on: the campaign opens again at that date. */
 export function reopenAt(c: SessionClock, s: bigint): SessionClock {
@@ -108,29 +103,12 @@ export function clockSaved(c: SessionClock): ClockSaved {
 
 const DIGITS = /^-?\d+$/;
 
-/**
- * The clock from a save. A save from before TP3 has no clock: its times were kept as years, and the caller hands
- * those over (`old`, in years, read where the save's year fields are counted) to be taken to the nearest second once.
- * A reopened clock is stopped: play is never kept.
- */
-export function clockFromSave(saved: unknown, old: { view: number; now: number; epoch: number }): SessionClock {
+/** The clock from a save, or null when it holds none (a fresh clock is given then). A reopened clock is stopped. */
+export function clockFromSave(saved: unknown): SessionClock | null {
   const k = saved as Partial<ClockSaved> | undefined;
-  if (k && k.schema === CLOCK_SCHEMA && [k.now_s, k.view_s, k.epoch_s].every((x) => typeof x === "string" && DIGITS.test(x))) {
-    const pace = PACES.includes(k.pace as Pace) ? (k.pace as Pace) : "free";
-    return { schema: CLOCK_SCHEMA, now_s: BigInt(k.now_s!), view_s: BigInt(k.view_s!), epoch_s: BigInt(k.epoch_s!), rate: 0, pace };
-  }
-  return { schema: CLOCK_SCHEMA, view_s: fromYears(old.view), now_s: fromYears(old.now), epoch_s: fromYears(old.epoch), rate: 0, pace: "free" };
-}
-
-/**
- * What to tell the kernel when the campaign's now moved by `moved_s` (TP3b). The kernel keeps its own campaign now on
- * the universe axis and ages every system by its latest setting less its first (`sse-kernel/src/clock.rs`), so the
- * screens never send their own axis: they move the kernel's now by the same span. A kernel that has never been set
- * starts at the universe's present (`present_s`, base-cosmology), written first, so the span counts from there.
- */
-export function campaignWrites(kernel_now_s: bigint | undefined, present_s: bigint, moved_s: bigint): bigint[] {
-  if (moved_s === 0n) return [];
-  return kernel_now_s === undefined ? [present_s, present_s + moved_s] : [kernel_now_s + moved_s];
+  if (!k || k.schema !== CLOCK_SCHEMA || ![k.now_s, k.view_s, k.epoch_s].every((x) => typeof x === "string" && DIGITS.test(x))) return null;
+  const pace = PACES.includes(k.pace as Pace) ? (k.pace as Pace) : "free";
+  return { schema: CLOCK_SCHEMA, now_s: BigInt(k.now_s!), view_s: BigInt(k.view_s!), epoch_s: BigInt(k.epoch_s!), rate: 0, pace };
 }
 
 /**

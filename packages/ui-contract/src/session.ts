@@ -56,13 +56,26 @@ export interface PackCalendar {
   /** Long years (a day added to `leap_month`, counted from 0), as the kernel's calendar gives them. */
   leap?: { every: number; except_every?: number; but_every?: number };
   leap_month?: number;
+  /** A calendar that counts a number, not days (a stardate): `units_per_year` units a year, written to `digits` places by `{value}`. */
+  ratio?: { units_per_year: number; digits?: number };
   format: string;
+}
+
+/** The calendar the screens show, and where it comes from: the campaign's own list (`set_calendars`), else a pack's. */
+export interface CalendarRead {
+  ok: true;
+  calendar?: PackCalendar;
+  /** "campaign" when it is the campaign's own; then `calendars` is its whole list and `shown` the one shown. */
+  source?: "campaign";
+  calendars?: PackCalendar[];
+  shown?: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
-import { encodeRequest, type Json } from "./json.ts";
-import { carriedOp, checkIntent, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
+import { decodeExact, encodeRequest, type Json } from "./json.ts";
+import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut } from "./present.ts";
+import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
@@ -276,6 +289,8 @@ export interface ViewSession {
    * and a descent planned to a site, on this seat's own kernel, for that body only. Null ends it. A GM needs none.
    */
   grantLanding?(g: { system: string; body: string } | null): void;
+  /** A players' seat may read the upper levels (the web, the galaxies nearby, our galaxy) while it plays a travelogue the GM sent (TL5; Alex 14 Dec 2026). */
+  grantJourney?(on: boolean): void;
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
@@ -309,11 +324,13 @@ export interface ViewSession {
    */
   orbitStability(system: string, opts?: { bodies?: { address: string; facts: Record<string, number | string> }[]; at_s?: bigint }): Promise<{ ok: true; verdict: string; checks: StabilityCheck[] } | { ok: false; code: string; message: string }>;
   /** The campaign's now kept in the universe (kernel `campaign_now`); absent if never set. */
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; code: string; message: string }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }>;
   /** Move the campaign's now (kernel `set_campaign_now`); GM only. */
   setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }>;
-  /** The top pack's calendar (kernel `calendar`), if any pack gives one. */
-  calendar(): Promise<{ ok: true; calendar?: PackCalendar } | { ok: false; code: string; message: string }>;
+  /** The calendar shown (kernel `calendar`): the campaign's own, else the top pack's, if any. */
+  calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }>;
+  /** Write the campaign's own calendars and the one shown (kernel `set_calendars`); an empty list clears them. GM only. */
+  setCalendars?(calendars: PackCalendar[], shown?: string): Promise<CalendarRead | { ok: false; code: string; message: string }>;
   /** How a system in the open universe was made (kernel `formation_record`, F10): a grown system's run, re-run from its kept request. GM only. */
   formationRecord?(system: string): Promise<{ ok: true; result: import("./formation-record.ts").FormationRecordRead } | { ok: false; code: string; message: string }>;
   /** Every system in the open universe that has facts (kernel `systems`): adopted ones and authored ones. */
@@ -328,7 +345,7 @@ export interface ViewSession {
   setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
   localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
-  /** One map layer's holdings under a place (kernel `holdings_in`, OV3): answers as `who_holds` gives them. */
+  /** One map layer's holdings under a place (kernel command `holdings` with `inside`, OV3): one answer per place held there. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
   planRoute(ask: import("./route.ts").RouteAsk): Promise<{ ok: true; plan: import("./route.ts").RoutePlan } | { ok: false; code: string; message: string }>;
@@ -357,7 +374,7 @@ export interface ViewSession {
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
   flightTrack?(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }>;
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
-  holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
+  holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
   /** One galaxy grown from the universe's seed (U6, kernel `galaxy_chart`, G1 to G4). Read only; GM only. */
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
   /**
@@ -465,7 +482,7 @@ export interface ViewSession {
   webGalaxies?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }>;
   /** A system as the universe now holds it: facts, a SystemSpec for look-ahead, and S0 surfaces. */
   /** With `branch`, the what-if's own line resolved (kernel BC1): nothing is committed (editing design ED1). */
-  resolvedSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }>;
+  resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }>;
   /** Air optics for the renderer's sky (kernel `read_air_optics`, light track): Rayleigh scattering and optical depth per wavelength. Read only; any seat. */
   readAirOptics(airs: Json[], wavelengths_m?: number[]): Promise<{ ok: true; airs: Json[] } | { ok: false; code: string; message: string }>;
   /** Light through layers of gas and particles (kernel `light_through_gas`, light track ND2): colour in and out per passage. Read only; any seat. */
@@ -1217,7 +1234,10 @@ export class Session implements ViewSession {
   // sent together (a flight log entry and a tank level) must not interleave, or the players' copy replays them in a
   // different order from the one the hashes were taken in and falls out of step.
   #applying: Promise<unknown> = Promise.resolve();
-  #apply(intent: Intent, replay = false): Promise<IntentResult> {
+  #apply(asked: Intent, replay = false): Promise<IntentResult> {
+    // A chart-room card row (`a_au`, `mass_earth`) is kept as the SI fact it shows (FR1): the kernel refuses names
+    // the fact table lacks.
+    const intent: Intent = asked.kind === "set_value" ? { ...asked, ...factOfSceneField(asked.field, asked.value) } : asked;
     const run = this.#applying.then(async () => {
       // A change is something a person is waiting on (an edit let go, an Undo): it goes ahead of queued background reads
       // (`urgently`), or it waited behind a sweep's or the pictures' reads for tens of seconds and the screen showed the
@@ -1306,7 +1326,8 @@ export class Session implements ViewSession {
     if (intent.kind !== "set_value") return { status: "refused", reason: "a what-if branch takes value edits only" };
     const bad = checkIntent(intent);
     if (bad) return { status: "refused", reason: bad };
-    const edit = { address: intent.address, field: intent.field, value: intent.value, occurred_at_s: yearsToSeconds(intent.at_yr), impossible: intent.impossible ?? false };
+    const kept = factOfSceneField(intent.field, intent.value);
+    const edit = { address: intent.address, field: kept.field, value: kept.value, occurred_at_s: yearsToSeconds(intent.at_yr), impossible: intent.impossible ?? false };
     const r = await this.#call({ op: "branch_set", branch, edit } as unknown as Json);
     if (r.type === "authored") return { status: "applied", event_id: String(r.event_id), state_hash: String(r.state_hash), affected: r.affected as string[] };
     return { status: "error", code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -1391,6 +1412,15 @@ export class Session implements ViewSession {
   #landing: { system: string; body: string } | null = null;
   grantLanding(g: { system: string; body: string } | null): void {
     this.#landing = g ? { system: g.system, body: g.body } : null;
+  }
+  // The upper levels a players' seat may read while it plays a travelogue the GM sent (TL5): Alex, 14 Dec 2026, "Yes,
+  // for the sent journey only". Nothing else of the universe's galaxies opens to a seat.
+  #journey = false;
+  grantJourney(on: boolean): void {
+    this.#journey = on;
+  }
+  #mayChart(): boolean {
+    return this.seat.authority === "gm" || this.#journey;
   }
   #mayLand(system: string, body: string): boolean {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
@@ -1674,7 +1704,7 @@ export class Session implements ViewSession {
     return r.type === "flight_track_is" ? { ok: true, track: r.track as unknown as import("./ships.ts").Track } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async holdFlights(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }> {
+  async holdFlights(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "hold_flights", ...ask } as Json);
     return r.type === "flights_held" ? { ok: true, held: Number(r.held ?? 0), skipped: (r.skipped as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1860,13 +1890,13 @@ export class Session implements ViewSession {
   }
 
   async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
     const r = await this.#call({ op: "galaxy_chart", ...ask });
     return r.type === "galaxy_charted" ? { ok: true, chart: (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
     const r = await this.#call({ op: "home_galaxy" });
     return r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1914,7 +1944,7 @@ export class Session implements ViewSession {
   }
 
   async haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
     const r = await this.#call({ op: "halo_cell", ...ask });
     return r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2084,19 +2114,19 @@ export class Session implements ViewSession {
   }
 
   async webSlice(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebSlice } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebSlice }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async webCube(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebCube } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", cube: true, ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebCube }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async webGalaxies(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     const r = await this.#call({ op: "web_slice", cube: true, haloes: true, ...ask });
     return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -2145,11 +2175,12 @@ export class Session implements ViewSession {
       : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; code: string; message: string }> {
+  async campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "campaign_now" });
     if (r.type !== "campaign_now_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const at = (r as unknown as { at_s?: number | bigint | string }).at_s;
-    return at === undefined || at === null ? { ok: true } : { ok: true, at_s: BigInt(at) };
+    // A universe second, read exact (the reply is decoded with its long integers whole).
+    const x = r as unknown as { at_s: number | bigint | string; set?: boolean };
+    return { ok: true, at_s: BigInt(x.at_s), set: x.set === true };
   }
 
   async setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }> {
@@ -2159,11 +2190,18 @@ export class Session implements ViewSession {
     return w.ok ? { ok: true, state_hash: String(w.reply.state_hash ?? (await this.stateHash())) } : w;
   }
 
-  async calendar(): Promise<{ ok: true; calendar?: PackCalendar } | { ok: false; code: string; message: string }> {
+  async calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "calendar" });
     if (r.type !== "calendar_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const c = (r as unknown as { calendar?: PackCalendar }).calendar;
-    return c ? { ok: true, calendar: c } : { ok: true };
+    return calendarRead(r);
+  }
+
+  async setCalendars(calendars: PackCalendar[], shown?: string): Promise<CalendarRead | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sets the campaign's calendars" };
+    // A write intent, so players replaying the game master's log read the same calendar.
+    const w = await this.#write("set_calendars", { calendars: calendars as unknown as Json, ...(shown !== undefined ? { shown } : {}) });
+    if (!w.ok) return w;
+    return w.reply.type === "calendar_is" ? calendarRead(w.reply) : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
@@ -2195,7 +2233,8 @@ export class Session implements ViewSession {
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "holdings_in", ...ask });
+    const { bounds, ...rest } = ask;
+    const r = await this.#call({ op: "holdings", inside: true, place: bounds, ...rest });
     return r.type === "holdings_listed" ? { ok: true, holdings: (r as unknown as { holdings: import("./overlay.ts").Holding[] }).holdings } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2210,7 +2249,7 @@ export class Session implements ViewSession {
     return r.type === "formation_record" ? { ok: true, result: r as unknown as import("./formation-record.ts").FormationRecordRead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async resolvedSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
+  async resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
     const era = `${this.#era}|${this.#stackHash}`;
     const key = `${branch ?? ""}|${system}|${at_s ?? ""}`;
@@ -2243,13 +2282,16 @@ export class Session implements ViewSession {
     return this.#systems.size;
   }
 
-  async #readSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
+  async #readSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
     const text = await this.#serial(() => this.#client.callRaw(encodeRequest({ op: "resolved_system", system, picture_keys: true, ...(at_s !== undefined ? { at_s } : {}), ...(branch ? { branch } : {}) })));
     const r = JSON.parse(text) as Raw;
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     // A birth second is past 2^53: read from the reply's own digits, not through a double (it would be 32 s coarse).
     const birth = birthDigits(text);
-    return { ok: true, result: { ...(r as unknown as SystemResolved), ...(birth !== undefined ? { birth_s: String(birth) } : {}) } };
+    const got = r as unknown as SystemResolved;
+    // The spec carries the same birth second; it goes back to the kernel (a look-ahead) as digits, exact.
+    const spec = got.spec && birth !== undefined ? { ...got.spec, birth_s: String(birth) } : got.spec;
+    return { ok: true, result: { ...got, ...(birth !== undefined ? { birth_s: String(birth) } : {}), ...(spec ? { spec } : {}) } };
   }
 
   async kernelVersion(): Promise<string> {
@@ -2272,11 +2314,26 @@ export function birthDigits(text: string): bigint | undefined {
   return m ? BigInt(m[1]!) : undefined;
 }
 
+/** Ops whose reply carries a universe second the caller reads whole (decoded exact, as bigints). */
+const EXACT_REPLY_OPS: ReadonlySet<string> = new Set(["campaign_now"]);
+
 async function call(client: KernelClient, request: unknown, lane = false): Promise<Raw> {
-  // Times are bigints in the protocol types and are written as exact digits.
-  if (!lane) return JSON.parse(await client.callRaw(encodeRequest(request))) as Raw;
+  // Times are bigints in the protocol types and are written as exact digits. Flight ops cross the flight door
+  // (present.ts): their dates leave as universe seconds and come back, exact, as seconds from the present.
+  if (!lane) {
+    if (EXACT_REPLY_OPS.has((request as { op?: string }).op ?? "")) return decodeExact(await client.callRaw(encodeRequest(request))) as Raw;
+    if (crossesFlightDoor(request)) return flightReplyIn(decodeExact(await client.callRaw(encodeRequest(flightRequestOut(request))))) as Raw;
+    const carried = flightIntentOut(request);
+    if (carried) return flightReplyIn(decodeExact(await client.callRaw(encodeRequest(carried)))) as Raw;
+    return JSON.parse(await client.callRaw(encodeRequest(request))) as Raw;
+  }
   // OT2: on the binary lane, packed channels arrive as raw bytes beside the text and come back as typed arrays.
   const lanes: ArrayBuffer[] = [];
   const text = await client.callRaw(encodeRequest(request), lanes);
   return parseLane(text, lanes) as Raw;
+}
+
+function calendarRead(r: Raw | Record<string, Json>): CalendarRead {
+  const c = r as unknown as { calendar?: PackCalendar; source?: string; calendars?: PackCalendar[]; shown?: string };
+  return { ok: true, ...(c.calendar ? { calendar: c.calendar } : {}), ...(c.source === "campaign" ? { source: "campaign" as const, calendars: c.calendars ?? [], ...(c.shown ? { shown: c.shown } : {}) } : {}) };
 }

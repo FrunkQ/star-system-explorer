@@ -12,7 +12,7 @@
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
 import { clockAt, pageFrame, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
-import type { Pose } from "../../../ui-contract/src/index.ts";
+import type { Pose, Vec3 } from "../../../ui-contract/src/index.ts";
 import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
 import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
 import type { Gpu, GpuDraw } from "../gpu.ts";
@@ -101,6 +101,8 @@ export interface StageCameraSpec extends Omit<CamInput, "height"> {
   fromPose(p: Pose, now: OrbitCam): OrbitCam | string;
   /** Bring `p.about` into the picture first (a world centred): resolves null when `fromPose` can answer, else why. */
   place?(p: Pose): Promise<string | null>;
+  /** Where a thing is drawn, metres about the camera's `about` (the port's `where`); null where it is not drawn. */
+  where?(address: string): Vec3 | null;
   /** False: the stage attaches no controller (the view drives the camera only through the port). */
   controls?: boolean;
   /** The element the controller listens on (the view's focusable box, for the keys); absent, the host. */
@@ -758,6 +760,7 @@ export function createStage(o: StageOptions): Stage {
       poseListeners.add(cb);
       return () => poseListeners.delete(cb);
     },
+    where: (a) => cam?.where?.(a) ?? null,
   };
 
   return {

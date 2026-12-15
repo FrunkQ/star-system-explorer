@@ -22,6 +22,7 @@
     onbuild,
     open = $bindable(false),
     target = $bindable(0),
+    seen_s,
   }: {
     session: ViewSession;
     scene: SystemScene;
@@ -38,12 +39,14 @@
     open?: boolean;
     /** The age to look ahead to, Gyr; 0 means five billion years on from now. */
     target?: number;
+    /** The date the chart shows, a universe second: a spec made from the chart dates its star's birth from it. */
+    seen_s?: bigint;
   } = $props();
 
   let busy = $state(false);
   let problem = $state<string | null>(null);
   // A system the universe holds brings the kernel's own spec (resolved_system); the fixture chart builds one from its facts.
-  const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene));
+  const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene, seen_s));
   // The system's own present: the kernel's spec when the universe holds it (the chart's time follows the ruler, which
   // can be anywhere), else the chart's.
   const nowGyr = $derived(given ? given.age_myr / 1000 : scene.now_yr / 1e9);

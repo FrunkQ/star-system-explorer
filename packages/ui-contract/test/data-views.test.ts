@@ -28,7 +28,7 @@ test("scenes per audience, the Scanned button, and an applied disclosure change"
     assert.equal(await enterFacts(s, facts), null);
     const before = await s.scene(facts.scope, { audience: "everyone" });
     assert.ok(before.ok, !before.ok ? before.message : "");
-    assert.equal(fact(before.scene, TARN, "mass_kg")?.placeholder, "not yet scanned");
+    assert.equal(fact(before.scene, TARN, "body.mass")?.placeholder, "not yet scanned");
     assert.equal(fact(before.scene, TARN, "gm.notes"), undefined, "secrets never reach a player scene");
     const gm = await s.scene(facts.scope);
     assert.ok(gm.ok && fact(gm.scene, TARN, "gm.notes")?.value === "Pirate cache under the north pole.");
@@ -38,33 +38,33 @@ test("scenes per audience, the Scanned button, and an applied disclosure change"
     assert.equal(r.status, "applied");
     assert.equal(r.status === "applied" && r.view, "scanned");
     const after = await s.scene(facts.scope, { audience: "everyone" });
-    assert.ok(after.ok && typeof fact(after.scene, TARN, "mass_kg")?.value === "number");
-    assert.deepEqual(fact(after.scene, TARN, "surface.temp_mean_k")?.band, [270, 290]);
+    assert.ok(after.ok && typeof fact(after.scene, TARN, "body.mass")?.value === "number");
+    assert.deepEqual(fact(after.scene, TARN, "planet.surface_temperature")?.band, [270, 290]);
     await s.send({ kind: "scan_toggle", address: TARN, audience: "everyone", at_yr: 0 });
     const again = await s.scene(facts.scope, { audience: "everyone" });
     assert.ok(again.ok && before.ok && again.hash === before.hash, "a second tap gives the before scene again");
 
     // Looking through a view, whatever the grants say.
     const survey = await s.scene(facts.scope, { audience: "everyone", data_view: "survey" });
-    assert.ok(survey.ok && fact(survey.scene, TARN, "resources")?.value === "rare earths");
+    assert.ok(survey.ok && fact(survey.scene, TARN, "story.resources")?.value === "rare earths");
 
     // Edit the disclosure: mass becomes obvious. Applied as the campaign's pack, chronicled.
     const cur = observeOf(s.stack().base)!;
     assert.equal(cur.pack, "kestrel.player-data");
     const next: ObserveSetup = structuredClone(cur.setup);
-    next.disclosure.fields["mass_kg"] = "obvious";
+    next.disclosure.fields["body.mass"] = "obvious";
     assert.equal(checkSetup(next), null);
-    assert.deepEqual(setupChanges(cur.setup, next), ["mass_kg scanned to obvious"]);
+    assert.deepEqual(setupChanges(cur.setup, next), ["body.mass scanned to obvious"]);
     const state0 = await s.stateHash();
     const draft = await s.scene(facts.scope, { audience: "everyone", observe: next });
-    assert.ok(draft.ok && typeof fact(draft.scene, TARN, "mass_kg")?.value === "number", "a draft previews before it is applied");
+    assert.ok(draft.ok && typeof fact(draft.scene, TARN, "body.mass")?.value === "number", "a draft previews before it is applied");
     assert.equal(await s.stateHash(), state0, "a draft preview records nothing");
     const ws = plainWorkspace(0);
     assert.equal((await applySetup(s, ws, next)).status, "applied");
     assert.notEqual(await s.stateHash(), state0);
     assert.equal(observeOf(s.stack().base)!.pack, PLAYER_DATA_PACK);
     const now = await s.scene(facts.scope, { audience: "everyone" });
-    assert.ok(now.ok && typeof fact(now.scene, TARN, "mass_kg")?.value === "number", "long range now shows mass");
+    assert.ok(now.ok && typeof fact(now.scene, TARN, "body.mass")?.value === "number", "long range now shows mass");
 
     // Bad setups are refused before the kernel sees them.
     const bad = structuredClone(next);

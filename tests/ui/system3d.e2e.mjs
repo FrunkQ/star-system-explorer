@@ -149,15 +149,19 @@ try {
         await shot(gm, `ln2-gm-true-radio-${mode}`);
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
         // The camera (9 Dec 2026): compensation a stop up and back, True's alone like the Lens; auto's shutter from the meter.
-        const vcs = gm.locator(".viewbar [data-view-controls], [data-view-controls]").first();
-        const dial = async (sel, i) => {
-          if (!(await gm.locator(sel).count())) await vcs.locator("[data-view-more]").click();
-          await gm.locator(sel).first().evaluate((el, v) => { el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+        // The camera bar's click-stop dials (CB1): turned a stop at a time with the arrow keys, as a hand would.
+        const dial = async (hook, i) => {
+          const bar = gm.locator("[data-camera-bar]").first();
+          if (!(await bar.locator(`[data-dial="${hook}"]`).count())) await bar.locator("[data-bar-more]").click();
+          const d = bar.locator(`[data-dial="${hook}"]`);
+          const at = Number(await d.getAttribute("data-dial-at"));
+          await d.locator("[role=slider]").focus();
+          for (let k = 0; k < Math.abs(i - at); k++) await gm.keyboard.press(i > at ? "ArrowRight" : "ArrowLeft");
         };
-        await dial("[data-comp-dial]", 21);
+        await dial("comp", 21);
         await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
         assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-camera"), "auto");
-        await dial("[data-comp-dial]", 18);
+        await dial("comp", 18);
         await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "0");
         await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
@@ -190,7 +194,7 @@ try {
         return ++w.__distSame >= 6;
       }, null, { timeout: 20000, polling: 100 });
       await settled();
-      const pinsNow = () => view.locator(".pin").evaluateAll((ps) => ps.map((e) => { const r = e.getBoundingClientRect(); return { id: e.dataset.body, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+      const pinsNow = () => view.locator(".pin").evaluateAll((ps) => ps.flatMap((e) => { const r = e.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; return document.elementFromPoint(x, y)?.closest("[data-camera-bar]") ? [] : [{ id: e.dataset.body, x, y }]; /* a pin under the camera bar cannot be pressed by anyone */ }));
       const ids = (await pinsNow()).map((q) => q.id);
       let clicked = 0;
       for (const id of ids) {
@@ -231,7 +235,7 @@ try {
         await shot(gm, `close-up-graze-${mode}`);
         // PC2: the close-up's camera goes on a bookmark, and the bookmark brings the same camera back.
         const keptAt = Number(await view.getAttribute("data-dist"));
-        await gm.getByRole("button", { name: "Bookmarks" }).click();
+        await gm.getByRole("button", { name: "Keep a postcard" }).click();
         const marks = gm.locator("[data-bookmarks-list]");
         await marks.locator("[data-bookmark-add]").click();
         await marks.locator("[data-bookmark-name]").press("Enter");
@@ -240,7 +244,7 @@ try {
         await view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first().click();
         await settled();
         assert.ok(Number(await view.getAttribute("data-dist")) > 1, "out of the close-up");
-        await gm.getByRole("button", { name: "Bookmarks" }).click();
+        await gm.getByRole("button", { name: "Keep a postcard" }).click();
         await marks.locator("[data-bookmark-go]").last().click();
         await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptAt, { timeout: 15000 });
         await shot(gm, `pc2-bookmark-camera-${mode}`);

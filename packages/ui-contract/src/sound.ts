@@ -214,9 +214,9 @@ export function voicesFromPlayers(scene: PlayerScene): Voice[] {
     return typeof x === "string" ? x : "an unnamed body";
   };
   return scene.subjects.flatMap((s) => {
-    const p = get(s, "orbit.period_s");
+    const p = get(s, "orbit.period");
     if (p === undefined) return [];
-    const kg = get(s, "mass_kg");
+    const kg = get(s, "body.mass");
     return [{ address: s.address, name: name(s), period_s: p, ...(kg !== undefined ? { mass_earth: kg / constant("M_earth") } : {}) }];
   });
 }

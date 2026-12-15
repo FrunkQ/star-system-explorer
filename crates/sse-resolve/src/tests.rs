@@ -184,7 +184,7 @@ proptest! {
 fn pins_keep_measured_facts_and_list_fill() {
     let env = fixture();
     let cat = resolve(&seed(), &env, &ChildRef::Pinned(0)).unwrap();
-    assert_eq!(cat.facts["metallicity"], Value::Float(0.12));
+    assert_eq!(cat.facts["star.feh"], Value::Float(0.12));
     assert_eq!(
         cat.facts["resolve.evidence"],
         Value::Text("catalogued".into())
@@ -216,8 +216,8 @@ fn life_line_reads_are_coherent() {
     let mut c = Chronicle::new();
     let r = resolve_recorded(&mut c, &seed(), &env, &ChildRef::Generated(1), &publisher()).unwrap();
     let addr = env.address.child("sys", 1).unwrap();
-    let born = int(&r.facts, "life.born_s") as i64;
-    let ends = int(&r.facts, "life.ends_s") as i64;
+    let born = int(&r.facts, "life.born") as i64;
+    let ends = int(&r.facts, "life.ends") as i64;
     assert!(ends >= born);
     let times: Vec<i64> = (0..20)
         .map(|k| ((k * 7919) % 20) as i64 * 50_000_000_000_000_000)
@@ -248,7 +248,7 @@ fn recorded_facts_persist() {
         resolve_recorded(&mut c, &seed(), &env, &ChildRef::Generated(0), &publisher()).unwrap();
     assert!(first.new);
     env.fields.insert(
-        "metallicity".into(),
+        "star.feh".into(),
         FieldSpec::Draw {
             dist: Distribution::Fixed { value: 9.0 },
             version: 2,
@@ -304,7 +304,7 @@ fn location_first_outlook() {
         }
         other => panic!("{other:?}"),
     }
-    match &o.fields["metallicity"] {
+    match &o.fields["star.feh"] {
         FieldOutlook::Numeric { p05, p50, p95, .. } => {
             assert!(*p05 < *p50 && *p50 < *p95);
             assert!(p50.abs() < 0.05);
@@ -328,7 +328,7 @@ fn clouds() -> Vec<Envelope> {
             e.pins.clear();
             let mean = -0.6 + i as f64 * 0.04;
             e.fields.insert(
-                "metallicity".into(),
+                "star.feh".into(),
                 FieldSpec::Draw {
                     dist: Distribution::Normal {
                         mean,
@@ -349,7 +349,7 @@ fn metal_rich() -> Wish {
         label: "metal-rich single star".into(),
         criteria: vec![
             Criterion {
-                field: "metallicity".into(),
+                field: "star.feh".into(),
                 min: Some(0.3),
                 max: None,
                 is: None,

@@ -7,7 +7,7 @@
   reorder, onto another section, or onto a page in the picker.
 -->
 <script lang="ts">
-  import { addChapter, addPage, addPreset, addSection, findPage, isUp, reveals, wordsOnly, movePreset, movePresetToPage, pages, presetWords, removePart, rename, type Board, type Bookmark, type Playbook, type Preset } from "../../../ui-contract/src/index.ts";
+  import { addChapter, addPage, addPreset, addSection, findPage, isUp, reveals, wordsOnly, movePreset, movePresetToPage, pages, presetWords, removePart, rename, type Board, type Card, type Playbook, type Preset } from "../../../ui-contract/src/index.ts";
   import { KnownEye } from "../../../chart-grammar/src/index.ts";
   import { firedAt } from "./fired.svelte.ts";
 
@@ -27,7 +27,7 @@
   }: {
     pb: Playbook;
     board: Board;
-    bookmarks: readonly Bookmark[];
+    bookmarks: readonly Card[];
     roles: readonly { id: string; label: string }[];
     pageId: string | null;
     folded: Set<string>;
@@ -63,7 +63,7 @@
     else next.add(id);
     folded = next;
   }
-  function add(section: string, kind: "bookmark" | "reveal" | "say" | "hold", bookmark?: Bookmark) {
+  function add(section: string, kind: "bookmark" | "reveal" | "say" | "hold", bookmark?: Card) {
     const to = "everyone";
     const r =
       kind === "reveal" && bookmark?.selected
@@ -196,11 +196,11 @@
                 {#if usable.length}
                   {#each usable as b (b.id)}<button type="button" class="ghost" data-add-bookmark={b.id} onclick={() => add(s.id, choosing!.kind, b)}>{b.name}</button>{/each}
                 {:else}
-                  <span class="sub">{choosing.kind === "reveal" ? "No bookmark of a thing yet. Select it on the chart and press Bookmarks (B)." : "No bookmarks yet. Go there on the chart and press Bookmarks (B)."}</span>
+                  <span class="sub">{choosing.kind === "reveal" ? "No postcard of a thing yet. Select it on the chart and press Keep a postcard (B)." : "No postcards yet. Go there on the chart and press Keep a postcard (B)."}</span>
                 {/if}
                 <button type="button" class="ghost" onclick={() => (choosing = null)}>Back</button>
               {:else}
-                <button type="button" class="ghost" data-add-kind="bookmark" onclick={() => (choosing = { section: s.id, kind: "bookmark" })}>A bookmark</button>
+                <button type="button" class="ghost" data-add-kind="bookmark" onclick={() => (choosing = { section: s.id, kind: "bookmark" })}>A postcard</button>
                 <button type="button" class="ghost" data-add-kind="reveal" onclick={() => (choosing = { section: s.id, kind: "reveal" })}>A reveal</button>
                 <button type="button" class="ghost" data-add-kind="say" onclick={() => add(s.id, "say")}>Read aloud</button>
                 <button type="button" class="ghost" data-add-kind="hold" onclick={() => add(s.id, "hold")}>A hold</button>

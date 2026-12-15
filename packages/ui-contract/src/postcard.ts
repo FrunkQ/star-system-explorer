@@ -5,10 +5,11 @@
 // a bookmark with a pose and a fixed date is a postcard. `sse.postcard/1` is only the envelope one travels in.
 // Nothing about players is in it (no role, look or knowledge). Presentation only: never read by physics, never in the
 // state hash.
-import { BOOKMARK_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, bookmarkRefusal, bookmarksFrom, makeBookmark, type Bookmark, type Whereabouts } from "./bookmark.ts";
+import { CARD_SCHEMA, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, cardRefusal, cardsFrom, makeCard, type Card, type Whereabouts } from "./bookmark.ts";
 import { placeClip, readClip, type Clip, type ClipEvent, type ClipNode } from "./clip.ts";
 import type { Json } from "./json.ts";
 import { checkPicture } from "./picture.ts";
+import { isPng, pngText, pngWithText } from "./png-text.ts";
 import type { ViewChoice } from "./view-controls.ts";
 
 export const POSTCARD_SCHEMA = "sse.postcard/1";
@@ -136,7 +137,7 @@ export interface Postcard {
   /** The maker's words, optional. */
   caption?: string;
   /** The bookmark, with a fixed date and an instrument that can draw a still. Its pose, when present, is the camera. */
-  bookmark: Bookmark & { at_yr: number; view?: PostcardView };
+  bookmark: Card & { at_yr: number; view?: PostcardView };
   world: PostcardWorld;
   /** Who made it, oldest first, as a clip's creditChain. */
   credit: string[];
@@ -208,8 +209,8 @@ export function checkPostcard(raw: unknown): PostcardRead {
   if (raw.schema !== POSTCARD_SCHEMA) return no(typeof raw.schema === "string" && raw.schema.startsWith("sse.postcard/") ? `it is ${raw.schema}, newer than this version reads` : "it has no postcard schema");
   if (typeof raw.id !== "string" || !raw.id) return no("it has no id");
   if (typeof raw.name !== "string" || !plain(raw.name)) return no("it has no name");
-  const [b] = bookmarksFrom([raw.bookmark]);
-  if (!b) return no(`its bookmark is ${bookmarkRefusal(raw.bookmark) ?? "not one that reads"}`);
+  const [b] = cardsFrom([raw.bookmark]);
+  if (!b) return no(`its view is ${cardRefusal(raw.bookmark) ?? "not one that reads"}`);
   if (b.at_yr === null) return no("it has no fixed date");
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return no(`its instrument "${b.instrument}" cannot draw a picture`);
   if (isObj(raw.bookmark) && raw.bookmark.pose !== undefined && !b.pose) return no("its camera does not read");
@@ -235,7 +236,7 @@ export function checkPostcard(raw: unknown): PostcardRead {
       id: raw.id,
       name: plain(raw.name).slice(0, NAME_MAX),
       ...(caption ? { caption } : {}),
-      bookmark: b as Bookmark & { at_yr: number },
+      bookmark: b as Card & { at_yr: number },
       world,
       credit,
       ...(stamp ? { stamp } : {}),
@@ -246,20 +247,20 @@ export function checkPostcard(raw: unknown): PostcardRead {
 }
 
 /** Inside a campaign, a bookmark with a camera and a fixed date is a postcard (one store). */
-export function isPostcard(b: Bookmark): boolean {
+export function isPostcard(b: Card): boolean {
   return b.at_yr !== null && !!b.pose && (STILL_INSTRUMENTS as readonly string[]).includes(b.instrument);
 }
 
 /** Why a bookmark cannot be a postcard yet, one line; null when it can. */
-export function postcardBlocker(b: Bookmark): string | null {
+export function postcardBlocker(b: Card): string | null {
   if (!(STILL_INSTRUMENTS as readonly string[]).includes(b.instrument)) return "This screen cannot draw a picture, so it cannot be a postcard.";
-  if (!b.pose) return "No camera was kept with this bookmark: open it, then Update from live.";
+  if (!b.pose) return "No camera was kept with this postcard: open it, then Update to where I am.";
   return null;
 }
 
 /** "Make a postcard" on a bookmark: the same bookmark with its date fixed (a bookmark that follows the campaign's now
  * is fixed at `now_yr`). Kept in the campaign's bookmarks; the world is `here`. */
-export function fixDate(b: Bookmark, now_yr: number): Bookmark & { at_yr: number } {
+export function fixDate(b: Card, now_yr: number): Card & { at_yr: number } {
   return { ...b, at_yr: b.at_yr ?? now_yr };
 }
 
@@ -272,7 +273,7 @@ export function postcardId(rand: () => number = Math.random): string {
 }
 
 /** Wrap a bookmark in the envelope it travels in. The bookmark's date must be fixed. */
-export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
+export function envelope(b: Card & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
   const caption = opts.caption ? plain(opts.caption).slice(0, CAPTION_MAX) : "";
   // The campaign's own stamp (FC1b) travels on the envelope, never inside the bookmark, so a link stays light.
   const { stamp: kept, ...bare } = b;
@@ -283,7 +284,7 @@ export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, 
     id: opts.id ?? postcardId(),
     name: plain(opts.name ?? b.name).slice(0, NAME_MAX) || b.name,
     ...(caption ? { caption } : {}),
-    bookmark: { ...bare, schema: BOOKMARK_SCHEMA },
+    bookmark: { ...bare, schema: CARD_SCHEMA },
     world,
     credit: (opts.credit ?? []).map(plain).filter(Boolean),
     ...(stamp ? { stamp } : {}),
@@ -291,8 +292,8 @@ export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, 
 }
 
 /** "Make a postcard" from where I am: a bookmark here, its date fixed at now, in its envelope. */
-export function postcardHere(list: readonly Bookmark[], at: Whereabouts, what: string, instrumentWords: string, world: PostcardWorld, opts: { credit?: readonly string[]; caption?: string } = {}): Postcard {
-  const b = makeBookmark(list, at, what, instrumentWords);
+export function postcardHere(list: readonly Card[], at: Whereabouts, what: string, instrumentWords: string, world: PostcardWorld, opts: { credit?: readonly string[]; caption?: string } = {}): Postcard {
+  const b = makeCard(list, at, what, instrumentWords);
   return envelope(fixDate(b, at.now_yr), world, opts);
 }
 
@@ -444,6 +445,24 @@ export function readPostcard(text: string): PostcardRead {
   return checkPostcard(raw);
 }
 
+/** The PNG text chunk a saved postcard picture keeps its record under (PC9). */
+export const POSTCARD_PNG_KEY = "sse.postcard";
+
+/** A saved picture with its postcard inside (PC9, Alex 11 Dec 2026): the envelope as JSON in a text chunk, so dropping
+ * the PNG back on SSE4 reopens the view. The picture is its own stamp and a message belongs to a sending, so neither
+ * goes in; what stays is a few kilobytes. */
+export function postcardPng(png: Uint8Array, p: Postcard): Uint8Array {
+  const { stamp: _s, message: _m, ...rest } = p;
+  return pngWithText(png, POSTCARD_PNG_KEY, JSON.stringify(rest));
+}
+
+/** The postcard a PNG carries; null when the file is not a PNG or carries none (any picture), else the read. */
+export function postcardOfPng(bytes: Uint8Array): PostcardRead | null {
+  if (!isPng(bytes)) return null;
+  const text = pngText(bytes, POSTCARD_PNG_KEY);
+  return text === null ? null : readPostcard(text);
+}
+
 /** Does this text look like a postcard (for a paste or a file that has to be told apart from a clip or a save)? */
 export function looksLikePostcard(text: string): boolean {
   const t = text.trim();
@@ -483,7 +502,7 @@ export function frontView(view: PostcardView | undefined, o: { lens?: string; ev
   if (!kept) {
     delete base.lens;
     delete base.lenses;
-    delete base.composite;
+    delete base.blend;
     delete base.band;
   }
   return { ...base, ...(o.lens ? { lens: o.lens } : {}), ...(o.ev !== undefined && o.ev !== 0 ? { ev: o.ev } : {}) };

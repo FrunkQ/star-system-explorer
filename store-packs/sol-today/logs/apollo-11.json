@@ -4,7 +4,7 @@
  "about": "The CSM Columbia, which keeps the mission's name from the pad to the Pacific. The Saturn V's stages, Eagle and the service module become their own constructs at each split, with their own logs. Event times from NASA SP-4029; orbit sizes from the Apollo 11 Mission Report (sections 1 to 4, read 24 Nov 2026); burn delta-v from memory and marked estimated, as the report's trajectory tables are not read yet. Needs a Moon body (u:sol/sys:sun/body:earth/body:moon), which the NAV Sol fixture does not hold yet.",
  "pieces": [
   {
-   "from_s": 62148735159,
+   "from_s": -966464841,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "60 days on pad 39A before launch",
-   "to_s": 62153919159
+   "to_s": -961280841
   },
   {
-   "from_s": 62153919159,
+   "from_s": -961280841,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "ascent to orbit insertion at 11 min 49 s; the ascent itself waits on RS5",
-   "to_s": 62153919868
+   "to_s": -961280132
   },
   {
-   "from_s": 62153919868,
+   "from_s": -961280132,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,33 +44,33 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62153919868
+     "epoch_s": -961280132
     }
    },
    "mark": "recorded",
    "src": "nasa-apollo-11-mission-report",
    "writer": "pack",
    "why": "parking orbit 100.7 by 99.2 nautical miles (mission report section 3); inclination 32.5 degrees from memory; node and phase not set",
-   "to_s": 62153929015
+   "to_s": -961270985
   },
   {
-   "from_s": 62153929015,
+   "from_s": -961270985,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:earth/body:moon",
-     "arrive_s": 62154192149
+     "arrive_s": -961007851
     }
    },
    "mark": "recorded",
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "translunar coast; the one midcourse correction (3 s burn, 26:44:58) is below the big-burns line",
-   "to_s": 62154192149
+   "to_s": -961007851
   },
   {
-   "from_s": 62154192149,
+   "from_s": -961007851,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -81,17 +81,17 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154192149
+     "epoch_s": -961007851
     }
    },
    "mark": "recorded",
    "src": "nasa-apollo-11-mission-report",
    "writer": "pack",
    "why": "after LOI-1, 169.9 by 60.9 nautical miles by the onboard computer (mission report section 4)",
-   "to_s": 62154207855
+   "to_s": -960992145
   },
   {
-   "from_s": 62154207855,
+   "from_s": -960992145,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -102,32 +102,32 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154207855
+     "epoch_s": -960992145
     }
    },
    "mark": "recorded",
    "src": "nasa-apollo-11-mission-report",
    "writer": "pack",
    "why": "after LOI-2, 65.7 by 53.8 nautical miles (mission report section 3), held stable to TEI",
-   "to_s": 62154406581
+   "to_s": -960793419
   },
   {
-   "from_s": 62154406581,
+   "from_s": -960793419,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:earth",
-     "arrive_s": 62154621344
+     "arrive_s": -960578656
     }
    },
    "mark": "recorded",
    "src": "nasa-sp-4029",
    "writer": "pack",
-   "to_s": 62154621344
+   "to_s": -960578656
   },
   {
-   "from_s": 62154621344,
+   "from_s": -960578656,
    "state": {
     "kind": "course",
     "course": {
@@ -139,10 +139,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "entry flown by sse-nav entry.rs",
-   "to_s": 62154622274
+   "to_s": -960577726
   },
   {
-   "from_s": 62154622274,
+   "from_s": -960577726,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -157,14 +157,14 @@
  ],
  "events": [
   {
-   "at_s": 62153919159,
+   "at_s": -961280841,
    "kind": "launch",
    "mark": "recorded",
    "src": "nasa-sp-4029",
    "writer": "pack"
   },
   {
-   "at_s": 62153919321,
+   "at_s": -961280679,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -176,7 +176,7 @@
    "why": "S-IC/S-II separation (commanded time)"
   },
   {
-   "at_s": 62153919708,
+   "at_s": -961280292,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -188,7 +188,7 @@
    "why": "S-II/S-IVB separation (commanded time)"
   },
   {
-   "at_s": 62153929015,
+   "at_s": -961270985,
    "kind": "burn",
    "mark": "estimated",
    "src": "nasa-apollo-11-mission-report",
@@ -198,7 +198,7 @@
    "why": "trans-lunar injection, S-IVB second burn 16:16:16 to 16:22:03; about 3.18 km/s from the parking orbit (from memory)"
   },
   {
-   "at_s": 62153934582,
+   "at_s": -961265418,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -210,7 +210,7 @@
    "why": "CSM and the docked LM drawn out of the S-IVB (ejection); Eagle rides docked to Columbia"
   },
   {
-   "at_s": 62154192149,
+   "at_s": -961007851,
    "kind": "burn",
    "mark": "estimated",
    "src": "nasa-apollo-11-mission-report",
@@ -220,7 +220,7 @@
    "why": "lunar orbit insertion 1, 357.5 s, 2,917 ft/s (delta-v from memory)"
   },
   {
-   "at_s": 62154207855,
+   "at_s": -960992145,
    "kind": "burn",
    "mark": "estimated",
    "src": "nasa-apollo-11-mission-report",
@@ -230,7 +230,7 @@
    "why": "lunar orbit insertion 2, 16.9 s, 159 ft/s (delta-v from memory)"
   },
   {
-   "at_s": 62154279879,
+   "at_s": -960920121,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -242,7 +242,7 @@
    "why": "Eagle undocks"
   },
   {
-   "at_s": 62154380139,
+   "at_s": -960819861,
    "kind": "join",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -251,7 +251,7 @@
    "why": "Eagle's ascent stage docks with Columbia"
   },
   {
-   "at_s": 62154387730,
+   "at_s": -960812270,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -263,7 +263,7 @@
    "why": "the ascent stage is jettisoned and left in lunar orbit"
   },
   {
-   "at_s": 62154406581,
+   "at_s": -960793419,
    "kind": "burn",
    "mark": "estimated",
    "src": "nasa-apollo-11-mission-report",
@@ -273,7 +273,7 @@
    "why": "trans-Earth injection, 3,283 ft/s (delta-v from memory)"
   },
   {
-   "at_s": 62154620511,
+   "at_s": -960579489,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -285,7 +285,7 @@
    "why": "command module and service module separate"
   },
   {
-   "at_s": 62154621344,
+   "at_s": -960578656,
    "kind": "entry",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -293,7 +293,7 @@
    "why": "entry interface"
   },
   {
-   "at_s": 62154622274,
+   "at_s": -960577726,
    "kind": "landing",
    "mark": "recorded",
    "src": "nasa-sp-4029",

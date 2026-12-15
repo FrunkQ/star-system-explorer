@@ -5,9 +5,9 @@
   until it has (the row says so).
 -->
 <script lang="ts">
-  import { holdGround, isPostcard, stampFor, withGround, type Bookmark, type HoldCard, type HoldGround } from "../../../ui-contract/src/index.ts";
+  import { holdGround, isPostcard, stampFor, withGround, type Card, type HoldCard, type HoldGround } from "../../../ui-contract/src/index.ts";
 
-  let { card, bookmarks, label, onpick }: { card: HoldCard; bookmarks: readonly Bookmark[]; label: string; onpick: (next: HoldCard) => void } = $props();
+  let { card, bookmarks, label, onpick }: { card: HoldCard; bookmarks: readonly Card[]; label: string; onpick: (next: HoldCard) => void } = $props();
 
   const g = $derived(holdGround(card));
   const mode = $derived(g === "none" ? "none" : "bookmark" in g || "postcard" in g ? "one" : g.set === "campaign" ? "campaign" : "base");

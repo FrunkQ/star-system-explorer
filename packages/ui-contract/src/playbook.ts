@@ -4,7 +4,8 @@
 // holds no knowledge: a Show step names a bookmark, and each screen draws it as its own role knows it.
 import { back, hold, holdCardFrom, lift, release, resolve, send, type Board, type Dest, type HoldCard } from "./board.ts";
 import { cardLabel } from "./holding.ts";
-import type { Bookmark } from "./bookmark.ts";
+import type { Card } from "./bookmark.ts";
+import { travelOnScreens } from "./travelogue.ts";
 import { sendOf, type Shown } from "./seat.ts";
 import type { Json } from "./json.ts";
 
@@ -191,10 +192,12 @@ export function destOf(p: Preset): Dest {
   return p.to === "everyone" ? "everyone" : `role:${p.to}`;
 }
 /** What a Show step sends: the bookmark's place under the preset's name. A missing bookmark sends nothing. */
-export function showOf(p: Preset, step: { show: { bookmark: string; layout?: string } }, bookmarks: readonly Bookmark[]): Shown | null {
+export function showOf(p: Preset, step: { show: { bookmark: string; layout?: string } }, bookmarks: readonly Card[]): Shown | null {
   const b = bookmarks.find((x) => x.id === step.show.bookmark);
   // A send is the postcard (PV1): the bookmark's whole record goes, instrument, view style, lens and camera with it.
-  return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}) }) : null;
+  // A travelogue goes with its way of arriving (TL5): the screens zoom in when the GM presses Play.
+  const travel = b ? travelOnScreens(b) : null;
+  return b ? sendOf(b, { title: p.title, ...(step.show.layout ? { screen: step.show.layout } : {}), ...(travel ? { travel } : {}) }) : null;
 }
 
 /** Only words for the GM: nothing goes to any screen, so its button marks it read (4.3). */
@@ -227,7 +230,7 @@ export function isUp(b: Board, p: Preset, at: Dest = destOf(p)): boolean {
  * Fire a preset: every step at once, at its own role or (dragged there) at `at`. Pressed while up, it takes itself back
  * instead (lift, back, release).
  */
-export function fire(b: Board, p: Preset, bookmarks: readonly Bookmark[], roles: readonly string[] = [], at: Dest = destOf(p)): Board {
+export function fire(b: Board, p: Preset, bookmarks: readonly Card[], roles: readonly string[] = [], at: Dest = destOf(p)): Board {
   const dest = at;
   if (isUp(b, p, dest)) {
     if (sends(p)) return dest === "everyone" && b.over.length ? lift(b) : back(b, dest);
@@ -251,9 +254,9 @@ export function fire(b: Board, p: Preset, bookmarks: readonly Bookmark[], roles:
 }
 
 /** What a preset does, in words, for its row and its title ("Show Tarn, the approach", "Hold: a joke", "Read aloud"). */
-export function presetWords(p: Preset, bookmarks: readonly Bookmark[]): string {
+export function presetWords(p: Preset, bookmarks: readonly Card[]): string {
   return p.steps
-    .map((s) => ("show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a bookmark that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
+    .map((s) => ("show" in s ? `Show ${bookmarks.find((b) => b.id === s.show.bookmark)?.name ?? "a postcard that has gone"}` : "reveal" in s ? `${s.reveal.landmark === "known" ? "Reveal" : "Hint at"} ${s.reveal.name ?? "a thing"}` : "hold" in s ? `Hold: ${cardLabel(s.hold.card)}` : s.say.on_screens ? "Read aloud, on screens" : "Read aloud"))
     .join(", ");
 }
 

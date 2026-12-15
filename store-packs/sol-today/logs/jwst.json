@@ -4,7 +4,7 @@
  "about": "JWST from Kourou to its halo orbit about Sun-Earth L2. The Ariane 5 upper stage splits off 27 minutes after launch; the first course correction, about 12 hours later, is the only big burn. Near L2 the log keeps Horizons' osculating orbit about the Sun every few months, which Earth's pull moves between samples (the big-burns fudge). Still flying.",
  "pieces": [
   {
-   "from_s": 63806314869,
+   "from_s": 691114869,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "at Kourou ELA-3 before launch; position from memory",
-   "to_s": 63808906869
+   "to_s": 693706869
   },
   {
-   "from_s": 63808906869,
+   "from_s": 693706869,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "Ariane 5 ECA ascent; RS5 flies it",
-   "to_s": 63808908489
+   "to_s": 693708489
   },
   {
-   "from_s": 63808908489,
+   "from_s": 693708489,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,17 +44,17 @@
      "node_deg": 169.5864382273308,
      "peri_deg": 110.3693450229248,
      "m0_deg": 0.0,
-     "epoch_s": 63808907978
+     "epoch_s": 693707978
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "the transfer leaving Earth (Horizons, 14:00 UTC on launch day)",
-   "to_s": 63808953900
+   "to_s": 693753900
   },
   {
-   "from_s": 63808953900,
+   "from_s": 693753900,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -65,17 +65,17 @@
      "node_deg": 267.2746929128154,
      "peri_deg": 151.8503266101078,
      "m0_deg": 0.0,
-     "epoch_s": 63806009731
+     "epoch_s": 690809731
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "after MCC-1a, about the Sun (Horizons, 2022-01-01)",
-   "to_s": 63812145600
+   "to_s": 696945600
   },
   {
-   "from_s": 63812145600,
+   "from_s": 696945600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -86,17 +86,17 @@
      "node_deg": 172.5233068768923,
      "peri_deg": 301.5332378053286,
      "m0_deg": 0.0,
-     "epoch_s": 63810649149
+     "epoch_s": 695449149
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2022-02-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63819835200
+   "to_s": 704635200
   },
   {
-   "from_s": 63819835200,
+   "from_s": 704635200,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -107,17 +107,17 @@
      "node_deg": 57.82083937127877,
      "peri_deg": 133.083478460702,
      "m0_deg": 0.0,
-     "epoch_s": 63817231709
+     "epoch_s": 702031709
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2022-05-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63827784000
+   "to_s": 712584000
   },
   {
-   "from_s": 63827784000,
+   "from_s": 712584000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -128,17 +128,17 @@
      "node_deg": 344.4747080026011,
      "peri_deg": 39.3933781677685,
      "m0_deg": 0.0,
-     "epoch_s": 63834590812
+     "epoch_s": 719390812
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2022-08-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63835732800
+   "to_s": 720532800
   },
   {
-   "from_s": 63835732800,
+   "from_s": 720532800,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -149,17 +149,17 @@
      "node_deg": 233.3721861008632,
      "peri_deg": 181.8608697727783,
      "m0_deg": 0.0,
-     "epoch_s": 63837169418
+     "epoch_s": 721969418
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2022-11-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63843681600
+   "to_s": 728481600
   },
   {
-   "from_s": 63843681600,
+   "from_s": 728481600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -170,17 +170,17 @@
      "node_deg": 160.1822332146242,
      "peri_deg": 323.4900797350896,
      "m0_deg": 0.0,
-     "epoch_s": 63843030758
+     "epoch_s": 727830758
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2023-02-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63859320000
+   "to_s": 744120000
   },
   {
-   "from_s": 63859320000,
+   "from_s": 744120000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -191,17 +191,17 @@
      "node_deg": 337.0468128661939,
      "peri_deg": 37.50590287161047,
      "m0_deg": 0.0,
-     "epoch_s": 63865312732
+     "epoch_s": 750112732
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2023-08-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63875217600
+   "to_s": 760017600
   },
   {
-   "from_s": 63875217600,
+   "from_s": 760017600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -212,17 +212,17 @@
      "node_deg": 153.6134314115901,
      "peri_deg": 330.7039950200583,
      "m0_deg": 0.0,
-     "epoch_s": 63874647430
+     "epoch_s": 759447430
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2024-02-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63890942400
+   "to_s": 775742400
   },
   {
-   "from_s": 63890942400,
+   "from_s": 775742400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -233,17 +233,17 @@
      "node_deg": 329.4853403427216,
      "peri_deg": 35.97240482060049,
      "m0_deg": 0.0,
-     "epoch_s": 63896051625
+     "epoch_s": 780851625
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2024-08-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63906840000
+   "to_s": 791640000
   },
   {
-   "from_s": 63906840000,
+   "from_s": 791640000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -254,17 +254,17 @@
      "node_deg": 146.8142271166271,
      "peri_deg": 338.4425295833467,
      "m0_deg": 0.0,
-     "epoch_s": 63906288465
+     "epoch_s": 791088465
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2025-02-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63922478400
+   "to_s": 807278400
   },
   {
-   "from_s": 63922478400,
+   "from_s": 807278400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -275,17 +275,17 @@
      "node_deg": 322.3479203695804,
      "peri_deg": 35.53772193396824,
      "m0_deg": 0.0,
-     "epoch_s": 63926928430
+     "epoch_s": 811728430
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2025-08-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63938376000
+   "to_s": 823176000
   },
   {
-   "from_s": 63938376000,
+   "from_s": 823176000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -296,17 +296,17 @@
      "node_deg": 140.1415559128574,
      "peri_deg": 345.1886236643686,
      "m0_deg": 0.0,
-     "epoch_s": 63937854479
+     "epoch_s": 822654479
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "near L2: osculating orbit about the Sun on 2026-02-01 (Horizons); station-keeping below the big-burns line",
-   "to_s": 63954014400
+   "to_s": 838814400
   },
   {
-   "from_s": 63954014400,
+   "from_s": 838814400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -317,7 +317,7 @@
      "node_deg": 315.2103128489413,
      "peri_deg": 36.22331479375328,
      "m0_deg": 0.0,
-     "epoch_s": 63957905727
+     "epoch_s": 842705727
     }
    },
    "mark": "recorded",
@@ -328,14 +328,14 @@
  ],
  "events": [
   {
-   "at_s": 63808906869,
+   "at_s": 693706869,
    "kind": "launch",
    "mark": "recorded",
    "src": "nssdca-craft",
    "writer": "pack"
   },
   {
-   "at_s": 63808908489,
+   "at_s": 693708489,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -347,7 +347,7 @@
    "why": "separation from the Ariane 5 upper stage, 27 min after launch (from memory)"
   },
   {
-   "at_s": 63808953900,
+   "at_s": 693753900,
    "kind": "burn",
    "mark": "estimated",
    "src": "jpl-horizons",

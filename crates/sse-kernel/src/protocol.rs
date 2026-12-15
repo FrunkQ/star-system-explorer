@@ -914,7 +914,7 @@ pub enum Request {
     },
     /// "Make this system this old, today" (top-level design 12.2 and 17.1):
     /// the campaign's now stays put and this system's star is made `age_myr`
-    /// old at it (older or younger), by an authored `system.age_shift_myr`.
+    /// old at it (older or younger), by an authored `system.age_shift`.
     /// The kernel then works back one plausible birthplace and path for the
     /// star in the galaxy (a `system.origin` event, evidence resolved), unless
     /// the GM has pinned one (`origin.pinned`). `composition`: `follow`
@@ -2058,7 +2058,7 @@ pub enum Request {
     ResolvedSystem {
         system: String,
         #[serde(default)]
-        #[ts(optional, type = "number")]
+        #[ts(optional)]
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional)]
@@ -2917,7 +2917,7 @@ pub enum Request {
         at_s: i64,
     },
     /// The record (X3k): a ship mines `hours` of resource `kind` from a
-    /// body at its `mining.rate_kg_h` fact, capped by what the body holds,
+    /// body at its `mining.rate` fact, capped by what the body holds,
     /// by `transfer`. Refused when the ship has no rate or the body none left.
     #[op(
         light,
@@ -3020,47 +3020,33 @@ pub enum Request {
         withdraw: Option<bool>,
         at_s: i64,
     },
-    /// OV3: who holds a place (or a point drawn on a place: `point` is
-    /// `{frame, xy}`, in `body-latlon` or `galaxy-plane-pc`) on a layer at
-    /// `at_s` (absent: latest), seen by `audience` (absent: the GM), drawn
-    /// as `according_to` (an actor whose claims read as held). The answer
-    /// has `via` (held, inherited, rolled-up, rule), `divided` below a 0.6
-    /// share, the claims and influences there (`also`) and `why`.
-    #[op(
-        light,
-        reads,
-        answers = "who_held",
-        edge = "one place on one layer: its holdings, inherited and rolled up, linear in the layer's holdings"
-    )]
-    WhoHolds {
-        place: String,
-        layer: String,
-        #[serde(default)]
-        #[ts(optional)]
-        point: Option<HoldPoint>,
-        #[serde(default)]
-        #[ts(optional)]
-        at_s: Option<i64>,
-        #[serde(default)]
-        #[ts(optional)]
-        audience: Option<String>,
-        #[serde(default)]
-        #[ts(optional)]
-        according_to: Option<String>,
-    },
-    /// OV3: the answers for `bounds` and every place held, claimed or
-    /// influenced inside it on a layer, as `who_holds` gives them; with
-    /// `history`, also every holding there that started by `at_s`, with
-    /// `until_s` on those that ended (the ruler's border changes).
+    /// OV3, one command for the holdings of a layer (DR9a: `who_holds` and
+    /// `holdings_in` merged). Without `inside`: who holds `place` (or a
+    /// `point` drawn on it, `{frame, xy}` in `body-latlon` or
+    /// `galaxy-plane-pc`), as one answer, or none for bare paper. With
+    /// `inside`: the answers for `place` and every place held, claimed or
+    /// influenced inside it. Each answer has `via` (held, inherited,
+    /// rolled-up, rule), `divided` below a 0.6 share, the claims and
+    /// influences there (`also`) and `why`. At `at_s` (absent: latest),
+    /// seen by `audience` (absent: the GM), drawn as `according_to` (an
+    /// actor whose claims read as held). With `history`, also every holding
+    /// there that started by `at_s`, with `until_s` on those that ended (the
+    /// ruler's border changes).
     #[op(
         light,
         reads,
         answers = "holdings_listed",
-        edge = "every place held inside the bounds on one layer, linear in the layer's holdings (with history, every dated change)"
+        edge = "one place, or every place held inside it, on one layer: linear in the layer's holdings (with history, every dated change)"
     )]
-    HoldingsIn {
-        bounds: String,
+    Holdings {
+        place: String,
         layer: String,
+        #[serde(default)]
+        #[ts(optional)]
+        inside: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        point: Option<HoldPoint>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<i64>,
@@ -4118,6 +4104,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         public: Option<bool>,
+        /// What the logs' dates count from: `"origin"` (default, universe
+        /// seconds) or `"present"` (seconds from the universe's present, as
+        /// a pack's `dates.count_from` declares; Sol today's do).
+        #[serde(default)]
+        #[ts(optional)]
+        count_from: Option<String>,
     },
     /// ST1: whether the orbits at or under `system` last (Hill spacing,
     /// angular momentum deficit, moon limits, Kozai-Lidov swings, binary
@@ -4144,7 +4136,7 @@ pub enum Request {
         #[ts(optional)]
         at_s: Option<i64>,
     },
-    /// Set the campaign's now (`campaign.now_s` on the universe root, a
+    /// Set the campaign's now (`campaign.now` on the universe root, a
     /// `time.campaign_now` event). It moves forwards or back. Moving it
     /// forwards runs every program due by the new now (RO2: a `wake_s` at
     /// or before it), in order of time then address, each at its own wake
@@ -4167,9 +4159,35 @@ pub enum Request {
         edge = "a scan of the universe events"
     )]
     CampaignNow,
-    /// The top pack's calendar (`provides.other.calendar`), checked at load.
-    #[op(trivial, reads, answers = "calendar_is", edge = "read at load")]
+    /// The calendar the screens show: the campaign's own shown calendar
+    /// (`set_calendars`), else the top pack's (`provides.other.calendar`),
+    /// checked at load. With the campaign's whole list when it has one.
+    #[op(
+        trivial,
+        reads,
+        answers = "calendar_is",
+        edge = "read at load, or a scan of the universe events"
+    )]
     Calendar,
+    /// Write the campaign's own calendars (a GM's, or a V3 import's): each in
+    /// a pack calendar's shape (`epoch_s` whole seconds from the universe's
+    /// present), and the name of the one shown (the first when absent). It
+    /// replaces the list; an empty list clears it, and the pack's shows again.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "record",
+        answers = "calendar_is",
+        edge = "one universe event"
+    )]
+    SetCalendars {
+        #[ts(type = "unknown[]")]
+        calendars: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        shown: Option<String>,
+    },
     /// The intent registry (J5): built-in kinds and the stack's
     /// (`provides.other.intents`), with their fields, who applies them and
     /// whether they ever apply without the GM; the seat plan in force; and
@@ -4306,7 +4324,7 @@ pub enum Request {
     /// RS4: split a construct at `at_s`. The named parts (`part.<id>.*`
     /// facts) and `mass_kg` more move to a new construct of the same kind
     /// beside it (`key`, else the next free number; `name`, else the old
-    /// name and the first part), which carries `split.from`. `construct.mass_kg`
+    /// name and the first part), which carries `split.from`. `construct.mass`
     /// drops by what moved.
     #[op(
         trivial,
@@ -4452,9 +4470,9 @@ pub enum Request {
     },
     /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
     /// across mounts that carry a `propellant` line (the two in one
-    /// compound at that second). Moves the kept `fuel.propellant_t` (or
-    /// `fuel.jump_t` with `tank: "jump"`) on both and, where both have one,
-    /// their `construct.mass_kg`. Both tanks must have a kept level: a
+    /// compound at that second). Moves the kept `fuel.propellant` (or
+    /// `fuel.jump` with `tank: "jump"`) on both and, where both have one,
+    /// their `construct.mass`. Both tanks must have a kept level: a
     /// level never set reads "full", which the kernel cannot put a number on.
     #[op(
         trivial,
@@ -4481,7 +4499,7 @@ pub enum Request {
     },
     /// CM5 part 2: the delta-v of a stack that drops each stage as it
     /// empties (design 6.5). `stages` in the order they burn, each a
-    /// `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`)
+    /// `construct` (its whole mass and kept `fuel.propellant` at `at_s`)
     /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
     /// it `drops` when spent (default true). `payload` constructs or
     /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
@@ -6026,9 +6044,10 @@ pub enum Response {
         system: String,
         now_myr: f64,
         target_myr: f64,
-        /// Universe year of the star's birth (a star age t is year birth + t x 1e6).
-        #[ts(type = "number")]
-        birth_year: i64,
+        /// The universe second of the star's birth (a star age t is second
+        /// birth + t x 1e6 Julian years). Past 2^53: read it from the digits.
+        #[ts(type = "bigint")]
+        birth_s: i64,
         /// Beyond this star age, futures are "one plausible future".
         horizon_myr: f64,
         events: Vec<FateEvent>,
@@ -6520,13 +6539,9 @@ pub enum Response {
         holding: serde_json::Value,
         record_hash: String,
     },
-    /// `who_holds`: the answer, or null for bare paper.
-    WhoHeld {
-        #[ts(type = "unknown")]
-        answer: serde_json::Value,
-    },
-    /// `holdings_in`: `holdings` are answers as `who_holds` gives them;
-    /// `changes` (with `history`) every holding there by date.
+    /// `holdings`: the answers, one per place (none for bare paper; only
+    /// `place` itself without `inside`); `changes` (with `history`) every
+    /// holding there by date.
     HoldingsListed {
         layer: String,
         #[ts(type = "unknown[]")]
@@ -6759,7 +6774,7 @@ pub enum Response {
     },
     /// `transfer_propellant`: the kept level each side holds after
     /// (`{address, t}`), the constructs whose mounts it crossed, the whole
-    /// mass moved with it (0 when neither has a `construct.mass_kg`), the
+    /// mass moved with it (0 when neither has a `construct.mass`), the
     /// record changes and the universe event (absent when no mass moved).
     PropellantTransferred {
         kind: String,
@@ -6966,11 +6981,16 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         unchecked: Vec<serde_json::Value>,
     },
-    /// `set_campaign_now` and `campaign_now`.
+    /// `set_campaign_now` and `campaign_now`: the campaign's now, whole
+    /// seconds from the origin (the universe's present, `present_s`, until a
+    /// GM sets it; `set` says whether one has).
     CampaignNowIs {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         at_s: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        set: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         event_id: Option<String>,
@@ -6991,10 +7011,24 @@ pub enum Response {
         record_hash: Option<String>,
     },
     /// `calendar`: `{name, epoch_s, epoch_year, day_s, year_days, months?, format}`, or absent.
+    /// `source` is `campaign` when it is the campaign's own; then `calendars`
+    /// is the campaign's whole list and `shown` the name shown.
     CalendarIs {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         calendar: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown[]")]
+        calendars: Option<Vec<serde_json::Value>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        shown: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
     },
     /// `formation_record`: `source` is `formation`, `v3` or `facts`. For a
     /// grown system, `request` is the formation request its adoption kept,
@@ -7057,7 +7091,7 @@ pub enum Response {
         #[ts(optional, type = "unknown")]
         spec: Option<serde_json::Value>,
         /// The universe second the system was born (time design section 4,
-        /// `system.birth_s`): a screen counting time from the star's birth
+        /// `system.birth`): a screen counting time from the star's birth
         /// draws universe second `birth_s + age`. Absent with no spec.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
@@ -7539,9 +7573,10 @@ pub struct FateEvent {
     /// `oceans_lost`, `leaves_main_sequence`, `red_giant`, `engulfed`, `planetary_nebula`, `cooling_colour`, `pollution` (the base time pack).
     pub kind: String,
     pub age_myr: f64,
-    /// Universe year.
-    #[ts(type = "number")]
-    pub year: i64,
+    /// When, whole universe seconds from the origin. Past 2^53: read it
+    /// from the digits.
+    #[ts(type = "bigint")]
+    pub at_s: i64,
     pub subjects: Vec<String>,
     pub why: String,
     /// Fidelity of the model behind it: `sketch` or `standard`.
@@ -7578,8 +7613,9 @@ pub struct FatePlanet {
 #[ts(export)]
 pub struct FateSnapshot {
     pub age_myr: f64,
-    #[ts(type = "number")]
-    pub year: i64,
+    /// When, whole universe seconds from the origin.
+    #[ts(type = "bigint")]
+    pub at_s: i64,
     pub star: FateStar,
     pub planets: Vec<FatePlanet>,
 }

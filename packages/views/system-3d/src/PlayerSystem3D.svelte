@@ -19,7 +19,7 @@
   import { fromPlayerScene } from "./bodies.ts";
 
   let { ctx, scene }: { ctx: PlayerContext; scene: PlayerScene } = $props();
-  const bodies = $derived(fromPlayerScene(scene, String(ctx.params.distance_field ?? "orbit.semi_major_axis_m"), ctx.mark));
+  const bodies = $derived(fromPlayerScene(scene, String(ctx.params.distance_field ?? "orbit.semi_major_axis"), ctx.mark));
   const star = $derived(scene.subjects.find((s) => s.address === scene.scope));
 
   const sent = $derived.by(() => {

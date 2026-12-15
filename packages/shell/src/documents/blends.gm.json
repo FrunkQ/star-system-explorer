@@ -1,0 +1,30 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.workspace.gm.blends",
+  "label": "Sensors",
+  "audience": "gm",
+  "layout": "chart-room",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "physics",
+  "players": {"seat": "gm", "why": "Sensors is a tool for making blends of light.", "instead": "sse.workspace.gm"},
+  "items": [
+    {
+      "view": "sse.view.blends",
+      "area": "chart"
+    },
+    {
+      "view": "sse.view.time-ruler",
+      "area": "ruler"
+    }
+  ],
+  "rail": [
+    {
+      "scale": "workshop",
+      "group": "workshop",
+      "label": "Sensors",
+      "order": 6,
+      "hint": "Blends of light: name your own, choose its light and colours, keep it beside the built-in ones"
+    }
+  ]
+}

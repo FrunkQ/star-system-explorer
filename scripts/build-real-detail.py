@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Pack a patch of finer measured heights round one place (track L7b, real ground detail).
+
+A world's globe files (`build-real-ground.py`) cover every tile down to a coarse level. A detail patch adds finer
+levels over one round area only: at each level below the globe's finest, just the tiles that meet the area and their
+parents, in the same SRG1 format, each tile still stored against its parent's prediction. The kernel reads the patch
+inside the area named in the world's `ground.json` entry (`detail_area`) and blends it into the globe across the
+area's outer ring; everywhere else the world is unchanged.
+
+The source is a folder of Web Mercator GeoTIFF tiles (AWS Terrain Tiles, `geotiff/{z}/{x}/{y}.tif`) covering the
+area with a margin. Where a tile reaches past the source, it keeps its parent's prediction (a zero residual).
+
+Usage:
+    build-real-detail.py <world> <globe_dir> <radius_m> <last_level> <lat> <lon> <area_m> <tiles_dir> <out_dir>
+
+`globe_dir` holds `<world>-L*.srg`, the globe files the patch hangs from (decoded here, so the parents are exactly
+the kernel's). `area_m` is the area's outer radius; tiles are packed wherever they meet it.
+Needs numpy, scipy and rasterio (scratch tooling only; nothing here runs in the app).
+"""
+import glob
+import importlib.util
+import json
+import os
+import struct
+import sys
+import zlib
+
+import numpy as np
+
+_spec = importlib.util.spec_from_file_location(
+    "build_real_ground", os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-real-ground.py"))
+g = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g)
+S = g.S
+
+
+def decode_file(path, parents):
+    """Decode one SRG1 level file against its decoded parent tiles ({(face, x, y): array}), as the kernel."""
+    b = open(path, "rb").read()
+    assert b[:4] == b"SRG1" and b[4] == 1
+    level = b[5]
+    samples, q = struct.unpack_from("<HH", b, 6)
+    count = struct.unpack_from("<I", b, 10)[0]
+    assert samples == S
+    off = 14 + 10 * count
+    tiles = {}
+    for i in range(count):
+        face, _, x, y, n = struct.unpack_from("<BBHHI", b, 14 + 10 * i)
+        raw = zlib.decompress(b[off:off + n])
+        off += n
+        m = (S + 2) ** 2
+        z = np.frombuffer(raw[:m], np.uint8).astype(np.int64) | (np.frombuffer(raw[m:], np.uint8).astype(np.int64) << 8)
+        steps = ((z >> 1) ^ -(z & 1)).reshape(S + 2, S + 2)
+        if level == 0:
+            pred = np.zeros((S + 2, S + 2), np.int64)
+        else:
+            pred = g.predict(parents[(face, x // 2, y // 2)], (x % 2) * S, (y % 2) * S)
+        tiles[(face, x, y)] = pred + steps * q
+    return level, tiles
+
+
+def unit(lat, lon):
+    la, lo = np.radians(lat), np.radians(lon)
+    return np.array([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)])
+
+
+class Mercator:
+    """A mosaic of Web Mercator tiles, sampled by latitude and longitude, averaged to a spacing."""
+
+    def __init__(self, folder):
+        import rasterio
+        from rasterio.merge import merge
+        ds = [rasterio.open(p) for p in sorted(glob.glob(os.path.join(folder, "*.tif")))]
+        if not ds:
+            raise SystemExit(f"no tiles in {folder}")
+        a, t = merge(ds)
+        self.a = a[0].astype(np.float64)
+        self.t = t
+        self.cache = {}
+
+    def xy(self, la, lo):
+        R = 6378137.0
+        x = np.radians(lo) * R
+        y = R * np.log(np.tan(np.pi / 4 + np.radians(np.clip(la, -85, 85)) / 2))
+        col = (x - self.t.c) / self.t.a - 0.5
+        row = (y - self.t.f) / self.t.e - 0.5
+        return row, col
+
+    def sample(self, la, lo, spacing_m):
+        """Heights averaged over about `spacing_m`, and whether each point lies inside the mosaic."""
+        from scipy.ndimage import map_coordinates, uniform_filter
+        ground_px = self.t.a * np.cos(np.radians(np.mean(la)))  # the pixel's size on the ground here
+        k = max(1, int(round(spacing_m / ground_px)))
+        if k not in self.cache:
+            self.cache[k] = uniform_filter(self.a, size=k, mode="nearest") if k > 1 else self.a
+        row, col = self.xy(la, lo)
+        h, w = self.a.shape
+        inside = (row >= k / 2) & (row <= h - 1 - k / 2) & (col >= k / 2) & (col <= w - 1 - k / 2)
+        return map_coordinates(self.cache[k], [row, col], order=1, mode="nearest"), inside
+
+
+def tile_meets(face, level, tx, ty, centre, cos_r):
+    """Whether a tile comes within the area (its samples' nearest point inside, checked on the tile's edge grid)."""
+    la, lo = g.tile_dirs(face, level, tx, ty)
+    d = np.stack([np.cos(np.radians(la)) * np.cos(np.radians(lo)),
+                  np.cos(np.radians(la)) * np.sin(np.radians(lo)),
+                  np.sin(np.radians(la))])
+    return bool((np.tensordot(centre, d, 1) >= cos_r).any())
+
+
+def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out):
+    files = sorted(glob.glob(os.path.join(globe_dir, f"{world}-L*.srg")),
+                   key=lambda p: int(p.rsplit("-L", 1)[1].split(".")[0]))
+    parents = {}
+    top = -1
+    for f in files:
+        top, parents = decode_file(f, parents)
+    print(f"globe: decoded to level {top}", file=sys.stderr)
+    centre = unit(lat, lon)
+    cos_r = np.cos(area_m / radius_m)
+    # The finest level's tiles that meet the area, by walking down from the globe's tiles that do.
+    want = {top: {k for k in parents if tile_meets(*k[:1], top, k[1], k[2], centre, cos_r)}}
+    for level in range(top + 1, last + 1):
+        want[level] = set()
+        for (f, x, y) in want[level - 1]:
+            for cx in (2 * x, 2 * x + 1):
+                for cy in (2 * y, 2 * y + 1):
+                    if tile_meets(f, level, cx, cy, centre, cos_r):
+                        want[level].add((f, cx, cy))
+    src = Mercator(tiles_dir)
+    os.makedirs(out, exist_ok=True)
+    sums, names = [], []
+    for level in range(top + 1, last + 1):
+        sp = radius_m * np.pi / 2 / (S * 2**level)
+        q = g.quantum(sp)
+        tiles, index, payload = {}, [], []
+        for (face, tx, ty) in sorted(want[level]):
+            la, lo = g.tile_dirs(face, level, tx, ty)
+            pred = g.predict(parents[(face, tx // 2, ty // 2)], (tx % 2) * S, (ty % 2) * S)
+            h, inside = src.sample(la, lo, sp)
+            steps = np.where(inside, np.round((np.clip(h, -32000, 32000) - pred) / q), 0).astype(np.int64)
+            tiles[(face, tx, ty)] = pred + steps * q
+            blob = g.encode(steps)
+            index.append(struct.pack("<BBHHI", face, 0, tx, ty, len(blob)))
+            payload.append(blob)
+        data = b"SRG1" + struct.pack("<BBHHI", 1, level, S, q, len(index)) + b"".join(index) + b"".join(payload)
+        name = os.path.join(out, f"{world}-detail-L{level}.srg")
+        with open(name, "wb") as f:
+            f.write(data)
+        print(f"{name}: {len(index)} tiles, {len(data) / 1024:.0f} KiB, spacing {sp:.0f} m, step {q} m, "
+              f"highest {max(int(t[1:-1, 1:-1].max()) for t in tiles.values())} m", file=sys.stderr)
+        sums.append(int(sum(int(t.sum()) for t in tiles.values())))
+        names.append(name)
+        parents = tiles
+    return names, sums
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if len(a) < 9:
+        print(__doc__)
+        sys.exit(2)
+    names, sums = build(a[0], a[1], float(a[2]), int(a[3]), float(a[4]), float(a[5]), float(a[6]), a[7], a[8])
+    print(json.dumps({"files": names, "sums": sums}))

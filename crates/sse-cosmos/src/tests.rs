@@ -8,7 +8,7 @@ use sse_core::cbor::Value;
 use sse_resolve::{resolve_all, resolve_recorded, ChildRef, Envelope};
 
 fn model() -> PatchModel {
-    PatchModel::milky_way_like()
+    PatchModel::milky_way_like(crate::scenario::shipped_now_gyr())
 }
 fn births(env: &Envelope) -> Vec<SystemBirth> {
     let seed = scenario::seed();

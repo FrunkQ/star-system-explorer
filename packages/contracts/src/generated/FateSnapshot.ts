@@ -5,4 +5,8 @@ import type { FateStar } from "./FateStar";
 /**
  * The system at one step of a look-ahead.
  */
-export type FateSnapshot = { age_myr: number, year: number, star: FateStar, planets: Array<FatePlanet>, };
+export type FateSnapshot = { age_myr: number, 
+/**
+ * When, whole universe seconds from the origin.
+ */
+at_s: bigint, star: FateStar, planets: Array<FatePlanet>, };

@@ -101,9 +101,9 @@ test("a typed date reads back as itself, before 1970 too, on the real sky's cale
   assert.equal(said("44 BC"), "1 January -43, 00:00", "years before 1 are counted astronomically");
   assert.match(said("30 Feb 1968"), /not a date/);
   assert.match(said("next tuesday"), /Could not read/);
-  // On the universe axis it is the device's own UTC mapping, less TT's lead (a few tens of seconds, read as TT).
+  // On the universe axis (a universe second, TP2) it is the device's own UTC mapping, less TT's lead (a few tens of seconds, read as TT).
   const r = readDate("24 Dec 1968 16:40", sky);
-  const utc = universeSecondOf(Date.UTC(1968, 11, 24, 16, 40), J2000) - BIRTH;
+  const utc = universeSecondOf(Date.UTC(1968, 11, 24, 16, 40), J2000);
   assert.ok("s" in r && utc - r.s >= 0n && utc - r.s < 60n, `TT lead ${"s" in r ? utc - r.s : "?"} s`);
 });
 

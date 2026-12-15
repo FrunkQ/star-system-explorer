@@ -4,7 +4,7 @@
  "about": "Cassini from Cape Canaveral to Saturn: four flybys, the deep space manoeuvre and the Saturn orbit insertion, then thirteen years of a tour reshaped by Titan flybys, kept here as one osculating orbit per year (the big-burns fudge), and the plunge into Saturn on 15 Sep 2017. Huygens splits off on 25 Dec 2004. Flyby times and distances, the burns and the orbits are read from JPL Horizons (scripts/spaceflight/horizons_cassini.json).",
  "pieces": [
   {
-   "from_s": 63040193043,
+   "from_s": -75006957,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,10 +15,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "on SLC-40 before launch",
-   "to_s": 63045377043
+   "to_s": -69822957
   },
   {
-   "from_s": 63045377043,
+   "from_s": -69822957,
    "state": {
     "kind": "course",
     "course": {
@@ -30,10 +30,10 @@
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "Titan IVB-Centaur ascent; RS5 flies it",
-   "to_s": 63045377643
+   "to_s": -69822357
   },
   {
-   "from_s": 63045377643,
+   "from_s": -69822357,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -44,33 +44,33 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 63045377643
+     "epoch_s": -69822357
     }
    },
    "mark": "estimated",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "a 185 km parking orbit stands in for the Centaur's coast before departure",
-   "to_s": 63045378843
+   "to_s": -69821157
   },
   {
-   "from_s": 63045378843,
+   "from_s": -69821157,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:venus",
-     "arrive_s": 63062070341
+     "arrive_s": -53129659
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "to the first Venus flyby",
-   "to_s": 63062070341
+   "to_s": -53129659
   },
   {
-   "from_s": 63062070341,
+   "from_s": -53129659,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -81,78 +81,78 @@
      "node_deg": 76.79619349805479,
      "peri_deg": 199.9725118229023,
      "m0_deg": 0.0,
-     "epoch_s": 63062047862
+     "epoch_s": -53152138
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "about the Sun after Venus 1 (Horizons, 1998-06-15)",
-   "to_s": 63081139500
+   "to_s": -34060500
   },
   {
-   "from_s": 63081139500,
+   "from_s": -34060500,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:venus",
-     "arrive_s": 63098728249
+     "arrive_s": -16471751
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "after the deep space manoeuvre, to the second Venus flyby",
-   "to_s": 63098728249
+   "to_s": -16471751
   },
   {
-   "from_s": 63098728249,
+   "from_s": -16471751,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:earth",
-     "arrive_s": 63103418970
+     "arrive_s": -11781030
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
-   "to_s": 63103418970
+   "to_s": -11781030
   },
   {
-   "from_s": 63103418970,
+   "from_s": -11781030,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:jupiter",
-     "arrive_s": 63146642715
+     "arrive_s": 31442715
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
-   "to_s": 63146642715
+   "to_s": 31442715
   },
   {
-   "from_s": 63146642715,
+   "from_s": 31442715,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:saturn",
-     "arrive_s": 63257121575
+     "arrive_s": 141921575
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
-   "to_s": 63257121575
+   "to_s": 141921575
   },
   {
-   "from_s": 63257121575,
+   "from_s": 141921575,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -163,17 +163,17 @@
      "node_deg": 208.2146684825326,
      "peri_deg": 172.4220294056212,
      "m0_deg": 0.0,
-     "epoch_s": 63257121571
+     "epoch_s": 141921571
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "the capture orbit (Horizons, 2004-07-02)",
-   "to_s": 63273009600
+   "to_s": 157809600
   },
   {
-   "from_s": 63273009600,
+   "from_s": 157809600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -184,17 +184,17 @@
      "node_deg": 180.6992231109921,
      "peri_deg": 224.8887316821518,
      "m0_deg": 0.0,
-     "epoch_s": 63274328393
+     "epoch_s": 159128393
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2005-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63304545600
+   "to_s": 189345600
   },
   {
-   "from_s": 63304545600,
+   "from_s": 189345600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -205,17 +205,17 @@
      "node_deg": 169.1452560271273,
      "peri_deg": 227.4953168544181,
      "m0_deg": 0.0,
-     "epoch_s": 63303931864
+     "epoch_s": 188731864
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2006-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63336081600
+   "to_s": 220881600
   },
   {
-   "from_s": 63336081600,
+   "from_s": 220881600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -226,17 +226,17 @@
      "node_deg": 356.508401155655,
      "peri_deg": 299.1488561747722,
      "m0_deg": 0.0,
-     "epoch_s": 63336014352
+     "epoch_s": 220814352
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2007-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63367617600
+   "to_s": 252417600
   },
   {
-   "from_s": 63367617600,
+   "from_s": 252417600,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -247,17 +247,17 @@
      "node_deg": 287.0211147216473,
      "peri_deg": 259.8173158560347,
      "m0_deg": 0.0,
-     "epoch_s": 63367879699
+     "epoch_s": 252679699
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2008-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63399240000
+   "to_s": 284040000
   },
   {
-   "from_s": 63399240000,
+   "from_s": 284040000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -268,17 +268,17 @@
      "node_deg": 311.8825215001412,
      "peri_deg": 195.5072399982542,
      "m0_deg": 0.0,
-     "epoch_s": 63399567947
+     "epoch_s": 284367947
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2009-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63430776000
+   "to_s": 315576000
   },
   {
-   "from_s": 63430776000,
+   "from_s": 315576000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -289,17 +289,17 @@
      "node_deg": 207.566215025147,
      "peri_deg": 82.24771868564444,
      "m0_deg": 0.0,
-     "epoch_s": 63430272736
+     "epoch_s": 315072736
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2010-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63462312000
+   "to_s": 347112000
   },
   {
-   "from_s": 63462312000,
+   "from_s": 347112000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -310,17 +310,17 @@
      "node_deg": 169.6596050198147,
      "peri_deg": 113.4925327898327,
      "m0_deg": 0.0,
-     "epoch_s": 63463148465
+     "epoch_s": 347948465
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2011-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63493848000
+   "to_s": 378648000
   },
   {
-   "from_s": 63493848000,
+   "from_s": 378648000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -331,17 +331,17 @@
      "node_deg": 171.0587161258338,
      "peri_deg": 86.0639778889806,
      "m0_deg": 0.0,
-     "epoch_s": 63494154360
+     "epoch_s": 378954360
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2012-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63525470400
+   "to_s": 410270400
   },
   {
-   "from_s": 63525470400,
+   "from_s": 410270400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -352,17 +352,17 @@
      "node_deg": 217.653281324104,
      "peri_deg": 70.62566085572514,
      "m0_deg": 0.0,
-     "epoch_s": 63525870753
+     "epoch_s": 410670753
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2013-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63557006400
+   "to_s": 441806400
   },
   {
-   "from_s": 63557006400,
+   "from_s": 441806400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -373,17 +373,17 @@
      "node_deg": 215.2850047081934,
      "peri_deg": 230.6950638799275,
      "m0_deg": 0.0,
-     "epoch_s": 63557165135
+     "epoch_s": 441965135
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2014-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63588542400
+   "to_s": 473342400
   },
   {
-   "from_s": 63588542400,
+   "from_s": 473342400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -394,17 +394,17 @@
      "node_deg": 201.6116506547035,
      "peri_deg": 277.180312228235,
      "m0_deg": 0.0,
-     "epoch_s": 63589298430
+     "epoch_s": 474098430
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2015-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63620078400
+   "to_s": 504878400
   },
   {
-   "from_s": 63620078400,
+   "from_s": 504878400,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -415,17 +415,17 @@
      "node_deg": 171.5522509867687,
      "peri_deg": 318.4845774105963,
      "m0_deg": 0.0,
-     "epoch_s": 63620116815
+     "epoch_s": 504916815
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2016-Jan-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63672696000
+   "to_s": 557496000
   },
   {
-   "from_s": 63672696000,
+   "from_s": 557496000,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:saturn",
@@ -436,17 +436,17 @@
      "node_deg": 243.3402099116833,
      "peri_deg": 218.738187967907,
      "m0_deg": 0.0,
-     "epoch_s": 63672830045
+     "epoch_s": 557630045
     }
    },
    "mark": "recorded",
    "src": "jpl-horizons",
    "writer": "pack",
    "why": "osculating orbit on 2017-Sep-01 (Horizons); Titan flybys between are below the big-burns line",
-   "to_s": 63673948680
+   "to_s": 558748680
   },
   {
-   "from_s": 63673948680,
+   "from_s": 558748680,
    "state": {
     "kind": "gone",
     "how": "impacted"
@@ -459,14 +459,14 @@
  ],
  "events": [
   {
-   "at_s": 63045377043,
+   "at_s": -69822957,
    "kind": "launch",
    "mark": "recorded",
    "src": "jpl-cassini-press-kit",
    "writer": "pack"
   },
   {
-   "at_s": 63045378843,
+   "at_s": -69821157,
    "kind": "burn",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -476,7 +476,7 @@
    "why": "impulsive equivalent from an assumed 185 km parking orbit to Horizons' Earth-relative hyperbola at 1997-10-15 12:00 TDB"
   },
   {
-   "at_s": 63045378843,
+   "at_s": -69821157,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -488,7 +488,7 @@
    "why": "the Centaur upper stage separates after the departure burn"
   },
   {
-   "at_s": 63062070341,
+   "at_s": -53129659,
    "kind": "flyby",
    "mark": "recorded",
    "src": "jpl-horizons",
@@ -497,7 +497,7 @@
    "periapsis_m": 6359261
   },
   {
-   "at_s": 63081139500,
+   "at_s": -34060500,
    "kind": "burn",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -507,7 +507,7 @@
    "why": "deep space manoeuvre: heliocentric velocity from the elements before and after, compared at the midpoint, between 1998-12-03 06:00 TDB and 1998-12-03 07:30 TDB"
   },
   {
-   "at_s": 63098728249,
+   "at_s": -16471751,
    "kind": "flyby",
    "mark": "recorded",
    "src": "jpl-horizons",
@@ -516,7 +516,7 @@
    "periapsis_m": 6819206
   },
   {
-   "at_s": 63103418970,
+   "at_s": -11781030,
    "kind": "flyby",
    "mark": "recorded",
    "src": "jpl-horizons",
@@ -525,7 +525,7 @@
    "periapsis_m": 7549815
   },
   {
-   "at_s": 63146642715,
+   "at_s": 31442715,
    "kind": "flyby",
    "mark": "recorded",
    "src": "jpl-horizons",
@@ -534,7 +534,7 @@
    "periapsis_m": 9794455065
   },
   {
-   "at_s": 63257121575,
+   "at_s": 141921575,
    "kind": "burn",
    "mark": "estimated",
    "src": "jpl-horizons",
@@ -544,7 +544,7 @@
    "why": "Saturn orbit insertion (96 min): Saturn-centred velocity from the elements before and after, at the midpoint; 576 to 645 m/s by window, as Saturn's oblateness moves osculating elements near periapsis"
   },
   {
-   "at_s": 63272412600,
+   "at_s": 157212600,
    "kind": "split",
    "mark": "estimated",
    "src": "jpl-horizons",

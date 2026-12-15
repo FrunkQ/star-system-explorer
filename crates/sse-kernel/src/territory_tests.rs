@@ -94,43 +94,47 @@ fn holdings_through_the_kernel() {
     let moon = format!("{a}/body:3/body:1");
     let w = ask(
         &mut k,
-        serde_json::json!({"op": "who_holds", "place": moon, "layer": "so.powers"}),
+        serde_json::json!({"op": "holdings", "place": moon, "layer": "so.powers"}),
     );
-    assert_eq!(w["type"], "who_held", "{w}");
-    assert_eq!(w["answer"]["key"], "u:ov/actor:crown");
-    assert_eq!(w["answer"]["via"], "inherited");
+    assert_eq!(w["type"], "holdings_listed", "{w}");
+    assert_eq!(w["holdings"].as_array().unwrap().len(), 1, "{w}");
+    assert_eq!(w["holdings"][0]["key"], "u:ov/actor:crown");
+    assert_eq!(w["holdings"][0]["via"], "inherited");
     // The neighbour, if within the reach, takes the Crown by the reach rule.
     let w = ask(
         &mut k,
-        serde_json::json!({"op": "who_holds", "place": b, "layer": "so.powers"}),
+        serde_json::json!({"op": "holdings", "place": b, "layer": "so.powers"}),
     );
     if d(pa, pb) <= 4.0 {
-        assert_eq!(w["answer"]["via"], "rule", "{w}");
+        assert_eq!(w["holdings"][0]["via"], "rule", "{w}");
         assert!(
-            w["answer"]["why"].as_str().unwrap().contains("pc away"),
+            w["holdings"][0]["why"]
+                .as_str()
+                .unwrap()
+                .contains("pc away"),
             "{w}"
         );
     } else {
-        assert!(w["answer"].is_null(), "{w}");
+        assert_eq!(w["holdings"], serde_json::json!([]), "{w}");
     }
     // A League holding on the neighbour: the border runs between them.
     hold(&mut k, &b, "u:ov/actor:league", 10);
     let w = ask(
         &mut k,
-        serde_json::json!({"op": "who_holds", "place": b, "layer": "so.powers"}),
+        serde_json::json!({"op": "holdings", "place": b, "layer": "so.powers"}),
     );
-    assert_eq!(w["answer"]["key"], "u:ov/actor:league");
-    assert_eq!(w["answer"]["via"], "held");
+    assert_eq!(w["holdings"][0]["key"], "u:ov/actor:league");
+    assert_eq!(w["holdings"][0]["via"], "held");
     // Before the League's date, the Crown's (or nobody's).
     let w0 = ask(
         &mut k,
-        serde_json::json!({"op": "who_holds", "place": b, "layer": "so.powers", "at_s": 5}),
+        serde_json::json!({"op": "holdings", "place": b, "layer": "so.powers", "at_s": 5}),
     );
-    assert_ne!(w0["answer"]["key"], "u:ov/actor:league", "{w0}");
+    assert_ne!(w0["holdings"][0]["key"], "u:ov/actor:league", "{w0}");
     // Every holding in the universe, with history.
     let l = ask(
         &mut k,
-        serde_json::json!({"op": "holdings_in", "bounds": "u:ov", "layer": "so.powers", "history": true}),
+        serde_json::json!({"op": "holdings", "inside": true, "place": "u:ov", "layer": "so.powers", "history": true}),
     );
     assert_eq!(l["type"], "holdings_listed", "{l}");
     let hs = l["holdings"].as_array().unwrap();
@@ -144,7 +148,7 @@ fn holdings_through_the_kernel() {
     hold(&mut k2, &a, "u:ov/actor:crown", 0);
     let l2 = ask(
         &mut k2,
-        serde_json::json!({"op": "holdings_in", "bounds": "u:ov", "layer": "so.powers"}),
+        serde_json::json!({"op": "holdings", "inside": true, "place": "u:ov", "layer": "so.powers"}),
     );
     assert_eq!(l["holdings"], l2["holdings"]);
 }
@@ -193,12 +197,12 @@ fn players_never_see_a_secret_holding() {
     assert_eq!(r["type"], "held", "{r}");
     let w = ask(
         &mut k,
-        serde_json::json!({"op": "who_holds", "place": a, "layer": "so.powers", "audience": "crew"}),
+        serde_json::json!({"op": "holdings", "place": a, "layer": "so.powers", "audience": "crew"}),
     );
-    assert!(w["answer"].is_null(), "{w}");
+    assert_eq!(w["holdings"], serde_json::json!([]), "{w}");
     let l = ask(
         &mut k,
-        serde_json::json!({"op": "holdings_in", "bounds": "u:ov", "layer": "so.powers", "audience": "crew", "history": true}),
+        serde_json::json!({"op": "holdings", "inside": true, "place": "u:ov", "layer": "so.powers", "audience": "crew", "history": true}),
     );
     assert!(!l.to_string().contains("vesh"), "{l}");
 }

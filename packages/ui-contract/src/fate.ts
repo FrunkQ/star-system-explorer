@@ -4,6 +4,8 @@
 // line does not move until the GM keeps the branch.
 import { primaryOf, type SceneFact, type SceneEvent, type SystemScene } from "./scene.ts";
 import { roundTo } from "./figures.ts";
+import { fromYears } from "./clock.ts";
+import { PRESENT_S } from "./present.ts";
 
 export interface PlanetSpec {
   name: string;
@@ -24,14 +26,16 @@ export interface SystemSpec {
   star_mass: number;
   z: number;
   age_myr: number;
-  birth_year: number;
+  /** The universe second the star was born (whole seconds from the origin, TP2), as digits so it crosses JSON exact. */
+  birth_s: string;
   planets: PlanetSpec[];
   sources?: string;
 }
 export interface FateEvent {
   kind: string;
   age_myr: number;
-  year: number;
+  /** When, a universe second (as JSON reads it: to its double's grain; the age is exact enough to place it). */
+  at_s: number | bigint;
   subjects: string[];
   why: string;
   level: string;
@@ -56,7 +60,8 @@ export interface FatePlanet {
 }
 export interface FateSnapshot {
   age_myr: number;
-  year: number;
+  /** When, a universe second (to its double's grain as JSON reads it). */
+  at_s: number | bigint;
   star: FateStar;
   planets: FatePlanet[];
 }
@@ -67,7 +72,8 @@ export interface LookedAhead {
   system: string;
   now_myr: number;
   target_myr: number;
-  birth_year: number;
+  /** The universe second the star was born, exact. */
+  birth_s: bigint | string;
   horizon_myr: number;
   events: FateEvent[];
   snapshots: FateSnapshot[];
@@ -84,13 +90,16 @@ const num = (facts: readonly SceneFact[], field: string) => {
 
 /**
  * The scene as the ageing model reads it, and what had to be assumed. The
- * chart's ruler counts years from the star's birth, so birth_year is 0.
+ * star's birth second is its age before the date the chart shows (`at_s`, a universe second; the universe's present
+ * when not given).
  * Planets (bodies orbiting the star itself) only: moons ride with their planet.
  */
-export function specFromScene(scene: SystemScene): { spec: SystemSpec; assumed: string[] } | { error: string } {
+export function specFromScene(scene: SystemScene, at_s: bigint = PRESENT_S): { spec: SystemSpec; assumed: string[] } | { error: string } {
   const star = primaryOf(scene);
   if (!star) return { error: "no star in this system" };
   const mass = num(star.facts, "mass_sun");
+  // The star's age at the chart's date, the ruler's years.
+  const { now_yr: age_yr } = scene;
   if (mass === undefined) return { error: `${star.label} has no mass` };
   const assumed: string[] = [];
   const feh = num(star.facts, "metallicity");
@@ -120,7 +129,7 @@ export function specFromScene(scene: SystemScene): { spec: SystemSpec; assumed: 
   }
   assumed.push("orbits coplanar, periapses aligned (the chart does not carry inclinations yet)");
   return {
-    spec: { name: scene.title, system: scene.system, star_address: star.address, star_mass: mass, z, age_myr: scene.now_yr / 1e6, birth_year: 0, planets, sources: "the chart room's scene" },
+    spec: { name: scene.title, system: scene.system, star_address: star.address, star_mass: mass, z, age_myr: age_yr / 1e6, birth_s: String(at_s - fromYears(age_yr)), planets, sources: "the chart room's scene" },
     assumed,
   };
 }

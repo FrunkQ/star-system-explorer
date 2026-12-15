@@ -206,3 +206,27 @@ fn figures_for_a_construct_with_no_log_are_refused() {
     );
     assert_eq!(r["type"], "error", "{r}");
 }
+
+/// TP2: a leg not charted yet (its place cannot be reached by the solver)
+/// still leaves on a burn; the HUD names it, at its departure, with no size.
+#[test]
+fn an_uncharted_leg_still_shows_its_leaving_burn_without_a_size() {
+    let mut k = open();
+    let a = T0 + 30 * D;
+    let leg = json!({ "from_s": a, "to_s": a + 300 * D, "mark": "planned", "state": { "kind": "course", "course": { "kind": "planned",
+        "course": { "from": "Earth", "to": "belt:nowhere", "course": "hohmann", "wait_days": 5.0, "home_days": 300.0, "means": "course" } } } });
+    let r = ask(
+        &mut k,
+        json!({"op": "log_flight", "construct": SHIP, "piece": leg, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let f = figures(&mut k, a, None);
+    let b = fig(&f, "next_burn");
+    assert_eq!(b["label"], "Leaving burn", "{b}");
+    assert_eq!(b["value"].as_f64(), Some((5 * D) as f64), "{b}");
+    assert!(b.get("dv_m_s").is_none(), "no size is made up: {b}");
+    assert!(
+        b["why"]["words"].as_str().unwrap().contains("not charted"),
+        "{b}"
+    );
+}
