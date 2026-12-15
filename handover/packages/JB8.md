@@ -52,3 +52,37 @@ Jupiter, grey Neptune with a magenta limb, both egg-shaped) were not the kernel'
   enough segments for its size on screen (`limb.ts`). A giant's soft terminator (its gas above the decks) is not drawn.
 - Screens: project files `sse4/handover-screens/GIANTS-screens/giants-before-after-2026-12-09.png` (headless WebGL2 in
   a loaded container, so later than on a real GPU).
+
+## Belts and zones against Hubble (13 Dec 2026)
+
+Alex, 13 Dec: Jupiter in True was still "a cream-white ball with faint bands". The disc's mean colour matched
+Mallama et al. 2017, so the mean test could not see it. Measured against Hubble's OPAL global maps (Simon et al.,
+GO13937, doi 10.17909/T9G593, CC BY 4.0; 2015a zonal medians of the Minnaert-corrected maps, fetched on Alex's PC,
+copies in project files `sse4/notes/opal/`):
+
+| Jupiter 2015a, 395/502/631 nm | Equatorial Zone | North Equatorial Belt | belt over zone |
+|---|---|---|---|
+| Hubble OPAL | 0.609/0.859/0.869 | 0.340/0.539/0.686 | 0.56/0.63/0.79 |
+| kernel before | 0.656/0.750/0.815 | 0.445/0.601/0.727 | 0.68/0.80/0.89 |
+| kernel after | 0.641/0.794/0.829 | 0.316/0.602/0.728 | 0.49/0.76/0.88 |
+
+Two causes, both fixed:
+1. Kernel: the chromophore's index (Braude et al. 2020 table 3) starts at 450 nm and was held flat below, so the
+   colour absorbed too little violet for its green. It is now carried on log-linearly at their own 450 to 500 nm
+   slope (as Sromovsky et al. 2017 carried Carlson's). The zone's amount is refit to OPAL's zone (`zone_share`
+   0.45 to 0.32); the belt's stays Braude's, which is also the best fit there. Fudge row pq13-chromophore-amount.
+2. Picture: a giant's face was read at 24 cells a face edge (3.5 degrees) and each pixel blends the cells round it
+   with a Gaussian of half a cell, on a 128 x 64 face the 1024-wide finer face is stretched from. Jupiter's bands
+   are 4 to 5 degrees wide, so this kept about half their contrast. Giants now read 48 cells (`GIANT_AIR_N`) onto a
+   256 x 128 face (`GIANT_FACE_W`): 0.84 of the contrast kept (renderer test), first picture about 7 s headless.
+
+Checks: `jupiters_belts_and_zones_stand_against_hubble` (sol_tests; red on the old sheet and pack at 502 nm, belt
+over zone 0.80 against 0.63 with 0.15 allowed, zone within 10%), and the renderer's band-contrast test.
+Golden: area `from-here` only (the chromophore haze's optics in Jupiter's column); core unchanged.
+
+Left open, honestly: the zone is still too absorbing in green for its violet (one index serves belt and zone);
+the bands are many and narrow (about 12 jets a hemisphere, evenly spaced in sin latitude, sse_climate
+`giant_band_edges`), where Jupiter's equatorial belts are broad and the bands narrow poleward. That layout feeds the
+winds, storms and stirring, so changing it is its own piece of work.
+
+CI follow-up (14 Dec): engine goldens `weather.json` and `weather-giants.json` re-blessed. Only Jupiter's field hash moved, from the colour change. `chromophore_is_thicker_over_belts_and_decks_carry_their_size` now checks the zone (0.015-0.025) and the belt (0.050-0.065) separately, in place of one shared 0.025-0.065 range.

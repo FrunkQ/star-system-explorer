@@ -12,7 +12,7 @@ import { poseFrom, type Pose } from "./pose.ts";
 import type { Place } from "./place.ts";
 import { approachFrom, type Approach } from "./approach.ts";
 
-export const BOOKMARK_SCHEMA = "sse.bookmark/2";
+export const CARD_SCHEMA = "sse.bookmark/2";
 
 /** The globe of a world and the system chart, by their screen document ids: the two instruments a still is drawn from today. */
 export const GLOBE_INSTRUMENT = "sse.workspace.gm.body";
@@ -82,8 +82,8 @@ export function travelFrom(raw: unknown): Approach | null {
   return a && JSON.stringify(a).length < TRAVEL_MOST_BYTES ? a : null;
 }
 
-export interface Bookmark extends ViewRecord {
-  schema: typeof BOOKMARK_SCHEMA;
+export interface Card extends ViewRecord {
+  schema: typeof CARD_SCHEMA;
   id: string;
   name: string;
   /** The ruler's date, in years; null follows the campaign's now. */
@@ -132,7 +132,7 @@ export interface Whereabouts {
 const ID = /^b(\d+)$/;
 
 /** The next free id: b1, b2, ... (never reused while the list holds a higher one). */
-export function nextBookmarkId(list: readonly Bookmark[]): string {
+export function nextCardId(list: readonly Card[]): string {
   let n = 0;
   for (const b of list) {
     const m = ID.exec(b.id);
@@ -142,19 +142,19 @@ export function nextBookmarkId(list: readonly Bookmark[]): string {
 }
 
 /** A plain name for where the GM is: "Mars, Globe", "The Solar System, Chart". A repeat gets " 2", " 3". */
-export function bookmarkName(list: readonly Bookmark[], what: string, instrument: string): string {
+export function cardName(list: readonly Card[], what: string, instrument: string): string {
   const base = instrument && instrument.toLowerCase() !== what.toLowerCase() ? `${what}, ${instrument}` : what;
   const taken = new Set(list.map((b) => b.name));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
 }
 
-/** Bookmark where the GM is. `what` and `instrumentWords` make the name. */
-export function makeBookmark(list: readonly Bookmark[], at: Whereabouts, what: string, instrumentWords: string): Bookmark {
+/** A card (an in-campaign postcard) of where the GM is. `what` and `instrumentWords` make the name. */
+export function makeCard(list: readonly Card[], at: Whereabouts, what: string, instrumentWords: string): Card {
   return {
-    schema: BOOKMARK_SCHEMA,
-    id: nextBookmarkId(list),
-    name: bookmarkName(list, what, instrumentWords),
+    schema: CARD_SCHEMA,
+    id: nextCardId(list),
+    name: cardName(list, what, instrumentWords),
     scope: at.scope,
     at_yr: at.now_yr,
     instrument: at.instrument,
@@ -167,23 +167,23 @@ export function makeBookmark(list: readonly Bookmark[], at: Whereabouts, what: s
   };
 }
 
-export function addBookmark(list: readonly Bookmark[], b: Bookmark): Bookmark[] {
+export function addCard(list: readonly Card[], b: Card): Card[] {
   return [...list.filter((x) => x.id !== b.id), b];
 }
 /** The bookmark with its stamp kept (the same list when it already has this one, or the stamp is not one). */
-export function withStamp(list: readonly Bookmark[], id: string, uri: string): Bookmark[] {
+export function withStamp(list: readonly Card[], id: string, uri: string): Card[] {
   if (!isStamp(uri) || !list.some((b) => b.id === id && b.stamp !== uri)) return [...list];
   return list.map((b) => (b.id === id ? { ...b, stamp: uri } : b));
 }
-export function renameBookmark(list: readonly Bookmark[], id: string, name: string): Bookmark[] {
+export function renameCard(list: readonly Card[], id: string, name: string): Card[] {
   const n = name.trim();
   return n ? list.map((b) => (b.id === id ? { ...b, name: n } : b)) : [...list];
 }
-export function removeBookmark(list: readonly Bookmark[], id: string): Bookmark[] {
+export function removeCard(list: readonly Card[], id: string): Card[] {
   return list.filter((b) => b.id !== id);
 }
 /** Drag reorder: the bookmark at `from` goes to `to`. */
-export function moveBookmark(list: readonly Bookmark[], from: number, to: number): Bookmark[] {
+export function moveCard(list: readonly Card[], from: number, to: number): Card[] {
   if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return [...list];
   const next = [...list];
   const [b] = next.splice(from, 1);
@@ -191,12 +191,12 @@ export function moveBookmark(list: readonly Bookmark[], from: number, to: number
   return next;
 }
 /** "Update from live": the same bookmark, now where the GM is. Keeps its id, name and way of arriving. */
-export function updateBookmark(list: readonly Bookmark[], id: string, at: Whereabouts): Bookmark[] {
-  return list.map((b) => (b.id === id ? { ...makeBookmark([], at, b.name, ""), id: b.id, name: b.name, ...(b.travel ? { travel: b.travel } : {}) } : b));
+export function updateCard(list: readonly Card[], id: string, at: Whereabouts): Card[] {
+  return list.map((b) => (b.id === id ? { ...makeCard([], at, b.name, ""), id: b.id, name: b.name, ...(b.travel ? { travel: b.travel } : {}) } : b));
 }
 /** The card's way of arriving set (TL4's Arrive by row), or taken off with null (a cut). A way in that does not check
  * or is over its size leaves the list as it was. */
-export function withTravel(list: readonly Bookmark[], id: string, travel: Approach | null): Bookmark[] {
+export function withTravel(list: readonly Card[], id: string, travel: Approach | null): Card[] {
   const t = travel ? travelFrom(travel) : null;
   if (travel && !t) return [...list];
   return list.map((b) => {
@@ -213,32 +213,32 @@ export function universeOf(address: string): string {
 
 /** Can the shell go back to it from here (`here`, any address in the campaign)? Another universe's place cannot be
  * opened from this one; another system of the same universe can (`go` opens it, or says why not). */
-export function bookmarkReachable(b: Pick<ViewRecord, "scope">, here: string): boolean {
+export function cardReachable(b: Pick<ViewRecord, "scope">, here: string): boolean {
   return universeOf(b.scope) === universeOf(here);
 }
 
 /** Why a kept thing is not a bookmark this version reads, in words; null when it is one (or is not one at all). */
-export function bookmarkRefusal(raw: unknown): string | null {
+export function cardRefusal(raw: unknown): string | null {
   const schema = raw && typeof raw === "object" ? (raw as { schema?: unknown }).schema : undefined;
   const m = typeof schema === "string" ? /^sse\.bookmark\/(\d+)$/.exec(schema) : null;
-  if (!m || schema === BOOKMARK_SCHEMA) return null;
+  if (!m || schema === CARD_SCHEMA) return null;
   return Number(m[1]) > 2 ? "made by a newer version of SSE4" : "an older kind this version no longer reads";
 }
 
 /** Bookmarks read from a save or a pack: anything that is not one is left out, never guessed at. (The shell keeps what
- * it left out in the save untouched and says why, with `bookmarkRefusal`.) */
-export function bookmarksFrom(raw: unknown): Bookmark[] {
+ * it left out in the save untouched and says why, with `cardRefusal`.) */
+export function cardsFrom(raw: unknown): Card[] {
   if (!Array.isArray(raw)) return [];
-  const out: Bookmark[] = [];
+  const out: Card[] = [];
   const ids = new Set<string>();
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
-    if (o.schema !== BOOKMARK_SCHEMA || typeof o.id !== "string" || ids.has(o.id) || typeof o.name !== "string" || typeof o.scope !== "string" || typeof o.instrument !== "string") continue;
+    if (o.schema !== CARD_SCHEMA || typeof o.id !== "string" || ids.has(o.id) || typeof o.name !== "string" || typeof o.scope !== "string" || typeof o.instrument !== "string") continue;
     if (o.at_yr !== null && typeof o.at_yr !== "number") continue;
     ids.add(o.id);
     out.push({
-      schema: BOOKMARK_SCHEMA,
+      schema: CARD_SCHEMA,
       id: o.id,
       name: o.name,
       scope: o.scope,

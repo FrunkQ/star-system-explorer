@@ -1,9 +1,9 @@
 // Packing a campaign postcard for sending (design section 4 rule 1): the world goes as a clip of the bodies in frame
 // and what they orbit, through what the maker's seat can see. A GM's campaign that has been shared goes "as the table
 // sees it"; before that, as the GM sees it. Notes, secrets and Known-to records are never in a clip.
-import { clipThroughSeat, copyClip, goesInOrigin, type PostcardOrigin, envelope, primaryOf, subtree, within, type Bookmark, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { clipThroughSeat, copyClip, goesInOrigin, type PostcardOrigin, envelope, primaryOf, subtree, within, type Card, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
-export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Bookmark & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
+export async function packForSending(ctx: ViewContext, scene: SystemScene, b: Card & { at_yr: number }, opts: { packs: readonly { id: string; version: string }[]; kernel: string; credit: readonly string[]; asTable: boolean }): Promise<Postcard | string> {
   if (b.scope !== scene.system) return "Open this postcard's system to send it.";
   const primary = primaryOf(scene);
   if (!primary) return "There is no star here to send with it.";

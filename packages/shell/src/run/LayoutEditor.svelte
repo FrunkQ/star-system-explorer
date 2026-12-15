@@ -6,7 +6,7 @@
      from what the role knows. A box may also hold a bookmarked place, a picture or a web page; the look line comes in a later part. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { ARRANGEMENTS, addBox, arrangementOf, checkScreen, moveBox, rearrange, removeBox, sorted, swapBoxes, type Arrangement, type Bookmark, type PlayerScene, type ScreenDoc, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { ARRANGEMENTS, addBox, arrangementOf, checkScreen, moveBox, rearrange, removeBox, sorted, swapBoxes, type Arrangement, type Card, type PlayerScene, type ScreenDoc, type Vocab } from "../../../ui-contract/src/index.ts";
   import { PICTURE_DATA_MAX, PLAYER_STACK, ScreenRuntime } from "../../../views/player-stack/src/index.ts";
   import vocabDoc from "../documents/vocab.plain.json";
 
@@ -21,7 +21,7 @@
     layout: ScreenDoc;
     scene: PlayerScene | null;
     /** Bookmarks a box may hold (PB13 part 2): the box then always shows that place, as the role knows it. */
-    bookmarks?: readonly Bookmark[];
+    bookmarks?: readonly Card[];
     /** The role's scene of another place, for the preview of a box that holds one. */
     sceneOf?: (scope: string) => Promise<PlayerScene | null>;
     onsave: (doc: ScreenDoc) => void;

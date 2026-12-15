@@ -153,7 +153,7 @@ export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, h
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
-export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount } from "./ground-clipmap.ts";
+export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount, looseReposeTan, MATERIAL_SHAPE } from "./ground-clipmap.ts";
 export { STRUCTURES, recipeOf, sunRatio } from "./ground-materials.ts";
 export { golombekQ, rockShareAbove, ROCK_MIN_M } from "./ground-rocks.ts";
 export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
@@ -200,7 +200,7 @@ export type { PlumeFacts } from "./plumes.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
 export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouths.ts";
 export type { CaveOpening } from "./cave-mouths.ts";
-export { blockedAt, caveSolids, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
+export { blockedAt, caveSolids, groundMaterialMesh, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
 export type { Block as GroundBlock, GroundSolid, Hole as GroundHole, Piece as GroundPiece } from "./ground-solids.ts";
 export { landformId, landformSolids, standsAsRock } from "./ground-standing.ts";
 export type { LandformSolid, SolidLandform } from "./ground-standing.ts";

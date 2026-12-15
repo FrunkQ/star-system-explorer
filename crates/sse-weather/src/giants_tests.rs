@@ -380,8 +380,9 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let c = fixture("Jupiter");
     let p = prepare(&gs, &c, Date { day: 0.0 });
     let l = &p.layout;
-    // Braude et al. 2020 table 5 (L4): 0.027 over the Equatorial Zone to 0.060 over the North Equatorial Belt at
-    // 890 nm, radius 0.05 µm, before the world's own draw inside the row's spread (TC1).
+    // Braude et al. 2020 table 5 (L4): 0.060 over the North Equatorial Belt at 890 nm, radius 0.05 µm, before the
+    // world's own draw inside the row's spread (TC1). The zone's share was refit to Hubble OPAL belt/zone colour
+    // on 13 Dec 2026 (zone_share 0.32, so ~0.019; Braude's own zone was 0.027).
     let row = gs
         .clouds
         .colourants
@@ -404,9 +405,9 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let (z, rz) = read(at(0.5)); // zone centre (band 0 from the equator)
     let (b, _) = read(at(1.5)); // belt centre (band 1)
     assert!(b.optical_depth > z.optical_depth);
-    for a in [&z, &b] {
+    for (a, band) in [(&z, 0.015..=0.025), (&b, 0.050..=0.065)] {
         assert!(
-            (0.025..=0.065).contains(&(a.optical_depth / drawn)),
+            band.contains(&(a.optical_depth / drawn)),
             "{} drawn {drawn}",
             a.optical_depth
         );

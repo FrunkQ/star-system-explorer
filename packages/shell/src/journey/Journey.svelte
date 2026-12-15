@@ -47,6 +47,8 @@
     film = false,
     room = null,
     end = undefined,
+    play = undefined,
+    onready = undefined,
     onclose,
   }: {
     session: ViewSession;
@@ -61,6 +63,10 @@
     room?: JourneyRoom | null;
     /** Where it ends: the card's camera as a width and a line of sight. */
     end?: { width_m: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
+    play?: number;
+    /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
+    onready?: (state: "getting" | "ready" | "failed") => void;
     onclose: () => void;
   } = $props();
 
@@ -77,8 +83,8 @@
   const HANDOVER_END_M = 3e3 * constant("pc");
   /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
   let closeIn = $state(false);
-  // Without a room the player starts at the web (the levels it draws); with one, where the way in says.
-  const from = $derived(ROOM.length && approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
+  // The player starts where the way in says, if it draws that level; else at the web.
+  const from = $derived(approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
   const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
@@ -132,7 +138,8 @@
   let clock = $state(0);
   function tick(now: number) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-    if (plan && playing) {
+    // A players' screen (TL5) never leaves its start before the GM's Play, whatever its stops say.
+    if (plan && playing && !(onready && play === undefined)) {
       const want = journeyHold(plan, t + dt, released);
       const held = readyHold(plan, want, ready, how);
       waiting = held.waiting;
@@ -246,6 +253,19 @@
   // The room's padding (8 px a side) is inside its client size: the square fits within it, never past the window.
   const side = $derived(Math.max(0, Math.min(box, boxH) - 16));
 
+  // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
+  const readyNow = $derived<"getting" | "ready" | "failed">(failed ? "failed" : allReady ? "ready" : "getting");
+  $effect(() => {
+    const r = readyNow;
+    untrack(() => onready?.(r));
+  });
+  let played: number | undefined;
+  $effect(() => {
+    const p = play;
+    if (p === undefined || p === played || !plan) return;
+    played = p;
+    untrack(() => t === 0 && !done && goOn());
+  });
   function goOn() {
     if (!plan) return;
     if (done) return void ((t = 0), (released = 0), (playing = true));
@@ -303,7 +323,7 @@
     <span class="gap"></span>
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
-      >{done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
+      >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
     >
     <button type="button" class="quiet" onclick={onclose} aria-label="Leave the journey" data-journey-leave>Leave</button>
   </nav>

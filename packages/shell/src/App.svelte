@@ -20,7 +20,7 @@
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -61,7 +61,7 @@
   import { ATLAS_CONTROLS } from "../../views/atlas/src/controls.ts";
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
-  import { orbitScene, voicesFromSystem, bookmarkReachable, bookmarkRefusal, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Bookmark, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromSystem, cardReachable, cardRefusal, cardsFrom, layoutsFrom, makeCard, playbookFrom, sendOf, reachWords, PHOTO_MOST_CHARS, access, type SentPhoto, type Card, type ViewRecord, type Whereabouts } from "../../ui-contract/src/index.ts";
   import { MOTION_STEP_S, anchorOf, axesFrom, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, skyCalendar, universeSecondOf, withPhases, yearsToSeconds, epochSecond, seenSecond } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
@@ -91,7 +91,7 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
@@ -384,9 +384,9 @@
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
   const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
-  function markHere(): Bookmark {
+  function markHere(): Card {
     const words = SCREENS[instrumentNow()]?.label ?? instrumentNow();
-    return makeBookmark(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
+    return makeCard(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
   }
   ws.markHere = markHere;
   /**
@@ -398,7 +398,7 @@
   function go(to: ViewRecord): string | void {
     // The system as the place line names it: "" is the campaign's own first system.
     const sys = to.scope === base.system ? "" : to.scope;
-    if (!bookmarkReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
+    if (!cardReachable(to, scene.system)) return "That place is in another universe, not this campaign's";
     if (sys && sys !== (viewing?.system ?? "") && !adoptedSystems.some((x) => x.system === sys)) return "That system is not in this campaign";
     const key = to.instrument === undefined ? undefined : screenOf(to.instrument);
     if (to.instrument !== undefined && !key) return "That instrument is not in this version of SSE4";
@@ -472,11 +472,11 @@
     return takenNote;
   }
   // A kept view becomes a postcard: its date is fixed to now.
-  function fixItsDate(b: Bookmark): void {
+  function fixItsDate(b: Card): void {
     if (!isPostcard(b)) ws.bookmarks = (ws.bookmarks ?? []).map((x) => (x.id === b.id ? fixDate(x, ws.now_yr) : x));
   }
   // "Make a postcard" on a Bookmarks row (PC5): the bookmark's date is fixed and the wall opens on it.
-  function makePostcard(b: Bookmark): string | null {
+  function makePostcard(b: Card): string | null {
     const why = postcardBlocker(b);
     if (why) return why;
     fixItsDate(b);
@@ -569,7 +569,7 @@
   // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
-  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Bookmark; approach?: Approach; room?: JourneyRoom };
+  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
@@ -589,10 +589,10 @@
   // own screens and ends exactly on the card's camera. A card without one simply opens (`go`); one whose journey
   // starts from another card first opens that card, then travels down from there.
   function travel(to: ViewRecord & { travel?: unknown }): string | void {
-    const card = to as Bookmark;
+    const card = to as Card;
     const t = travelFrom(card.travel);
     if (!t || t.from === undefined || t.from === "here") return go(to);
-    if (!bookmarkReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
+    if (!cardReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
     const end = cardRung(card);
     let from: LadderRung;
     if (isCardFrom(t.from)) {
@@ -627,7 +627,7 @@
    * the card's own level is the card's own screen, carried by its port to the card's exact camera. Each is a screen of
    * its own to the player, so a change between them dips through the page's ground (GZ-F1b).
    */
-  function cardRoom(card: Bookmark): JourneyRoom {
+  function cardRoom(card: Card): JourneyRoom {
     const end = cardRung(card);
     const world = card.world ?? card.pose?.about ?? card.selected ?? null;
     const rungs = (["system", "world", "site"] as LadderRung[]).filter((r) => rungRank(r) <= rungRank(end) && (r !== "world" || !!world || end === "world"));
@@ -843,7 +843,7 @@
     const u = save.workspace.unread ?? {};
     const rawMarks = [...(Array.isArray(save.workspace.bookmarks) ? save.workspace.bookmarks : []), ...(u.bookmarks ?? [])] as Json[];
     const rawLayouts = [...(Array.isArray(save.workspace.layouts) ? save.workspace.layouts : []), ...(u.layouts ?? [])] as Json[];
-    ws.bookmarks = bookmarksFrom(rawMarks);
+    ws.bookmarks = cardsFrom(rawMarks);
     ws.playbook = playbookFrom(save.workspace.playbook ?? u.playbook);
     ws.layouts = layoutsFrom(rawLayouts);
     const idOf = (x: unknown) => (x && typeof x === "object" ? (x as { id?: unknown }).id : undefined);
@@ -869,7 +869,7 @@
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
     if (notRead) keptNote += ` ${notRead} kept ${notRead === 1 ? "thing this SSE4 cannot read is" : "things this SSE4 cannot read are"} carried forward untouched.`;
     // A bookmark from another version says which way it differs, in words (launch review 3.11).
-    const markWhy = (unread.bookmarks ?? []).map(bookmarkRefusal).find((x) => !!x);
+    const markWhy = (unread.bookmarks ?? []).map(cardRefusal).find((x) => !!x);
     if (markWhy) keptNote += ` A postcard there is ${markWhy}.`;
     return save.export;
   }
@@ -967,7 +967,7 @@
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
-      const r = await drawStill(viewContext(), scene, envelope(b as Bookmark & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
+      const r = await drawStill(viewContext(), scene, envelope(b as Card & { at_yr: number }, { how: "here" }, { id: b.id, name: b.name }), 1200);
       return r.ok ? r.photo.canvas : r.why;
     },
     takePostcard: () => {
@@ -1005,28 +1005,51 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
-  // The "this needs" sheet (SP4): what the pack needs that the stack lacks, Explorers' plan for it, and, once fetched
-  // and checked, the packs that go below it.
-  let needSheet = $state<{ plan: NeedsPlan | null; why: string | null; suggests: string[]; busy: boolean; docs: PackDoc[] | null } | null>(null);
+  // The "this needs" sheet (SP4): every pack the opened one needs, with the version this campaign has, the version it
+  // needs and what Explorers has (Alex, 14 Dec 2026). Nothing is fetched until the GM chooses the needed versions or
+  // the newest, unless this device was told not to ask; once fetched and checked, the packs go below it (an upgrade
+  // takes its old version's place).
+  let needSheet = $state<{ sheet: NeedsSheet | null; rows: NeedRow[]; why: string | null; suggests: string[]; busy: boolean; docs: PackDoc[] | null; chose: NeedsChoice | null; auto: boolean } | null>(null);
+  let needsDontAsk = $state(false);
+  // Needs Explorers can bring, not fetched yet: the kernel check waits for the GM's choice instead of refusing the pack.
+  const needsWaiting = $derived(!!needSheet?.sheet && !needSheet.docs && needSheet.rows.some((r) => !r.met && r.fits));
+  const deviceStore = () => (typeof localStorage === "undefined" ? undefined : localStorage);
+  function stackParts() {
+    const info = session!.stack();
+    return { base: info.base as PackDoc[], added: info.added as PackDoc[], campaign: (info.campaign as PackDoc | null) ?? null };
+  }
   function stackDocs(): PackDoc[] {
     const info = session!.stack();
-    return [...info.base, ...(info.campaign ? [info.campaign] : []), ...(info.added as PackDoc[])] as PackDoc[];
+    return [...info.base, ...(info.campaign ? [info.campaign] : [])] as PackDoc[];
   }
-  async function fetchNeeds() {
+  /** What a choice would fetch, for its button (nothing: no button). */
+  function choiceOf(choice: NeedsChoice) {
+    return needSheet?.sheet && session ? choicePlan($state.snapshot(needSheet.sheet) as NeedsSheet, choice, stackParts()) : null;
+  }
+  async function fetchNeeds(choice: NeedsChoice, auto = false) {
     const o = given;
-    if (!needSheet?.plan || !session || o?.sniffed.kind !== "pack") return;
-    needSheet.busy = true;
-    const r = await fetchPlanned($state.snapshot(needSheet.plan) as NeedsPlan, stackDocs(), timedFetch);
+    if (!needSheet?.sheet || !session || o?.sniffed.kind !== "pack") return;
+    const c = choiceOf(choice);
+    if (!c || !c.plan.packs.length) return;
+    if (!auto && needsDontAsk) deviceStore()?.setItem(NEEDS_CHOICE_KEY, choice);
+    needSheet = { ...needSheet, busy: true, chose: choice, auto };
+    const replaced = new Set(c.replaces);
+    const r = await fetchPlanned(c.plan, stackDocs().filter((p) => !replaced.has(p.id)), timedFetch);
     if (!r.ok) {
       needSheet = { ...needSheet, busy: false, why: r.why };
       return;
     }
     const docs = r.packs.map((x) => x.doc);
     // Each fetched pack is named in saves by the link it came from (save size, 6 Dec 2026).
-    for (const p of needSheet.plan.packs) packCameFrom(p, p.metaUrl);
+    for (const p of c.plan.packs) packCameFrom(p, p.metaUrl);
     needSheet = { ...needSheet, busy: false, docs, why: null };
     packCheck = null;
-    packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
+    packCheck = await previewStack(session, scene, $state.snapshot([...stackWith(session.stack().added as PackDoc[], docs), o.sniffed.doc as PackDoc]) as PackDoc[], { report: (o.sniffed.doc as PackDoc).id });
+  }
+  /** "Ask me next time": the device forgets its standing answer. */
+  function askNeedsAgain() {
+    deviceStore()?.removeItem(NEEDS_CHOICE_KEY);
+    if (needSheet) needSheet = { ...needSheet, auto: false };
   }
   async function offerFile(name: string, given_bytes: Uint8Array, from?: ExplorersListing, link?: string) {
     // A downloaded campaign (and any gzipped file) is unzipped first (save size, 6 Dec 2026).
@@ -1051,14 +1074,20 @@
       const info = session.stack();
       const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
       if (!bad) {
-        const unmet = unmetNeeds(sniffed.doc as PackDoc, stackDocs());
-        if (unmet.needs.length) {
-          needSheet = { plan: null, why: null, suggests: unmet.suggests.map((n) => n.id), busy: true, docs: null };
-          const r = await askPlan(unmet.needs, timedFetch);
-          needSheet = { ...needSheet, busy: false, ...(r.ok ? { plan: r.plan } : { why: r.why }) };
+        const doc = sniffed.doc as PackDoc;
+        const suggests = unmetNeeds(doc, stackDocs()).suggests.map((n) => n.id);
+        if (Array.isArray(doc.requires) && doc.requires.length) {
+          needSheet = { sheet: null, rows: [], why: null, suggests, busy: true, docs: null, chose: null, auto: false };
+          const r = await askNeeds(doc, stackParts(), timedFetch);
+          needSheet = r.ok
+            ? r.sheet ? { ...needSheet, busy: false, sheet: r.sheet, rows: r.sheet.rows } : null
+            : { ...needSheet, busy: false, rows: r.rows, why: r.why };
+          // This device said not to ask: fetch as it chose, and say so.
+          const standing = readNeedsChoice(deviceStore());
+          if (standing && needSheet?.sheet) await fetchNeeds(standing, true);
         }
       }
-      packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
+      if ((!packCheck && !needsWaiting) || bad) packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
     }
   }
   async function pickFile(e: Event) {
@@ -1096,7 +1125,7 @@
     }
     if (k === "pack" && session && packCheck?.ok) {
       if (o.link) packCameFrom(o.sniffed.doc as PackDoc, o.link);
-      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...stackWith(session.stack().added as PackDoc[], needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
   }
@@ -2665,6 +2694,10 @@
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
     travel,
+    travelPlay: () => {
+      if (!share?.travel()) return "no travelogue on air is waiting for Play";
+      share.play();
+    },
     desk: chooseDesk,
     depth: (d) => chooseDepth(d ?? DEPTHS[(DEPTHS.findIndex((x) => x.value === depth) + 1) % DEPTHS.length]!.value),
     lens: (id) => {
@@ -2715,7 +2748,7 @@
     takePostcard: (then = "wall") => {
       // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
       const b = markHere();
-      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
@@ -3155,22 +3188,38 @@
         <p class="row"><button type="button" data-bring-v3 onclick={openOpened}>Bring it in</button></p>
       {:else if given.sniffed.kind === "pack"}
         {#if needSheet}
+          {@const needed = choiceOf("needed")}
+          {@const newest = choiceOf("newest")}
+          {@const newestDiffers = !!newest?.plan.packs.length && JSON.stringify(newest.plan.packs.map((p) => p.id + p.version)) !== JSON.stringify(needed?.plan.packs.map((p) => p.id + p.version) ?? [])}
           <div class="needs" data-needs>
-            {#if needSheet.busy && !needSheet.plan}<p class="hint">It needs other packs. Asking Explorers where they are…</p>
-            {:else if needSheet.plan}
-              <p data-needs-words><b>{sheetWords((given.sniffed.doc as PackDoc).id, needSheet.plan, session ? stackDocs() : [], bytesWords)}</b>{needSheet.docs ? ". Fetched, and every file matches its listing." : "."}</p>
-              {#if needSheet.plan.packs.length}<ul class="hint">
-                {#each needSheet.plan.packs as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}
-              </ul>{/if}
-              {#each needSheet.plan.missing as m (m.id + m.range)}<p role="alert" data-needs-missing={m.id}>{m.id} {m.range}, needed by {m.neededBy}: {m.why}</p>{/each}
-              {#if needSheet.plan.cut}<p class="hint">The plan stopped at Explorers' limit of 32 packs or 8 levels, so it may not be complete.</p>{/if}
-              {#if !needSheet.docs && needSheet.plan.packs.length}<p class="row"><button type="button" data-needs-fetch disabled={needSheet.busy} onclick={fetchNeeds}>{needSheet.busy ? "Fetching…" : "Fetch them and check"}</button></p>{/if}
+            {#if needSheet.busy && !needSheet.sheet && !needSheet.rows.length}<p class="hint">It needs other packs. Asking Explorers which it has…</p>{/if}
+            {#if needSheet.rows.length}
+              <p><b>{(given.sniffed.doc as PackDoc).id} needs:</b></p>
+              <ul class="hint">{#each needSheet.rows as r (r.id)}<li data-needs-row={r.id} data-needs-met={r.met ? "yes" : "no"}>{needRowWords(r)}</li>{/each}</ul>
+            {/if}
+            {#if needSheet.sheet}
+              {#each needSheet.sheet.fit.missing as m (m.id + m.range)}<p role="alert" data-needs-missing={m.id}>{m.id} {m.range}, needed by {m.neededBy}: {m.why}</p>{/each}
+              {#if needSheet.sheet.fit.cut || needSheet.sheet.newest.cut}<p class="hint">Explorers' answer stopped at its limit of 32 packs or 8 levels, so it may not be complete.</p>{/if}
+              {#if needSheet.docs}
+                <p data-needs-words>Fetched {needSheet.docs.length} {needSheet.docs.length === 1 ? "pack" : "packs"} ({needSheet.chose === "newest" ? "the newest versions" : "the versions it needs"}), and every file matches its listing.</p>
+                {#if needSheet.auto}<p class="hint" data-needs-auto>Fetched without asking, as you chose on this device. <button type="button" class="linkbtn" data-needs-ask-again onclick={askNeedsAgain}>Ask me next time</button></p>{/if}
+              {:else if needed?.plan.packs.length || newestDiffers}
+                <p class="hint">Should it get them from Explorers?</p>
+                <ul class="hint">{#each (needed?.plan.packs.length ? needed.plan.packs : newest?.plan.packs ?? []) as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}</ul>
+                {#if newestDiffers && needed?.plan.packs.length}<p class="hint" data-needs-newest-list>The newest instead: {newest!.plan.packs.map((p) => `${p.id} ${p.version}`).join(", ")}.</p>{/if}
+                <p class="row">
+                  {#if needed?.plan.packs.length}<button type="button" data-needs-fetch disabled={needSheet.busy} onclick={() => fetchNeeds("needed")}>{needSheet.busy && needSheet.chose === "needed" ? "Fetching…" : `Get the versions it needs (${bytesWords(needed.plan.totalBytes)})`}</button>{/if}
+                  {#if newestDiffers}<button type="button" data-needs-newest disabled={needSheet.busy} onclick={() => fetchNeeds("newest")}>{needSheet.busy && needSheet.chose === "newest" ? "Fetching…" : `Get the newest (${bytesWords(newest!.plan.totalBytes)})`}</button>{/if}
+                </p>
+                <label class="hint"><input type="checkbox" data-needs-dont-ask bind:checked={needsDontAsk} /> Don't ask next time: do the same whenever a pack needs others</label>
+              {/if}
             {/if}
             {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
             {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
           </div>
         {/if}
-        {#if !packCheck}<p class="hint">Checking it with the kernel…</p>
+        {#if needsWaiting}<p class="hint" data-needs-waiting>Once it has the packs it needs, the kernel checks it here.</p>
+        {:else if !packCheck}<p class="hint">Checking it with the kernel…</p>
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
