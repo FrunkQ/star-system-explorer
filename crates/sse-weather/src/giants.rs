@@ -1762,7 +1762,9 @@ fn applies(f: &str, l: &GiantLayout) -> bool {
 fn zones(l: &GiantLayout) -> Vec<u32> {
     (2..l.jets)
         .step_by(2)
-        .filter(|&k| sse_climate::circulation::giant_band_lat(l.jets, (k + 1) as f64) <= l.polar_jet_lat_deg)
+        .filter(|&k| {
+            sse_climate::circulation::giant_band_lat(l.jets, (k + 1) as f64) <= l.polar_jet_lat_deg
+        })
         .collect()
 }
 
