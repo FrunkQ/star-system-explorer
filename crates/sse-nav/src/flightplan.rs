@@ -1138,7 +1138,16 @@ impl FlightLog {
 
     /// The span a track draws by default: the voyage under way at `now_s`
     /// (or the last before it) and the one before that, with any plan ahead.
-    pub fn track_span(&self, now_s: i64) -> Option<(i64, i64)> {
+    /// A craft that has circled the star a full lap or more since it was last steered is drawn on that orbit alone
+    /// (Alex, 15 Dec 2026: Venera-2 in 1971 "should really show its current orbit", not the transfer it once flew).
+    pub fn track_span(&self, now_s: i64, eph: &dyn Ephemeris) -> Option<(i64, i64)> {
+        if let Some(i) = self.pieces.iter().rposition(|p| p.from_s <= now_s) {
+            let p = &self.pieces[i];
+            let lap = self.lap_s(i, eph);
+            if travels(&p.state) && lap < i64::MAX && now_s.saturating_sub(p.from_s) >= lap {
+                return Some((p.from_s, self.drawn_end(i, now_s)));
+            }
+        }
         let vs = self.voyages();
         let begun: Vec<&(usize, usize)> = vs
             .iter()
@@ -1175,6 +1184,14 @@ impl FlightLog {
         }
         let a3 = elements.a_m * elements.a_m * elements.a_m;
         m::round(2.0 * m::PI * m::sqrt(a3 / mu)) as i64
+    }
+
+    /// Whether the craft's mission has ended by `t_s` (a `stop` of type `end_of_mission` at or before it): from then
+    /// on it drifts, dead, and the chart greys it.
+    pub fn ended_by(&self, t_s: i64) -> bool {
+        self.events.iter().any(|e| {
+            e.at_s <= t_s && matches!(&e.what, What::Stop(s) if s.kind == "end_of_mission")
+        })
     }
 
     /// The burns where a stay in orbit round a world meets a flight (TV2):

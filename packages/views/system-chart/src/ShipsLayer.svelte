@@ -45,7 +45,7 @@
             const p = project(k.r_m);
             return p ? [{ t_s: k.t_s, x: p[0], y: p[1], ahead: k.t_s > at_s }] : [];
           });
-          return [{ construct: s.construct, sel: s.construct === selection, own: s.source === "record", runs, marks, ticks }];
+          return [{ construct: s.construct, sel: s.construct === selection, own: s.source === "record", ended: !!s.ended, runs, marks, ticks }];
         })
       : [],
   );
@@ -89,7 +89,7 @@
 
 <g class="ships" data-ships={placed.length} data-gathered={gathered.reduce((n, g) => n + g.count, 0)} data-tracks={drawn.length}>
   {#each drawn as t (t.construct)}
-    <g class="track" class:sel={t.sel} class:own={t.own} data-track={t.construct} aria-hidden="true">
+    <g class="track" class:sel={t.sel} class:own={t.own} class:ended={t.ended} data-track={t.construct} aria-hidden="true">
       {#each t.runs as r, i (i)}
         <path d={r.d} class={r.recorded ? r.pen : "unrecorded"} data-pen={r.recorded ? r.pen : "not-recorded"}><title>{r.words}</title></path>
       {/each}
@@ -111,7 +111,9 @@
       class="ship"
       class:sel={p.sel}
       class:own={p.own}
+      class:ended={p.s.ended}
       data-ship={p.s.construct}
+      data-ended={p.s.ended ? "" : undefined}
       data-kind={p.s.kind}
       role="button"
       tabindex="0"
@@ -124,7 +126,7 @@
       <path d="M{p.x + 6} {p.y}L{p.x - 4} {p.y - 4}L{p.x - 2} {p.y}L{p.x - 4} {p.y + 4}Z" transform="rotate({p.deg} {p.x} {p.y})" />
       {#if p.sel}<circle class="ring" cx={p.x} cy={p.y} r="10" />{/if}
       {#if names && (p.own || p.sel)}<text class="sname" x={p.x + 9} y={p.y + 14}>{p.s.name || p.s.construct}</text>{/if}
-      <title>{p.s.name || p.s.construct}: {p.s.words}</title>
+      <title>{p.s.name || p.s.construct}: {p.s.words}{p.s.ended ? " (its mission is over: drifting)" : ""}</title>
     </g>
   {/each}
 </g>
@@ -151,6 +153,12 @@
   .track path.unrecorded {
     stroke-dasharray: 1 4;
     stroke-linecap: round;
+    opacity: 0.5;
+  }
+  /* Past its end of mission (Alex, 15 Dec 2026): greyed a little, so it reads as dead and drifting. */
+  .ship.ended,
+  .track.ended {
+    filter: grayscale(1);
     opacity: 0.5;
   }
   .tick {

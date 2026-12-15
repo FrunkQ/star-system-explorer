@@ -61,3 +61,9 @@ Venus with its mark floating on an undrawn orbit, and both cards read "In orbit 
   circling the Sun the flown track ends at its mark (under 1 km) and its orbit is one lap. Red with either fix removed.
 - Left: GCAT orbits give shape and tilt but not orientation, so a log's later orbit may not start where the earlier
   piece ended; the track shows that as a gap. Craft looks (a Shipyard model for every craft) go to their own thread.
+- Venera-2 in July 1971 (Alex, 15 Dec): a craft a lap or more into its orbit round the star is drawn on that orbit
+  alone (`track_span` takes the ephemeris for the lap), not the transfer it flew years before; check
+  `a_craft_long_on_its_orbit_draws_that_orbit_not_its_old_transfer`, red with the rule removed.
+- End of mission: a log `stop` of type `end_of_mission` marks the craft ended (`FlightLog::ended_by`); `ships_at` says
+  `ended`, the chart greys the mark and track, the card says "Mission: over, drifting". The pack carries no such
+  dates yet (GCAT gives none for craft left in space); they wait on a Wikidata fetch.

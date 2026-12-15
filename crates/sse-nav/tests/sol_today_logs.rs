@@ -823,7 +823,7 @@ fn every_track_reaches_the_craft_on_the_date_read() {
             "{id}: card reads {:?}",
             at.words
         );
-        let Some(span) = l.track_span(now) else {
+        let Some(span) = l.track_span(now, &sys) else {
             panic!("{id}: no track span while circling the star")
         };
         let tr = l.track(&sys, span.0, span.1, now, 48);
@@ -869,4 +869,28 @@ fn every_track_reaches_the_craft_on_the_date_read() {
         checked >= 100,
         "only {checked} craft circling the Sun in 2026"
     );
+}
+
+/// A craft a lap or more into its orbit round the Sun is drawn on that orbit alone (Alex, 15 Dec 2026, Venera-2 in
+/// July 1971: "it should really show its current orbit", not the transfer to Venus it flew in 1965-66).
+#[test]
+fn a_craft_long_on_its_orbit_draws_that_orbit_not_its_old_transfer() {
+    let sys = sol();
+    let l = &logs()["venera-2"];
+    let last = l.pieces.last().unwrap();
+    let july_1971 = FIX_J2000 - 899_000_000;
+    assert!(july_1971 > last.from_s + 31_557_600, "well past the fly-by");
+    let span = l.track_span(july_1971, &sys).unwrap();
+    assert_eq!(
+        span.0, last.from_s,
+        "drawn from the orbit it is on, not the transfer"
+    );
+    let tr = l.track(&sys, span.0, span.1, july_1971, 48);
+    assert!(
+        tr.runs.iter().all(|r| r.from_s >= last.from_s),
+        "no transfer arc drawn"
+    );
+    // Just after the fly-by it is still drawn with the transfer that brought it there.
+    let after = last.from_s + 30 * 86_400;
+    assert!(l.track_span(after, &sys).unwrap().0 < last.from_s);
 }
