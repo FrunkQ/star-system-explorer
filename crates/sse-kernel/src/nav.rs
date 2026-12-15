@@ -25,6 +25,9 @@ pub(crate) enum Source<'a> {
         ports: &'a [String],
         /// Read each body's air too (a ship at a world).
         air: bool,
+        /// The universe's seed: a body with no dated phase is placed by the
+        /// same draw `orbits_at` makes, so NAV and the chart agree.
+        seed: Option<&'a sse_core::Seed>,
     },
 }
 
@@ -105,6 +108,7 @@ fn from_system(
     run: Option<&SystemRun>,
     ports: &[String],
     with_air: bool,
+    seed: Option<&sse_core::Seed>,
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
@@ -165,31 +169,101 @@ fn from_system(
                     .and_then(|a| w.facts.get(&a))
                     .and_then(|r| num(r.get("body.rotation_period")))
                     .filter(|d| d.is_finite() && *d != 0.0),
+                // Set with its elements below, from where the chart places it.
+                motion: None,
             }
         })
         .collect();
     let now_s = crate::adopt::present_of(&spec) as f64;
     let t_read = (w.at_s != i64::MAX).then_some(w.at_s as f64);
-    Ok((
-        NavSystem {
-            name: spec.name.clone(),
-            star_mass_msun: spec.star_mass,
-            star_luminosity_lsun: lum,
-            star_radius_rsun: radius,
-            t0_s: now_s,
-            bodies,
-            belts: spec
-                .debris
-                .iter()
-                .map(|d| Belt {
-                    name: d.name.clone(),
-                    a_in_au: d.a_in_au,
-                    a_out_au: d.a_out_au,
-                })
-                .collect(),
-        },
-        t_read,
-    ))
+    let mut sys = NavSystem {
+        name: spec.name.clone(),
+        star_mass_msun: spec.star_mass,
+        star_luminosity_lsun: lum,
+        star_radius_rsun: radius,
+        t0_s: now_s,
+        bodies,
+        belts: spec
+            .debris
+            .iter()
+            .map(|d| Belt {
+                name: d.name.clone(),
+                a_in_au: d.a_in_au,
+                a_out_au: d.a_out_au,
+            })
+            .collect(),
+    };
+    one_ephemeris(&mut sys, &w.facts, system, seed);
+    Ok((sys, t_read))
+}
+
+/// How far either side of NAV's reference time a planet is placed to read its
+/// velocity, s.
+const STATE_STEP_S: i64 = 60;
+
+/// One ephemeris for flights and the chart: each planet's elements at NAV's
+/// reference time are the osculating elements of where `orbits_at` puts it
+/// then and how it moves (a measured motion model, a dated phase at its own
+/// epoch, or the seed's draw), so a course solved to a world arrives where the
+/// chart draws that world. The raw facts alone miss both: a world on a motion
+/// model (the real Sol's VSOP87 planets) has no elements written, and a
+/// dated phase is at its own epoch, not at the system's present. A plain
+/// orbit is then two-body from there, exactly as the chart draws it; a body
+/// on a motion model also carries the model, so NAV reads the series at
+/// every date as the chart does (`NavSystem::at_date`) and a decades-long
+/// flight's fly-bys meet the world. A planet `orbits_at` cannot place, or
+/// whose state is not a bound orbit, keeps the facts' elements.
+fn one_ephemeris(
+    sys: &mut NavSystem,
+    facts: &crate::adopt::Facts,
+    system: &Address,
+    seed: Option<&sse_core::Seed>,
+) {
+    let t0 = sys.t0_s as i64;
+    let placed = crate::orbits::orbits_at(
+        facts,
+        system,
+        &[t0 - STATE_STEP_S, t0, t0 + STATE_STEP_S],
+        seed,
+    );
+    let star_mu = sys.mu();
+    for b in &mut sys.bodies {
+        let Some(p) = placed
+            .iter()
+            .find(|p| p.placed && p.address == b.address && p.at.len() == 3)
+        else {
+            continue;
+        };
+        // A body on a motion model is placed by that model at every date,
+        // as the chart places it (its elements below stay for sizes: Hill
+        // radius, parking orbits).
+        if let Some(note) = p.motion.as_ref().filter(|n| n.unused.is_none()) {
+            b.motion = p
+                .address
+                .parse::<Address>()
+                .ok()
+                .and_then(|a| crate::orbits::anchor_of(facts, &a))
+                .map(|anchor_s| sse_nav::NavMotion {
+                    model: note.model.clone(),
+                    anchor_s,
+                });
+        }
+        let (before, now, after) = (&p.at[0], &p.at[1], &p.at[2]);
+        let v = [0, 1, 2].map(|k| (after.r_m[k] - before.r_m[k]) / (2 * STATE_STEP_S) as f64);
+        let Some([a, e, inc, node, peri, mean]) =
+            crate::orbits::elements_from_state(now.r_m, v, star_mu + b.mu())
+        else {
+            continue;
+        };
+        let deg = 180.0 / m::PI;
+        let wrap = |x: f64| x.rem_euclid(360.0);
+        b.a_au = a / sse_core::quantity::consts::AU;
+        b.e = e.min(0.9);
+        b.i_deg = inc * deg;
+        b.node_deg = wrap(node * deg);
+        b.varpi_deg = wrap((node + peri) * deg);
+        b.mean_longitude_deg = wrap((node + peri + mean) * deg);
+    }
 }
 
 /// A surface body's air as the entry checks read it: S7's guess from its
@@ -507,7 +581,8 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
             run,
             ports,
             air,
-        } => from_system(ch, system, at_s, run, ports, air)?,
+            seed,
+        } => from_system(ch, system, at_s, run, ports, air, seed)?,
     })
 }
 

@@ -12,7 +12,7 @@
 //!
 //! The models are the published series as cited pack tables
 //! (`packs/base-sol/motion/`, built by `scripts/build-sol-motion.py`), built
-//! into the kernel's shipped scenario (`scenario.rs`), read once and kept.
+//! in (`sse_time::series::BUILT_IN`), read once and kept.
 
 use sse_core::math as m;
 use sse_time::earth::EarthOrientation;
@@ -92,21 +92,15 @@ pub fn spin_elements() -> &'static SpinTable {
     })
 }
 
-/// Every motion model the kernel holds, by id.
+/// Every motion model the kernel holds, by id (the built-in series NAV
+/// reads too).
 pub fn models() -> &'static BTreeMap<String, Series> {
-    static CELL: OnceLock<BTreeMap<String, Series>> = OnceLock::new();
-    CELL.get_or_init(|| {
-        crate::scenario::MOTION_TABLES
-            .iter()
-            .map(|p| Series::from_json(sse_builtin::text(p)).expect("built-in motion table"))
-            .map(|s| (s.id.clone(), s))
-            .collect()
-    })
+    sse_time::series::models()
 }
 
 /// The model of this id.
 pub fn model(id: &str) -> Option<&'static Series> {
-    models().get(id)
+    sse_time::series::model(id)
 }
 
 /// Which way the Earth faces at a date.
@@ -122,10 +116,10 @@ pub fn earth() -> &'static EarthOrientation {
 /// treat as TDB: the two differ by under 2 ms). The gap from the anchor is
 /// taken in whole seconds first, so no absolute time is held in a double.
 pub fn jd(at_s: i64, anchor_s: i64) -> f64 {
-    sse_time::series::J2000_JD + (at_s - anchor_s) as f64 / sse_core::sheet::DAY
+    sse_time::series::jd_since_j2000((at_s - anchor_s) as f64)
 }
 
 /// Julian date back to universe seconds (to the nearest second).
 pub fn at_s(jd: f64, anchor_s: i64) -> i64 {
-    anchor_s + m::round((jd - sse_time::series::J2000_JD) * sse_core::sheet::DAY) as i64
+    anchor_s + m::round(sse_time::series::seconds_since_j2000(jd)) as i64
 }

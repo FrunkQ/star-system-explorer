@@ -92,6 +92,7 @@ fn ideal() -> NavSystem {
         belts: None,
         air: None,
         day_s: None,
+        motion: None,
     };
     NavSystem {
         name: "ideal".into(),

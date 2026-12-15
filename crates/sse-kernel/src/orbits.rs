@@ -787,7 +787,7 @@ type Read = (
 
 /// The universe second of J2000.0 for `a`'s system, from the anchor fact on
 /// the top of its host chain (the root star).
-fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
+pub(crate) fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
     let mut at = a.clone();
     for _ in 0..64 {
         if let Some(v) = facts
