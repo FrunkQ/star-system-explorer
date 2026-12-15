@@ -58,6 +58,12 @@ pub struct Aerosol {
     /// darkens with the sunlight its particles have taken in); absent: 1, as the sheet.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub absorption: f64,
+    /// Where the layer peaks, bar; absent: over the top of the air.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_bar: Option<f64>,
+    /// Its width about that peak in ln p (a Gaussian's e-folding half-width); 0: a thin layer.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub width_ln_p: f64,
 }
 
 /// One height layer of one cell.

@@ -338,20 +338,20 @@
       "mass_msun": 4.204247461298211
     },
     {
-      "age_yr": 44213328.14781626,
+      "age_yr": 32933588.891245734,
       "code": "NS",
       "family": "neutron-star",
       "feh": 0.0,
       "kind": "NS",
-      "mass_msun": 15.502611551459756
+      "mass_msun": 12.866053458708272
     },
     {
-      "age_yr": 8750349.417974392,
+      "age_yr": 18273038.306489542,
       "code": "BH",
       "family": "black-hole",
       "feh": 0.0,
       "kind": "BH",
-      "mass_msun": 57.16384849555048
+      "mass_msun": 47.441886046612495
     }
   ],
   "tables": {

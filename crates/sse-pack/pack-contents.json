@@ -163,7 +163,8 @@
         "station_skin",
         "built_materials",
         "built_textures",
-        "holding_cards"
+        "holding_cards",
+        "postcard_sets"
       ]
     }
   ],

@@ -217,7 +217,11 @@ pub fn conditions(model: &PatchModel, site: &Site) -> Conditions {
     let r = site.r_kpc;
     let imf = &model.imf;
     let mean_mass = imf.mean().expect("power-law IMFs have a mean");
-    let cc_frac = 1.0 - imf.cdf(model.cc_sn_min_mass).expect("numeric");
+    // The lightest collapse, from the one remnant rule (`crate::death`).
+    let cc_frac = 1.0
+        - imf
+            .cdf(crate::death::collapse_min_msun(0.0))
+            .expect("numeric");
     let cc_per_msun = cc_frac / mean_mass;
 
     // Cohorts: population shares, cut at the epoch.
@@ -384,7 +388,7 @@ fn glow_rates(model: &PatchModel, cohorts: &[CohortState], t: f64) -> GlowRates 
     let cdf = |x: f64| imf.cdf(x).expect("numeric");
     let life = |mass: f64| g.sun_life_gyr * m::pow(mass, -g.lifetime_slope);
     let mass_at = |life_gyr: f64| m::pow(life_gyr / g.sun_life_gyr, -1.0 / g.lifetime_slope);
-    let cc_min = model.cc_sn_min_mass;
+    let cc_min = crate::death::collapse_min_msun(0.0);
     let top = 150.0_f64;
     const BINS: usize = 64;
     let (mut wd_rate, mut shed, mut ionising) = (0.0, 0.0, 0.0);
@@ -408,7 +412,7 @@ fn glow_rates(model: &PatchModel, cohorts: &[CohortState], t: f64) -> GlowRates 
                 let mid = m::sqrt(a * b);
                 let rate = per_gyr * share;
                 wd_rate += rate;
-                shed += rate * (mid - (g.wd_a * mid + g.wd_b)).max(0.0);
+                shed += rate * (mid - crate::death::lone(mid, 0.0).mass_msun).max(0.0);
             }
         }
         // Alive now and ionising.

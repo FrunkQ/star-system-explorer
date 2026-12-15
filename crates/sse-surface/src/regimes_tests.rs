@@ -215,10 +215,11 @@ fn storm_reach_changes_no_bit() {
     let (j, _) = surface_of("Jupiter", Some(9.93));
     let c = j.clouds.as_ref().unwrap();
     let rk = 69_911.0;
-    // The deck as it was worked out before KR5.
+    // The deck as it was worked out before KR5 (bands even in latitude since 14 Dec 2026).
     let before = |v: [f64; 3]| {
         let nb = c.band_edges_deg.len() - 1;
-        let x = (v[2].abs().min(1.0) + 1.0) * 0.5 * nb as f64;
+        let lat = m::asin(v[2].abs().min(1.0)) * (180.0 / m::PI);
+        let x = (lat / 90.0 + 1.0) * 0.5 * nb as f64;
         let sign = if (c.jets as usize).is_multiple_of(2) {
             1.0
         } else {

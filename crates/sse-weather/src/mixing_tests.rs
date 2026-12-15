@@ -138,7 +138,9 @@ fn jb3_jupiters_mixing() {
     assert!(p.stir_horizon_days > 1.0 && p.stir_horizon_days < 2.0 * p.renewal_days);
     assert!(p.old_weight > 0.0 && p.old_weight < 1.0);
     // Held jets (absolute): on every eastward jet below 60° the hold cuts the rate to a hundredth of its free value.
-    assert!(ratios.len() >= 10, "eastward jets {}", ratios.len());
+    // Jupiter's eastward jets below 60°: four a hemisphere with bands even in latitude (5 to 6 before 14 Dec 2026,
+    // when the bands were even in sin(latitude)); 8 with Alex's yes, 15 Dec 2026.
+    assert!(ratios.len() >= 8, "eastward jets {}", ratios.len());
     assert!(worst < 0.01, "held over free on a core {worst:e}");
     // Not every edge is held: the eddies still mix inside their bands.
     assert!(p.k_m2_s.iter().filter(|k| **k > 0.1 * most).count() > MIX_ROWS / 4);

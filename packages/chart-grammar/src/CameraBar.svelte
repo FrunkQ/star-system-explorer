@@ -6,6 +6,9 @@
        meter says) and the lens in mm; the plate (f-number, ISO, mm, degrees across); the sensor, stepped along the
        spectrum from X-ray to Radio, its name opening the sensor panel. Auto opens small, the shutter and a line of what
        it would take, with More and Less.
+     - Small is quiet (Alex 15 Dec 2026: "a bit big and prominent on every page - a bit more subtle"): a slim, faint pill
+       that comes up to full strength under the pointer or the keyboard, the line of what it would take shown only then,
+       above the pill, so nothing moves.
      - Wireframe and 3D are drawings: no exposure to set, so the lens, the HUD list and the shutter.
      - A Chart is a diagram centred on its level: the shutter alone, a postcard of it being the way back.
      - When the picture is brighter than an eye would see it, a note says by how much, with "See as the eye".
@@ -190,7 +193,7 @@
     </div>
   {/if}
 
-  <div class="body" role="group" aria-label="Camera">
+  <div class="body" class:quiet={size === "small"} class:held={!!box} role="group" aria-label="Camera">
     {#if kind !== "chart"}
       {#if size === "small"}
         <div class="small">
@@ -236,7 +239,7 @@
     {#if kind === "chart" && has("hud")}<button type="button" class="side" aria-expanded={box === "hud"} title="What is drawn over the chart, and so on the postcard" onclick={(e) => toggle("hud", e)} data-bar-hud>HUD ▾</button>{/if}
     {#if has("shutter")}
       <button type="button" class="shutter" aria-label="Take a postcard" title="Take a postcard of this view: where, how, when and in what light. Controls are never on it." onclick={take} data-shutter-button>
-        <span><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5" /><path d="M12 2.5l4.6 8M21.3 10.2h-9.2M19.4 18l-4.6-8M12 21.5l-4.6-8M2.7 13.8h9.2M4.6 6l4.6 8" /></svg></span>
+        <span><svg aria-hidden="true" width={size === "small" ? 18 : 22} height={size === "small" ? 18 : 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9.5" /><path d="M12 2.5l4.6 8M21.3 10.2h-9.2M19.4 18l-4.6-8M12 21.5l-4.6-8M2.7 13.8h9.2M4.6 6l4.6 8" /></svg></span>
       </button>
     {/if}
   </div>
@@ -264,31 +267,74 @@
     flex-direction: column-reverse;
   }
   .body {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
+    padding: 6px 8px;
     background: var(--cb-ground);
     border: 1px solid var(--cb-rule);
     border-radius: 10px;
     backdrop-filter: blur(4px);
+    transition: opacity 160ms ease-out;
+  }
+  /* Small is the quiet bar: a slim pill, faint over the picture until the pointer or the keyboard comes to it. */
+  .body.quiet {
+    gap: 4px;
+    padding: 3px 3px 3px 4px;
+    background: rgba(24, 23, 21, 0.55);
+    border-color: rgba(244, 241, 232, 0.12);
+    border-radius: 999px;
+    opacity: 0.62;
+  }
+  .body.quiet:hover,
+  .body.quiet:focus-within,
+  .body.quiet.held {
+    opacity: 1;
   }
   .small {
     display: flex;
     align-items: center;
-    gap: 10px;
   }
   .mode {
-    height: 34px;
-    padding: 0 12px;
+    height: 26px;
+    padding: 0 10px;
     border: 0;
-    border-radius: 4px;
-    background: var(--cb-ink);
-    color: #1c1b19;
+    border-radius: 999px;
+    background: none;
+    color: var(--cb-ink);
     font: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+  }
+  .mode:hover {
+    background: rgba(244, 241, 232, 0.1);
+  }
+  /* What the postcard would carry: said above the pill while the pointer is on it, so the bar keeps its size. */
+  .quiet .shot {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--cb-ground);
+    color: var(--cb-muted);
+    font-size: 11px;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 2px);
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+    pointer-events: none;
+  }
+  .quiet:hover .shot,
+  .quiet:focus-within .shot {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .down .quiet .shot {
+    bottom: auto;
+    top: calc(100% + 6px);
   }
   .shot,
   .plate {
@@ -391,11 +437,23 @@
     background: var(--cb-ink);
     color: #1c1b19;
   }
+  .quiet .side {
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--cb-muted);
+    font-size: 11.5px;
+  }
+  .quiet .side:hover {
+    background: rgba(244, 241, 232, 0.1);
+    color: var(--cb-ink);
+  }
   .shutter {
-    width: 54px;
-    height: 54px;
+    width: 44px;
+    height: 44px;
     flex: none;
-    padding: 4px;
+    padding: 3px;
     border-radius: 50%;
     border: 2px solid var(--cb-ink);
     background: transparent;
@@ -410,6 +468,15 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .quiet .shutter {
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+    border-width: 1.5px;
+  }
+  .shutter:hover > span {
+    background: #fff;
   }
   .shutter:active > span {
     transform: scale(0.94);
@@ -455,9 +522,12 @@
     z-index: 7;
     color: var(--sse-ink);
   }
+  /* Down from a bar inside a card or a panel, a box starts at the bar's left edge: the quiet bar is narrower than its
+     boxes, and one centred on it would hang off the card's left side. */
   .down .pop {
     bottom: auto;
     top: calc(100% + 8px);
+    left: 0;
   }
   .pop.hud {
     width: 260px;
@@ -485,6 +555,12 @@
   }
   .relief .k {
     margin: 0;
+  }
+  /* With no pointer to come to it (a phone, a tablet), the quiet bar stays at full strength. */
+  @media (hover: none) {
+    .body.quiet {
+      opacity: 1;
+    }
   }
   @media (max-width: 760px) {
     .body {

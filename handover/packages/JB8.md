@@ -86,3 +86,44 @@ the bands are many and narrow (about 12 jets a hemisphere, evenly spaced in sin 
 winds, storms and stirring, so changing it is its own piece of work.
 
 CI follow-up (14 Dec): engine goldens `weather.json` and `weather-giants.json` re-blessed. Only Jupiter's field hash moved, from the colour change. `chromophore_is_thicker_over_belts_and_decks_carry_their_size` now checks the zone (0.015-0.025) and the belt (0.050-0.065) separately, in place of one shared 0.025-0.065 range.
+
+## Broad belts and darker belts (14 Dec 2026)
+
+After PR 1180 deployed, Jupiter filmed on Alex's RTX 4070 still read pale cream with faint bands. Two causes, fixed in
+one piece of work:
+
+1. Band layout. `giant_jets` counts round(½ sqrt(aΩ/U)) jets, which is the half circumference over one Rhines width
+   at the equator; that count holds only if the width is the same at every latitude, yet `giant_band_edges` spaced
+   the edges evenly in sin(latitude), which narrows the equatorial bands (Jupiter about 4°, against its ±7° zone and
+   7 to 18° belt). The eddy speed is now taken to fall poleward with the band winds' own cos(latitude) envelope (the
+   jets' own speed sets their spacing, near u_yy ≈ β, Ingersoll et al. 1981), so β and U fall together and every
+   band is one Rhines width: edges evenly spaced in latitude, the count unchanged. One band coordinate,
+   `giant_band_x` / `giant_band_lat` in sse_climate, replaces the sin mapping in giants.rs (zones, winds, storm
+   placement, vortex contact), eddies.rs (bands, now with their true areas), stirred.rs `band_of`, regimes.rs (S6
+   albedo) and the renderer (stirred-carry.ts `bandX`/`bandOf`, stirred-pack.ts, stirred-gpu.ts `agesAt`). Jupiter's
+   bands are now 6.4° wide (fudge row 0400/0180 updated).
+2. Belt colour. The colour column drew every colourant as a thin layer over the top of the air. Braude et al. 2020's
+   chromophore Gaussians peak at 0.61 bar over the belt and 0.30 bar over the zone (width 0.25 in ln p), and over
+   the belt that overlaps the top of the main cloud. Colourant rows can now say where they sit (`at_bar` belt/zone,
+   `width_ln_p`), the aerosol carries it (`at_bar`, `width_ln_p` in the weather contract), and `sse_light::column`
+   places a haze at its height, mixing it through the part of a whole-cover deck it shares heights with (one
+   volume: depths, albedos and asymmetries added by extinction and scattering). That flattened the belt's colour
+   across the spectrum as Hubble shows, but Braude's belt amount through this column still left the belt 12% too
+   light in green, so the belt's `reference.tau` is refit to OPAL's NEB (0.078, Braude's ×1.3, inside Sromovsky et
+   al. 2017's range) with `zone_share` 0.246 keeping the zone's 13 Dec amount. Fudge row pq13-chromophore-amount.
+
+| Jupiter 2015a, 395/502/631 nm | Equatorial Zone | North Equatorial Belt | belt over zone |
+|---|---|---|---|
+| Hubble OPAL | 0.609/0.859/0.869 | 0.340/0.539/0.686 | 0.56/0.63/0.79 |
+| 13 Dec (PR 1180) | 0.641/0.794/0.829 | 0.316/0.602/0.728 | 0.49/0.76/0.88 |
+| 14 Dec | 0.646/0.794/0.829 | 0.318/0.560/0.712 | 0.49/0.70/0.86 |
+
+Checks: `jupiters_belts_and_zones_stand_against_hubble` now allows 0.10 on belt over zone (was 0.15) and holds the
+belt within 10% of Hubble's at each wavelength, and the North Equatorial Belt must be at least 6° wide (Hubble's
+about 11; now 8 in 2° rows). Run against the 13 Dec code it is red. `a_haze_inside_a_cloud_is_mixed_through_the_part_it_shares`
+(sse-light) covers the column.
+
+Left open, honestly: the zone is now most of the gap (0.79 in green against 0.86, and too bright in violet); one
+chromophore index for belts and zones cannot give both (Simon-Miller et al. 2001 argue for more than one colouring
+agent). Jupiter's jets close up poleward faster than cos(latitude) allows; the next step there is an eddy speed by
+latitude from each giant's own heat flux.

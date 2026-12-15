@@ -182,7 +182,46 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
   });
 }
 
+/**
+ * How much of the star's disc the eye sees past the ground (0 to 1): the ground's highest angle above the eye along
+ * the star's bearing, against the star's elevation and angular radius (the share of the disc's height above it).
+ * `groundAt(x, y)` is the ground's height in the site's frame (m); the curve is taken off with the distance from the
+ * site, as the meshes are laid. Steps grow by a twelfth from 10 m out to `reach_m`.
+ */
+export function sunSeenFrom(eye: readonly [number, number, number], sun: readonly [number, number, number], sun_radius: number, radius_m: number, reach_m: number, groundAt: (x: number, y: number) => number): number {
+  const flat = Math.hypot(sun[0], sun[1]);
+  const elev = Math.atan2(sun[2], flat);
+  if (elev < -sun_radius - 0.2) return 0;
+  if (flat < 1e-9) return 1;
+  const ux = sun[0] / flat;
+  const uy = sun[1] / flat;
+  let top = -Math.PI / 2;
+  for (let s = 10; s <= reach_m; s *= 13 / 12) {
+    const x = eye[0] + ux * s;
+    const y = eye[1] + uy * s;
+    const z = groundAt(x, y) - curveDrop(Math.hypot(x, y), radius_m);
+    if (!Number.isFinite(z)) continue;
+    top = Math.max(top, Math.atan2(z - eye[2], s));
+  }
+  const r = Math.max(sun_radius, 1e-6);
+  return Math.min(1, Math.max(0, (elev - top + r) / (2 * r)));
+}
+
 /** One point of ground for a mesh: height above the datum, and what lies there. */
+/** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
+export const COVER_ICE = 4;
+
+/**
+ * Whether a cover is drawn as a liquid's own surface over the floor (the sea's mesh, smooth, no rocks, no structure):
+ * water, magma and hydrocarbon wherever they lie, and ice only where it floats on a sea (its floor below the sea's
+ * level, `depth` > 0). Ice on land is solid ground: Everest's summit and glaciers are drawn as ground in the ice's own
+ * colour with the snow structures and the kernel's heights (they drew as a flat sheet of "sea" at the ice's height,
+ * smooth and grey: the trailer's Everest flight, 15 Dec 2026).
+ */
+export function wetCover(cover: number, depth: number): boolean {
+  return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
+}
+
 export interface GroundPoint {
   z: number;
   cover: number;
@@ -238,8 +277,9 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       positions[k * 3 + 1] = y;
       positions[k * 3 + 2] = g.z - curveDrop(Math.hypot(x, y), radius_m);
       kernel_z[k] = g.kernel_z ?? g.z;
-      wet[k] = g.cover !== 0 ? 1 : 0;
-      depth[k] = g.cover !== 0 ? g.depth : 0;
+      const w = wetCover(g.cover, g.depth);
+      wet[k] = w ? 1 : 0;
+      depth[k] = w ? g.depth : 0;
       floor[k] = g.albedo;
       const c = groundColours(g);
       albedo.set(c.albedo, k * 3);

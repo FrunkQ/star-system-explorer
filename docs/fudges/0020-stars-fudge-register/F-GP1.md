@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-GP1 | packs/base-cosmology/pack.json stars.pairs, M dwarf row (read by crates/sse-cosmos/src/pairs.rs) | M dwarfs' mass ratios taken flat with no twins, and their eccentricities from the Sun-like row; their period spread converted from projected separations at one total mass (0.45 solar masses) | Clark et al. 2026 give rates, the single-double-triple split and a separation peak for M dwarfs but no mass-ratio or eccentricity fits | Mass-ratio and eccentricity distributions for M-dwarf pairs from a volume-limited orbit sample (Winters et al. 2019 follow-ups, Gaia DR4 orbits) | stand-in (13 Dec 2026) |

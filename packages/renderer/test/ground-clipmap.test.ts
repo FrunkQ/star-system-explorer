@@ -147,6 +147,22 @@ test("bumps shrink with size by the Hurst exponent and stop at liquid", () => {
   for (let j = L.oy; j < L.oy + 31; j += 4) for (let i = L.ox; i < L.ox + 31; i += 4) assert.equal(wet.node(k, i, j), -5);
 });
 
+test("ice on land is rough ground, ice on a sea is the flat sea", () => {
+  // Everest's summit and glaciers carry the kernel's ice cover (code 4) on land: bumps, rocks and structures as ground
+  // (they drew as a flat sheet of sea at the ice's height, 15 Dec 2026). Sea ice floats flat at the sea's level.
+  const land = new GroundClipmap({ ...setup({ detail: { roughness_m: 3 } }), tiles: [], beyond: () => ({ z: 8000, cover: 4, material: 0, albedo: 0.6 }) });
+  land.update(0, 0);
+  const k = land.levels.length - 1;
+  const L = land.levels[k]!;
+  let off = 0;
+  for (let j = L.oy; j < L.oy + 31; j += 4) for (let i = L.ox; i < L.ox + 31; i += 4) off = Math.max(off, Math.abs(land.node(k, i, j) - 8000));
+  assert.ok(off > 0.05, `land ice is bumped: ${off} m`);
+  const sea = new GroundClipmap({ ...setup({ detail: { roughness_m: 3 } }), tiles: [], sea_m: 0, beyond: () => ({ z: -5, cover: 4, material: 0, albedo: 0.6 }) });
+  sea.update(0, 0);
+  const S = sea.levels[k]!;
+  for (let j = S.oy; j < S.oy + 31; j += 4) for (let i = S.ox; i < S.ox + 31; i += 4) assert.equal(sea.node(k, i, j), -5);
+});
+
 test("the walk stands on the drawn ground, and the levels nest round the eye", () => {
   const c = new GroundClipmap(setup());
   c.update(120, -40);

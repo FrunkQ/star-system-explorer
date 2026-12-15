@@ -132,13 +132,22 @@ pub struct Deck {
     pub optical_depth: f64,
     /// The deck's middle, above height zero, m (drawn as a thin sheet there).
     pub height_m: f64,
+    /// Its base and top, m (equal to `height_m` where its thickness is not known): a haze that sits between them
+    /// splits it there, the deck's depth shared by height either side.
+    pub base_m: f64,
+    pub top_m: f64,
 }
 
-/// A haze over the decks.
+/// A haze: at its own height among the decks and the gas, or over everything where its height is not known.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Haze {
     pub material: usize,
     pub optical_depth: f64,
+    /// Where it sits, m above height zero, or None for over the top of the air.
+    pub height_m: Option<f64>,
+    /// Half its thickness, m: its depth spread evenly from `height_m − half_m` to `height_m + half_m` (0: a thin
+    /// layer).
+    pub half_m: f64,
 }
 
 /// The single-scattering albedo whose semi-infinite layer, at asymmetry g,
@@ -290,12 +299,20 @@ pub struct Painter {
     rgb_in: [f64; 3],
     deep: Vec<f64>,
     slabs: BTreeMap<(usize, i64), Vec<(f64, f64)>>,
+    /// Layers of materials mixed in one volume, by each part's material and quantised depth.
+    mixes: BTreeMap<Vec<(usize, i64)>, Layer>,
     gaps: BTreeMap<(i64, i64), Vec<(f64, f64)>>,
     /// `sse.light.add_layer` and `sse.light.slab_reflectance` in force,
     /// looked up once.
     add_block: Arc<dyn Atom>,
     slab_block: Arc<dyn Atom>,
 }
+
+/// A layer's (R, T) at each wavelength.
+type Layer = Vec<(f64, f64)>;
+
+/// Materials mixed in one volume, each at its optical depth.
+type Parts = Vec<(usize, f64)>;
 
 /// One layer's (R, T) at each wavelength from the slab block.
 fn slab(
@@ -382,6 +399,7 @@ impl Painter {
             rgb_in,
             deep,
             slabs: BTreeMap::new(),
+            mixes: BTreeMap::new(),
             gaps: BTreeMap::new(),
             add_block: crate::colour::block(ADD_LAYER),
             slab_block: crate::colour::block(SLAB),
@@ -494,27 +512,143 @@ impl Painter {
         Ok(v)
     }
 
+    /// Materials mixed in one volume (a haze inside a cloud), each at its optical depth: one layer whose depth,
+    /// single-scattering albedo and asymmetry are the parts' added by their extinction and scattering, each depth
+    /// kept to the same 2% steps as [`Painter::layer`].
+    fn mixed(&mut self, parts: &[(usize, f64)]) -> Result<Vec<(f64, f64)>, String> {
+        if let [(material, tau)] = parts {
+            return self.layer(*material, *tau);
+        }
+        let key: Vec<(usize, i64)> = parts
+            .iter()
+            .map(|(mt, t)| (*mt, m::round(m::ln(*t) * TAU_STEPS) as i64))
+            .collect();
+        if let Some(v) = self.mixes.get(&key) {
+            return Ok(v.clone());
+        }
+        let n = self.n();
+        let mats = key
+            .iter()
+            .map(|(mt, q)| {
+                Ok((
+                    self.materials.get(*mt).ok_or("no such material")?.clone(),
+                    m::exp(*q as f64 / TAU_STEPS),
+                ))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let mut tau = vec![0.0; n];
+        let mut sca = vec![0.0; n];
+        let mut gs = vec![0.0; n];
+        for (mat, t) in &mats {
+            for i in 0..n {
+                let e = t * mat.extinction[i];
+                tau[i] += e;
+                sca[i] += e * mat.omega[i];
+                gs[i] += e * mat.omega[i] * mat.asymmetry[i];
+            }
+        }
+        let v = slab(
+            &*self.slab_block,
+            |i| tau[i],
+            |i| if tau[i] > 0.0 { sca[i] / tau[i] } else { 1.0 },
+            |i| if sca[i] > 0.0 { gs[i] / sca[i] } else { 0.0 },
+            n,
+        )?;
+        self.mixes.insert(key, v.clone());
+        Ok(v)
+    }
+
     /// What a cell sends back at each wavelength: decks in any order (they
-    /// are sorted by height), hazes on top.
+    /// are sorted by height), each haze at its height, or on top where it has
+    /// none. A haze that shares heights with a whole-cover deck (between its
+    /// base and top) is mixed through that part of it, one volume of cloud
+    /// and haze, so light scattered again and again inside the cloud meets
+    /// the haze's particles on every pass, as for a colourant inside the top
+    /// of a cloud (Braude et al. 2020's profiles overlap there; Sromovsky et
+    /// al. 2017 coat the cloud's particles with it). Its share outside every
+    /// such deck is a layer at its height.
     pub fn reflectance(&mut self, decks: &[Deck], hazes: &[Haze]) -> Result<Vec<f64>, String> {
         let n = self.n();
         let mut r = self.deep.clone();
-        let mut ds: Vec<&Deck> = decks
+        // Hazes with a height: (low, high, depth per metre or the whole depth for a thin one, material, left).
+        let mut placed: Vec<(f64, f64, f64, usize, f64)> = hazes
+            .iter()
+            .filter(|h| h.optical_depth > LEAST_TAU)
+            .filter_map(|h| {
+                let z = h.height_m?;
+                let half = h.half_m.max(0.0);
+                let per = if half > 0.0 {
+                    h.optical_depth / (2.0 * half)
+                } else {
+                    0.0
+                };
+                Some((z - half, z + half, per, h.material, h.optical_depth))
+            })
+            .collect();
+        // Every piece of the column: (height, cover, parts).
+        let mut pieces: Vec<(f64, f64, Parts)> = vec![];
+        for d in decks
             .iter()
             .filter(|d| d.cover > 0.0 && d.optical_depth > LEAST_TAU)
-            .collect();
-        ds.sort_by(|a, b| a.height_m.total_cmp(&b.height_m));
-        let mut z = ds.first().map(|d| d.height_m).unwrap_or(0.0);
-        for d in ds {
-            if d.height_m > z {
-                let g = self.gap(z, d.height_m)?;
+        {
+            let whole = d.cover >= 1.0 && d.top_m > d.base_m;
+            let mut cuts: Vec<f64> = if whole {
+                placed
+                    .iter()
+                    .filter(|p| p.2 > 0.0)
+                    .flat_map(|p| [p.0, p.1])
+                    .filter(|z| *z > d.base_m && *z < d.top_m)
+                    .collect()
+            } else {
+                vec![]
+            };
+            if cuts.is_empty()
+                && !(whole
+                    && placed
+                        .iter()
+                        .any(|p| p.2 > 0.0 && p.0 < d.top_m && p.1 > d.base_m))
+            {
+                pieces.push((d.height_m, d.cover, vec![(d.material, d.optical_depth)]));
+                continue;
+            }
+            cuts.sort_by(f64::total_cmp);
+            let span = d.top_m - d.base_m;
+            let mut lo = d.base_m;
+            for hi in cuts.into_iter().chain([d.top_m]) {
+                let mid = 0.5 * (lo + hi);
+                let mut parts = vec![(d.material, d.optical_depth * (hi - lo) / span)];
+                for p in placed
+                    .iter_mut()
+                    .filter(|p| p.2 > 0.0 && p.0 <= mid && p.1 >= mid)
+                {
+                    let t = p.2 * (hi - lo);
+                    parts.push((p.3, t));
+                    p.4 -= t;
+                }
+                parts.retain(|x| x.1 > LEAST_TAU);
+                if !parts.is_empty() {
+                    pieces.push((mid, 1.0, parts));
+                }
+                lo = hi;
+            }
+        }
+        for p in &placed {
+            if p.4 > LEAST_TAU {
+                pieces.push((0.5 * (p.0 + p.1), 1.0, vec![(p.3, p.4)]));
+            }
+        }
+        pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut z = pieces.first().map(|p| p.0).unwrap_or(0.0);
+        for (height, cover, parts) in pieces {
+            if height > z {
+                let g = self.gap(z, height)?;
                 for i in 0..n {
                     r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
                 }
-                z = d.height_m;
+                z = height;
             }
-            let s = self.layer(d.material, d.optical_depth)?;
-            let c = d.cover.min(1.0);
+            let s = self.mixed(&parts)?;
+            let c = cover.min(1.0);
             for i in 0..n {
                 // Partly covered: the cloud's share of the cell sends back,
                 // the rest lets the light through.
@@ -525,7 +659,10 @@ impl Painter {
         for i in 0..n {
             r[i] = add_with(&*self.add_block, g[i].0, g[i].1, r[i])?;
         }
-        for h in hazes.iter().filter(|h| h.optical_depth > LEAST_TAU) {
+        for h in hazes
+            .iter()
+            .filter(|h| h.optical_depth > LEAST_TAU && h.height_m.is_none())
+        {
             let s = self.layer(h.material, h.optical_depth)?;
             for i in 0..n {
                 r[i] = add_with(&*self.add_block, s[i].0, s[i].1, r[i])?;
