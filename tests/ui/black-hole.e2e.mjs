@@ -87,8 +87,8 @@ try {
     await gm.waitForSelector('[data-hole-canvas][data-drawn^="fixture/stellar-hole"]', { timeout: 90000 });
     const words = await gm.locator("[data-hole-words]").innerText();
     assert.match(words, /Seen 10° above the disc's plane/);
-    assert.match(words, /3\.2 × 10⁴ times as bright as the Sun's surface/, "the kernel's dimming figure");
-    assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed 3\.2 × 10⁴ times/);
+    assert.match(words, /1 × 10⁴ times as bright as the Sun's surface/, "the kernel's dimming figure");
+    assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed 1 × 10⁴ times/);
     assert.match(words, /7\.1 times as bright/, "the kernel's side ratio");
 
     // The frame against the table: shadow dark to its edge, then the gap, then the arch.
@@ -121,9 +121,10 @@ try {
       await pickBand(name);
       await gm.waitForSelector(`[data-hole-canvas][data-drawn*="|${id}|"]`, { timeout: 150000 });
       const fb = await frameOf(gm);
-      // In radio the thin disc carries a hundred-millionth of this hole's light (the rest is the hot flow round it,
-      // which the kernel gives as a total only): drawn as faint as that, and said.
-      if (id === "radio") assert.match(await gm.locator("[data-hole-words]").innerText(), /In radio the drawn disc carries .*% of this body's light; the rest is the hot flow/);
+      // In radio and infrared the thin disc carries a sliver of this hole's light (GP6: X1 is fed by its own partner at
+      // 0.59% of its limit, where the hot flow round it outshines the thin disc; in infrared 0.051%). The hot flow is
+      // given as a total only: the disc is drawn as faint as that, and said.
+      if (id === "radio" || id === "infrared") assert.match(await gm.locator("[data-hole-words]").innerText(), new RegExp(`In ${id} the drawn disc carries .*% of this body's light; the rest is the hot flow`));
       else assert.ok(fb.mean > 2, `${name}: the disc shows`);
       if (id === "visible") assert.match(await gm.locator("[data-hole-chip]").innerText(), /dimmed/);
       else assert.match(await gm.locator("[data-hole-chip]").innerText(), /mapped/);

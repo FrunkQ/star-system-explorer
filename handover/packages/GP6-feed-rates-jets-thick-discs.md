@@ -54,6 +54,9 @@ generated jets - that is what we ask for"; "We err on phyics if less pecaticular
   year, and its photosphere is only 2.7e6 m: too small to see.
 
 ## Checks
+- Browser test `black-hole.e2e.mjs`: X1 is fed by its partner (GP4) at the rate GP6 gives it, 0.59% of its limit, so its
+  visible dimming is 1e4 (was 3.2e4 with the old hand-set feed), and in infrared the thin disc carries 0.051% of the light
+  (the hot flow outshines it, as the page says). The test checks those words in infrared as it already did in radio.
 - New tests: `sse-time` `a_pair_read_now_gives_at_the_rate_its_orbit_or_heat_drives` (red with `giving_now`
   swapped back to the overflow fit: 1.2e-12); `sse-kernel` `feed_jet_tests`; `renderer` `feed-look.test.ts`; GP6
   assertions inside the young-star outflow test.
