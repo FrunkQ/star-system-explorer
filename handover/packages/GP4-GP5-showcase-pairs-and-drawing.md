@@ -38,9 +38,7 @@ star next to a big and they will start feeding off each other" and "and deformin
   nucleus stay in `sse-light/src/scenario.rs`. The stellar column there is now only the light crate's tests'
   reference to design 3.4.
 - Result: X1's partner overfills its lobe by about 10%. The overflow block gives it a much lower rate than the old
-  stated 2.4e15 kg/s, about 0.6% of Eddington, so the disc is mostly hot flow. Cygnus X-1's partner fills 99% of its
-  lobe, so no gas crosses and its hole shows no disc. The view says why: real Cygnus X-1 is fed by its wind, and that
-  waits for the massive-star winds block (F-GP3). Ramachandran et al. 2025 also find no focused overflow.
+  stated 2.4e15 kg/s, about 0.6% of Eddington, so the disc is mostly hot flow. Cygnus X-1 (first drawn from Miller-Jones et al. 2021) filled 99% of its lobe and showed no disc. Since the switch to Ramachandran et al. 2025 (Alex 13 Dec) its partner overfills the lobe as we draw it (no push from its own light, F-GP5), so it is fed by overflow and shows a disc (live site 15 Dec: about 7.6e15 kg/s, 18% of its limit). The real system is fed by its wind; Ramachandran et al. 2025 find no focused overflow. The radiation-corrected lobe would close it.
 - Neither showcase pair can be opened as a system on the chart yet. Their partners are drawn only in the system view.
 
 ## GP5 follow-up: the stream's end and the stars' faces (Alex 13 Dec 2026, 17:59 to 18:03)
@@ -79,3 +77,18 @@ star next to a big and they will start feeding off each other" and "and deformin
 - Follow-up: `sse-kernel` `a_partner_holds_a_stars_spin_to_the_orbit` (alone: "age"; with the hole: "tides", 0.165 d);
   `renderer/test/live-star.test.ts` partner test (seen red with the partner left out of the read); the light-path test
   counts four Black holes pictures (Cygnus X-1 is the fourth, GP4).
+
+## Drawing polish (15 Dec 2026, Alex's yes to one small package after the real-GPU shots)
+- Shots on Alex's RTX 4070 (WebGPU, about 50 frames a second): warmed side began at a hard, jagged line; the stream read
+  as a flat bar of two crossed strips; spots hard-edged.
+- The warmed side: each vertex's light is now its temperature's (own flux darkened by its pull plus the feed's, as one
+  temperature) over the star's own in red, green and blue (Planck at 650, 550 and 450 nm), so it whitens as it
+  brightens (F-GP6's colour stand-in closed). The Roche mesh is 36 by 72 (was 24 by 48), so the edge where the feed's
+  light reaches the surface edge-on is not stepped. The edge stays fairly sharp: the feed is point-like and heat carried
+  round the star is not modelled (F-GP6).
+- The stream: one band facing the eye, its light across it as the depth through a round column (sqrt(1 - x^2)), so it
+  fades to nothing at its edges and looks the same from any side.
+- Spots (every star's face, `star.ts`): umbra and penumbra edges blended over one pixel of the face.
+- The disc and hot spot: the inner disc is far brighter per area than a cool giver (a 3,700 K red dwarf against a disc
+  hundreds of thousands of degrees inside), so a picture exposed for the star burns the disc out, as a camera would.
+  The app's metered exposure decides it; the rig's fixed exposure was not the app's. Left as it is.
