@@ -183,6 +183,20 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
 }
 
 /** One point of ground for a mesh: height above the datum, and what lies there. */
+/** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
+export const COVER_ICE = 4;
+
+/**
+ * Whether a cover is drawn as a liquid's own surface over the floor (the sea's mesh, smooth, no rocks, no structure):
+ * water, magma and hydrocarbon wherever they lie, and ice only where it floats on a sea (its floor below the sea's
+ * level, `depth` > 0). Ice on land is solid ground: Everest's summit and glaciers are drawn as ground in the ice's own
+ * colour with the snow structures and the kernel's heights (they drew as a flat sheet of "sea" at the ice's height,
+ * smooth and grey: the trailer's Everest flight, 15 Dec 2026).
+ */
+export function wetCover(cover: number, depth: number): boolean {
+  return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
+}
+
 export interface GroundPoint {
   z: number;
   cover: number;
@@ -238,8 +252,9 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       positions[k * 3 + 1] = y;
       positions[k * 3 + 2] = g.z - curveDrop(Math.hypot(x, y), radius_m);
       kernel_z[k] = g.kernel_z ?? g.z;
-      wet[k] = g.cover !== 0 ? 1 : 0;
-      depth[k] = g.cover !== 0 ? g.depth : 0;
+      const w = wetCover(g.cover, g.depth);
+      wet[k] = w ? 1 : 0;
+      depth[k] = w ? g.depth : 0;
       floor[k] = g.albedo;
       const c = groundColours(g);
       albedo.set(c.albedo, k * 3);
