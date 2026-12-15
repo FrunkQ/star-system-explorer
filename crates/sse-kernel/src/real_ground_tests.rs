@@ -361,3 +361,95 @@ fn real_maria_are_lava_rock() {
         "Mercury's plains are not dark seas: {plains} {high}"
     );
 }
+
+/// The climate zones on the real Earth sit close enough to the published Köppen map (Peel et al. 2007, land without
+/// Antarctica: tropical 19%, arid 30%), on the measured land, not the generated plate run: rainforest along the
+/// equator, deserts and steppe in the subtropics, ice caps over Antarctica. Known gaps, not checked: the climate has no
+/// longitude, so continental interiors are too mild in winter (temperate too wide, continental too rare) and too cold
+/// in summer (ice cap at 60 to 70 N where the real ground is boreal forest and tundra).
+#[test]
+fn earth_zones_sit_near_the_real_koppen_map() {
+    let mut k = open_sol(&[]);
+    let earth = address_of(&mut k, "Earth");
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":earth,"limit":0}),
+    );
+    let z = &s["survey"]["climate"]["zones"];
+    let codes = z["codes"].as_str().unwrap();
+    let n = z["n"].as_u64().unwrap() as u32;
+    let areas: Vec<&str> = z["areas"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["area"].as_str().unwrap())
+        .collect();
+    let g = sse_surface::plates::Grid::new(n);
+    // Land and each area's cells by 10-degree band of latitude.
+    let mut bands = vec![std::collections::BTreeMap::<&str, usize>::new(); 18];
+    let mut land = 0usize;
+    for (c, ch) in codes.chars().enumerate() {
+        if ch == '.' {
+            continue;
+        }
+        land += 1;
+        let lat = m::asin(g.dirs[c][2]).to_degrees();
+        let b = (((lat + 90.0) / 10.0) as usize).min(17);
+        *bands[b]
+            .entry(areas[(ch as u8 - b'a') as usize])
+            .or_default() += 1;
+    }
+    let share = |b0: usize, b1: usize, want: &[&str]| {
+        let (mut hit, mut all) = (0usize, 0usize);
+        for row in &bands[b0..b1] {
+            for (a, v) in row {
+                all += v;
+                if want.contains(a) {
+                    hit += v;
+                }
+            }
+        }
+        hit as f64 / all.max(1) as f64
+    };
+    let land_share = land as f64 / codes.len() as f64;
+    assert!(
+        (0.24..0.34).contains(&land_share),
+        "land {land_share:.3} of the world (real 0.29)"
+    );
+    let tropical = share(3, 18, &["rainforest", "savanna"]);
+    let arid = share(3, 18, &["desert", "steppe", "rainless"]);
+    assert!(
+        (0.10..0.28).contains(&tropical),
+        "tropical {tropical:.3} of land without Antarctica (real 0.19)"
+    );
+    assert!(
+        (0.20..0.38).contains(&arid),
+        "arid {arid:.3} of land without Antarctica (real 0.30)"
+    );
+    let wet_equator = share(8, 10, &["rainforest", "savanna"]);
+    assert!(
+        wet_equator > 0.6,
+        "rainforest and savanna {wet_equator:.2} of land 10 S to 10 N"
+    );
+    let dry_subtropics = share(10, 12, &["desert", "steppe", "rainless"]);
+    assert!(
+        dry_subtropics > 0.5,
+        "desert and steppe {dry_subtropics:.2} of land 10 to 30 N"
+    );
+    let antarctica = share(0, 2, &["ice-cap"]);
+    assert!(
+        antarctica > 0.95,
+        "ice cap {antarctica:.2} of land south of 70 S"
+    );
+    let hottest = z["extremes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["role"] == "hottest")
+        .unwrap();
+    assert!(
+        hottest["lat_deg"].as_f64().unwrap().abs() < 30.0
+            && hottest["height_m"].as_f64().unwrap() >= 0.0,
+        "{hottest}"
+    );
+}

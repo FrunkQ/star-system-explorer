@@ -50,8 +50,8 @@
     const g = globe;
     const z = has("zones") ? zones : null;
     if (!c || !g.some((t) => t)) return;
-    c.width = 2 * W;
-    c.height = 2 * H;
+    c.width = 3 * W;
+    c.height = 3 * H;
     const cx = c.getContext("2d");
     if (!cx) return;
     const img = cx.createImageData(c.width, c.height);
@@ -143,6 +143,7 @@
     {#if has("currents") && drawn.length}
       {#if drawn.some((c) => c.tone === "warm")}<span class="cur warm">warm current</span>{/if}
       {#if drawn.some((c) => c.tone === "cold")}<span class="cur cold">cold current</span>{/if}
+      {#if drawn.some((c) => c.tone === "mild")}<span class="cur mild" title="Within a degree of the water round it">current near the water's own temperature</span>{/if}
       <span class="muted">gyres driven by the wind; arrows show the flow</span>
     {/if}
     {#if has("zones") && zones?.areas.length}<span class="muted">Zones follow latitude and height: the climate has no longitude yet, so no monsoons or dry-summer coasts.</span>{/if}
@@ -292,6 +293,9 @@
   }
   .cur.warm::before {
     background: var(--sse-map-1);
+  }
+  .cur.mild::before {
+    background: var(--sse-ink-muted);
   }
   .cur.cold::before {
     background: repeating-linear-gradient(90deg, var(--sse-map-2) 0 0.3em, transparent 0.3em 0.45em);

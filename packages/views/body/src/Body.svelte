@@ -1009,11 +1009,7 @@
             <button class="link" aria-expanded={mapOpen} data-map-toggle onclick={() => openMap()}>{mapBusy ? "Reading the map…" : mapOpen ? "Hide the map" : "Show the map"}</button>
             {#if mapOpen && climate?.zones?.areas.length}<label class="inline"><input type="checkbox" bind:checked={zonesOnGlobe} data-zones-globe /> Climate zones on the globe</label>{/if}
           </dd>
-          {#if mapOpen && climate}
-            <div class="span">
-              <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} />
-            </div>
-          {:else if mapOpen && mapFailed}
+          {#if mapOpen && mapFailed && !climate}
             <p class="note span" data-map-failed>No map: {mapFailed}</p>
           {/if}
           {#if epoch !== undefined}
@@ -1029,6 +1025,12 @@
         </dl>
       {/if}
     </div>
+    {#if mapOpen && climate && stats}
+      <!-- The planet map, the screen's full width (Alex 15 Dec: "The whole map being bigger would be nice"). -->
+      <div class="planet-map">
+        <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} />
+      </div>
+    {/if}
   {/if}
   {#if params.cutaway !== false}
     <div class="cut">
@@ -1174,6 +1176,10 @@
     margin: 0;
     min-width: 200px;
     max-width: 360px;
+  }
+  .planet-map {
+    width: 100%;
+    max-width: 1100px;
   }
   .facts .span {
     grid-column: 1 / -1;

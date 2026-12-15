@@ -422,6 +422,18 @@ fn chain(
             }),
         )
         .with_landforms(s, e.gravity_m_s2);
+    // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
+    let climate_map = match atlas.measured() {
+        Some(mw) => crate::climate_map::climate_map_measured(
+            &s.climate,
+            &climate,
+            &crate::plates::Grid::new(w.climate_map.n),
+            e.reference_radius_m.max(1.0),
+            w.climate_map.code.contains(&0),
+            mw,
+        ),
+        None => w.climate_map.clone(),
+    };
     let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
     Ok(Survey {
         tubes,
@@ -431,7 +443,7 @@ fn chain(
         level,
         aerostat,
         climate: Some(climate),
-        climate_map: Some(w.climate_map.clone()),
+        climate_map: Some(climate_map),
         stages: stages.iter().map(|x| x.to_string()).collect(),
         weathering,
         ice_ground: ice,

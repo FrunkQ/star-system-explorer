@@ -107,6 +107,41 @@ impl ClimateMap {
     }
 }
 
+/// [`climate_map`] on a real world's measured ground (L7): land, sea and heights from the measured map at each cell
+/// of the wear grid (its datum is sea level), so the zones and extremes stand where the real land is, not on the
+/// generated plate run that the rest of wear still works on. `sea` as for [`climate_map`]: on a dry world all is land.
+pub fn climate_map_measured(
+    cs: &sse_climate::ClimateSettings,
+    climate: &WorldClimate,
+    g: &Grid,
+    radius_m: f64,
+    sea: bool,
+    mw: &crate::measured::Measured,
+) -> ClimateMap {
+    let height: Vec<f64> = g.dirs.iter().map(|&d| mw.height(d, 1)).collect();
+    let land: Vec<bool> = height.iter().map(|&h| !sea || h >= 0.0).collect();
+    let water: Vec<WaterSupply> = (0..g.len())
+        .map(|c| {
+            if !land[c] {
+                return WaterSupply::default();
+            }
+            let lat = m::asin(g.dirs[c][2].clamp(-1.0, 1.0)) * 180.0 / m::PI;
+            let x = climate.water_at(cs, lat, height[c]);
+            if sea {
+                x
+            } else {
+                WaterSupply {
+                    t_k: x.t_k,
+                    t_cold_k: x.t_cold_k,
+                    t_warm_k: x.t_warm_k,
+                    ..Default::default()
+                }
+            }
+        })
+        .collect();
+    climate_map(cs, climate, g, radius_m, sea, &land, &height, &water)
+}
+
 /// The map and extremes of a worn world: `water` is each cell's water and
 /// temperatures as the wear read them (W9), `land` whether the cell stands
 /// above the sea, `height_m` its height above the sea (or the datum on a
