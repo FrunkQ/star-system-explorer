@@ -197,7 +197,7 @@ fn small_shape_gives_any_small_body_its_lump() {
     assert_eq!(big["body"]["round"], true, "{big}");
 }
 
-/// A formation seed whose system has a ringed giant (found by search: kernel-form-81, cloud 2).
+/// A formation seed whose system has a ringed giant (found by search: kernel-form-132; re-found 13 Dec 2026 when companions moved to the starting table).
 fn open_ringed() -> crate::Kernel {
     let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
     let mut k = crate::Kernel::new();
@@ -211,7 +211,7 @@ fn open_ringed() -> crate::Kernel {
     );
     let r = send(
         &mut k,
-        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-81","system":SYS,"star_pins":{"primary_mass":1.0}}}),
+        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-132","system":SYS,"star_pins":{"primary_mass":1.0}}}),
     );
     assert_ne!(r["type"], "error", "{r}");
     k

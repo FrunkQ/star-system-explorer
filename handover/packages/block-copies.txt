@@ -69,8 +69,6 @@ sse.orbit.kick_jump crates/sse-time/src/epoch.rs
 sse.orbit.kick_jump crates/sse-time/src/pair.rs
 sse.orbit.overflow_rate crates/sse-atoms/src/binary.rs
 sse.orbit.overflow_rate crates/sse-time/src/pair.rs
-sse.orbit.roche_lobe crates/sse-atoms/src/binary.rs
-sse.orbit.roche_lobe crates/sse-time/src/pair.rs
 sse.orbit.semi_major_axis_from_period crates/sse-activity/src/prominence.rs
 sse.orbit.semi_major_axis_from_period crates/sse-atoms/src/activity.rs
 sse.shape.spin_flattening crates/sse-small/src/figure.rs

@@ -86,6 +86,7 @@ pub(crate) fn authored(state: &State, system: &Address) -> Authored {
                 .get("orbit.semi_major_axis")
                 .and_then(as_f64)
                 .map_or(0.0, |a| a / AU_M),
+            e: r.get("orbit.eccentricity").and_then(as_f64).unwrap_or(0.0),
         })
         .collect();
     Authored {
@@ -194,6 +195,7 @@ pub(crate) fn lay_over(
                 } else {
                     drawn.companions.get(i).map_or(50.0, |d| d.a_au)
                 },
+                e: c.e,
             })
             .collect();
         over.push("companions".to_string());

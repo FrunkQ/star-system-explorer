@@ -167,7 +167,7 @@ export function packCarry(t: CarryTable): PackedCarry {
     // A latitude inside band b (bands as bandOf files them).
     const j = Math.max(t.jets, 1);
     const k = b % j;
-    const lat = Math.asin((k + 0.5) / j) * DEG * (b < j ? 1 : -1);
+    const lat = ((90 * (k + 0.5)) / j) * (b < j ? 1 : -1);
     if (bandOf(t, lat) !== b) throw new Error(`band ${b} misfiled`);
     const r = readsOf(t, lat).ages;
     if (r.length > MOST_READS) throw new Error(`${r.length} read ages; the GPU reads at most ${MOST_READS}`);

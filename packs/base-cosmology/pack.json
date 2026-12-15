@@ -198,46 +198,32 @@
      "sun_life_gyr": 10.0,
      "lifetime_slope": 2.5,
      "giant_share": 0.1,
-     "wd_a": 0.109,
-     "wd_b": 0.394,
-     "ns_min_msun": 8.0,
-     "bh_min_msun": 20.0,
-     "ns_mass_msun": 1.4,
-     "bh_share": 0.3,
-     "multiplicity": [
-      [
-       0.1,
-       0.22
+     "pairs": {
+      "source": [
+       "Moe, M. and Di Stefano, R. 2017, ApJS 230, 15 (Mind your Ps and Qs), table 13: rows at primary masses 1, 3.5, 7, 12 and 28 solar masses (solar-type, A and late B, mid B, early B, O); companions with q above 0.1 per decade of period at log P 1, 3, 5, 7 (days); single, binary and higher-order shares; mass-ratio slopes below and above q 0.3; twin excess (upper limits under 0.03 read as 0); eccentricity slope at log P 2 and 4. Circular at or below 2 days and periastron Roche-lobe fill at most 70 percent, their section 2.",
+       "Clark, C. A. et al. 2026, AJ (POKEMON speckle survey IV, doi:10.3847/1538-3881/ae63c2): M dwarfs within 15 pc, companion rate 27.5 percent, singles, doubles, triples 77.3, 18.3, 4.2 (plus 0.2 higher, folded in); projected separations log-normal peaking at 7.91 au with sigma log a 1.1. Turned into a period shape at 0.3 + 0.15 solar masses: log P mean 4.08, sigma 1.65 (row 0.3). No mass-ratio or eccentricity rows there: flat mass ratios, no twins, and the solar-type eccentricity row (fudge register F-GP1).",
+       "Below q 0.1 the source gives no rate (they never extrapolate): companions go on, flat in q, down to 0.1 solar masses, the stellar fits' floor (fudge register F-GP2)."
       ],
-      [
-       0.3,
-       0.26
-      ],
-      [
-       1.0,
-       0.44
-      ],
-      [
-       3.0,
-       0.5
-      ],
-      [
-       12.0,
-       0.6
-      ],
-      [
-       30.0,
-       0.8
-      ],
-      [
-       150.0,
-       0.8
-      ]
-     ],
-     "log_a_mean": 1.7,
-     "log_a_sd": 1.5,
-     "q_min": 0.1,
-     "triple_share": 0.25,
+      "masses": [0.3, 1.0, 3.5, 7.0, 12.0, 28.0],
+      "log_p": [1.0, 3.0, 5.0, 7.0],
+      "log_p_range": [0.2, 8.0],
+      "per_decade": [[0.0116, 0.0536, 0.057, 0.0139], [0.027, 0.057, 0.095, 0.075], [0.07, 0.12, 0.13, 0.09], [0.14, 0.22, 0.2, 0.11], [0.19, 0.26, 0.23, 0.13], [0.29, 0.32, 0.3, 0.18]],
+      "companions": [[0.773, 0.183, 0.044], [0.6, 0.3, 0.1], [0.41, 0.37, 0.22], [0.24, 0.36, 0.4], [0.16, 0.32, 0.52], [0.06, 0.21, 0.73]],
+      "gamma_small": [[0.0, 0.0, 0.0, 0.0], [0.3, 0.3, 0.3, 0.3], [0.2, 0.1, -0.5, -1.0], [0.1, -0.2, -1.2, -1.5], [0.1, -0.2, -1.2, -1.5], [0.1, -0.2, -1.2, -1.5]],
+      "gamma_large": [[0.0, 0.0, 0.0, 0.0], [-0.5, -0.5, -0.5, -1.1], [-0.5, -0.9, -1.4, -2.0], [-0.5, -1.7, -2.0, -2.0], [-0.5, -1.7, -2.0, -2.0], [-0.5, -1.7, -2.0, -2.0]],
+      "twin_excess": [[0.0, 0.0, 0.0, 0.0], [0.3, 0.2, 0.1, 0.0], [0.22, 0.1, 0.0, 0.0], [0.17, 0.0, 0.0, 0.0], [0.14, 0.0, 0.0, 0.0], [0.08, 0.0, 0.0, 0.0]],
+      "eta_log_p": [2.0, 4.0],
+      "eta": [[0.1, 0.4], [0.1, 0.4], [0.3, 0.5], [0.6, 0.7], [0.7, 0.8], [0.7, 0.8]],
+      "q_break": 0.3,
+      "q_table_min": 0.1,
+      "twin_q": 0.95,
+      "below_slope": 0.0,
+      "smallest_msun": 0.1,
+      "circular_days": 2.0,
+      "periastron_fill": 0.7,
+      "stable_ratio": 3.5,
+      "max_companions": 2
+     },
      "feh_scatter": 0.1,
      "sigma_r_10": 40.0,
      "sigma_z_10": 25.0,

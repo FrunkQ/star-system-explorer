@@ -37,7 +37,8 @@
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID } from "../../ui-contract/src/index.ts";
+  import Ride from "./journey/Ride.svelte";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -73,7 +74,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -90,7 +91,7 @@
   import compareDoc from "./documents/compare.gm.json";
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
-  import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
+  import { loadSets, postcardSets, setsHere } from "./postcards/sets.svelte.ts";
   import { checkPostcard, isPng, type Postcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addCard, envelope, campaignHolds, campaignSketch } from "../../ui-contract/src/index.ts";
   import { drawStill } from "./postcards/still.ts";
   import lifeDoc from "./documents/life.gm.json";
@@ -383,10 +384,25 @@
   /** An instrument as a record keeps it (its screen document's own id), and the screen for one: a record never keeps the shell's key. */
   const instrumentOf = (screenKey: string): string => SCREENS[screenKey]?.id ?? screenKey;
   const screenOf = (instrument: string): string | undefined => Object.keys(SCREENS).find((k) => SCREENS[k]!.id === instrument);
-  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow() });
+  const whereabouts = (): Whereabouts => ({ scope: scene.system, now_yr: ws.now_yr, instrument: instrumentOf(instrumentNow()), scale: railScale, ...(place?.id ? { above: place.id } : {}), ...(place?.site && !place.site.arrive ? { site: place.site } : {}), ...(ws.view ? { view: ws.view } : {}), selected: ws.selection, pose: cameraNow(), route: routeNow() });
+  /**
+   * The route the view in front shows (travelogues TL2): the ship selected, over its track as the chart draws it; on
+   * Voyages, the party's ship while it flies a committed flight. The shutter keeps it on the card by itself.
+   */
+  function routeNow(): RouteRef | null {
+    const tracks = shipsFeed.tracks;
+    const here = routeHere(ws.selection, tracks);
+    if (here) return here;
+    const p = ws.party;
+    if (instrumentOf(instrumentNow()) === VOYAGES_INSTRUMENT && p?.flight) return routeHere(p.ship, tracks) ?? routeFrom({ ship: p.ship });
+    return null;
+  }
   function markHere(): Card {
     const words = SCREENS[instrumentNow()]?.label ?? instrumentNow();
-    return makeCard(ws.bookmarks ?? [], whereabouts(), railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title, String(words));
+    // A card of a route is named for its ship, as the chart names it (TL2).
+    const at = whereabouts();
+    const ship = at.route ? (shipsFeed.tracks.get(at.route.ship)?.name ?? null) : null;
+    return makeCard(ws.bookmarks ?? [], at, ship ?? (railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title), String(words));
   }
   ws.markHere = markHere;
   /**
@@ -591,7 +607,14 @@
   function travel(to: ViewRecord & { travel?: unknown }): string | void {
     const card = to as Card;
     const t = travelFrom(card.travel);
-    if (!t || t.from === undefined || t.from === "here") return go(to);
+    // A card that rides its route (TL3) opens as kept, then rides; after a zoom, the ride follows the zoom's end.
+    const rides = ridesRoute({ travel: t ?? undefined, ...(card.route ? { route: card.route } : {}) });
+    const cut = () => {
+      const why = go(to);
+      if (!why && rides) openRide(card, false);
+      return why;
+    };
+    if (!t || t.from === undefined || t.from === "here") return cut();
     if (!cardReachable(card, scene.system)) return "That place is in another universe, not this campaign's";
     const end = cardRung(card);
     let from: LadderRung;
@@ -605,9 +628,26 @@
       const r = cardRung(other);
       from = other.scope === card.scope && rungRank(r) < rungRank(end) ? r : "system";
     } else from = t.from;
-    if (rungRank(from) >= rungRank(end)) return go(to);
+    if (rungRank(from) >= rungRank(end)) return cut();
     journeyGoes = { to: end, system: card.scope, handover: false, card, approach: { ...t, from }, room: cardRoom(card) };
+    rideAfter = rides ? card : null;
     journeyOpen = true;
+  }
+
+  // The ride (TL3): the card's route swept on the screen in front, its date only. Opened by a card that rides, at once
+  // or when its zoom has ended; the zoom's last Go on starts it.
+  let riding = $state.raw<{ card: Card; start: boolean; from_s: number } | null>(null);
+  let rideAfter: Card | null = null;
+  function openRide(card: Card, start: boolean) {
+    if (!card.route) return;
+    riding = { card, start, from_s: sincePresent(ws.time!.view_s) };
+  }
+  function journeyClosed(finished = false) {
+    journeyOpen = false;
+    journeyGoes = null;
+    const then = rideAfter;
+    rideAfter = null;
+    if (finished && then) openRide(then, true);
   }
 
   /** The port of the view in front now: the last mounted view with a camera. */
@@ -1488,6 +1528,19 @@
     const p = ws.party;
     const ship = p && p.ship === followed ? $state.snapshot(p.nav) : undefined;
     untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, sincePresent(at), followed, held, ship));
+  });
+  // The history pack's own postcard sets (TL6, its "Missions") are placed in the Solar System its logs are held in, once
+  // the chart has been there; a pack opened from a folder is read for its sets too, as it is for its logs.
+  let folderPack: Promise<PackDoc | null> | null = null;
+  $effect(() => {
+    const s = session;
+    if (!s || scene.system !== SOL || scene.fixture) return;
+    void status.stack;
+    const birth_s = ws.birth_s ?? PRESENT_S;
+    const folder = packFolder();
+    if (!folder) return void untrack(() => setsHere({ system: SOL, birth_s }));
+    folderPack ??= folderRead(folder)("pack.json").then((d) => (d && typeof d === "object" && !Array.isArray(d) ? (d as unknown as PackDoc) : null));
+    void folderPack.then((doc) => setsHere({ system: SOL, birth_s }, doc));
   });
   // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
   // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn
@@ -2861,7 +2914,8 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>

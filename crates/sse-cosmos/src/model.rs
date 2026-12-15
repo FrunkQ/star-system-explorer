@@ -134,7 +134,6 @@ pub struct PatchModel {
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
     pub imf: Distribution,
-    pub cc_sn_min_mass: f64,
     pub enrichment: Enrichment,
     pub alpha_fe: AlphaFe,
     pub c_o: CO,
@@ -164,9 +163,6 @@ pub struct Glows {
     /// rule as the star settings).
     pub sun_life_gyr: f64,
     pub lifetime_slope: f64,
-    /// Initial-final mass relation, white dwarf = wd_a x M + wd_b (Kalirai et al. 2008).
-    pub wd_a: f64,
-    pub wd_b: f64,
     /// Stars at least this heavy light an H II region (late O and early B).
     pub ionising_min_msun: f64,
     /// Mean gas density nebulae expand into, hydrogen per m^3.
@@ -178,8 +174,6 @@ impl Default for Glows {
         Glows {
             sun_life_gyr: 10.0,
             lifetime_slope: 2.5,
-            wd_a: 0.109,
-            wd_b: 0.394,
             ionising_min_msun: 15.0,
             ambient_h_m3: 1e6,
         }

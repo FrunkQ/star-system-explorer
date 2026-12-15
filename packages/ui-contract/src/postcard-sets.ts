@@ -4,8 +4,15 @@
 // and the last set on the stack with pictures is that universe's default. A set's postcards travel as clips with their
 // origin (or as addresses), so each draws live where it is opened, and each carries its stamp so a held screen can
 // show it without drawing. A later pack's set with the same id replaces the earlier one. Presentation only.
+//
+// A set may be kept for whichever campaign holds the pack's own world (travelogues TL6: the History of spaceflight
+// pack's "Missions"): its `here` names that system as the pack's flight logs name it, and its cards' dates count from
+// the universe's present as the pack's do. Such a card's world is "here", and it is placed in a campaign by `placeSet`
+// with the system the pack's logs are held in, exactly as the logs are; until then it is not reachable.
 import type { PackDoc } from "./physics.ts";
 import { checkPostcard, type Postcard } from "./postcard.ts";
+import { ageYears } from "./clock.ts";
+import { fromPresent } from "./present.ts";
 
 export const POSTCARD_SET_SCHEMA = "sse.postcards/1";
 
@@ -15,6 +22,32 @@ export interface PostcardSet {
   /** The pack it came from. */
   pack: string;
   cards: Postcard[];
+  /** Kept for the campaign that holds the pack's own world: that system as the pack names it (its flight logs' name). */
+  here?: string;
+}
+
+/** Where a campaign holds a pack's own world: the system, and its star's birth second (a card's date is its age). */
+export interface SetHere {
+  system: string;
+  birth_s: bigint;
+}
+
+/** Put a set kept for the pack's own world into the campaign that holds it: each "here" card's scope becomes the
+ * system, a selection and the camera inside the pack's system move with it, and the card's date is its route's start (seconds from
+ * the present) read as the star's age. Every other card, and every other set, is unchanged. */
+export function placeSet(set: PostcardSet, at: SetHere): PostcardSet {
+  const own = set.here;
+  if (!own) return set;
+  const move = (a: string | null) => (a === own ? at.system : a?.startsWith(`${own}/`) ? at.system + a.slice(own.length) : a);
+  const cards = set.cards.map((c): Postcard => {
+    const b = c.bookmark;
+    if (c.world.how !== "here" || b.scope !== own) return c;
+    const at_yr = ageYears(fromPresent(b.route?.from_s ?? 0), at.birth_s);
+    const look = b.pose?.look && "at" in b.pose.look ? { look: { at: move(b.pose.look.at)! } } : {};
+    const pose = b.pose ? { pose: { ...b.pose, about: move(b.pose.about)!, ...look } } : {};
+    return { ...c, bookmark: { ...b, scope: at.system, selected: move(b.selected), at_yr, ...pose } };
+  });
+  return { ...set, cards };
 }
 
 /** A set kept as a file of its own beside a pack (the base set is): read as that pack carrying it. */
@@ -34,7 +67,7 @@ export function postcardSetsOn(packs: readonly PackDoc[]): { sets: PostcardSet[]
       continue;
     }
     for (const s of raw) {
-      const o = (s ?? {}) as { schema?: unknown; id?: unknown; title?: unknown; cards?: unknown };
+      const o = (s ?? {}) as { schema?: unknown; id?: unknown; title?: unknown; cards?: unknown; here?: unknown };
       if (o.schema !== POSTCARD_SET_SCHEMA || typeof o.id !== "string" || !o.id || !Array.isArray(o.cards)) {
         problems.push(`${p.id}: a postcard set needs schema ${POSTCARD_SET_SCHEMA}, an id and a list of cards`);
         continue;
@@ -45,7 +78,7 @@ export function postcardSetsOn(packs: readonly PackDoc[]): { sets: PostcardSet[]
         if (r.ok) cards.push(r.postcard);
         else problems.push(`${p.id}/${o.id}: ${r.why}`);
       }
-      const set: PostcardSet = { id: o.id, title: typeof o.title === "string" && o.title.trim() ? o.title.trim() : o.id, pack: p.id, cards };
+      const set: PostcardSet = { id: o.id, title: typeof o.title === "string" && o.title.trim() ? o.title.trim() : o.id, pack: p.id, cards, ...(typeof o.here === "string" && o.here ? { here: o.here } : {}) };
       const at = sets.findIndex((x) => x.id === set.id);
       if (at >= 0) sets.splice(at, 1);
       sets.push(set);

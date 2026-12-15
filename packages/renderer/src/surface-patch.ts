@@ -182,6 +182,31 @@ export function descentTrack(tel: readonly DescentSample[], site_height_m: numbe
   });
 }
 
+/**
+ * How much of the star's disc the eye sees past the ground (0 to 1): the ground's highest angle above the eye along
+ * the star's bearing, against the star's elevation and angular radius (the share of the disc's height above it).
+ * `groundAt(x, y)` is the ground's height in the site's frame (m); the curve is taken off with the distance from the
+ * site, as the meshes are laid. Steps grow by a twelfth from 10 m out to `reach_m`.
+ */
+export function sunSeenFrom(eye: readonly [number, number, number], sun: readonly [number, number, number], sun_radius: number, radius_m: number, reach_m: number, groundAt: (x: number, y: number) => number): number {
+  const flat = Math.hypot(sun[0], sun[1]);
+  const elev = Math.atan2(sun[2], flat);
+  if (elev < -sun_radius - 0.2) return 0;
+  if (flat < 1e-9) return 1;
+  const ux = sun[0] / flat;
+  const uy = sun[1] / flat;
+  let top = -Math.PI / 2;
+  for (let s = 10; s <= reach_m; s *= 13 / 12) {
+    const x = eye[0] + ux * s;
+    const y = eye[1] + uy * s;
+    const z = groundAt(x, y) - curveDrop(Math.hypot(x, y), radius_m);
+    if (!Number.isFinite(z)) continue;
+    top = Math.max(top, Math.atan2(z - eye[2], s));
+  }
+  const r = Math.max(sun_radius, 1e-6);
+  return Math.min(1, Math.max(0, (elev - top + r) / (2 * r)));
+}
+
 /** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
   z: number;
