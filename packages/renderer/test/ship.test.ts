@@ -1,13 +1,11 @@
-// V3 gap item 14, part 1: hulls and plumes from the ship record, every figure the kernel's `ship_sums` (SS1). Checks:
-// the drive's numbers are the rocket law's (classical at chemical speeds, relativistic for the antimatter probe), every
-// tank holds exactly its propellant at the stored density from the master data sheet, the shield's mass is its areal
-// density over the crew module's skin, the outline builds a three.js lathe the hull's length, and the Chart paths fit
-// their frame.
+// V3 gap item 14, part 1: the ship record's drive figures, every one the kernel's `ship_sums` (SS1). Checks: the
+// drive's numbers are the rocket law's (classical at chemical speeds, relativistic for the antimatter probe) and fuels read
+// from the master data sheet. (The drawn hull and its Chart paths went 15 Dec 2026: a ship's picture is its 3D model.)
+
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LatheGeometry, Vector2 } from "three";
-import { bandOf, hullFromShip, hullProfile, hullShell, narrateShip, shipPaths, type ShipRecord } from "../src/ship.ts";
+import { type ShipRecord } from "../src/ship.ts";
 import { constant, type ShipNeeds } from "../../ui-contract/src/index.ts";
 import { shipKernel, type ShipKernel } from "./ship-kernel.ts";
 
@@ -18,12 +16,6 @@ let k: ShipKernel;
 before(async () => (k = await shipKernel()));
 after(async () => await k.close());
 const needs = (s: ShipRecord): Promise<ShipNeeds> => k.needs(s);
-/** Needs with the shield worked over the drawn hull's crew module, as a picture asks. */
-const drawn = async (s: ShipRecord) => {
-  const n = await needs(s);
-  return (s.shield_g_cm2 ?? 0) > 0 ? k.needs(s, { shell_m2: hullShell(n) }) : n;
-};
-
 const near = (a: number, b: number, rel: number, what: string) => assert.ok(Math.abs(a / b - 1) < rel, `${what}: ${a} against ${b}`);
 
 test("at chemical speeds the drive is Tsiolkovsky's rocket", async () => {
@@ -51,62 +43,9 @@ test("the antimatter probe stays under light speed and its exhaust can make gamm
   // The ship's rest mass falls at F / v_e exactly (Ackeret): the exhaust carries away its own rest mass and the energy
   // that moves it, so the exhaust's rest-mass flow is that over gamma, and its momentum flux is the thrust.
   near(d.mass_flow_kg_s * beta * c, d.thrust_n, 1e-9, "the ship's mass flow times exhaust speed is the thrust");
-  assert.equal(bandOf(d.photon_m), "gamma rays");
-  assert.equal(bandOf((await needs(SHIPS["fusion-torch"])).drive.photon_m), "X-rays");
-});
-
-test("each tank holds its propellant at the stored density, and the shield is its areal density over the skin", async () => {
-  for (const [id, s] of Object.entries(SHIPS)) {
-    const h = hullFromShip(s, await drawn(s));
-    const tanks = h.parts.filter((p) => p.kind === "tank");
-    const prop = tanks.filter((p) => !p.name.startsWith("jump")).reduce((a, p) => a + (p.mass_t ?? 0), 0);
-    near(prop, s.wet_t - s.dry_t, 1e-12, `${id} propellant`);
-    for (const p of tanks.filter((q) => !q.stand_in)) near(Math.PI * p.radius_m ** 2 * (p.to_m - p.from_m), p.volume_m3!, 1e-9, `${id} ${p.name}`);
-    // Parts follow one another along the axis with no gaps.
-    for (let i = 1; i < h.parts.length; i++) assert.equal(h.parts[i].from_m, h.parts[i - 1].to_m);
-    assert.equal(h.length_m, h.parts[h.parts.length - 1].to_m);
-  }
-  const chem = hullFromShip(SHIPS["chemical-transfer"], await drawn(SHIPS["chemical-transfer"])).parts.filter((p) => p.kind === "tank");
-  assert.deepEqual(chem.map((p) => p.name), ["liquid hydrogen", "liquid oxygen"]);
-  assert.ok(chem[0].volume_m3! > chem[1].volume_m3!, "a sixth of the mass as hydrogen still needs the bigger tank");
-  const torch = hullFromShip(SHIPS["fusion-torch"], await drawn(SHIPS["fusion-torch"]));
-  const r = torch.radius_m;
-  near(torch.shield_t, (40 * 10 * (2 * Math.PI * r * r + 2 * Math.PI * r * r)) / 1e3, 1e-9, "shield mass");
-  assert.ok(hullFromShip(SHIPS["jump-courier"], await drawn(SHIPS["jump-courier"])).parts.some((p) => p.name.startsWith("jump fuel")));
-  // With the record's fuel shares, deuterium and helium-3 split by their reaction mass ratio.
-  const sharedShip = { ...SHIPS["fusion-torch"], fuel_shares: { deuterium: 2.014, "helium-3": 3.016 } };
-  const shared = hullFromShip(sharedShip, await drawn(sharedShip)).parts;
-  near(shared.find((p) => p.name === "liquid heavy hydrogen")!.mass_t!, 1000 * (2.014 / 5.03), 1e-12, "deuterium share");
-  const probe = hullFromShip(SHIPS["relativistic-probe"], await drawn(SHIPS["relativistic-probe"]));
-  assert.ok(probe.parts.some((p) => p.stand_in && p.name === "antimatter"));
-  assert.match(probe.notes.join(" "), /antimatter is stored is not on the master data sheet/);
-});
-
-test("the outline builds a three.js lathe as long and as wide as the hull", async () => {
-  const h = hullFromShip(SHIPS["nuclear-thermal"], await drawn(SHIPS["nuclear-thermal"]));
-  const g = new LatheGeometry(hullProfile(h).map(([along, rr]) => new Vector2(rr, along)), 32);
-  g.computeBoundingBox();
-  const b = g.boundingBox!;
-  near(b.max.y - b.min.y, h.length_m, 1e-6, "length");
-  near(b.max.x, h.radius_m, 1e-3, "radius");
-});
-
-test("Chart paths fit their frame and the words give the drive's facts", async () => {
-  for (const s of Object.values(SHIPS)) {
-    const n = await drawn(s);
-    const h = hullFromShip(s, n);
-    const p = shipPaths(h, n.drive, [320, 160]);
-    for (const path of [p.hull, p.plume, p.dividers])
-      for (const m of path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) {
-        const [x, y] = [Number(m[1]), Number(m[2])];
-        assert.ok(x >= 0 && x <= 320 && y >= 0 && y <= 160, `${s.name}: ${x} ${y}`);
-      }
-  }
-  const tn = await drawn(SHIPS["fusion-torch"]);
-  const t = narrateShip(hullFromShip(SHIPS["fusion-torch"], tn), tn.drive);
-  assert.match(t, /^Fusion torch: \d+ m long/);
-  assert.match(t, /Thrust [\d.]+ MN; the jet carries [\d.]+ TW/);
-  assert.match(t, /X-rays/);
+  assert.ok(d.photon_m < 1e-11, `gamma rays: ${d.photon_m} m`);
+  const torch = (await needs(SHIPS["fusion-torch"])).drive.photon_m;
+  assert.ok(torch >= 1e-11 && torch < 1e-8, `X-rays: ${torch} m`);
 });
 
 test("fuels read from the master data sheet: mixtures by mass, densities from the substances", async () => {

@@ -63,6 +63,41 @@ macro_rules! setup {
     };
 }
 
+/// A logged probe, not a gate (Gaia DR4 scoreboard): black holes within
+/// `SSE_PROBE_PC` (default 100) pc of the Sun and what their partners are
+/// now, birth orbits as drawn (no pair ageing). Run with
+/// `cargo test --release -p sse-cosmos black_hole_partners_probe -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn black_hole_partners_probe() {
+    setup!(st, now, sun, now_myr);
+    let r: f64 = std::env::var("SSE_PROBE_PC")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(100.0);
+    let all = census(&st, sun, r, now, &[]);
+    let mut partners = std::collections::BTreeMap::<String, usize>::new();
+    let (mut holes, mut sunlike_au) = (0, 0);
+    for s in &all {
+        let at = st.at(s, now_myr).state;
+        if at.phase != "black hole" {
+            continue;
+        }
+        holes += 1;
+        for c in &s.companions {
+            let cs = st.params.state_at_feh(c.mass_msun, at.age_gyr, s.feh);
+            *partners.entry(cs.phase.clone()).or_default() += 1;
+            if cs.phase == "main sequence" && c.mass_msun < 1.5 && (0.5..10.0).contains(&c.a_au) {
+                sunlike_au += 1;
+            }
+        }
+    }
+    println!(
+        "{} systems within {r} pc; {holes} with a black hole; partners {partners:?}; Sun-like at 0.5 to 10 au: {sunlike_au}",
+        all.len()
+    );
+}
+
 #[test]
 fn the_suns_neighbourhood_against_observation() {
     setup!(st, now, sun, now_myr);

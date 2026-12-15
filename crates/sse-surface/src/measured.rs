@@ -219,10 +219,22 @@ pub struct Measured {
     /// which carries the generated crater population in full (see [`Measured::crater_share`]).
     rough_slope: f64,
     levels: Vec<Level>,
+    /// The finest level held over the whole world; finer levels (detail tiles) hold only some places.
+    full_top: u8,
+    /// The detail tiles' own measurement spacing, metres (their source is finer than the globe's).
+    detail_spacing_m: f64,
+    /// Where the detail tiles are read (L7b): the area's centre, and the cosines of its inner radius (detail in full)
+    /// and outer radius (the globe again); between them the atlas blends the two. None: no detail.
+    detail_area: Option<([f64; 3], f64, f64)>,
     /// Where the world's lava plains lie (its named plains units, `LavaPlains`), each a direction and the cosine of
     /// its radius; empty where the table names none.
     plains: Vec<([f64; 3], f64)>,
     plains_rule: Option<LavaPlains>,
+    /// The measured ice sheet's thickness on the same grid, level 0 first (`ice_files`); empty without one.
+    ice: Vec<Level>,
+    /// Where the ice floats: the measured ice shelves' share of each sample, per mille, on the same grid
+    /// (`shelf_files`); empty without one.
+    shelf: Vec<Level>,
 }
 
 /// L7: a real world's lava plains (the Moon's maria, Mercury's smooth plains). The map's heights carry no rock, and
@@ -298,15 +310,95 @@ impl Measured {
             source: source.to_string(),
             data_spacing_m,
             rough_slope,
+            full_top: (levels.len() - 1) as u8,
+            detail_spacing_m: data_spacing_m,
+            detail_area: None,
             levels,
             plains: vec![],
             plains_rule: None,
+            ice: vec![],
+            shelf: vec![],
         })
     }
 
-    /// The finest level held.
+    /// The finest level held over the whole world (detail tiles finer than it hold only some places:
+    /// [`Measured::top_at`]).
     pub fn top(&self) -> u8 {
-        self.levels.last().map_or(0, |l| l.level)
+        self.full_top
+    }
+
+    /// Add detail levels (L7b): sparse levels finer than the globe's, each tile with its parent chain, measured
+    /// `spacing_m` apart at their source.
+    ///
+    /// # Errors
+    /// When a file is not the next level of the chain or a tile's parent is missing.
+    pub fn with_detail(
+        mut self,
+        files: &[&[u8]],
+        spacing_m: f64,
+        area: Option<&DetailArea>,
+    ) -> Result<Measured, String> {
+        if files.is_empty() {
+            return Ok(self);
+        }
+        let a = area.ok_or("measured heights: detail files without a detail area")?;
+        for f in files {
+            let l = decode_level(f, self.levels.last())?;
+            self.levels.push(l);
+        }
+        self.detail_spacing_m = spacing_m;
+        let (la, lo) = (a.lat_deg.to_radians(), a.lon_deg.to_radians());
+        let c = [
+            sse_core::math::cos(la) * sse_core::math::cos(lo),
+            sse_core::math::cos(la) * sse_core::math::sin(lo),
+            sse_core::math::sin(la),
+        ];
+        let r = a.radius_m;
+        self.detail_area = Some((
+            c,
+            sse_core::math::cos(a.inner_m / r),
+            sse_core::math::cos(a.outer_m / r),
+        ));
+        Ok(self)
+    }
+
+    /// L7b: how much of the detail tiles a direction takes, 0 to 1: all of it inside the detail area's inner
+    /// radius, none past its outer, a smooth step between (where the atlas blends the detail into the globe, so
+    /// the patch has no edge). 0 on a world without detail.
+    pub fn detail_weight(&self, d: [f64; 3]) -> f64 {
+        let Some((c, ci, co)) = self.detail_area else {
+            return 0.0;
+        };
+        let dot = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
+        let t = ((dot - co) / (ci - co)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+
+    /// The finest level whose tile holds a direction: the globe's top, or deeper where detail tiles reach inside
+    /// the detail area.
+    pub fn top_at(&self, d: [f64; 3]) -> u8 {
+        if self.detail_weight(d) <= 0.0 {
+            return self.full_top;
+        }
+        for l in self.levels.iter().rev() {
+            if l.level <= self.full_top {
+                break;
+            }
+            let (f, x, y) = tile_of(l, d);
+            if l.tile(f, x, y).is_some() {
+                return l.level;
+            }
+        }
+        self.full_top
+    }
+
+    /// The measurement's own spacing at a level, metres: the detail tiles' source past the globe's top.
+    pub fn data_spacing_at(&self, level: u8) -> f64 {
+        if level > self.full_top {
+            self.detail_spacing_m
+        } else {
+            self.data_spacing_m
+        }
     }
 
     pub fn level(&self, l: u8) -> Option<&Level> {
@@ -315,8 +407,92 @@ impl Measured {
 
     /// The measured height at a direction, metres, read from level `level` (capped at the finest held),
     /// bilinear between that level's sample centres. At a sample centre of that level it is the stored value.
+    /// On a world with a measured ice sheet (Earth) this is the grounded ice's surface: the bedrock plus the ice
+    /// on it ([`Measured::bed_height`] and [`Measured::ice_m`] read the two apart). Where the ice floats (an ice
+    /// shelf, [`Measured::ice_floats`]) the ground is the sea floor under it: the sea is open to the climate, which
+    /// freezes it as it would any polar sea.
     pub fn height(&self, d: [f64; 3], level: u8) -> f64 {
-        let lv = &self.levels[(level.min(self.top())) as usize];
+        let bed = self.bed_height(d, level);
+        let ice = self.ice_m(d, level);
+        if self.floats_at(d, level, bed, ice) {
+            bed
+        } else {
+            bed + ice
+        }
+    }
+
+    /// Whether the measured ice at a direction floats: it is too thin for its weight to reach the sea floor
+    /// (an ice shelf, such as the Ross or Ronne).
+    pub fn ice_floats(&self, d: [f64; 3], level: u8) -> bool {
+        self.floats_at(d, level, self.bed_height(d, level), self.ice_m(d, level))
+    }
+
+    /// Whether ice this thick over this bedrock floats here: inside the measured ice shelves where the world has
+    /// their outlines (`shelf_files`), else where its weight is less than the sea it would displace.
+    fn floats_at(&self, d: [f64; 3], level: u8, bed_m: f64, ice_m: f64) -> bool {
+        if ice_m <= 0.0 {
+            return false;
+        }
+        match self.shelf.last() {
+            Some(top) => sample(&self.shelf, top.level, d, level) >= SHELF_HALF,
+            None => floats(bed_m, ice_m),
+        }
+    }
+
+    /// The grounded ice sheet's thickness at a direction, metres: 0 where there is none or it floats.
+    pub fn grounded_ice_m(&self, d: [f64; 3], level: u8) -> f64 {
+        let ice = self.ice_m(d, level);
+        if self.floats_at(d, level, self.bed_height(d, level), ice) {
+            0.0
+        } else {
+            ice
+        }
+    }
+
+    /// The measured bedrock at a direction, metres (the ground under any ice sheet), as [`Measured::height`].
+    pub fn bed_height(&self, d: [f64; 3], level: u8) -> f64 {
+        sample(&self.levels, self.top_at(d), d, level)
+    }
+
+    /// The ice map's level `l`, if it has one.
+    pub fn ice_level(&self, l: u8) -> Option<&Level> {
+        self.ice.get(l as usize)
+    }
+
+    /// The ice shelf map's level `l`, if it has one.
+    pub fn shelf_level(&self, l: u8) -> Option<&Level> {
+        self.shelf.get(l as usize)
+    }
+
+    /// The measured ice sheet's thickness at a direction, metres (0 where there is none, or no ice map), read at
+    /// `level` capped at the ice map's finest.
+    pub fn ice_m(&self, d: [f64; 3], level: u8) -> f64 {
+        match self.ice.last() {
+            None => 0.0,
+            Some(top) => sample(&self.ice, top.level, d, level).max(0.0),
+        }
+    }
+}
+
+/// Half of a shelf sample's area, per mille: past it, the ground there is the shelf's.
+const SHELF_HALF: f64 = 500.0;
+
+/// Glacier ice over sea water (Cuffey and Paterson 2010: ice 917, sea water 1028 kg/m^3).
+const ICE_OVER_SEA: f64 = 917.0 / 1028.0;
+
+/// Whether ice this thick over ground this high floats: its weight is less than the sea water it would displace
+/// down to the floor. The map's "surface minus bed" under a shelf also counts the water beneath it, so a shelf's
+/// thickness reads high; the test still holds, as a shelf's ice surface stands only a tenth of its thickness above
+/// the sea while the floor lies hundreds of metres down.
+fn floats(bed_m: f64, ice_m: f64) -> bool {
+    ice_m > 0.0 && bed_m < 0.0 && ice_m * ICE_OVER_SEA < -bed_m
+}
+
+/// A chain of levels read at a direction, metres, from level `level` capped at `top`: bicubic between the level's
+/// sample centres, passing through each.
+fn sample(levels: &[Level], top: u8, d: [f64; 3], level: u8) -> f64 {
+    {
+        let lv = &levels[(level.min(top)) as usize];
         let s = lv.samples as f64;
         let n = (1u64 << lv.level) as f64 * s;
         let (f, u, v) = face_of(d);
@@ -360,7 +536,9 @@ impl Measured {
         };
         cr(row(j0 - 1.0), row(j0), row(j0 + 1.0), row(j0 + 2.0), fy)
     }
+}
 
+impl Measured {
     /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
     /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
     /// old rough highlands all; the map's own roughness stands in for the surface age the real world's map does not
@@ -386,7 +564,13 @@ impl Measured {
     /// The measured ground's root mean square slope at a direction at the finest level held, metres per sample of
     /// that level, bilinear between its blocks.
     pub fn slope_at(&self, d: [f64; 3]) -> f64 {
-        let lv = &self.levels[self.top() as usize];
+        self.slope_at_level(d, self.top_at(d))
+    }
+
+    /// The measured ground's root mean square slope at a direction at one level (capped at the finest held there),
+    /// metres per sample of that level.
+    pub fn slope_at_level(&self, d: [f64; 3], level: u8) -> f64 {
+        let lv = &self.levels[level.min(self.top_at(d)) as usize];
         let s = lv.samples as f64;
         let n = (1u64 << lv.level) as f64 * s;
         let (f, u, v) = face_of(d);
@@ -412,6 +596,29 @@ impl Measured {
     }
 }
 
+/// The tile of a level holding a direction.
+fn tile_of(lv: &Level, d: [f64; 3]) -> (u8, u32, u32) {
+    let s = lv.samples as f64;
+    let n = (1u64 << lv.level) as f64 * s;
+    let (f, u, v) = face_of(d);
+    let last = (1u64 << lv.level) as f64 - 1.0;
+    let tx = sse_core::math::floor(((u + 1.0) * 0.5 * n - 0.5) / s).clamp(0.0, last);
+    let ty = sse_core::math::floor(((v + 1.0) * 0.5 * n - 0.5) / s).clamp(0.0, last);
+    (f, tx as u32, ty as u32)
+}
+
+/// L7b: the round area a world's detail tiles are read in: in full inside `inner_m` of the centre, blended into the
+/// globe out to `outer_m` (the packing script packs every tile that meets `outer_m`), distances along the ground of
+/// a sphere of `radius_m`.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct DetailArea {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub inner_m: f64,
+    pub outer_m: f64,
+    pub radius_m: f64,
+}
+
 /// A world's entry in a pack's measured-heights table (`packs/base-sol/ground/ground.json`).
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct GroundEntry {
@@ -432,10 +639,47 @@ pub struct GroundEntry {
     /// This world's own fill gain, where its finer source data fitted one (fudge L7-fill); else the table's.
     #[serde(default)]
     pub fill_gain: Option<f64>,
+    /// Detail tiles (L7b): sparse levels finer than the globe's, level files coarsest first, holding only the places
+    /// listed in `detail_made_from`; empty where the world has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detail_files: Vec<String>,
+    /// The detail tiles' source spacing, metres.
+    #[serde(default)]
+    pub detail_spacing_m: f64,
+    /// Where the detail tiles come from and which places they hold.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail_made_from: String,
+    /// The packing script's total of every decoded detail height, per level (the decoding check).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detail_sums: Vec<i64>,
+    /// Where the detail tiles are read; needed with `detail_files`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_area: Option<DetailArea>,
     /// Where its lava plains lie, from its IAU names (needs `names`); None where it has none or they are not
     /// told apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lava_plains: Option<LavaPlains>,
+    /// The ice sheet's thickness on the same grid, level files level 0 first, as on-demand built-in paths: the
+    /// heights are bedrock and the ground is the ice's surface on it. Empty where the map has no ice under it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ice_files: Vec<String>,
+    /// Where the ice map comes from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ice_made_from: String,
+    /// The packing script's total of every decoded ice thickness, per level (the decoding check).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ice_sums: Vec<i64>,
+    /// Where the ice floats (ice shelves' share of each sample, per mille), level files level 0 first. The heights'
+    /// and the ice map's sea floors come from different surveys, so the weight rule alone misplaces the grounding
+    /// line by tens of kilometres; measured outlines place it. Empty: the weight rule.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shelf_files: Vec<String>,
+    /// Where the shelf outlines come from.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub shelf_made_from: String,
+    /// The packing script's total of every decoded shelf share, per level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shelf_sums: Vec<i64>,
     /// The world's IAU place names (`scripts/build-iau-names.py`), an on-demand path; None where the IAU names
     /// nothing (Earth's places are not the IAU's to name).
     #[serde(default)]
@@ -571,6 +815,20 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             None => missing.push(p.clone()),
         }
     }
+    let mut ice = vec![];
+    for p in &e.ice_files {
+        match sse_builtin::bytes(p) {
+            Some(b) => ice.push(b),
+            None => missing.push(p.clone()),
+        }
+    }
+    let mut shelf = vec![];
+    for p in &e.shelf_files {
+        match sse_builtin::bytes(p) {
+            Some(b) => shelf.push(b),
+            None => missing.push(p.clone()),
+        }
+    }
     let units = match &e.lava_plains {
         None => None,
         Some(_) => match names(id) {
@@ -582,11 +840,28 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
             Err(b) => return Err(b),
         },
     };
+    let mut detail = vec![];
+    for p in &e.detail_files {
+        match sse_builtin::bytes(p) {
+            Some(b) => detail.push(b),
+            None => missing.push(p.clone()),
+        }
+    }
     if !missing.is_empty() {
         return Err(Need::Missing(missing));
     }
-    let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files).map_err(Need::Bad)?;
+    let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files)
+        .and_then(|m| m.with_detail(&detail, e.detail_spacing_m, e.detail_area.as_ref()))
+        .map_err(Need::Bad)?;
     mw.world = id.to_string();
+    for b in &ice {
+        let l = decode_level(b, mw.ice.last()).map_err(Need::Bad)?;
+        mw.ice.push(l);
+    }
+    for b in &shelf {
+        let l = decode_level(b, mw.shelf.last()).map_err(Need::Bad)?;
+        mw.shelf.push(l);
+    }
     if let (Some(rule), Some(units)) = (&e.lava_plains, units) {
         // A unit's circle on the sphere: its centre and the cosine of its angular radius (the Gazetteer's diameter
         // over the radius it is measured on).

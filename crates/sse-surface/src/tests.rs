@@ -320,6 +320,13 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
 /// thin envelope on a small world holds none.
 #[test]
 fn grown_giants_carry_their_own_heat() {
+    // In force as a kernel call puts it: outside a call there is no
+    // starlight to set the giant's own heat against.
+    let p = crate::starlight_tests::physics();
+    sse_physics::with(&p, sse_core::constants::Constants::REAL, grown_giant_heat);
+}
+
+fn grown_giant_heat() {
     let s = settings();
     let bodies: Vec<Body> = sse_formation::scenario::solar_patch()
         .into_iter()

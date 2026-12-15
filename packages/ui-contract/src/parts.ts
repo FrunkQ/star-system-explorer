@@ -86,9 +86,11 @@ export interface PartShape {
   profile?: [number, number][];
   /** Panel or box: its span across. */
   span_m?: number;
-  /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node).
+  /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node; open
+   * trusswork between stages shows the stages through it; a flat panel lies across its carrier's axis, facing along
+   * it, as four-wing arrays that face the Sun together do).
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port";
+  look?: "capsule" | "port" | "open" | "flat";
   /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
   sides?: number;
   /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the

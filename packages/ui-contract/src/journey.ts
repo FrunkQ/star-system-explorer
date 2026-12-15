@@ -560,16 +560,22 @@ export function journeyAt(plan: JourneyPlan, t: number): JourneyFrame {
   return { t: tt, entry: front, rung: plan.path[front]!.rung, width_m: w, views, stop, moving, hud, words, ring: !!stop && !(hud === false && words === "none"), width_line: moving && a.hud !== "never", done: tt >= plan.total_s };
 }
 
+/** What Go on and Back up need of a played thing: its rests and its length. A journey and a ride (ride.ts) both are. */
+export interface Rests {
+  stops: readonly { t: number; hold_s: number | null }[];
+  total_s: number;
+}
+
 /** Journey time as far as the player may go: up to the first stop waiting on Go on that has not been pressed past.
  * `released` counts the presses of Go on so far. */
-export function journeyHold(plan: JourneyPlan, t: number, released: number): number {
+export function journeyHold(plan: Rests, t: number, released: number): number {
   const waits = plan.stops.filter((s) => s.hold_s === null);
   const at = waits[released];
   return Math.max(0, Math.min(t, at ? at.t : plan.total_s));
 }
 
 /** Back up (5.5): the time of the stop before t (0 when there is none), and how many Go on presses it leaves. */
-export function stopBefore(plan: JourneyPlan, t: number): { t: number; released: number } {
+export function stopBefore(plan: Rests, t: number): { t: number; released: number } {
   const before = plan.stops.filter((s) => s.t < t - 1e-6);
   const s = before.at(-1);
   if (!s) return { t: 0, released: 0 };

@@ -108,6 +108,10 @@ pub const MATERIALS: [&str; 9] = [
 ];
 pub const COVERS: [&str; 5] = ["none", "water", "magma", "hydrocarbon", "ice"];
 
+/// L7: the least measured ice thickness drawn as an ice sheet's cover, m: thinner is the bicubic read's fringe at a
+/// sheet's edge on a map of 2 to 5 km cells, not ice the map holds.
+const MEASURED_ICE_COVER_M: f64 = 20.0;
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Tile {
     pub address: Address,
@@ -611,11 +615,12 @@ impl Atlas {
     /// None on a generated world, or at a wavelength the map itself holds.
     pub fn fill_rms_at(&self, d: [f64; 3], wavelength_m: f64) -> Option<(f64, f64)> {
         let mw = self.measured.as_ref()?;
-        let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+        let lt = mw.top_at(d);
+        let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
         if !(wavelength_m > 0.0 && wavelength_m < top) {
             return None;
         }
-        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+        let slope = mw.slope_at(d) / self.measured_spacing_m(mw, lt);
         let corner = self.fill.corner_m;
         let rms = self.fill.slope_gain
             * slope
@@ -656,11 +661,11 @@ impl Atlas {
     }
 
     /// L7: the level a measured world reads its map at for `octaves` detail octaves: the coarsest level that
-    /// carries them, capped at the map's finest.
-    fn measured_level(&self, mw: &crate::measured::Measured, octaves: u32) -> u8 {
-        (0..=mw.top())
+    /// carries them, capped at `top` (the map's finest here).
+    fn measured_level_to(&self, mw: &crate::measured::Measured, top: u8, octaves: u32) -> u8 {
+        (0..=top)
             .find(|&l| self.octaves_for(self.measured_spacing_m(mw, l)) >= octaves)
-            .unwrap_or(mw.top())
+            .unwrap_or(top)
     }
 
     /// The surveyed atlas: heights from the plate history (S2) instead of the
@@ -1433,21 +1438,58 @@ impl Atlas {
         d: [f64; 3],
         octaves: u32,
     ) -> (f64, crate::sketch::Point) {
-        let lv = self.measured_level(mw, octaves);
+        // L7b: inside a detail area the finer tiles; across its outer ring a blend of them and the globe, so the
+        // patch has no edge (both carry their own fill below their finest level).
+        let w = mw.detail_weight(d);
+        let h = if w >= 1.0 {
+            self.measured_height_from(mw, d, octaves, mw.top_at(d))
+        } else if w <= 0.0 {
+            self.measured_height_from(mw, d, octaves, mw.top())
+        } else {
+            let fine = self.measured_height_from(mw, d, octaves, mw.top_at(d));
+            let globe = self.measured_height_from(mw, d, octaves, mw.top());
+            globe + (fine - globe) * w
+        };
+        let mut p = match &self.plates {
+            Some(ps) => {
+                let [a_lo, a_hi] = self.model.def().albedo;
+                let liquid = ps.oceans && h < 0.0;
+                crate::sketch::Point {
+                    height_m: h,
+                    albedo: if liquid { a_lo } else { a_hi },
+                    liquid,
+                }
+            }
+            None => self.model.at(d),
+        };
+        p.height_m = h;
+        (h, p)
+    }
+
+    /// L7: a measured world's height read with `lt` as its finest level: the map at the level the octaves ask for,
+    /// then past `lt` the fill.
+    fn measured_height_from(
+        &self,
+        mw: &crate::measured::Measured,
+        d: [f64; 3],
+        octaves: u32,
+        lt: u8,
+    ) -> f64 {
+        let lv = self.measured_level_to(mw, lt, octaves);
         let mut h = mw.height(d, lv);
-        if lv == mw.top() {
+        if lv == lt {
             // The fill carries on from the measured ground's own steepness: each octave as tall as the map's local
             // slope times its wavelength (times the calibrated gain), so the Himalaya's hillsides come out rough and
             // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
             // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
             // slope times the wavelength up to the corner, and level above it, where what the map misses stops growing.
-            let top = self.measured_spacing_m(mw, mw.top()).max(mw.data_spacing_m);
+            let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
             let mut k0 = 0;
             while k0 < 40 && self.octave(k0).0 * self.radius_m >= top {
                 k0 += 1;
             }
             if k0 < octaves {
-                let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
+                let slope = mw.slope_at_level(d, lt) / self.measured_spacing_m(mw, lt);
                 let base = self.fill.slope_gain * slope / noise_rms();
                 let corner = self.fill.corner_m;
                 for k in k0..octaves {
@@ -1464,20 +1506,7 @@ impl Atlas {
                 }
             }
         }
-        let mut p = match &self.plates {
-            Some(ps) => {
-                let [a_lo, a_hi] = self.model.def().albedo;
-                let liquid = ps.oceans && h < 0.0;
-                crate::sketch::Point {
-                    height_m: h,
-                    albedo: if liquid { a_lo } else { a_hi },
-                    liquid,
-                }
-            }
-            None => self.model.at(d),
-        };
-        p.height_m = h;
-        (h, p)
+        h
     }
 
     /// The deepest level a survey state discloses for this tile.
@@ -2046,6 +2075,14 @@ impl Atlas {
                 }
             }
         }
+        // A real world's measured ice sheet (L7, Earth's ETOPO ice) covers its bedrock: the ground is the ice.
+        if !liquid {
+            if let Some(mw) = &self.measured {
+                if mw.grounded_ice_m(d, mw.top()) >= MEASURED_ICE_COVER_M {
+                    cov = 4;
+                }
+            }
+        }
         if let Some(mm) = mat_override {
             mat = mm;
         }
@@ -2083,7 +2120,15 @@ impl Atlas {
         if let Some(mw) = &self.measured {
             // L7: say where the heights come from, and where the generated fill starts.
             feats.tags.push(format!("measured:{}", mw.source));
-            if key.level > mw.top() {
+            let c = {
+                let n = (1u64 << key.level) as f64;
+                direction(
+                    key.face,
+                    -1.0 + 2.0 * (key.x as f64 + 0.5) / n,
+                    -1.0 + 2.0 * (key.y as f64 + 0.5) / n,
+                )
+            };
+            if key.level > mw.top_at(c) {
                 let r = self.resolved_km().unwrap_or(0.0) * 1000.0;
                 feats
                     .tags

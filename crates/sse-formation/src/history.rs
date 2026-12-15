@@ -512,8 +512,9 @@ impl FormationHistory {
                 }
             } else {
                 How::Drawn {
-                    distribution: crate::stars::REF_RAGHAVAN.into(),
-                    spread: "mass ratio 0.1 to 1".into(),
+                    distribution: crate::stars::REF_MD17.into(),
+                    spread: "mass ratio by primary mass and period, down to 0.1 solar masses"
+                        .into(),
                 }
             };
             evidence.insert(format!("{k}.mass"), mass);
@@ -529,8 +530,8 @@ impl FormationHistory {
                 evidence.insert(
                     format!("{k}.orbit"),
                     How::Drawn {
-                        distribution: crate::stars::REF_RAGHAVAN.into(),
-                        spread: "log P sigma 2.28 dex".into(),
+                        distribution: crate::stars::REF_MD17.into(),
+                        spread: "log P 0.2 to 8 days, shape by primary mass; eccentricity up to the periastron Roche limit".into(),
                     },
                 );
             }
@@ -582,7 +583,7 @@ impl FormationHistory {
             StageLevel {
                 stage: "2 stars: multiplicity".into(),
                 level: Level::Standard,
-                block: "Duchene and Kraus 2013, Raghavan 2010".into(),
+                block: "Moe and Di Stefano 2017; Clark et al. 2026 for M dwarfs (stars.pairs in the base-cosmology pack)".into(),
             },
         ];
         let manifest_hash = manifest.hash().hex();

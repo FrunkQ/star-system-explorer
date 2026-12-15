@@ -18,17 +18,24 @@ import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
 const root = new URL("../../", import.meta.url);
 const dir = new URL("store-packs/sol-today/", root);
-const read = (p: string): Json | null => {
+const readIn = (dir: URL) => (p: string): Json | null => {
   try {
     return JSON.parse(readFileSync(new URL(p, dir), "utf8"));
   } catch {
     return null;
   }
 };
-const list = (d: string): string[] => {
-  const dd = d.endsWith("/") ? d : `${d}/`;
-  return readdirSync(new URL(dd, dir)).flatMap((f) => (statSync(new URL(dd + f, dir)).isDirectory() ? list(`${dd}${f}/`) : f.endsWith(".json") ? [dd + f] : []));
+const listIn = (dir: URL) => {
+  const list = (d: string): string[] => {
+    const dd = d.endsWith("/") ? d : `${d}/`;
+    return readdirSync(new URL(dd, dir)).flatMap((f) => (statSync(new URL(dd + f, dir)).isDirectory() ? list(`${dd}${f}/`) : f.endsWith(".json") ? [dd + f] : []));
+  };
+  return list;
 };
+const read = readIn(dir);
+const list = listIn(dir);
+// Sol today needs its parts and craft pack below it (Alex 15 Dec 2026: packs stay separate).
+const partsDir = new URL("store-packs/spaceflight-parts/", root);
 const MAX = 4 * 1024 * 1024;
 
 type Sock = { tag: string; send(s: string): void; close(): void };
@@ -78,6 +85,8 @@ async function until(f: () => boolean, what: string, ms = 120000) {
 test("Sol today stacked: the live event and the opening handover reach players through the real room, in parts", async () => {
   const sol = bundlePack(read("pack.json"), read, list);
   assert.deepEqual(sol.problems, []);
+  const parts = bundlePack(readIn(partsDir)("pack.json"), readIn(partsDir), listIn(partsDir));
+  assert.deepEqual(parts.problems, []);
   assert.ok(JSON.stringify(sol.pack).length > MAX, "the pack is past what one room message carries, as on 6 Dec");
   const { FakeSocket, longest } = roomWithSockets();
   const saved = (globalThis as { WebSocket?: unknown }).WebSocket;
@@ -112,7 +121,7 @@ test("Sol today stacked: the live event and the opening handover reach players t
     const a = player("p1");
     await until(() => a.status.state === "live", "the first player to join");
     // The live event: Sol today stacked while the player watches.
-    assert.equal((await gm.send({ kind: "stack_packs", packs: [sol.pack] })).status, "applied");
+    assert.equal((await gm.send({ kind: "stack_packs", packs: [parts.pack, sol.pack] })).status, "applied");
     const gmHash = await gm.stateHash();
     await until(() => a.status.state === "live" && a.status.seq === 1, "the player to take the stacking event");
     assert.equal(await a.session!.stateHash(), gmHash);

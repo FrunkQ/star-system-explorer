@@ -12661,13 +12661,13 @@
      "source": "sse.base-atlas",
      "examples": [
       {
-       "name": "a 15.5 solar-mass star at 44.2 million years (NS)",
+       "name": "a 12.9 solar-mass star at 32.9 million years (NS)",
        "values": {
         "star.class_family": "neutron-star",
         "star.class_kind": "NS",
         "star.spectral_class": "NS",
-        "star.sample_mass": 3.0825545830520205e+31,
-        "star.sample_age": 1395266524357526.5,
+        "star.sample_mass": 2.5582987694224325e+31,
+        "star.sample_age": 1039305024794376.4,
         "star.sample_feh": 0.0
        },
        "expect": "in"
@@ -12697,13 +12697,13 @@
      "source": "sse.base-atlas",
      "examples": [
       {
-       "name": "a 57.2 solar-mass star at 8.75 million years (BH)",
+       "name": "a 47.4 solar-mass star at 18.3 million years (BH)",
        "values": {
         "star.class_family": "black-hole",
         "star.class_kind": "BH",
         "star.spectral_class": "BH",
-        "star.sample_mass": 1.136651605956405e+32,
-        "star.sample_age": 276140026792668.66,
+        "star.sample_mass": 9.433391449961643e+31,
+        "star.sample_age": 576653233660874.4,
         "star.sample_feh": 0.0
        },
        "expect": "in"
@@ -12734,13 +12734,13 @@
      "source": "sse.base-atlas",
      "examples": [
       {
-       "name": "a 57.2 solar-mass star at 8.75 million years (BH)",
+       "name": "a 47.4 solar-mass star at 18.3 million years (BH)",
        "values": {
         "star.class_family": "black-hole",
         "star.class_kind": "BH",
         "star.spectral_class": "BH",
-        "star.sample_mass": 1.136651605956405e+32,
-        "star.sample_age": 276140026792668.66,
+        "star.sample_mass": 9.433391449961643e+31,
+        "star.sample_age": 576653233660874.4,
         "star.sample_feh": 0.0
        },
        "expect": "in"

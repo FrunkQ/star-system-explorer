@@ -32,6 +32,8 @@ python3 -I scripts/spaceflight/add_mission_ends.py --check
 python3 scripts/build-base-parts.py --check
 # The Paper spacecraft store pack is generated from its studies (RK6).
 python3 scripts/build-paper-spacecraft.py --check
+# The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
+node scripts/build-missions-set.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.
 python3 scripts/test-audit-matter.py >/dev/null
 python3 scripts/audit-matter.py --closed
