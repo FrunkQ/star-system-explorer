@@ -166,6 +166,38 @@ export const SHOTS = [
     },
   },
   {
+    id: "11b-everest-midday",
+    spare: true,
+    // The same flight with the sun up: a check on whether ice reads white and the relief shows in direct light
+    // (ground materials thread, 15 Dec), against the dawn take where all is in Everest's shadow.
+    words: "Load packs: real NASA heights for our own Solar System",
+    // The lander's flight in over the Himalaya to Kala Patthar, filmed on picture time; the shot ends as it touches
+    // down. Not the landing itself: Land puts the eye beside the lander, facing it (east), at human height, which read
+    // as a dull hillside with a dark lump (Alex 13 Dec). The flight's last stretch looks east, towards Everest (ESE).
+    hash: (c) => worldLink(c, "body:2", "surface", "site=27.996,86.828&time=midday"),
+    async prepare(page) {
+      const want = [27.996, 86.828];
+      await page
+        .waitForFunction(([la, lo]) => {
+          const [a, b] = (document.querySelector("[data-surface]")?.getAttribute("data-site") ?? "").split(",").map(Number);
+          return Math.abs(a - la) < 0.006 && Math.abs(b - lo) < 0.006;
+        }, want, { timeout: 60000 })
+        .catch(() => {});
+      await page.locator("[data-land]:not([disabled])").first().waitFor({ timeout: 300000 });
+    },
+    async film(f) {
+      const phase = () => f.page.locator("[data-surface]").first().getAttribute("data-phase", { timeout: 1000 }).catch(() => null);
+      // Picture time is held, so the flight starts only as frames are taken: press Land, wait while the ground is read.
+      await f.page.locator("[data-land]:not([disabled])").first().click({ timeout: 30000 });
+      await f.page.waitForFunction(() => ["flying", "down"].includes(document.querySelector("[data-surface]")?.getAttribute("data-phase") ?? ""), null, { timeout: 300000 });
+      if ((await phase()) !== "flying") throw new Error("Land went straight down: no flight to film");
+      await f.alone();
+      f.beat("Load packs: real NASA heights for our own Solar System");
+      await f.until(async () => (await phase()) !== "flying", 120);
+      f.dropLast?.();
+    },
+  },
+  {
     id: "12-lamp",
     words: "Light your own way",
     secs: 4,
