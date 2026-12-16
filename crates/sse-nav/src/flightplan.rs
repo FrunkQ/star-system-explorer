@@ -1184,8 +1184,13 @@ impl FlightLog {
         if elements.e >= 1.0 || elements.a_m <= 0.0 || mu <= 0.0 {
             return i64::MAX;
         }
-        let a3 = elements.a_m * elements.a_m * elements.a_m;
-        m::round(2.0 * m::PI * m::sqrt(a3 / mu)) as i64
+        // The orbit period block (sse.orbit.period: a, total mass), so an edit to it in the block editor reaches the
+        // track; the star's mass is the ephemeris's mu over G in force.
+        let g = sse_physics::in_force().constants().g;
+        match sse_physics::run("sse.orbit.period", &[elements.a_m, mu / g]) {
+            Ok(v) if v.first().is_some_and(|p| p.is_finite() && *p > 0.0) => m::round(v[0]) as i64,
+            _ => i64::MAX,
+        }
     }
 
     /// Whether the craft's mission has ended by `t_s` (a `stop` of type `end_of_mission` at or before it): from then
