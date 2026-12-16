@@ -1,7 +1,7 @@
 // True 3D pieces joined to the drawn ground (GU10): cave passages as holes, walls and floors one can stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caveSolids, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, openingView, standAt } from "../src/ground-solids.ts";
+import { caveSolids, follow, followGround, followTops, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, openingView, standAt } from "../src/ground-solids.ts";
 
 // Flat ground at 100 m. A passage running east: roofed, then a fallen stretch (a trench), then roofed to a blind end,
 // with a shaft down at its first node. Its roof is 6 m thick over a 24 m passage.
@@ -452,4 +452,36 @@ test("rock under a roof takes the share of its view the opening fills: a half at
   }
   assert.ok(most <= 0.5 + 1e-6, `${most}`);
   assert.ok(inWidth > 0 && inWidth < 0.2, `${inWidth}`);
+});
+
+test("a cave's rim and walls follow the ground as it is drawn, wherever that stands: its floor stays put", () => {
+  // The drawn ground is only as fine as the eye's height lets it be, and the finer levels carry what is stamped below
+  // the coarser: at one Moon pit the rim, built on the finest, stood 5 m off the ground drawn, its cut edge a black band
+  // (RTX 4070, 16 Dec). Here the ground is drawn 5 m higher on one side of the cut and 4 m lower on the other.
+  assert.equal(follow(101, 100, 70), 1);
+  assert.equal(follow(100, 100, 70), 1);
+  assert.equal(follow(85, 100, 70), 0.5);
+  assert.equal(follow(70, 100, 70), 0);
+  for (const solid of [loose!, cave!]) {
+    const parts = [solid.open!, { ...solid.mesh, indices: solid.open!.inside }];
+    const m = groundMaterialMesh(parts)!;
+    const built = new Float32Array(m.positions.length / 3);
+    for (let i = 0; i < built.length; i++) built[i] = m.positions[i * 3 + 2]!;
+    const top = followTops(m.positions, m.pin);
+    const drawn = (_x: number, y: number) => (y > 0 ? 105 : 96);
+    assert.ok(followGround(m.positions, built, m.ground, m.pin, top, new Float32Array(built.length), drawn));
+    let onRim = 0;
+    let floor = 0;
+    for (let i = 0; i < built.length; i++) {
+      const [x, y, z] = [m.positions[i * 3]!, m.positions[i * 3 + 1]!, m.positions[i * 3 + 2]!];
+      const drop = (x * x + y * y) / (2 * 1.7e6);
+      // Every vertex built on or over the ground (a rim, or a wall's top without one) stands as far off the drawn
+      // ground now; none rises over it.
+      if (m.pin[i]! >= 1) (assert.ok(Math.abs(z + drop - drawn(x, y) - (built[i]! + drop - m.ground[i]!)) < 1e-2, `rim at ${z + drop}, drawn ${drawn(x, y)}`), onRim++);
+      if (Math.abs(y) > 0.5) assert.ok(z + drop <= drawn(x, y) + 0.5 + 1e-2, `rock at ${z + drop} over the drawn ground ${drawn(x, y)}`);
+      // The floor stays where the kernel put it.
+      if (Math.abs(built[i]! + drop - 70) < 1e-3) (assert.equal(z, built[i]), floor++);
+    }
+    assert.ok(onRim > 0 && floor > 0, `${onRim} on the rim, ${floor} on the floor`);
+  }
 });

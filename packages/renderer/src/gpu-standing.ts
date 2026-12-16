@@ -20,6 +20,7 @@ import type { DataTexture } from "three";
 import { bounceOf, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
+import { followGround, followTops } from "./ground-solids.ts";
 
 // TSL nodes as the ground shader types them (gpu-ground.ts): swizzles and maths read untyped.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +51,12 @@ export interface StandingMesh {
    * the sky and bounced light (a roofed cave's scattered share, ground-solids.ts). Absent: (1, 1), open rock.
    */
   under?: Float32Array;
+  /**
+   * Per vertex: the ground height it was built on (ground-solids.ts, no curve drop) and how far it follows the ground
+   * drawn there instead (`follow`, 0 to 1). Absent: it stays where it was built.
+   */
+  ground?: Float32Array;
+  pin?: Float32Array;
 }
 
 export interface StandingGpu {
@@ -58,6 +65,13 @@ export interface StandingGpu {
   set(m: StandingMesh | null): void;
   /** The ground structure at each vertex again (the kernel's recipe once it is baked); `kindAt` gives it at a site point, < 0 unknown. */
   refine(kindAt: (x: number, y: number) => number): boolean;
+  /**
+   * Move the rock that follows the ground (a cave's rim and walls) onto the ground as drawn now, `heightAt` giving its
+   * height at a site point (NaN: none drawn there, the rock stays as built). True when anything moved.
+   */
+  follow(heightAt: (x: number, y: number) => number): boolean;
+  /** The site box round the rock that follows the ground, [x0, y0, x1, y1] (null: none). */
+  readonly followBox: readonly [number, number, number, number] | null;
   /** Re-centre on the eye; `show` false hides it (other looks). */
   place(eye: readonly [number, number, number], show: boolean): void;
   /** How many triangles are drawn (0: none). */
@@ -124,6 +138,13 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
   let pos: Float32Array | null = null;
   // Which vertices' structure is known (given, or read from the baked recipe under them).
   let known: Uint8Array | null = null;
+  // The heights as built, the ground they were built on, and how far each follows the drawn ground.
+  let built: Float32Array | null = null;
+  let gnd: Float32Array | null = null;
+  let pin: Float32Array | null = null;
+  let top: Int32Array | null = null;
+  let dz: Float32Array | null = null;
+  let box: [number, number, number, number] | null = null;
   return {
     group,
     get triangles() {
@@ -135,6 +156,9 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       kinds = null;
       pos = null;
       known = null;
+      built = gnd = pin = dz = null;
+      top = null;
+      box = null;
       if (!m || !m.indices.length) return;
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(m.positions, 3));
@@ -157,6 +181,31 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       group.add(mesh);
       tris = m.indices.length / 3;
       pos = m.positions;
+      if (m.ground && m.pin && m.pin.some((w) => w > 0)) {
+        gnd = m.ground;
+        pin = m.pin;
+        top = followTops(m.positions, m.pin);
+        built = new Float32Array(m.positions.length / 3);
+        const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < built.length; i++) {
+          built[i] = m.positions[i * 3 + 2]!;
+          if (!(pin[i]! >= 1)) continue;
+          const [x, y] = [m.positions[i * 3]!, m.positions[i * 3 + 1]!];
+          ((b[0] = Math.min(b[0], x)), (b[1] = Math.min(b[1], y)), (b[2] = Math.max(b[2], x)), (b[3] = Math.max(b[3], y)));
+        }
+        box = b[0] <= b[2] ? b : null;
+        dz = new Float32Array(built.length);
+      }
+    },
+    get followBox() {
+      return box;
+    },
+    follow(heightAt) {
+      if (!mesh || !pos || !built || !gnd || !pin || !top || !dz) return false;
+      const moved = followGround(pos, built, gnd, pin, top, dz, heightAt);
+      // The normals stay as built: the rim moves as a whole, and the walls stretch by a few per cent at most.
+      if (moved) mesh.geometry.getAttribute("position").needsUpdate = true;
+      return moved;
     },
     refine(kindAt) {
       if (!kinds || !pos || !known) return false;
