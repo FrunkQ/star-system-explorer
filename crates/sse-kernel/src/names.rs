@@ -130,7 +130,7 @@ impl<'a> Names<'a> {
         // after body:9, not between body:1 and body:2 (a string order gave the
         // eleventh planet the third roman numeral; 16 Dec 2026).
         for v in children.values_mut() {
-            v.sort_by(|x, y| natural_key(x).cmp(&natural_key(y)));
+            v.sort_by_key(natural_key);
         }
         Names {
             state,
