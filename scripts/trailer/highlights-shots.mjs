@@ -23,6 +23,9 @@ import { comeDown, onTheGround, toCaveMouth, toCaveSite, worldLink } from "./lad
 
 const enc = encodeURIComponent;
 /** The seed the made-up system grows from (change it to try another; the same seed grows the same system). */
+/** Landing site for the cave shots: 60 m west of run 9's pit chain (lava-tube@6.1.-2.1). */
+const RUN9_CAVE = "-0.271500,-47.500479";
+
 export const GROW_SEED = "trailer-pair-1";
 export const GROW_MASS = 0.35;
 
@@ -369,7 +372,9 @@ export const SHOTS = [
     hash: (c) => worldLink(c, "body:2/body:0", "body"),
     // toCaveMouth lands 60 m west of a skylight (PR 1173), facing east with the lander between. Drone lifts the eye
     // over the lander; a short drag down and left tilts the view onto the pit, 23 m north (caves thread, 13 Dec).
-    prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec),
+    // Pinned (cave thread, 16 Dec) to run 9's pit chain (opening -0.2715,-47.4985), landing 60 m west, so later films
+    // compare like for like even when the survey's pick moves (it moved between runs 8 and 9). toCaveMouth still finds one.
+    prepare: (page, ctx, rec) => toCaveSite(page, ctx, rec, RUN9_CAVE),
     ready: caveReady,
     settleMs: 8000,
     move: { drag: [-60, 200] },
@@ -381,7 +386,7 @@ export const SHOTS = [
     words: "Caves to find and explore",
     secs: 4,
     hash: (c) => worldLink(c, "body:2/body:0", "body"),
-    prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec, "dusk"),
+    prepare: (page, ctx, rec) => toCaveSite(page, ctx, rec, RUN9_CAVE, "dusk"),
     ready: caveReady,
     settleMs: 8000,
     move: { drag: [-60, 200] },
