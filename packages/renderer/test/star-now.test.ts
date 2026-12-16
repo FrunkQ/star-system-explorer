@@ -275,3 +275,22 @@ test("a gallery star's face is drawn once per moment and size, and goes through 
   assert.equal(look.face, later.face);
   assert.equal(trueLook({ key: "w", star: false, colour: "#888", pole: [0, 0, 1], face: later.face }).face, undefined, "only stars wear a face");
 });
+
+test("a spot's edges are spread over a pixel, so its outline moves smoothly and is not stair-stepped", () => {
+  const draw = (lon: number) => {
+    const o = { width: 128, data: new Uint8ClampedArray(128 * 128 * 4) };
+    drawStar(o, { teff_k: 3700, spots: [{ lat_deg: 7, lon_deg: lon, radius_deg: 10 }], lon_deg: 0, lat_deg: 7, light: "visible", corona_h: 0.1 }, 0.8);
+    return o.data;
+  };
+  // The spot moved by a twentieth of a pixel: blended edges change a little; hard ones change nothing or a whole step.
+  const a = draw(0);
+  const b = draw(0.05);
+  let range = 0;
+  for (let k = 1; k < a.length; k += 4) range = Math.max(range, a[k]!);
+  let small = 0;
+  for (let k = 1; k < a.length; k += 4) {
+    const dv = Math.abs(a[k]! - b[k]!);
+    if (dv > 0 && dv < 0.2 * range) small++;
+  }
+  assert.ok(small > 10, `edge pixels move a little as the spot moves a little (${small})`);
+});

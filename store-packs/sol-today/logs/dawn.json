@@ -544,6 +544,15 @@
    "writer": "pack",
    "body": "u:sol/sys:sun/body:mars",
    "periapsis_m": 3936962
+  },
+  {
+   "at_s": 594172805,
+   "kind": "stop",
+   "mark": "recorded",
+   "src": "wikidata",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "last signal"
   }
  ]
 }

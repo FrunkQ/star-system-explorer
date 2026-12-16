@@ -35,6 +35,8 @@ mod blocks;
 pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
+pub mod repeat;
+pub use repeat::{repeat, Repeat, RepeatDoc};
 pub mod table;
 pub mod warmth;
 
@@ -298,6 +300,86 @@ pub fn block(id: &str) -> Option<Arc<dyn sse_flow::Atom>> {
     in_force().blocks.get(id).cloned()
 }
 
+/// A block in force held for a loop (package RB0): look it up once at the
+/// top of a stage, then run it per cell or per step with no lookup and, for
+/// a formula block, no allocation. The same bits as [`run`]. A held law
+/// keeps the physics it was taken under: take it inside the call that
+/// installed the physics (as for [`run`]), never keep it across calls.
+#[derive(Clone)]
+pub struct Law {
+    id: String,
+    atom: Arc<dyn sse_flow::Atom>,
+    n_in: usize,
+    n_out: usize,
+}
+
+impl std::fmt::Debug for Law {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Law").field("id", &self.id).finish()
+    }
+}
+
+impl Law {
+    /// The block's id.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+    /// How many inputs it takes, in port order.
+    pub fn inputs(&self) -> usize {
+        self.n_in
+    }
+    /// How many outputs it gives, in port order.
+    pub fn outputs(&self) -> usize {
+        self.n_out
+    }
+    /// Run it with the settings in force, the outputs written into `out`
+    /// (one place per output).
+    pub fn run_into(&self, inputs: &[f64], out: &mut [f64]) -> Result<(), String> {
+        if inputs.len() != self.n_in {
+            return Err(format!(
+                "{}: takes {} inputs, got {}",
+                self.id,
+                self.n_in,
+                inputs.len()
+            ));
+        }
+        self.atom
+            .eval_into(inputs, &[], out)
+            .map_err(|e| format!("{}: {e}", self.id))
+    }
+    /// Run it and give its first output: the common case of a one-answer law.
+    pub fn run1(&self, inputs: &[f64]) -> Result<f64, String> {
+        let mut out = [0.0_f64; 8];
+        if self.n_out > out.len() {
+            return self.run_vec(inputs).map(|v| v[0]);
+        }
+        self.run_into(inputs, &mut out[..self.n_out])?;
+        Ok(out[0])
+    }
+    /// Run it and give every output as a list (as [`run`] does).
+    pub fn run_vec(&self, inputs: &[f64]) -> Result<Vec<f64>, String> {
+        let mut out = vec![0.0; self.n_out];
+        self.run_into(inputs, &mut out)?;
+        Ok(out)
+    }
+}
+
+/// The block in force by id, held for a loop ([`Law`]).
+pub fn law(id: &str) -> Result<Law, String> {
+    let atom = in_force()
+        .blocks
+        .get(id)
+        .cloned()
+        .ok_or_else(|| format!("no block {id}"))?;
+    let (n_in, n_out) = (atom.decl().inputs.len(), atom.decl().outputs.len());
+    Ok(Law {
+        id: id.to_string(),
+        atom,
+        n_in,
+        n_out,
+    })
+}
+
 /// The blocks in force as a registry, to compile a flow against: a flow
 /// compiled this way gets each block's settings in force, with its own
 /// node settings on top.
@@ -450,3 +532,7 @@ mod floor_requires_tests;
 
 #[cfg(test)]
 mod block_tests;
+#[cfg(test)]
+mod law_tests;
+#[cfg(test)]
+mod repeat_tests;

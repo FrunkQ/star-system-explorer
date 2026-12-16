@@ -14,9 +14,13 @@
     here: () => string;
   }
 
-  let { st, host, onrow, onhumour }: { st: AgentsState; host?: TarsHost; onrow: (r: LedgerRow) => void; onhumour: (h: number) => void } = $props();
+  // seed: a question put to Tars from outside, such as an error the page showed ("TARS should kick in if ever the
+  // errors [are] being shown on screen", Alex 16 Dec 2026). With no model linked he answers at once from the passages,
+  // which costs nothing; with one, the question waits for Ask, beside its cost.
+  let { st, host, onrow, onhumour, seed = "" }: { st: AgentsState; host?: TarsHost; onrow: (r: LedgerRow) => void; onhumour: (h: number) => void; seed?: string } = $props();
 
-  let question = $state("");
+  // svelte-ignore state_referenced_locally
+  let question = $state(seed);
   // svelte-ignore state_referenced_locally
   let humour = $state(st.humour);
   let asking = $state(false);
@@ -26,8 +30,10 @@
   const est = $derived(estimate(st, "support", [{ role: "system", content: tarsSystem(humour) }, { role: "user", content: tarsRequest(question, findPassages(question, SHELF), host?.here() ?? "") }], 600));
   const money = (x: number) => `$${x < 0.01 ? x.toFixed(4) : x.toFixed(2)}`;
 
-  async function ask(e: SubmitEvent) {
-    e.preventDefault();
+  // svelte-ignore state_referenced_locally
+  if (seed && !linked(st, "support")) void Promise.resolve().then(() => ask());
+  async function ask(e?: SubmitEvent) {
+    e?.preventDefault();
     if (!question.trim()) return;
     asking = true;
     note = "";
