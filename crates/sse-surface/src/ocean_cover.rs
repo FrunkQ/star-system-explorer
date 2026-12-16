@@ -274,6 +274,84 @@ pub fn sea_field(
         sse_climate::ebm::sea_freezing(cs, &kc.conditions).map_or(f64::NEG_INFINITY, |f| f.t_k);
     let cv = g.heat_j_m3_k;
     let kh = oc.eddy_diffusivity_m2_s * oc.eddy_depth_m;
+    // Each sea cell's balance, worked out once (it does not change with the
+    // season): its terms in the order they are summed, `usize::MAX` standing
+    // for the band's water, and the sum of what leaves it.
+    let mut cells: Vec<(usize, usize, f64)> = vec![];
+    let mut terms: Vec<(f64, usize)> = vec![];
+    let mut first: Vec<usize> = vec![0];
+    const BAND: usize = usize::MAX;
+    for i in 0..nlat {
+        let la = lat_of(i);
+        let dx = dx_of(la);
+        let lam = g.at(&g.lambda_w_m2_k, la);
+        let dz = kh * dy / dx;
+        let dm = |la_e: f64| kh * dx_of(la_e) / dy;
+        for j in 0..nlon {
+            let c = i * nlon + j;
+            if !liq[c] {
+                continue;
+            }
+            let (e, w) = (i * nlon + (j + 1) % nlon, i * nlon + (j + nlon - 1) % nlon);
+            let mut den = 0.0;
+            // Air: each place's own ice is read from this field
+            // afterwards, so the balance stays linear: one answer,
+            // however it is solved.
+            let rel = lam * dx * dy / cv;
+            terms.push((rel, BAND));
+            den += rel;
+            // Advection, upwind: from the west if positive, from the east if
+            // feast[c] < 0.
+            for (f, q) in [(feast[w], w), (-feast[c], e)] {
+                if f > 0.0 {
+                    terms.push((f, q));
+                    den += 0.0;
+                } else {
+                    den += -f;
+                }
+            }
+            if i > 0 {
+                let f = fnorth[c - nlon];
+                if f > 0.0 {
+                    terms.push((f, c - nlon));
+                } else {
+                    den += -f;
+                }
+            }
+            if i + 1 < nlat {
+                let f = -fnorth[c];
+                if f > 0.0 {
+                    terms.push((f, c + nlon));
+                } else {
+                    den += -f;
+                }
+            }
+            if vert[c] > 0.0 {
+                terms.push((vert[c], BAND));
+            } else {
+                den += -vert[c];
+            }
+            // Eddies.
+            for q in [e, w] {
+                if liq[q] {
+                    terms.push((dz, q));
+                    den += dz;
+                }
+            }
+            if i > 0 && liq[c - nlon] {
+                let d = dm(la - 0.5 * step_deg);
+                terms.push((d, c - nlon));
+                den += d;
+            }
+            if i + 1 < nlat && liq[c + nlon] {
+                let d = dm(la + 0.5 * step_deg);
+                terms.push((d, c + nlon));
+                den += d;
+            }
+            cells.push((c, i, den));
+            first.push(terms.len());
+        }
+    }
     let ns = kc.seasons.len();
     let mut out = vec![0i16; ns * nc];
     let mut t = vec![0.0; nc];
@@ -292,84 +370,16 @@ pub fn sea_field(
         for sweep in 0..400 {
             let mut change: f64 = 0.0;
             let fwd = sweep % 2 == 0;
-            for ii in 0..nlat {
-                let i = if fwd { ii } else { nlat - 1 - ii };
-                let la = lat_of(i);
-                let dx = dx_of(la);
-                let lam = g.at(&g.lambda_w_m2_k, la);
-                let dz = kh * dy / dx;
-                let dm = |la_e: f64| kh * dx_of(la_e) / dy;
-                for jj in 0..nlon {
-                    let j = if fwd { jj } else { nlon - 1 - jj };
-                    let c = i * nlon + j;
-                    if !liq[c] {
-                        continue;
-                    }
-                    let (e, w) = (i * nlon + (j + 1) % nlon, i * nlon + (j + nlon - 1) % nlon);
-                    let mut num = 0.0;
-                    let mut den = 0.0;
-                    // Air: each place's own ice is read from this field
-                    // afterwards, so the balance stays linear: one answer,
-                    // however it is solved.
-                    let l = lam;
-                    let rel = l * dx * dy / cv;
-                    num += rel * band[i];
-                    den += rel;
-                    // Advection, upwind.
-                    let flows = [
-                        (feast[w], w, true),  // from the west if positive
-                        (-feast[c], e, true), // from the east if feast[c] < 0
-                    ];
-                    for (f, q, _) in flows {
-                        if f > 0.0 {
-                            num += f * t[q];
-                            den += 0.0;
-                        } else {
-                            den += -f;
-                        }
-                    }
-                    if i > 0 {
-                        let f = fnorth[c - nlon];
-                        if f > 0.0 {
-                            num += f * t[c - nlon];
-                        } else {
-                            den += -f;
-                        }
-                    }
-                    if i + 1 < nlat {
-                        let f = -fnorth[c];
-                        if f > 0.0 {
-                            num += f * t[c + nlon];
-                        } else {
-                            den += -f;
-                        }
-                    }
-                    if vert[c] > 0.0 {
-                        num += vert[c] * band[i];
-                    } else {
-                        den += -vert[c];
-                    }
-                    // Eddies.
-                    for q in [e, w] {
-                        if liq[q] {
-                            num += dz * t[q];
-                            den += dz;
-                        }
-                    }
-                    if i > 0 && liq[c - nlon] {
-                        let d = dm(la - 0.5 * step_deg);
-                        num += d * t[c - nlon];
-                        den += d;
-                    }
-                    if i + 1 < nlat && liq[c + nlon] {
-                        let d = dm(la + 0.5 * step_deg);
-                        num += d * t[c + nlon];
-                        den += d;
-                    }
-                    let new = if den > 0.0 { num / den } else { band[i] };
-                    change = change.max((new - t[c]).abs());
-                    t[c] = new;
+            for kk in 0..cells.len() {
+                let k = if fwd { kk } else { cells.len() - 1 - kk };
+                let (c, i, den) = cells[k];
+                let mut num = 0.0;
+                for &(w, q) in &terms[first[k]..first[k + 1]] {
+                    num += w * if q == usize::MAX { band[i] } else { t[q] };
                 }
+                let new = if den > 0.0 { num / den } else { band[i] };
+                change = change.max((new - t[c]).abs());
+                t[c] = new;
             }
             if change < 0.02 {
                 break;

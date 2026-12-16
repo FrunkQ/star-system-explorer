@@ -1065,6 +1065,7 @@ pub fn layers(
     // air must climb over, for the rain march.
     let mut crest = vec![0.0f64; nlat * nlon];
     const ACROSS: usize = 8;
+    let mut near = crate::atlas::PlateCorners::default();
     for i in 0..nlat {
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
@@ -1078,7 +1079,7 @@ pub fn layers(
                 .map(|q| {
                     let f = |k: usize| ((k as f64 + 0.5) / ACROSS as f64 - 0.5) * step;
                     let (y, x) = (la + f(q / ACROSS), lo + f(q % ACROSS));
-                    atlas.height(from_lat_lon(y, x), 0).0
+                    atlas.height_near(from_lat_lon(y, x), 0, &mut near).0
                 })
                 .fold(h, f64::max);
         }
