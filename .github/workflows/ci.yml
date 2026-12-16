@@ -96,6 +96,10 @@ jobs:
         run: |
           python3 scripts/test-audit-rust-laws.py
           python3 scripts/audit-rust-laws.py --check --base HEAD^1
+      - name: no new dates in years or body structs in Rust (KS1 old-shapes ledger, may only shrink)
+        run: |
+          python3 scripts/test-audit-old-shapes.py
+          python3 scripts/audit-old-shapes.py --check --base HEAD^1
 
   rust:
     name: rust (${{ matrix.os }})
