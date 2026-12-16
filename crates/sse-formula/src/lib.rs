@@ -1074,6 +1074,17 @@ impl Parsed {
         self.walk_numbers(x)
     }
 
+    /// [`Parsed::run_numbers`] into `outs` (one place per output): no
+    /// allocation when the formula is compiled; the walk otherwise.
+    pub fn run_numbers_into(&self, x: &[f64], outs: &mut [f64]) -> Result<(), String> {
+        if let Some(c) = &self.compiled {
+            return c.run_into(x, outs);
+        }
+        let v = self.walk_numbers(x)?;
+        outs.copy_from_slice(&v);
+        Ok(())
+    }
+
     /// The walk down the parsed steps, never the compiled form: what the
     /// compiled form is held to, bit for bit (`compiled_matches_the_walk`).
     pub fn walk_numbers(&self, x: &[f64]) -> Result<Vec<f64>, String> {

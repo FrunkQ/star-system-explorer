@@ -24,5 +24,16 @@
    "why": "the second stage's orbit at release"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": 535578553,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 2015"
+  }
+ ]
 }

@@ -24,5 +24,16 @@
    "why": "on the same transfer as JWST at separation; it was not corrected and drifted away"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": 725266089,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 2021"
+  }
+ ]
 }

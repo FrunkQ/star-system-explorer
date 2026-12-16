@@ -947,7 +947,7 @@ pub(crate) fn track(
             (p.from_s, end.max(ask.at_s))
         })
     } else {
-        log.track_span(ask.at_s)
+        log.track_span(ask.at_s, &eph)
     };
     let (from, to) = match (ask.from_s, ask.to_s, span) {
         (Some(a), Some(b), _) => (a, b),
@@ -1097,7 +1097,16 @@ pub(crate) fn ships_at(
                 }
                 None => {
                     let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
-                    ships.push(ship_json(&l.construct, &l.name, &src, &at, stood));
+                    let mut v = ship_json(&l.construct, &l.name, &src, &at, stood);
+                    if let Some(e) = l.ended_at(at_s) {
+                        // Past its end of mission: drifting, drawn greyed (Alex, 15 Dec 2026).
+                        // An estimated end (no source dates it) says so.
+                        v["ended"] = true.into();
+                        if e.mark != sse_nav::flightlog::Mark::Recorded {
+                            v["ended_guess"] = e.why.clone().unwrap_or_default().into();
+                        }
+                    }
+                    ships.push(v);
                 }
             }
         }
@@ -1159,6 +1168,7 @@ impl crate::Kernel {
             return Ok((
                 sse_nav::NavSystem {
                     name: String::new(),
+                    star_name: None,
                     star_mass_msun: 0.0,
                     star_luminosity_lsun: 0.0,
                     star_radius_rsun: 0.0,
@@ -1309,7 +1319,7 @@ pub(crate) fn now(
         v["cancel"] = serde_json::json!({ "does": does, "risk": risk });
     }
     // The next mark ahead, on the voyage under way or the next one.
-    if let Some((a, b)) = log.track_span(at_s) {
+    if let Some((a, b)) = log.track_span(at_s, &eph) {
         let tr = log.track(&eph, a.min(at_s), b.max(at_s), at_s, 2);
         if let Some(m) = tr.marks.iter().find(|m| m.at_s > at_s) {
             v["next_mark"] = serde_json::to_value(m).expect("plain");

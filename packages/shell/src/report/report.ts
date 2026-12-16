@@ -133,6 +133,19 @@ export function setReportDoor(open: ((error?: string) => void) | null): void {
 export function reportThis(error?: string): void {
   door?.(error);
 }
+// "Ask Tars" beside the same messages (Alex 16 Dec 2026: Tars should kick in whenever errors are shown): the error is put
+// to Tars as a question, through the `agents` screen command.
+let askDoor: ((error: string) => void) | null = null;
+export function setAskDoor(open: ((error: string) => void) | null): void {
+  askDoor = open;
+}
+export function askTarsAbout(error: string): void {
+  askDoor?.(error);
+}
+/** The question Tars is asked about an error. */
+export const errorQuestion = (error: string) => `The app showed this error: "${error.trim().slice(0, 400)}". What does it mean, and what can I do?`;
+/** Errors the page meets that are not problems (the browser's own housekeeping), never offered to Tars or a report. */
+export const quietError = (message: string) => /ResizeObserver loop|^Script error\.?$|AbortError/i.test(message);
 
 // Away mode (FB2): Alex can put the loop on hold. The notice lives in one open issue labelled `away` in SSE4 (its
 // title is the notice), so it changes without a release. Read once per page, only when the sheet opens, from GitHub's

@@ -137,6 +137,23 @@ impl fmt::Display for AtomError {
 pub trait Atom: Send + Sync {
     fn decl(&self) -> &AtomDecl;
     fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError>;
+    /// [`Atom::eval`] with the outputs written into `out`, which holds one
+    /// place per output. The same bits as `eval`. Formula blocks override it
+    /// to run with no allocation (a held law, `sse_physics::law`, run in a
+    /// loop over a map); the default calls `eval` and copies.
+    fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
+        let v = self.eval(inputs, params)?;
+        if v.len() != out.len() {
+            return Err(AtomError(format!(
+                "{} gives {} outputs, room for {}",
+                self.decl().id,
+                v.len(),
+                out.len()
+            )));
+        }
+        out.copy_from_slice(&v);
+        Ok(())
+    }
     /// Typed evaluation (logic and engine blocks). The default reads numbers
     /// and calls `eval`, so physics atoms need nothing new.
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {

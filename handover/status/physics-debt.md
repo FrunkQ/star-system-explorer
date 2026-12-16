@@ -1,0 +1,18 @@
+# Physics debt: laws written in Rust into blocks (track RB)
+
+Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 2026). Design and sweep
+`handover/design/SSE4-physics-debt-and-repeat-blocks.md`, accepted by Alex 15 Dec 2026 23:18 UTC ("Yes to all five recs").
+
+| Package | What | State |
+|---|---|---|
+| RB0 | `scripts/audit-rust-laws.py` and `packages/rust-laws.txt` (1,073 laws, may only shrink; check.sh and CI); held laws `sse_physics::law` | built (`packages/RB0-RB1-repeat-box.md`) |
+| RB1 | The repeat box `sse_physics::repeat` (key `repeats`): each, whole, carried, neighbours, gather, seed; cells, march, settle | built (same log) |
+| RB2 | Climate: sea temperature field, rain downwind, gyre and overturning bookkeeping, Charnock, ice edge, 10 m wind, shelf swing | next, after the east-west climate PR merges (that thread owns `sse-climate` until then) |
+| RB3 | Headline relations BE6b to BE6i (greenhouse, scale height, star brightness, radius, tides, escape, Roche and Hill, habitable zone) | after RB2; `status/headline-blocks.md` is that track's file |
+| RB4 | The 88 ledgered block copies (`packages/block-copies.txt`) | after RB3 |
+| RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |
+| RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
+
+Standing rule for every builder: a new law is a formula block run through `sse_physics` (one call: `run`; in a loop:
+`law` held once; over a map, a path or to a steady state: a repeat box). Plumbing (geometry, grids, noise, Kepler,
+n-body, a solver's stepping) is marked `// plumbing: <why>`. The ledger refuses anything else.

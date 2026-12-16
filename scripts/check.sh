@@ -26,6 +26,8 @@ python3 scripts/build-base-atlas.py --check
 python3 scripts/build-traveller-pack.py --check
 # The future tech base pack works its figures out from the sheet (FT1).
 python3 scripts/build-base-tech.py --check
+# The History of spaceflight logs carry each craft's end of mission from the Wikidata source file.
+python3 -I scripts/spaceflight/add_mission_ends.py --check
 # The parts palette is generated from the Sol today pack's parts and craft (CM13).
 python3 scripts/build-base-parts.py --check
 # The Paper spacecraft store pack is generated from its studies (RK6).
@@ -67,6 +69,15 @@ if git rev-parse -q --verify origin/main >/dev/null; then
   python3 scripts/audit-block-copies.py --check --base origin/main
 else
   python3 scripts/audit-block-copies.py --check
+fi
+# Rust laws (Alex 15 Dec 2026, question 2 of sse4/designs/SSE4-physics-debt-and-repeat-blocks.md): no new
+# physics maths in Rust that runs no block; the ledger may only shrink. Write the law as a block (or mark
+# true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
+python3 scripts/test-audit-rust-laws.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-rust-laws.py --check --base origin/main
+else
+  python3 scripts/audit-rust-laws.py --check
 fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).

@@ -2,8 +2,8 @@
   The Help door (V3 gap 31): one door in More, and "?" anywhere. Four pages, in the order someone in trouble needs them
   (feedback loop FB1, design section 5): Getting started (the stage 1 walk, handover/test-drive.md, as a few lines a
   newcomer can follow with the doors that start it), Report a problem (report/ReportSheet.svelte), What's new (from
-  whats-new.json, one entry per stage end) and Keyboard. Above them, the ways out in order: Ask Tars, Report, Questions
-  and ideas on GitHub Discussions, then Discord last. V3's separate guides become tours in stage 6, and its physics reference
+  whats-new.json, one entry per stage end) and Keyboard. Above them, the other ways out: Ask Tars, Questions and ideas
+  on GitHub Discussions, then Discord last (Report is the tab itself; Alex, 16 Dec 2026). V3's separate guides become tours in stage 6, and its physics reference
   is the flows themselves and Look up, so Help stays small. The dot on More's Help marks an entry this device has not
   seen; opening What's new marks it seen (the shell's openHelp, or the page switch here).
 -->
@@ -35,18 +35,21 @@
   import { SUPPORT_LINKS } from "./alpha.ts";
   import ReportSheet from "./report/ReportSheet.svelte";
   import { DISCUSSIONS_URL, type ReportContext } from "./report/report.ts";
+  import type { IdeaDraft } from "../../agents/src/orac.ts";
 
   let {
     page = $bindable("new"),
     context,
+    draft = null,
     onstart,
     onask,
     onsol,
-  }: { page?: HelpPage; context: ReportContext; onstart: () => void; onask: () => void; onsol: () => void } = $props();
+  }: { page?: HelpPage; context: ReportContext; draft?: (IdeaDraft & { n: number }) | null; onstart: () => void; onask: () => void; onsol: () => void } = $props();
 
   const PAGES: { value: HelpPage; label: string }[] = [
     { value: "start", label: "Getting started" },
     { value: "report", label: "Report a problem" },
+    { value: "idea", label: "Suggest an idea" },
     { value: "new", label: "What's new" },
     { value: "keys", label: "Keyboard" },
   ];
@@ -61,7 +64,6 @@
 <h2 id="help-title">Help</h2>
 <p class="doors ways" data-help-ways>
   <button type="button" class="linkbtn" onclick={onask}>Ask Tars</button>
-  <button type="button" class="linkbtn" data-help-report onclick={() => choose("report")}>Report a problem</button>
   <a class="linkbtn" href={DISCUSSIONS_URL} target="_blank" rel="noopener">Questions and ideas</a>
   {#if discord}<a class="linkbtn" href={discord.href} target="_blank" rel="noopener">Discord</a>{/if}
 </p>
@@ -70,6 +72,8 @@
 <div class="page" data-help-page={page}>
   {#if page === "report"}
     <ReportSheet {context} {onask} />
+  {:else if page === "idea"}
+    <ReportSheet {context} {onask} {draft} idea />
   {:else if page === "new"}
     {#each NEWS as e (e.id)}
       <section class="entry" data-news={e.id}>

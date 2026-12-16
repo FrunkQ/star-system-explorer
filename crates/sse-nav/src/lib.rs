@@ -464,6 +464,10 @@ impl Ship {
     }
 }
 
+/// Half the span, days, over which a measured body's velocity is read
+/// (the chart's own step, kernel `orbits.rs` `Measured::fit`).
+const STATE_HALF_DAY: f64 = 0.5;
+
 /// A body NAV can fly between.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct NavBody {
@@ -502,6 +506,19 @@ pub struct NavBody {
     /// the synchronous orbit (TV20 `places_for`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub day_s: Option<f64>,
+    /// The measured motion it follows, where it names one (RW17, `orbit.motion`):
+    /// inside the model's span NAV places it where the chart does; outside it
+    /// hands over to a two-body orbit from the span's edge, as the chart does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<NavMotion>,
+}
+
+/// A body's motion model as NAV reads it: the built-in series' id and the
+/// universe second of J2000.0 in its system (the model's dates are read by it).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct NavMotion {
+    pub model: String,
+    pub anchor_s: i64,
 }
 
 /// Belt dose against distance and shielding, as the field model gives it.
@@ -575,6 +592,9 @@ pub struct Belt {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct NavSystem {
     pub name: String,
+    /// The star's own name ("Sun"), where the system's name is another ("Sol"): what a card says a craft circles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub star_name: Option<String>,
     pub star_mass_msun: f64,
     pub star_luminosity_lsun: f64,
     #[serde(default = "one")]
@@ -632,6 +652,9 @@ impl NavSystem {
     /// moves every second at any age. `t0_s` itself is read as the exact
     /// value of its double.
     pub fn at_date(&self, b: &NavBody, t: sse_core::time::Instant) -> (V3, V3) {
+        if let Some(rv) = self.measured_at(b, t) {
+            return rv;
+        }
         let el = Elements {
             a_m: b.a_au * AU,
             e: b.e,
@@ -643,6 +666,29 @@ impl NavSystem {
         let epoch = sse_core::time::Instant::from_seconds_f64(self.t0_s)
             .unwrap_or(sse_core::time::Instant::ORIGIN);
         kepler::state_at(&el, self.mu() + b.mu(), t, epoch)
+    }
+
+    /// Where a body on a motion model is at `t`, as the chart places it
+    /// (kernel `orbits.rs` `Measured`): the series inside its span, a two-body
+    /// orbit from the span's edge outside it. None for a body with no model,
+    /// or one the built-in table does not hold (it keeps its elements).
+    fn measured_at(&self, b: &NavBody, t: sse_core::time::Instant) -> Option<(V3, V3)> {
+        let mo = b.motion.as_ref()?;
+        let series = sse_time::series::model(&mo.model)?;
+        let jd = sse_time::series::jd_since_j2000(
+            t.since(sse_core::time::Instant::seconds(mo.anchor_s)),
+        );
+        if series.covers(jd) {
+            return Some(series.state_m(jd, STATE_HALF_DAY));
+        }
+        let edge = series.clamp(jd);
+        let (r, v) = series.state_m(edge, STATE_HALF_DAY);
+        Some(kepler::propagate(
+            r,
+            v,
+            self.mu() + b.mu(),
+            sse_time::series::seconds_since_j2000(jd) - sse_time::series::seconds_since_j2000(edge),
+        ))
     }
 }
 

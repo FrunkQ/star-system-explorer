@@ -23,6 +23,20 @@ use sse_core::math as m;
 /// and the Earth orientation table count from.
 pub const J2000_JD: f64 = 2_451_545.0; // not-sheet: the J2000.0 epoch is a definition (IAU 1976), not a measured value
 
+/// Seconds in a day, as the series count their dates (Julian days).
+const DAY_S: f64 = sse_core::sheet::DAY;
+
+/// The Julian date (TT, read as TDB) of a second counted from a system's J2000.0 anchor. The gap is taken in whole
+/// seconds first by the caller, so no absolute time is held in a double.
+pub fn jd_since_j2000(seconds: f64) -> f64 {
+    J2000_JD + seconds / DAY_S
+}
+
+/// Seconds after J2000.0 of a Julian date.
+pub fn seconds_since_j2000(jd: f64) -> f64 {
+    (jd - J2000_JD) * DAY_S
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct TimeDoc {
     epoch_jd: f64,
@@ -232,7 +246,7 @@ impl Series {
     pub fn state_m(&self, jd: f64, half_day: f64) -> ([f64; 3], [f64; 3]) {
         let c = jd.clamp(self.from_jd + half_day, self.to_jd - half_day);
         let (a, b) = (self.position_m(c - half_day), self.position_m(c + half_day));
-        let dt = 2.0 * half_day * sse_core::sheet::DAY;
+        let dt = 2.0 * half_day * DAY_S;
         let v = [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
         let p = self.position_m(jd);
         (p, v)
@@ -242,4 +256,39 @@ impl Series {
     pub fn terms(&self) -> usize {
         self.vars.iter().flatten().map(|t| t.len()).sum()
     }
+}
+
+/// The built-in motion series, one `sse.series/1` table each (paths for
+/// `sse_builtin::text`): the published series as cited pack tables
+/// (`packs/base-sol/motion/`, built by `scripts/build-sol-motion.py`). Kept
+/// here, beside the reader, so the kernel's chart and NAV's courses read
+/// the one table (a body names its model by `orbit.motion`).
+pub const BUILT_IN: [&str; 9] = [
+    "packs/base-sol/motion/vsop87a.mer.json",
+    "packs/base-sol/motion/vsop87a.ven.json",
+    "packs/base-sol/motion/vsop87a.emb.json",
+    "packs/base-sol/motion/vsop87a.mar.json",
+    "packs/base-sol/motion/vsop87a.jup.json",
+    "packs/base-sol/motion/vsop87a.sat.json",
+    "packs/base-sol/motion/vsop87a.ura.json",
+    "packs/base-sol/motion/vsop87a.nep.json",
+    "packs/base-sol/motion/elpmpp02.moon.json",
+];
+
+/// Every built-in motion model, by id, read once and kept.
+pub fn models() -> &'static std::collections::BTreeMap<String, Series> {
+    static CELL: std::sync::OnceLock<std::collections::BTreeMap<String, Series>> =
+        std::sync::OnceLock::new();
+    CELL.get_or_init(|| {
+        BUILT_IN
+            .iter()
+            .map(|p| Series::from_json(sse_builtin::text(p)).expect("built-in motion table"))
+            .map(|s| (s.id.clone(), s))
+            .collect()
+    })
+}
+
+/// The built-in model of this id.
+pub fn model(id: &str) -> Option<&'static Series> {
+    models().get(id)
 }

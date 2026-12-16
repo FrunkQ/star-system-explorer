@@ -137,6 +137,8 @@ mod names;
 mod names_tests;
 mod nav;
 #[cfg(test)]
+mod nav_ephemeris_tests;
+#[cfg(test)]
 mod op_table_tests;
 mod ops;
 mod orbits;
@@ -1587,6 +1589,7 @@ impl<'r> NavAsk<'r> {
                     run: u.runs.get(*system),
                     ports,
                     air,
+                    seed: Some(&u.seed),
                 }
             }
         }

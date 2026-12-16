@@ -18,5 +18,16 @@
    "why": "follows the craft's departure; its own elements are not read yet"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": 397392966,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 2011"
+  }
+ ]
 }
