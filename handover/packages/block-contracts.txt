@@ -37,6 +37,7 @@ sse.belts.latitude_falloff | formula | yes | latitude shield.magnetic_latitude [
 sse.belts.radiation_yield | formula | yes | energy belts.electron_energy_mev [1] | yield belts.radiation_yield [1]
 sse.chem.reaction_gibbs | formula | yes | standard_gibbs chem.standard_gibbs [m^2 kg s^-2 mol^-1], temperature chem.temperature [K], ln_quotient chem.ln_reaction_quotient [1] | gibbs chem.reaction_gibbs [m^2 kg s^-2 mol^-1]
 sse.chem.standard_gibbs_at_temperature | formula | yes | standard_gibbs_298 chem.standard_gibbs_298 [m^2 kg s^-2 mol^-1], standard_enthalpy chem.standard_enthalpy [m^2 kg s^-2 mol^-1], temperature chem.temperature [K] | standard_gibbs chem.standard_gibbs [m^2 kg s^-2 mol^-1]
+sse.climate.continental_swing | formula | yes | radiative_restoring climate.radiative_restoring [kg s^-3 K^-1], land_sea_coupling climate.land_sea_coupling [kg s^-3 K^-1], seasonal_storage climate.seasonal_storage [kg s^-3 K^-1], air_land_share surface.air_land_share [1], band_air_land_share surface.band_air_land_share [1] | swing_gain climate.swing_gain [1]
 sse.climate.equilibrium_temperature | formula | yes | flux planet.insolation [kg s^-3], albedo planet.bond_albedo [1] | teq planet.equilibrium_temperature [K]
 sse.climate.grey_surface_temperature | formula | yes | teq planet.equilibrium_temperature [K], optical_depth atmosphere.infrared_optical_depth [1] | surface planet.surface_temperature [K]
 sse.climate.insolation | formula | yes | luminosity star.luminosity [m^2 kg s^-3], distance orbit.semi_major_axis [m] | flux planet.insolation [kg s^-3]

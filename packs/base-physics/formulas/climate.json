@@ -390,6 +390,118 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.continental_swing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radiative_restoring",
+     "letter": "B"
+    },
+    {
+     "port": "land_sea_coupling",
+     "letter": "k"
+    },
+    {
+     "port": "seasonal_storage",
+     "letter": "W"
+    },
+    {
+     "port": "air_land_share",
+     "letter": "c"
+    },
+    {
+     "port": "band_air_land_share",
+     "letter": "cb"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing_gain",
+     "letter": "g"
+    }
+   ],
+   "params": [],
+   "references": [
+    "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: simple energy balance model resolving the seasons and the continents; a land column's seasonal swing is set by its heat capacity against its radiative and marine damping. doi:10.1029/JC088iC11p06576",
+    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the seasonal cycle of surface temperature at a place follows the share of its air that has come over land. doi:10.1175/JCLI-D-13-00021.1"
+   ],
+   "shown": "g = |B + k + iW| / |B + k (1 − c)/(1 − c̄) + iW|",
+   "equation": {
+    "name": "How much more a place's seasons swing than its band's land",
+    "formula": "g = sqrt((B + k)^2 + W^2) / sqrt((B + k * max(1 - c, 0) / max(1 - cb, 1/32))^2 + W^2)",
+    "inputs": {
+     "B": {
+      "kind": "climate.radiative_restoring",
+      "unit": "W m^-2 K^-1",
+      "name": "outgoing heat per kelvin of surface (the climate's B)"
+     },
+     "k": {
+      "kind": "climate.land_sea_coupling",
+      "unit": "W m^-2 K^-1",
+      "name": "the band's land column's coupling to its sea, per square metre of land"
+     },
+     "W": {
+      "kind": "climate.seasonal_storage",
+      "unit": "W m^-2 K^-1",
+      "name": "the land column's seasonal storage, year frequency times heat capacity"
+     },
+     "c": {
+      "kind": "surface.air_land_share",
+      "unit": "1",
+      "name": "share of the place's air that has come over land"
+     },
+     "cb": {
+      "kind": "surface.band_air_land_share",
+      "unit": "1",
+      "name": "the same share averaged over its band's land"
+     }
+    },
+    "outputs": {
+     "g": {
+      "kind": "climate.swing_gain",
+      "unit": "1",
+      "name": "the place's seasonal departure from its sea against its band's land column's"
+     }
+    },
+    "source": {
+     "text": "North, Mengel and Short 1983; McKinnon, Stine and Huybers 2013",
+     "doi": "10.1029/JC088iC11p06576",
+     "where": "a land column's seasonal response against its damping; the land share of a place's air"
+    },
+    "explain": {
+     "curious": "Deep inside a continent winters are far colder and summers hotter than on its coasts, because the sea's air, which damps the seasons, has to cross the land to get there and loses its mildness on the way.",
+     "science": "The band's land column feels the sea through a coupling k, the same for all its land. A place whose air has come a share c over land keeps only (1 − c)/(1 − c̄) of the band's marine coupling, c̄ the band's mean over its land, so its seasonal departure from the sea is the band's times the ratio of the damping magnitudes |B + k + iW| / |B + k_place + iW|. It is 1 for an average place of the band, more inland, less on a windward coast."
+    },
+    "examples": [
+     {
+      "B": 2.0,
+      "k": 10.0,
+      "W": 3.0,
+      "c": 0.6,
+      "cb": 0.6,
+      "g": 1.0
+     },
+     {
+      "B": 2.0,
+      "k": 10.0,
+      "W": 3.0,
+      "c": 1.0,
+      "cb": 0.6,
+      "g": 3.4306312493811935
+     },
+     {
+      "B": 2.0,
+      "k": 10.0,
+      "W": 3.0,
+      "c": 0.2,
+      "cb": 0.6,
+      "g": 0.5570860145311556
+     }
+    ]
+   }
   }
  ]
 }

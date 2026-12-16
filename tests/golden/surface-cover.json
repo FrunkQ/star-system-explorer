@@ -24,9 +24,9 @@
       "features": {
         "continent": 7,
         "deep": 1,
-        "ice-cap": 14,
-        "island": 18,
-        "lake": 2,
+        "ice-cap": 15,
+        "island": 21,
+        "lake": 3,
         "mine": 20,
         "ocean": 1,
         "peak": 17,
@@ -38,14 +38,14 @@
         "Nahal Ocean",
         "Lake Isbe",
         "Lake Drinymar",
-        "Cosara",
-        "Rina"
+        "Lake Uldri",
+        "Cosara"
       ],
-      "layers": "4bb262a612d48bb310734e3689e41de70683b399b0bc684c90f8a30c745a6226",
-      "register": "f14a4e8d768ab2bcce46006c138b51eee22253b8a6eef167c70c8ea7ed942a31",
+      "layers": "ec61887dbf59d9703ebcd46df3b53903289e958623e42b2b42787638b8be0a3f",
+      "register": "765c61081c65b487f2aa3c29e143758611fffcd7be7fd53fe708840520628a64",
       "tiles": [
         "aaeb06c4b3a508e383fee61cd8a28f68cbb9e21a056c653e7ec61d768871e32d",
-        "fa88e8fa384636e1e9a93703419ed41374f5338efa74833a9cf416a181268d4d",
+        "9e333c4a60c967704e68678b2b6bc83fca6261ad788bfcecaa70a05dfbcab52b",
         "66a20d01c36badf251a96fad5e98671860cd56aca7e9fd7325afae72f2301631"
       ]
     },
@@ -71,7 +71,7 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "66cd52fa7a8129a9e8cff65b2796df313dc445e5296d5133e7eb67c16632f69a",
+      "layers": "9c7341e28a319bb5bf415b55054d2690e94099e327f0e9aaacf5bf89e4412f53",
       "register": "6fb8c9c054f523bc136b6939f96c9b141550a2d444a487a05a4425068b52c6f8",
       "tiles": [
         "c28e9e0121bb9da3680728f807d749685a35f818c0bd1f337172e87ae21aff79",

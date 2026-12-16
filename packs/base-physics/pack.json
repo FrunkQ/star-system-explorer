@@ -4545,6 +4545,118 @@
             ],
             "shown": "u = e^(−π/4) sin(π/4) ΔT g/(T N) (1 − sin x / x), x = N sin α t_n",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 2.0,
+                  "W": 3.0,
+                  "c": 0.6,
+                  "cb": 0.6,
+                  "g": 1.0,
+                  "k": 10.0
+                },
+                {
+                  "B": 2.0,
+                  "W": 3.0,
+                  "c": 1.0,
+                  "cb": 0.6,
+                  "g": 3.4306312493811935,
+                  "k": 10.0
+                },
+                {
+                  "B": 2.0,
+                  "W": 3.0,
+                  "c": 0.2,
+                  "cb": 0.6,
+                  "g": 0.5570860145311556,
+                  "k": 10.0
+                }
+              ],
+              "explain": {
+                "curious": "Deep inside a continent winters are far colder and summers hotter than on its coasts, because the sea's air, which damps the seasons, has to cross the land to get there and loses its mildness on the way.",
+                "science": "The band's land column feels the sea through a coupling k, the same for all its land. A place whose air has come a share c over land keeps only (1 − c)/(1 − c̄) of the band's marine coupling, c̄ the band's mean over its land, so its seasonal departure from the sea is the band's times the ratio of the damping magnitudes |B + k + iW| / |B + k_place + iW|. It is 1 for an average place of the band, more inland, less on a windward coast."
+              },
+              "formula": "g = sqrt((B + k)^2 + W^2) / sqrt((B + k * max(1 - c, 0) / max(1 - cb, 1/32))^2 + W^2)",
+              "inputs": {
+                "B": {
+                  "kind": "climate.radiative_restoring",
+                  "name": "outgoing heat per kelvin of surface (the climate's B)",
+                  "unit": "W m^-2 K^-1"
+                },
+                "W": {
+                  "kind": "climate.seasonal_storage",
+                  "name": "the land column's seasonal storage, year frequency times heat capacity",
+                  "unit": "W m^-2 K^-1"
+                },
+                "c": {
+                  "kind": "surface.air_land_share",
+                  "name": "share of the place's air that has come over land",
+                  "unit": "1"
+                },
+                "cb": {
+                  "kind": "surface.band_air_land_share",
+                  "name": "the same share averaged over its band's land",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "climate.land_sea_coupling",
+                  "name": "the band's land column's coupling to its sea, per square metre of land",
+                  "unit": "W m^-2 K^-1"
+                }
+              },
+              "name": "How much more a place's seasons swing than its band's land",
+              "outputs": {
+                "g": {
+                  "kind": "climate.swing_gain",
+                  "name": "the place's seasonal departure from its sea against its band's land column's",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/JC088iC11p06576",
+                "text": "North, Mengel and Short 1983; McKinnon, Stine and Huybers 2013",
+                "where": "a land column's seasonal response against its damping; the land share of a place's air"
+              }
+            },
+            "id": "sse.climate.continental_swing",
+            "inputs": [
+              {
+                "letter": "B",
+                "port": "radiative_restoring"
+              },
+              {
+                "letter": "k",
+                "port": "land_sea_coupling"
+              },
+              {
+                "letter": "W",
+                "port": "seasonal_storage"
+              },
+              {
+                "letter": "c",
+                "port": "air_land_share"
+              },
+              {
+                "letter": "cb",
+                "port": "band_air_land_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "g",
+                "port": "swing_gain"
+              }
+            ],
+            "params": [],
+            "references": [
+              "North, G. R., Mengel, J. G. and Short, D. A. 1983, Journal of Geophysical Research 88, 6576: simple energy balance model resolving the seasons and the continents; a land column's seasonal swing is set by its heat capacity against its radiative and marine damping. doi:10.1029/JC088iC11p06576",
+              "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the seasonal cycle of surface temperature at a place follows the share of its air that has come over land. doi:10.1175/JCLI-D-13-00021.1"
+            ],
+            "shown": "g = |B + k + iW| / |B + k (1 − c)/(1 − c̄) + iW|",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -47066,6 +47178,62 @@
         "range": null
       },
       {
+        "description": "heat a land column exchanges with its sea per kelvin between them, per square metre of land",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.land_sea_coupling",
+        "range": null
+      },
+      {
+        "description": "outgoing heat per kelvin of surface temperature",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.radiative_restoring",
+        "range": null
+      },
+      {
+        "description": "a column's seasonal heat storage: year frequency times heat capacity",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.seasonal_storage",
+        "range": null
+      },
+      {
+        "description": "a place's seasonal departure from its sea against its band's land column's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.swing_gain",
+        "range": null
+      },
+      {
         "description": "elementary charge, read from the master data sheet",
         "dim": [
           0,
@@ -57607,6 +57775,20 @@
         "range": null
       },
       {
+        "description": "share of a place's air that has come over land",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_land_share",
+        "range": null
+      },
+      {
         "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
         "dim": [
           1,
@@ -57660,6 +57842,20 @@
           0
         ],
         "id": "surface.apex_cosine",
+        "range": null
+      },
+      {
+        "description": "share of air that has come over land, averaged over a band's land",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.band_air_land_share",
         "range": null
       },
       {

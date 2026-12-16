@@ -68,6 +68,14 @@ pub struct Season {
     /// surface temperature, K (positive: a warm boundary current).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub current_k: Vec<f64>,
+    /// EW1: the band's coupling between its land and sea columns, W m⁻² K⁻¹
+    /// per square metre of band (W7c; empty without both).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub land_coupling_w_m2_k: Vec<f64>,
+    /// EW1: the land column's seasonal storage, ω C_land, W m⁻² K⁻¹ (0
+    /// without both columns).
+    #[serde(default)]
+    pub land_swing_w_m2_k: f64,
 }
 
 pub(crate) fn rad(x: f64) -> f64 {
@@ -179,9 +187,19 @@ pub fn freezing_of(
 /// none without a surface liquid.
 fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
     match freeze_k {
-        Some(f) => 0.5 * (1.0 - m::tanh((t - (f - cs.ice.edge_below_freezing_k)) / cs.ice.width_k)),
+        Some(f) => ice_share_about(f - cs.ice.edge_below_freezing_k, cs.ice.width_k, t),
         None => 0.0,
     }
+}
+
+/// EW1: the share of a sea at temperature `t` under its ice, for an edge
+/// (half cover) at `edge_k` smoothed over `width_k`: the one rule the
+/// climate's albedo and the drawn sea both read.
+pub fn ice_share_about(edge_k: f64, width_k: f64, t: f64) -> f64 {
+    if width_k <= 0.0 {
+        return if t < edge_k { 1.0 } else { 0.0 };
+    }
+    0.5 * (1.0 - m::tanh((t - edge_k) / width_k))
 }
 
 /// Fraction of absorbed sunlight that reaches the ground.
@@ -709,6 +727,8 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             s.t_sea_k = sea;
             s.ocean_w = heat;
             s.current_k = cont;
+            s.land_coupling_w_m2_k = nu.clone();
+            s.land_swing_w_m2_k = 2.0 * m::PI / year_s(c) * cap_l;
             s
         })
         .collect()
@@ -957,6 +977,8 @@ pub fn diagnose_two(
         t_sea_k: vec![],
         ocean_w: vec![],
         current_k: vec![],
+        land_coupling_w_m2_k: vec![],
+        land_swing_w_m2_k: 0.0,
     }
 }
 

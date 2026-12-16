@@ -86,7 +86,8 @@ fn the_winter_ice_edge_is_ragged() {
             }
             let t = ly.sea_freeze_t(d, h, ly.air_land_at(d), Some(0.0));
             let ice = ly.sea_ice_here(d, t);
-            if t < ly.sea_ice_k && t > ly.sea_ice_k - 0.5 * ly.sea_ice_full_k {
+            let share = ly.sea_ice_share(t);
+            if share > 0.25 && share < 0.75 {
                 if ice {
                     floes += 1;
                 } else {
@@ -110,6 +111,50 @@ fn the_winter_ice_edge_is_ragged() {
 /// crossed Central America, the Horn of Africa and Antarctica; before the
 /// fix here, South Africa, northern Australia and Florida). A coast or an
 /// island smaller than the layers' grid cell may still lie under one.
+/// The drawn sea freezes by the climate's own ice rule: in the southern
+/// winter the Drake Passage off Cape Horn stays open water (real September
+/// ice reaches about 60 S there), while the sea next to Antarctica freezes.
+/// Drawn at the sea's freezing point instead, the ice reached 52 S all round
+/// and lay against South America.
+#[test]
+fn the_southern_winter_ice_stays_off_south_america() {
+    let ly = layers();
+    let mw = crate::measured::load("earth").unwrap();
+    let (mut drake, mut drake_ice, mut coast, mut coast_ice) = (0, 0, 0, 0);
+    for i in 0..40 {
+        let lo = -80.0 + 0.5 * i as f64;
+        for k in 0..8 {
+            let la = -57.5 + 0.5 * k as f64;
+            let d = dir(la, lo);
+            let h = mw.height(d, 1);
+            if h < 0.0 {
+                let t = ly.sea_freeze_t(d, h, ly.air_land_at(d), Some(0.5));
+                drake += 1;
+                drake_ice += ly.sea_ice_here(d, t) as usize;
+            }
+        }
+    }
+    for i in 0..180 {
+        let lo = -180.0 + 2.0 * i as f64 + 1.0;
+        let d = dir(-66.0, lo);
+        let h = mw.height(d, 1);
+        if h < 0.0 {
+            let t = ly.sea_freeze_t(d, h, ly.air_land_at(d), Some(0.5));
+            coast += 1;
+            coast_ice += ly.sea_ice_here(d, t) as usize;
+        }
+    }
+    assert!(drake > 50 && coast > 50, "sea cells {drake} {coast}");
+    assert!(
+        drake_ice * 10 <= drake,
+        "Drake Passage ice {drake_ice} of {drake}"
+    );
+    assert!(
+        coast_ice * 10 >= coast * 9,
+        "Antarctic coast ice {coast_ice} of {coast}"
+    );
+}
+
 #[test]
 fn current_lines_stay_at_sea() {
     let ly = layers();

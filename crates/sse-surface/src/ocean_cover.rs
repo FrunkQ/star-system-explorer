@@ -420,26 +420,31 @@ impl Layers {
         }
     }
 
-    /// OC1: the temperature that decides whether open sea at direction `v`
-    /// and height `h` (negative: the seabed's depth) is frozen at a phase of
-    /// the year: the place's own sea, mixed with the land column by the
-    /// share of its air that came over land (PQ15). A world without gyres
-    /// reads the climate as before.
-    /// EW1: whether a sea place at stored-heat temperature `t_k` is drawn
-    /// as ice. Thin ice covers only part of the sea (`sea_ice_full_k`), and
-    /// which places are the floes and which the leads between them follows
-    /// a fixed pattern about a hundred kilometres across (the marginal ice
-    /// zone's eddies), so the edge is broken, never a line; the share of
-    /// ice, not where each floe lies, is the physics.
+    /// EW1: the share of a sea at temperature `t_k` under its ice: the
+    /// climate's own edge (`ice.edge_below_freezing_k` under the sea's
+    /// freezing point, smoothed over `ice.width_k`), so the drawn ice sits
+    /// where the climate's albedo already has it. A sea's skin a few kelvin
+    /// below freezing in a cold month is still mostly open water: the
+    /// currents and the water under the ice keep it so.
+    pub(crate) fn sea_ice_share(&self, t_k: f64) -> f64 {
+        if self.sea_ice_k <= 0.0 {
+            return 0.0;
+        }
+        sse_climate::ebm::ice_share_about(self.sea_ice_edge_k, self.sea_ice_full_k, t_k)
+    }
+
+    /// EW1: whether a sea place at temperature `t_k` is drawn as ice. Its
+    /// share of ice ([`Layers::sea_ice_share`]) decides how much of the sea
+    /// is floes; which places are the floes and which the leads between
+    /// them follows a fixed pattern about a hundred kilometres across (the
+    /// marginal ice zone's eddies), so the edge is broken, never a line; the
+    /// share of ice, not where each floe lies, is the physics.
     pub(crate) fn sea_ice_here(&self, v: [f64; 3], t_k: f64) -> bool {
-        if t_k >= self.sea_ice_k {
+        let share = self.sea_ice_share(t_k);
+        if share <= 1e-3 {
             return false;
         }
-        if self.sea_ice_full_k <= 0.0 {
-            return true;
-        }
-        let share = (self.sea_ice_k - t_k) / self.sea_ice_full_k;
-        if share >= 1.0 {
+        if share >= 1.0 - 1e-3 {
             return true;
         }
         let rk = (self.climate.world.climate.conditions.radius_m / 1000.0).max(1.0);
@@ -451,6 +456,11 @@ impl Layers {
         share > 0.5 + 0.5 * n
     }
 
+    /// OC1: the temperature that decides whether open sea at direction `v`
+    /// and height `h` (negative: the seabed's depth) is frozen at a phase of
+    /// the year: the place's own sea, mixed with the land column by the
+    /// share of its air that came over land (PQ15). A world without gyres
+    /// reads the climate as before.
     pub(crate) fn sea_freeze_t(
         &self,
         v: [f64; 3],
@@ -470,7 +480,9 @@ impl Layers {
                     phase,
                 ),
             ) {
-                return p.sea_k + share.clamp(0.0, 1.0) * (p.land_k - p.sea_k);
+                let c = share.clamp(0.0, 1.0);
+                let la = lat.to_degrees();
+                return p.sea_k + c * self.climate.inland(0, la, c, p.land_k - p.sea_k);
             }
         }
         self.climate.t_local(lat, h, land, phase)

@@ -289,6 +289,11 @@ pub struct ClimateModel {
     pub water: bool,
     pub pressure_bar: f64,
     pub why: Vec<String>,
+    /// EW1: per row of the air grid, south to north, the share of air
+    /// that has come over land averaged over the row's land (PQ15's
+    /// `air_land`); empty without land and sea.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_land_mean: Vec<f64>,
 }
 
 impl ClimateModel {
@@ -348,11 +353,51 @@ impl ClimateModel {
         let t = match land {
             Some(c) if s.t_land_k.len() == n && s.t_sea_k.len() == n => {
                 let ts = k.lerp(&s.t_sea_k, la);
-                ts + c.clamp(0.0, 1.0) * (k.lerp(&s.t_land_k, la) - ts)
+                let c = c.clamp(0.0, 1.0);
+                let d = k.lerp(&s.t_land_k, la) - ts;
+                ts + c * self.inland(i, la, c, d)
             }
             _ => k.lerp(&s.t_k, la),
         };
         t - cool
+    }
+
+    /// EW1: the land departure from the sea, K, that air a share `c` over
+    /// land carries in season `i` (the coupling and storage are the same in
+    /// every season) at latitude `la` (degrees), given the
+    /// band land column's departure `d`. The year's mean departure is the
+    /// band's; the season's swing about it grows inland as the air keeps
+    /// less of the sea's damping (block `sse.climate.continental_swing`).
+    pub(crate) fn inland(&self, i: usize, la: f64, c: f64, d: f64) -> f64 {
+        let k = &self.world.climate;
+        let n = k.lat_deg.len();
+        let s = &k.seasons[i];
+        let (a, nr) = (&k.annual, self.air_land_mean.len());
+        if s.land_coupling_w_m2_k.len() != n
+            || a.t_land_k.len() != n
+            || nr == 0
+            || k.land.len() != n
+        {
+            return d;
+        }
+        let mean = k.lerp(&a.t_land_k, la) - k.lerp(&a.t_sea_k, la);
+        let f = k.lerp(&k.land, la);
+        if f <= 1e-6 {
+            return d;
+        }
+        let x = ((la + 90.0) / 180.0 * nr as f64 - 0.5).clamp(0.0, (nr - 1) as f64);
+        let r = (m::floor(x) as usize).min(nr - 1);
+        let r1 = (r + 1).min(nr - 1);
+        let cb = self.air_land_mean[r]
+            + (self.air_land_mean[r1] - self.air_land_mean[r]) * (x - r as f64);
+        let kl = k.lerp(&s.land_coupling_w_m2_k, la) / f;
+        let g = sse_physics::run(
+            "sse.climate.continental_swing",
+            &[s.b_w_m2_k, kl, s.land_swing_w_m2_k, c, cb],
+        )
+        .map(|o| o[0])
+        .unwrap_or(1.0);
+        mean + g * (d - mean)
     }
 
     /// PQ15: the temperature at a latitude (radians), height (m) and share
@@ -419,6 +464,7 @@ fn climate(w: &WorldClimate, inp: &CoverInputs, any_liquid: Option<String>) -> C
         water: inp.water,
         pressure_bar: inp.air.pressure_bar,
         why,
+        air_land_mean: vec![],
     }
 }
 
@@ -629,6 +675,10 @@ pub struct Layers {
     /// climate's own ice-edge width, `ice.width_k`); 0: the edge is a line.
     #[serde(default)]
     pub sea_ice_full_k: f64,
+    /// EW1: where half the sea is ice, K: the climate's own edge,
+    /// `ice.edge_below_freezing_k` under [`Layers::sea_ice_k`].
+    #[serde(default)]
+    pub sea_ice_edge_k: f64,
     /// The sea's phase lines (the substance door), for floods.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sea: Option<crate::climate::Sea>,
@@ -1037,7 +1087,7 @@ pub fn layers(
     } else {
         Some("water".to_string())
     };
-    let cl = climate(inp.climate, inp, liquid_kind.clone());
+    let mut cl = climate(inp.climate, inp, liquid_kind.clone());
     // EW1: the sea's own temperature by place, worked out before the rain
     // that its warmth or cold feeds.
     let kcl = &inp.climate.climate;
@@ -1174,6 +1224,24 @@ pub fn layers(
                 air_land[i * nlon + j] = m::round(c.clamp(0.0, 1.0) * 255.0) as u8;
             }
         }
+        // EW1: each row's mean over its land, the band land column's own
+        // share, against which a place's departure is scaled.
+        cl.air_land_mean = (0..nlat)
+            .map(|i| {
+                let (mut sum, mut cnt) = (0.0, 0usize);
+                for j in 0..nlon {
+                    if !liq[i * nlon + j] {
+                        sum += air_land[i * nlon + j] as f64 / 255.0;
+                        cnt += 1;
+                    }
+                }
+                if cnt > 0 {
+                    sum / cnt as f64
+                } else {
+                    0.0
+                }
+            })
+            .collect();
     }
     // PQ19: the dust mantle on each cell's bare ground, from the climate's own
     // winds (block `sse.surface.dust_mantle`).
@@ -1324,6 +1392,8 @@ pub fn layers(
         land_ice_k: cs.land_ice_k,
         sea_ice_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k),
         sea_ice_full_k: s.climate.ice.width_k.max(0.0),
+        sea_ice_edge_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k)
+            - s.climate.ice.edge_below_freezing_k.max(0.0),
         sea: inp.climate.sea.clone(),
         ice_dry_k: cs.ice_dry_k,
         wet_darkening: cs.wet_darkening,
