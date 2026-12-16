@@ -25,6 +25,144 @@
         "fictional": false,
         "note": "Track RS (handover/design/SSE4-real-spaceflight-feasibility.md). Published on Explorers, not built into SSE4; it requires the built-in Solar System (sse.base-sol), which every build carries; the onboarding tour uses it to teach loading a pack."
       },
+      "introduction": {
+        "what": "Real spaceflight from Sputnik to now on this campaign's Solar System: every orbital launch, every station, everyone who has flown, and a flight log for every craft that left Earth orbit. Ten showcase missions each have a postcard that flies the whole mission.",
+        "how": [
+          "Start with a mission postcard: Go there flies it, from launch to its end.",
+          "Roll call says who was in space on any day, and aboard what.",
+          "Step from launch to launch, or type a date; the whole campaign's clock moves with you.",
+          "The chart draws the craft flying on that date. Press one to follow it and draw its path.",
+          "Play on the ruler runs the clock, and the craft fly their real paths."
+        ],
+        "opens": {
+          "screen": "postcards"
+        },
+        "walk": {
+          "schema": "sse.guide/1",
+          "id": "history-of-spaceflight",
+          "title": "History of spaceflight",
+          "summary": "Mission postcards, Roll call, the clock and the craft on the chart",
+          "opens": {
+            "door": "sol"
+          },
+          "needs": [
+            "sol"
+          ],
+          "steps": [
+            {
+              "id": "postcards",
+              "caption": "This pack starts on its postcards: one for each showcase mission, from Apollo 11 to the James Webb Space Telescope.",
+              "target": {
+                "css": ".rail [data-go=\"postcards\"]"
+              },
+              "turn": "Your turn: open Postcards.",
+              "done": {
+                "screen": "postcards"
+              }
+            },
+            {
+              "id": "mission",
+              "caption": "Press a mission to turn its card over.",
+              "target": {
+                "css": "[data-postcard-row=\"set:sse.sol-today.missions\"] [data-postcard-tile]"
+              },
+              "turn": "Your turn: press a mission.",
+              "done": {
+                "shows": "[data-postcard-go]"
+              }
+            },
+            {
+              "id": "fly",
+              "caption": "Go there flies the mission on the real clock, from launch to its end. The bar at the top rides it event by event.",
+              "target": {
+                "css": "[data-postcard-go]"
+              },
+              "turn": "Your turn: press Go there.",
+              "done": {
+                "pressed": true
+              }
+            },
+            {
+              "id": "leave",
+              "caption": "Leave the ride when you have seen enough. The campaign stays on the mission's date.",
+              "target": {
+                "css": "[data-ride-leave]"
+              },
+              "turn": "Your turn: press Leave.",
+              "done": {
+                "pressed": true
+              }
+            },
+            {
+              "id": "rollcall",
+              "caption": "Roll call is where this pack lives: who was in space on any day, and aboard what.",
+              "target": {
+                "css": ".rail [data-go=\"rollcall\"]"
+              },
+              "turn": "Your turn: open Roll call.",
+              "done": {
+                "screen": "rollcall"
+              }
+            },
+            {
+              "id": "event",
+              "caption": "These step from one launch, docking or landing to the next. The whole campaign's date moves with them.",
+              "target": {
+                "css": "[data-rollcall-step=\"event-back\"]"
+              },
+              "turn": "Your turn: press ‹ Event.",
+              "done": {
+                "moved": true
+              }
+            },
+            {
+              "id": "date",
+              "caption": "Press the date to go straight to any day.",
+              "target": {
+                "css": "[data-rollcall-date]"
+              },
+              "turn": "Your turn: press the date.",
+              "done": {
+                "shows": "[data-rollcall-type]"
+              }
+            },
+            {
+              "id": "craft",
+              "caption": "Each arrow or pin on the chart is a craft flying on this date. Press one to follow it: its path so far is drawn in ink, the plan ahead in pencil.",
+              "target": {
+                "css": ".area-chart [data-ship]"
+              },
+              "turn": "Your turn: press a craft.",
+              "done": {
+                "shows": ".area-chart [data-ship][aria-pressed=\"true\"]"
+              }
+            },
+            {
+              "id": "play",
+              "caption": "Play runs the campaign's clock, and every craft flies its real path.",
+              "target": {
+                "css": "button[aria-label=\"Play\"]"
+              },
+              "turn": "Your turn: press Play.",
+              "done": {
+                "moved": true
+              }
+            },
+            {
+              "id": "pause",
+              "caption": "Stop the clock whenever you like.",
+              "target": {
+                "css": "button[aria-label=\"Pause\"]"
+              },
+              "turn": "Your turn: press Pause.",
+              "done": {
+                "pressed": true
+              }
+            }
+          ],
+          "end": "Roll call's Records and On this day hold more, and every craft that left Earth orbit has its flight log."
+        }
+      },
       "dates": {
         "count_from": "present",
         "about": "Every date in this pack (flight logs, crews, memorials, the calendar's start) is whole seconds from J2000.0 TT (2000 January 1, 12:00 TT), negative before it. In a universe whose home is the real Sol, the universe's present is defined as J2000.0 TT (SSE4 time design ruling 12A.1), so these are seconds from the present: SSE4 adds its present_s to read them on its one time axis, and the pack never types a universe date."
