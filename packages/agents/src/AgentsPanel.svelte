@@ -10,7 +10,7 @@
   import MinervaTab, { type MinervaHost } from "./MinervaTab.svelte";
   import TarsTab, { type TarsHost } from "./TarsTab.svelte";
 
-  let { tars, orac, minerva, onchange, describe, ask }: { tars?: TarsHost; orac?: OracHost; minerva?: MinervaHost; onchange?: (s: AgentsState) => void; describe?: string | null; ask?: string | null } = $props();
+  let { tars, orac, minerva, onchange, describe, ask, tarsAsk }: { tars?: TarsHost; orac?: OracHost; minerva?: MinervaHost; onchange?: (s: AgentsState) => void; describe?: string | null; ask?: string | null; tarsAsk?: string | null } = $props();
 
   // Settings in "sse4.agents", each key in its own entry (Ovid saves its links without keys).
   const store = (() => {
@@ -35,6 +35,7 @@
   // "Ask Orac to create it" from an editing screen opens straight on Orac with the request written in.
   $effect(() => {
     if (ask) tab = "orac";
+    if (tarsAsk) tab = "tars";
   });
 
   // Adding a provider.
@@ -163,7 +164,7 @@
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     </div>
   {:else if tab === "tars"}
-    <TarsTab st={$state.snapshot(st) as AgentsState} host={tars} onrow={(r) => (st.ledger.push(r), save())} onhumour={(h) => ((st.humour = h), save())} />
+    <TarsTab st={$state.snapshot(st) as AgentsState} host={tars} seed={tarsAsk ?? ""} onrow={(r) => (st.ledger.push(r), save())} onhumour={(h) => ((st.humour = h), save())} />
   {:else if tab === "orac"}
     <OracTab st={$state.snapshot(st) as AgentsState} host={orac} seed={ask ?? ""} onrow={(r) => (st.ledger.push(r), save())} />
   {:else}
