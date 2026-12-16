@@ -138,6 +138,14 @@ async function nearCave(page, ctx, rec, back_m, time = "midday") {
 }
 const toCaveMouth = (page, ctx, rec, time) => nearCave(page, ctx, rec, 60, time);
 
+/** Land at a fixed site (lat,lon of the landing, not the opening), for a like-for-like re-film of an earlier take. */
+async function toCaveSite(page, ctx, rec, site, time = "midday") {
+  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${site}&time=${time}`));
+  await onTheGround(page);
+  const near = await page.locator("[data-surface]").first().getAttribute("data-cave-near").catch(() => null);
+  rec.note = `pinned site ${site} (${time}); Land's nearest opening ${near ?? "none"}`;
+}
+
 /** Walk on into the cave (once the ground hands over to true 3D, GU10, walking over an opening drops in). */
 async function intoTheCave(page, ctx, rec) {
   await nearCave(page, ctx, rec, 10);
@@ -203,4 +211,4 @@ export const POI_WORLDS = [
  * where Land stamps landforms (Surface.svelte LANDFORM_RADIUS) and the 1.9 km the drone may fly, far enough back to
  * see it whole from the ground. */
 export const poiStandOff = (size_m) => Math.min(1200, Math.max(300, size_m * 0.8));
-export { onTheGround, comeDown, toCaveMouth, world as worldLink };
+export { onTheGround, comeDown, toCaveMouth, toCaveSite, world as worldLink };

@@ -19,7 +19,7 @@
 // Rules for what is shown (project rulings): words say only what is really drawn, never fake a fact; a generated
 // planet is never called Earth; no named ships from film, TV or games; no TAS logo.
 
-import { comeDown, onTheGround, toCaveMouth, worldLink } from "./ladder-rungs.mjs";
+import { comeDown, onTheGround, toCaveMouth, toCaveSite, worldLink } from "./ladder-rungs.mjs";
 
 const enc = encodeURIComponent;
 /** The seed the made-up system grows from (change it to try another; the same seed grows the same system). */
@@ -386,6 +386,18 @@ export const SHOTS = [
     settleMs: 8000,
     move: { drag: [-60, 200] },
   },
+  // Run 8's skylight, pinned (the survey's pick moved after PR 1168), so the cave thread can compare like for like.
+  ...["midday", "dusk"].map((time) => ({
+    id: `18p-cave-run8-${time}`,
+    spare: true,
+    words: "Caves to find and explore",
+    secs: 4,
+    hash: (c) => worldLink(c, "body:2/body:0", "body"),
+    prepare: (page, ctx, rec) => toCaveSite(page, ctx, rec, "2.2279,96.2141", time),
+    ready: caveReady,
+    settleMs: 8000,
+    move: { drag: [-60, 200] },
+  })),
 ];
 
 /** The end card's words. */
