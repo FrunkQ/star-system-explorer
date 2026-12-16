@@ -14,7 +14,9 @@ test("a grown system replays from its own record: disc, growth, the violent phas
   try {
     const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
-    for (const seed of ["first light", "cold harbour"]) {
+    // Two crowded discs on the field draw (16 Dec; "first light" and "cold harbour" now grow sparse discs with no
+    // giant impact): many embryos, giant impacts, every line creeping inward.
+    for (const seed of ["first light 2", "cold harbour 5"]) {
       const r = await s.runFormation({ seed });
       assert.ok(r.ok, seed);
       const run: FormationRan = r.result;

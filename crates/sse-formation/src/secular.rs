@@ -72,7 +72,7 @@ pub fn gr_precession(mass: f64, a: f64, one_minus_e2: f64) -> f64 {
     let w = sse_physics::run(
         "sse.orbit.gr_precession",
         &[
-            mass * sse_core::sheet::M_SUN,
+            mass * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
             a * sse_core::quantity::consts::AU,
             one_minus_e2.max(1.0e-6),
         ],
