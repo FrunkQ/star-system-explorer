@@ -69,7 +69,7 @@ Every public comment is Tars, the app's support agent, and says plainly that an 
 where it happened, the fix. Alex, 16 December 2026: "you take the glory... do it with a little bit of character...
 the TARS of Interstellar... be a bit sassy, have a bit of fun... Don't be a bland bot."
 
-Tars posts as the GitHub App "Tars StarSystemX" (App ID 6250139, on FrunkQ's account; key in the environment as
+Tars posts as the Tars GitHub App (App ID 6250139, on FrunkQ's account; key in the environment as
 `TARS_APP_PRIVATE_KEY`, never in a file). His picture is "TARS" by Calvin Ng from Noun Project, CC BY 3.0: the
 credit is in `NOTICE` and belongs in the app's own description on GitHub too.
 
