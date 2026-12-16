@@ -364,7 +364,7 @@ fn a_track_inks_what_is_flown_pencils_what_is_ahead_and_joins_words() {
     let (s, _) =
         planned("Earth", "Mars", "lambert", leave, arrive, 0.0).solved(&sys, Some(1.1), None);
     let now = leave + 100 * D;
-    let span = s.track_span(now).unwrap();
+    let span = s.track_span(now, &sys).unwrap();
     assert_eq!(span, (leave, arrive));
     let tr = s.track(&sys, span.0, span.1, now, 24);
     // Out of Earth's pull, the coast (split at the date), into Mars's pull.
@@ -571,4 +571,15 @@ fn an_unsolved_leg_is_at_its_start_until_it_leaves() {
     let gone = l.at(leave + 2 * D + 1, &sys);
     assert!(gone.r_m.is_none(), "{gone:?}");
     assert_eq!(gone.words, "on a planned course");
+}
+
+#[test]
+fn a_craft_is_ended_from_its_end_of_mission_stop() {
+    let log: FlightLog = serde_json::from_value(json!({
+        "construct": "probe", "name": "Probe", "pieces": [],
+        "events": [{ "at_s": 100, "kind": "stop", "type": "end_of_mission", "mark": "recorded" }]
+    }))
+    .unwrap();
+    assert!(!log.ended_by(99));
+    assert!(log.ended_by(100));
 }

@@ -803,3 +803,119 @@ fn the_pack_flies_from_its_logs_solved_once() {
     assert!(tr.runs.iter().all(|r| r.pen == "ink" && r.recorded));
     assert_eq!(tr.marks.iter().filter(|m| m.kind == "flyby").count(), 4);
 }
+
+/// A chosen craft's track reaches its mark (Alex, 15 Dec 2026: Mariner 2's path stopped at Venus while its mark sat on
+/// the undrawn Sun orbit after it; Zond-3 drew no path at all). Every log, read in 2026: where the craft is placed
+/// circling the star, the track's last point is that place, and a closed orbit is drawn for one lap at most. Its card
+/// names the star by name, never by the system's address.
+#[test]
+fn every_track_reaches_the_craft_on_the_date_read() {
+    let sys = sol();
+    let now = FIX_J2000 + 26 * 31_557_600;
+    let mut checked = 0;
+    for (id, l) in &logs() {
+        let at = l.at(now, &sys);
+        if at.kind != "orbit" || !at.with.as_deref().is_some_and(|w| w.ends_with("sys:sun")) {
+            continue;
+        }
+        assert!(
+            !at.words.contains("sys:"),
+            "{id}: card reads {:?}",
+            at.words
+        );
+        let Some(span) = l.track_span(now, &sys) else {
+            panic!("{id}: no track span while circling the star")
+        };
+        let tr = l.track(&sys, span.0, span.1, now, 48);
+        // The flown part ends at the date read (the plan ahead, if any, starts there).
+        let last = tr
+            .runs
+            .iter()
+            .filter(|r| r.pen == "ink")
+            .flat_map(|r| r.points.iter())
+            .max_by_key(|p| p.t_s)
+            .unwrap_or_else(|| panic!("{id}: no track drawn"));
+        assert_eq!(last.t_s, now, "{id}: track stops before the date read");
+        let gap = norm(sub(last.r_m, at.r_m.unwrap()));
+        assert!(
+            gap < 1.0,
+            "{id}: track ends {} km from the craft",
+            gap / 1e3
+        );
+        // The orbit it is on now: one lap at most (an earlier flight leg is drawn once, as before).
+        let p = l.pieces.iter().rfind(|p| p.from_s <= now).unwrap();
+        if let State::Orbit { elements, .. } = &p.state {
+            if elements.e < 1.0 {
+                let lap = 2.0
+                    * sse_core::math::PI
+                    * sse_core::math::sqrt(elements.a_m * elements.a_m * elements.a_m / sys.mu());
+                let mine: Vec<i64> = tr
+                    .runs
+                    .iter()
+                    .filter(|r| r.from_s >= p.from_s && r.to_s <= p.to_s.unwrap_or(i64::MAX))
+                    .flat_map(|r| r.points.iter())
+                    .map(|q| q.t_s)
+                    .collect();
+                let first = *mine.iter().min().unwrap();
+                let span = mine.iter().max().unwrap() - first;
+                assert!(span as f64 <= lap + 1.0, "{id}: more than one lap drawn");
+                assert!(
+                    (now - first) as f64 >= lap.min((now - p.from_s) as f64) - 1.0,
+                    "{id}: less than one lap drawn"
+                );
+            }
+        }
+        checked += 1;
+    }
+    assert!(
+        checked >= 100,
+        "only {checked} craft circling the Sun in 2026"
+    );
+}
+
+/// A craft a lap or more into its orbit round the Sun is drawn on that orbit alone (Alex, 15 Dec 2026, Venera-2 in
+/// July 1971: "it should really show its current orbit", not the transfer to Venus it flew in 1965-66).
+#[test]
+fn a_craft_long_on_its_orbit_draws_that_orbit_not_its_old_transfer() {
+    let sys = sol();
+    let l = &logs()["venera-2"];
+    let last = l.pieces.last().unwrap();
+    let july_1971 = FIX_J2000 - 899_000_000;
+    assert!(july_1971 > last.from_s + 31_557_600, "well past the fly-by");
+    let span = l.track_span(july_1971, &sys).unwrap();
+    assert_eq!(
+        span.0, last.from_s,
+        "drawn from the orbit it is on, not the transfer"
+    );
+    let tr = l.track(&sys, span.0, span.1, july_1971, 48);
+    assert!(
+        tr.runs.iter().all(|r| r.from_s >= last.from_s),
+        "no transfer arc drawn"
+    );
+    // Its mission ended on 4 Mar 1966 (Wikidata, scripts/spaceflight/add_mission_ends.py): by 1971 it drifts, greyed.
+    assert!(l.ended_by(july_1971));
+    assert!(!l.ended_by(last.from_s - 86_400 * 30));
+    // Just after the fly-by it is still drawn with the transfer that brought it there.
+    let after = last.from_s + 30 * 86_400;
+    assert!(l.track_span(after, &sys).unwrap().0 < last.from_s);
+}
+
+/// A craft with nothing logged for over a year is taken as past its mission (Alex, 15 Dec 2026: "Anything not logged
+/// means end of mission is a good guess"), marked as an estimate; a mission named as still working is not.
+#[test]
+fn a_craft_with_nothing_logged_is_probably_over_unless_still_working() {
+    let ls = logs();
+    let dec_2026 = FIX_J2000 + 850_000_000;
+    let p4 = ls["pioneer-4"]
+        .ended_at(dec_2026)
+        .expect("Pioneer 4 is long over");
+    assert_eq!(p4.mark, Mark::Estimated);
+    assert!(
+        p4.why.as_deref().unwrap_or("").contains("1959"),
+        "{:?}",
+        p4.why
+    );
+    for live in ["voyager-1", "voyager-2", "mars-reconnaissance-orbiter"] {
+        assert!(!ls[live].ended_by(dec_2026), "{live} is still working");
+    }
+}

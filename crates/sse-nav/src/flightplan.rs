@@ -15,7 +15,9 @@
 //! drawn coast is closed in a straight line across the flight.
 
 use crate::flightlog::{elements_from_state, At};
-use crate::flightlog::{Course, Ephemeris, FlightLog, Mark, OrbitElements, Piece, State, What};
+use crate::flightlog::{
+    Course, Ephemeris, FlightLog, LogEvent, Mark, OrbitElements, Piece, State, What,
+};
 use crate::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use serde::Serialize;
 use sse_core::math as m;
@@ -1138,7 +1140,16 @@ impl FlightLog {
 
     /// The span a track draws by default: the voyage under way at `now_s`
     /// (or the last before it) and the one before that, with any plan ahead.
-    pub fn track_span(&self, now_s: i64) -> Option<(i64, i64)> {
+    /// A craft that has circled the star a full lap or more since it was last steered is drawn on that orbit alone
+    /// (Alex, 15 Dec 2026: Venera-2 in 1971 "should really show its current orbit", not the transfer it once flew).
+    pub fn track_span(&self, now_s: i64, eph: &dyn Ephemeris) -> Option<(i64, i64)> {
+        if let Some(i) = self.pieces.iter().rposition(|p| p.from_s <= now_s) {
+            let p = &self.pieces[i];
+            let lap = self.lap_s(i, eph);
+            if travels(&p.state) && lap < i64::MAX && now_s.saturating_sub(p.from_s) >= lap {
+                return Some((p.from_s, self.drawn_end(i, now_s)));
+            }
+        }
         let vs = self.voyages();
         let begun: Vec<&(usize, usize)> = vs
             .iter()
@@ -1150,13 +1161,45 @@ impl FlightLog {
             n => begun[n - 2],
         };
         let last = vs.last()?;
-        let end_of = |i: usize| {
-            self.pieces[i]
-                .to_s
-                .or_else(|| self.pieces.get(i + 1).map(|p| p.from_s))
-                .unwrap_or(self.pieces[i].from_s)
+        Some((self.pieces[first.0].from_s, self.drawn_end(last.1, now_s)))
+    }
+
+    /// Where piece `i` stops being drawn: its own end, the next piece's start, or (the last piece, open-ended, such
+    /// as a probe left circling the Sun) the date read, so a track always reaches the craft's mark.
+    fn drawn_end(&self, i: usize, now_s: i64) -> i64 {
+        let p = &self.pieces[i];
+        p.to_s
+            .or_else(|| self.pieces.get(i + 1).map(|q| q.from_s))
+            .unwrap_or(now_s.max(p.from_s))
+    }
+
+    /// How long piece `i` may be drawn for: one lap of a closed orbit round the star (Alex, 15 Dec 2026: "at least
+    /// one full loop to it makes the connection"; more scribbles over it), the flown part behind the craft first and
+    /// the plan ahead filling the lap out. Anything else is drawn whole.
+    fn lap_s(&self, i: usize, eph: &dyn Ephemeris) -> i64 {
+        let State::Orbit { elements, .. } = &self.pieces[i].state else {
+            return i64::MAX;
         };
-        Some((self.pieces[first.0].from_s, end_of(last.1)))
+        let mu = eph.star_mu();
+        if elements.e >= 1.0 || elements.a_m <= 0.0 || mu <= 0.0 {
+            return i64::MAX;
+        }
+        let a3 = elements.a_m * elements.a_m * elements.a_m;
+        m::round(2.0 * m::PI * m::sqrt(a3 / mu)) as i64
+    }
+
+    /// Whether the craft's mission has ended by `t_s` (a `stop` of type `end_of_mission` at or before it): from then
+    /// on it drifts, dead, and the chart greys it.
+    pub fn ended_by(&self, t_s: i64) -> bool {
+        self.ended_at(t_s).is_some()
+    }
+
+    /// The end of mission that has passed by `t_s`, the earliest: its mark
+    /// says whether a source dates it or it is an estimate.
+    pub fn ended_at(&self, t_s: i64) -> Option<&LogEvent> {
+        self.events.iter().find(|e| {
+            e.at_s <= t_s && matches!(&e.what, What::Stop(s) if s.kind == "end_of_mission")
+        })
     }
 
     /// The burns where a stay in orbit round a world meets a flight (TV2):
@@ -1291,11 +1334,11 @@ impl FlightLog {
             if !travels(&p.state) {
                 continue;
             }
-            let end = p
-                .to_s
-                .or_else(|| self.pieces.get(i + 1).map(|q| q.from_s))
-                .unwrap_or(p.from_s);
-            let (a, b) = (p.from_s.max(from_s), end.min(to_s));
+            let end = self.drawn_end(i, now_s);
+            let lap = self.lap_s(i, eph);
+            let a = p.from_s.max(from_s).max(end.min(now_s).saturating_sub(lap));
+            // The plan ahead on the same orbit fills the lap out, never more.
+            let b = end.min(to_s).min(a.saturating_add(lap));
             if b <= a {
                 continue;
             }

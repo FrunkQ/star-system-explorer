@@ -43,6 +43,8 @@ export class ShipsFeed {
   #system = "";
   #busy = false;
   #want: Want | null = null;
+  /** The last view asked for: a round of held logs arriving later redraws it, the ship followed kept. */
+  #asked: Want | null = null;
   #asking = new Set<string>();
   #wanted: string[] = [];
   // The history pack's logs: the reader, its index rows, what has been fetched, and what the kernel holds.
@@ -112,6 +114,7 @@ export class ShipsFeed {
     }
     this.#holdFrom(s, system, held, at_s);
     this.#want = { s, system, at_s, followed, ...(ship !== undefined ? { ship } : {}) };
+    this.#asked = this.#want;
     this.#pump();
   }
 
@@ -204,8 +207,9 @@ export class ShipsFeed {
       this.#holding = false;
       if (this.#heldKey !== key) return;
       if (r.ok) this.#held = r.held;
-      // Draw what arrived, and fetch the next round if the date still needs more.
-      const w = this.#want ?? (this.now ? { s, system, at_s: this.at_s, followed: null } : null);
+      // Draw what arrived, and fetch the next round if the date still needs more. The ship followed stays followed:
+      // dropping it let its track go whenever a later round of logs landed after it was chosen.
+      const w = this.#want ?? (this.now && this.#asked?.system === system ? this.#asked : null);
       if (w) {
         this.#want = w;
         this.#pump();

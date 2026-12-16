@@ -18,5 +18,16 @@
    "why": "follows Voyager's departure; its own elements are not read yet"
   }
  ],
- "events": []
+ "events": [
+  {
+   "at_s": -674231368,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 1977"
+  }
+ ]
 }
