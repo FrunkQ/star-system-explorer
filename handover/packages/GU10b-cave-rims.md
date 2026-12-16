@@ -178,7 +178,11 @@ left the band unchanged in every take, and it took none of the part colours: it 
   (`followGround`) whenever which levels draw over the rock changes. Only the vertices on the ground read the drawn
   ground (about 20k at this site), plus one vertex per 4 m cell for the rest, which take that cell's reading
   (`followTops`), so a pass is a few milliseconds. (Taking the nearest rim vertex instead froze the page on the PC's
-  aurora and run-through checks: on a long roofed tube with one opening that search took 35 s.) The rim moves whole, the walls stretch, the floor and rubble stay put. Headless at this pit the rim
+  aurora and run-through checks: on a long roofed tube with one opening that search took 35 s.)
+  A pass first reads, and moves nothing when no reading changed by a centimetre; it reads at most 16k points a frame
+  (`FOLLOW_READS`), so a big cave system (2.1M vertices, 220k readings at the run-through's Mars landing) is followed
+  over a few frames, and a level's edge moving with the eye does not start a pass (the PC's run-through stalled during
+  the descent when every change of the eye's height re-read the whole system at once). The rim moves whole, the walls stretch, the floor and rubble stay put. Headless at this pit the rim
   moves 5.4 m once the drone climbs.
 - **Not a cave fault, passed on**: stamps on the finer levels only make the drawn ground itself step by 5 m where a
   level's edge passes (the ground thread has it).

@@ -20,7 +20,7 @@ import type { DataTexture } from "three";
 import { bounceOf, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
-import { followGround, followTops } from "./ground-solids.ts";
+import { followApply, followRead, followTops, readersOf } from "./ground-solids.ts";
 
 // TSL nodes as the ground shader types them (gpu-ground.ts): swizzles and maths read untyped.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,9 +67,11 @@ export interface StandingGpu {
   refine(kindAt: (x: number, y: number) => number): boolean;
   /**
    * Move the rock that follows the ground (a cave's rim and walls) onto the ground as drawn now, `heightAt` giving its
-   * height at a site point (NaN: none drawn there, the rock stays as built). True when anything moved.
+   * height at a site point (NaN: none drawn there, the rock stays as built). `restart`: the drawn ground changed, read
+   * it again from the start. A call reads at most `FOLLOW_READS` points, so a big cave is followed over a few frames,
+   * never in one long one. True while readings remain (call again next frame).
    */
-  follow(heightAt: (x: number, y: number) => number): boolean;
+  follow(heightAt: (x: number, y: number) => number, restart: boolean): boolean;
   /** The site box round the rock that follows the ground, [x0, y0, x1, y1] (null: none). */
   readonly followBox: readonly [number, number, number, number] | null;
   /** Re-centre on the eye; `show` false hides it (other looks). */
@@ -79,6 +81,8 @@ export interface StandingGpu {
   dispose(): void;
 }
 
+/** Points read from the drawn ground per frame when rock follows it (about 2 ms in a software-drawn browser). */
+const FOLLOW_READS = 16384;
 /** Sides darker than this share of the sky see only what lies below them (the floor of the open half-space). */
 const SKY_FLOOR = 0.15;
 
@@ -143,6 +147,10 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
   let gnd: Float32Array | null = null;
   let pin: Float32Array | null = null;
   let top: Int32Array | null = null;
+  let readers: Int32Array | null = null;
+  // Where the reading of the drawn ground has got to, and whether any reading so far moved.
+  let cursor = 0;
+  let changed = false;
   let dz: Float32Array | null = null;
   let box: [number, number, number, number] | null = null;
   return {
@@ -157,7 +165,8 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       pos = null;
       known = null;
       built = gnd = pin = dz = null;
-      top = null;
+      top = readers = null;
+      ((cursor = 0), (changed = false));
       box = null;
       if (!m || !m.indices.length) return;
       const g = new BufferGeometry();
@@ -185,6 +194,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
         gnd = m.ground;
         pin = m.pin;
         top = followTops(m.positions, m.pin);
+        readers = readersOf(top);
         built = new Float32Array(m.positions.length / 3);
         const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
         for (let i = 0; i < built.length; i++) {
@@ -200,12 +210,17 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     get followBox() {
       return box;
     },
-    follow(heightAt) {
-      if (!mesh || !pos || !built || !gnd || !pin || !top || !dz) return false;
-      const moved = followGround(pos, built, gnd, pin, top, dz, heightAt);
+    follow(heightAt, restart) {
+      if (!mesh || !pos || !built || !gnd || !pin || !top || !dz || !readers) return false;
+      if (restart) ((cursor = 0), (changed = false));
+      if (cursor >= readers.length) return false;
+      const to = Math.min(readers.length, cursor + FOLLOW_READS);
+      if (followRead(pos, gnd, readers, cursor, to, dz, heightAt)) changed = true;
+      cursor = to;
+      if (cursor < readers.length) return true;
       // The normals stay as built: the rim moves as a whole, and the walls stretch by a few per cent at most.
-      if (moved) mesh.geometry.getAttribute("position").needsUpdate = true;
-      return moved;
+      if (changed && followApply(pos, built, pin, top, dz)) mesh.geometry.getAttribute("position").needsUpdate = true;
+      return false;
     },
     refine(kindAt) {
       if (!kinds || !pos || !known) return false;

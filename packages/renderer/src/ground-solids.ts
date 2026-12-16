@@ -202,15 +202,38 @@ export function followTops(positions: Float32Array, pin: Float32Array): Int32Arr
 /**
  * Rock that follows the ground moved onto the ground as drawn (`heightAt` at a site point; NaN: none drawn there): each
  * ground vertex (`top` its own index) by how far the drawn ground stands from the ground it was built on, the rest by
- * their ground vertex's move times their `pin` (follow). `positions`' heights are rewritten from `built`; `dz` is
- * scratch, one per vertex. True when any height moved by more than a centimetre (the drawn ground's float noise).
+ * their ground vertex's move times their `pin` (follow). `positions`' heights are rewritten from `built`; `dz` keeps
+ * each reading between passes (zeros at first: as built). True when any height moved by more than a centimetre (the drawn ground's float noise).
  */
-export function followGround(positions: Float32Array, built: Float32Array, ground: Float32Array, pin: Float32Array, top: Int32Array, dz: Float32Array, heightAt: (x: number, y: number) => number): boolean {
-  for (let i = 0; i < built.length; i++) {
-    if (top[i] !== i) continue;
+/** The vertices that read the drawn ground themselves (`top` their own index). */
+export function readersOf(top: Int32Array): Int32Array {
+  let n = 0;
+  for (let i = 0; i < top.length; i++) if (top[i] === i) n++;
+  const out = new Int32Array(n);
+  n = 0;
+  for (let i = 0; i < top.length; i++) if (top[i] === i) out[n++] = i;
+  return out;
+}
+export function followGround(positions: Float32Array, built: Float32Array, ground: Float32Array, pin: Float32Array, top: Int32Array, dz: Float32Array, heightAt: (x: number, y: number) => number, readers?: Int32Array): boolean {
+  const each = readers ?? readersOf(top);
+  // The readings first: when none has changed by a centimetre since the last pass, nothing moves, and the (often
+  // millions of) other vertices are not visited (2.1M at one Mars landing).
+  return followRead(positions, ground, each, 0, each.length, dz, heightAt) && followApply(positions, built, pin, top, dz);
+}
+/** Readers `from` to `to` (of `readers`) read the drawn ground into `dz`; true when any reading moved a centimetre. */
+export function followRead(positions: Float32Array, ground: Float32Array, readers: Int32Array, from: number, to: number, dz: Float32Array, heightAt: (x: number, y: number) => number): boolean {
+  let changed = false;
+  for (let k = from; k < to; k++) {
+    const i = readers[k]!;
     const h = heightAt(positions[i * 3]!, positions[i * 3 + 1]!);
-    dz[i] = Number.isFinite(h) ? h - ground[i]! : 0;
+    const d = Number.isFinite(h) ? h - ground[i]! : 0;
+    if (Math.abs(d - dz[i]!) > 0.01) changed = true;
+    dz[i] = d;
   }
+  return changed;
+}
+/** Every following vertex moved by its reader's reading times its `pin`; true when any moved a centimetre. */
+export function followApply(positions: Float32Array, built: Float32Array, pin: Float32Array, top: Int32Array, dz: Float32Array): boolean {
   let moved = false;
   for (let i = 0; i < built.length; i++) {
     const t = top[i]!;

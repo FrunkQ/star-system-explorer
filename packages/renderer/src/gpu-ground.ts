@@ -348,6 +348,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   group.add(standing.group);
   let standingRefined = -1;
   let standingFollowed = "";
+  let standingFollowing = false;
   const uN = float(n);
   const half = (n - 1) / 2;
 
@@ -777,13 +778,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const [lx0, ly0, lx1, ly1] = [L.ox + 1, L.oy + 1, L.ox + n - 2, L.oy + n - 2];
           const whole = x0 >= lx0 && x1 <= lx1 && y0 >= ly0 && y1 <= ly1;
           const none = x1 < lx0 || x0 > lx1 || y1 < ly0 || y0 > ly1;
-          // Part covered: where the level's edge crosses the rock moves with it (in sixteenths of the level).
-          key += `|${whole ? "w" : none ? "n" : `p${Math.floor(L.ox / (n / 16))},${Math.floor(L.oy / (n / 16))}`}`;
+          // Where a level only partly covers the rock, its edge moving with the eye is not followed: that edge is
+          // where the ground blends into the coarser level anyway, and following it re-read the rock at every step.
+          key += `|${whole ? "w" : none ? "n" : "p"}`;
         }
-        if (key !== standingFollowed) {
-          standingFollowed = key;
-          standing.follow((x, y) => c.heightAt(x, y, finest));
-        }
+        const restart = key !== standingFollowed;
+        standingFollowed = key;
+        if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
       standing.place(f.eye, f.look === "true");
       return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
