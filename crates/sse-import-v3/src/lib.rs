@@ -27,7 +27,7 @@ use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-pub const IMPORTER_VERSION: &str = "0.2.0";
+pub const IMPORTER_VERSION: &str = "0.3.0";
 pub const REPORT_FORMAT: &str = "sse.v3-import-report/2";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -113,6 +113,25 @@ pub struct Report {
     pub not_carried: BTreeMap<String, u32>,
     /// What became of each V3 tag, by outcome.
     pub tags: BTreeMap<String, u32>,
+    /// Things in the save that were not brought across at all, each by name:
+    /// V3 ships and stations (until ship import is built) and rings that V4's
+    /// ring cannot take as they are. Shown to the user on import, so nothing
+    /// in their file vanishes without a word.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<LeftOut>,
+}
+
+/// One thing in a V3 save that the import leaves out, and why.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LeftOut {
+    /// "ship", "station" or "ring".
+    pub kind: String,
+    /// Its name in the save (its V3 id when it has none).
+    pub name: String,
+    /// The system it was in, by name.
+    pub system: String,
+    /// Why, in words a GM reads.
+    pub why: String,
 }
 
 impl Report {
@@ -448,6 +467,7 @@ impl Importer {
                 carried: BTreeMap::new(),
                 not_carried: BTreeMap::new(),
                 tags: BTreeMap::new(),
+                left_out: vec![],
             },
         }
     }
@@ -469,6 +489,15 @@ impl Importer {
         if n > 0 {
             *self.report.not_carried.entry(kind.to_owned()).or_insert(0) += n;
         }
+    }
+
+    fn left_out(&mut self, kind: &str, name: &str, system: &str, why: &str) {
+        self.report.left_out.push(LeftOut {
+            kind: kind.into(),
+            name: name.into(),
+            system: system.into(),
+            why: why.into(),
+        });
     }
 
     fn note(&mut self, a: &Address, text: &str, audience: Audience, tag: &str) {
@@ -865,20 +894,69 @@ impl Importer {
         let mut addrs = Vec::new();
         // Keys are unique per segment kind inside the system.
         let mut used: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
+        let system_name = name.map(str::trim).unwrap_or(&key).to_owned();
+        let node_ids: BTreeSet<&str> = nodes
+            .iter()
+            .filter_map(|n| n.get("id").and_then(Json::as_str))
+            .collect();
         for (j, n) in nodes.iter().enumerate() {
             let n = n
                 .as_object()
                 .ok_or_else(|| ImportError(format!("system {index} node {j} is not an object")))?;
             let kind = n.get("kind").and_then(Json::as_str).unwrap_or("body");
             let role = n.get("roleHint").and_then(Json::as_str).unwrap_or("");
+            let label = n
+                .get("name")
+                .and_then(Json::as_str)
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .or_else(|| n.get("id").and_then(Json::as_str))
+                .unwrap_or("(unnamed)")
+                .to_owned();
             let seg = match (kind, role) {
                 ("barycenter", _) => {
                     self.report.counts.barycentres += 1;
                     "bary"
                 }
+                // Ships and stations wait for ship import (rebuilt in the
+                // Shipyard from their own name and figures): until then they
+                // are left out and named on the report, never carried as a
+                // body, which every view read as a moon of what they orbited.
                 ("construct", _) => {
                     self.report.counts.constructs += 1;
-                    "craft"
+                    let what = if role == "ship" { "ship" } else { "station" };
+                    self.left_out(
+                        what,
+                        &label,
+                        &system_name,
+                        "ships and stations come across once ship import is built",
+                    );
+                    continue;
+                }
+                // A V3 ring becomes SSE4's ring (`belt:`, `body.kind` ring,
+                // round its world, edges from the world's centre), as the
+                // Solar System's own rings are. One with no world or no
+                // edges is not a ring SSE4 can hold, so it is left out.
+                (_, "ring") => {
+                    let edge = |k: &str| n.get(k).and_then(Json::as_f64).filter(|x| x.is_finite());
+                    let parent = n.get("parentId").and_then(Json::as_str);
+                    match (edge("radiusInnerKm"), edge("radiusOuterKm"), parent) {
+                        (Some(i), Some(o), Some(p))
+                            if i >= 0.0 && o > i && node_ids.contains(p) =>
+                        {
+                            self.report.counts.bodies += 1;
+                            "belt"
+                        }
+                        _ => {
+                            self.left_out(
+                                "ring",
+                                &label,
+                                &system_name,
+                                "an SSE4 ring needs its world and an inner and outer edge, and this one lacks one",
+                            );
+                            continue;
+                        }
+                    }
                 }
                 (_, "star") => {
                     self.report.counts.bodies += 1;
@@ -930,6 +1008,8 @@ impl Importer {
         let role = n.get("roleHint").and_then(Json::as_str).unwrap_or("");
         let is_star = role == "star";
         let is_craft = n.get("kind").and_then(Json::as_str) == Some("construct");
+        // A ring kept (see `system`): SSE4's ring shape, nothing of a world.
+        let is_ring = a.last().kind() == "belt" && role == "ring";
         let flag = |k: &str| n.get(k).and_then(Json::as_bool) == Some(true);
         let hidden = flag("object_playerhidden");
         let mut design_counted = false;
@@ -947,6 +1027,10 @@ impl Importer {
         };
         if matches!(role, "star" | "planet" | "moon" | "belt" | "ring") {
             self.set(a, "body.kind", Json::from(role), Evidence::Authored);
+        }
+        if is_ring {
+            self.set(a, "belt.shape", Json::from("disc"), Evidence::Authored);
+            self.carried("rings", 1);
         }
         for (k, v) in n {
             match k.as_str() {
@@ -987,6 +1071,15 @@ impl Importer {
                 | "isNameUserDefined"
                 | "figureSources"
                 | "typicalForClass" => {}
+                // A ring is no world: V3's figures for it as one (its mass,
+                // a zero radius, an orbit inside its planet, air and water)
+                // are kept parked, never read as a body's.
+                "massKg" | "orbit" if is_ring => {
+                    self.set(a, &format!("v3.{k}"), v.clone(), Evidence::Authored)
+                }
+                "radiusKm" | "atmosphere" | "hydrosphere" | "biosphere" if is_ring => {
+                    bump(&mut self.report.dropped, &format!("ring.{k}"))
+                }
                 "massKg" if typical("massKg") => self.carried("estimated figures left free", 1),
                 "radiusKm" if typical("radiusKm") => self.carried("estimated figures left free", 1),
                 "temperatureK" if is_star && typical("temperatureK") => {
@@ -1086,12 +1179,14 @@ impl Importer {
                 "parentId" => {
                     if let Some(p) = v.as_str() {
                         match ids.get(p) {
-                            Some(pa) => self.set(
-                                a,
-                                "parent",
-                                Json::from(pa.to_string()),
-                                Evidence::Authored,
-                            ),
+                            Some(pa) => {
+                                let pa = Json::from(pa.to_string());
+                                // A ring goes round its world (the catalogue's form).
+                                if is_ring {
+                                    self.set(a, "orbit.host", pa.clone(), Evidence::Authored);
+                                }
+                                self.set(a, "parent", pa, Evidence::Authored)
+                            }
                             None => self
                                 .report
                                 .warnings
@@ -1157,7 +1252,7 @@ impl Importer {
                 },
             }
         }
-        if !is_star {
+        if !is_star && !is_ring {
             self.hydrosphere(a, n);
         }
     }
@@ -1526,7 +1621,7 @@ impl Importer {
                     None => self.set(a, "orbit.epoch", val.clone(), ev),
                 },
                 "isRetrogradeOrbit" | "resonance" | "frame" => {
-                    self.set(a, &format!("orbit.v3.{k}"), val.clone(), ev)
+                    self.set(a, &format!("v3.orbit.{k}"), val.clone(), ev)
                 }
                 "seed" | "lastEditedT0" => bump(&mut self.report.dropped, &format!("orbit.{k}")),
                 "hostMu" | "n_rad_per_s" => {
@@ -1536,7 +1631,7 @@ impl Importer {
                 }
                 _ => {
                     bump(&mut self.report.unclassified, &format!("orbit.{k}"));
-                    self.set(a, &format!("orbit.v3.{k}"), val.clone(), ev);
+                    self.set(a, &format!("v3.orbit.{k}"), val.clone(), ev);
                 }
             }
         }

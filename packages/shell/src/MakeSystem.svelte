@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { roundTo, importedSystems, noWorldsWhy, companionWorlds, reportSummary, resolveParams, sceneFromFormation, sceneFromImport, worldWords, type FormationRan, type FormationRequest, type SystemScene, type V3Imported, type ViewContext, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { roundTo, importedSystems, noWorldsWhy, companionWorlds, reportSummary, leftOutLines, resolveParams, sceneFromFormation, sceneFromImport, worldWords, type FormationRan, type FormationRequest, type SystemScene, type V3Imported, type ViewContext, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { systemChart } from "../../views/system-chart/src/index.ts";
   import { bodyCard } from "../../views/body-card/src/index.ts";
   import FormationReplay from "../../views/system-chart/src/FormationReplay.svelte";
@@ -224,6 +224,13 @@
           {summary.within} recomputed {summary.within === 1 ? "value agrees" : "values agree"} with V3 within tolerance{#if summary.outside.length}; <b>{summary.outside.length} {summary.outside.length === 1 ? "differs" : "differ"}</b>, listed below{/if}.
           {#if imported.report.honesty_marks.length}{imported.report.honesty_marks.length} {imported.report.honesty_marks.length === 1 ? "body carries" : "bodies carry"} an honesty mark (a value set against the physics in V3).{/if}
         </p>
+        {#if imported.report.left_out?.length}
+          <div class="left-out" role="note" data-left-out={imported.report.left_out.length}>
+            <p><b>Not brought across:</b></p>
+            <ul>{#each leftOutLines(imported.report) as l (l.kind)}<li data-left-out-kind={l.kind}>{l.line}. <span class="why">Why: {l.why}.</span></li>{/each}</ul>
+            <p class="why">Your V3 file still holds them.</p>
+          </div>
+        {/if}
         {#if shells.length}
           <p data-shells={shells.length}>{shells.join(", ")} {shells.length === 1 ? "is" : "are"} drawn as a sphere round the system, not a ring: V3 gives a belt no shape, and one named for the Oort cloud or starting beyond 1,000 AU is a shell (night-sky design, section 10).</p>
         {/if}
@@ -464,6 +471,13 @@
   .report p {
     margin: 0;
     line-height: 1.45;
+  }
+  .left-out ul {
+    margin: 2px 0;
+    padding-left: 18px;
+  }
+  .left-out .why {
+    opacity: 0.8;
   }
   .scroll {
     overflow-x: auto;
