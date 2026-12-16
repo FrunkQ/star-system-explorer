@@ -35,6 +35,19 @@ leave the browser.
   folders for this.
 - **PRs into `main` merge when their checks pass** ("main is entirely yours"): an agent merges its own PR once every
   check is green on the head it checked, never red, and there is no merge queue (26 Nov). Every merge deploys the live site.
+- **The PC GPU check** (Alex, 15 Dec 2026, yes to moving the GPU-heavy checks to the PC): the nine drawing-heavy browser
+  tests (`ui-gpu` in `ci.yml`) do not run in the cloud on pull requests. AC-ProArt runs them on its RTX 4070 for every
+  push to a pull request from this repo, looking every 15 minutes, and posts the commit status **"PC GPU"** on the head.
+  A pull request that changes more than documents merges only with "PC GPU" green on the head being merged, beside its
+  cloud checks. Nothing needs starting. Allow 25 to 35 minutes when the kernel is rebuilt. It tests the head merged with
+  main, so a conflicted pull request gets no status until the conflict is fixed.
+  - PC asleep or busy: if there is no result two hours after the push, run the same nine in the cloud on the branch,
+    `gh workflow run ci.yml --ref <branch> -f gpu_only=true`; that run green on the same head counts instead.
+  - A red "PC GPU" names the tests that failed, each already tried twice. The logs are on the PC in
+    `C:\Development\sse4-local\runs`.
+  - On the PC: `C:\Development\star-system-explorer` follows `main` by itself (fast-forward only; local work is left
+    alone). Test work that is not pushed with `node C:\Development\sse4-local\check.mjs --here [--only a,b]`. Never edit
+    `sse4-local\pr-checkout`: the checks switch it about. The repo is public, so no self-hosted GitHub runner on the PC.
 - **The macOS Rust check runs after merge, not on pull requests** (Alex, 1 Dec 19:56 UTC, "Run the Mac check after
   merge"): a PR merges on Linux and Windows green; `rust (macos-latest)` runs on `main` after each merge and nightly.
   **A red macOS run on `main` is fixed at once by whoever merged last**: after merging, check the `ci` run on `main`

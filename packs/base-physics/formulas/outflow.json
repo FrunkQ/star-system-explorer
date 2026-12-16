@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.outflow",
- "about": "Outflows from stars (O3b, gap R26): a cool giant's dusty wind and a young star's jets, published as nebulae for the renderer to draw.",
+ "about": "Outflows from stars and anything that feeds (O3b, gap R26, GP6): a cool giant's dusty wind and the jets of a young star, a neutron star or a black hole, published as nebulae and with the feed for the renderer to draw.",
  "atoms": [
   {
    "id": "sse.outflow.giant_mass_loss",
@@ -342,8 +342,8 @@
    }
   },
   {
-   "id": "sse.outflow.young_jet",
-   "version": "1.0.0",
+   "id": "sse.outflow.jet",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -375,21 +375,44 @@
     {
      "port": "shock_light",
      "letter": "Ls"
+    },
+    {
+     "port": "lorentz_factor",
+     "letter": "g"
+    },
+    {
+     "port": "beam_light",
+     "letter": "Lr"
+    },
+    {
+     "port": "opening_angle",
+     "letter": "op"
     }
    ],
    "constants": {
-    "G": "constants/G"
+    "G": "constants/G",
+    "c": "sheet/c"
    },
    "models": {
     "f": {
      "value": 0.1,
      "grade": "measured",
-     "source": "Hartigan, Edwards and Ghandour 1995: jets carry about a tenth of the accretion rate"
+     "source": "Hartigan, Edwards and Ghandour 1995: jets carry about a tenth of what the launching flow brings in"
     },
     "share": {
      "value": 0.01,
      "grade": "assumed",
-     "source": "share of a jet's power given off as light in its shocks (fudge F57)"
+     "source": "share of a jet's power given off as light where it strikes the gas round it (fudge F57)"
+    },
+    "opening": {
+     "value": 0.1,
+     "grade": "measured",
+     "source": "full opening angle of a jet, rad: a few degrees (Bally 2016 section 3; Miller-Jones, Fender and Nakar 2006 for X-ray binaries)"
+    },
+    "beam": {
+     "value": 0.01,
+     "grade": "assumed",
+     "source": "share of a jet's power its beam gives off along its length as synchrotron light, radio to near infrared (within Fender 2001's 5% bound; fudge F-GP6)"
     }
    },
    "checks": [
@@ -403,7 +426,7 @@
    "positive": [
     {
      "port": "mass",
-     "says": "star mass"
+     "says": "mass"
     },
     {
      "port": "launch_radius",
@@ -412,42 +435,59 @@
    ],
    "references": [
     "Hartigan, P., Edwards, S. and Ghandour, L. 1995, Disk accretion and mass loss from young stars, ApJ 452, 736: young stars put about a tenth of what they accrete into their jets. doi:10.1086/176343",
-    "Bally, J. 2016, Protostellar outflows, ARA&A 54, 491: jets leave at speeds near the escape speed from where they are launched in the inner disc, a few hundred km/s, and are knotted by episodic accretion. doi:10.1146/annurev-astro-081915-023341"
+    "Bally, J. 2016, Protostellar outflows, ARA&A 54, 491: jets leave at speeds near the escape speed from where they are launched in the inner disc, and are knotted by episodic accretion. doi:10.1146/annurev-astro-081915-023341",
+    "Fender, R. P., Belloni, T. M. and Gallo, E. 2004, Towards a unified model for black hole X-ray binary jets, MNRAS 355, 1105: steady jets come from the hot, puffed-up inner flow and are quenched when the thin disc reaches in. doi:10.1111/j.1365-2966.2004.08384.x",
+    "Fender, R. P. 2001, Powerful jets from black hole X-ray binaries in low/hard X-ray states, MNRAS 322, 31: a flat radio to infrared spectrum; the jet radiates at most a few per cent of its power. doi:10.1046/j.1365-8711.2001.04080.x"
    ],
-   "shown": "Ṁ_j = f Ṁ_acc,  v_j = √(2GM/r_l),  P_j = ½ Ṁ_j v_j²,  L_s = s P_j",
+   "shown": "Ṁ_j = f Ṁ,  v_j = √(2GM/r_l),  Γ = 1/√(1 − v_j²/c²),  P_j = (Γ−1) Ṁ_j c²",
    "equation": {
-    "name": "How strong and fast a young star's jets are",
-    "formula": "Mj = f * Ma\nvj = sqrt(2 * G * M / rl)\nPj = Mj * vj * vj / 2\nLs = share * Pj",
+    "name": "How strong and fast the jets of anything that feeds are",
+    "formula": "Mj = f * Ma\nb2 = min(2 * G * M / (rl * c * c), 31/32)\nvj = c * sqrt(b2)\ng = 1 / sqrt(1 - b2)\nPj = (g - 1) * Mj * c * c\nLs = share * Pj\nLr = beam * Pj\nop = opening",
     "inputs": {
      "Ma": {
       "kind": "outflow.accretion_rate",
       "unit": "kg s-1",
-      "name": "mass falling onto the young star each second"
+      "name": "mass falling in through the flow that launches the jets, each second"
      },
      "M": {
       "kind": "body.mass",
       "unit": "kg",
-      "name": "the young star's mass"
+      "name": "the fed body's mass"
      },
      "rl": {
       "kind": "outflow.launch_radius",
       "unit": "m",
-      "name": "distance from the star where the jet is launched from its disc"
+      "name": "distance from the body's centre where the jets are launched"
      },
      "f": {
       "kind": "model.jet_share_of_accretion",
       "unit": "1",
-      "name": "share of the accreted mass the jets carry away"
+      "name": "share of the launching flow's mass the jets carry away"
      },
      "share": {
       "kind": "model.jet_shock_light_share",
       "unit": "1",
-      "name": "share of the jet's power its shocks give off as light"
+      "name": "share of the jets' power their shocks give off as hydrogen alpha"
+     },
+     "opening": {
+      "kind": "model.jet_opening",
+      "unit": "1",
+      "name": "full opening angle of each jet, radians"
+     },
+     "beam": {
+      "kind": "model.jet_beam_light_share",
+      "unit": "1",
+      "name": "share of the jets' power their beams give off as synchrotron light"
      },
      "G": {
       "kind": "constant.G",
       "unit": "m3 kg-1 s-2",
       "name": "gravitational constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
      }
     },
     "outputs": {
@@ -470,16 +510,31 @@
       "kind": "outflow.shock_light",
       "unit": "W",
       "name": "light the jets' shocks give off"
+     },
+     "g": {
+      "kind": "outflow.lorentz_factor",
+      "unit": "1",
+      "name": "the jets' Lorentz factor"
+     },
+     "Lr": {
+      "kind": "outflow.beam_light",
+      "unit": "W",
+      "name": "synchrotron light the jets' beams give off"
+     },
+     "op": {
+      "kind": "outflow.jet_opening",
+      "unit": "1",
+      "name": "full opening angle of each jet, radians"
      }
     },
     "source": {
-     "text": "Hartigan, P., Edwards, S. and Ghandour, L. 1995, ApJ 452, 736",
+     "text": "Hartigan, Edwards and Ghandour 1995, ApJ 452, 736",
      "doi": "10.1086/176343",
      "where": "section 5"
     },
     "explain": {
-     "curious": "A star still feeding from its disc fires two thin jets out of its poles at hundreds of kilometres a second. Where they hit slower gas they glow red.",
-     "science": "Jet mass flux as a fixed share of accretion; launch speed at the escape speed from the inner disc; shock luminosity as a share of the mechanical power."
+     "curious": "Anything that feeds through a puffed-up flow, a young star, a neutron star or a black hole, fires two thin jets out of its poles at about the speed it would take to escape from where they start: hundreds of kilometres a second from a young star, more than half the speed of light from beside a black hole. They shine mostly in radio.",
+     "science": "Jet mass flux as a share of the launching flow's; launch speed at the escape speed from the launch radius, its kinetic power carried relativistically; stated shares of the power leave as synchrotron light along the beam and as line light where it strikes the gas."
     },
     "examples": [
      {
@@ -488,8 +543,230 @@
       "rl": 7500000000.0,
       "Mj": 600000000000000.0,
       "vj": 133409.6448287504,
-      "Pj": 5.339439999999998e+24,
-      "Ls": 5.339439999999998e+22
+      "Pj": 5.339440790943514e+24,
+      "Ls": 5.339440790943514e+22,
+      "g": 1.000000099015485,
+      "Lr": 5.339440790943514e+22,
+      "op": 0.1
+     },
+     {
+      "Ma": 1000000000000000.0,
+      "M": 4.1757869999999995e+31,
+      "rl": 186060.38107021333,
+      "Mj": 100000000000000.0,
+      "vj": 173085256.32731956,
+      "Pj": 2.0199061705773063e+30,
+      "Ls": 2.0199061705773064e+28,
+      "g": 1.224744871391589,
+      "Lr": 2.0199061705773064e+28,
+      "op": 0.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.outflow.jet_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "jet_mass_rate",
+     "letter": "Mj"
+    },
+    {
+     "port": "jet_speed",
+     "letter": "vj"
+    },
+    {
+     "port": "jet_power",
+     "letter": "Pj"
+    },
+    {
+     "port": "opening_angle",
+     "letter": "op"
+    },
+    {
+     "port": "surroundings_density",
+     "letter": "rho"
+    },
+    {
+     "port": "surroundings_sound_speed",
+     "letter": "cs"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "jet_length",
+     "letter": "Lj"
+    },
+    {
+     "port": "bubble_radius",
+     "letter": "Rb"
+    },
+    {
+     "port": "bubble_age",
+     "letter": "tb"
+    }
+   ],
+   "constants": {},
+   "models": {
+    "cmw": {
+     "value": 0.76,
+     "grade": "derived",
+     "source": "Castor, McCray and Weaver 1975: an energy-driven bubble's radius R = 0.76 (P t^3 / rho)^(1/5)"
+    }
+   },
+   "checks": [
+    {
+     "port": "jet_mass_rate",
+     "min": 0,
+     "finite": true,
+     "says": "jet mass rate must be zero or more, got {}"
+    },
+    {
+     "port": "surroundings_density",
+     "min": 0,
+     "finite": true,
+     "says": "the surroundings' density must be zero or more, got {}"
+    },
+    {
+     "port": "age",
+     "min": 0,
+     "finite": true,
+     "says": "age must be zero (not known) or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "jet_speed",
+     "says": "jet speed"
+    },
+    {
+     "port": "opening_angle",
+     "says": "opening angle"
+    },
+    {
+     "port": "surroundings_sound_speed",
+     "says": "the surroundings' sound speed"
+    }
+   ],
+   "references": [
+    "Martí, J. M., Müller, E., Font, J. A., Ibáñez, J. M. and Marquina, A. 1997, Morphology and dynamics of relativistic jets, ApJ 479, 151: the head of a jet advances at v_j / (1 + sqrt(rho_a / rho_j)) as the surroundings push back. doi:10.1086/303842",
+    "Castor, J., McCray, R. and Weaver, R. 1975, Interstellar bubbles, ApJ 200, L107: R = 0.76 (L t^3 / rho)^(1/5) for a bubble blown by a steady power. doi:10.1086/181908",
+    "Gallo, E., Fender, R., Kaiser, C. et al. 2005, A dark jet dominates the power output of the stellar black hole Cygnus X-1, Nature 436, 819: a 5 pc ring blown by its jet, seen in radio and hydrogen alpha. doi:10.1038/nature03879"
+   ],
+   "shown": "head: z + z²/2ℓ = v_j t, ℓ where the jet thins to its surroundings, until it slows to the sound speed;  R_b = 0.76 (P_j t³/ρ)^(1/5) until its edge slows to the sound speed",
+   "equation": {
+    "name": "How far a jet reaches and the bubble it blows",
+    "formula": "th = op / 2\nl = if rho <= 0 then 0 else sqrt(Mj / (2 * pi * th * th * vj * rho))\nts = if rho <= 0 or Pj <= 0 then t else sqrt(cmw^5 * Pj / rho / (5/3 * cs)^5)\ntb = if t > 0 then min(t, ts) else ts\nRb = if rho <= 0 then 0 else cmw * (Pj * tb^3 / rho)^(1/5)\nzmax = if rho <= 0 then vj * tb else l * max(vj / cs - 1, 0)\nzt = if rho <= 0 then vj * tb else 2 * vj * tb / (sqrt(1 + 2 * vj * tb / l) + 1)\nLj = min(zt, zmax)",
+    "inputs": {
+     "Mj": {
+      "kind": "outflow.jet_mass_rate",
+      "unit": "kg s-1",
+      "name": "mass both jets carry away each second"
+     },
+     "vj": {
+      "kind": "outflow.jet_speed",
+      "unit": "m s-1",
+      "name": "speed of the jets"
+     },
+     "Pj": {
+      "kind": "outflow.jet_power",
+      "unit": "W",
+      "name": "power carried by the jets"
+     },
+     "op": {
+      "kind": "outflow.jet_opening",
+      "unit": "1",
+      "name": "full opening angle of each jet, radians"
+     },
+     "rho": {
+      "kind": "feed.gas_density",
+      "unit": "kg m-3",
+      "name": "density of the gas round it"
+     },
+     "cs": {
+      "kind": "feed.sound_speed",
+      "unit": "m s-1",
+      "name": "sound speed of the gas round it"
+     },
+     "t": {
+      "kind": "outflow.jet_age",
+      "unit": "s",
+      "name": "how long it has been feeding (0 when not known: until its bubble stalls)"
+     },
+     "cmw": {
+      "kind": "model.bubble_constant",
+      "unit": "1",
+      "name": "Castor, McCray and Weaver's bubble constant"
+     }
+    },
+    "outputs": {
+     "Lj": {
+      "kind": "outflow.jet_length",
+      "unit": "m",
+      "name": "how far each jet reaches"
+     },
+     "Rb": {
+      "kind": "outflow.bubble_radius",
+      "unit": "m",
+      "name": "radius of the bubble the jets blow in the gas round them"
+     },
+     "tb": {
+      "kind": "outflow.jet_age",
+      "unit": "s",
+      "name": "the age the jets and bubble are drawn at"
+     }
+    },
+    "source": {
+     "text": "Martí et al. 1997, ApJ 479, 151; Castor, McCray and Weaver 1975, ApJ 200, L107",
+     "doi": "10.1086/303842",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "A jet pushes out until the gas round it stops it, and blows a bubble as it goes. Cygnus X-1's has blown a ring about 5 parsecs across.",
+     "science": "The head's advance against the surroundings' ram pressure in one dimension (Martí et al. 1997) until it slows to the sound speed; an energy-driven bubble (Castor, McCray and Weaver 1975) stalling where its edge slows to the sound speed."
+    },
+    "examples": [
+     {
+      "Mj": 600000000000000.0,
+      "vj": 133409.6448287504,
+      "Pj": 5.339440790943514e+24,
+      "op": 0.1,
+      "rho": 2.34e-17,
+      "cs": 300.0,
+      "t": 3155760000000.0,
+      "Lj": 9540915568490894.0,
+      "Rb": 4486750873623036.0,
+      "tb": 3155760000000.0
+     },
+     {
+      "Mj": 100000000000000.0,
+      "vj": 173085256.32731956,
+      "Pj": 2.0199061705773063e+30,
+      "op": 0.1,
+      "rho": 2.3418e-21,
+      "cs": 10000.0,
+      "t": 0.0,
+      "Lj": 2.1690527122328965e+18,
+      "Rb": 6.873082444153429e+18,
+      "tb": 412384946649204.7
+     },
+     {
+      "Mj": 100000000000000.0,
+      "vj": 173085256.32731956,
+      "Pj": 2.0199061705773063e+30,
+      "op": 0.1,
+      "rho": 0.0,
+      "cs": 10000.0,
+      "t": 1000000000.0,
+      "Lj": 1.7308525632731955e+17,
+      "Rb": 0,
+      "tb": 1000000000.0
      }
     ]
    }

@@ -137,10 +137,11 @@ pub struct Wear {
     pub ice_balance_m_yr: Vec<f64>,
     #[serde(default)]
     pub dune_activity: Vec<f64>,
-    /// Each land cell's climate label (W9, the climate pack's area rules;
-    /// empty under the sea). Nothing reads it back.
+    /// The climate zones of the land (W9's labels from the climate pack's
+    /// area rules, one code a cell) and its climate extremes, read off the
+    /// same water and temperatures; nothing reads them back into physics.
     #[serde(default)]
-    pub areas: Vec<String>,
+    pub climate_map: crate::climate_map::ClimateMap,
     /// W9 part 2: the share of the ice-age cycle each cell lay under growing
     /// ice in the last wet epoch, and its glacial advances per million years
     /// (moraines for S10), when the world has an orbit history.
@@ -823,17 +824,16 @@ pub fn wear(
         dune_activity: activity,
         ice_share,
         glacial_advances_per_myr: advances,
-        areas: (0..nc)
-            .map(|c| {
-                if land(c) {
-                    sse_climate::water::area(&s.climate, &water_now[c])
-                        .0
-                        .to_string()
-                } else {
-                    String::new()
-                }
-            })
-            .collect(),
+        climate_map: crate::climate_map::climate_map(
+            &s.climate,
+            climate,
+            &g,
+            r,
+            !dry_now,
+            &(0..nc).map(&land).collect::<Vec<_>>(),
+            &h.iter().map(|x| x - datum).collect::<Vec<_>>(),
+            &water_now,
+        ),
         glaciated,
         area_m2: a,
         discharge: last_q,

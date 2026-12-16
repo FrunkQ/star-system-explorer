@@ -321,16 +321,16 @@ test("under a roof's arched edge the open run's passage tapers to the roofed one
     1.7e6,
   );
   assert.ok(m && m.open);
-  const p = m.mesh.positions;
-  const sd = m.mesh.caveSide;
+  // Drawn with the open cut (the ground's own material), the roof's underside over it casting its shade.
+  const p = m.open.positions;
   let wide = 0;
-  for (let k = 0; k < p.length / 3; k++)
-    if (Math.abs(p[k * 3]! - 100) < 0.01 && Math.abs(Math.abs(p[k * 3 + 1]!) - 15) < 0.01) {
-      wide++;
-      // Under the roof's edge: no sun reaches it (the ground over it is no caster in the shadow picture).
-      assert.equal(sd[k * 3 + 2], 2, "rock under the roof's edge is lit as under a roof");
-    }
+  for (let k = 0; k < p.length / 3; k++) if (Math.abs(p[k * 3]! - 100) < 0.01 && Math.abs(Math.abs(p[k * 3 + 1]!) - 15) < 0.01) wide++;
   assert.ok(wide >= 4, `the open run's walls reach the roofed passage's 15 m at the mouth (${wide})`);
+  // Under the roof's edge, above every bit of rubble open to the sky's light, the roof's underside: a floor point a
+  // little in from the mouth and out at the side has rock of the open cut over it (the sun's shade there).
+  let over = 0;
+  for (let k = 0; k < p.length / 3; k++) if (Math.abs(p[k * 3]! - 99) < 0.8 && Math.abs(p[k * 3 + 1]!) > 6 && Math.abs(p[k * 3 + 1]!) < 14 && p[k * 3 + 2]! > 60 + 0.6 * 24 - 0.1) over++;
+  assert.ok(over >= 2, `the roof's underside stands over the passage's sides near the mouth (${over})`);
   const q = m.mesh.positions;
   const ix = m.mesh.indices;
   let slab = 0;
@@ -341,8 +341,50 @@ test("under a roof's arched edge the open run's passage tapers to the roofed one
   assert.equal(slab, 0, "nothing stands across the joint beside the narrower passage");
   // Each mouth's rounded end is cut from the ground as one shape, not a strip per slice (the ground draws the
   // nearest few dozen cuts only).
-  assert.equal(m.holes.filter((h) => h.arch !== undefined).length, 1);
+  assert.equal(m.holes.filter((h) => h.arch !== undefined && Math.min(h.ax, h.bx) >= 0).length, 1);
   const inEdge = m.holes.filter((h) => Math.min(h.ax, h.bx) >= 89 && Math.max(h.ax, h.bx) <= 101);
   assert.equal(inEdge.length, 1, `${inEdge.length} cuts under the roof's edge`);
   assert.ok(m.holes.some((h) => inHole(h, 99, 0)) && !m.holes.some((h) => inHole(h, 99, 8)), "open in the middle near the mouth, roof at the sides");
+});
+
+test("a cut never reaches past its open run into the roof: a short run's rounded end and a bend stay in the opening", () => {
+  // A short open run (20 m) wider than it is long, its far end rounded below the ground, then a roof; and a run that
+  // bends a little between two roofs. A whole disc at the rounded end, or at the bend, reached over the roof (the
+  // ground cut away there, a flat sheet seen down the pit: RTX 4070, 15 Dec 2026).
+  const [m] = caveSolids(
+    {
+      passages: [
+        {
+          id: "lava-tube@0.1.2.5",
+          kind: "lava-tube",
+          nodes: [
+            { x_m: 0, y_m: 0, ground_m: 100, floor_m: 40 },
+            { x_m: 20, y_m: 0, ground_m: 100, floor_m: 40 },
+            { x_m: 120, y_m: 0, ground_m: 100, floor_m: 40 },
+            { x_m: 140, y_m: 0, ground_m: 100, floor_m: 40 },
+            { x_m: 160, y_m: 2, ground_m: 100, floor_m: 40 },
+            { x_m: 260, y_m: 2, ground_m: 100, floor_m: 40 },
+          ],
+          segments: [
+            { from: 0, to: 1, width_m: 60, height_m: 30, roofed: false },
+            { from: 1, to: 2, width_m: 60, height_m: 30, roofed: true },
+            { from: 2, to: 3, width_m: 60, height_m: 30, roofed: false },
+            { from: 3, to: 4, width_m: 60, height_m: 30, roofed: false },
+            { from: 4, to: 5, width_m: 60, height_m: 30, roofed: true },
+          ],
+        },
+      ],
+    },
+    ground,
+    () => [0.2, 0.2, 0.2],
+    1.7e6,
+  );
+  assert.ok(m);
+  const holed = (x: number, y: number) => m.holes.some((h) => inHole(h, x, y));
+  // The rounded end is open out beyond it, and the roof past the short run stays.
+  assert.ok(holed(-20, 0) && holed(10, 0), "the rounded end and its run are open");
+  for (const [x, y] of [[25, 0], [25, 10], [30, 0]] as const) assert.ok(!holed(x, y), `roof at ${x}, ${y} past the short run`);
+  // Round the slight bend the opening stays open in the middle and stops short of both roofs.
+  assert.ok(holed(140, 0) && holed(140, 5) && holed(141, -5), "open round the bend");
+  for (const [x, y] of [[115, 0], [112, 5], [165, 2], [168, 0]] as const) assert.ok(!holed(x, y), `roof at ${x}, ${y} beyond the bend's run`);
 });

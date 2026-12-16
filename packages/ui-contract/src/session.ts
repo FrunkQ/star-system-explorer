@@ -298,7 +298,11 @@ export interface ViewSession {
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
   groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }>;
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
-  surveyClimate(system: string, body: string): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary } | { ok: false; code: string; message: string }>;
+  /**
+   * A world's climate from its quick survey; with `places`, also its register's places for the planet map (the
+   * remarkable first, the climate's extremes among them, at most `places` of them).
+   */
+  surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
   surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
@@ -526,6 +530,9 @@ export interface ViewSession {
   hazardMap(ask: { fixture?: string; body?: string; asks?: Json[]; ship?: Json; line?: "equator" | "poles" }): Promise<{ ok: true; maps: Json[] } | { ok: false; code: string; message: string }>;
   /** XO2 to XO4: light near a mass (kernel `read_light_paths`): per body the bender, sizes, feed and the disc as its viewer sees it; `table` adds the bend table (fetch it once, keyed by its hash). */
   readLightPaths(ask: { fixture?: string; bodies?: Json[]; table?: boolean }): Promise<{ ok: true; paths: Json[]; bend_table?: Json } | { ok: false; code: string; message: string }>;
+  /** GP5: the flows between the stars of pairs as they are now (kernel `pair_now`), from their facts alone: each star's
+   * lobe fill and shape, the stream and the disc it feeds. Read only. */
+  pairNow(pairs: Json[]): Promise<{ ok: true; flows: Json[] } | { ok: false; code: string; message: string }>;
   /** Each body's light (O2, read_light): its spectrum and power in every sheet band, from conditions, never a kind. */
   readLight(ask: { fixture?: string; bodies?: Json[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SV2: who knows a thing, or one fact on it (kernel `known_to`): per audience its landmark, rung and exceptions. GM only. */
@@ -1578,13 +1585,25 @@ export class Session implements ViewSession {
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surveyClimate(system: string, body: string): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary } | { ok: false; code: string; message: string }> {
+  async surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
-    // quick: the Orbit level, the same world the globe shows; register false: the feature register is not wanted here.
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: 1, register: false });
+    // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when
+    // the planet map wants its places: the climate and heat panels read none.
+    const places = Math.max(0, Math.round(opts?.places ?? 0));
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0 });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const c = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary } }).survey?.climate;
-    return c ? { ok: true, climate: c } : { ok: false, code: "no_climate", message: "this world has no climate in its survey" };
+    const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] } } }).survey;
+    const c = sv?.climate;
+    if (!c) return { ok: false, code: "no_climate", message: "this world has no climate in its survey" };
+    if (!places) return { ok: true, climate: c };
+    // A typed or GM name (the register's renames, latest last) is the name shown.
+    const named = new Map<string, string | null>();
+    for (const x of sv?.register?.renames ?? []) named.set(x.feature, x.restore ? null : x.name);
+    const list = (sv?.register?.features ?? []).map((f) => {
+      const n = named.get(f.id);
+      return n ? { ...f, name: n } : f;
+    });
+    return { ok: true, climate: c, places: list };
   }
 
   async surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }> {
@@ -1834,6 +1853,12 @@ export class Session implements ViewSession {
   async hazardMap(ask: { fixture?: string; body?: string; asks?: Json[]; ship?: Json; line?: "equator" | "poles" }): Promise<{ ok: true; maps: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "hazard_map", ...ask } as Json);
     return r.type === "hazard_maps" ? { ok: true, maps: (r as unknown as { maps: Json[] }).maps } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async pairNow(pairs: Json[]): Promise<{ ok: true; flows: Json[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "pair_now", pairs } as Json);
+    if (r.type !== "pair_flowed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return { ok: true, flows: ((r as unknown as { flows: { flows: Json[] } }).flows.flows ?? []) };
   }
 
   async readLight(ask: { fixture?: string; bodies?: Json[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {

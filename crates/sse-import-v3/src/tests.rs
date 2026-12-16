@@ -43,10 +43,109 @@ fn addresses_and_counts() {
         .value,
         "u:v3-synthetic-sol/sys:@sn-sol/body:@earth"
     );
+    // The station is left out until ship import is built, and named.
+    assert!(im.facts.keys().all(|a| a.last().kind() != "craft"));
     assert_eq!(
-        fact(&im, "u:v3-synthetic-sol/sys:@sn-sol/craft:@iss", "name").value,
-        "Station"
+        im.report.left_out,
+        vec![LeftOut {
+            kind: "station".into(),
+            name: "Station".into(),
+            system: "Sol".into(),
+            why: "ships and stations come across once ship import is built".into(),
+        }]
     );
+}
+
+/// A user's real V3 save (15 Dec 2026) came in with its rings and ships as
+/// moons. A ring must arrive as SSE4's ring (as the Solar System's own are:
+/// `belt:`, `body.kind` ring, round its world, two edges, nothing of a
+/// world); a ship or station must not arrive at all until ship import is
+/// built, and both kinds of leaving out are named on the report.
+fn ringed_save() -> String {
+    serde_json::json!({
+        "id": "s", "name": "Ringed", "nodes": [
+            {"id": "star", "name": "Sun", "kind": "body", "roleHint": "star", "massKg": 1.989e30, "radiusKm": 696000.0, "temperatureK": 5772.0},
+            {"id": "giant", "name": "Giant", "kind": "body", "roleHint": "planet", "parentId": "star", "massKg": 5.7e26, "radiusKm": 58000.0,
+             "orbit": {"hostId": "star", "t0": 0, "elements": {"a_AU": 9.5, "e": 0.05, "i_deg": 2.5, "Omega_deg": 0, "omega_deg": 0, "M0_rad": 0}}},
+            // As V3 writes a generated ring: a mass, a zero radius, air and water.
+            {"id": "giant-ring-1", "name": "Giant Ring", "kind": "body", "roleHint": "ring", "parentId": "giant",
+             "massKg": 8.4e22, "radiusKm": 0, "radiusInnerKm": 70000.0, "radiusOuterKm": 140000.0,
+             "atmosphere": {"name": "None", "composition": {}, "pressure_bar": 0}, "hydrosphere": {"coverage": 0, "composition": "water"}, "biosphere": null},
+            // As V3 writes a hand-made ring: with an orbit inside its planet.
+            {"id": "hand-ring", "name": "Hand Ring", "kind": "body", "roleHint": "ring", "parentId": "giant", "radiusInnerKm": 150000.0, "radiusOuterKm": 160000.0,
+             "orbit": {"hostId": "giant", "t0": 0, "elements": {"a_AU": 0.0002, "e": 0, "i_deg": 0, "Omega_deg": 0, "omega_deg": 0, "M0_rad": 1.0}}},
+            // No outer edge: no ring SSE4 can hold.
+            {"id": "bad-ring", "name": "Broken Ring", "kind": "body", "roleHint": "ring", "parentId": "giant", "radiusInnerKm": 90000.0},
+            {"id": "roci", "name": "Rocinante", "kind": "construct", "roleHint": "ship", "parentId": "giant", "gmNotes": "Hero ship.",
+             "physical_parameters": {"massKg": 250000}, "crew": {"current": 4, "max": 15},
+             "orbit": {"hostId": "giant", "t0": 0, "elements": {"a_AU": 0.0086, "e": 0, "i_deg": 0, "Omega_deg": 0, "omega_deg": 0, "M0_rad": 2.8}}}
+        ]
+    })
+    .to_string()
+}
+
+#[test]
+fn a_ring_arrives_as_a_ring_and_a_ship_not_at_all() {
+    let im = import_json(&ringed_save(), "r").unwrap();
+    let giant = "u:r/sys:@s/body:@giant";
+    for (key, inner, outer) in [
+        ("giant-ring-1", 70_000e3, 140_000e3),
+        ("hand-ring", 150_000e3, 160_000e3),
+    ] {
+        let ring = format!("u:r/sys:@s/belt:@{key}");
+        assert_eq!(fact(&im, &ring, "body.kind").value, "ring", "{ring}");
+        assert_eq!(fact(&im, &ring, "orbit.host").value, giant, "{ring}");
+        assert_eq!(
+            fact(&im, &ring, "body.radius_inner").value.as_f64(),
+            Some(inner)
+        );
+        assert_eq!(
+            fact(&im, &ring, "body.radius_outer").value.as_f64(),
+            Some(outer)
+        );
+        assert_eq!(fact(&im, &ring, "belt.shape").value, "disc");
+        // Nothing that would make a world of it: no mass, radius, orbit,
+        // ground, air or water read as a body's.
+        let row = &im.facts[&ring.parse::<Address>().unwrap()];
+        for k in row.keys() {
+            assert!(
+                !k.starts_with("orbit.") || k == "orbit.host",
+                "{ring} carries {k}"
+            );
+            assert!(
+                ![
+                    "body.mass",
+                    "body.radius",
+                    "body.oceans",
+                    "hydrosphere.water_mass"
+                ]
+                .contains(&k.as_str())
+                    && !k.starts_with("atmosphere."),
+                "{ring} carries {k}"
+            );
+        }
+    }
+    // No body address is a ring, and nothing is a craft.
+    for (a, row) in &im.facts {
+        assert_ne!(a.last().kind(), "craft", "{a}");
+        if a.last().kind() == "body" {
+            assert_ne!(
+                row.get("body.kind").map(|f| &f.value),
+                Some(&Json::from("ring")),
+                "{a}"
+            );
+        }
+    }
+    let out: Vec<(&str, &str)> = im
+        .report
+        .left_out
+        .iter()
+        .map(|x| (x.kind.as_str(), x.name.as_str()))
+        .collect();
+    assert_eq!(out, [("ring", "Broken Ring"), ("ship", "Rocinante")]);
+    assert!(im.report.left_out.iter().all(|x| x.system == "Ringed"));
+    // The ship's GM note went nowhere: the record holds none.
+    assert!(im.record.notes.is_empty(), "{:?}", im.record.notes);
 }
 
 #[test]
