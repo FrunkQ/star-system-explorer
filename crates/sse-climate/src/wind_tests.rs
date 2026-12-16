@@ -30,11 +30,14 @@ fn thick_air_is_calm_at_the_ground() {
 
 /// Mars's thin air: the engine could drive more than the circulation does,
 /// so the circulation's own wind stands; Earth's storm tracks stay windy.
+/// Mars's bound was 12 m/s (no source); raised to 15 in EW0 with Alex's yes
+/// (15 Dec 2026), when the prevailing wind lost an unsourced 0.4 and Mars's
+/// winter storm belt reached 12.6 m/s.
 #[test]
 fn thin_air_keeps_its_circulations_wind() {
     let (mars, k_mars) = speeds("Mars");
     assert_eq!(k_mars, 1.0);
-    assert!(max(&mars) > 4.0 && max(&mars) < 12.0, "Mars {mars:?}");
+    assert!(max(&mars) > 4.0 && max(&mars) < 15.0, "Mars {mars:?}");
     let (earth, k_earth) = speeds("Earth");
     assert!(k_earth > 0.7 && k_earth <= 1.0, "Earth's factor {k_earth}");
     assert!(max(&earth) > 5.0, "Earth {earth:?}");

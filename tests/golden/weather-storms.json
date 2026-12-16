@@ -1,14 +1,14 @@
 {
   "report": [
-    "Wind 15 km/h from the east",
-    "Sky overcast",
-    "Visibility 31 km"
+    "Wind 20 km/h from the east",
+    "Sky mostly cloudy",
+    "Visibility 28 km"
   ],
   "systems": [
     {
-      "count": 12,
+      "count": 11,
       "day": 100.0,
-      "digest": "f2588d2c17e71a0acd509b9301588804d9f2fca9a72ec8924c1b4ccb4a47bb7c",
+      "digest": "7e8091727e28cd0b05a9d2262f4b60aa6973e385f24518744fce6a58375b6d04",
       "ids": [
         "cyclone-n0-94-0",
         "cyclone-n0-95-0",
@@ -20,14 +20,13 @@
         "cyclone-s0-97-0",
         "cyclone-s0-98-0",
         "cyclone-s0-99-0",
-        "polar-vortex-s-0",
-        "tropical-n-95"
+        "polar-vortex-s-0"
       ]
     },
     {
       "count": 13,
       "day": 250.5,
-      "digest": "ce97219ffe2366f1ebfe5d242bc024120bfdb3a3743c0a4111fb958155a7e360",
+      "digest": "fc2236875dceeb6c6170c3454b51aefceabe78e50bf58470f4b342b7a681a7af",
       "ids": [
         "cyclone-n0-247-0",
         "cyclone-n0-248-0",
@@ -45,5 +44,5 @@
       ]
     }
   ],
-  "tile": "6eb7b7dfea303536d511d05418f8941660bb879ba582187b50d8490cc1fdf3bd"
+  "tile": "acf0fc41e37510c8fa019980790e70188ebfac7fe960186c0d990cf23e27e074"
 }

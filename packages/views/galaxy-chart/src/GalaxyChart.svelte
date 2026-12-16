@@ -20,6 +20,10 @@
   const viewed = $derived(viewOptions(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
   const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
+  // Drawn flat, the chart has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
+  $effect(() => {
+    if (!turned) untrack(() => onport?.(null));
+  });
   const first = untrack(() => ({ halo: String(params.halo ?? "home"), layer: String(params.layer ?? "metals") }));
   // A named halo, or a catalogued halo's address picked on the cluster map (V9).
   type HaloKey = string;

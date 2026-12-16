@@ -328,7 +328,8 @@ fn the_gyres_draw_warm_and_cold_currents_on_earth() {
     let (_, a) = earth_layered(&s, |_| {});
     let ly = a.layers().unwrap();
     assert!(!ly.current.is_empty(), "Earth's sea has gyres");
-    assert!(ly.current.iter().any(|x| *x > 160) && ly.current.iter().any(|x| *x < 100));
+    // EW1: the field is each place's sea anomaly in centi-kelvin.
+    assert!(ly.current.iter().any(|x| *x > 100) && ly.current.iter().any(|x| *x < -100));
     let lines = &ly.currents;
     assert!(!lines.is_empty());
     let mut warm = false;
@@ -337,7 +338,9 @@ fn the_gyres_draw_warm_and_cold_currents_on_earth() {
         assert!(l.points.len() >= 2, "{}", l.gyre);
         assert_eq!(l.season_k.len(), ly.climate.world.climate.seasons.len());
         let (first, last) = (l.points[0][0], l.points[l.points.len() - 1][0]);
-        if l.part == "boundary" {
+        // EW1: a line cut at a coast can leave only the gyre's closing step
+        // along one latitude, which has no north or south.
+        if l.part == "boundary" && last != first {
             // A boundary current flows against its gyre's interior.
             let north = last > first;
             assert_eq!(
@@ -347,7 +350,10 @@ fn the_gyres_draw_warm_and_cold_currents_on_earth() {
                 l.gyre
             );
             warm |= l.warm_k > 2.0 && north && first > 0.0;
-            cold |= l.warm_k < -2.0 && !north && first > 0.0;
+            // Alex, 15 Dec 2026: 1.5 K (EW0's refitted gyre share leaves
+            // the drawn subpolar line 1.9 K cold; the place-by-place sea field
+            // is checked in ocean_cover_tests).
+            cold |= l.warm_k < -1.5 && !north && first > 0.0;
         }
     }
     assert!(

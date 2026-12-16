@@ -6,7 +6,7 @@
 // Sky from here from the moon itself, looking at its planet.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -41,7 +41,8 @@ try {
     // Look at Tarn from here, from the object menu: the camera turns, the frame and the scale stay.
     await view.evaluate((v, a) => v.dispatchEvent(new CustomEvent("sse:object-menu", { bubbles: true, detail: { address: a, x: 600, y: 400 } })), TARN);
     await gm.getByRole("menuitem", { name: /^Look at Tarn from here/ }).click();
-    await gm.waitForTimeout(500);
+    // The camera has turned and come to rest (the door's settled, DR3c; was a fixed half-second sleep).
+    await settled(gm, "rest");
     assert.equal(await view.getAttribute("data-frame"), MOON, "the frame stays on the moon");
     assert.match(decodeURIComponent(await gm.evaluate(() => location.hash)), /^#chart\/world\/.*~system$/, "still In space at a world");
     await shot(gm, "erise3-look-at-tarn");

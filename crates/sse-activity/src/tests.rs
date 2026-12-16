@@ -217,6 +217,21 @@ fn flares_keep_their_seconds_at_a_stars_age() {
 
 /// Ejections hit or miss by geometry, and light gives warning before the particles.
 #[test]
+fn a_star_turns_the_way_its_planets_go_round() {
+    // A place on the star a little later is further round in space, by the
+    // same sense a planet's direction moves: one angular momentum.
+    let p = 26.0 * DAY;
+    let t = 1000.0 * DAY;
+    let dt = 0.1 * DAY;
+    let star =
+        crate::regions::space_lon_deg(30.0, p, t + dt) - crate::regions::space_lon_deg(30.0, p, t);
+    let e = earth();
+    let (a0, a1) = (e.direction(d(t)), e.direction(d(t + dt)));
+    let planet = a0[0] * a1[1] - a0[1] * a1[0];
+    assert!(star > 0.0 && planet > 0.0, "star {star} planet {planet}");
+}
+
+#[test]
 fn ejections_hit_or_miss_by_geometry() {
     let s = Settings::default();
     let a = activity(&seed(), &sun(), &s).unwrap();
@@ -560,6 +575,12 @@ mod active_regions {
             if let Some(e) = &x.ejection {
                 let lat = m::asin(e.direction[2]) * 180.0 / m::PI;
                 assert!((lat - site.lat_deg).abs() < 1e-6, "{lat} {}", site.lat_deg);
+                // ... and at its region's longitude carried round by the star's
+                // turn, the way its planets go round: the place plus the turn.
+                let lon = m::atan2(e.direction[1], e.direction[0]) * 180.0 / m::PI;
+                let turn = crate::regions::turn_deg(a.rotation_period_s, x.at_s);
+                let off = crate::regions::wrap(lon - site.lon_deg - turn + 180.0, 360.0) - 180.0;
+                assert!(off.abs() < 1e-6, "{lon} {} {turn}", site.lon_deg);
             }
         }
         let p = crate::prominence::prominences(

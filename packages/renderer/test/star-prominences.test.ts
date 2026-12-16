@@ -49,12 +49,21 @@ test("a prominence is drawn only where it stands off the disc: at the limb it sh
     return { n, lit };
   };
   const t0 = turnAt(sun([]), 1e9);
-  const limb = draw(prom({ lon_deg: 90 + t0 }));
-  const face = draw(prom({ lon_deg: 0 + t0 }));
+  const limb = draw(prom({ lon_deg: 90 - t0 }));
+  const face = draw(prom({ lon_deg: 0 - t0 }));
   assert.equal(limb.n, 1);
   assert.ok(limb.lit > 20, `${limb.lit} pixels lit at the limb`);
   assert.equal(face.n, 0, "on the disc it is a filament, lost in white light");
   assert.equal(face.lit, 0);
+});
+
+test("seen from a fixed eye a place on the star moves the way its planets go round (east, to the right with north up)", () => {
+  // At the equator a prominence turns with the star at its rate; a day later it is further round, toward +longitude.
+  const s = sun([prom({ lon_deg: 0 })]);
+  const a = prominencesAt(s, 1e9, 3)[0]!;
+  const b = prominencesAt(s, 1e9 + DAY, 3)[0]!;
+  const moved = ((b.lon_deg - a.lon_deg + 540) % 360) - 180;
+  assert.ok(moved > 10 && moved < 20, `turned ${moved}° in a day (a 25-day star turns about 14°)`);
 });
 
 test("it is red from its own hydrogen lines, grows in and fades out, and an eruption carries it off fading", () => {
@@ -82,7 +91,7 @@ test("brightness follows the kernel's share on a stated log scale; reduced motio
 
 test("the living star draws its prominences into the halo and says so", () => {
   const t0 = turnAt(sun([]), 1e9);
-  const s = sun([prom({ lon_deg: 90 + t0 }), prom({ lon_deg: -90 + t0, kind: "active", height_m: 0.04 * R_SUN })]);
+  const s = sun([prom({ lon_deg: 90 - t0 }), prom({ lon_deg: -90 - t0, kind: "active", height_m: 0.04 * R_SUN })]);
   const face = { width: 32, data: new Uint8ClampedArray(32 * 32 * 4) };
   const halo = { width: 160, data: new Uint8ClampedArray(160 * 160 * 4) };
   const now = drawStarNow(face, halo, s, { t: s.age_s, clock: DAY / 4, span: DAY / 40, lat_deg: 0, disc_deg: 10 });
@@ -93,7 +102,7 @@ test("the living star draws its prominences into the halo and says so", () => {
 test("an erupting prominence balloons out as it rises, feet on the surface: a bulb, not a rod, even edge-on", () => {
   const t0 = turnAt(sun([]), 1e9);
   // At the limb with its spine pointing at us: the loop is seen edge-on, the view that drew a rod before.
-  const p = prom({ lon_deg: 90 + t0, born_s: 1e9 - 10 * DAY, life_s: 10 * DAY, eruption: { at_s: 1e9, speed_m_s: 800e3 } });
+  const p = prom({ lon_deg: 90 - t0, born_s: 1e9 - 10 * DAY, life_s: 10 * DAY, eruption: { at_s: 1e9, speed_m_s: 800e3 } });
   const s = sun([p]);
   const at = 1e9 + (2 * R_SUN) / 800e3;
   const [up] = prominencesAt(s, at, 4);
@@ -114,7 +123,7 @@ test("an erupting prominence balloons out as it rises, feet on the surface: a bu
 test("a risen loop is drawn as one patch of light, not a row of beads", () => {
   const t0 = turnAt(sun([]), 1e9);
   for (const tilt_deg of [0, 90]) {
-    const p = prom({ lon_deg: 90 + t0, tilt_deg, born_s: 1e9 - 10 * DAY, life_s: 10 * DAY, eruption: { at_s: 1e9, speed_m_s: 800e3 } });
+    const p = prom({ lon_deg: 90 - t0, tilt_deg, born_s: 1e9 - 10 * DAY, life_s: 10 * DAY, eruption: { at_s: 1e9, speed_m_s: 800e3 } });
     const s = sun([p]);
     const at = 1e9 + (1.5 * R_SUN) / 800e3;
     // Close in (150 px a radius), where the old 48 points along a risen arch lay further apart than their spots.

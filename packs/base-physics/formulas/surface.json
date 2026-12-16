@@ -566,7 +566,7 @@
     {
      "param": "lag_time",
      "letter": "tau",
-     "default": 1.0e+17,
+     "default": 1e+17,
      "range": [
       1000000000000000.0,
       1e+18
@@ -1426,7 +1426,7 @@
   },
   {
    "id": "sse.surface.moisture_reach",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -1438,6 +1438,10 @@
     {
      "port": "moisture_reach",
      "letter": "L"
+    },
+    {
+     "port": "rain_reach",
+     "letter": "R"
     }
    ],
    "params": [
@@ -1468,10 +1472,10 @@
     "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
     "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
    ],
-   "shown": "L = |u| τ / (1 − β)",
+   "shown": "L = |u| τ / (1 − β),  R = |u| τ",
    "equation": {
     "name": "How far inland the sea's moisture reaches",
-    "formula": "L = abs(u) * tau / (1 - beta)",
+    "formula": "L = abs(u) * tau / (1 - beta)\nR = abs(u) * tau",
     "inputs": {
      "u": {
       "kind": "weather.wind_speed_10m",
@@ -1494,6 +1498,11 @@
       "kind": "surface.moisture_reach",
       "unit": "m",
       "name": "distance inland over which the sea's moisture falls to 1/e"
+     },
+     "R": {
+      "kind": "surface.rain_reach",
+      "unit": "m",
+      "name": "distance over which the air rains out its water to 1/e, before the land gives any back"
      }
     },
     "source": {
@@ -1503,26 +1512,29 @@
     },
     "explain": {
      "curious": "Rain inland is not only sea water blown in: the land evaporates much of what falls on it, and the wind carries that on to fall again further in. So continents dry out slowly away from the sea, over thousands of kilometres, not all at once.",
-     "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta)."
+     "science": "Along the wind, u dW/dx = E - P, with rain P = W / tau and the land returning a share beta of it, E = beta P. The column water then falls as e^(-x/L) with L = u tau / (1 - beta). The rain itself falls at P = W / tau, so a stretch x of ground gets a share 1 - e^(-x/R) of the water passing over it, R = u tau; a climb that wrings out more than that is seen against it."
     },
     "examples": [
      {
       "u": 5.0,
       "tau": 768960.0,
       "beta": 0.59,
-      "L": 9377560.975609755
+      "L": 9377560.975609755,
+      "R": 3844800.0
      },
      {
       "u": -5.0,
       "tau": 768960.0,
       "beta": 0.0,
-      "L": 3844800.0
+      "L": 3844800.0,
+      "R": 3844800.0
      },
      {
       "u": 0.0,
       "tau": 768960.0,
       "beta": 0.59,
-      "L": 0.0
+      "L": 0.0,
+      "R": 0.0
      }
     ]
    }
@@ -2256,6 +2268,88 @@
       "k": 0.0,
       "P": 0.02,
       "Ss": 4.909090909090909e-16
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.orographic_rainout",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_rise",
+     "letter": "dz"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rain_out_share",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "rainout_height",
+     "letter": "H",
+     "default": 1500.0,
+     "range": [
+      100.0,
+      20000.0
+     ],
+     "description": "rise over which air lifted above the highest ground it has crossed since the sea loses all but 1/e of its water, m. A model value read off Earth's ranges: the Sierra Nevada and the Andes leave their lee basins with a fifth to a third of their latitude's rain (Roe 2005)."
+    }
+   ],
+   "references": [
+    "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; air forced up a range cools, condenses and rains out on the windward side, leaving the lee in a rain shadow. doi:10.1146/annurev.earth.33.092203.122541"
+   ],
+   "shown": "f = 1 − e^(−Δz/H)",
+   "equation": {
+    "name": "How much of the air's water a climb wrings out",
+    "formula": "f = 1 - exp(-max(dz, 0) / H)",
+    "inputs": {
+     "dz": {
+      "kind": "surface.air_rise",
+      "unit": "m",
+      "name": "height the air climbs above the highest ground it has crossed since the sea"
+     },
+     "H": {
+      "kind": "model.rainout_height",
+      "unit": "m",
+      "name": "rise that wrings out all but 1/e of the water"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.rain_out_share",
+      "unit": "1",
+      "name": "share of the air's water that falls on the windward slope"
+     }
+    },
+    "source": {
+     "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
+     "doi": "10.1146/annurev.earth.33.092203.122541",
+     "where": "orographic rain on the windward side and the rain shadow in the lee"
+    },
+    "explain": {
+     "curious": "Wind pushed up a mountain range cools and drops its rain on the near side, so the far side lies in a rain shadow: the Great Basin behind the Sierra Nevada, the Atacama behind the Andes.",
+     "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. Read by the surface's wetness march (EW1), one cell at a time downwind."
+    },
+    "examples": [
+     {
+      "dz": 0.0,
+      "H": 1500.0,
+      "f": 0.0
+     },
+     {
+      "dz": 1500.0,
+      "H": 1500.0,
+      "f": 0.6321205588285577
+     },
+     {
+      "dz": -300.0,
+      "H": 1500.0,
+      "f": 0.0
      }
     ]
    }

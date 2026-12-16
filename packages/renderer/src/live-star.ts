@@ -217,14 +217,15 @@ export function flaresAt(s: LiveStar, spots: Spot[], t: number, span = 0): { lat
 
 /**
  * Where a flare with an ejection goes off, in the star's own turning frame: under the ejection's direction at the
- * flare's peak. The ejection's direction is fixed in space (the kernel aims it for hits and misses), the viewer's frame
- * here, so the place on the star is that direction plus the star's turn at the peak. Null without an ejection.
+ * flare's peak. The ejection's direction is fixed in space (the kernel aims it for hits and misses), and the star turns
+ * the way its planets go round (sse-activity `space_lon_deg`: the direction in space is the place plus the turn), so
+ * the place on the star is that direction less the star's turn at the peak. Null without an ejection.
  */
 export function flarePlace(s: LiveStar, f: Flare): { lat_deg: number; lon_deg: number } | null {
   const e = f.ejection;
   if (!e) return null;
   const [dx, dy, dz] = e.direction;
-  const lon = (Math.atan2(dy, dx) * 180) / Math.PI + turnAt(s, f.at_s);
+  const lon = (Math.atan2(dy, dx) * 180) / Math.PI - turnAt(s, f.at_s);
   return { lat_deg: (Math.asin(Math.max(-1, Math.min(1, dz))) * 180) / Math.PI, lon_deg: ((lon % 360) + 360) % 360 };
 }
 
@@ -248,7 +249,7 @@ export function drawLiveStar(out: { width: number; data: Uint8ClampedArray }, s:
   const conv = (s.activity.convection ?? null) as unknown as Convection | null;
   const discPx = out.width * disc;
   const granules = conv && light === "visible" && granulesShow(conv.granules_across, discPx) ? granulesFor(s.address, conv.granules_across, Math.floor(t / Math.max(1, conv.granule_lifetime_s))) : null;
-  drawStar(out, { teff_k: s.teff, spots, lon_deg: turnAt(s, t), lat_deg, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares: flaresAt(s, spots, t, span).map(({ lat_deg, lon_deg, strength }) => ({ lat_deg, lon_deg, strength })), granules }, disc);
+  drawStar(out, { teff_k: s.teff, spots, lon_deg: -turnAt(s, t), lat_deg, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares: flaresAt(s, spots, t, span).map(({ lat_deg, lon_deg, strength }) => ({ lat_deg, lon_deg, strength })), granules }, disc);
 }
 
 

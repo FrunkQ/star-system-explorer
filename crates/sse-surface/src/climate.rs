@@ -212,6 +212,16 @@ pub fn conditions(
         } else {
             Vec::new()
         },
+        deep_by_lat: if wet {
+            x.deep_by_lat.clone().unwrap_or_default()
+        } else {
+            Vec::new()
+        },
+        open_by_lat: if wet {
+            x.open_by_lat.clone().unwrap_or_default()
+        } else {
+            Vec::new()
+        },
         shade: b.shade.clone(),
         air_on_record: x.gases.is_some(),
     };
@@ -454,6 +464,53 @@ pub fn land_strips(
     (frac, coasts)
 }
 
+/// EW1: the share of each latitude strip's cells deeper than `deep_m`
+/// below the sea (as [`land_strips`]).
+// plumbing: counts map cells by latitude strip and longitude sector; no law of its own.
+pub fn deep_strips(
+    grid: &crate::plates::Grid,
+    elevation_m: &[f64],
+    strips: usize,
+    deep_m: f64,
+) -> (Vec<f64>, Vec<f64>) {
+    let k = strips.max(1);
+    let n = grid.len().min(elevation_m.len());
+    // Longitude sectors about as wide as a strip is tall.
+    let sectors = 2 * k;
+    let (mut cells, mut deep) = (vec![0.0; k], vec![0.0; k]);
+    let mut through = vec![false; k * sectors];
+    for (d, e) in grid.dirs.iter().zip(elevation_m).take(n) {
+        let lat = m::asin(d[2].clamp(-1.0, 1.0));
+        let i = (((lat / m::PI + 0.5) * k as f64) as usize).min(k - 1);
+        cells[i] += 1.0;
+        if *e < -deep_m {
+            deep[i] += 1.0;
+            let lon = m::atan2(d[1], d[0]);
+            let s = (((lon / (2.0 * m::PI) + 0.5) * sectors as f64) as usize).min(sectors - 1);
+            through[i * sectors + s] = true;
+        }
+    }
+    let share = (0..k)
+        .map(|i| {
+            if cells[i] > 0.0 {
+                deep[i] / cells[i]
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let open = (0..k)
+        .map(|i| {
+            through[i * sectors..(i + 1) * sectors]
+                .iter()
+                .filter(|x| **x)
+                .count() as f64
+                / sectors as f64
+        })
+        .collect();
+    (share, open)
+}
+
 /// W7c part 2: `x` with land and coasts by strip from a height map, and the
 /// ocean fraction they imply, so the climate's sea is the map's sea.
 pub fn with_land(
@@ -461,6 +518,7 @@ pub fn with_land(
     grid: &crate::plates::Grid,
     elevation_m: &[f64],
     strips: usize,
+    deep_m: f64,
 ) -> Extra {
     let (land, coasts) = land_strips(grid, elevation_m, strips);
     let n = grid.len().min(elevation_m.len()).max(1);
@@ -468,6 +526,9 @@ pub fn with_land(
     let mut y = x.clone();
     y.land_by_lat = Some(land);
     y.coasts_by_lat = Some(coasts);
+    let (deep, open) = deep_strips(grid, elevation_m, strips, deep_m);
+    y.deep_by_lat = Some(deep);
+    y.open_by_lat = Some(open);
     y.ocean_fraction = Some(sea);
     y
 }
@@ -507,17 +568,23 @@ pub fn land_extra(
     if let Some(mw) = measured {
         let grid = crate::plates::grid_for(h);
         let elev: Vec<f64> = grid.dirs.iter().map(|&d| mw.height(d, 1)).collect();
-        return with_land(x, &grid, &elev, s.climate.bands as usize);
+        return with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s));
     }
     let raw = crate::wear::base_heights(&os, env, seed, h);
     match crate::plates::sea_level(&raw, env.reference_radius_m, oceans) {
         Some(sl) => {
             let elev: Vec<f64> = raw.iter().map(|z| z - sl).collect();
             let grid = crate::plates::grid_for(h);
-            with_land(x, &grid, &elev, s.climate.bands as usize)
+            with_land(x, &grid, &elev, s.climate.bands as usize, deep_sea_m(s))
         }
         None => x.clone(),
     }
+}
+
+/// EW1: the shelf break the climate's ocean block names (deep water below
+/// it), or 0 without an ocean block.
+pub fn deep_sea_m(s: &SurfaceSettings) -> f64 {
+    s.climate.ocean.as_ref().map_or(0.0, |o| o.deep_sea_m)
 }
 
 /// The climate of `b` at `epoch_myr`, with the given extra facts.
