@@ -1,0 +1,36 @@
+{
+  "note": "The one label set and the bins shared by SSE4, SSE3 and Explorers (feedback loop FB1, handover/design/SSE4-feedback-loop-design.md section 2). setup-repos.mjs writes them to each repository; change them here, never by hand on GitHub.",
+  "repos": ["FrunkQ/star-system-explorer", "FrunkQ/star-system-generator", "FrunkQ/starsystemx-creator-hub"],
+  "labels": [
+    { "name": "new", "color": "ededed", "description": "Not yet read by Tars's first pass" },
+    { "name": "bug", "color": "d73a4a", "description": "Kind: something is broken" },
+    { "name": "user issue", "color": "c5def5", "description": "Kind: works as built; answered with where to find it" },
+    { "name": "idea", "color": "a2eeef", "description": "Kind: a request for something new" },
+    { "name": "docs", "color": "0075ca", "description": "Kind: help or documentation is missing or wrong" },
+    { "name": "area: import", "color": "fbca04", "description": "Area: importing SSE3 or other files" },
+    { "name": "area: pictures", "color": "fbca04", "description": "Area: what is drawn" },
+    { "name": "area: physics", "color": "fbca04", "description": "Area: the numbers and how they are worked out" },
+    { "name": "area: interface", "color": "fbca04", "description": "Area: screens, presses, layout" },
+    { "name": "area: ships", "color": "fbca04", "description": "Area: ships, the Shipyard, flight" },
+    { "name": "area: packs", "color": "fbca04", "description": "Area: packs and the store" },
+    { "name": "area: speed", "color": "fbca04", "description": "Area: waits and slowness" },
+    { "name": "area: explorers", "color": "fbca04", "description": "Area: the Explorers site" },
+    { "name": "effort: small", "color": "0e8a16", "description": "Effort: hours" },
+    { "name": "effort: medium", "color": "e99695", "description": "Effort: days" },
+    { "name": "effort: large", "color": "b60205", "description": "Effort: a package or more" },
+    { "name": "needs info", "color": "d876e3", "description": "State: waiting on the reporter" },
+    { "name": "confirmed", "color": "1d76db", "description": "State: reproduced or the cause found" },
+    { "name": "waiting for Alex", "color": "5319e7", "description": "State: analysed; waits for a green light into a bin" },
+    { "name": "fixed in beta", "color": "0e8a16", "description": "State: the fix is on the beta site" },
+    { "name": "duplicate", "color": "cfd3d7", "description": "State: already reported; follow the linked issue" },
+    { "name": "not planned", "color": "ffffff", "description": "State: turned down, with the reason on the issue" },
+    { "name": "parked", "color": "cfd3d7", "description": "Held for Alex: over a limit, or from a very new account" },
+    { "name": "away", "color": "000000", "description": "The away notice: its open issue's title shows in the app" }
+  ],
+  "milestones": [
+    { "title": "Now", "description": "Green-lit: being fixed or built now" },
+    { "title": "4.1", "description": "Planned for release 4.1 (dynamic life)" },
+    { "title": "4.2", "description": "Planned for release 4.2 (RPG)" },
+    { "title": "Later", "description": "Wanted, not yet placed in a release" }
+  ]
+}

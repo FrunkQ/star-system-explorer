@@ -5,6 +5,7 @@
   as one change: one Undo takes it back.
 -->
 <script lang="ts">
+  import ReportThis from "./report/ReportThis.svelte";
   import { untrack } from "svelte";
   import { roundTo, anythingClip, clipAt, formsHere, freeOrbit, moonRecipes, say, worldKinds, type Clip, type FormsHere, type ViewSession } from "../../ui-contract/src/index.ts";
 
@@ -150,7 +151,7 @@
   <label>Radius <input type="number" min="0" step="any" bind:value={radius} data-add-radius /> Earth radii</label>
   <button type="button" data-add-anything disabled={adding || !(mass > 0) || !(radius > 0)} onclick={() => add(anythingClip({ name: name.trim() || fallbackName, kind: moon ? "moon" : "planet", mass_earth: mass, radius_earth: radius }), name.trim() || fallbackName)}>Add it, marked impossible</button>
 </div>
-{#if problem}<p role="alert">{problem}</p>{/if}
+{#if problem}<p role="alert">{problem}<ReportThis error={problem} /></p>{/if}
 
 <style>
   h2 {

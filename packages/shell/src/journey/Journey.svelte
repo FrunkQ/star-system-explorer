@@ -31,6 +31,7 @@
 </script>
 
 <script lang="ts">
+  import ReportThis from "../report/ReportThis.svelte";
   import { onDestroy, untrack } from "svelte";
   import Nearby from "../../../views/cluster-map/src/Nearby.svelte";
   import JourneyWeb from "./JourneyWeb.svelte";
@@ -364,7 +365,7 @@
         {/if}
       </div>
     {/if}
-    {#if failed}<p class="say" role="alert">{failed}</p>{/if}
+    {#if failed}<p class="say" role="alert">{failed}<ReportThis error={failed} /></p>{/if}
   </div>
   <!-- GZ-F1b: the dip through the page's ground while the room changes screen. -->
   <div class="dip" class:on={dipping} aria-hidden="true" data-journey-dip={dipping ? "" : undefined}></div>

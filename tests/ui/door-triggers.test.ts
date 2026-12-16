@@ -84,7 +84,7 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onadded constructAdded", 1],
   ["onclose () => !clipDialog?.open && (pasted = null)", 1],
   ["onclick placePaste", 1],
-  ["onclose () => (newsDot = unseenNews())", 1],
+  ["onclose () => ((newsDot = unseenNews()), (reportError = null))", 1],
   ["onclose () => (objMenu = null)", 1],
 ];
 
