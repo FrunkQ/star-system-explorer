@@ -1072,7 +1072,9 @@ pub fn layers(
             let (h, p) = atlas.height(from_lat_lon(la, lo), 0);
             hgt[i * nlon + j] = h;
             liq[i * nlon + j] = p.liquid;
-            crest[i * nlon + j] = (0..ACROSS * ACROSS)
+            // Only land is climbed; a sea cell's crest is never read.
+            let n = if p.liquid { 0 } else { ACROSS * ACROSS };
+            crest[i * nlon + j] = (0..n)
                 .map(|q| {
                     let f = |k: usize| ((k as f64 + 0.5) / ACROSS as f64 - 0.5) * step;
                     let (y, x) = (la + f(q / ACROSS), lo + f(q % ACROSS));
