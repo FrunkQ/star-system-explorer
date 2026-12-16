@@ -157,8 +157,9 @@ test("a flare's patch is the kernel's area on the star; with an ejection it goes
   const f = flare(s.age_s + DAY, 1e26, { ejection: { speed_m_s: 1e6, mass_kg: 1e13, direction: [0, 1, 0], half_width_rad: Math.PI / 6 } });
   const at = flarePlace(s, f)!;
   assert.ok(Math.abs(at.lat_deg) < 1e-9);
-  // Seen at the peak the place on the turning star lies at the ejection's longitude in the viewer's frame (90°).
-  assert.ok(Math.abs(((at.lon_deg - turnAt(s, f.at_s) + 360) % 360) - 90) < 1e-9);
+  // Seen at the peak the place on the turning star, carried round by the turn the way its planets go (sse-activity
+  // space_lon_deg), lies at the ejection's longitude in space (90°).
+  assert.ok(Math.abs(((at.lon_deg + turnAt(s, f.at_s) + 360) % 360) - 90) < 1e-9);
 });
 
 test("an ejection's front leaves at its speed, fades as the fourth power of distance and is hidden behind the star", () => {

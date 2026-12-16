@@ -853,11 +853,15 @@ fn flare(
                 * 1e3;
             let mass = set.cme_mass_kg * m::pow(x, set.cme_mass_exponent);
             // From its region: the place on the star turned into the frame fixed
-            // in space at the flare's peak (the star's frame turns once a spin).
+            // in space at the flare's peak (the star's frame turns once a spin,
+            // the way its planets go round: regions::space_lon_deg).
             let (lon, lat) = match &site {
                 Some(p) => (
-                    (p.lon_deg - regions::turn_deg(a.rotation_period_s, t.since(Instant::ORIGIN)))
-                        * m::PI
+                    regions::space_lon_deg(
+                        p.lon_deg,
+                        a.rotation_period_s,
+                        t.since(Instant::ORIGIN),
+                    ) * m::PI
                         / 180.0,
                     p.lat_deg * m::PI / 180.0,
                 ),

@@ -110,7 +110,7 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
   const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: turnAt(s, ask.t) + lonView, lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
