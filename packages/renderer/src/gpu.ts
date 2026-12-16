@@ -6,7 +6,7 @@ import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
-import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
@@ -621,15 +621,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     let m = held?.mat;
     if (!m) {
-      // The outline is cut on the screen, as a round face's is (roundFace): the star's own edge, where the surface
-      // turns away from the eye, fades over one screen pixel, so it is smooth however the scene is sampled. The face
-      // is read a texel and a half inside its limb, never on the texels its limb cuts.
-      m = new MeshBasicNodeMaterial({ transparent: true });
+      // The face is read a texel and a half inside its limb, never on the texels its limb cuts. The outline itself is
+      // the mesh's edge, smoothed by the finish's multisampled scene picture (finish.ts).
+      m = new MeshBasicNodeMaterial();
       const n = normalize(normalView);
-      const facing = dot(n, normalize(positionView).negate());
       const at = vec2(0.5, 0.5).add(vec2(n.x, n.y).mul(float(Math.max(0, 0.5 * f.disc - 1.5 / f.width))));
       m.colorNode = vec4(textureNode(e.tex, at).rgb.mul(vertexColor().rgb), float(1));
-      m.opacityNode = clamp(facing.div(fwidth(facing).max(1e-6)).add(0.5), 0, 1);
       rocheMats.set(f.key, { mat: m, tex: e.tex });
     }
     return m;
