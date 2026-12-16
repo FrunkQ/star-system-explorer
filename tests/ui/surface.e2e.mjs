@@ -135,6 +135,8 @@ try {
     assert.ok(darkest.exposure > 600, `the eye opens up at night: exposure ${darkest.exposure}`);
     await gm.locator("[data-hour]").fill(String(darkest.at));
     await gm.waitForTimeout(600);
+    // The sky arrives in steps, its faint stars last: 242 at first, 5064 some 15 s later on a fast machine (15 Dec 2026).
+    await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-stars")) > 500, null, { timeout: 60000 }).catch(() => {});
     const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
     assert.ok(stars > 500, `stars over the site: ${stars}`);
     await shot(gm, "sl1-ground-true-night");

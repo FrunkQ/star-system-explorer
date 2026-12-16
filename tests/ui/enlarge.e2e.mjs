@@ -6,12 +6,13 @@ import "./chart-first.mjs";
 import { build } from "vite";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { chromium } from "./harness.mjs";
 
-const root = new URL("../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "sse-enlarge-"));
 await build({ logLevel: "warn", configFile: false, build: { outDir: dir, emptyOutDir: true, target: "es2022", chunkSizeWarningLimit: 2000, lib: { entry: join(root, "packages/renderer/test/enlarge-page.ts"), formats: ["es"], fileName: () => "enlarge.js" } } });
 const server = createServer((req, res) => {
