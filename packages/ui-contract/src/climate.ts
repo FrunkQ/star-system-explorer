@@ -21,6 +21,8 @@ export interface ClimateSummary {
   why: string[];
   /** OC1: the gyres' warm and cold current lines (absent without gyres). */
   currents?: CurrentLine[];
+  /** The climate zones of the land and the climate's extremes (absent for a giant). */
+  zones?: import("./planet-map.ts").ZoneMap | null;
 }
 
 /** OC1: one drawn line of a gyre, points in the direction the water flows. */

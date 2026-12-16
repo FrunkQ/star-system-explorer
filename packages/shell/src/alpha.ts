@@ -8,5 +8,6 @@ export const MADE_LINE = "Yes, this is vibe-coded, by FrunkQ & Fable/Opus. If it
 export const SUPPORT_LINKS: readonly { label: string; href: string }[] = [
   { label: "Patreon", href: "" },
   { label: "Ko-fi", href: "" },
-  { label: "Discord", href: "" },
+  // The invite SSE3 already shows (About, the new starmap screen); last, after Help and Report (feedback loop FB1).
+  { label: "Discord", href: "https://discord.gg/UAEq4zzjD8" },
 ].filter((l) => l.href !== "");

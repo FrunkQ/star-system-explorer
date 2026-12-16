@@ -205,6 +205,11 @@ export function watchProblems(): void {
   addEventListener("unhandledrejection", (e) => keep(`unhandled: ${String(e.reason)}`));
 }
 
+/** The newest problem the page met, for the Report sheet when no message named one; null when there was none. */
+export function latestProblem(): string | null {
+  return problems.length ? problems[problems.length - 1]!.message : null;
+}
+
 export interface DiagnosticState {
   kernel: string;
   tier: string;

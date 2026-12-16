@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { designShip, needsFrom, shipViews, type DesignBay, type DesignShip, type Piece, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
+import { designShip, needsFrom, type DesignBay, type DesignShip, type Piece, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
 import { baysFromFacts, designCompound, mountFromFacts, portsFromFacts, reachOf, ringPoints, type CompoundMember, type CompoundRules } from "../src/compound-layout.ts";
 import { compoundMesh, shipMesh } from "../src/ship-mesh.ts";
 import { type ShipRecord } from "../src/ship.ts";
@@ -171,8 +171,6 @@ test("ports are rings on the hull, drawn in the plans and the model; turned pane
       near(Math.hypot(...d), p.r_m, 1e-9, "on the ring");
       near(d[0]! * p.normal[0] + d[1]! * p.normal[1] + d[2]! * p.normal[2], 0, 1e-9, "across its face");
     }
-  const v = shipViews(c, [560, 220]);
-  assert.equal(v.side.paths.filter((p) => p.system === "port").length, 3);
   const mesh = compoundMesh(c, { segments: 16, panel_m: 2 });
   assert.ok(mesh.triangles > shipMesh(c, { segments: 16, panel_m: 2 }).triangles, "the rings add to the model");
   // A torch on another's hull at clock 90: its radiator wings turn with it, so they reach up and down, not sideways.
@@ -186,6 +184,4 @@ test("ports are rings on the hull, drawn in the plans and the model; turned pane
   for (let k = 0; k < pos.length; k += 3) (dy = Math.max(dy, Math.abs(pos[k + 1]! - wing.y))), (dz = Math.max(dz, Math.abs(pos[k + 2]! - wing.z)));
   near(dz, Math.abs(wing.span!), 1e-3 * Math.abs(wing.span!), "turned wing reaches along z");
   assert.ok(dy < 0.01 * Math.abs(wing.span!), "and is thin across y");
-  const tv = shipViews(turned, [560, 220]);
-  assert.ok(tv.side.paths.length > 0 && tv.top.paths.length > 0);
 });

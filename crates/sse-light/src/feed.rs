@@ -33,6 +33,7 @@ pub const BLOCKS: &[&str] = &[
     "sse.feed.efficiency",
     "sse.feed.eddington",
     "sse.feed.flow_strengths",
+    "sse.feed.spherisation",
 ];
 
 /// The hot flow's glow: from hard X-rays (0.01 nm) to radio at 1 cm, equal
@@ -41,7 +42,7 @@ pub const HOT_FROM_M: f64 = 1e-11;
 pub const HOT_TO_M: f64 = 1e-2;
 pub const HOT_ALPHA: f64 = 1.0;
 pub const HOT_STAND_IN: &str = "the hot thin flow is drawn as a glow of stated slope (equal power per decade from 0.01 nm X-rays to 1 cm radio), not a computed gas (fudge register: exotic objects, hot flow)";
-pub const THICK_STAND_IN: &str = "the thick flow's light is drawn as the thin disc's until a slim-disc block lands (fudge register: exotic objects, thick flow)";
+pub const THICK_STAND_IN: &str = "a disc fed past what it can swallow is thick inside its spherisation radius and blows the rest away as a round wind at the escape speed from there (Shakura and Sunyaev 1973, Poutanen et al. 2007): its light is the limit's, L_Edd (1 + ln m), not traced through the funnel and wind (fudge register F-GP6)";
 pub const NEWTONIAN_DISC: &str = "the thin disc's brightness follows the Newtonian law of Shakura and Sunyaev, not the relativistic one of Novikov and Thorne (fudge register: exotic objects)";
 
 /// A block from the physics in force, run on numbers (its settings in
@@ -143,9 +144,28 @@ pub struct Feed {
     /// Light given off by the feed, W: thin and thick share at the
     /// disc's own law, hot share at its reduced efficiency.
     pub luminosity_w: f64,
+    /// GP6: the thick disc and its wind, when fed past what it can swallow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thick: Option<Thick>,
     pub why: Vec<String>,
     pub stand_ins: Vec<String>,
     pub blocks: Vec<String>,
+}
+
+/// GP6: a disc fed past the Eddington rate (`sse.feed.spherisation`): thick
+/// inside its spherisation radius, the excess blown away as a wind.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Thick {
+    pub spherisation_m: f64,
+    /// Rate reaching the inner edge, kg/s.
+    pub swallowed_kg_s: f64,
+    pub wind_kg_s: f64,
+    pub wind_m_s: f64,
+    /// Where the wind turns see-through, m, and the temperature it shines at
+    /// there (its light over that sphere, `sse.star.effective_temperature`).
+    pub photosphere_m: f64,
+    pub photosphere_k: f64,
+    pub luminosity_w: f64,
 }
 
 /// Sizes every compact body has (gravity blocks), in metres.
@@ -267,7 +287,38 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
     blocks.push("sse.feed.flow_strengths".into());
     let (thin, hot, thick, lit) = (f[0], f[1], f[2], f[3]);
     let outer = outer.max(rin);
-    let disc_power = (thin + thick) * rate * eta * C * C;
+    // GP6: fed past the limit, thick inside the spherisation radius.
+    let sph = run_block(
+        "sse.feed.spherisation",
+        &[
+            rate,
+            mdot_edd.max(1e-300),
+            rin,
+            ask.mass_kg,
+            l_edd.max(1e-300),
+        ],
+    )?;
+    blocks.push("sse.feed.spherisation".into());
+    let thick_disc = (sph[5] > 0.0).then(|| {
+        let (rph, lum) = (sph[4], sph[5]);
+        let t = run_block("sse.star.effective_temperature", &[lum, rph]).map_or(0.0, |v| v[0]);
+        Thick {
+            spherisation_m: sph[0],
+            swallowed_kg_s: sph[1],
+            wind_kg_s: sph[2],
+            wind_m_s: sph[3],
+            photosphere_m: rph,
+            photosphere_k: t,
+            luminosity_w: lum,
+        }
+    });
+    if thick_disc.is_some() {
+        blocks.push("sse.star.effective_temperature".into());
+    }
+    let thick_power = thick_disc
+        .as_ref()
+        .map_or(rate * eta * C * C, |t| t.luminosity_w);
+    let disc_power = thin * rate * eta * C * C + thick * thick_power;
     let hot_power = hot * rate * eta * C * C * lit;
     why.push(format!(
         "The disc ends inside at {rin:.3e} m ({}), {:.1} gravitational radii; {:.2}% of the infalling mass comes out as light.",
@@ -285,8 +336,16 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
     if hot > 0.01 {
         stand_ins.push(HOT_STAND_IN.into());
     }
-    if thick > 0.01 {
+    if let Some(t) = &thick_disc {
         stand_ins.push(THICK_STAND_IN.into());
+        why.push(format!(
+            "Fed {share:.0} times faster than its own light lets it swallow, the disc swells thick inside {:.3e} m and blows {:.0}% of the gas away as a wind at {:.0} km/s, opaque out to {:.3e} m where it shines at {:.0} K.",
+            t.spherisation_m,
+            100.0 * t.wind_kg_s / rate.max(1e-300),
+            t.wind_m_s / 1e3,
+            t.photosphere_m,
+            t.photosphere_k
+        ));
     }
     if thin + thick > 0.01 {
         stand_ins.push(NEWTONIAN_DISC.into());
@@ -324,6 +383,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
             plane: "equator".into(),
         },
         luminosity_w: disc_power + hot_power,
+        thick: thick_disc,
         why,
         stand_ins,
         blocks,
@@ -351,4 +411,146 @@ impl Feed {
             .map_or(0.0, |f| f.strength);
         hot * self.rate_kg_s * self.efficiency * C * C * self.hot_lit_share
     }
+}
+
+/// GP6: the surroundings a jet pushes into.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Surroundings {
+    pub density_kg_m3: f64,
+    pub sound_m_s: f64,
+}
+
+/// GP6: the jets of anything that feeds (`sse.outflow.jet`), from its feed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeedJet {
+    /// Share of the feed's flow that launches jets: the hot and thick flows,
+    /// and a thin disc held off by a magnetic field.
+    pub launching_share: f64,
+    pub launch_m: f64,
+    pub mass_rate_kg_s: f64,
+    pub speed_m_s: f64,
+    pub lorentz: f64,
+    pub power_w: f64,
+    pub opening_rad: f64,
+    /// How far each jet reaches, m, and the bubble it blows, m, at `age_s`.
+    pub length_m: f64,
+    pub bubble_m: f64,
+    pub age_s: f64,
+    /// Each beam's light (synchrotron, flat from radio to the near infrared)
+    /// and the light where the jets strike the gas (hydrogen alpha), by sheet
+    /// band, W, both jets together.
+    pub beam_bands: Vec<BandPower>,
+    pub head_bands: Vec<BandPower>,
+    /// How much brighter a beam looks seen at an angle (relativistic beaming,
+    /// `Shift::doppler`, a steady jet): `[cos of the angle from its direction
+    /// to the eye, factor]`, -1 to 1.
+    pub boost: Vec<[f64; 2]>,
+    pub why: Vec<String>,
+    pub stand_ins: Vec<String>,
+}
+
+/// The beam's synchrotron light: flat (F_ν ∝ ν⁰) from the near infrared break
+/// to metre radio waves (Fender 2001).
+pub const BEAM_FROM_M: f64 = 3e-6;
+pub const BEAM_TO_M: f64 = 1.0;
+pub const JET_STAND_IN: &str = "a jet is one steady beam each way along the disc's axis, its head pushing into gas of one density and its bubble round, its beam's light a flat synchrotron spectrum at a stated share of its power; launched by the hot and thick flows and by a disc held off by a field, quenched where a thin disc reaches in (Fender, Belloni and Gallo 2004): fudge F-GP6";
+
+/// GP6: the jets a feed launches, `None` when no flow launches any.
+pub fn jet(
+    feed: &Feed,
+    mass_kg: f64,
+    around: Surroundings,
+    age_s: f64,
+    table: &LightTable,
+) -> Result<Option<FeedJet>, String> {
+    let st = |k| {
+        feed.flows
+            .iter()
+            .find(|f| f.kind == k)
+            .map_or(0.0, |f| f.strength)
+    };
+    let (thin, hot, thick) = (st(FlowKind::Thin), st(FlowKind::Hot), st(FlowKind::Thick));
+    let held_off = if feed.disc.inner_set_by == InnerSetBy::MagneticField {
+        1.0
+    } else {
+        0.0
+    };
+    let into_middle = feed
+        .thick
+        .as_ref()
+        .map_or(feed.rate_kg_s, |t| t.swallowed_kg_s);
+    let launching = (hot + thin * held_off) * feed.rate_kg_s + thick * into_middle;
+    if launching.is_nan() || launching <= 0.0 || feed.disc.inner_m <= 0.0 {
+        return Ok(None);
+    }
+    let o = run_block("sse.outflow.jet", &[launching, mass_kg, feed.disc.inner_m])?;
+    let (mj, vj, pj, ls, g, lr, opening) = (o[0], o[1], o[2], o[3], o[4], o[5], o[6]);
+    let r = run_block(
+        "sse.outflow.jet_reach",
+        &[
+            mj,
+            vj,
+            pj,
+            opening,
+            around.density_kg_m3.max(0.0),
+            around.sound_m_s,
+            age_s.max(0.0),
+        ],
+    )?;
+    let (lj, rb, tb) = (r[0], r[1], r[2]);
+    let mut beam = LightDescription::new("jet beam");
+    beam.parts.push(Part::PowerLaw {
+        power_w: lr,
+        from_m: BEAM_FROM_M,
+        to_m: BEAM_TO_M,
+        alpha: 0.0,
+        cause: "synchrotron light along the jets".into(),
+    });
+    let mut head = LightDescription::new("jet head");
+    head.lines.push(LineEmission {
+        line: "ha".into(),
+        power_w: ls,
+        cause: "shocks where the jets strike the gas round them".into(),
+        zone: None,
+    });
+    let beta = vj / C;
+    let boost = (0..=8)
+        .map(|i| {
+            let c = -1.0 + 0.25 * f64::from(i);
+            [c, crate::shift::Shift::doppler(beta, c, true).boost()]
+        })
+        .collect();
+    let why = vec![
+        format!(
+            "{:.0}% of the feed comes in through a flow that launches jets (hot {hot:.2}, thick {thick:.2}{}); a tenth of it leaves in two jets at {:.3} of light speed (the escape speed from {:.3e} m), carrying {pj:.2e} W.",
+            100.0 * launching / feed.rate_kg_s.max(1e-300),
+            if held_off > 0.0 { ", and a disc held off by its field" } else { "" },
+            beta,
+            feed.disc.inner_m
+        ),
+        format!(
+            "Pushing into gas of {:.1e} kg/m³ each jet reaches {:.3e} m after {:.2e} years, and blows a bubble {:.3e} m across; they shine mostly in radio ({lr:.2e} W), and in hydrogen alpha where they strike the gas ({ls:.2e} W).",
+            around.density_kg_m3,
+            lj,
+            tb / sse_core::sheet::YR_JULIAN,
+            2.0 * rb
+        ),
+    ];
+    Ok(Some(FeedJet {
+        launching_share: launching / feed.rate_kg_s.max(1e-300),
+        launch_m: feed.disc.inner_m,
+        mass_rate_kg_s: mj,
+        speed_m_s: vj,
+        lorentz: g,
+        power_w: pj,
+        opening_rad: opening,
+        length_m: lj,
+        bubble_m: rb,
+        age_s: tb,
+        beam_bands: band_powers(&beam, &table.bands, table),
+        head_bands: band_powers(&head, &table.bands, table),
+        boost,
+        why,
+        stand_ins: vec![JET_STAND_IN.into()],
+    }))
 }

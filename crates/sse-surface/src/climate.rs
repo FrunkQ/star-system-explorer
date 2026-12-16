@@ -466,6 +466,7 @@ pub fn land_strips(
 
 /// EW1: the share of each latitude strip's cells deeper than `deep_m`
 /// below the sea (as [`land_strips`]).
+// plumbing: counts map cells by latitude strip and longitude sector; no law of its own.
 pub fn deep_strips(
     grid: &crate::plates::Grid,
     elevation_m: &[f64],

@@ -1,0 +1,11 @@
+# Spaceflight history: parts and craft (store pack `sse.spaceflight-parts`, track HC)
+
+Every real rocket stage, engine, station module and spacecraft from 1957 to now as Shipyard parts, and every historic craft pre-built from them. Load it alone to fly your own missions with this technology; **History of spaceflight** (`store-packs/sol-today`) requires it (Alex, 15 Dec 2026: "Whya re we combnining when value in seperating makes sense"). Published on Explorers by Alex, not built into SSE4. A new version needs a version bump here and a new upload; upload this pack before a History of spaceflight version that needs it.
+
+Bundle and check it like any of our packs: `node scripts/pack.mjs check store-packs/spaceflight-parts`, `node scripts/pack.mjs bundle store-packs/spaceflight-parts <out>.json`. `crates/sse-kernel/tests/spaceflight_parts_pack.rs` reads every part and design strictly and sums each design.
+
+- `builds/parts.json`, `builds/iss.json`: ISS modules, truss, arrays and arms, and the ISS assembly by date. `python3 -I scripts/spaceflight/build_iss_assembly.py`.
+- `builds/rockets.json`: a part for every stage and engine, a rocket for every launcher in the History of spaceflight launch list, from GCAT. `python3 -I scripts/spaceflight/build_rockets.py <GCAT tsv dir>`.
+- `builds/craft-parts.json`: generic shapes (`sf-*`), family parts (capsules, service modules, station cores) and `open-interstage`, a general open trusswork part for joining stages at any scale. `builds/mir.json`, `builds/tiangong.json`: those stations by date. `builds/studies.json`: rockets designed but never flown (Sea Dragon, `flown: false`). The designs in `pack.json` (`provides.other.designs`, `sse.design/1`): one per craft family (every Soyuz of a generation shares one) and one per distinct probe shape. All from `python3 -I scripts/spaceflight/build_craft.py`, which also writes History of spaceflight's `craft-designs.json`. Do not edit these by hand.
+- Models show topology, general shape and solar panel alignment; sizes from GCAT and the agencies, shapes estimated (Alex: "not hugely accurate").
+- Licence: GCAT data CC BY 4.0 (credit line in `pack.json` travels with the pack); our own data Apache-2.0.

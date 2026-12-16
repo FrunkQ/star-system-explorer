@@ -80,14 +80,25 @@ impl std::fmt::Debug for Blocks {
 struct InForce {
     inner: Box<dyn Atom>,
     decl: AtomDecl,
+    /// The settings in force, in the face's order (its defaults), kept so a
+    /// held law's run makes no list.
+    in_force: Vec<f64>,
 }
 
 impl InForce {
-    fn settings<'a>(&'a self, params: &'a [f64]) -> std::borrow::Cow<'a, [f64]> {
-        if params.is_empty() && !self.decl.params.is_empty() {
-            self.decl.params.iter().map(|p| p.default).collect()
+    fn new(inner: Box<dyn Atom>, decl: AtomDecl) -> Self {
+        let in_force = decl.params.iter().map(|p| p.default).collect();
+        InForce {
+            inner,
+            decl,
+            in_force,
+        }
+    }
+    fn settings<'a>(&'a self, params: &'a [f64]) -> &'a [f64] {
+        if params.is_empty() {
+            &self.in_force
         } else {
-            std::borrow::Cow::Borrowed(params)
+            params
         }
     }
 }
@@ -97,10 +108,13 @@ impl Atom for InForce {
         &self.decl
     }
     fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
-        self.inner.eval(inputs, &self.settings(params))
+        self.inner.eval(inputs, self.settings(params))
+    }
+    fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
+        self.inner.eval_into(inputs, self.settings(params), out)
     }
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
-        self.inner.eval_typed(inputs, &self.settings(params), cx)
+        self.inner.eval_typed(inputs, self.settings(params), cx)
     }
     fn ports(&self, config: Option<&serde_json::Value>) -> Option<(Vec<Port>, Vec<Port>)> {
         self.inner.ports(config)
@@ -129,6 +143,9 @@ impl Atom for Shared {
     }
     fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
         self.0.eval(inputs, params)
+    }
+    fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
+        self.0.eval_into(inputs, params, out)
     }
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
         self.0.eval_typed(inputs, params, cx)
@@ -334,7 +351,7 @@ impl Blocks {
                     });
                 }
             }
-            by_id.insert(id, Arc::new(InForce { inner, decl }));
+            by_id.insert(id, Arc::new(InForce::new(inner, decl)));
         }
         // ER3c: new workings, each compiled against the library before any
         // new working (so one new working never runs another's).

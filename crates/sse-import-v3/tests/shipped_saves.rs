@@ -64,6 +64,22 @@ fn total(f: impl Fn(&Import) -> usize) -> usize {
     all().iter().map(|(_, im)| f(im)).sum()
 }
 
+/// How many of the nodes the import leaves out (and names on the report)
+/// satisfy `f`, over every shipped save: every ship and station, until ship
+/// import is built, and the two hand-written rings with no edges (Andor's and
+/// Calpamos's, in the sci-fi starmap), which SSE4's ring cannot hold.
+fn on_left_out(f: impl Fn(&Json) -> bool) -> usize {
+    saves()
+        .iter()
+        .flat_map(|(_, t)| raw_nodes(t))
+        .filter(|n| {
+            n["kind"] == "construct"
+                || (n["roleHint"] == "ring" && n["radiusOuterKm"].as_f64().is_none())
+        })
+        .filter(|n| f(n))
+        .count()
+}
+
 fn have() -> bool {
     assert_eq!(
         saves().len(),
@@ -180,9 +196,13 @@ fn names_are_typed_names() {
             .filter(|(a, f)| f.contains_key("name") && a.depth() > 2)
             .count()
     });
-    // Barycentres fold into their heaviest member on adopt, not here.
+    // Barycentres fold into their heaviest member on adopt, not here. Every
+    // name arrives, or is named on the report as left out (ships, stations).
     assert_eq!(named, 715);
-    assert_eq!(imported, named);
+    let left: usize = total(|im| im.report.left_out.len());
+    assert_eq!(left, on_left_out(|_| true));
+    assert_eq!(left, 106, "104 ships and stations, 2 rings with no edges");
+    assert_eq!(imported + left, named);
     assert_eq!(
         total(|im| im
             .facts
@@ -218,12 +238,14 @@ fn descriptions_and_notes_are_record_notes_with_audiences() {
             .filter(|f| f.contains_key(sse_import_v3::DESCRIPTION))
             .count()
     });
-    assert_eq!(public + notes("description", Audience::Gm), 619);
-    assert_eq!(
-        notes("description", Audience::Gm),
-        5,
-        "on hidden objects or hidden descriptions"
-    );
+    let left_out = on_left_out(|n| {
+        n["description"]
+            .as_str()
+            .is_some_and(|t| !t.trim().is_empty())
+    });
+    assert_eq!(public + notes("description", Audience::Gm) + left_out, 619);
+    // The five hidden ones were all on ships, left out with them.
+    assert_eq!(notes("description", Audience::Gm), 0);
     for (_, im) in all() {
         for f in im.facts.values() {
             for k in ["v3.description", "v3.gmNotes", "v3.notes"] {
@@ -243,7 +265,9 @@ fn gm_notes_stay_gm_only() {
         .flat_map(|(_, im)| im.record.notes)
         .filter(|n| n.tags == ["gm-notes"])
         .collect();
-    assert_eq!(gm.len(), 56);
+    let left_out = on_left_out(|n| n["gmNotes"].as_str().is_some_and(|t| !t.trim().is_empty()));
+    assert_eq!(left_out, 55, "V3's GM notes are nearly all on ships");
+    assert_eq!(gm.len() + left_out, 56);
     assert!(gm.iter().all(|n| n.audience == Audience::Gm));
 }
 
@@ -252,7 +276,8 @@ fn hidden_objects_are_gm_only() {
     if !have() {
         return;
     }
-    assert_eq!(total(|im| im.record.hidden.len()), 5);
+    let left_out = on_left_out(|n| n["object_playerhidden"] == true);
+    assert_eq!(total(|im| im.record.hidden.len()) + left_out, 5);
     for (_, im) in all() {
         for h in &im.record.hidden {
             assert!(im
@@ -266,7 +291,7 @@ fn hidden_objects_are_gm_only() {
 }
 
 #[test]
-fn ships_and_stations_are_placed_and_their_design_is_counted() {
+fn ships_and_stations_are_left_out_and_named_until_ship_import() {
     if !have() {
         return;
     }
@@ -276,19 +301,16 @@ fn ships_and_stations_are_placed_and_their_design_is_counted() {
             .filter(|a| a.last().kind() == "craft")
             .count()
     });
-    assert_eq!(craft, 104);
+    assert_eq!(craft, 0, "no ship comes in as a body (it read as a moon)");
     assert_eq!(total(|im| im.report.counts.constructs as usize), 104);
-    let designs = total(|im| {
+    let named = total(|im| {
         im.report
-            .not_carried
-            .get("ship design and state")
-            .copied()
-            .unwrap_or(0) as usize
+            .left_out
+            .iter()
+            .filter(|x| (x.kind == "ship" || x.kind == "station") && !x.name.is_empty())
+            .count()
     });
-    assert_eq!(
-        designs, 104,
-        "every ship is counted until the design record lands"
-    );
+    assert_eq!(named, 104, "every ship and station is named on the report");
 }
 
 #[test]
@@ -303,7 +325,8 @@ fn pictures_are_counted_not_lost() {
             .copied()
             .unwrap_or(0) as usize
     });
-    assert_eq!(pics, 225);
+    let pics_left = on_left_out(|n| n.get("image").is_some_and(|i| i["custom"] != true));
+    assert_eq!(pics + pics_left, 225);
     let models = total(|im| {
         im.report
             .not_carried
@@ -311,7 +334,9 @@ fn pictures_are_counted_not_lost() {
             .copied()
             .unwrap_or(0) as usize
     });
-    assert_eq!(models, 3);
+    // V3's three bundled models are all ships', left out with them.
+    assert_eq!(models + on_left_out(|n| n.get("model").is_some()), 3);
+    assert_eq!(models, 0);
 }
 
 #[test]

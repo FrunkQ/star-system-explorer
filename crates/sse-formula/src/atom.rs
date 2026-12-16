@@ -398,11 +398,9 @@ impl FormulaAtom {
     }
 }
 
-impl Atom for FormulaAtom {
-    fn decl(&self) -> &AtomDecl {
-        &self.decl
-    }
-    fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
+impl FormulaAtom {
+    /// The block's checks on its inputs, in order: the first refusal.
+    fn check_inputs(&self, inputs: &[f64]) -> Result<(), AtomError> {
         for (k, what) in &self.positive {
             let x = inputs[*k];
             if x > 0.0 {
@@ -427,20 +425,64 @@ impl Atom for FormulaAtom {
                 return Err(AtomError(c.says.replacen("{}", &format!("{x}"), 1)));
             }
         }
+        Ok(())
+    }
+
+    fn letter(&self, f: &From, inputs: &[f64], params: &[f64]) -> f64 {
+        match f {
+            From::Port(k) => inputs[*k],
+            From::Constant(c) => c(),
+            From::Sheet(v) => *v,
+            From::Param(k) => params[*k],
+        }
+    }
+}
+
+impl Atom for FormulaAtom {
+    fn decl(&self) -> &AtomDecl {
+        &self.decl
+    }
+    fn eval(&self, inputs: &[f64], params: &[f64]) -> Result<Vec<f64>, AtomError> {
+        self.check_inputs(inputs)?;
         let x: Vec<f64> = self
             .from
             .iter()
-            .map(|f| match f {
-                From::Port(k) => inputs[*k],
-                From::Constant(c) => c(),
-                From::Sheet(v) => *v,
-                From::Param(k) => params[*k],
-            })
+            .map(|f| self.letter(f, inputs, params))
             .collect();
         let nums = self
             .parsed
             .run_numbers(&x)
             .map_err(|e| AtomError(format!("{}: {e}", self.parsed.me())))?;
         Ok(self.out.iter().map(|o| nums[*o]).collect())
+    }
+    fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
+        use crate::compiled::MAX_SLOTS;
+        if self.from.len() > MAX_SLOTS || self.out.len() > MAX_SLOTS || out.len() != self.out.len()
+        {
+            let v = self.eval(inputs, params)?;
+            if v.len() != out.len() {
+                return Err(AtomError(format!(
+                    "{} gives {} outputs, room for {}",
+                    self.decl.id,
+                    v.len(),
+                    out.len()
+                )));
+            }
+            out.copy_from_slice(&v);
+            return Ok(());
+        }
+        self.check_inputs(inputs)?;
+        let mut x = [0.0_f64; MAX_SLOTS];
+        for (slot, f) in x.iter_mut().zip(&self.from) {
+            *slot = self.letter(f, inputs, params);
+        }
+        let mut nums = [0.0_f64; MAX_SLOTS];
+        self.parsed
+            .run_numbers_into(&x[..self.from.len()], &mut nums[..self.out.len()])
+            .map_err(|e| AtomError(format!("{}: {e}", self.parsed.me())))?;
+        for (o, k) in out.iter_mut().zip(&self.out) {
+            *o = nums[*k];
+        }
+        Ok(())
     }
 }

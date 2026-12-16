@@ -172,6 +172,7 @@
     "about",
     "facts",
     "credits",
+    "introduction",
     "notice",
     "sources",
     "contents",
@@ -483,6 +484,14 @@
       "about": "Intents rules may send."
     },
     {
+      "key": "introduction",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "How a pack introduces itself on the front page once it is added: what it is, how it is used, and a guided walk (sse.guide/1) that shows it on the real app. Each pack's own; read by the start sheet only."
+    },
+    {
       "key": "landforms",
       "rule": "whole",
       "physics": true,
@@ -737,6 +746,14 @@
       "read_by": "kernel",
       "floor": null,
       "about": "The master data sheet, value by value (provides.reference)."
+    },
+    {
+      "key": "repeats",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Repeat boxes: a block run over a map, a march or a settle (RB1)."
     },
     {
       "key": "resources",

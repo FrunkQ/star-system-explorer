@@ -788,6 +788,220 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.feed.spherisation",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rate",
+     "letter": "Md"
+    },
+    {
+     "port": "eddington_rate",
+     "letter": "Me"
+    },
+    {
+     "port": "inner_edge",
+     "letter": "rin"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "eddington_luminosity",
+     "letter": "Le"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spherisation_radius",
+     "letter": "rs"
+    },
+    {
+     "port": "swallowed_rate",
+     "letter": "Mi"
+    },
+    {
+     "port": "wind_rate",
+     "letter": "Mw"
+    },
+    {
+     "port": "wind_speed",
+     "letter": "vw"
+    },
+    {
+     "port": "photosphere_radius",
+     "letter": "rph"
+    },
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "models": {
+    "kes": {
+     "value": 0.034,
+     "grade": "derived",
+     "source": "electron scattering opacity of ionised gas with hydrogen share 0.7, 0.02 (1 + X) m2/kg"
+    },
+    "k": {
+     "value": 1.6666666666666667,
+     "grade": "derived",
+     "source": "Poutanen et al. 2007 eq. 9: the spherisation radius is 5/3 of the feeding share times the inner edge"
+    }
+   },
+   "checks": [
+    {
+     "port": "rate",
+     "min": 0,
+     "finite": true,
+     "says": "rate must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "eddington_rate",
+     "says": "Eddington rate"
+    },
+    {
+     "port": "inner_edge",
+     "says": "inner edge"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "eddington_luminosity",
+     "says": "Eddington luminosity"
+    }
+   ],
+   "references": [
+    "Shakura, N. I. and Sunyaev, R. A. 1973, Black holes in binary systems. Observational appearance, A&A 24, 337: fed faster than its own light lets it swallow, a disc swells to a thick one inside the spherisation radius and blows the rest away; it shines at L_Edd (1 + ln m). bibcode:1973A&A....24..337S",
+    "Poutanen, J., Lipunova, G., Fabrika, S., Butkevich, A. G. and Abolmasov, P. 2007, Supercritical accretion discs in ultraluminous X-ray sources and SS 433, MNRAS 377, 1187: R_sph = (5/3) m R_in, the wind's speed and photosphere. doi:10.1111/j.1365-2966.2007.11668.x"
+   ],
+   "shown": "m = Ṁ/Ṁ_Edd;  R_sph = (5/3) m R_in;  Ṁ_in = Ṁ R_in/R_sph;  Ṁ_w = Ṁ − Ṁ_in;  v_w = √(2GM/R_sph);  R_ph = κ Ṁ_w / (4π v_w);  L = L_Edd (1 + ln m)",
+   "equation": {
+    "name": "A disc fed faster than it can swallow: how thick it swells and how much it blows away",
+    "formula": "m = Md / Me\nrs = if m > 1 then k * m * rin else rin\nMi = if m > 1 then Md * rin / rs else Md\nMw = Md - Mi\nvw = sqrt(2 * G * M / rs)\nrph = if m > 1 then max(kes * Mw / (4 * pi * vw), rs) else 0\nL = if m > 1 then Le * (1 + ln(m)) else 0",
+    "inputs": {
+     "Md": {
+      "kind": "feed.rate",
+      "unit": "kg s-1",
+      "name": "rate the disc is fed at its rim"
+     },
+     "Me": {
+      "kind": "feed.eddington_rate",
+      "unit": "kg s-1",
+      "name": "the Eddington rate"
+     },
+     "rin": {
+      "kind": "feed.inner_edge",
+      "unit": "m",
+      "name": "the disc's inner edge"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "the fed body's mass"
+     },
+     "Le": {
+      "kind": "feed.eddington_luminosity",
+      "unit": "W",
+      "name": "the Eddington luminosity"
+     },
+     "kes": {
+      "kind": "model.electron_scattering_opacity",
+      "unit": "m2 kg-1",
+      "name": "electron scattering opacity"
+     },
+     "k": {
+      "kind": "model.spherisation_factor",
+      "unit": "1",
+      "name": "spherisation radius over feeding share times inner edge"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "rs": {
+      "kind": "feed.spherisation_radius",
+      "unit": "m",
+      "name": "radius inside which the disc is thick"
+     },
+     "Mi": {
+      "kind": "feed.rate",
+      "unit": "kg s-1",
+      "name": "rate reaching the inner edge"
+     },
+     "Mw": {
+      "kind": "feed.wind_rate",
+      "unit": "kg s-1",
+      "name": "rate blown away as a wind"
+     },
+     "vw": {
+      "kind": "feed.wind_speed",
+      "unit": "m s-1",
+      "name": "the wind's speed"
+     },
+     "rph": {
+      "kind": "feed.photosphere_radius",
+      "unit": "m",
+      "name": "radius where the wind turns see-through (0 when there is none)"
+     },
+     "L": {
+      "kind": "feed.thick_luminosity",
+      "unit": "W",
+      "name": "light of the thick disc and its wind (0 below the limit)"
+     }
+    },
+    "source": {
+     "text": "Shakura and Sunyaev 1973; Poutanen et al. 2007",
+     "doi": "10.1111/j.1365-2966.2007.11668.x",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "Fed faster than its own light lets it swallow, a disc puffs up near the middle into a thick doughnut and blows most of the gas away as a fast wind. SS 433 is the famous one.",
+     "science": "Inside the spherisation radius the disc is locally at the Eddington limit, H/R about 1, the accretion rate falling inward as r/R_sph; the excess leaves as a wind at about the escape speed from R_sph; the wind is opaque to electron scattering out to its photosphere."
+    },
+    "examples": [
+     {
+      "Md": 5.4e+19,
+      "Me": 2.5e+16,
+      "rin": 89000.0,
+      "M": 1.98847e+31,
+      "Le": 1.26e+32,
+      "rs": 320400000.0,
+      "Mi": 1.5e+16,
+      "Mw": 5.3985e+19,
+      "vw": 2878267.325515229,
+      "rph": 50747076879.568565,
+      "L": 1.0934108010854545e+33
+     },
+     {
+      "Md": 100000000000000.0,
+      "Me": 2.5e+16,
+      "rin": 89000.0,
+      "M": 1.98847e+31,
+      "Le": 1.26e+32,
+      "rs": 89000.0,
+      "Mi": 100000000000000.0,
+      "Mw": 0.0,
+      "vw": 172696039.53091374,
+      "rph": 0,
+      "L": 0
+     }
+    ]
+   }
   }
  ]
 }

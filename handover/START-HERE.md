@@ -35,6 +35,19 @@ leave the browser.
   folders for this.
 - **PRs into `main` merge when their checks pass** ("main is entirely yours"): an agent merges its own PR once every
   check is green on the head it checked, never red, and there is no merge queue (26 Nov). Every merge deploys the live site.
+- **The PC GPU check** (Alex, 15 Dec 2026, yes to moving the GPU-heavy checks to the PC): the nine drawing-heavy browser
+  tests (`ui-gpu` in `ci.yml`) do not run in the cloud on pull requests. AC-ProArt runs them on its RTX 4070 for every
+  push to a pull request from this repo, looking every 15 minutes, and posts the commit status **"PC GPU"** on the head.
+  A pull request that changes more than documents merges only with "PC GPU" green on the head being merged, beside its
+  cloud checks. Nothing needs starting. Allow 25 to 35 minutes when the kernel is rebuilt. It tests the head merged with
+  main, so a conflicted pull request gets no status until the conflict is fixed.
+  - PC asleep or busy: if there is no result two hours after the push, run the same nine in the cloud on the branch,
+    `gh workflow run ci.yml --ref <branch> -f gpu_only=true`; that run green on the same head counts instead.
+  - A red "PC GPU" names the tests that failed, each already tried twice. The logs are on the PC in
+    `C:\Development\sse4-local\runs`.
+  - On the PC: `C:\Development\star-system-explorer` follows `main` by itself (fast-forward only; local work is left
+    alone). Test work that is not pushed with `node C:\Development\sse4-local\check.mjs --here [--only a,b]`. Never edit
+    `sse4-local\pr-checkout`: the checks switch it about. The repo is public, so no self-hosted GitHub runner on the PC.
 - **The macOS Rust check runs after merge, not on pull requests** (Alex, 1 Dec 19:56 UTC, "Run the Mac check after
   merge"): a PR merges on Linux and Windows green; `rust (macos-latest)` runs on `main` after each merge and nightly.
   **A red macOS run on `main` is fixed at once by whoever merged last**: after merging, check the `ci` run on `main`
@@ -185,6 +198,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/world-pictures.md` | "Draw each world once and reuse it" (Fable, design only, 1 Dec 2026) | WP: one shared store of world pictures in memory for every screen, rough first then sharper by size on screen, a byte budget, one relief rule. ACCEPTED by Alex 1 Dec 2026. Design `design/SSE4-world-pictures-design.md` |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
 | `status/settings-door.md` | "Build one settings door for packs" (Opus, 6 Dec 2026) | SD1 to SD6: one key table, three layering rules, the built-in packs as a declared floor, typed settings reads (`sse_physics::read`), so a loaded pack reaches every answer; ER6 given an owner |
+| `status/physics-debt.md` | "Move hard-coded physics into editable blocks" (Opus, 15 Dec 2026) | RB0 to RB6: the Rust-laws ledger (may only shrink), held laws, the repeat box (a block run over a map, a march or a settle), then the laws written in Rust moved into blocks area by area |
 | `status/push-to-store.md` | "Build the push to the store" (Opus, 9 Dec 2026); Explorers half "Fix the store's pack ownership gaps" | PS: one Publish to Explorers sheet from any pick (a ship, parts, a whole pack, a campaign): the goes list `crates/sse-pack/push-goes.json`, "refers to" rows and one walker (kernel `plan_push`), licences and `built_on`, Connect, stage and release, every step a screen command. Replaces SP8 and YD8, narrows SP7 to PS3, takes in SP11 |
 | `status/parts-yard.md` | "Build the Yard's part and design formats" (Opus, 8 Dec 2026) | YD: the Yard, the ship builder in a maker mode for parts, sets and ships for the store; YD0 `sse.part/1` and `sse.design/1`, YD1 `check_part` and `check_set` (Real, Plausible, Fictional) |
 | `status/wireframe.md` | "Build Wireframe looks for every level" (Opus, 6 Dec 2026) | WF1, WF2 (photoreal ladder V1, V2): one Wireframe module with four looks (Lines, Vector, Flat, Flat lit) cycled by pressing Wireframe, on every level |
@@ -240,6 +254,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/way-down.md` | "Build the way down from orbit" (builder, from 6 Dec 2026; design by "Design the descent from orbit to ground") | Track DN, one continuous descent from orbit to the ground in every view (design `design/SSE4-way-down-design.md`, accepted 6 Dec): the stack of fact levels, aim ahead and the speed cap, one sky, decks, no cut, ship descents, 3D, Wireframe and Chart on the way down |
 | `status/ocean-currents.md` | "Add ocean currents to the climate" (opened 6 Dec 2026) | OC: heat carried by a world's surface liquid: wind-driven gyres and their boundary currents from the climate's own wind and the coasts, the sea ice reading each place's current and seabed, warm and cold current lines for maps |
 | `status/on-planet-navigation.md` | "Build on-planet navigation by map" (Opus, from 7 Dec 2026) | NAV: points of interest from the kernel's own labelled features, the map on the ground (world and around here) and the jump to a place or a point; measured hop times; places a GM marks by hand (NAV5) |
+| `status/feedback.md` | "Build the report sheet and first pass" (Opus, from 16 Dec 2026; design by "Design a feedback and bug loop") | FB: the feedback and bug loop. Reports go to GitHub issue forms from Help's Report sheet; Tars's scheduled first pass reads, sorts, answers and fixes small bugs; daily and weekly digests, bins as milestones, away mode; design `design/SSE4-feedback-loop-design.md`, run rules `feedback/first-pass.md` |
 | `status/across-tracks.md` | each row names its owners | umbrella rows for MF, Y, GH, ND, TG, the converter module |
 | `status/fact-registry.md` | Build the fact name registry | FR: the fact table (`crates/sse-record/fact-table.json`), its lint and write gate, `facts.ts` |
 

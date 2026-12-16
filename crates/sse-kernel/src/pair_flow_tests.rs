@@ -147,3 +147,107 @@ fn dump_cv_line() {
     );
     std::fs::write(std::env::var("DUMP").unwrap(), r.to_string()).unwrap();
 }
+
+/// GP5 (op `pair_now`): a hand-placed pair with no history. A Sun-like star
+/// slid to 0.02 au from a 10 Msun black hole fills its lobe, is drawn out
+/// toward the hole, and feeds a disc round it; a bad pair is refused.
+#[test]
+fn a_hand_placed_pair_feeds_from_its_facts_alone() {
+    let mut k = kernel();
+    let r = send(
+        &mut k,
+        json!({"op": "pair_now", "pairs": [{
+            "a": {"address": "u:h/sys:0/star:0", "mass_msun": 10.0, "radius_rsun": 0.0, "phase": "black hole"},
+            "b": {"address": "u:h/sys:0/star:1", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "separation_au": 0.02}]}),
+    );
+    assert_eq!(r["type"], "pair_flowed", "{r}");
+    let f = &r["flows"]["flows"][0];
+    assert!(num(&f["fill"][1]) > 1.0, "{f}");
+    assert!(f["shapes"][0].is_null());
+    assert_eq!(f["shapes"][1]["fill"], 1.0);
+    let s = &f["stream"];
+    assert_eq!(s["fed"], "u:h/sys:0/star:0");
+    assert!(num(&s["rate_msun_yr"]) > 0.0);
+    let d = &s["disc"];
+    assert!(num(&d["outer_au"]) > num(&d["inner_au"]), "{s}");
+    assert!(num(&d["hottest_k"]) > 1e6, "{d}");
+    let bad = send(
+        &mut k,
+        json!({"op": "pair_now", "pairs": [{
+            "a": {"address": "a", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "b": {"address": "b", "mass_msun": 1.0, "radius_rsun": 1.0, "phase": "main sequence"},
+            "separation_au": 0.0}]}),
+    );
+    assert_eq!(bad["type"], "error", "{bad}");
+    assert_eq!(bad["code"], "bad_pair", "{bad}");
+}
+
+/// GP4: the Black holes view's showcase pairs are pack data fed by their
+/// own flow, never a stated rate.
+#[test]
+fn the_showcase_pairs_are_fed_by_their_own_flow() {
+    let mut k = crate::Kernel::new();
+    let r = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-time/pack.json"), pack("packs/base-cosmology/pack.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = send(
+        &mut k,
+        json!({"op": "read_light_paths", "fixture": "black-holes"}),
+    );
+    assert_eq!(r["type"], "light_paths_read", "{r}");
+    let paths = r["paths"].as_array().unwrap();
+    let by = |a: &str| {
+        paths
+            .iter()
+            .find(|p| p["address"] == a)
+            .unwrap_or_else(|| panic!("no {a}"))
+    };
+    assert_eq!(paths[0]["address"], "fixture/stellar-hole");
+    let x1 = by("fixture/stellar-hole");
+    assert!(!x1["feed"].is_null(), "{x1}");
+    // Cygnus X-1 as measured last (Ramachandran et al. 2025): its partner
+    // overfills the Roche lobe drawn without its own light's push, so it
+    // spills over here (fudge register F-GP5), and the words say so.
+    let cyg = by("fixture/cygnus-x-1");
+    assert!(!cyg["feed"].is_null(), "{cyg}");
+    let about = cyg["about"].as_str().unwrap();
+    assert!(about.contains("F-GP5"), "{about}");
+    assert!(paths.iter().any(|p| p["address"] == "fixture/quasar"));
+    assert_eq!(paths.len(), 4);
+}
+
+/// GP5: a star read with its partner has its spin held to their orbit by
+/// tides (the period from `sse.orbit.period`), so a close pair's giver is as
+/// active as a young star; alone, it spins down with age.
+#[test]
+fn a_partner_holds_a_stars_spin_to_the_orbit() {
+    let mut k = kernel();
+    let star = |partner: Option<Value>| {
+        let mut s = json!({"address": "u:p/sys:x/star:0", "mass_kg": 0.5 * 1.98847e30, "radius_m": 0.48 * 6.957e8,
+            "luminosity_w": 1.5e25, "teff_k": 3700.0, "age_s": 3.0e17});
+        if let Some(p) = partner {
+            s["partner"] = p;
+        }
+        s
+    };
+    let read = |k: &mut crate::Kernel, s: Value| {
+        let r = send(k, json!({"op": "read_activity", "stars": [s]}));
+        assert_eq!(r["type"], "activity_read", "{r}");
+        r["stars"][0]["activity"].clone()
+    };
+    let alone = read(&mut k, star(None));
+    assert_eq!(alone["rotation_from"], "age", "{alone}");
+    // 0.012 au from an 8 solar-mass black hole: about 0.16 days round.
+    let held = read(
+        &mut k,
+        star(Some(
+            json!({"semi_major_axis_m": 0.012 * 1.495978707e11, "mass_kg": 8.0 * 1.98847e30}),
+        )),
+    );
+    assert_eq!(held["rotation_from"], "tides", "{held}");
+    let p = held["rotation_period_s"].as_f64().unwrap() / 86400.0;
+    assert!((p - 0.1647).abs() < 0.002, "{p}");
+}

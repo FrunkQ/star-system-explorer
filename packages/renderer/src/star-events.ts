@@ -125,8 +125,11 @@ export interface EjectionNow {
   column_m2: number;
 }
 
-/** Ejections under way at star time `t`, out to `reach` stellar radii (beyond that the picture cannot show them). */
-export function ejectionsAt(s: LiveStar, t: number, reach: number, calm = false): EjectionNow[] {
+/**
+ * Ejections under way at star time `t`, out to `reach` stellar radii (beyond that the picture cannot show them), their
+ * longitudes counted from the eye's (`lon_view`, star-view.ts): an ejection is fixed in space, so it does not turn.
+ */
+export function ejectionsAt(s: LiveStar, t: number, reach: number, calm = false, lon_view = 0): EjectionNow[] {
   if (calm) return [];
   const out: EjectionNow[] = [];
   for (const f of s.flares) {
@@ -139,7 +142,7 @@ export function ejectionsAt(s: LiveStar, t: number, reach: number, calm = false)
     out.push({
       flare: f,
       lat_deg: (Math.asin(Math.max(-1, Math.min(1, dz))) * 180) / Math.PI,
-      lon_deg: (Math.atan2(dy, dx) * 180) / Math.PI,
+      lon_deg: (Math.atan2(dy, dx) * 180) / Math.PI - lon_view,
       half_width_deg: (e.half_width_rad * 180) / Math.PI,
       r,
       column_m2: (e.mass_kg * ELECTRONS_PER_KG) / cap,
