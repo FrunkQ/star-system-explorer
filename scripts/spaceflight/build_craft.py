@@ -423,6 +423,18 @@ def family_designs():
             for i, cl in enumerate([0, 120, 240]):
                 b.add("lv-engine-ssme", o, "behind", ring_m=1.3, clock_deg=cl, radius_m=0.6, length_m=1.3, sym="ssme")
         add(id_, nm, b, yr, about, structure_t=78.0, crew=7 if main else None)
+    # Voyager by hand (GCAT's "Cyl + Dish + Ant" at its 3.7 m dish width drew a drum with a lid): the ten-sided bus
+    # 1.78 m across and 0.47 m deep, the 3.66 m dish on it facing Earth, the 13 m magnetometer boom to one side, the
+    # three RTGs on their boom to the other, the scan platform on the science boom (JPL Voyager fact sheet).
+    b = B("Voyager"); bus = b.add("sf-hexadec", key="bus", length_m=0.47, radius_m=0.89)
+    b.add("sf-dish", bus, "front", key="dish", radius_m=1.83, length_m=0.45)
+    b.add("sf-boom", bus, "port", point="left", key="mag-boom", length_m=13.0, radius_m=0.03)
+    r = b.add("sf-boom", bus, "port", point="right", key="rtg-boom", length_m=2.0, radius_m=0.05)
+    for i in range(3):
+        r = b.add("sf-cyl", r, "front", key=f"rtg{i + 1}", length_m=0.5, radius_m=0.2)
+    sc = b.add("sf-boom", bus, "port", point="bottom", key="science-boom", length_m=2.3, radius_m=0.05)
+    b.add("sf-box", sc, "front", key="scan-platform", length_m=0.6, radius_m=0.35)
+    add("voyager", "Voyager", b, 1977, "Voyager 1 and 2: the ten-sided bus under its 3.7 m dish, the magnetometer boom, the RTG boom and the scan platform.", structure_t=0.73)
     b = B("OV4"); b.add("sf-cyl", key="body", length_m=17.5, radius_m=1.5)
     add("ov4", "OV4-3 (MOL mock-up)", b, 1966, "The Manned Orbiting Laboratory's mock-up, a Titan II tank flown on the Gemini B test of November 1966 (about 9.7 t).", structure_t=9.68)
     return D
@@ -475,6 +487,7 @@ DEPARTED_JCAT = {
     "D00217": "apollo-cm", "D00253": "apollo-cm",  # Apollo 8, Charlie Brown (Apollo 10's CM)
     "D00222": "apollo-lm",  # LTA-B, a lunar module test article on Apollo 6
     "D00326": "apollo-lm",  # Aquarius, the whole LM (Apollo 13's lifeboat)
+    "D00574": "voyager", "D00578": "voyager",
     **{j: "apollo-lm-ascent" for j in ("D00244", "D00274", "D00293", "D00348", "D00385", "D00442", "D00464")},
     **{j: "apollo-lm-descent" for j in ("D01052", "D01055", "D01060", "D01063", "D01068", "D01071")},
 }
@@ -804,7 +817,7 @@ ENGINE_FIT = {
     "kvant": None, "dos-station": [("sf-engine", "stern", 2, 0.6, None, None)], "almaz": [("sf-engine", "stern", 2, 0.6, None, None)],
     "tiangong-lab": [("sf-engine", "stern", 2, 0.6, None, None)], "skylab": None, "bigelow": None,
     "haven-demo": [("sf-engine", "stern", 1, 0, 0.2, 0.08)], "mengzhou-test": [("sf-engine", "stern", 1, 0, None, None)],
-    "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "bor-4": None, "apollo-cm": None,
+    "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "bor-4": None, "apollo-cm": None, "voyager": None,
     "space-shuttle-orbiter": [], "buran-orbiter": [("sf-engine", "stern", 2, 1.0, 0.8, 0.3)], "ov4": None,
 }
 NO_ENGINE = {
@@ -816,6 +829,7 @@ NO_ENGINE = {
     "bigelow": " Genesis had no main engine.",
     "bor-4": " A test glider with no main engine.",
     "ov4": " It had no main engine.",
+    "voyager": " Voyager has no main engine: hydrazine thrusters turn it and trim its course (the solid motor that sent it on its way was cast off).",
     "apollo-cm": " The command module had no main engine (the service module's carried it), only small thrusters to steer its re-entry.",
 }
 

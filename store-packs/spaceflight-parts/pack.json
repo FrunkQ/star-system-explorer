@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.0",
+ "version": "0.1.1",
  "kind": [
   "universe"
  ],
@@ -2839,6 +2839,96 @@
       }
      },
      "year": 1988
+    },
+    {
+     "format": "sse.design/1",
+     "id": "voyager",
+     "name": "Voyager",
+     "class": "ship",
+     "about": "Voyager 1 and 2: the ten-sided bus under its 3.7 m dish, the magnetometer boom, the RTG boom and the scan platform. Voyager has no main engine: hydrazine thrusters turn it and trim its course (the solid motor that sent it on its way was cast off).",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Voyager",
+       "parts": [
+        {
+         "key": "bus",
+         "part": "sf-hexadec",
+         "length_m": 0.47,
+         "radius_m": 0.89
+        },
+        {
+         "key": "dish",
+         "part": "sf-dish",
+         "on": "bus",
+         "place": "front",
+         "radius_m": 1.83,
+         "length_m": 0.45
+        },
+        {
+         "key": "mag-boom",
+         "part": "sf-boom",
+         "on": "bus",
+         "place": "port",
+         "point": "left",
+         "length_m": 13.0,
+         "radius_m": 0.03
+        },
+        {
+         "key": "rtg-boom",
+         "part": "sf-boom",
+         "on": "bus",
+         "place": "port",
+         "point": "right",
+         "length_m": 2.0,
+         "radius_m": 0.05
+        },
+        {
+         "key": "rtg1",
+         "part": "sf-cyl",
+         "on": "rtg-boom",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "rtg2",
+         "part": "sf-cyl",
+         "on": "rtg1",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "rtg3",
+         "part": "sf-cyl",
+         "on": "rtg2",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 0.2
+        },
+        {
+         "key": "science-boom",
+         "part": "sf-boom",
+         "on": "bus",
+         "place": "port",
+         "point": "bottom",
+         "length_m": 2.3,
+         "radius_m": 0.05
+        },
+        {
+         "key": "scan-platform",
+         "part": "sf-box",
+         "on": "science-boom",
+         "place": "front",
+         "length_m": 0.6,
+         "radius_m": 0.35
+        }
+       ],
+       "structure_t": 0.73
+      }
+     },
+     "year": 1977
     },
     {
      "format": "sse.design/1",
@@ -6325,92 +6415,6 @@
       }
      },
      "year": 1976
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00574",
-     "name": "Voyager 2",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Cyl + Dish + Ant\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Voyager 2",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-cyl",
-         "length_m": 3,
-         "radius_m": 1.85
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.22,
-         "length_m": 0.4625
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 6.8
-        }
-       ],
-       "structure_t": 0.716
-      }
-     },
-     "year": 1977
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00578",
-     "name": "Voyager 1",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Cyl + Dish + 2 Ant\", at its length, width and span.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Voyager 1",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-cyl",
-         "length_m": 3,
-         "radius_m": 1.85
-        },
-        {
-         "key": "p2",
-         "part": "sf-dish",
-         "on": "body",
-         "place": "front",
-         "radius_m": 2.22,
-         "length_m": 0.4625
-        },
-        {
-         "key": "p3",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "top",
-         "length_m": 6.8
-        },
-        {
-         "key": "p4",
-         "part": "sf-antenna",
-         "on": "body",
-         "place": "port",
-         "point": "left",
-         "length_m": 6.8
-        }
-       ],
-       "structure_t": 0.716
-      }
-     },
-     "year": 1977
     },
     {
      "format": "sse.design/1",

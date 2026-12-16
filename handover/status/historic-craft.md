@@ -31,4 +31,6 @@ Historic parts and builds live in their own store pack, **Spaceflight history: p
 - **Kernel writing of the ISS**: for its ports to be docking targets in a campaign, the assembly on the day has to be written onto the ISS construct (RS4 join events or a pack step); not built.
 
 ## Resuming
+| Explorers check fixes (16 Dec): Voyager by hand (bus, 3.7 m dish, magnetometer and RTG booms, scan platform) for D00574/D00578; parts pack 0.1.1; Roll call says where its crew records end; the ship builder lists craft before rockets, each list short until searched. Listing licence wording is Explorers PR 29 (held for Alex) | PR (this one) | |
+
 Next: visiting ships with a docking list, hand builds for famous probes (Voyager, Cassini, Hubble, JWST), HC7, showing a craft's model on its ship card (thread "Build postcards that carry routes and flights"). Alex uploads Spaceflight history: parts and craft 0.1.0 to Explorers before History of spaceflight 0.6.0. Fetch GCAT `launch.tsv` through Alex's PC (planet4589.org is blocked from cloud sessions) and rerun `build_rockets.py` for SLS and true launch counts. Hand-check the remaining famous rockets.
