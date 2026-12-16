@@ -179,6 +179,15 @@ pub fn turn_deg(period_s: f64, t: f64) -> f64 {
     }
 }
 
+/// Where a place on the star at longitude `lon_deg` in its own turning frame
+/// lies in the frame fixed in space at time t, degrees. The star turns the
+/// same way its planets go round (`Target::direction`'s angle grows with
+/// time): one spin sense, from the same angular momentum, so a place's angle
+/// in space is its own longitude plus the turn.
+pub fn space_lon_deg(lon_deg: f64, period_s: f64, t: f64) -> f64 {
+    lon_deg + turn_deg(period_s, t)
+}
+
 /// x modulo n, from 0 up to n.
 pub fn wrap(x: f64, n: f64) -> f64 {
     let r = m::fmod(x, n);

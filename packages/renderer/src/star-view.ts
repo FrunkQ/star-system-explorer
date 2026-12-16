@@ -6,8 +6,8 @@
 //
 // Longitudes round the spin axis count in the star's equator from the drawing's x axis (laid square onto the equator;
 // the drawing's y where the pole lies along x; a view that turns the whole drawing gives its own `zero`), the frame the star's turn (`turnAt`) and its mass ejections share, in
-// the sense the kernel turns a star's own frame (sse-activity: the place on the star is the direction in space plus
-// the turn). `drawStar` puts a point at longitude `lon` on the eye's side when `lon` equals its `lon_deg`, a point
+// the sense the kernel turns a star's own frame: the way its planets go round (sse-activity `space_lon_deg`: the
+// direction in space is the place on the star plus the turn). `drawStar` puts a point at longitude `lon` on the eye's side when `lon` equals its `lon_deg`, a point
 // ninety degrees further on to the right.
 import type { Vec3 } from "./frames.ts";
 import { cameraAxes } from "./stage/project.ts";

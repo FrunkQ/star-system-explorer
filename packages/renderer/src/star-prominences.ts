@@ -92,7 +92,7 @@ export function prominencesAt(s: LiveStar, t: number, reach: number, calm = fals
     // Carried round at its latitude's own rate from where it was born (drifting against the equator, whose turn
     // `turnAt` follows), then seen against the star's turn now, from where the eye is.
     const drift = period > 0 ? ((s.regions ? rateShareOf(s.regions.differential, p.lat_deg) : rateShare(p.lat_deg)) - 1) * 360 * ((at - p.born_s) / period) : 0;
-    const lon = p.lon_deg + drift - turnAt(s, at) - lon_view;
+    const lon = p.lon_deg + drift + turnAt(s, at) - lon_view;
     out.push({ p, k, lat_deg: p.lat_deg, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180, h, half_rad: Math.min(Math.PI / 2, p.length_m / (2 * s.radius)), erupting });
   }
   return out;
