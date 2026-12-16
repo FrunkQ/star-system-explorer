@@ -564,6 +564,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
 /// A world's climate zones and extremes for screens: the cube grid's size,
 /// a code character per cell, each area's label, rule and share of the
 /// land, and each extreme where it stands.
+// plumbing: JSON for screens; directions to latitude and longitude is geometry.
 fn zones_json(
     cs: &sse_climate::ClimateSettings,
     cm: &sse_surface::climate_map::ClimateMap,

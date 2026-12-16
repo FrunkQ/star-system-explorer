@@ -110,6 +110,7 @@ impl ClimateMap {
 /// [`climate_map`] on a real world's measured ground (L7): land, sea and heights from the measured map at each cell
 /// of the wear grid (its datum is sea level), so the zones and extremes stand where the real land is, not on the
 /// generated plate run that the rest of wear still works on. `sea` as for [`climate_map`]: on a dry world all is land.
+// plumbing: reads the measured heights and the climate's own water_at per cell; no law of its own.
 pub fn climate_map_measured(
     cs: &sse_climate::ClimateSettings,
     climate: &WorldClimate,
@@ -146,6 +147,7 @@ pub fn climate_map_measured(
 /// temperatures as the wear read them (W9), `land` whether the cell stands
 /// above the sea, `height_m` its height above the sea (or the datum on a
 /// world with no sea now, `sea` false).
+// plumbing: bins cells into the pack's area rules (sse_climate::water::area) and a cell's size from the sphere; no law.
 #[allow(clippy::too_many_arguments)]
 pub fn climate_map(
     cs: &sse_climate::ClimateSettings,
@@ -196,6 +198,8 @@ pub fn climate_map(
     map
 }
 
+/// A cell direction's latitude, degrees.
+// plumbing: geometry, a unit vector's latitude.
 fn lat_of(d: [f64; 3]) -> f64 {
     m::asin(d[2].clamp(-1.0, 1.0)).to_degrees()
 }
@@ -253,6 +257,7 @@ fn best(land: &[usize], key: impl Fn(usize) -> (f64, f64)) -> Option<(usize, (f6
     out
 }
 
+// plumbing: picks the largest and smallest of values the climate already worked out, and words them; no law.
 #[allow(clippy::too_many_arguments)]
 fn extremes(
     cs: &sse_climate::ClimateSettings,
