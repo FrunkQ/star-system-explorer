@@ -92,3 +92,10 @@ star next to a big and they will start feeding off each other" and "and deformin
 - The disc and hot spot: the inner disc is far brighter per area than a cool giver (a 3,700 K red dwarf against a disc
   hundreds of thousands of degrees inside), so a picture exposed for the star burns the disc out, as a camera would.
   The app's metered exposure decides it; the rig's fixed exposure was not the app's. Left as it is.
+- RTX 4070 look after PR 1204 (16 Dec): stream and warmed side as meant; the drawn-out star's outline still stepped.
+  Cause: True draws through the finish's scene picture (finish.ts `sceneRT`), which has no multisampling, so a mesh
+  edge is cut per pixel while the view moves (the rest's jittered mean smooths it when still). The Roche star's
+  outline is now cut on the screen as a round face's limb is (gpu.ts `roundFace`): its opacity runs from 0 to 1 over
+  one screen pixel of n·(to eye), and the face is read 1.5 texels inside its limb. Its material is made again when
+  the face's texture changes width (it held the old texture before). Every other mesh edge in True (globes, rings)
+  is cut per pixel while moving too: a scene-wide question for the picture track, not this package.
