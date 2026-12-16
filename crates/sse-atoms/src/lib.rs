@@ -212,6 +212,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("orbit.semi_major_axis", "semi-major axis of an orbit"),
     ("orbit.eccentricity", "orbital eccentricity, 0 for a circle"),
     ("orbit.period", "sidereal orbital period"),
+    ("orbit.one_minus_e_squared", "one less an orbit's eccentricity squared"),
+    ("orbit.precession_rate", "rate at which an orbit's closest point turns"),
     (
         "orbit.total_mass",
         "sum of the two masses in a two-body orbit",

@@ -321,6 +321,7 @@ impl Disc {
     }
 
     /// The radius inside which a share `c` (0 to 1) of the t = 0 gas lies: `cum`'s inverse.
+    // plumbing: the exact algebraic inverse of `cum` (the disc profile), so the two never drift apart; it moves with `cum`
     pub fn radius_at_share(&self, c: f64) -> f64 {
         let rc = self.params.rc0;
         let a = m::exp(-self.params.inner_edge / rc);

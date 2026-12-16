@@ -63,19 +63,22 @@ pub fn laplace(s: f64, j: f64, alpha: f64) -> f64 {
 /// a tenth between 12 and 24 passes.
 const SETTLE_PASSES: usize = 12;
 
-/// The speed of light in au per Julian year, from the sheet in force.
-fn c_au_per_yr() -> f64 {
-    let c = sse_physics::constant_or_base("c").expect("sheet row c");
+/// General relativity's apsidal precession, rad/yr, for a host and world of
+/// `mass` (solar) at `a` (au) with `one_minus_e2` = 1 - e^2: the block
+/// `sse.orbit.gr_precession` (Einstein 1915), in SI, read back per Julian year;
+/// 1 - e^2 held above a millionth so a near-parabolic orbit stays finite.
+pub fn gr_precession(mass: f64, a: f64, one_minus_e2: f64) -> f64 {
     let yr = sse_physics::constant_or_base("yr_julian").expect("sheet row yr_julian");
-    c * yr / sse_core::quantity::consts::AU
-}
-
-/// General relativity's apsidal precession, rad/yr (Einstein 1915):
-/// 3 (G M)^(3/2) / (c^2 a^(5/2) (1 - e^2)), with `one_minus_e2` = 1 - e^2
-/// and `c` in au per year.
-pub fn gr_precession(mass: f64, a: f64, one_minus_e2: f64, c: f64) -> f64 {
-    let gm = G_AU * mass;
-    3.0 * gm * m::sqrt(gm) / (c * c * a * a * m::sqrt(a) * one_minus_e2.max(1.0e-6))
+    let w = sse_physics::run(
+        "sse.orbit.gr_precession",
+        &[
+            mass * sse_core::sheet::M_SUN,
+            a * sse_core::quantity::consts::AU,
+            one_minus_e2.max(1.0e-6),
+        ],
+    )
+    .expect("gr precession block")[0];
+    w * yr
 }
 
 /// The secular self terms of a ring of unit G m (au^3/yr^2) at radius `ak`
@@ -429,7 +432,6 @@ impl Secular {
                 .collect()
         };
         let (xs, ys) = canonical(ps);
-        let c = c_au_per_yr();
         // Mean squared amplitude of each world (and mutual tilt of each pair)
         // over its cycle, settled by a fixed number of passes, each moving
         // 1/(pass + 1) of the way: the running mean of the answers, which
@@ -449,7 +451,7 @@ impl Secular {
             for j in 0..n {
                 let x2j = x2[j].min(X2_TOP);
                 let s1e2 = 1.0 - 0.5 * x2j;
-                ae[j][j] += gr_precession(star_mass + ps[j].mass, ps[j].a, s1e2 * s1e2, c);
+                ae[j][j] += gr_precession(star_mass + ps[j].mass, ps[j].a, s1e2 * s1e2);
                 for k in 0..n {
                     if let (true, Some((tab, scale))) = (own_rates, &selfs[j][k]) {
                         ae[j][j] += scale * tab.ecc(x2j);

@@ -74,6 +74,7 @@ pub fn water_share(b: &Body) -> f64 {
 /// The thickness, m, of a spherical shell of `volume_m3` laid on the outside
 /// of a world of radius `r`: r - cbrt(r³ - 3V/4π). (A thin sheet, V / 4πr²,
 /// overshoots once the shell is a fair share of the radius.)
+// plumbing: sphere geometry: the depth of a shell of a given volume on a ball of radius r
 pub fn shell_thickness_m(volume_m3: f64, r: f64) -> f64 {
     let inner3 = r * r * r - 3.0 * volume_m3 / (4.0 * m::PI);
     if inner3 <= 0.0 {

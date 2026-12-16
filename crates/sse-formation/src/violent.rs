@@ -845,6 +845,7 @@ impl Ctx<'_> {
 
     /// Angular momentum `dl` that secular change took from world `i`, handed
     /// back to the most massive other world (lowering its e).
+    // plumbing: Kepler bookkeeping: the eccentricity a circular-orbit angular momentum budget leaves at fixed a (units with G M = 1)
     fn give_back(&mut self, i: usize, dl: f64) {
         let g = (0..self.worlds.len()).filter(|&k| k != i).max_by(|&x, &y| {
             self.worlds[x]
@@ -913,9 +914,21 @@ impl Ctx<'_> {
     /// difference (`pair_reach`, au).
     fn hill_at(&self, i: usize, swing: &[f64]) -> f64 {
         let (a, b) = (&self.worlds[i], &self.worlds[i + 1]);
-        let rh = m::cbrt((a.mass_earth() + b.mass_earth()) / (3.0 * MSUN_IN_EARTH * self.host))
-            * 0.5
-            * (a.a_au + b.a_au);
+        // The mutual Hill radius from the stability block (masses in Earths, the
+        // host in Earths too, orbits in au: the block's ratios keep the units).
+        let rh = sse_physics::run(
+            "sse.stability.hill_spacing",
+            &[
+                a.a_au,
+                0.0,
+                a.mass_earth(),
+                b.a_au,
+                0.0,
+                b.mass_earth(),
+                MSUN_IN_EARTH * self.host,
+            ],
+        )
+        .expect("hill spacing block")[0];
         (b.a_au - a.a_au - swing[i]) / rh
     }
     fn protected(&self, i: usize) -> bool {
@@ -1558,7 +1571,13 @@ impl Ctx<'_> {
             .worlds
             .iter()
             .map(|w| {
-                let k = FEEDING_HILL * m::cbrt(w.mass_earth() / (3.0 * MSUN_IN_EARTH * self.host));
+                // The Hill radius block on a unit circular orbit: the radius as a share of a.
+                let hill = sse_physics::run(
+                    "sse.orbit.hill_radius",
+                    &[1.0, 0.0, w.mass_earth(), MSUN_IN_EARTH * self.host],
+                )
+                .expect("hill radius block")[0];
+                let k = FEEDING_HILL * hill;
                 (w.a_au * (1.0 - k).max(0.0), w.a_au * (1.0 + k))
             })
             .collect();

@@ -3283,6 +3283,110 @@
             ],
             "shown": "1/a′ = 2/r − |v + k|² / (G M′),  e′² = 1 − r² ((v_t + k_t)² + k_z²) / (G M′ a′)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "constants/G",
+              "c": "constants/c"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.98841e+30,
+                  "a": 57909000000.0,
+                  "q": 0.9577163031,
+                  "w": 6.603060832285998e-14
+                }
+              ],
+              "explain": {
+                "curious": "Close to a heavy star an orbit does not quite close: its nearest point creeps round. Mercury's creeps 43 arcseconds a century from this alone.",
+                "science": "General relativity's apsidal precession to first post-Newtonian order, averaged over one orbit."
+              },
+              "formula": "w = 3 * G * M * sqrt(G * M / a) / (c * c * a * a * q)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "orbit.total_mass",
+                  "name": "mass of what it circles, with its own",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "size of the orbit",
+                  "unit": "m"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "q": {
+                  "kind": "orbit.one_minus_e_squared",
+                  "name": "one less the orbit's stretch squared",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast relativity turns an orbit round",
+              "outputs": {
+                "w": {
+                  "kind": "orbit.precession_rate",
+                  "name": "how fast the orbit's closest point turns",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "doi": "10.12942/lrr-2014-4",
+                "text": "Will, C. M. 2014, The confrontation between general relativity and experiment, Living Reviews in Relativity 17, 4",
+                "where": "section 5.6.1, the perihelion shift of Mercury: 6πGM/(c²a(1−e²)) a turn (Einstein 1915)"
+              }
+            },
+            "id": "sse.orbit.gr_precession",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "total_mass"
+              },
+              {
+                "letter": "a",
+                "port": "semi_major_axis"
+              },
+              {
+                "letter": "q",
+                "port": "one_minus_e_squared"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "precession_rate"
+              }
+            ],
+            "positive": [
+              {
+                "port": "total_mass",
+                "says": "total mass"
+              },
+              {
+                "port": "semi_major_axis",
+                "says": "semi-major axis"
+              },
+              {
+                "port": "one_minus_e_squared",
+                "says": "one less the orbit's stretch squared"
+              }
+            ],
+            "references": [
+              "Einstein, A. 1915, Erklärung der Perihelbewegung des Merkur aus der allgemeinen Relativitätstheorie, Sitzungsberichte der Königlich Preußischen Akademie der Wissenschaften, 831.",
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817",
+              "Will, C. M. 2014, The confrontation between general relativity and experiment, Living Reviews in Relativity 17, 4. doi:10.12942/lrr-2014-4"
+            ],
+            "shown": "ϖ̇ = 3 (G M)^{3/2} / (c² a^{5/2} (1 − e²))",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.orbit",
@@ -54226,6 +54330,20 @@
         "range": null
       },
       {
+        "description": "one less an orbit's eccentricity squared",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.one_minus_e_squared",
+        "range": null
+      },
+      {
         "description": "closest distance to the host",
         "dim": [
           1,
@@ -54265,6 +54383,20 @@
           0
         ],
         "id": "orbit.period_ratio",
+        "range": null
+      },
+      {
+        "description": "rate at which an orbit's closest point turns",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.precession_rate",
         "range": null
       },
       {
