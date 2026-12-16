@@ -115,9 +115,11 @@ export const DESCENT_VERDICT_WORDS: Record<string, string> = {
   "still-descending": "Cannot get down: this lander has no way to stop",
 };
 
-/** Landmarks worth offering first: the remarkable, then the named landscape by size, then craters by size. */
+/** Landmarks worth offering first: the remarkable, then the named landscape and the climate's extremes by size, then craters by size. */
 export function landmarkOrder(list: readonly Landmark[]): Landmark[] {
-  const tier = (l: Landmark) => (l.remarkable.length ? 0 : l.kind !== "crater" ? 1 : 2);
+  // The climate's extremes (`climate@<role>`) are marked remarkable so the kernel's short lists keep them, but they
+  // are places in the weather, not the landscape: they come after its remarkable features, among the named ones.
+  const tier = (l: Landmark) => (l.id.startsWith("climate@") ? 1 : l.remarkable.length ? 0 : l.kind !== "crater" ? 1 : 2);
   return [...list].sort((a, b) => tier(a) - tier(b) || b.extent_km - a.extent_km || a.id.localeCompare(b.id));
 }
 

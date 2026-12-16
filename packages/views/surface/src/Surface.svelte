@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -1043,6 +1043,8 @@
       const up = d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2];
       return [(R * (d[0] * f.east[0] + d[1] * f.east[1] + d[2] * f.east[2])) / up, (R * (d[0] * f.north[0] + d[1] * f.north[1] + d[2] * f.north[2])) / up];
     };
+    // The clipmap before this build, baked where the eye has been: the cave walls keep its ground structure until the new one bakes.
+    const was = clip;
     clip = clipTiles.length
       ? new GroundClipmap({
           seed: seedOf(subject!.address),
@@ -1092,7 +1094,29 @@
     gpu.setGround(clip, GROUND_MARCH[tier]);
     // True draws standing rock in the ground's own material (gpu-standing.ts); the other looks keep the mesh below.
     // The open cuts' rim, walls and rubble draw there too: the ground's rock faces, its sun and shadow picture.
-    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...solids.flatMap((sd) => (sd.open ? [sd.open] : []))]));
+    // A rebuilt clipmap (a new tier, the ground character arriving) starts unbaked, so the open cuts' faces would show
+    // the first structure until the bake and then switch (the 4070's late wall texture). Each vertex starts with the
+    // structure the last baked ground had there, else the kernel's material's own (ground-materials.ts recipeOf).
+    const kindOf = (o: { positions: Float32Array }) => {
+      const k = new Float32Array(o.positions.length / 3);
+      for (let i = 0; i < k.length; i++) {
+        const x = o.positions[i * 3]!;
+        const y = o.positions[i * 3 + 1]!;
+        const baked = was ? was.recipeAt(x, y) : -1;
+        k[i] = baked >= 0 ? baked : recipeOf({ material: ((m) => (m < 0 ? 1 : m))(patchPoint(nr, x, y).material), era: 12, snow: 0, dust: 0, air: airy }).a;
+      }
+      return k;
+    };
+    // The rock under a cave's roof draws there too, in the same material, with no sun and its share of the daylight
+    // scattered in: drawn apart (flat, untextured) it stood in the pits as flat brown sheets beside the textured cut.
+    const roofed = (sd: GroundSolid) => {
+      const m = sd.mesh;
+      const under = new Float32Array((m.positions.length / 3) * 2);
+      for (let i = 0; i < under.length / 2; i++) under[i * 2 + 1] = m.cave[i * 4 + 3]!;
+      return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under };
+    };
+    const caves = solids.filter((sd) => sd !== standing);
+    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
@@ -1106,6 +1130,12 @@
     let lowZ = Number.POSITIVE_INFINITY;
     if (sinkR > 0)
       for (let a = -32; a <= 32; a++) for (let b = -32; b <= 32; b++) lowZ = Math.min(lowZ, patchPoint(nr, (a / 32) * Math.min(covered, nr.half_m), (b / 32) * Math.min(covered, nr.half_m)).z);
+    // Below the true 3D pieces too: a cave's cut shows what lies under the baked ground, so the sheet goes under the
+    // deepest of them where it is sunk (laid only under the kernel's ground it crossed a pit part way down).
+    if (sinkR > 0)
+      for (const sd of solids)
+        for (let i = 0; i < sd.mesh.positions.length; i += 3)
+          if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
     const sunk = (q: Patch) => (x: number, y: number) => {
       const p = patchPoint(q, x, y);
       return q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
@@ -1120,14 +1150,8 @@
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
-      // True draws an open cut in the ground's own material (above), so here only what lies under a roof.
-      ...solids.flatMap((sd) =>
-        sd === standing
-          ? [{ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] }]
-          : sd.open
-            ? [{ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] }, { ...sd.mesh, key: `${sd.mesh.key}:roofed`, indices: sd.open.inside, looks: ["true"] as ("true" | "wireframe")[] }]
-            : [{ ...sd.mesh, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }],
-      ),
+      // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
+      ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
     ]);
   }
 

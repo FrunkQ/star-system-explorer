@@ -2,10 +2,11 @@
 // recipe, draws it, measures every frame, lets the governor walk the degrade
 // order, and reports what it did so the view can show the quality badge.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import { constant, cubeDirection, perf, type Globe, type Tier } from "../../ui-contract/src/index.ts";
+import { constant, cubeDirection, perf, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
 import { iceAges, iceAgeWords, layersFor, narrateFrame, pickAt, recolour, type LayerSpec, type TimeLapse } from "./timelapse.ts";
 import { narrateWeather, weatherAt, withWeather, type WeatherMap } from "./weather.ts";
 import { withFace } from "./globe-face.ts";
+import { withZones } from "./globe-zones.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
@@ -124,6 +125,8 @@ export interface GlobeRun {
   pick(lon_deg: number, lat_deg: number): ReturnType<typeof pickAt> | null;
   /** Today's weather over the globe (the kernel's weather op, read): null takes it off. A time lapse shows its own past instead. */
   setWeather(w: WeatherMap | null): void;
+  /** The climate zones laid over the land (the survey's `climate.zones`): null takes them off. Shown over the weather; a time lapse or a face shows instead. */
+  setZones(z: ZoneMap | null): void;
   /**
    * The world's True face (true-air.ts `readTrueFace`) worn in place of the tiles' colours, for a world with no
    * ground to show (a giant's cloud decks), carried by its winds `dt_s` after it was read when a flow comes with it.
@@ -169,6 +172,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let lapseLayer = "land";
   let lapseT = 0;
   let wx: WeatherMap | null = null;
+  let zones: ZoneMap | null = null;
   let face: { tex: TrueTexture; flow?: AirFlow; radius_m?: number; dt_s?: number } | null = null;
   let faceN = 0;
   let shown: Prepared | null = null;
@@ -290,6 +294,9 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
         const tex = f.flow && f.dt_s && f.radius_m && f.radius_m > 0 ? flowFace(f.tex, f.flow, { radius_m: f.radius_m, dt_s: f.dt_s }) : f.tex;
         ((shown = withFace(prepared, tex, cubeDirection)), (shownKey = k));
       }
+    } else if (zones) {
+      const k = `${preparedKey}|zones`;
+      if (!shown || shownKey !== k || shown.globe !== globe) ((shown = withZones(prepared, zones, cubeDirection)), (shownKey = k));
     } else if (wx) {
       const k = `${preparedKey}|weather|${wx.day}`;
       if (!shown || shownKey !== k || shown.globe !== globe) ((shown = withWeather(prepared, wx, cubeDirection)), (shownKey = k));
@@ -509,6 +516,12 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     },
     setWeather(w) {
       wx = w;
+      shown = null;
+      kick();
+    },
+    setZones(z) {
+      if (z === zones) return;
+      zones = z;
       shown = null;
       kick();
     },

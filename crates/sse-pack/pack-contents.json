@@ -172,6 +172,7 @@
     "about",
     "facts",
     "credits",
+    "introduction",
     "notice",
     "sources",
     "contents",
@@ -481,6 +482,14 @@
       "read_by": "both",
       "floor": null,
       "about": "Intents rules may send."
+    },
+    {
+      "key": "introduction",
+      "rule": "whole",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "How a pack introduces itself on the front page once it is added: what it is, how it is used, and a guided walk (sse.guide/1) that shows it on the real app. Each pack's own; read by the start sheet only."
     },
     {
       "key": "landforms",

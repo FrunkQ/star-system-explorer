@@ -133,7 +133,8 @@ test("a V3 save adopts by evidence class; Sol reads back with its names", async 
     assert.ok(r.ok);
     const scene = sceneFromResolved(r.result);
     assert.equal(scene.title, "Sol");
-    assert.deepEqual(scene.subjects.map((x) => x.label), ["Sun", "Earth", "Moon", "Station"]);
+    // The station waits for ship import: left out of the campaign (named on the import report).
+    assert.deepEqual(scene.subjects.map((x) => x.label), ["Sun", "Earth", "Moon"]);
     assert.equal(scene.subjects.find((x) => x.label === "Earth")!.orbit!.a_au, 1);
     // The Moon's density was set against the physics in V3: its subject carries the honesty mark.
     assert.ok(scene.subjects.find((x) => x.label === "Moon")!.stamps.includes("impossible"));
