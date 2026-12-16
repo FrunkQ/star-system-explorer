@@ -109,6 +109,8 @@ export type { Card, ViewRecord, Whereabouts, RouteRef } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
+export { POSTCARDS_OPENS, checkIntroduction, packIntros } from "./pack-intro.ts";
+export type { PackIntro, PackIntroduction } from "./pack-intro.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";
@@ -250,7 +252,7 @@ export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
 export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
-export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
+export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.
 export { say, sayText, readFigure, readingsFor, nextReading, waitingUnits, choiceKey, chosenReading, withChoice, significantFigures, factAbout, factUnit, sayFact, readFact, figureTable, sayNumber, roundTo, drawn, FIGURE_KINDS, SCALE_CLASSES, UNIT_FAMILIES } from "./figures.ts";
 export type { About, HostView, Through, FigureKind, FigureRead, Reading, Rung, RungRef, Said, SayOptions, UnitChoices, FactLike, FactUnit } from "./figures.ts";

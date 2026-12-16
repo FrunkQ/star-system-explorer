@@ -8,6 +8,7 @@
   Explore's button reads "Keep on Edit…": it switches desk with the look-ahead still open, and Edit offers the keeps.
 -->
 <script lang="ts">
+  import ReportThis from "./report/ReportThis.svelte";
   import { KIND_WORDS, fmtAge, fmtAgeAmong, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
@@ -125,7 +126,7 @@
       <p class="note">
         Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
-      {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+      {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
         <label class="scrub">
           <span>Showing <b>{snapAge}</b>: {snap.star.phase}, {snap.star.colour}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>

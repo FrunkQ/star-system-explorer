@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReportThis from "../report/ReportThis.svelte";
   // Publish to Explorers (push to the store, PS4; design section 10): one sheet, four short parts, all filled in.
   // 1 What goes (picked, comes with it, needs, stays here), 2 the listing, 3 checks, 4 one statement and Publish.
   // Every press and every change is a screen command through the one door (`drive`), never a direct call.
@@ -99,7 +100,7 @@
   <section data-publish-checks>
     <h3>Checks</h3>
     {#if sheet.status.busy}<p class="hint" aria-live="polite">{sheet.status.busy}…</p>{/if}
-    {#each sheet.status.problems as p (p)}<p role="alert" data-publish-problem>{p}</p>{/each}
+    {#each sheet.status.problems as p (p)}<p role="alert" data-publish-problem>{p}<ReportThis error={p} /></p>{/each}
     {#if !sheet.status.busy && !sheet.status.problems.length}<p class="hint">Nothing stops it.</p>{/if}
     {#if sheet.status.note}<p data-publish-note aria-live="polite">{sheet.status.note}</p>{/if}
     {#if sheet.pairing}<p data-publish-code>Your code: <b>{sheet.pairing.user_code}</b>. Approve it at <a href={sheet.pairing.verification_url} target="_blank" rel="noopener">{sheet.pairing.verification_url}</a>.</p>{/if}

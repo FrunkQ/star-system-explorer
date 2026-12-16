@@ -45,6 +45,11 @@ export interface StandingMesh {
   albedo: Float32Array;
   /** The ground structure (ground-materials.ts STRUCTURES index) at each vertex's place; below 0 not yet known. */
   kind: Float32Array;
+  /**
+   * Per vertex (sun, daylight): whether the direct sun can reach it at all (0 under a cave's roof) and its share of
+   * the sky and bounced light (a roofed cave's scattered share, ground-solids.ts). Absent: (1, 1), open rock.
+   */
+  under?: Float32Array;
 }
 
 export interface StandingGpu {
@@ -107,9 +112,11 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     // The open sky over the face: all of it facing up, half facing sideways, the floor facing down.
     const sky: N = mix(float(SKY_FLOOR), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(openTex);
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
-    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, sunVisOf(light, p, nrm).mul(texelLit), float(0));
-    const skyPart: N = light.lit(alb, nrm, p, float(0), sky);
-    return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openTex)), p), 1);
+    // Rock under a cave's roof: no sun, and only its share of the daylight scattered in (fudge GU10-cave-daylight).
+    const under: N = attribute("under", "vec2") as N;
+    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, sunVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
+    const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y));
+    return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openTex).mul(under.y)), p), 1);
   })();
   let mesh: Mesh | null = null;
   let tris = 0;
@@ -132,6 +139,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(m.positions, 3));
       g.setAttribute("albedo", new BufferAttribute(m.albedo, 3));
+      g.setAttribute("under", new BufferAttribute(m.under ?? new Float32Array((m.positions.length / 3) * 2).fill(1), 2));
       known = new Uint8Array(m.kind.length);
       const k0 = m.kind.slice();
       for (let i = 0; i < k0.length; i++) ((known[i] = k0[i]! >= 0 ? 1 : 0), (k0[i] = Math.max(0, k0[i]!)));

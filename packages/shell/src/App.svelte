@@ -16,7 +16,7 @@
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
-  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
+  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
@@ -31,8 +31,11 @@
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
   import { WALKS, walkById } from "./guide/walks.ts";
-  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, packIntros, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
+  import ReportThis from "./report/ReportThis.svelte";
+  import { browserName, notePress, recentPresses, setReportDoor, type ReportContext } from "./report/report.ts";
+  import { BUILD, buildLine } from "./site.ts";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
@@ -2260,6 +2263,15 @@
   let walking = $state<GuideDoc | null>(null);
   const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
   const built = (f: string) => STARTED.has(f);
+  // Packs that introduce themselves (Alex, 15 Dec 2026): every added pack whose `provides.other.introduction` is well
+  // formed is offered at the top of the start sheet, with its own walk. Read again whenever the stack changes.
+  const APP_WALKS: ReadonlySet<string> = new Set(WALKS.map((w) => w.id));
+  const intros = $derived.by(() => {
+    void status.stack;
+    const s = session;
+    return s ? packIntros(s.stack().base, STARTED, APP_WALKS) : [];
+  });
+  const findWalk = (id: string): GuideDoc | null => walkById(id) ?? intros.find((p) => p.walk?.id === id)?.walk ?? null;
   const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
   function startWalk(g: GuideDoc) {
     if (!guideShown(g, STARTED)) return;
@@ -2283,7 +2295,7 @@
   $effect(() => {
     if (!walkAsked || walkOpened || !session) return;
     walkOpened = true;
-    const g = walkById(walkAsked);
+    const g = findWalk(walkAsked);
     if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
   });
@@ -2786,6 +2798,7 @@
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
     help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
+    report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
     agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
     make: openMake,
@@ -2799,7 +2812,7 @@
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
     walk: (id) => {
-      const g = walkById(id);
+      const g = findWalk(id);
       if (g) startWalk(g);
     },
     // Only a web address opens (PR 1067): a line's link is pack text, never a script.
@@ -2871,7 +2884,9 @@
     },
   };
   /** The one door: run a command of the screen's table as the GM's own seat. */
-  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
+  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => (notePress(id), driveCommand(seat, id, args));
+  // "Report this" on any error message (feedback loop FB1) is the `report` command, wherever the message is drawn.
+  setReportDoor((error) => void drive("report", error ? { error } : {}));
   // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
   // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
   // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
@@ -2902,7 +2917,28 @@
   // The Help door (V3 gap 31): What's new, Getting started, Keyboard. The dot marks news this device has not seen.
   let helpPage = $state<HelpPage>("new");
   let newsDot = $state(unseenNews());
+  // The Report sheet's attached details (feedback loop FB1): where the person is and what went wrong, never a name,
+  // a note or campaign text. Read fresh each time Help opens.
+  let reportError = $state<string | null>(null);
+  let reportContext = $state<ReportContext>({ build: "", kernel: "", browser: "", graphics: "", tier: "", desk: "", screen: "", level: "", selected: null, error: null, actions: [] });
+  function reportDetails(): ReportContext {
+    const sel = ws.selection ? scene.subjects.find((x) => x.address === ws.selection) : undefined;
+    return {
+      build: buildLine(BUILD) ?? "Local build",
+      kernel: status.kernel,
+      browser: browserName(navigator.userAgent),
+      graphics: "gpu" in navigator ? "WebGPU offered" : "WebGL2 (no WebGPU)",
+      tier: status.tier,
+      desk,
+      screen: ws.screen,
+      level: railScale,
+      selected: sel?.kind ?? null,
+      error: reportError ?? (failure || null),
+      actions: recentPresses(),
+    };
+  }
   function openHelp(page: HelpPage) {
+    reportContext = reportDetails();
     helpPage = page;
     help?.showModal();
     if (page === "new") (markNewsSeen(), (newsDot = false));
@@ -2938,7 +2974,7 @@
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -3039,7 +3075,7 @@
   {:else if failure}
     <main class="problem" role="alert">
       <h2>The kernel did not start</h2>
-      <p>{failure}</p>
+      <p>{failure}<ReportThis error={failure} /></p>
       <p>Nothing kept in this browser has been changed. <button type="button" class="linkbtn" onclick={() => location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-start-without onclick={() => (setAside(), location.reload())}>Start without the kept campaign</button> (it is set aside, not lost) · <button type="button" class="linkbtn" onclick={async () => downloadText(JSON.stringify({ kind: "sse4-diagnostic", failure, problems: [] }, null, 2), "sse4-diagnostic.json")}>Diagnostic file</button></p>
     </main>
   {:else if !session}
@@ -3253,7 +3289,7 @@
           <p data-offered={offered.save.saved_at}><b>{offered.save.title}</b>, kept {new Date(offered.save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: {savedEvents(offered.save)} events. Save the campaign open now first if you want to keep it; players' screens reload into the opened one.</p>
           <p class="row"><button type="button" onclick={openOpened}>Open it</button></p>
         {:else if offered}
-          <p role="alert" data-offered-problem>{offered.name} cannot be opened here: {offered.problems.join("; ")}.</p>
+          <p role="alert" data-offered-problem>{offered.name} cannot be opened here: {offered.problems.join("; ")}.<ReportThis error={`Opening a campaign file: ${offered.problems.join("; ")}`} /></p>
         {/if}
       {:else if given.sniffed.kind === "v4-postcard"}
         <p class="row"><button type="button" data-open-postcard onclick={openOpened}>Open the postcard</button></p>
@@ -3289,7 +3325,7 @@
                 <label class="hint"><input type="checkbox" data-needs-dont-ask bind:checked={needsDontAsk} /> Don't ask next time: do the same whenever a pack needs others</label>
               {/if}
             {/if}
-            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
+            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}<ReportThis error={needSheet.why} /></p>{/if}
             {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
           </div>
         {/if}
@@ -3299,7 +3335,7 @@
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
           {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
-        {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.</p>{/if}
+        {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.<ReportThis error={`Adding a pack: ${packCheck.problems.join("; ")}`} /></p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
       {/if}
@@ -3346,8 +3382,8 @@
   {#if ws.branch}<p class="hint">A what-if is open: keep it or throw it away, then paste.</p>{/if}
 </dialog>
 
-<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => (newsDot = unseenNews())}>
-  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
+<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportError = null))}>
+  <HelpDoor bind:page={helpPage} context={reportContext} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

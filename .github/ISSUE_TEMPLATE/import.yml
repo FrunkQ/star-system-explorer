@@ -1,0 +1,40 @@
+name: An import went wrong
+description: A file from Star System Explorer 3, or another app, came in wrong or would not open.
+labels: ["new", "area: import"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Tars, our support AI, reads every report within a few hours, sorts it, and replies here.
+        This page is public. If the file holds nothing private you may attach it below, which usually makes the fix quick; otherwise say so and we will find another way.
+  - type: dropdown
+    id: source
+    attributes:
+      label: What was the file?
+      options:
+        - A Star System Explorer 3 save
+        - An SSE4 campaign, postcard or pack
+        - A file from another app
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong with the import?
+      description: Which world or thing came in wrong, and how.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to see?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Details from the app
+      description: The Report sheet in the app's Help fills this in. You can drag the file in here too, if it is fine to make it public.
+    validations:
+      required: false
