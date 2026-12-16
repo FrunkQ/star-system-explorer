@@ -92,7 +92,6 @@ crates/sse-atoms/src/water.rs::magma_ocean_water
 crates/sse-atoms/src/weathering.rs::factors
 crates/sse-atoms/src/weathering.rs::maturity
 crates/sse-climate/src/circulation.rs::circulation
-crates/sse-climate/src/circulation.rs::easterly_share owed RB2 2026-12-15
 crates/sse-climate/src/circulation.rs::giant_jets
 crates/sse-climate/src/circulation.rs::pattern_wind
 crates/sse-climate/src/circulation.rs::polar_jet_lat
@@ -109,7 +108,6 @@ crates/sse-climate/src/ebm.rs::equinox_mean_anomaly
 crates/sse-climate/src/ebm.rs::frost_k
 crates/sse-climate/src/ebm.rs::grid
 crates/sse-climate/src/ebm.rs::heat_capacity
-crates/sse-climate/src/ebm.rs::ice_share_about
 crates/sse-climate/src/ebm.rs::insolation
 crates/sse-climate/src/ebm.rs::land_sea_coupling
 crates/sse-climate/src/ebm.rs::moisture
@@ -126,12 +124,6 @@ crates/sse-climate/src/forcing.rs::unit
 crates/sse-climate/src/ice.rs::day_swing
 crates/sse-climate/src/ice.rs::ice_temps
 crates/sse-climate/src/ice.rs::lasting_ice
-crates/sse-climate/src/ocean.rs::along_wind
-crates/sse-climate/src/ocean.rs::branches
-crates/sse-climate/src/ocean.rs::layout
-crates/sse-climate/src/ocean.rs::overturning
-crates/sse-climate/src/ocean.rs::shelf_gain
-crates/sse-climate/src/ocean.rs::stress
 crates/sse-climate/src/saltation.rs::above
 crates/sse-climate/src/saltation.rs::lofting
 crates/sse-climate/src/saltation.rs::mean_wind_with
@@ -838,7 +830,6 @@ crates/sse-surface/src/named.rs::from_lat_lon
 crates/sse-surface/src/named.rs::lat_lon
 crates/sse-surface/src/named.rs::register
 crates/sse-surface/src/ocean_cover.rs::current_lines
-crates/sse-surface/src/ocean_cover.rs::sea_field
 crates/sse-surface/src/ocean_cover.rs::sea_freeze_t
 crates/sse-surface/src/plates.rs::boundaries
 crates/sse-surface/src/plates.rs::cells_heights

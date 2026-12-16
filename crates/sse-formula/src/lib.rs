@@ -64,9 +64,9 @@ pub const ID: &str = "sse.math.equation";
 pub const MAX_OPS: usize = 64;
 /// Largest whole number a formula may hold as a bare number.
 pub const MAX_WHOLE: u32 = 32;
-const FUNCS: [&str; 14] = [
+const FUNCS: [&str; 15] = [
     "exp", "expm1", "ln", "log10", "sqrt", "cbrt", "abs", "min", "max", "clamp", "sin", "cos",
-    "tan", "atan2",
+    "tan", "atan2", "tanh",
 ];
 const WORDS: [&str; 7] = ["if", "then", "else", "and", "or", "not", "pi"];
 
@@ -431,6 +431,7 @@ impl P<'_> {
                         Func::Cos,
                         Func::Tan,
                         Func::Atan2,
+                        Func::Tanh,
                     ][f];
                     let arity = match op {
                         Func::Min | Func::Max | Func::Atan2 => 2,
@@ -652,7 +653,8 @@ impl Dims<'_> {
                 | Func::Log10
                 | Func::Sin
                 | Func::Cos
-                | Func::Tan => {
+                | Func::Tan
+                | Func::Tanh => {
                     self.pure(args[0], op.id().trim_start_matches("math."))?;
                     Dv::D(Dimension::NONE)
                 }
@@ -1306,10 +1308,11 @@ pub enum Func {
     Cos,
     Tan,
     Atan2,
+    Tanh,
 }
 
 impl Func {
-    pub const ALL: [Func; 19] = [
+    pub const ALL: [Func; 20] = [
         Func::Add,
         Func::Subtract,
         Func::Multiply,
@@ -1329,6 +1332,7 @@ impl Func {
         Func::Cos,
         Func::Tan,
         Func::Atan2,
+        Func::Tanh,
     ];
     /// The number block that does the same.
     pub fn id(self) -> &'static str {
@@ -1352,6 +1356,7 @@ impl Func {
             Func::Cos => "math.cos",
             Func::Tan => "math.tan",
             Func::Atan2 => "math.atan2",
+            Func::Tanh => "math.tanh",
         }
     }
 }
@@ -1387,6 +1392,7 @@ pub fn number(op: Func, x: &[f64]) -> Result<f64, String> {
         Sin => m::sin(x[0]),
         Cos => m::cos(x[0]),
         Tan => m::tan(x[0]),
+        Tanh => m::tanh(x[0]),
         Atan2 => m::atan2(x[0], x[1]),
     };
     if !r.is_finite() {

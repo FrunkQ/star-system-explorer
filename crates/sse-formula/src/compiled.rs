@@ -17,6 +17,8 @@ use crate::{number, Bin, Cmp, Expr, Func, Parsed};
 /// Most lines and inputs a compiled formula holds (one bit each); a formula
 /// past this runs by the walk.
 pub const MAX_SLOTS: usize = 64;
+/// Lines a short formula holds: its steps are kept in a list this long.
+pub const SHORT: usize = 8;
 
 type Value = Box<dyn Fn(&mut Ctx<'_>) -> Result<f64, String> + Send + Sync>;
 type Test = Box<dyn Fn(&mut Ctx<'_>) -> Result<bool, String> + Send + Sync>;
@@ -24,7 +26,7 @@ type Test = Box<dyn Fn(&mut Ctx<'_>) -> Result<bool, String> + Send + Sync>;
 pub(crate) struct Ctx<'a> {
     x: &'a [f64],
     lines: &'a [(String, Value)],
-    memo: [f64; MAX_SLOTS],
+    memo: &'a mut [f64],
     done: u64,
     used: u64,
 }
@@ -84,10 +86,11 @@ impl Compiled {
 
     /// The outputs in order, and a bit for each input that was read.
     pub fn run(&self, x: &[f64]) -> Result<(Vec<f64>, u64), String> {
+        let mut memo = [0.0; MAX_SLOTS];
         let mut c = Ctx {
             x,
             lines: &self.lines,
-            memo: [0.0; MAX_SLOTS],
+            memo: &mut memo,
             done: 0,
             used: 0,
         };
@@ -101,10 +104,21 @@ impl Compiled {
     /// [`Compiled::run`] into `outs` (one place per output, in order), with
     /// no allocation: the same steps, so the same bits.
     pub fn run_into(&self, x: &[f64], outs: &mut [f64]) -> Result<(), String> {
+        // A short formula keeps its steps in a short list (nothing is read
+        // before it is written, so its size changes no answer).
+        if self.lines.len() <= SHORT {
+            let mut memo = [0.0; SHORT];
+            return self.run_with(x, &mut memo, outs);
+        }
+        let mut memo = [0.0; MAX_SLOTS];
+        self.run_with(x, &mut memo, outs)
+    }
+
+    fn run_with(&self, x: &[f64], memo: &mut [f64], outs: &mut [f64]) -> Result<(), String> {
         let mut c = Ctx {
             x,
             lines: &self.lines,
-            memo: [0.0; MAX_SLOTS],
+            memo,
             done: 0,
             used: 0,
         };

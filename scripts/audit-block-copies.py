@@ -14,8 +14,8 @@ area converts its existing copies as it is next in that code.
 
 Runs means the id (or a `const` holding it) is the first argument of a call
 whose name is in RUNNERS: `run`, `run_block`, `block`, `memo`, `eval`,
-`formula_atom`, `push` (the stability checks' helper) and the `sse_physics::`
-forms. A helper that runs a block under another name belongs in RUNNERS, with
+`formula_atom`, `push` (the stability checks' helper), `law` and `held` (a block
+held for a loop, RB0 and RB2) and the `sse_physics::` forms. A helper that runs a block under another name belongs in RUNNERS, with
 the reason in its comment.
 
 A pair counts only when no file runs the block at all: a file that merely
@@ -71,6 +71,10 @@ RUNNERS = [
     "formula_atom",
     # sse-kernel/src/stability.rs: Checks::push(check, block, ...) runs `block`.
     "push",
+    # RB0: sse_physics::law(id) holds the block in force for a loop.
+    "law",
+    # RB2: a stage's `held(id)` closure over sse_physics::law (cover.rs, ocean_cover.rs, ocean.rs).
+    "held",
 ]
 HEADER = (
     "# Block copies ledger (scripts/audit-block-copies.py). It may only shrink.\n"

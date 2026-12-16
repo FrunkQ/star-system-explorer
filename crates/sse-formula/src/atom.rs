@@ -400,6 +400,26 @@ impl FormulaAtom {
 
 impl FormulaAtom {
     /// The block's checks on its inputs, in order: the first refusal.
+    fn eval_with(
+        &self,
+        inputs: &[f64],
+        params: &[f64],
+        x: &mut [f64],
+        nums: &mut [f64],
+        out: &mut [f64],
+    ) -> Result<(), AtomError> {
+        for (slot, f) in x.iter_mut().zip(&self.from) {
+            *slot = self.letter(f, inputs, params);
+        }
+        self.parsed
+            .run_numbers_into(&x[..self.from.len()], &mut nums[..self.out.len()])
+            .map_err(|e| AtomError(format!("{}: {e}", self.parsed.me())))?;
+        for (o, k) in out.iter_mut().zip(&self.out) {
+            *o = nums[*k];
+        }
+        Ok(())
+    }
+
     fn check_inputs(&self, inputs: &[f64]) -> Result<(), AtomError> {
         for (k, what) in &self.positive {
             let x = inputs[*k];
@@ -456,7 +476,7 @@ impl Atom for FormulaAtom {
         Ok(self.out.iter().map(|o| nums[*o]).collect())
     }
     fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
-        use crate::compiled::MAX_SLOTS;
+        use crate::compiled::{MAX_SLOTS, SHORT};
         if self.from.len() > MAX_SLOTS || self.out.len() > MAX_SLOTS || out.len() != self.out.len()
         {
             let v = self.eval(inputs, params)?;
@@ -472,17 +492,13 @@ impl Atom for FormulaAtom {
             return Ok(());
         }
         self.check_inputs(inputs)?;
-        let mut x = [0.0_f64; MAX_SLOTS];
-        for (slot, f) in x.iter_mut().zip(&self.from) {
-            *slot = self.letter(f, inputs, params);
+        // A short block's letters and answers in short lists (each place is
+        // written before it is read, so the size changes no answer).
+        if self.from.len() <= SHORT && self.out.len() <= SHORT {
+            let (mut x, mut nums) = ([0.0_f64; SHORT], [0.0_f64; SHORT]);
+            return self.eval_with(inputs, params, &mut x, &mut nums, out);
         }
-        let mut nums = [0.0_f64; MAX_SLOTS];
-        self.parsed
-            .run_numbers_into(&x[..self.from.len()], &mut nums[..self.out.len()])
-            .map_err(|e| AtomError(format!("{}: {e}", self.parsed.me())))?;
-        for (o, k) in out.iter_mut().zip(&self.out) {
-            *o = nums[*k];
-        }
-        Ok(())
+        let (mut x, mut nums) = ([0.0_f64; MAX_SLOTS], [0.0_f64; MAX_SLOTS]);
+        self.eval_with(inputs, params, &mut x, &mut nums, out)
     }
 }

@@ -228,8 +228,15 @@ impl Circulation {
     /// balances what the westerlies take out (Peixoto and Oort 1992, ch. 11):
     /// the eddy-driven westerlies carry the eddy wind, and the easterlies
     /// whatever squares the account. 1 with no westerly cell.
+    ///
+    /// The laws are blocks (RB2): `sse.climate.surface_torque_weight`, summed
+    /// over each cell here by the midpoint rule, and
+    /// `sse.climate.easterly_share`.
     pub fn easterly_share(&self) -> f64 {
         let e = &self.edges_deg;
+        let Ok(weight) = sse_physics::law("sse.climate.surface_torque_weight") else {
+            return 1.0;
+        };
         let (mut east, mut west) = (0.0, 0.0);
         for i in 0..e.len().saturating_sub(1) {
             let steps = 24;
@@ -237,8 +244,8 @@ impl Circulation {
             for k in 0..steps {
                 let f = (k as f64 + 0.5) / steps as f64;
                 let lat = (e[i] + f * (e[i + 1] - e[i])) * m::PI / 180.0;
-                let shape = m::sin(f * m::PI);
-                s += shape * shape * m::cos(lat) * m::cos(lat) * (e[i + 1] - e[i]) / steps as f64;
+                let w = weight.run1(&[f, lat]).unwrap_or(0.0);
+                s += w * (e[i + 1] - e[i]) / steps as f64;
             }
             if i % 2 == 0 {
                 east += s;
@@ -246,10 +253,9 @@ impl Circulation {
                 west += s;
             }
         }
-        if west <= 0.0 || east <= 0.0 {
-            return 1.0;
-        }
-        m::sqrt(west / east).min(1.0)
+        sse_physics::run("sse.climate.easterly_share", &[west, east])
+            .map(|v| v[0])
+            .unwrap_or(1.0)
     }
 
     /// Whether the prevailing surface wind at a latitude blows from the east.
