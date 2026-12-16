@@ -379,6 +379,13 @@ are in the page as the person's own seat; every command is `unsettled` (the stab
 through `drive()` in `tests/ui/harness.mjs` (playbook, delivery, galaxy3d; each seen to fail with the door not asked). The camera still goes by
 `workspace.aim`, which each view hands to its own port; calling the mounted view's port from `go` waits for DR3c.
 
+**DR3c as built (16 Dec 2026).** `doorSettled` in `ui-contract/src/door-settled.ts`: a frame, the kernel quiet (the
+session's ask count, KR2c), the front view's `port.settled(level)`, a frame, and quiet again with the same view in front;
+past its time it answers what it still waits on, never hangs. A port says `hasCamera()` (a chart drawn flat attaches null
+and is settled once the kernel is). `sse.where()` (the view record, screen, desk, stamp) and `sse.settled(level)` are in
+the page beside `sse.drive`; tests use `settled(page, level)` from `tests/ui/harness.mjs` in place of fixed sleeps.
+Log `handover/packages/DR3c-where-and-settled.md`.
+
 **DR4 as being built (world stage thread, 7 Dec, PR 1059, in CI).** `ViewPort` in
 `ui-contract/src/view-port.ts` on `ViewHandle.port`: settled levels, `aim` refusing in words, per-view ports
 with two live at once. On System 3D, Galaxy 3D, Web 3D and the Body globe. `JourneyPort` is removed and

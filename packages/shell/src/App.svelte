@@ -41,7 +41,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -2913,13 +2913,32 @@
   // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
   // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
   // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
+  // `sse.where()` and `sse.settled(level)` beside it (DR3c, drive API design 4.2): where the GM is now, as the one view
+  // record, and one answer to "is it done" (the kernel has answered, the picture in front is at that level), so a test
+  // or a script waits on the app, never on a fixed sleep.
   $effect(() => {
     const w = window as unknown as { sse?: Record<string, unknown> };
-    w.sse = { ...(w.sse ?? {}), drive: (command: string, args?: CommandArgs) => drive(command, args ?? {}), commands: describeCommands };
+    w.sse = { ...(w.sse ?? {}), drive: (command: string, args?: CommandArgs) => drive(command, args ?? {}), commands: describeCommands, where: whereNow, settled: settledNow };
     return () => {
-      if (w.sse) (delete w.sse.drive, delete w.sse.commands);
+      if (w.sse) (delete w.sse.drive, delete w.sse.commands, delete w.sse.where, delete w.sse.settled);
     };
   });
+  /** Where the GM is now (DR3c): the one view record, the screen and desk it is on, and the stamp of the state read. */
+  function whereNow(): DoorWhere {
+    return { record: recNow(), screen: ws.screen, desk: ws.desk ?? "", stamp: session?.stamp?.() ?? null, asking: session?.asking ?? 0, behind: session?.behind ?? 0 };
+  }
+  /** The port of the view in front, camera or not (a flat chart's says it has none). */
+  const frontViewPort = (): ViewPort | null => [...handles].reverse().find((h) => h.port)?.port ?? null;
+  /** A frame drawn, after the command's changes have landed. */
+  const nextFrame = async () => {
+    await tick();
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  };
+  /** The door's settled (DR3c): kernel quiet, then the picture of the view in front at `level`; past the time, says why. */
+  function settledNow(level: SettleLevel = "proper", o: { timeout_ms?: number } = {}): Promise<SettledResult> {
+    if (!SETTLE_LEVELS.includes(level)) return Promise.reject(new Error(`settled: no level "${String(level)}" (${SETTLE_LEVELS.join(", ")})`));
+    return doorSettled(session ?? {}, level, { port: frontViewPort, frame: nextFrame, ...(o.timeout_ms ? { timeout_ms: o.timeout_ms } : {}) });
+  }
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {

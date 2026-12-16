@@ -1366,6 +1366,10 @@
     port3d = p;
     onport?.(p);
   }
+  // Drawn flat, the chart has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
+  $effect(() => {
+    if (dims !== "3d") untrack(() => onport3d(null));
+  });
   $effect(() => {
     const p = port3d;
     if (!p) return;
