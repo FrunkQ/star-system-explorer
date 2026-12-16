@@ -12,6 +12,9 @@
   import NameCard from "./NameCard.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import { craftModel } from "../../../renderer/src/index.ts";
+  // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
+  // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
+  import { ShipBuilder } from "../../ship/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
@@ -307,9 +310,7 @@
           {/if}
         </dl>
         {#if model}
-          {#await import("../../ship/src/ShipBuilder.svelte") then B}
-            {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><B.default {ctx} saved={model.build} readonly /></div>{/key}
-          {/await}
+          {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><ShipBuilder {ctx} saved={model.build} readonly /></div>{/key}
         {/if}
         {#if mission}
           <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
