@@ -502,6 +502,228 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.sea_ice_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea_temperature",
+     "letter": "t"
+    },
+    {
+     "port": "ice_edge",
+     "letter": "e"
+    },
+    {
+     "port": "edge_width",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ice_share",
+     "letter": "i"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Budyko, M. I. 1969, Tellus 21, 611: the effect of solar radiation variations on the climate of the Earth; an ice-albedo edge in a band model. doi:10.3402/tellusa.v21i5.10109",
+    "Thorndike, A. S., Rothrock, D. A., Maykut, G. A. and Colony, R. 1975, Journal of Geophysical Research 80, 4501: the thickness distribution of sea ice; a sea's ice cover thins from full to none over a spread of temperature at its margin. doi:10.1029/JC080i033p04501"
+   ],
+   "shown": "i = ½ (1 − tanh((T − T_edge) / ΔT))",
+   "equation": {
+    "name": "How much of a sea is under its ice",
+    "formula": "i = if W > 0 then 1 / 2 * (1 - tanh((t - e) / W)) else if t < e then 1 else 0",
+    "inputs": {
+     "t": {
+      "kind": "ocean.sea_temperature",
+      "unit": "K",
+      "name": "the sea's surface temperature"
+     },
+     "e": {
+      "kind": "climate.ice_edge_temperature",
+      "unit": "K",
+      "name": "the temperature at which half the sea is ice: the freezing point less the edge's depth below it"
+     },
+     "W": {
+      "kind": "climate.ice_edge_width",
+      "unit": "K",
+      "name": "the spread of temperature over which the cover goes from full to none"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "climate.sea_ice_share",
+      "unit": "1",
+      "name": "share of the sea under ice, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Thorndike, A. S. et al. 1975, Journal of Geophysical Research 80, 4501",
+     "doi": "10.1029/JC080i033p04501",
+     "where": "the ice cover thinning out over the marginal ice zone"
+    },
+    "explain": {
+     "curious": "Sea ice does not stop at a line: toward its edge the floes thin out with open water between them, over a spread of a few degrees of sea temperature.",
+     "science": "The share of a band's or a place's sea under ice, half at the edge temperature (the freezing point less the edge's depth, ice.edge_below_freezing_k) and smoothed over the width ice.width_k; a width of 0 is a sharp edge. The climate's ice albedo and the drawn sea (EW1) read the same rule."
+    },
+    "examples": [
+     {
+      "t": 265.0,
+      "e": 263.3,
+      "W": 2.0,
+      "i": 0.15446526508353614
+     },
+     {
+      "t": 255.0,
+      "e": 263.3,
+      "W": 0.0,
+      "i": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.surface_torque_weight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share_across",
+     "letter": "f"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "torque_weight",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: the surface torque of the easterlies balances that of the westerlies over the year. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128"
+   ],
+   "shown": "w = sin²(π f) cos² φ",
+   "equation": {
+    "name": "Where a circulation cell's surface wind pushes on the ground",
+    "formula": "S = sin(f * pi)\nC = cos(p)\nw = S * S * C * C",
+    "inputs": {
+     "f": {
+      "kind": "climate.share_across_cell",
+      "unit": "1",
+      "name": "how far across the cell, 0 at one edge, 1 at the other"
+     },
+     "p": {
+      "kind": "ocean.latitude_angle",
+      "unit": "1",
+      "name": "latitude, radians"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "climate.surface_torque_weight",
+      "unit": "1",
+      "name": "the surface wind's torque on the world here per unit wind squared, per radian of latitude"
+     }
+    },
+    "source": {
+     "text": "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics",
+     "url": "https://link.springer.com/book/9780883187128",
+     "where": "chapter 11, the angular momentum balance of the surface winds"
+    },
+    "explain": {
+     "curious": "Over a year the surface winds can neither speed up nor slow down the planet's spin, so the easterlies and the westerlies must push equally hard in opposite directions.",
+     "science": "A cell's surface wind takes the shape sin(π f) across it; its stress goes as the wind squared, its arm about the spin axis as cos φ and its area as cos φ, so the torque it puts in per unit of wind squared is weighted sin²(π f) cos² φ. Summed over each cell, the easterlies' strength squares the account with the westerlies' (EW0)."
+    },
+    "examples": [
+     {
+      "f": 0.5,
+      "p": 0.6,
+      "w": 0.6811788772383368
+     },
+     {
+      "f": 0.25,
+      "p": 0.0,
+      "w": 0.4999999999999999
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.easterly_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "westerly_torque",
+     "letter": "W"
+    },
+    {
+     "port": "easterly_torque",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "easterly_share",
+     "letter": "a"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: the surface torque of the easterlies balances that of the westerlies over the year. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128"
+   ],
+   "shown": "a = √(T_west / T_east)",
+   "equation": {
+    "name": "How strong the easterlies are against the westerlies",
+    "formula": "a = if W <= 0 or E <= 0 then 1 else min(sqrt(W / E), 1)",
+    "inputs": {
+     "W": {
+      "kind": "climate.surface_torque_integral",
+      "unit": "1",
+      "name": "the westerly cells' summed torque weight"
+     },
+     "E": {
+      "kind": "climate.surface_torque_integral",
+      "unit": "1",
+      "name": "the easterly cells' summed torque weight"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "climate.easterly_share",
+      "unit": "1",
+      "name": "the easterlies' wind over the westerlies' eddy wind, at most 1"
+     }
+    },
+    "source": {
+     "text": "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics",
+     "url": "https://link.springer.com/book/9780883187128",
+     "where": "chapter 11, the surface torque balance"
+    },
+    "explain": {
+     "curious": "The trade winds blow just hard enough to balance the westerlies' grip on the planet.",
+     "science": "With the westerlies carrying the eddy wind u and the easterlies a u, the torque balance a² T_east = T_west gives a = √(T_west/T_east), no stronger than the westerlies; 1 with no westerly cell (EW0)."
+    },
+    "examples": [
+     {
+      "W": 0.2,
+      "E": 0.5,
+      "a": 0.6324555320336759
+     },
+     {
+      "W": 0.0,
+      "E": 0.5,
+      "a": 1.0
+     }
+    ]
+   }
   }
  ]
 }

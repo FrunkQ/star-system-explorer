@@ -7,7 +7,8 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 |---|---|---|
 | RB0 | `scripts/audit-rust-laws.py` and `packages/rust-laws.txt` (1,073 laws, may only shrink; check.sh and CI); held laws `sse_physics::law` | built (`packages/RB0-RB1-repeat-box.md`) |
 | RB1 | The repeat box `sse_physics::repeat` (key `repeats`): each, whole, carried, neighbours, gather, seed; cells, march, settle | built (same log) |
-| RB2 | Climate: sea temperature field, rain downwind, gyre and overturning bookkeeping, Charnock, ice edge, 10 m wind, shelf swing | next, after the east-west climate PR merges (that thread owns `sse-climate` until then) |
+| RB2 | Climate: sea temperature field, rain downwind, gyre and overturning bookkeeping, Charnock, ice edge, shelf swing (22 blocks, no answer moved; ledger 1,083 to 1,074) | built (`packages/RB2-climate-laws.md`) |
+| RB2b | Climate's rest: the 10 m wind and drag balance (`wind.rs`), circulation pattern, `ebm.rs`, saltation, water, strengths | next |
 | RB3 | Headline relations BE6b to BE6i (greenhouse, scale height, star brightness, radius, tides, escape, Roche and Hill, habitable zone) | after RB2; `status/headline-blocks.md` is that track's file |
 | RB4 | The 88 ledgered block copies (`packages/block-copies.txt`) | after RB3 |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |

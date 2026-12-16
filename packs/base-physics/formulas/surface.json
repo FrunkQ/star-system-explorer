@@ -2353,6 +2353,329 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.rain_along",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "stretch",
+     "letter": "x"
+    },
+    {
+     "port": "reach",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept_share",
+     "letter": "k"
+    },
+    {
+     "port": "rained_share",
+     "letter": "f"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "reach",
+     "says": "reach"
+    }
+   ],
+   "references": [
+    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017"
+   ],
+   "shown": "f = 1 − e^(−x/L)",
+   "equation": {
+    "name": "How much of the air's water rains out over a stretch",
+    "formula": "k = exp(-x / L)\nf = 1 - k",
+    "inputs": {
+     "x": {
+      "kind": "surface.stretch",
+      "unit": "m",
+      "name": "the distance the air crosses"
+     },
+     "L": {
+      "kind": "surface.moisture_reach",
+      "unit": "m",
+      "name": "how far the air carries its water before it rains out (block sse.surface.moisture_reach)"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "share of the air's water still in it after the stretch"
+     },
+     "f": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share that fell over the stretch"
+     }
+    },
+    "source": {
+     "text": "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779",
+     "doi": "10.5194/hess-21-779-2017",
+     "where": "moisture rained out exponentially over its residence time"
+    },
+    "explain": {
+     "curious": "Air off the sea loses its water as rain the further it blows inland.",
+     "science": "Air carrying its water a reach L before it rains out keeps e^(−x/L) of it over a stretch x and drops 1 − e^(−x/L). The wetness march (EW1) steps it cell by cell downwind."
+    },
+    "examples": [
+     {
+      "x": 200000.0,
+      "L": 1500000.0,
+      "k": 0.8751733190429475,
+      "f": 0.12482668095705252
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rain_march_step",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carried",
+     "letter": "q"
+    },
+    {
+     "port": "rained_share",
+     "letter": "r"
+    },
+    {
+     "port": "rain_out_share",
+     "letter": "f"
+    },
+    {
+     "port": "falling_share",
+     "letter": "p"
+    },
+    {
+     "port": "floor",
+     "letter": "m"
+    },
+    {
+     "port": "climbs_left",
+     "letter": "k"
+    },
+    {
+     "port": "band_wetness",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "carried_on",
+     "letter": "q2"
+    },
+    {
+     "port": "wetness",
+     "letter": "wet"
+    },
+    {
+     "port": "climbs_left_on",
+     "letter": "k2"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "falling_share",
+     "says": "falling share"
+    }
+   ],
+   "references": [
+    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017",
+    "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; the windward slope takes what a climb wrings out, the lee gets what is left. doi:10.1146/annurev.earth.33.092203.122541"
+   ],
+   "shown": "wet = b q (1 + f/p),  q′ = max(q (1 − r)(1 − f), min(q_floor k′, q))",
+   "equation": {
+    "name": "One step of the air's water downwind",
+    "formula": "W = q * (1 + f / p)\nwet = clamp(b * W, 0, 1)\nk2 = k * (1 - f)\nq2 = max(q * (1 - r) * (1 - f), min(m * k2, q))",
+    "inputs": {
+     "q": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the air's water arriving, against what it took up off the sea"
+     },
+     "r": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share it rains out crossing this cell (block sse.surface.rain_along)"
+     },
+     "f": {
+      "kind": "surface.rain_out_share",
+      "unit": "1",
+      "name": "share a climb here wrings out (block sse.surface.orographic_rainout)"
+     },
+     "p": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share that falls as rain over the cell before the land gives any back"
+     },
+     "m": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "the least water air keeps, what reaches from as far as moisture reaches at all"
+     },
+     "k": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "what the climbs since the sea have left of the air's water"
+     },
+     "b": {
+      "kind": "surface.wet_share",
+      "unit": "1",
+      "name": "the band's own wetness"
+     }
+    },
+    "outputs": {
+     "q2": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the air's water leaving downwind"
+     },
+     "wet": {
+      "kind": "surface.wet_share",
+      "unit": "1",
+      "name": "the cell's wetness, 0 to 1"
+     },
+     "k2": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "what the climbs have left, after this one"
+     }
+    },
+    "source": {
+     "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
+     "doi": "10.1146/annurev.earth.33.092203.122541",
+     "where": "the windward slope takes what the climb wrings out; the lee gets what is left"
+    },
+    "explain": {
+     "curious": "Rain falls where the wind brings wet air; a mountain range takes the rain on its windward side and leaves the lee in its shadow.",
+     "science": "A cell is as wet as its band times the water the air brings, plus what a climb wrings out onto it (its share against the cell's own fall). The air then carries on what neither the cell's rain nor the climb took, never drier than the floor that air coming round from other directions keeps, less what the ranges it crossed took (EW1)."
+    },
+    "examples": [
+     {
+      "q": 0.8,
+      "r": 0.12,
+      "f": 0.3,
+      "p": 0.1,
+      "m": 0.05,
+      "k": 1.0,
+      "b": 0.6,
+      "q2": 0.4928,
+      "wet": 1,
+      "k2": 0.7
+     },
+     {
+      "q": 0.04,
+      "r": 0.12,
+      "f": 0.0,
+      "p": 0.1,
+      "m": 0.05,
+      "k": 0.5,
+      "b": 0.6,
+      "q2": 0.0352,
+      "wet": 0.024,
+      "k2": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sea_moisture_pickup",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vapour_pressure_here",
+     "letter": "p1"
+    },
+    {
+     "port": "vapour_pressure_band",
+     "letter": "p0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pickup",
+     "letter": "u"
+    }
+   ],
+   "params": [
+    {
+     "param": "most_pickup",
+     "letter": "n",
+     "default": 4.0,
+     "range": [
+      1.0,
+      32.0
+     ],
+     "description": "the most a warm current's air is taken to carry against its band's mean sea: a cap on the Clausius-Clapeyron ratio (a guard where the band's sea is near its freezing point)"
+    }
+   ],
+   "references": [
+    "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686: robust responses of the hydrological cycle to global warming; the air's water follows the saturation vapour pressure of the surface it takes it from (Clausius-Clapeyron). doi:10.1175/JCLI3990.1"
+   ],
+   "shown": "u = e_sat(T_here) / e_sat(T_band)",
+   "equation": {
+    "name": "How much water air takes off a sea warmer or colder than its band's",
+    "formula": "u = if p0 > 0 then clamp(p1 / p0, 0, n) else 1",
+    "inputs": {
+     "p1": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "the liquid's saturation vapour pressure at this sea's temperature"
+     },
+     "p0": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "the same at the band's mean sea"
+     },
+     "n": {
+      "kind": "model.most_moisture_pickup",
+      "unit": "1",
+      "name": "most water air takes up against the band's mean sea"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the water the air takes up here against what it takes off the band's mean sea"
+     }
+    },
+    "source": {
+     "text": "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686",
+     "doi": "10.1175/JCLI3990.1",
+     "where": "the air's water follows the saturation vapour pressure (Clausius-Clapeyron)"
+    },
+    "explain": {
+     "curious": "Air over a warm current picks up much more water than air over a cold one, so coasts beside cold currents are dry.",
+     "science": "The water air takes up off a sea goes as the liquid's saturation vapour pressure at the sea's temperature (Clausius-Clapeyron), so against the band's mean sea it is e_sat(T_here)/e_sat(T_band), held to at most n (EW1)."
+    },
+    "examples": [
+     {
+      "p1": 3170.0,
+      "p0": 1700.0,
+      "n": 4.0,
+      "u": 1.8647058823529412
+     },
+     {
+      "p1": 3170.0,
+      "p0": 0.0,
+      "n": 4.0,
+      "u": 1.0
+     }
+    ]
+   }
   }
  ]
 }

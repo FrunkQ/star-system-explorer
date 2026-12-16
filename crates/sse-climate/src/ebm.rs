@@ -195,11 +195,11 @@ fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
 /// EW1: the share of a sea at temperature `t` under its ice, for an edge
 /// (half cover) at `edge_k` smoothed over `width_k`: the one rule the
 /// climate's albedo and the drawn sea both read.
+/// The law is block `sse.climate.sea_ice_share` (RB2).
 pub fn ice_share_about(edge_k: f64, width_k: f64, t: f64) -> f64 {
-    if width_k <= 0.0 {
-        return if t < edge_k { 1.0 } else { 0.0 };
-    }
-    0.5 * (1.0 - m::tanh((t - edge_k) / width_k))
+    sse_physics::run("sse.climate.sea_ice_share", &[t, edge_k, width_k])
+        .map(|v| v[0])
+        .unwrap_or(0.0)
 }
 
 /// Fraction of absorbed sunlight that reaches the ground.

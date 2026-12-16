@@ -188,6 +188,16 @@ pub fn stress(
     let k = cs.saltation.karman;
     let z = cs.saltation.wind_height_m;
     let g = c.gravity_m_s2.max(1e-6);
+    // RB2: the laws are blocks, held for the bands; the fixed point's
+    // stepping is plumbing, from a first guess of a calm sea's roughness.
+    const FIRST_GUESS_M: f64 = 1e-4;
+    let (Ok(drag), Ok(rough), Ok(push)) = (
+        sse_physics::law("sse.ocean.neutral_drag"),
+        sse_physics::law("sse.ocean.charnock_roughness"),
+        sse_physics::law("sse.ocean.wind_stress"),
+    ) else {
+        return vec![0.0; t_k.len()];
+    };
     t_k.iter()
         .enumerate()
         .map(|(j, t)| {
@@ -197,19 +207,21 @@ pub fn stress(
                 return 0.0;
             }
             let speed = crate::wind::mean_speed(u, s).max(1e-6);
-            let mut cd = (k / m::ln(z / 1e-4)) * (k / m::ln(z / 1e-4));
+            let mut cd = drag.run1(&[z, FIRST_GUESS_M, k]).unwrap_or(0.0);
             for _ in 0..oc.roughness_iterations.max(1) {
-                let z0 = (oc.charnock * cd * speed * speed / g).max(1e-7);
-                let l = m::ln(z / z0).max(1.0);
-                cd = (k / l) * (k / l);
+                let z0 = rough
+                    .run1(&[cd, speed, g, oc.charnock])
+                    .unwrap_or(FIRST_GUESS_M);
+                cd = drag.run1(&[z, z0, k]).unwrap_or(0.0);
             }
-            rho * cd * along_wind(u, s)
+            push.run1(&[rho, cd, along_wind(u, s)]).unwrap_or(0.0)
         })
         .collect()
 }
 
 /// ⟨|V| V_x⟩ over an isotropic Gaussian wind with mean (u, 0) and spread σ
 /// per component (Gauss-Hermite in both components).
+// plumbing: Gauss-Hermite quadrature of |V| V_x over the wind's spread (the stress law is sse.ocean.wind_stress)
 fn along_wind(u: f64, sigma: f64) -> f64 {
     if sigma <= 0.0 {
         return u.abs() * u;
@@ -268,12 +280,32 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     // temperature (from the liquid's vapour curve on the data sheet), and
     // the longwave slope B; C_H U is the climate's own exchange speed.
     let p_pa = (c.pressure_bar * 1.0e5).max(1e-9);
+    // RB2: the laws are blocks, held for the bands.
+    let held = |id: &str| sse_physics::law(id).ok();
+    let (Some(haney), Some(beta_law), Some(sverdrup), Some(munk), Some(reach_law), Some(eddies)) = (
+        held("sse.ocean.sea_air_exchange_rate"),
+        held("sse.ocean.beta"),
+        held("sse.ocean.sverdrup_transport"),
+        held("sse.ocean.boundary_width"),
+        held("sse.ocean.branch_reach"),
+        held("sse.ocean.eddy_conductance"),
+    ) else {
+        return None;
+    };
     let lambda_at = |t: f64| {
         let rho_a = crate::saltation::air_density_of(c, t);
         let q = |x: f64| liquid.molar_kg / c.mean_molar_kg.max(1e-6) * ebm::p_sat(liquid, x) / p_pa;
         let dq = (q(t + 0.5) - q(t - 0.5)).clamp(0.0, 1.0);
         let ex = cs.moisture.exchange_m_s;
-        rho_a * ex * (crate::air_heat::air_cp(cs, c, t) + liquid.latent_j_kg * dq) + b
+        let cp = crate::air_heat::air_cp(cs, c, t);
+        haney
+            .run1(&[rho_a, ex, cp, liquid.latent_j_kg, dq, b])
+            .unwrap_or(b)
+    };
+    let gyre_reach = |per: f64, w: f64, lam: f64| {
+        reach_law
+            .run1(&[oc.gyre_contrast_share, cv, per, w.max(1.0), lam.max(1e-9)])
+            .unwrap_or(0.0)
     };
     // The boundary width is Earth's, as observed, at the β it was seen at.
     let beta_ref = oc.boundary_reference_beta;
@@ -328,22 +360,24 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         }
         let lambda = lambda_at(0.5 * (t0[k] + t0[k + 1]));
         g.lambda_w_m2_k[k] = lambda;
-        g.eddy_w_k[k] = cv * oc.eddy_diffusivity_m2_s * oc.eddy_depth_m * sea / (r * dphi);
+        g.eddy_w_k[k] = eddies
+            .run1(&[cv, oc.eddy_diffusivity_m2_s, oc.eddy_depth_m, sea, r * dphi])
+            .unwrap_or(0.0);
         // Gyres: Sverdrup's interior flow, closed only on a circle with coasts.
         let nc = coasts[k].min(coasts[k + 1]);
-        let beta = 2.0 * omega * cosp / r;
+        let beta = beta_law.run1(&[omega, phi, r]).unwrap_or(0.0);
         if nc > 0.0 && f[k] > 0.0 && f[k + 1] > 0.0 && beta.abs() > 0.0 {
             let curl = -(tau[k + 1] - tau[k]) / (r * dphi);
             let basins = (0.5 * nc).max(1.0);
-            let psi = curl / (rho * beta) * sea;
+            let psi = sverdrup.run1(&[curl, rho, beta, sea]).unwrap_or(0.0);
             let width = sea / basins;
-            let bw =
-                (oc.boundary_width_km * 1000.0 * m::cbrt(beta_ref / beta.abs())).min(0.5 * width);
+            let bw = munk
+                .run1(&[oc.boundary_width_km * 1000.0, beta_ref, beta, width])
+                .unwrap_or(0.5 * width);
             let per = psi.abs() / basins;
             // Only the share of the transport at the surface's temperature
             // carries the surface's warmth.
-            let reach =
-                |w: f64| oc.gyre_contrast_share * cv * per / (w.max(1.0) * lambda.max(1e-9));
+            let reach = |w: f64| gyre_reach(per, w, lambda);
             // The boundary current runs against the interior.
             let (north, south) = if psi < 0.0 { (bw, width) } else { (width, bw) };
             g.gyre_m3_s[k] = psi;
@@ -353,12 +387,15 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
             g.reach_south_m[k] = reach(south);
         }
         // Overturning: Ekman transport where it runs poleward.
-        let fco = 2.0 * omega * m::sin(phi);
-        if oc.easterly_overturning && edge_deg(k, n).abs() > 1e-9 && fco.abs() > 0.0 {
+        if oc.easterly_overturning && edge_deg(k, n).abs() > 1e-9 {
             let te = 0.5 * (tau[k] + tau[k + 1]);
-            let mt = -te / (rho * fco);
-            if mt * phi > 0.0 {
-                g.ekman_m3_s[k] = mt * sea;
+            // Block `sse.ocean.ekman_transport` (RB2); none where f is 0.
+            if let Ok(v) =
+                sse_physics::run("sse.ocean.ekman_transport", &[te, rho, omega, phi, sea])
+            {
+                if v[0] * phi > 0.0 {
+                    g.ekman_m3_s[k] = v[0];
+                }
             }
         }
     }
@@ -386,8 +423,8 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
                 let bw = g.boundary_m[k].max(g.boundary_m[k - 1].min(g.boundary_m[k + 1]));
                 g.boundary_m[k] = bw;
                 let per = weak / basins;
-                let lam = g.lambda_w_m2_k[k].max(1e-9);
-                let reach = |w: f64| oc.gyre_contrast_share * cv * per / (w.max(1.0) * lam);
+                let lam = g.lambda_w_m2_k[k];
+                let reach = |w: f64| gyre_reach(per, w, lam);
                 let (north, south) = if sign < 0.0 { (bw, width) } else { (width, bw) };
                 g.reach_north_m[k] = reach(north);
                 g.reach_south_m[k] = reach(south);
@@ -472,12 +509,15 @@ fn overturning(
             if (lat > 0.0) != north_ring || lat == 0.0 || !(ring[k] || ring[k + 1]) {
                 continue;
             }
-            let fco = 2.0 * omega * m::sin(ebm::rad(lat));
-            if fco == 0.0 {
-                continue;
-            }
             let te = 0.5 * (tau[k] + tau[k + 1]);
-            let mt = -te / (rho * fco) * g.sea_m[k];
+            // Block `sse.ocean.ekman_transport` (RB2); none where f is 0.
+            let Ok(v) = sse_physics::run(
+                "sse.ocean.ekman_transport",
+                &[te, rho, omega, ebm::rad(lat), g.sea_m[k]],
+            ) else {
+                continue;
+            };
+            let mt = v[0];
             // Toward the equator: northward in the south, southward in the north.
             if (mt > 0.0) != north_ring && mt.abs() > best.map_or(0.0, |b| b.1.abs()) {
                 best = Some((k, mt));
@@ -607,8 +647,18 @@ impl Gyres {
     /// interface, K, for sea temperatures `t_sea` per band: each carries
     /// its water's temperature from upstream, relaxing to the sea it
     /// crosses over its reach.
+    ///
+    /// The law is block `sse.ocean.branch_temperature` (RB2).
     pub fn branches(&self, t_sea: &[f64]) -> (Vec<f64>, Vec<f64>) {
         let ne = self.gyre_m3_s.len();
+        let Ok(law) = sse_physics::law("sse.ocean.branch_temperature") else {
+            let here: Vec<f64> = (0..ne).map(|k| Self::edge_t(t_sea, k)).collect();
+            return (here.clone(), here);
+        };
+        let carry = |here: f64, from: f64, reach: f64| {
+            law.run1(&[here, from, self.step_m, reach.max(1e-9)])
+                .unwrap_or(here)
+        };
         let mut tn = vec![0.0; ne];
         let mut ts = vec![0.0; ne];
         let mut prev: Option<f64> = None;
@@ -628,8 +678,7 @@ impl Gyres {
             } else {
                 self.reach_north_m[k]
             };
-            let a = m::exp(-self.step_m / reach.max(1e-9));
-            tn[k] = here + (from - here) * a;
+            tn[k] = carry(here, from, reach);
             prev = Some(tn[k]);
         }
         prev = None;
@@ -646,8 +695,7 @@ impl Gyres {
             } else {
                 self.reach_south_m[k]
             };
-            let a = m::exp(-self.step_m / reach.max(1e-9));
-            ts[k] = here + (from - here) * a;
+            ts[k] = carry(here, from, reach);
             prev = Some(ts[k]);
         }
         (tn, ts)
@@ -746,11 +794,16 @@ impl Gyres {
 /// holds less heat, so the same air moves it further,
 /// |λ + iωC_open| / |λ + iωC_here| (the seasonal response of a slab
 /// relaxing to the air at λ, North and Coakley 1979). 1 for a deep sea.
+///
+/// The law is block `sse.ocean.shelf_swing_gain` (RB2); 1 where it refuses
+/// (a world with no seasons and no exchange).
 pub fn shelf_gain(lambda: f64, omega_yr: f64, cv: f64, mixed_m: f64, depth_m: f64) -> f64 {
-    let open = cv * mixed_m;
-    let here = cv * depth_m.clamp(1.0, mixed_m.max(1.0));
-    let mag = |c: f64| m::sqrt(lambda * lambda + omega_yr * c * omega_yr * c);
-    mag(open) / mag(here).max(1e-12)
+    sse_physics::run(
+        "sse.ocean.shelf_swing_gain",
+        &[lambda, omega_yr, cv, mixed_m, depth_m],
+    )
+    .map(|v| v[0])
+    .unwrap_or(1.0)
 }
 
 /// The sentence the climate's reasons carry: the most heat the sea moves

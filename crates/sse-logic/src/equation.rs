@@ -74,6 +74,7 @@ pub fn op_of(f: Func) -> Op {
         Func::Cos => Op::Cos,
         Func::Tan => Op::Tan,
         Func::Atan2 => Op::Atan2,
+        Func::Tanh => Op::Tanh,
     }
 }
 
