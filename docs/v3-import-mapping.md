@@ -92,6 +92,7 @@ V3 works it out from the tag's flags and namespace (`tagOrigin`), and nearly all
 | `classes` | A class label the GM chose, only when `autoClassify` is off; else SSE4 labels it | with registry (pin field name) |
 | `kind`, `roleHint` | `body.kind`, segment kind | live |
 | `massKg`, `radiusKm`, ring and belt radii, `rotation_period_hours`, `axial_tilt_deg`, orbit elements, `parentId`, `hostId` | Physical facts | live, renamed with registry |
+| A ring (`roleHint: ring`) | SSE4's ring, as the Solar System's own: `belt:@<id>`, `body.kind` ring, `orbit.host` its world, `body.radius_inner`/`outer`, `belt.shape` disc. V3's figures for it as a world (`massKg`, a zero `radiusKm`, an `orbit` inside its planet, air and water) are never read as a body's: mass and orbit kept as `v3.*`, the rest dropped | live (15 Dec 2026; they read as moons before). A ring with no world or no edges (V3's hand-written Andor and Calpamos rings) is left out and named on the report |
 | `figureSources` / `typicalForClass` (a figure V3 filled from the class band, not measured) | Left free for SSE4 to fill, not held as authored | wire (fix: today held as authored) |
 | `makeup`, `atmosphere` (mix, pressure), `hydrosphere` | Physical facts (`atmosphere.composition.*`, pressure, oceans) | live, the raw objects still also parked |
 | `biosphere` (coverage, chemistry, energy, layers with colours) | Life facts | with life track (no kernel home seen) |
@@ -115,6 +116,14 @@ In this PR: `description`, `notes`, `gmNotes`, names, ids, hidden objects, tags 
 pins and credits are **live**; the rows below that still say wire are counted until their home lands.
 
 Constructs (104 shipped, 29 real):
+
+**Left out until ship import is built (15 Dec 2026).** A real user's save showed every ship arriving as a moon of
+what it orbited: V3's role `ship` had no SSE4 kind, so the screens read a craft round a planet as a world round a
+planet. Until ship import lands, the importer writes nothing for a construct and names each one on the report
+(`report.left_out`: kind, name, system, why), which the import screen shows as "Not brought across". GM notes,
+descriptions and pictures on ships leave with them (55 of the 56 GM notes in V3's shipped saves are on ships). Ship
+import (next) brings each back as a stated Shipyard design (`sse.design/1` `made.stated`, marked imported) built
+from its own figures, placed where it was and pointing at that design; the rows below are its plan.
 
 | V3 | SSE4 home | Status |
 |---|---|---|
