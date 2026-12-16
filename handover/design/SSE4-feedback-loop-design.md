@@ -161,3 +161,25 @@ Alex accepted all ten recommendations on 16 December 2026, and added the weekly 
 8. **Which products.** Forms, labels and the board for SSE4, SSE3 and Explorers now; the in-app sheet in SSE4 only. *Recommended: yes.*
 9. **Credit.** Name the reporter's handle beside the fix in What's new, unless they untick it. *Recommended: yes.*
 10. **Start.** Build FB1 and FB2 now, before beta, as one Opus builder thread, then FB3, then FB4. *Recommended: yes.*
+
+## 9. Tars tries first (added 16 Dec, Alex 03:34 to 03:36)
+
+Alex: Tars "should kick in" whenever an error shows, and "will try and fix the error first, if it's able, and debug it locally if they have AI enabled. Otherwise" it reports. Orac raising issues uses "this exact same interface".
+
+Built in FB3: "Ask Tars" sits beside every "Report this"; an error no message showed gets a small notice with both. Orac's issue drafts open the Suggest an idea sheet, filled in.
+
+What "fix" can mean in a browser: the app cannot change its own code, so Tars's fixes are recoveries the GM already has, offered as one press each and never done without the press:
+
+| Recovery | Already in the app | When Tars offers it |
+| --- | --- | --- |
+| Reload where you were | `location.reload` | Drawing or GPU errors, a lost device |
+| Fresh start, campaign set aside, not lost | `setAside`, `reloadClean` | The campaign fails to open or keeps failing |
+| Settings back to defaults | `resetSettings` | Errors after a settings change |
+| Turn off the pack named in the error | pack list in Your data | The error names a pack |
+| Lighter drawing (WebGL2, lower tier) | graphics settings | WebGPU errors, slow-GPU governor trips |
+
+With a model linked (Orac or Tars with a key), Tars also reads the error, the last presses and the build stamp and writes a short diagnosis: likely cause, the file or block it points at, and whether a recovery above should clear it. That diagnosis goes into the report's details under "Tars's guess", so the fixing agent starts from it. Without a key, Tars answers from his shelf (the "errors" passage) and the report goes as it is.
+
+If the recovery works, the sheet still offers the report ("it came back, but it should not have broken"), with the recovery named in the details. Nothing is sent without the user pressing send on GitHub, as now.
+
+Build: a small FB3b after this PR: the recovery buttons in the Tars tab keyed by error kind, and "Tars's guess" in the report details. No kernel or CI change.
