@@ -19,8 +19,14 @@ numbers, or anything on the Explorers database.
   small without Alex's green light, or post as anyone but Tars.
 - Files attached to a report are opened only inside a throwaway checkout and a test build, never on Alex's PC.
 
+- **Every write is Tars's.** Comments, labels, milestones and closes go through `node scripts/feedback/tars.mjs api
+  METHOD /path --input body.json`, signed as the Tars GitHub App. Never write with `gh api`: in a project session that
+  posts as Alex. Reads may use either. The script never prints its token; never print `TARS_APP_PRIVATE_KEY`.
+
 ## 1. Start of a run
 
+0. `node scripts/feedback/tars.mjs check`. If Tars cannot sign in, post nothing anywhere: say so in the daily digest
+   line and stop.
 1. `git fetch origin main` in each repository you will touch; read this page from `origin/main`.
 2. `node scripts/feedback/inbox.mjs --state /mnt/project-files/sse4/feedback/state.json` (SSE4 repo). It prints:
    `away` (is Alex away, and the notice), `take` (read these now, oldest first: at most 20 a run, 3 a reporter a day,
