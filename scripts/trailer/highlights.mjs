@@ -66,6 +66,10 @@ if (!base) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
+// --query a=b: a debug query before the # on every link (e.g. cavedebug=flat,paint for a debug-only branch build).
+const query = arg("--query", "");
+if (query) base = `${base}${query.startsWith("?") ? "" : "?"}${query}`;
+
 // A spare shot (the separate web, galaxies and galaxy, kept for when the Grand Zoom cannot run) films only when named.
 const shots = SHOTS.filter((s) => (only.length ? only.includes(s.id) : !s.spare) && !(flag("--no-optional") && s.optional));
 mkdirSync(join(out, "clips"), { recursive: true });
