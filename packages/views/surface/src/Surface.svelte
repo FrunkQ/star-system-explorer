@@ -1107,7 +1107,16 @@
       }
       return k;
     };
-    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...solids.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : []))]));
+    // The rock under a cave's roof draws there too, in the same material, with no sun and its share of the daylight
+    // scattered in: drawn apart (flat, untextured) it stood in the pits as flat brown sheets beside the textured cut.
+    const roofed = (sd: GroundSolid) => {
+      const m = sd.mesh;
+      const under = new Float32Array((m.positions.length / 3) * 2);
+      for (let i = 0; i < under.length / 2; i++) under[i * 2 + 1] = m.cave[i * 4 + 3]!;
+      return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under };
+    };
+    const caves = solids.filter((sd) => sd !== standing);
+    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
@@ -1141,14 +1150,8 @@
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
-      // True draws an open cut in the ground's own material (above), so here only what lies under a roof.
-      ...solids.flatMap((sd) =>
-        sd === standing
-          ? [{ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] }]
-          : sd.open
-            ? [{ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] }, { ...sd.mesh, key: `${sd.mesh.key}:roofed`, indices: sd.open.inside, looks: ["true"] as ("true" | "wireframe")[] }]
-            : [{ ...sd.mesh, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }],
-      ),
+      // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
+      ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
     ]);
   }
 
