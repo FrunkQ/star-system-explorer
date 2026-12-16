@@ -334,7 +334,12 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
   const base = (thermalColour(s.teff_k).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
   const spotT = Math.max(1000, s.teff_k - SPOT_DELTA_K);
   const spotRatio = RGB_M.map((l) => planck(l, spotT) / planck(l, s.teff_k));
-  const spots = s.spots.map((p) => ({ v: toView(p.lat_deg, p.lon_deg, s.lat_deg, s.lon_deg), cosr: Math.cos((p.radius_deg * Math.PI) / 180), pen: Math.cos((p.radius_deg * 1.8 * Math.PI) / 180) }));
+  const spots = s.spots.map((p) => {
+    const ru = (p.radius_deg * Math.PI) / 180;
+    const rp = ru * 1.8;
+    // Sines of the edges' angles: near an edge, (cos angle - cos edge) / sin edge is how far inside it the point is.
+    return { v: toView(p.lat_deg, p.lon_deg, s.lat_deg, s.lon_deg), cosr: Math.cos(ru), pen: Math.cos(rp), sinr: Math.max(1e-6, Math.sin(ru)), sinp: Math.max(1e-6, Math.sin(rp)) };
+  });
   const pixelDeg = (180 / Math.PI) * (1 / Math.max(1, R));
   const flares = (s.flares ?? []).map((f) => {
     const drawn = f.patch ? Math.max(f.patch.radius_deg, pixelDeg) : 0;
@@ -412,15 +417,30 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
           f1 = Math.max(0, 1 + slope[1]! * dT);
           f2 = Math.max(0, 1 + slope[2]! * dT);
         }
-        let umbra = false;
-        let penumbra = false;
-        for (const sp of spots) {
-          const cosang = x * sp.v[0] + y * sp.v[1] + mu * sp.v[2];
-          if (cosang > sp.cosr) umbra = true;
-          else if (cosang > sp.pen) penumbra = true;
+        // Each spot's umbra and penumbra, their edges spread over one pixel of the face (an edge between two pixels is
+        // shared by both, as a camera's would be), so a spot is not stair-stepped; the darkest cover wins.
+        let wu = 0;
+        let wp = 0;
+        if (spots.length) {
+          // A pixel's angle on the star here: 1/R at the middle, longer toward the limb as the surface turns away.
+          const pix = 1 / (Math.max(1, R) * Math.max(0.1, mu));
+          for (const sp of spots) {
+            const cosang = x * sp.v[0] + y * sp.v[1] + mu * sp.v[2];
+            if (cosang <= sp.pen - sp.sinp * pix) continue;
+            const p = Math.min(1, Math.max(0, 0.5 + (cosang - sp.pen) / sp.sinp / pix));
+            const u = Math.min(1, Math.max(0, 0.5 + (cosang - sp.cosr) / sp.sinr / pix));
+            if (p > wp) wp = p;
+            if (u > wu) wu = u;
+          }
         }
-        if (umbra) [f0, f1, f2] = [spotRatio[0]!, spotRatio[1]!, spotRatio[2]!];
-        else if (penumbra) [f0, f1, f2] = [0.5 + 0.5 * spotRatio[0]!, 0.5 + 0.5 * spotRatio[1]!, 0.5 + 0.5 * spotRatio[2]!];
+        if (wp > 0) {
+          // Photosphere, penumbra (halfway to the umbra's light) and umbra, by how much of the pixel each covers.
+          const k0 = 1 - wp;
+          const kp = wp - wu;
+          f0 = f0 * k0 + (0.5 + 0.5 * spotRatio[0]!) * kp + spotRatio[0]! * wu;
+          f1 = f1 * k0 + (0.5 + 0.5 * spotRatio[1]!) * kp + spotRatio[1]! * wu;
+          f2 = f2 * k0 + (0.5 + 0.5 * spotRatio[2]!) * kp + spotRatio[2]! * wu;
+        }
         for (const fl of flares) {
           const cosang = x * fl.v[0] + y * fl.v[1] + mu * fl.v[2];
           if (fl.patch) {

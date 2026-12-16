@@ -146,8 +146,8 @@ fn roche_potential(q: f64, x: f64, y: f64, z: f64) -> f64 {
 }
 
 /// Rows and columns of a drawn Roche surface.
-pub const ROCHE_LAT: usize = 24;
-pub const ROCHE_LON: usize = 48;
+pub const ROCHE_LAT: usize = 36;
+pub const ROCHE_LON: usize = 72;
 
 /// GP5: the surface of a star of mass ratio `q` (partner over the star) whose
 /// volume-equivalent radius is `fill` of its Roche lobe's (capped at 1).
