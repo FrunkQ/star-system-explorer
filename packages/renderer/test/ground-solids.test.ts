@@ -1,7 +1,7 @@
 // True 3D pieces joined to the drawn ground (GU10): cave passages as holes, walls and floors one can stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caveSolids, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, standAt } from "../src/ground-solids.ts";
+import { caveSolids, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, openingView, standAt } from "../src/ground-solids.ts";
 
 // Flat ground at 100 m. A passage running east: roofed, then a fallen stretch (a trench), then roofed to a blind end,
 // with a shaft down at its first node. Its roof is 6 m thick over a 24 m passage.
@@ -145,18 +145,33 @@ test("a passage hangs from the drawn ground whatever datum the kernel's heights 
   assert.equal(standAt([moved], 400, 0, 70, 100), 70, "and its floor under the roof");
 });
 
-test("the ground's hole mask marks every texel a hole reaches, and little else", async () => {
-  const { holeMaskOf } = await import("../src/gpu-ground.ts");
-  const out = new Uint8Array(512 * 512 * 4);
+test("the ground's hole grid lists, in every cell, each hole that reaches it, and little else", async () => {
+  const { holeGridOf } = await import("../src/gpu-ground.ts");
   const holes = [...cave.holes, { ax: 2000, ay: 1500, bx: 2000, by: 1500, half: 5 }];
-  const [x0, y0, x1, y1] = holeMaskOf(holes, out);
-  const at = (x: number, y: number) => out[(Math.floor(((y - y0) / (y1 - y0)) * 512) * 512 + Math.floor(((x - x0) / (x1 - x0)) * 512)) * 4]! > 0;
-  for (const [x, y] of [[250, 0], [250, 9.9], [0, 0], [2000, 1500], [2004, 1500]] as const) assert.ok(at(x, y), `set at ${x},${y}`);
-  assert.ok(!at(1000, 800) && !at(400, 600), "clear far from any hole");
+  const { box, cells, list } = holeGridOf(holes);
+  const [x0, y0, x1, y1] = box;
+  const listed = (x: number, y: number) => {
+    const c = Math.floor(((y - y0) / (y1 - y0)) * 512) * 512 + Math.floor(((x - x0) / (x1 - x0)) * 512);
+    return list.slice(cells[c * 2]!, cells[c * 2]! + cells[c * 2 + 1]!);
+  };
+  // Every hole is listed wherever it takes the ground away, however many holes there are (no nearest few).
+  for (const [x, y] of [[250, 0], [250, 9.9], [0, 0], [2000, 1500], [2004, 1500]] as const) {
+    const here = listed(x, y);
+    assert.ok(here.some((n) => inHole(holes[n]!, x, y)), `listed at ${x},${y}`);
+  }
+  assert.ok(!listed(1000, 800).length && !listed(400, 600).length, "nothing far from any hole");
   let set = 0;
-  for (let k = 0; k < out.length; k += 4) set += out[k]! > 0 ? 1 : 0;
-  assert.ok(set < 0.05 * 512 * 512, `a small share of the mask is set (${set})`);
-  assert.deepEqual(holeMaskOf([], out), [0, 0, -1, -1]);
+  for (let k = 0; k < 512 * 512; k++) set += cells[k * 2 + 1]! > 0 ? 1 : 0;
+  assert.ok(set < 0.05 * 512 * 512, `a small share of the cells list a hole (${set})`);
+  // Many holes, far apart: each still listed where it is.
+  const many = Array.from({ length: 600 }, (_, k) => ({ ax: (k % 30) * 300, ay: Math.floor(k / 30) * 300, bx: (k % 30) * 300 + 40, by: Math.floor(k / 30) * 300, half: 20 }));
+  const g = holeGridOf(many);
+  const at = (x: number, y: number) => {
+    const c = Math.floor(((y - g.box[1]) / (g.box[3] - g.box[1])) * 512) * 512 + Math.floor(((x - g.box[0]) / (g.box[2] - g.box[0])) * 512);
+    return g.list.slice(g.cells[c * 2]!, g.cells[c * 2]! + g.cells[c * 2 + 1]!);
+  };
+  for (const k of [0, 47, 48, 299, 599]) assert.ok(at(many[k]!.ax + 20, many[k]!.ay).includes(k), `hole ${k}`);
+  assert.deepEqual(holeGridOf([]).box, [0, 0, -1, -1]);
 });
 
 test("where an open cut widens, rock closes the step between its walls (no slit to the ground beyond)", () => {
@@ -395,4 +410,46 @@ test("one material for a whole cave: rock under a roof carries no sun and its da
   const m = groundMaterialMesh([open, roofed])!;
   assert.deepEqual(Array.from(m.under), [1, 1, 1, 1, 1, 1, 0, 0.30000001192092896, 0, 0.20000000298023224, 0, 0.10000000149011612]);
   assert.deepEqual(Array.from(m.indices), [0, 1, 2, 3, 4, 5]);
+});
+
+test("rock under a roof takes the share of its view the opening fills: a half at the mouth, falling fast inside", () => {
+  // The view factor checked by sampling: cosine-weighted directions off an upward floor, counted where they leave
+  // through the opening (the plane d metres along, `half` each side, `h` high). A fixed sequence, so it never flakes.
+  let seed = 12345;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const sampled = (d: number, half: number, h: number) => {
+    let hit = 0;
+    const N = 200000;
+    for (let i = 0; i < N; i++) {
+      const r = Math.sqrt(rnd());
+      const ph = 2 * Math.PI * rnd();
+      const [dx, dy, dz] = [r * Math.cos(ph), r * Math.sin(ph), Math.sqrt(1 - r * r)];
+      if (dx <= 0) continue;
+      const t = d / dx;
+      if (Math.abs(dy * t) <= half && dz * t <= h) hit++;
+    }
+    return hit / N;
+  };
+  for (const [d, half, h] of [[5, 60, 80], [60, 60, 80], [130, 60, 80], [40, 10, 24]] as const)
+    assert.ok(Math.abs(openingView(d, half, h) - sampled(d, half, h)) < 0.006, `${d} ${half} ${h}`);
+  assert.ok(Math.abs(openingView(0, 10, 24) - 0.5) < 1e-6, "half at the mouth: the roof hides the rest");
+  // In the cave: no roofed rock is lit as if it stood in the open (the 4070's pale floor beyond a mouth, 16 Dec), and
+  // one width in it already has under a fifth.
+  const p = cave.mesh.positions;
+  const cv = cave.mesh.cave;
+  const sd = cave.mesh.caveSide;
+  let most = 0;
+  let inWidth = 0;
+  for (let k = 0; k < p.length / 3; k++) {
+    if (sd[k * 3 + 2] !== 2) continue;
+    most = Math.max(most, cv[k * 4 + 3]!);
+    if (Math.abs(p[k * 3]! - 320) < 0.5) inWidth = Math.max(inWidth, cv[k * 4 + 3]!);
+  }
+  assert.ok(most <= 0.5 + 1e-6, `${most}`);
+  assert.ok(inWidth > 0 && inWidth < 0.2, `${inWidth}`);
 });
