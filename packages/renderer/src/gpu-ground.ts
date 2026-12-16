@@ -347,6 +347,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const standing = createStandingGpu(light, sunReflect, { kit, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
   group.add(standing.group);
   let standingRefined = -1;
+  let standingFollowed = "";
+  let standingFollowing = false;
   const uN = float(n);
   const half = (n - 1) / 2;
 
@@ -645,6 +647,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     setStanding(m) {
       standing.set(m);
       standingRefined = -1;
+      standingFollowed = "";
     },
     place(c, f, budget = 0) {
       const above = f.eye[2] - (Number.isFinite(c.heightAt(f.eye[0], f.eye[1])) ? c.heightAt(f.eye[0], f.eye[1]) : f.eye[2]);
@@ -758,6 +761,30 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {
         standingRefined = c.levels[0]!.version;
         standing.refine((x, y) => c.recipeAt(x, y));
+      }
+      // A cave's rim and walls on the ground as it is drawn: only levels up to `finest` are, and the finer ones carry
+      // what is stamped below the coarser (a pit's rim built on the finest stood 5 m off the drawn ground, its cut
+      // edge a black band: RTX 4070, 16 Dec). Moved again when which levels draw over the rock changes.
+      const fb = standing.followBox;
+      if (fb && finest >= 0) {
+        let key = String(finest);
+        for (let k = 0; k <= finest; k++) {
+          const L = c.levels[k]!;
+          const s = 2 ** k;
+          const a = c.nodeOfLocal(fb[0], fb[1]);
+          const b = c.nodeOfLocal(fb[2], fb[3]);
+          const [x0, x1] = [Math.min(a[0], b[0]) * s, Math.max(a[0], b[0]) * s];
+          const [y0, y1] = [Math.min(a[1], b[1]) * s, Math.max(a[1], b[1]) * s];
+          const [lx0, ly0, lx1, ly1] = [L.ox + 1, L.oy + 1, L.ox + n - 2, L.oy + n - 2];
+          const whole = x0 >= lx0 && x1 <= lx1 && y0 >= ly0 && y1 <= ly1;
+          const none = x1 < lx0 || x0 > lx1 || y1 < ly0 || y0 > ly1;
+          // Where a level only partly covers the rock, its edge moving with the eye is not followed: that edge is
+          // where the ground blends into the coarser level anyway, and following it re-read the rock at every step.
+          key += `|${whole ? "w" : none ? "n" : "p"}`;
+        }
+        const restart = key !== standingFollowed;
+        standingFollowed = key;
+        if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
       standing.place(f.eye, f.look === "true");
       return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
