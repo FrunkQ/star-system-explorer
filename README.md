@@ -1,10 +1,29 @@
 # Star System Explorer 4
 
-A total rewrite of Star System Explorer: a worldbuilding and space RPG toolkit
-whose physics is real, visible and editable. Everything in the universe is a
-probability cloud that resolves deterministically when someone looks at it.
+## What SSE4 is built to be
 
-Status: early build. Milestone 1 ("proven core") is in progress.
+A deterministic, browser-native universe engine in which every object from galactic filament to boulder is resolved
+on demand by one budget-conserving collapse mechanism from an addressed, seeded draw; advanced along a single time
+axis from Big Bang to heat death; governed by physics held as editable, citable data blocks rather than code;
+extended by composable packs; rendered physically at every scale through one lens; and driven through a single
+command door shared by people, tests and AI agents.
+
+An RPG and storytelling toolkit first, astrophysics education second.
+
+## Where it is today
+
+Alpha, live at [v4.starsystemx.com](https://v4.starsystemx.com). Star System Explorer 3
+([starsystemx.com](https://starsystemx.com)) is still the one for real use; SSE4 imports its systems.
+
+- Built: the deterministic kernel (Rust, compiled to WebAssembly) and its one op table; physics blocks that can be
+  read, edited and cited, loaded from built-in packs at startup; composable packs; the True view on WebGPU (WebGL2 on
+  phones) beside illustrative 2D and wireframe views; one command door the screens, tests and agents use.
+- Part way: the one collapse engine is built but only stars use it so far (haloes, galaxies, systems, belts,
+  landforms, caves and rocks still have their own code); the one time axis in seconds is built but many records still
+  count in years; about a thousand physics laws are still written in Rust rather than as blocks. Shrink-only ledgers
+  in CI keep each old way from growing while it is moved.
+- Not yet: the final interface (the screens are working layouts), and waiting on a view to settle from the command
+  door.
 
 ## Layout
 

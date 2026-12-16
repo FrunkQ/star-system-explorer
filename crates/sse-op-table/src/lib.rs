@@ -106,6 +106,8 @@ struct Row {
     fields: Option<Vec<(Ident, Type)>>,
     /// Per field: optional on the wire, its description, and its `#[arg]`.
     field_info: Vec<(bool, String, ArgAttr)>,
+    /// Each field's name on the wire, in declaration order.
+    keys: Vec<String>,
     stability: String,
     dates: Vec<String>,
 }
@@ -167,6 +169,29 @@ fn optional(f: &syn::Field) -> bool {
             d
         });
     opt || default
+}
+
+/// A field's name on the wire: its `#[serde(rename = "...")]`, else its own name (a raw `r#` prefix dropped).
+fn wire_key(f: &syn::Field) -> String {
+    let mut key = f
+        .ident
+        .as_ref()
+        .expect("named")
+        .to_string()
+        .trim_start_matches("r#")
+        .to_string();
+    for a in f.attrs.iter().filter(|a| a.path().is_ident("serde")) {
+        let _ = a.parse_nested_meta(|m| {
+            if m.path.is_ident("rename") {
+                let lit: syn::LitStr = m.value()?.parse()?;
+                key = lit.value();
+            } else if m.input.peek(syn::Token![=]) {
+                let _: syn::Expr = m.value()?.parse()?;
+            }
+            Ok(())
+        });
+    }
+    key
 }
 
 /// A field's `#[arg(...)]`, with its defaults filled in.
@@ -505,6 +530,10 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 .collect::<syn::Result<_>>()?,
             _ => vec![],
         };
+        let keys: Vec<String> = match &v.fields {
+            Fields::Named(n) => n.named.iter().map(wire_key).collect(),
+            _ => vec![],
+        };
         if reads && (door.is_some() || writes_when.is_some() || touches.is_some()) {
             return Err(syn::Error::new(
                 span,
@@ -567,6 +596,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             doc,
             fields,
             field_info,
+            keys,
             stability,
             dates,
         });
@@ -736,6 +766,35 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             #name::#v { #(#binds,)* .. } => CallerFields { #(#sets,)* ..CallerFields::default() }
         });
     }
+    // KS1: one way to read a request. A request is read once as a JSON value, its op picked by name and each
+    // argument read alone as its own type, the same reads the argument check above makes, so the kernel carries
+    // one copy of each argument's reading code instead of a second one through serde's tagged-enum buffer.
+    let op_names: Vec<&String> = rows.iter().map(|r| &r.op).collect();
+    let parse_arms = rows.iter().map(|r| {
+        let v = &r.variant;
+        let op = &r.op;
+        match &r.fields {
+            None => quote! { #op => Ok(#name::#v) },
+            Some(fs) => {
+                let sets = fs.iter().zip(&r.field_info).zip(&r.keys).map(|(((f, t), (opt, _, _)), key)| {
+                    let missing = if type_text(t).starts_with("Option<") {
+                        quote! { None }
+                    } else if *opt {
+                        quote! { ::core::default::Default::default() }
+                    } else {
+                        quote! { return Err(<serde_json::Error as serde::de::Error>::missing_field(#key)) }
+                    };
+                    quote! {
+                        #f: match obj.remove(#key) {
+                            Some(x) => serde_json::from_value::<#t>(x)?,
+                            None => #missing,
+                        }
+                    }
+                });
+                quote! { #op => Ok(#name::#v { #(#sets),* }) }
+            }
+        }
+    });
     let n = rows.len();
 
     Ok(quote! {
@@ -787,6 +846,91 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             /// Hand the request to its handler: the method of the op's own name.
             pub(crate) fn route(self, h: &mut #handler) -> #answer {
                 match self { #(#route_arms),* }
+            }
+        }
+
+        impl #name {
+            /// Every op's name, as on the wire, in declaration order.
+            pub const OP_NAMES: &'static [&'static str] = &[#(#op_names),*];
+
+            /// Read a request from a JSON value: the op by its `op` field, then each argument alone (KS1).
+            pub fn from_json_value(v: serde_json::Value) -> Result<Self, serde_json::Error> {
+                use serde::de::Error as _;
+                let mut v = v;
+                let Some(obj) = v.as_object_mut() else {
+                    return Err(serde_json::Error::custom(format!(
+                        "invalid type: {}, expected internally tagged enum {}",
+                        serde::de::Unexpected::Other("not a map"),
+                        stringify!(#name)
+                    )));
+                };
+                let op = match obj.remove("op") {
+                    Some(serde_json::Value::String(s)) => s,
+                    Some(_) => return Err(serde_json::Error::custom("invalid type for `op`, expected a string")),
+                    None => return Err(serde_json::Error::missing_field("op")),
+                };
+                match op.as_str() {
+                    #(#parse_arms,)*
+                    other => Err(serde_json::Error::unknown_variant(other, Self::OP_NAMES)),
+                }
+            }
+        }
+
+        impl<'de> serde::Deserialize<'de> for #name {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                // The op is checked where it is read, as serde's tagged enum did, so an unknown op's message (and
+                // its position in the text) is unchanged; the other fields are kept as JSON values for
+                // `from_json_value`.
+                // The op's name, checked against the table as it is read.
+                struct Op;
+                impl<'de> serde::de::DeserializeSeed<'de> for Op {
+                    type Value = String;
+                    fn deserialize<D: serde::Deserializer<'de>>(self, d: D) -> Result<String, D::Error> {
+                        d.deserialize_str(self)
+                    }
+                }
+                impl<'de> serde::de::Visitor<'de> for Op {
+                    type Value = String;
+                    fn expecting(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {
+                        f.write_str("variant identifier")
+                    }
+                    fn visit_str<E: serde::de::Error>(self, op: &str) -> Result<String, E> {
+                        if #name::OP_NAMES.contains(&op) {
+                            Ok(op.to_string())
+                        } else {
+                            Err(E::unknown_variant(op, #name::OP_NAMES))
+                        }
+                    }
+                }
+                struct Fields;
+                impl<'de> serde::de::Visitor<'de> for Fields {
+                    type Value = serde_json::Map<String, serde_json::Value>;
+                    fn expecting(&self, f: &mut ::core::fmt::Formatter) -> ::core::fmt::Result {
+                        f.write_str(concat!("internally tagged enum ", stringify!(#name)))
+                    }
+                    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Self::Value, A::Error> {
+                        use serde::de::Error as _;
+                        let mut out = serde_json::Map::new();
+                        let mut seen = false;
+                        while let Some(k) = m.next_key::<String>()? {
+                            if k == "op" && !seen {
+                                seen = true;
+                                let op = m.next_value_seed(Op)?;
+                                out.insert(k, serde_json::Value::String(op));
+                            } else {
+                                let v: serde_json::Value = m.next_value()?;
+                                out.insert(k, v);
+                            }
+                        }
+                        if !seen {
+                            return Err(A::Error::missing_field("op"));
+                        }
+                        Ok(out)
+                    }
+                }
+                use serde::de::Error as _;
+                let obj = d.deserialize_any(Fields)?;
+                Self::from_json_value(serde_json::Value::Object(obj)).map_err(D::Error::custom)
             }
         }
 

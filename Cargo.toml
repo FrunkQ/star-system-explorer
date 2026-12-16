@@ -56,6 +56,41 @@ codegen-units = 1
 inherits = "release"
 opt-level = 2
 
+# KS1 (kernel trim, 16 Dec 2026): crates off the hot paths (importers, packs, records, rules, names, catalogues,
+# the op table) are built for size. Measured on main 81545dac: 0.94 MiB smaller after wasm-opt. "s" changes code
+# size and speed, never arithmetic (no fast-math, no fused multiply-add), so every golden is unchanged. A crate that
+# turns hot (a tick loop, a per-tile pass) goes back to the profile's opt-level 2 by deleting its line here.
+[profile.wasm-release.package.sse-import-v3]
+opt-level = "s"
+[profile.wasm-release.package.sse-codes]
+opt-level = "s"
+[profile.wasm-release.package.sse-pack]
+opt-level = "s"
+[profile.wasm-release.package.sse-sift]
+opt-level = "s"
+[profile.wasm-release.package.sse-catalogue]
+opt-level = "s"
+[profile.wasm-release.package.sse-names]
+opt-level = "s"
+[profile.wasm-release.package.sse-chronicle]
+opt-level = "s"
+[profile.wasm-release.package.sse-record]
+opt-level = "s"
+[profile.wasm-release.package.sse-trigger]
+opt-level = "s"
+[profile.wasm-release.package.sse-activity]
+opt-level = "s"
+[profile.wasm-release.package.sse-logic]
+opt-level = "s"
+[profile.wasm-release.package.sse-sector-io]
+opt-level = "s"
+[profile.wasm-release.package.sse-op-table]
+opt-level = "s"
+[profile.wasm-release.package.sse-builtin]
+opt-level = "s"
+[profile.wasm-release.package.serde_json]
+opt-level = "s"
+
 # The formation suite's population tests run 10,000 systems; optimise it in
 # test builds too (same IEEE arithmetic, no fast-math, so results are unchanged).
 # Measured motion (RW17) sums thousands of series terms for each placed date.
