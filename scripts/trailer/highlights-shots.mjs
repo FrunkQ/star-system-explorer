@@ -54,6 +54,14 @@ async function setCamera(page, mode) {
   }, mode);
 }
 
+/** The cave shots' last touch: Drone on, then wait for the ground's fine character (`data-ground-landforms`, any
+ * value) so the walls don't switch from smooth to roughened mid-shot (about 4 s in, run 8); the busy words that follow
+ * are the settle's to wait out. */
+async function caveReady(page) {
+  await page.locator("[data-drone]").first().check({ timeout: 10000 });
+  await page.waitForSelector("[data-surface][data-ground-landforms]", { timeout: 120000 }).catch(() => {});
+}
+
 export const SHOTS = [
   {
     id: "00-grand-zoom",
@@ -362,9 +370,19 @@ export const SHOTS = [
     // toCaveMouth lands 60 m west of a skylight (PR 1173), facing east with the lander between. Drone lifts the eye
     // over the lander; a short drag down and left tilts the view onto the pit, 23 m north (caves thread, 13 Dec).
     prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec),
-    async ready(page) {
-      await page.locator("[data-drone]").first().check({ timeout: 10000 });
-    },
+    ready: caveReady,
+    settleMs: 8000,
+    move: { drag: [-60, 200] },
+  },
+  {
+    // The same pit at dusk (sun about 7 degrees up): the caves thread's low-sun test of the walls and floors.
+    id: "18b-cave-mouth-dusk",
+    spare: true,
+    words: "Caves to find and explore",
+    secs: 4,
+    hash: (c) => worldLink(c, "body:2/body:0", "body"),
+    prepare: (page, ctx, rec) => toCaveMouth(page, ctx, rec, "dusk"),
+    ready: caveReady,
     settleMs: 8000,
     move: { drag: [-60, 200] },
   },

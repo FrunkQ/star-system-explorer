@@ -126,17 +126,17 @@ async function findOpening(ctx) {
 }
 
 /** Stand `back_m` west of a cave opening: Land arrives facing east at its lander, so the opening is ahead. */
-async function nearCave(page, ctx, rec, back_m) {
+async function nearCave(page, ctx, rec, back_m, time = "midday") {
   const o = await findOpening(ctx);
   if (!o) return void (rec.note = "the kernel's cave survey found no opening in any of the Moon's tube fields");
   const lon = o.lon - ((back_m / 1000 / MOON_RADIUS_KM) * (180 / Math.PI)) / Math.max(0.05, Math.cos((o.lat * Math.PI) / 180));
-  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${o.lat.toFixed(6)},${lon.toFixed(6)}&time=midday`));
+  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${o.lat.toFixed(6)},${lon.toFixed(6)}&time=${time}`));
   await onTheGround(page);
   // Land's own word on the nearest opening it cut into the ground: kind|east,north of the landing (m)|width (m).
   const near = await page.locator("[data-surface]").first().getAttribute("data-cave-near").catch(() => null);
   rec.note = `${back_m} m west of a ${o.what}, at ${o.lat.toFixed(4)},${o.lon.toFixed(4)}; Land's nearest opening ${near ?? "none"}`;
 }
-const toCaveMouth = (page, ctx, rec) => nearCave(page, ctx, rec, 60);
+const toCaveMouth = (page, ctx, rec, time) => nearCave(page, ctx, rec, 60, time);
 
 /** Walk on into the cave (once the ground hands over to true 3D, GU10, walking over an opening drops in). */
 async function intoTheCave(page, ctx, rec) {
