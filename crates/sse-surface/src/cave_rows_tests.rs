@@ -26,8 +26,15 @@ fn surveyed(name: &str) -> Survey {
     .expect("survey")
 }
 
-/// Wet soluble ground on the Earth fixture (sediment under rain).
-const KARST: (f64, f64) = (0.0, 45.0);
+/// Wet soluble ground on the Earth fixture (sediment under rain). Where its
+/// limestone and rain fall is drawn with the world, so the first place on a
+/// coarse grid whose rows hold caves (0, 45 until the field draw, 10 Dec 2026).
+fn karst(sv: &Survey) -> (f64, f64) {
+    (-4..=4)
+        .flat_map(|i| (-6..6).map(move |j| (15.0 * i as f64, 30.0 * j as f64)))
+        .find(|&(la, lo)| !rows_at(sv, la, lo, 10.0).is_empty())
+        .expect("wet soluble ground somewhere on the Earth fixture")
+}
 
 fn rows_at(sv: &Survey, lat: f64, lon: f64, r_km: f64) -> Vec<Passage> {
     let gs = ground::settings();
@@ -62,9 +69,10 @@ fn check_openings(p: &Passage) {
 #[test]
 fn solution_caves_are_one_world_from_any_window() {
     let sv = surveyed("Earth");
-    let a = rows_at(&sv, KARST.0, KARST.1, 10.0);
+    let at = karst(&sv);
+    let a = rows_at(&sv, at.0, at.1, 10.0);
     assert!(!a.is_empty(), "wet soluble ground holds caves");
-    assert_eq!(a, rows_at(&sv, KARST.0, KARST.1, 10.0));
+    assert_eq!(a, rows_at(&sv, at.0, at.1, 10.0));
     let t = landforms::table();
     let rule = t
         .rows

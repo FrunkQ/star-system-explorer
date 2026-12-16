@@ -22,31 +22,32 @@
       "climate": "u:sol/sys:0/body:3|climate-v1|orbit|4500000kyr|d0cac7e2c819a46c",
       "deposits": 0,
       "features": {
-        "continent": 7,
+        "continent": 3,
         "deep": 1,
-        "ice-cap": 15,
-        "island": 21,
+        "ice-cap": 17,
+        "island": 26,
         "lake": 3,
         "mine": 20,
         "ocean": 1,
-        "peak": 17,
+        "peak": 10,
         "port": 12,
-        "range": 18,
+        "range": 11,
+        "sea": 7,
         "settlement": 40
       },
       "first_names": [
-        "Nahal Ocean",
-        "Lake Isbe",
-        "Lake Drinymar",
-        "Lake Uldri",
-        "Cosara"
+        "Pael Ocean",
+        "Sea of Isor",
+        "Sea of Marzen",
+        "Sea of Ulnythu",
+        "Sea of Driursa"
       ],
-      "layers": "ec61887dbf59d9703ebcd46df3b53903289e958623e42b2b42787638b8be0a3f",
-      "register": "765c61081c65b487f2aa3c29e143758611fffcd7be7fd53fe708840520628a64",
+      "layers": "ce1cc909fa4dfe77ed85642f44e72f714596397505b61221462c031348bf14c8",
+      "register": "bc256abbbfd8cbe2702a7a9ef14b5f5e4e1ceadd1532a8c9c58b47b026788827",
       "tiles": [
-        "aaeb06c4b3a508e383fee61cd8a28f68cbb9e21a056c653e7ec61d768871e32d",
-        "9e333c4a60c967704e68678b2b6bc83fca6261ad788bfcecaa70a05dfbcab52b",
-        "66a20d01c36badf251a96fad5e98671860cd56aca7e9fd7325afae72f2301631"
+        "e7e5bb3f1796110dc8513c5dbc8c01ae93a06cc0c7cee76024e52ec7242ce86e",
+        "eb8cea28a2f6565e9f8f2ae07310cc9cf4fdb39c524337cc0fbb129106a5a6a0",
+        "232071dd80ff9dd2a20fdfc2464d185773485d35b7bd009be80f2f6eb3f64f34"
       ]
     },
     {
@@ -55,28 +56,28 @@
       "built": 2,
       "cells": 1,
       "climate": "u:sol/sys:0/body:3/moon:1|climate-v1|orbit|4500000kyr|3f859691d16f033c",
-      "deposits": 601,
+      "deposits": 559,
       "features": {
         "base": 2,
-        "crater": 1243,
+        "crater": 1149,
         "deep": 1,
-        "peak": 6,
-        "plains": 42,
-        "range": 6
+        "peak": 4,
+        "plains": 45,
+        "range": 4
       },
       "first_names": [
-        "Orri Range",
-        "Mount Orbe",
-        "Venelmi Range",
-        "Mount Mior",
-        "Ororbe Range"
+        "Tororor Range",
+        "Mount Zenhalmar",
+        "Kavel Range",
+        "Mount Velthu",
+        "Rizenthu Range"
       ],
-      "layers": "9c7341e28a319bb5bf415b55054d2690e94099e327f0e9aaacf5bf89e4412f53",
-      "register": "6fb8c9c054f523bc136b6939f96c9b141550a2d444a487a05a4425068b52c6f8",
+      "layers": "03613d15dded7dbfa3d24081928dd0af2d007cee47ce8680e033bfccab31dad9",
+      "register": "f816a92475093b891d457a9ba8aa33856ca54f24f8954b74127dd25c95651e69",
       "tiles": [
-        "c28e9e0121bb9da3680728f807d749685a35f818c0bd1f337172e87ae21aff79",
-        "e59aa1affdfb9067367c73ce42fdabfded21634aacd9417cc2ab130e20f434f7",
-        "7a09c3861abc41284c742b4657fe624675ce0cfd5661ef3fdfcd119feec616f2"
+        "417c35ee69729bd525d7a3d6e6161f140abdeb98fdce4a1dde95861dc52cdea9",
+        "4b46065d20b1938c447d461f51ce5b2ebf9d9e9aba4f59265babd92a996e4a2e",
+        "eb0fbe478de2c95402918611ce295b10ec23af2e17fde55e575e921fb995e882"
       ]
     }
   ]

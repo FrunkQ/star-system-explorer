@@ -212,6 +212,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("orbit.semi_major_axis", "semi-major axis of an orbit"),
     ("orbit.eccentricity", "orbital eccentricity, 0 for a circle"),
     ("orbit.period", "sidereal orbital period"),
+    ("orbit.one_minus_e_squared", "one less an orbit's eccentricity squared"),
+    ("orbit.precession_rate", "rate at which an orbit's closest point turns"),
     (
         "orbit.total_mass",
         "sum of the two masses in a two-body orbit",
@@ -750,6 +752,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ocean.sea_air_exchange", "heat the sea gives the air per square metre per kelvin of difference"),
     ("ocean.band_sea_area", "sea area of one latitude band"),
     ("ocean.sink_warming", "how much warmer the sea stays where the overturning's water sinks and gives up its heat"),
+    ("surface.moisture_reach", "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again"),
+    ("surface.rain_reach", "distance over which passing air rains out its water to 1/e, before the land gives any back"),
     ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
     ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
     ("surface.night_inversion", "how far the ground cools below the air above it at night (K)"),

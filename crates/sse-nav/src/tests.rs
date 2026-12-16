@@ -92,9 +92,11 @@ fn ideal() -> NavSystem {
         belts: None,
         air: None,
         day_s: None,
+        motion: None,
     };
     NavSystem {
         name: "ideal".into(),
+        star_name: None,
         star_mass_msun: 1.0,
         star_luminosity_lsun: 1.0,
         star_radius_rsun: 1.0,

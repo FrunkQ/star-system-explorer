@@ -929,6 +929,7 @@ pub fn protoplanets(
                 by_group: by,
                 gas,
                 giant_share: 0.0,
+                angles: None,
             }
         })
         .collect()

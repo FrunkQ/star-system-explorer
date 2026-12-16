@@ -487,7 +487,11 @@ export function carryProgram() {
     }).Else(() => {
       // A storm turns as one body: Ψ' = Ψ + D (1 − G), D the near storms' drift against Ψ here, weighted by 1 − shield.
       const psi0 = bandPsi(lat, lon).add(ed.w);
-      const dd = float(1e-3);
+      // A step, degrees, wider than the processor's 1e-4: the drift term is Ω a² times a difference of sin(lat) and the
+      // shield a difference of storm distances, and in floats a 1e-3 step left a ten-thousandth of the wind in rounding,
+      // enough to move a first read near a storm by hundreds of kilometres (Neptune's third storm on the field draws,
+      // 12 Dec 2026). The fields change over hundreds of kilometres, so 1 km of step costs nothing in truncation.
+      const dd = float(1e-2);
       // At the place and a step either way: [G, Σ x, Σ x δ] for north, south, east, west and here.
       const gN = float(1).toVar();
       const gS = float(1).toVar();

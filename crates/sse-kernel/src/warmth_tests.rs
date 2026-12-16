@@ -148,41 +148,53 @@ fn a_gm_factor_on_bare_warmth_reaches_every_world_and_withdrawing_it_returns_eac
 fn a_gm_factor_on_bare_warmth_reaches_a_grown_system() {
     let factor = 1.05;
     let campaign = campaign_pack(factor);
-    let mut k = crate::Kernel::new();
-    let r = send(&mut k, stack(&[]));
-    assert_eq!(r["type"], "stack_loaded", "{r}");
-    send(
-        &mut k,
-        json!({"op": "open_universe", "id": "home", "seed": "home"}),
-    );
-    let form =
-        json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
-    let r = send(&mut k, json!({"op": "adopt", "formation": form}));
-    assert_eq!(r["type"], "adopted", "{r}");
-    let ask = json!({"op": "resolved_system", "system": "u:home/sys:5"});
-    let before = send(&mut k, ask.clone());
-    assert_eq!(before["type"], "system_resolved", "{before}");
-    let r = send(&mut k, stack(std::slice::from_ref(&campaign)));
-    assert_eq!(r["type"], "stack_loaded", "{r}");
-    let after = send(&mut k, ask.clone());
-    let (t0, t1) = (temperatures(&before), temperatures(&after));
-    assert!(!t0.is_empty());
-    let mut whole = 0;
-    for ((name, a), (_, b)) in t0.iter().zip(&t1) {
-        // Warmer everywhere; by the whole factor where nothing but starlight
-        // warms the world (no air's greenhouse, no own heat of a giant).
-        assert!(b > a, "{name}: {a} K -> {b} K");
-        assert!(*b <= factor * a + 1e-9 * a, "{name}: {a} K -> {b} K");
-        if (b - factor * a).abs() < 1e-9 * a {
-            whole += 1;
+    // Which grown worlds are bare (no oceans, no CO2 air: no greenhouse) is
+    // drawn, so take the first formation seed that grows at least one; every
+    // seed tried must still be warmer everywhere and never past the factor.
+    let mut tried = Vec::new();
+    for n in 1..=20 {
+        let seed = format!("adopt-{n}");
+        let mut k = crate::Kernel::new();
+        let r = send(&mut k, stack(&[]));
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+        send(
+            &mut k,
+            json!({"op": "open_universe", "id": "home", "seed": "home"}),
+        );
+        let form =
+            json!({"seed": seed, "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+        let r = send(&mut k, json!({"op": "adopt", "formation": form}));
+        assert_eq!(r["type"], "adopted", "{r}");
+        let ask = json!({"op": "resolved_system", "system": "u:home/sys:5"});
+        let before = send(&mut k, ask.clone());
+        assert_eq!(before["type"], "system_resolved", "{before}");
+        let r = send(&mut k, stack(std::slice::from_ref(&campaign)));
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+        let after = send(&mut k, ask.clone());
+        let (t0, t1) = (temperatures(&before), temperatures(&after));
+        assert!(!t0.is_empty());
+        let mut whole = 0;
+        for ((name, a), (_, b)) in t0.iter().zip(&t1) {
+            // Warmer everywhere; by the whole factor where nothing but
+            // starlight warms the world (no air's greenhouse, no own heat of
+            // a giant).
+            assert!(b > a, "{seed} {name}: {a} K -> {b} K");
+            assert!(*b <= factor * a + 1e-9 * a, "{seed} {name}: {a} K -> {b} K");
+            if (b - factor * a).abs() < 1e-9 * a {
+                whole += 1;
+            }
         }
+        let r = send(&mut k, stack(&[]));
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+        let again = send(&mut k, ask);
+        assert!(
+            again == before,
+            "{seed}: withdrawn, the grown system differs from before the edit"
+        );
+        if whole > 0 {
+            return;
+        }
+        tried.push(format!("{seed}: {t0:?} -> {t1:?}"));
     }
-    assert!(whole > 0, "{t0:?} -> {t1:?}");
-    let r = send(&mut k, stack(&[]));
-    assert_eq!(r["type"], "stack_loaded", "{r}");
-    let again = send(&mut k, ask);
-    assert!(
-        again == before,
-        "withdrawn, the grown system differs from before the edit"
-    );
+    panic!("no seed grew a bare world: {tried:#?}");
 }

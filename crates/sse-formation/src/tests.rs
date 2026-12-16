@@ -641,7 +641,13 @@ fn metals_companions_and_records() {
     }
     assert!(seen_trunc && seen_cb);
     // The history records the disc: forms and clears events, disc slices until it clears.
-    let h = FormationHistory::form(sun_manifest()).unwrap();
+    // A calm birth cluster, so the disc lives long enough to be sliced: the drawn
+    // ultraviolet can clear a disc at the 0.1 Myr floor (7 in 60 suns with the
+    // new draws, 4 in 60 with the old), and the sun's own draw became one at the
+    // draw change (6 Dec 2026).
+    let mut m = sun_manifest();
+    m.inherit_pins.fuv_g0 = Some(10.0);
+    let h = FormationHistory::form(m).unwrap();
     assert!(h.events.iter().any(|e| e.kind == "disc.forms"));
     let clears = h.events.iter().find(|e| e.kind == "disc.clears").unwrap();
     assert_eq!(clears.t_myr, h.disc.t_disperse);

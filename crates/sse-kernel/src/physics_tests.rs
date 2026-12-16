@@ -70,7 +70,7 @@ fn field_read_of(packs: Vec<serde_json::Value>) -> (serde_json::Value, serde_jso
     let r = send(serde_json::json!({"op": "load_stack", "packs": packs}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}));
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let adopted = send(serde_json::json!({"op": "adopt", "formation": form}));
     assert_eq!(adopted["type"], "adopted", "{adopted}");
     let r = send(serde_json::json!({"op": "read_field", "system": "u:home/sys:5"}));

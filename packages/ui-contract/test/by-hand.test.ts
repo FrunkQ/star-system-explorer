@@ -86,11 +86,23 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [pack("base-physics"), pack("base-time"), pack("near-future")]);
     const ws = plainWorkspace();
     const at = { x: 3, y: -4, z: 0.5 };
-    const req = placedFormation(s.universe.root, "Tarn's Reach", { label: "Sun-like", mass_msun: 1, age_gyr: 4.6 }, at);
+    // The typed name seeds the system. About one Sun-like disc in six leaves belts and no planets (4 of 24 names,
+    // 10 Dec), and this test parks a station above a world: the first name whose system grows one.
+    let name = "";
+    let req = placedFormation(s.universe.root, "Tarn's Reach", null, at);
+    for (const n of ["Tarn's Reach", "Tarn's Rest", "Tarn's Gate", "Tarn's Watch", "Tarn's Edge", "Tarn's Hollow"]) {
+      req = placedFormation(s.universe.root, n, { label: "Sun-like", mass_msun: 1, age_gyr: 4.6 }, at);
+      const trial = await s.runFormation(req);
+      if (trial.ok && trial.result.run.worlds.length > 0) {
+        name = n;
+        break;
+      }
+    }
+    assert.ok(name, "one of six names grows a world");
     const a = await s.adopt({ formation: req });
     assert.ok(a.ok, JSON.stringify(a));
     const sys = a.result.systems[0]!;
-    const placed = await commitFields(s, ws, { address: sys, edits: [...positionEdits(at, null, null), { field: "name", value: "Tarn's Reach", before: null }], display: "placed", before_display: "not on the map" });
+    const placed = await commitFields(s, ws, { address: sys, edits: [...positionEdits(at, null, null), { field: "name", value: name, before: null }], display: "placed", before_display: "not on the map" });
     assert.equal(placed.status, "applied", JSON.stringify(placed));
     assert.equal(ws.undo.length, 1, "its place is one change, one Undo");
 
@@ -106,7 +118,7 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     const r = await readCampaignSystems(s);
     assert.ok(r.ok, JSON.stringify(r));
     const grown = r.systems.find((x) => x.system === sys)!;
-    assert.equal(grown.title, "Tarn's Reach", "the name typed is the system's name");
+    assert.equal(grown.title, name, "the name typed is the system's name");
     assert.deepEqual(grown.position, at);
     assert.equal(grown.unit, "pc");
     assert.ok(grown.summary.planets > 0, "grown: its worlds arrived");

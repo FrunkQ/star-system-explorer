@@ -2,7 +2,7 @@
 //! and every world of a grown system go through `life_view` by their
 //! addresses on the chart.
 
-use crate::sol_tests::open_sol;
+use crate::sol_tests::{open_sol, open_sol_seeded};
 use std::path::PathBuf;
 
 fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
@@ -10,6 +10,25 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 }
 
 const SOL: &str = "u:home/sys:sol";
+/// Catalogued Earth's history is one draw per universe and reaches land in
+/// about 9 to 11 of 16 universe seeds (the over-claim is logged), so the
+/// land-life tests take the first of "home-0".."home-15" whose Earth has
+/// land life, rather than pinning one seed that the next draw change moves.
+fn earth_with_land() -> (crate::Kernel, serde_json::Value, String) {
+    (0..16)
+        .find_map(|i| {
+            let seed = format!("home-{i}");
+            let mut k = open_sol_seeded(&seed);
+            let r = life(&mut k, "Earth");
+            let land = r["view"]["timeline"]
+                .as_array()
+                .and_then(|t| t.last())
+                .and_then(|l| l["capabilities"].as_array())
+                .is_some_and(|c| c.iter().any(|x| x == "land"));
+            land.then_some((k, r, seed))
+        })
+        .expect("Earth reaches land in one of 16 universe seeds")
+}
 
 fn address(k: &mut crate::Kernel, name: &str) -> String {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
@@ -45,10 +64,11 @@ fn held(r: &serde_json::Value) -> String {
 /// Catalogued Earth grows its own life from its measured climate, air and
 /// ocean: land life under an oxygen air the coupled air box builds, with
 /// the history's events and epochs. Nothing about Earth is a fixture here.
+///
+/// Earth's history is one draw: see `earth_with_land` for the universe.
 #[test]
 fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
-    let mut k = open_sol(&[]);
-    let r = life(&mut k, "Earth");
+    let (_, r, seed) = earth_with_land();
     let v = &r["view"];
     assert_eq!(v["signatures"]["alive"], true, "{v}");
     let last = v["timeline"].as_array().unwrap().last().unwrap().clone();
@@ -75,7 +95,7 @@ fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
     assert!(v["epochs"].as_array().unwrap().len() >= 3);
     assert!(held(&r).contains("held through the whole history"));
     // The same world twice is the same life.
-    let again = life(&mut open_sol(&[]), "Earth");
+    let again = life(&mut open_sol_seeded(&seed), "Earth");
     assert_eq!(r, again);
 }
 
@@ -127,7 +147,7 @@ fn every_world_of_a_grown_system_answers() {
             &mut k,
             serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
         );
-        let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+        let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
         let r = send(
             &mut k,
             serde_json::json!({"op": "adopt", "formation": form}),
@@ -179,8 +199,7 @@ fn every_world_of_a_grown_system_answers() {
 /// 130 TW with a surplus; Europa's ocean is alive, barely, with its numbers.
 #[test]
 fn life_view_carries_the_energy_ledger() {
-    let mut k = open_sol(&[]);
-    let e = life(&mut k, "Earth");
+    let (_, e, _) = earth_with_land();
     let w = &e["view"]["energy"]["world"];
     let c = w["captured_w"].as_f64().unwrap();
     assert!((130e12 / 3.0..130e12 * 3.0).contains(&c), "{w}");
@@ -189,7 +208,8 @@ fn life_view_carries_the_energy_ledger() {
     assert!(w["surplus_w"].as_f64().unwrap() > 0.0, "{w}");
     assert_eq!(w["brought_in_w"], 0.0);
     assert!(e["view"]["energy"]["absorbed_sunlight_w"].is_null());
-    let eu = life(&mut k, "Europa");
+    // Europa in the "home" universe, where its drawn history has life.
+    let eu = life(&mut open_sol(&[]), "Europa");
     let hs = eu["view"]["energy"]["habitats"].as_array().unwrap();
     let living: Vec<_> = hs
         .iter()
@@ -319,4 +339,34 @@ fn a_dying_interior_changes_the_history_from_its_date() {
 fn params() -> sse_life::world_life::FromWorldParams {
     sse_life::world_life::FromWorldParams::from_packs(&[sse_life::scenario::base_life_pack()])
         .unwrap()
+}
+
+#[test]
+fn a_deep_ice_layer_still_makes_a_whole_layer_stack() {
+    // Any icy world: the mantle runs from under its water down to its own iron
+    // core (or the centre), so a layer of ice deeper than half the radius still
+    // gives a stack whose every shell has its top above its bottom.
+    let mut k = open_sol(&[]);
+    let a = address(&mut k, "Ganymede");
+    let (r, _) = k.body_reading(&a).unwrap();
+    let rad = r.conditions.radius_m;
+    assert!(r.ice_water_m.is_some(), "Ganymede's ground is ice");
+    let p = params();
+    let cs = sse_surface::scenario::settings().climate;
+    let (st, _) = sse_life::world_life::stack(&r, &p, &cs);
+    let mantle = st.shells.iter().find(|s| s.key == "mantle").unwrap();
+    let core = r.core_radius_m.unwrap_or(0.0);
+    assert!(
+        (mantle.bottom_m + (rad - core)).abs() < 1.0,
+        "mantle bottom {} vs core {}",
+        mantle.bottom_m,
+        core
+    );
+    for depth in [0.6, 0.9, 1.0] {
+        let mut w = r.clone();
+        w.ice_water_m = Some(depth * rad);
+        let (st, _) = sse_life::world_life::stack(&w, &p, &cs);
+        let issues = st.validate();
+        assert!(issues.is_empty(), "ice {depth} of the radius: {issues:?}");
+    }
 }

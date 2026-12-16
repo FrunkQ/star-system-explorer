@@ -22,8 +22,23 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
     open_sol_with(&[], extra)
 }
 
+/// `open_sol` in a universe of another seed (the address stays `u:home`).
+/// Earth's own history is one draw of the life model; a test of what that
+/// history usually reaches names a seed where it does.
+pub(crate) fn open_sol_seeded(seed: &str) -> crate::Kernel {
+    open_sol_in(seed, &[], &[])
+}
+
 /// `open_sol` with more packs on top of the sheet and base-physics.
 pub(crate) fn open_sol_with(
+    more: &[serde_json::Value],
+    extra: &[(&str, &str, serde_json::Value)],
+) -> crate::Kernel {
+    open_sol_in("home", more, extra)
+}
+
+fn open_sol_in(
+    seed: &str,
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -42,7 +57,7 @@ pub(crate) fn open_sol_with(
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(
         &mut k,
-        serde_json::json!({"op":"open_universe","id":"home","seed":"home"}),
+        serde_json::json!({"op":"open_universe","id":"home","seed":seed}),
     );
     let pack: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
@@ -1421,9 +1436,50 @@ fn airless_ground_weathers_with_exposure_age() {
     assert!(least < 200, "young craters stay fresher: {least}");
     // PQ9: young craters' rays lay fresh soil far past their blankets, so a
     // real share of the Moon looks fresher than mature ground (it was 2% of
-    // these samples with blankets alone).
-    let fresh = all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64;
-    assert!(fresh > 0.06, "rays reach past the blankets: {fresh}");
+    // these samples with blankets alone). How much is one drawn history's
+    // luck (its few young large craters): over ten universes it ran from
+    // 0.2% to 23% (8 Dec 2026), so this is a population claim, narrowed with
+    // Alex's yes: across eight universes' Moons the mean fresh share is
+    // twice the blankets-only share.
+    let fresh_of = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        let moon = r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == "Moon")
+            .map(|(a, _)| a.clone())
+            .unwrap();
+        let s = send(
+            k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":moon,"limit":0,"tiles":tiles}),
+        );
+        let all: Vec<u64> = s["survey"]["tiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|t| {
+                t["maturity"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_u64().unwrap())
+            })
+            .collect();
+        all.iter().filter(|x| **x < 200).count() as f64 / all.len() as f64
+    };
+    let shares: Vec<f64> = (0..8)
+        .map(|i| {
+            let seed = if i == 0 {
+                "home".to_string()
+            } else {
+                format!("home-{i}")
+            };
+            fresh_of(&mut open_sol_in(&seed, &[], &[]))
+        })
+        .collect();
+    let fresh = shares.iter().sum::<f64>() / shares.len() as f64;
+    assert!(fresh > 0.04, "rays reach past the blankets: {shares:?}");
     let earth = survey(&mut k, "Earth");
     assert!(
         earth["survey"]["weathering"].is_null(),
@@ -2411,7 +2467,12 @@ fn snow_and_frost_follow_the_date() {
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
     // Any year will do: the dates step through it by quarters.
-    let now = r["at_s"].as_i64().unwrap_or_else(crate::clock::present_s);
+    let now = r["at_s"]
+        .as_i64()
+        // The universe's present (Sol's measured date). A bare "2026 years" counted from the Big Bang put these
+        // dates 13.8 Gyr before the measured orbits, where they read 38 km/s for Earth and a year phase stuck
+        // near perihelion.
+        .unwrap_or_else(crate::clock::present_s);
     let facts = r["facts"].as_object().unwrap().clone();
     // By 2° band of the north: [sea, frozen sea, land, white land] samples.
     // PQ15c: ground samples where lying snow or frost hides only part of the
@@ -2529,7 +2590,12 @@ fn frost_edge_mixes_ground_and_frost() {
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
-    let now = r["at_s"].as_i64().unwrap_or_else(crate::clock::present_s);
+    let now = r["at_s"]
+        .as_i64()
+        // The universe's present (Sol's measured date). A bare "2026 years" counted from the Big Bang put these
+        // dates 13.8 Gyr before the measured orbits, where they read 38 km/s for Earth and a year phase stuck
+        // near perihelion.
+        .unwrap_or_else(crate::clock::present_s);
     let facts = r["facts"].as_object().unwrap().clone();
     let (mars, _) = facts.iter().find(|(_, f)| f["name"] == "Mars").unwrap();
     // [snow share 0-255, albedo] of each northern sample.
@@ -3296,4 +3362,56 @@ fn jupiters_belts_and_zones_stand_against_hubble() {
         wide >= 6.0,
         "the belt is {wide:.0} degrees wide, Hubble's about 11"
     );
+}
+
+/// Earth's place in its year at the dates a season is drawn for: from the
+/// universe's present, a quarter-year on moves it a quarter turn, at its own
+/// speed (29.3 to 30.3 km/s). A date counted from the Big Bang instead of
+/// the present gave 38 km/s and a phase stuck near 0 (15 Dec 2026).
+#[test]
+fn earths_year_turns_a_quarter_each_quarter() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap();
+    let (earth, _) = facts.iter().find(|(_, f)| f["name"] == "Earth").unwrap();
+    let now = r["at_s"].as_i64().unwrap_or_else(crate::clock::present_s);
+    let quarter = sse_core::math::round(sse_core::sheet::YR_JULIAN / 4.0) as i64;
+    let times: Vec<i64> = (0..5)
+        .flat_map(|q| [now + q * quarter - 60, now + q * quarter + 60])
+        .collect();
+    let o = send(
+        &mut k,
+        serde_json::json!({"op":"orbits_at","system":SOL,"at_s":times}),
+    );
+    let e = o["bodies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["address"] == earth.as_str())
+        .unwrap()
+        .clone();
+    let at = e["at"].as_array().unwrap();
+    let r_of = |i: usize| -> [f64; 3] { [0, 1, 2].map(|j| at[i]["r_m"][j].as_f64().unwrap()) };
+    let mut last: Option<f64> = None;
+    for q in 0..5 {
+        let (a, b) = (r_of(2 * q), r_of(2 * q + 1));
+        let v = sse_core::math::sqrt((0..3).map(|j| (b[j] - a[j]) * (b[j] - a[j])).sum::<f64>())
+            / 120.0;
+        assert!(
+            (29_200.0..30_400.0).contains(&v),
+            "quarter {q}: Earth at {v:.0} m/s"
+        );
+        let ph = at[2 * q]["phase_deg"].as_f64().unwrap();
+        if let Some(p) = last {
+            let step = (ph - p).rem_euclid(360.0);
+            assert!(
+                (80.0..100.0).contains(&step),
+                "quarter {q}: Earth moved {step:.1} degrees in a quarter-year"
+            );
+        }
+        last = Some(ph);
+    }
 }

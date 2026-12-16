@@ -11,14 +11,13 @@
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
-  import { createShare, type Share } from "./share.svelte.ts";
-  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
-  import { APP_VERSION } from "./share.svelte.ts";
+  import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -35,7 +34,8 @@
   import { WALKED_PREF, withWalked, walkedList, guideShown, packIntros, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import ReportThis from "./report/ReportThis.svelte";
-  import { browserName, notePress, recentPresses, setReportDoor, type ReportContext } from "./report/report.ts";
+  import { browserName, errorQuestion, notePress, quietError, recentPresses, setAskDoor, setReportDoor, type ReportContext } from "./report/report.ts";
+  import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
   import { BUILD, buildLine } from "./site.ts";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -53,6 +53,7 @@
   import storyStarters from "../../views/story-finder/src/starters.json";
   import { showReference } from "../../ui-contract/src/index.ts";
   import { oracMay } from "../../agents/src/orac.ts";
+  import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -139,7 +140,12 @@
   import type { ChangeRequest, ChangeSet, Json } from "../../ui-contract/src/index.ts";
   import { buildPhysics } from "../../ui-contract/src/index.ts";
 
-  const base = sceneDoc as unknown as SystemScene;
+  // Every campaign its own universe (launch review 3.2): the sample's hand-made home system and recorded facts are
+  // re-rooted under this campaign's universe id, and everything drawn around them comes from its own seed.
+  const universe = campaignUniverse();
+  const base = { ...reroot(sceneDoc as unknown as SystemScene, SAMPLE_UNIVERSE.id, universe.id), universe };
+  const SAMPLE_TITLE = (sceneDoc as unknown as SystemScene).title;
+  const factsAuthored = { ...reroot(factsDoc as unknown as AuthoredFacts, SAMPLE_UNIVERSE.id, universe.id), universe };
   const derivations = derivationsDoc as unknown as DerivationDoc;
   /** KR2c: the least time between two moves of the screens' revision from writes (see the session watch below). */
   const REVISION_GAP_MS = 250;
@@ -739,6 +745,18 @@
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
   watchProblems();
+  // An error the page met that no message on screen shows (FB3; Alex 16 Dec 2026, Tars kicks in whenever an error is
+  // shown): a small notice offers Ask Tars and Report this. Once per distinct message; the browser's own
+  // housekeeping errors are left out.
+  let pageProblem = $state<string | null>(null);
+  const helpOffered = new Set<string>();
+  function offerHelp(message: string) {
+    if (!message || quietError(message) || helpOffered.has(message)) return;
+    helpOffered.add(message);
+    pageProblem = message.slice(0, 300);
+  }
+  addEventListener("error", (e) => offerHelp(String(e.message || e.error || "")));
+  addEventListener("unhandledrejection", (e) => offerHelp(String((e.reason as { message?: unknown })?.message ?? e.reason ?? "")));
   let status = $state({ kernel: "", tier: "", hash: "", stack: "", campaign: false });
   async function loadPacks(): Promise<unknown[]> {
     const packs = await Promise.all(stackDoc.packs.map(async (p) => (await fetch(new URL(p, document.baseURI))).json()));
@@ -765,8 +783,8 @@
       ? tablePort(share, () => here(), {
           session,
           bodies: () => bodies.filter((b) => !b.parent || b.parent === bodies[0]?.address),
-          scope: () => (factsDoc as unknown as AuthoredFacts).scope,
-          at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
+          scope: () => factsAuthored.scope,
+          at_yr: () => factsAuthored.at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
         }, goesWords, { state: ownView, set: showOwnView })
       : undefined;
@@ -785,7 +803,7 @@
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
       const packs = [...opened, ...s.stack().added, ...(s.stack().campaign ? [s.stack().campaign] : [])];
-      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: (factsDoc as unknown as AuthoredFacts).scope });
+      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope });
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
@@ -794,7 +812,7 @@
       if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
-        const bad = await enterFacts(s, factsDoc as unknown as AuthoredFacts);
+        const bad = await enterFacts(s, factsAuthored);
         if (bad) throw new Error(`recorded facts refused: ${JSON.stringify(bad)}`);
       }
       scene = await deriveScene(s, { ...base, now_yr: ws.now_yr }, derivations);
@@ -907,6 +925,13 @@
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
+    // The determinism promise (docs/determinism.md): what the GM made or the table visited is held; a newer generator
+    // may improve the rest. Said once, plainly, when a campaign meets a different epoch.
+    const now = (await s.kernelIdentity()).epoch;
+    const savedEpoch = save.made_by?.epoch;
+    const made = im.made_epoch ?? (typeof savedEpoch === "number" ? savedEpoch : null);
+    if (now !== null && made !== null && made < now) keptNote += ` It was made with an older generator (epoch ${made}; this build is epoch ${now}): everything you made, edited or kept stays as it was, and places nobody has kept may now come out differently.`;
+    else if (now !== null && made !== null && made > now) keptNote += ` It was made with a newer generator (epoch ${made}) than this build (epoch ${now}): reload for the newest build before changing it.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
@@ -935,12 +960,14 @@
     const ex = await s.exportChronicle();
     if (!ex.ok) return null;
     const st = s.stack();
+    const id = await s.kernelIdentity();
     const seats = seatsNow();
     return makeCampaignSave({
-      campaign: { id: campaignId() },
+      campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
       ...(seats ? { seats } : {}),
       title: base.title,
       root: ROOT,
+      made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
       export: ex.export,
       workspace: workspaceNow(),
@@ -1110,7 +1137,8 @@
     packNote = null;
     needSheet = null;
     if (sniffed.kind === "v4-campaign") {
-      const problems = checkCampaignSave(sniffed.doc, ROOT);
+      // Any campaign opens, whatever its universe (launch review 3.2): reopening keeps it and the page opens in its universe.
+      const problems = checkCampaignSave(sniffed.doc);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
     }
     if (sniffed.kind === "pack" && session) {
@@ -1235,7 +1263,14 @@
     await clearAll();
     reloadClean();
   }
-  function startFresh() {
+  // New campaign (launch review 3.2): a universe of its own, from the seed the GM typed or a fresh one, or the sample
+  // (Kestrel) as shipped. The choice is kept for the next page, which opens the campaign in it.
+  let newSeed = $state("");
+  function startFresh(own = false) {
+    if (own) {
+      const bad = chooseNextUniverse(mintUniverse(newSeed));
+      if (bad) return void (keptNote = `A new universe could not be chosen: ${bad}.`);
+    }
     // The old campaign's own things go with it (its file, if downloaded, still has them).
     forgetMade(campaignId());
     clearStored();
@@ -1416,7 +1451,7 @@
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
     // The system in view, not the shipped sample's: a lens on the Solar System looks at the Solar System.
-    const sys = scene.system || (factsDoc as unknown as AuthoredFacts).scope;
+    const sys = scene.system || factsAuthored.scope;
     if (!s || !aud) return void (ws.lensScene = null);
     s.scene(sys, { audience: aud, ...(l.data ? { data_view: l.data } : {}) }).then((r) => {
       if (g === lensGen) ws.lensScene = r.ok ? r.scene : null;
@@ -2030,6 +2065,13 @@
   }
   // "Ask Orac to create it" (editing screens, Alex 24 Nov): opens Orac with the request written in; nothing is drafted until the GM presses Draft.
   let asking = $state<string | null>(null);
+  // An error put to Tars ("Ask Tars" beside an error message, FB3): opens Tars with the question written in.
+  let tarsAsking = $state<string | null>(null);
+  function askTars(question: string) {
+    tarsAsking = question;
+    agentsOpen = true;
+    agentsDialog?.showModal();
+  }
   function askOrac(request: string) {
     asking = request;
     agentsOpen = true;
@@ -2319,7 +2361,7 @@
           return r.status === "applied" ? null : r.status === "refused" ? r.reason : `not applied (${r.status})`;
         } }),
         programTarget(s, ws),
-        sifterTarget(s, ws, (factsDoc as unknown as AuthoredFacts).scope),
+        sifterTarget(s, ws, factsAuthored.scope),
         boxTarget(s, ws),
         tableTarget(s, ws),
         substanceTarget(s, ws),
@@ -2329,7 +2371,8 @@
         editionTarget(atlasHost),
         noteSetTarget(atlasHost),
         kitTarget(atlasHost),
-        atomIssueTarget((u) => window.open(u, "_blank", "noopener")),
+        // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
+        atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
       catalogue: () => [...flowEntries(s, atoms), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
@@ -2362,7 +2405,7 @@
   const minervaHost = $derived.by((): MinervaHost | undefined => {
     const s = session;
     if (!s || !oracMay(s.seat)) return undefined;
-    const scope = (factsDoc as unknown as AuthoredFacts).scope;
+    const scope = factsAuthored.scope;
     return {
       audiences: () => (share?.state.plan.audiences ?? [{ id: "everyone", label: "Everyone" }]).map((a) => ({ id: a.id, label: a.label })),
       scene: async (audience) => {
@@ -2776,9 +2819,9 @@
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
-    help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
+    help: (page) => openHelp(page ?? (reportsDot ? "report" : newsDot ? "new" : "start")),
     report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
-    agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
+    agents: (w = {}) => (w.tars !== undefined ? askTars(w.tars) : w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
     make: openMake,
     campaign: (pick) => {
@@ -2866,6 +2909,7 @@
   const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => (notePress(id), driveCommand(seat, id, args));
   // "Report this" on any error message (feedback loop FB1) is the `report` command, wherever the message is drawn.
   setReportDoor((error) => void drive("report", error ? { error } : {}));
+  setAskDoor((error) => void drive("agents", { tars: errorQuestion(error) }));
   // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
   // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
   // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
@@ -2896,9 +2940,15 @@
   // The Help door (V3 gap 31): What's new, Getting started, Keyboard. The dot marks news this device has not seen.
   let helpPage = $state<HelpPage>("new");
   let newsDot = $state(unseenNews());
+  // My reports (FB3): the reports this device sent are read from GitHub's public data when the page opens (at most every
+  // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
+  let reportsDot = $state(false);
+  void refreshReports().then((rs) => (reportsDot = moved(rs).length > 0));
   // The Report sheet's attached details (feedback loop FB1): where the person is and what went wrong, never a name,
   // a note or campaign text. Read fresh each time Help opens.
   let reportError = $state<string | null>(null);
+  // A draft Orac wrote for the Suggest an idea sheet; n moves with each new one.
+  let ideaDraft = $state<(IdeaDraft & { n: number }) | null>(null);
   let reportContext = $state<ReportContext>({ build: "", kernel: "", browser: "", graphics: "", tier: "", desk: "", screen: "", level: "", selected: null, error: null, actions: [] });
   function reportDetails(): ReportContext {
     const sel = ws.selection ? scene.subjects.find((x) => x.address === ws.selection) : undefined;
@@ -2921,6 +2971,7 @@
     helpPage = page;
     help?.showModal();
     if (page === "new") (markNewsSeen(), (newsDot = false));
+    if (page === "report") reportsDot = false;
   }
   // V10: the seats panel opens from a quiet link once the session is shared.
   // Tree order: the star, then each planet followed by its moons.
@@ -3013,7 +3064,7 @@
     <!-- Ask (2.5): the agents, promoted from the status line. Tars needs no key. -->
     <button type="button" class="barbtn ask" onclick={() => void drive("agents")} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
     <div class="more">
-      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
+      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
       {#if moreOpen}
         <div class="menu" id="more-menu" role="group" aria-label="More">
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
@@ -3037,7 +3088,7 @@
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
-          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
+          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
@@ -3190,6 +3241,13 @@
   {/if}
 </div>
 
+{#if pageProblem}
+  <div class="page-problem" role="alert" data-page-problem>
+    <span>Something went wrong: {pageProblem}</span><ReportThis error={pageProblem} />
+    <button type="button" class="page-problem-close" aria-label="Dismiss" onclick={() => (pageProblem = null)}>×</button>
+  </div>
+{/if}
+
 {#if perfOn}
   <PerfReadout kernel={status.kernel} edge={session?.device()} from={() => moreBtn} onclose={() => (perfOn = false)} />
 {/if}
@@ -3222,8 +3280,8 @@
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
-<dialog bind:this={agentsDialog} class="help seats-dialog" aria-label="Agents" onclose={() => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null)))}>
-  {#if agentsOpen}<AgentsPanel tars={tarsHost} orac={oracHost} minerva={minervaHost} describe={describing} ask={asking} />{/if}
+<dialog bind:this={agentsDialog} class="help seats-dialog" aria-label="Agents" onclose={() => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null), (tarsAsking = null)))}>
+  {#if agentsOpen}<AgentsPanel tars={tarsHost} orac={oracHost} minerva={minervaHost} describe={describing} ask={asking} tarsAsk={tarsAsking} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -3320,12 +3378,14 @@
       {/if}
     </div>
   {/if}
-  <h3>Start fresh</h3>
+  <h3>New campaign</h3>
+  <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
-    <p role="alert">This forgets the campaign kept in this browser and opens {base.title} as shipped. Save campaign first to keep a copy.</p>
-    <p class="row"><button type="button" onclick={startFresh}>Forget it and start fresh</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
+    <p role="alert">This forgets the campaign kept in this browser. Save campaign first to keep a copy.</p>
+    <p class="row"><label>Seed <input type="text" bind:value={newSeed} placeholder="empty for a fresh one" data-new-seed /></label></p>
+    <p class="row"><button type="button" data-new-universe onclick={() => startFresh(true)}>A universe of its own</button> <button type="button" onclick={() => startFresh(false)}>{SAMPLE_TITLE} as shipped</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
   {:else}
-    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>Start fresh…</button></p>
+    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>New campaign…</button></p>
   {/if}
   {#key campaignOpens}<YourData onbackup={() => saveFile()} report={diagnosticState} />{/key}
   <form method="dialog"><button type="submit">Close</button></form>
@@ -3359,14 +3419,41 @@
   {#if ws.branch}<p class="hint">A what-if is open: keep it or throw it away, then paste.</p>{/if}
 </dialog>
 
-<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportError = null))}>
-  <HelpDoor bind:page={helpPage} context={reportContext} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
+<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))}>
+  <HelpDoor bind:page={helpPage} context={reportContext} draft={ideaDraft} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
 {#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void drive(`object.${id}`, { address: om.target.address })} ondesk={(d) => void drive("desk", { desk: d })} onclose={() => (objMenu = null)} />{/if}
 
 <style>
+  .page-problem {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 50;
+    max-width: min(560px, calc(100vw - 24px));
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--sse-accent);
+    background: var(--sse-ground);
+    color: var(--sse-ink);
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  }
+  .page-problem span {
+    overflow-wrap: anywhere;
+  }
+  .page-problem-close {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    height: auto;
+    cursor: pointer;
+    color: var(--sse-ink-muted);
+  }
   :global(html, body) {
     margin: 0;
     background: var(--sse-ground);

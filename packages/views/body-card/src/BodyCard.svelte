@@ -4,13 +4,17 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
   import Explain from "./Explain.svelte";
   import NameCard from "./NameCard.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
+  import { craftModel } from "../../../renderer/src/index.ts";
+  // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
+  // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
+  import { ShipBuilder } from "../../ship/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
@@ -32,11 +36,43 @@
     if (x.v_m_s) out.push({ label: "Speed round the star", text: say(Math.hypot(...x.v_m_s), "speed").text });
     if (typeof x.progress === "number") out.push({ label: "Of the way", text: `${Math.round(x.progress * 100)}%` });
     out.push({ label: "Log", text: x.source === "record" ? "this campaign's own" : `held from a pack (${x.source})` });
+    if (x.ended) out.push({ label: "Mission", text: x.ended_guess !== undefined ? `probably over: drifting${x.ended_guess ? ` (${x.ended_guess})` : ""}` : "over: drifting" });
     return out;
   });
   // Light delay (ship flight design 9.1, Alex 1 Dec: "a general piece of information we need at the construct selection
   // level... default to its nominal home"): the kernel's straight range at the date shown over c, to the construct's home
   // or the object chosen for it here (kept per construct on this device). Players choose among what their scene shows.
+  // A historic craft's mission (Alex, 15 Dec 2026): what the pack it is held from says of it. The top pack holding a
+  // flight log index is read; nothing is fetched or worked out.
+  const mission = $derived.by(() => {
+    if (!shipNow || shipNow.source === "record") return null;
+    void ws.revision;
+    for (const p of [...ctx.session.stack().base].reverse()) {
+      const read = heldFiles(p);
+      if (!read || !read("logs/index.json")) continue;
+      const m = missionOf(read, shipNow.construct);
+      if (m) return m;
+    }
+    return null;
+  });
+  // What it looks like (Alex, 15 Dec 2026: every craft a Shipyard model; any picture of it is that model from one
+  // angle): the model its pack names for its catalogue id, a station as it stood on the date shown. Drawn by the
+  // Shipyard's own builder, read-only, loaded only when a craft with a model is chosen.
+  const craftDay = $derived.by(() => {
+    // The date in view, as the pack's days count it (seconds from the present, which is J2000.0 for the real Sol).
+    const d = new Date(Date.UTC(2000, 0, 1, 12) + sincePresent(seenSecond(ws)) * 1000);
+    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
+  });
+  const model = $derived.by(() => {
+    if (!mission?.jcat) return null;
+    void ws.revision;
+    return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
+  });
+  // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
+  // new drawing surface, and re-opening on every tick of the clock ran the page out of them (a blank room).
+  const modelKey = $derived(model ? `${model.design ?? model.assembly}|${model.build.parts.length}` : null);
+  // The note promises a track only where the chart has one to draw (a craft circling a world has none).
+  const shipTrack = $derived(!!shipNow && (ctx.ships?.()?.tracks.get(shipNow.construct)?.runs.length ?? 0) > 0);
   const shipFigs = $derived(shipNow ? (ctx.ships?.()?.figures ?? null) : null);
   const light = $derived(shipFigs && shipFigs.construct === shipNow?.construct ? (shipFigs.light ?? null) : null);
   const lightChoices = $derived.by(() => {
@@ -273,7 +309,18 @@
             </dd>
           {/if}
         </dl>
-        <p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>
+        {#if model}
+          {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><ShipBuilder {ctx} saved={model.build} readonly /></div>{/key}
+        {/if}
+        {#if mission}
+          <section class="mission" data-mission={shipNow.construct} aria-label="Its mission">
+            {#if mission.about}<p class="prose">{mission.about}</p>{/if}
+            <dl class="ship-facts">{#each mission.facts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}</dl>
+            {#if mission.link}<p class="note"><a href={mission.link.href} target="_blank" rel="noopener noreferrer">{mission.link.label}</a></p>{/if}
+            {#if mission.credit}<p class="note credit">{mission.credit}</p>{/if}
+          </section>
+        {/if}
+        {#if shipTrack}<p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>{/if}
       </div>
     </Card>
   {:else}

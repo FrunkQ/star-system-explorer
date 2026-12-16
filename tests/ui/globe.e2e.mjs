@@ -80,7 +80,8 @@ try {
     await gm.waitForTimeout(300);
     const px = await pixelsOf(gm, globe);
     assert.notDeepEqual(px.centre, px.corner, "the globe is drawn");
-    const before = px.centre.join(",");
+    // The middle third's mean, not one pixel: one pixel can fall on open sea at both longitudes (one flat colour).
+    const before = px.middle.join(",");
     // It may open facing its largest storm (Body.svelte), so the turn is read from where it started.
     await gm.waitForSelector("[data-body] [data-tier]:not([data-facing])", { timeout: 30000 });
     const lon0 = Number(await globe.getAttribute("data-lon"));
@@ -89,7 +90,7 @@ try {
     await gm.keyboard.press("Shift+ArrowRight");
     assert.equal(Number(await globe.getAttribute("data-lon")), (Math.round(lon0) + 90) % 360);
     await gm.waitForTimeout(300);
-    const after = (await pixelsOf(gm, globe)).centre.join(",");
+    const after = (await pixelsOf(gm, globe)).middle.join(",");
     assert.notEqual(after, before, "turning the globe redraws it");
     // The Cutaway below names Earth too, from the kernel.
     await gm.waitForSelector("[data-cutaway]");

@@ -9,8 +9,8 @@
       "event": "supernova_cc",
       "source": "u:t/sys:1/star:0"
     },
-    "decoration_seed": "86135ccfa47a1e4b",
-    "elongation": 1.2349925994477857,
+    "decoration_seed": "77dbdef3a8ddabe3",
+    "elongation": 1.1593775875020218,
     "fades_s": 63867227377447.695,
     "kind": "supernova-remnant",
     "light": {
@@ -74,8 +74,8 @@
       "event": "supernova_ia",
       "source": "u:t/sys:1/star:0"
     },
-    "decoration_seed": "86135ccfa47a1e4b",
-    "elongation": 1.0391654332412976,
+    "decoration_seed": "77dbdef3a8ddabe3",
+    "elongation": 1.026562931250337,
     "fades_s": 148954215256587.06,
     "kind": "supernova-remnant",
     "light": {
@@ -136,9 +136,9 @@
       "event": "planetary_nebula",
       "source": "u:t/sys:0/star:0"
     },
-    "decoration_seed": "8f2a3e55cd56931f",
+    "decoration_seed": "6783dc8a299d6659",
     "elongation": 1.0,
-    "fades_s": 1.0000075830240222e+17,
+    "fades_s": 1.0000071379911896e+17,
     "kind": "planetary-nebula",
     "light": {
       "address": "u:t/sys:0/star:0/nebula:0",
@@ -156,7 +156,7 @@
         {
           "cause": "electron knocks on O III ions",
           "line": "oiii-4959",
-          "power_w": 2.4096593321387545e+27,
+          "power_w": 2.4096593321387548e+27,
           "zone": {
             "inner": 0.5616014537830352,
             "outer": 1.0
@@ -174,7 +174,7 @@
         {
           "cause": "electron knocks on S II ions",
           "line": "sii",
-          "power_w": 6.260304417929828e+26,
+          "power_w": 6.418693348264992e+26,
           "zone": {
             "inner": 0.0,
             "outer": 1.0
@@ -183,7 +183,7 @@
         {
           "cause": "electron knocks on S II ions",
           "line": "sii-6731",
-          "power_w": 5.805306155978069e+26,
+          "power_w": 5.716064172541294e+26,
           "zone": {
             "inner": 0.0,
             "outer": 1.0
@@ -316,11 +316,11 @@
     ],
     "lobes": {
       "axis": [
-        -0.9894746126453514,
-        0.09339139833203178,
-        -0.11053523260897169
+        0.11740662991820207,
+        0.8225505469714799,
+        0.5564407254399786
       ],
-      "ratio": 3.5931249319142684,
+      "ratio": 3.478100589373205,
       "why": "shaped by a close companion"
     },
     "phase": "partly lit",
@@ -344,17 +344,24 @@
       {
         "label": "bright shell",
         "mass_kg": 1.7895688836282456e+29,
-        "n_e_m3": 2383808725.625385,
-        "radius_m": 2399653261577415.0,
-        "speed_m_s": 19010.105819021526,
-        "thickness_m": 479930652315483.0
+        "n_e_m3": 1988255225.2306767,
+        "radius_m": 2549264610195040.0,
+        "speed_m_s": 20195.330207264178,
+        "thickness_m": 509852922039008.0
       },
       {
         "label": "halo ring 2",
         "mass_kg": 0.0,
-        "radius_m": 2808388359196834.5,
+        "radius_m": 2551390220413036.0,
         "speed_m_s": 15000.0,
-        "thickness_m": 140419417959841.73
+        "thickness_m": 127569511020651.81
+      },
+      {
+        "label": "halo ring 3",
+        "mass_kg": 0.0,
+        "radius_m": 2880357330619554.5,
+        "speed_m_s": 15000.0,
+        "thickness_m": 144017866530977.72
       }
     ],
     "stand_ins": [
@@ -363,11 +370,11 @@
       "the shell is uniform: no clumps or density gradient in the surroundings"
     ],
     "why": [
-      "Shed by u:t/sys:0/star:0 4000 years ago; the shell coasts out at 19 km/s and is now 0.16 pc across.",
-      "The white dwarf (100000 K) gives 1.6e46 ionising photons a second, fewer than the 4.2e46 recombinations the dense young shell would need: only its inner part glows.",
+      "Shed by u:t/sys:0/star:0 4000 years ago; the shell coasts out at 20 km/s and is now 0.17 pc across.",
+      "The white dwarf (100000 K) gives 1.6e46 ionising photons a second, fewer than the 3.5e46 recombinations the dense young shell would need: only its inner part glows.",
       "Electrons at about 10000 K knock oxygen and sulphur ions into levels that shine only slowly: [O III] 495.9 nm, [O III] 500.7 nm, [S II] 671.6 nm, [S II] 673.1 nm. Each comes from the layer where the star's light keeps its ion, the harder-to-make ions nearest the star.",
-      "2 faint rings outside it are earlier puffs of the giant's slow wind, 966 years apart: the shed layers.",
-      "a close companion squeezes the outflow at the waist, so it blows out two lobes 3.6 times longer than wide."
+      "3 faint rings outside it are earlier puffs of the giant's slow wind, 695 years apart: the shed layers.",
+      "a close companion squeezes the outflow at the waist, so it blows out two lobes 3.5 times longer than wide."
     ]
   }
 }

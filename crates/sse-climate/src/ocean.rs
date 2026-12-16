@@ -128,7 +128,8 @@ pub struct Gyres {
     /// toward the pole (sea with deep water in it).
     #[serde(default)]
     pub overturn_path: Vec<bool>,
-    /// EW1: the liquid's freezing point, K.
+    /// The liquid's freezing point, K: under its ice the sea stays there, so
+    /// the currents move heat by the water's temperature, never the ice's.
     #[serde(default)]
     pub freeze_k: f64,
     /// EW1: the coldest band-mean sea that is still mostly open water (where
@@ -287,7 +288,6 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         overturn_sink: vec![0; ne],
         overturn_rings: vec![],
         overturn_path: vec![],
-        freeze_k: 0.0,
         open_k: 0.0,
         basins: vec![0.0; ne],
         sea_m: vec![0.0; ne],
@@ -311,6 +311,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         mixed_m: cs.heat_capacity.mixed_layer_m,
         year_s: ebm::year_s(c),
         lambda_w_m2_k: vec![0.0; ne],
+        freeze_k: liquid.triple_k,
     };
     for k in 0..ne {
         let phi = ebm::rad(edge_deg(k, n));
@@ -652,8 +653,18 @@ impl Gyres {
         (tn, ts)
     }
 
+    /// The water's temperature per band: the sea column's, but never below
+    /// the liquid's freezing point. A column colder than that is ice on top;
+    /// the water under it sits at its freezing point, so ice-covered bands
+    /// trade no heat by the currents (the warmth that reaches them from open
+    /// water still does, melting the ice from below).
+    pub fn water_k(&self, t_sea: &[f64]) -> Vec<f64> {
+        t_sea.iter().map(|t| t.max(self.freeze_k)).collect()
+    }
+
     /// Northward heat the sea carries across each interface, W.
     pub fn heat_w(&self, t_sea: &[f64]) -> Vec<f64> {
+        let t_sea = &self.water_k(t_sea);
         let (tn, ts) = self.branches(t_sea);
         (0..self.gyre_m3_s.len())
             .map(|k| {
@@ -696,6 +707,7 @@ impl Gyres {
     /// The boundary current's surface temperature less the interior's at
     /// each interface, K (positive where the boundary current is warm).
     pub fn contrast_k(&self, t_sea: &[f64]) -> Vec<f64> {
+        let t_sea = &self.water_k(t_sea);
         let (tn, ts) = self.branches(t_sea);
         (0..self.gyre_m3_s.len())
             .map(|k| match self.gyre_m3_s[k] {

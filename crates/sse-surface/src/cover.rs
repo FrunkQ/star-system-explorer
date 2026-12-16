@@ -127,12 +127,6 @@ pub struct CoverSettings {
     pub ice_albedo: f64,
     pub grid_deg: f64,
     pub reach_km: f64,
-    /// e-folding distance of moisture inland from the sea, km.
-    pub inland_km: f64,
-    /// EW1: the share of the rain on wet land that its evaporation gives
-    /// back to the air passing over (van der Ent et al. 2010).
-    #[serde(default)]
-    pub recycle_share: f64,
     /// Wet ground darkens by up to this fraction.
     pub wet_darkening: f64,
     /// Polar craters can hold ice below this surface pressure, bar.
@@ -1066,6 +1060,11 @@ pub fn layers(
     let step = 180.0 / nlat as f64;
     let mut hgt = vec![0.0; nlat * nlon];
     let mut liq = vec![false; nlat * nlon];
+    // EW1: the highest ground the wind crosses in each cell (its crest,
+    // sampled over the cell), which a cell-centre height misses: what the
+    // air must climb over, for the rain march.
+    let mut crest = vec![0.0f64; nlat * nlon];
+    const ACROSS: usize = 8;
     for i in 0..nlat {
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
@@ -1073,6 +1072,13 @@ pub fn layers(
             let (h, p) = atlas.height(from_lat_lon(la, lo), 0);
             hgt[i * nlon + j] = h;
             liq[i * nlon + j] = p.liquid;
+            crest[i * nlon + j] = (0..ACROSS * ACROSS)
+                .map(|q| {
+                    let f = |k: usize| ((k as f64 + 0.5) / ACROSS as f64 - 0.5) * step;
+                    let (y, x) = (la + f(q / ACROSS), lo + f(q % ACROSS));
+                    atlas.height(from_lat_lon(y, x), 0).0
+                })
+                .fold(h, f64::max);
         }
     }
     let any_liquid = liq.iter().any(|x| *x);
@@ -1097,9 +1103,9 @@ pub fn layers(
     // own temperature gives it: its saturation vapour pressure against the
     // band's mean sea (Clausius-Clapeyron, from the liquid's vapour curve),
     // so air off a cold current carries less. Over land it rains out over
-    // `inland_km`, less what the wet ground gives back by evaporation (a
-    // share `recycle_share` of the rain where the ground is as wet as the
-    // air; van der Ent et al. 2010), and ground higher than any it has
+    // the reach of block `sse.surface.moisture_reach` (the band's wind, the
+    // vapour's residence time, the share the land gives back), and ground
+    // higher than any it has
     // crossed wrings it out (block `sse.surface.orographic_rainout`): that water falls on the
     // windward slope, and the range's lee lies in its rain shadow.
     let mut wet = vec![0u8; nlat * nlon];
@@ -1122,6 +1128,19 @@ pub fn layers(
             let w0 = cl.band_wetness(la);
             let dir: i64 = if cl.easterly(la) { -1 } else { 1 };
             let cell_km = (step.to_radians() * rk * m::cos(la)).max(1e-3);
+            // The sea's moisture thins inland as the air rains it out, the
+            // land evaporating part of that rain again for the wind to carry
+            // on (block `sse.surface.moisture_reach`, the band's own wind).
+            let u = match inp.climate.climate.speed10_at(la_deg) {
+                x if x > 0.0 => x,
+                _ => inp.climate.climate.wind_at(la_deg).abs(),
+            };
+            // The rain itself falls over the shorter `rain_km` (before the
+            // land gives any back): a climb's extra rain is set against that.
+            let (inland_km, rain_km) = sse_physics::run("sse.surface.moisture_reach", &[u])
+                .map(|o| (o[0] / 1000.0, o.get(1).map_or(o[0], |r| *r) / 1000.0))
+                .unwrap_or((0.0, 0.0));
+            let (inland_km, rain_km) = (inland_km.max(1e-9), rain_km.max(1e-9));
             let tb = if kcl.annual.t_sea_k.len() == kcl.lat_deg.len() {
                 kcl.lerp(&kcl.annual.t_sea_k, la_deg)
             } else {
@@ -1151,23 +1170,26 @@ pub fn layers(
                 }
                 // No sea round the band: the air arrives from as far as the
                 // moisture reaches at all.
-                None => q = m::exp(-cs.reach_km / cs.inland_km),
+                None => q = m::exp(-cs.reach_km / inland_km),
             }
             // Air never dries below what reaches from as far as moisture
             // reaches at all (the same floor as a band with no sea): past
-            // `reach_km`, or in a range's lee, the band's rain comes round
-            // from other directions.
-            let floor = m::exp(-cs.reach_km / cs.inland_km);
+            // `reach_km` the band's rain comes round from other directions.
+            // Air coming round a range has crossed it too, so in a range's
+            // lee the floor keeps only what the climbs since the sea left.
+            let floor = m::exp(-cs.reach_km / inland_km);
+            let mut left = 1.0;
             // Twice round, so the march closes on itself.
-            let mut top = hgt[row + j0].max(0.0);
+            let mut top = crest[row + j0].max(0.0);
             for k in 0..(2 * nlon) {
                 let j = (j0 as i64 + dir * k as i64).rem_euclid(nlon as i64) as usize;
                 let c = row + j;
                 if liq[c] {
                     q = pick_up(c);
                     top = 0.0;
+                    left = 1.0;
                 } else {
-                    let here = hgt[c].max(0.0);
+                    let here = crest[c].max(0.0);
                     // Air lifted above the highest ground it has crossed since
                     // the sea wrings out a share of its water (block
                     // `sse.surface.orographic_rainout`),
@@ -1178,13 +1200,14 @@ pub fn layers(
                     let lost = sse_physics::run("sse.surface.orographic_rainout", &[rise])
                         .map(|o| o[0])
                         .unwrap_or(0.0);
-                    let back = cs.recycle_share * q.min(1.0);
-                    let rain = 1.0 - m::exp(-cell_km * (1.0 - back) / cs.inland_km);
+                    let rain = 1.0 - m::exp(-cell_km / inland_km);
                     if k >= nlon || start.is_none() {
-                        let w = q * (1.0 + lost / rain.max(1e-6));
+                        let falls = 1.0 - m::exp(-cell_km / rain_km);
+                        let w = q * (1.0 + lost / falls.max(1e-6));
                         wet[c] = m::round((w0 * w).clamp(0.0, 1.0) * 255.0) as u8;
                     }
-                    q = (q * (1.0 - rain) * (1.0 - lost)).max(floor.min(q));
+                    left *= 1.0 - lost;
+                    q = (q * (1.0 - rain) * (1.0 - lost)).max((floor * left).min(q));
                     top = top.max(here);
                 }
                 if k >= nlon && liq[c] {

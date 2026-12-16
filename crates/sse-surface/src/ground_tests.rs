@@ -247,8 +247,22 @@ fn standing_rock_is_one_world_from_any_window() {
     let w = GroundWorld::of(&sv, &gs).expect("ground");
     let t = landforms::table();
     let mut seen = 0;
-    // Sites of this fixture's Earth that carry standing rock (found by scan).
-    let sites = [(-6.0, 0.0), (18.0, 90.0), (48.0, 90.0), (-42.0, 126.0)];
+    // Where standing rock stands is drawn, so scan this fixture's Earth for
+    // the first four sites that carry some, and set each pair of windows
+    // about one form so it lies well inside both.
+    let sites: Vec<(f64, f64)> = (0..21)
+        .flat_map(|i| (0..20).map(move |j| (-60.0 + 6.0 * i as f64, 18.0 * j as f64)))
+        .filter_map(|(la, lo)| {
+            landforms::place(&w, &t, la, lo, 1500.0, 5.0)
+                .unwrap()
+                .landforms
+                .iter()
+                .find(|p| p.solid.is_some())
+                .map(|p| (p.lat_deg - 0.002, p.lon_deg - 0.002))
+        })
+        .take(4)
+        .collect();
+    assert!(!sites.is_empty(), "no standing rock anywhere on the scan");
     for &(lat, lon) in &sites {
         let ends = [(lat, lon), (lat + 0.004, lon + 0.004)];
         let reads = ends.map(|(la, lo)| landforms::place(&w, &t, la, lo, 1500.0, 5.0).unwrap());

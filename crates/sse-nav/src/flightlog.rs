@@ -470,16 +470,23 @@ pub fn planned_departure(p: &Piece, leg: &serde_json::Value) -> i64 {
         .min(p.to_s.unwrap_or(i64::MAX))
 }
 
-impl Ephemeris for NavSystem {
-    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
-        // The star: by word, by name, or by the system's own address (the one every body's address starts with).
+impl NavSystem {
+    /// Whether a log's `around` names the star: by word, by name, or by the system's own address (the one every
+    /// body's address starts with). One rule for where a craft is placed and how its card names what it circles.
+    fn is_star(&self, name: &str) -> bool {
         let sys_addr = !name.is_empty()
             && self.bodies.iter().any(|b| {
                 b.address
                     .strip_prefix(name)
                     .is_some_and(|rest| rest.starts_with("/body:") && !rest[6..].contains('/'))
             });
-        if name == "star" || name.eq_ignore_ascii_case(&self.name) || sys_addr {
+        name == "star" || name.eq_ignore_ascii_case(&self.name) || sys_addr
+    }
+}
+
+impl Ephemeris for NavSystem {
+    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
+        if self.is_star(name) {
             return Some(([0.0; 3], [0.0; 3], self.mu()));
         }
         let b = NavSystem::body(self, name)?;
@@ -493,8 +500,8 @@ impl Ephemeris for NavSystem {
         NavSystem::body(self, name).map(|b| b.radius_m)
     }
     fn name_of(&self, name: &str) -> String {
-        if name == "star" {
-            return self.name.clone();
+        if self.is_star(name) {
+            return self.star_name.clone().unwrap_or_else(|| self.name.clone());
         }
         NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }

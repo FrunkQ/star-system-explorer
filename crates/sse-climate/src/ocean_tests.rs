@@ -181,7 +181,10 @@ fn gyres_need_coasts_and_turn_with_the_spin() {
     assert!(fwd.gyre_m3_s[k(35.0)] < 0.0 && fwd.gyre_m3_s[k(60.0)] > 0.0);
     let cl = orbit(&cs, &earth(), 4500.0);
     assert!(cl.annual.current_k[k(35.0)] > 2.0, "warm Gulf Stream");
-    assert!(cl.annual.current_k[k(60.0)] < -2.0, "cold Labrador Current");
+    // The Labrador Current off Newfoundland. Further north this fixture's
+    // subpolar sea is ice in winter, its water at the freezing point on both
+    // sides (no overturning yet to keep it open: OC1-gaps).
+    assert!(cl.annual.current_k[k(50.0)] < -2.0, "cold Labrador Current");
 }
 
 #[test]
@@ -217,4 +220,29 @@ fn a_place_carries_its_own_sea_and_a_shelf_swings_more() {
     // A shallow shelf beside the deep sea is colder in late winter.
     let shelf = c.sea_place(57.5, 0.0, 15.0, p).unwrap().sea_k;
     assert!(shelf < open - 0.5, "shelf {shelf:.1} K, deep {open:.1} K");
+}
+
+#[test]
+fn ice_covered_seas_trade_no_heat_by_their_ice() {
+    // Under its ice the sea sits at its freezing point, so the currents
+    // between two frozen bands carry nothing: the polar caps get no gyre
+    // heat from water colder than water can be. Absolute: a hundredth of a
+    // petawatt into either cap (the Arctic's measured inflow through Fram
+    // Strait and the Barents Sea is about 0.1 PW at 70 to 80° N, far
+    // equatorward of 85°).
+    let cs = base_settings();
+    for c in [earth(), world("Earth")] {
+        let cl = orbit(&cs, &c, 4500.0);
+        let g = cl.ocean.as_ref().unwrap();
+        assert_eq!(g.water_k(&[200.0, 300.0]), vec![g.freeze_k, 300.0]);
+        for lat in [85.0, -85.0] {
+            let k = g
+                .lat_deg
+                .iter()
+                .position(|l| (*l - lat).abs() < 1e-9)
+                .unwrap();
+            let h = year_heat(&cl, k);
+            assert!(h.abs() < 0.01e15, "{lat}°: {:.3} PW", h / 1e15);
+        }
+    }
 }

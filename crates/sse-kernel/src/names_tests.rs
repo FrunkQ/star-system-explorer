@@ -120,24 +120,52 @@ const P2: &str = "u:home/sys:5/body:1";
 const P3: &str = "u:home/sys:5/body:2";
 const MOON: &str = "u:home/sys:5/body:9";
 
-/// A grown system (a star and five planets) with an authored moon on the
-/// third planet, under the names campaign.
+/// A grown system (a star whose first three planets out are body:0 to body:2) with an
+/// authored moon on the third planet, under the names campaign. The formation
+/// seed is searched from "nm1" up, not pinned: a draw change can give a seed's
+/// star a companion that takes the outer planets (16 Dec 2026, field draw).
 fn campaign() -> crate::Kernel {
-    let mut k = kernel(vec![
-        base(),
-        pack("tests/fixtures/packs/names-campaign.json"),
-    ]);
-    send(
-        &mut k,
-        serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
-    );
-    let form =
-        serde_json::json!({"seed": "nm1", "system": SYS, "star_pins": {"primary_mass": 1.0}});
-    let r = send(
-        &mut k,
-        serde_json::json!({"op": "adopt", "formation": form}),
-    );
-    assert_eq!(r["type"], "adopted", "{r}");
+    for n in 1..60 {
+        let mut k = kernel(vec![
+            base(),
+            pack("tests/fixtures/packs/names-campaign.json"),
+        ]);
+        send(
+            &mut k,
+            serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
+        );
+        let form = serde_json::json!({"seed": format!("nm{n}"), "system": SYS, "star_pins": {"primary_mass": 1.0}});
+        let r = send(
+            &mut k,
+            serde_json::json!({"op": "adopt", "formation": form}),
+        );
+        assert_eq!(r["type"], "adopted", "{r}");
+        let sys = send(
+            &mut k,
+            serde_json::json!({"op": "resolved_system", "system": SYS}),
+        );
+        // The star's own planets by orbit size: the test's third planet must be third out (designations count out).
+        let facts = sys["facts"].as_object().cloned().unwrap_or_default();
+        let mut own: Vec<(f64, String)> = facts
+            .iter()
+            .filter(|(_, f)| f["body.kind"] == "planet" && f["parent"] == STAR)
+            .map(|(a, f)| {
+                (
+                    f["orbit.semi_major_axis"].as_f64().unwrap_or(f64::MAX),
+                    a.clone(),
+                )
+            })
+            .collect();
+        own.sort_by(|x, y| x.0.total_cmp(&y.0));
+        let order: Vec<&str> = own.iter().map(|(_, a)| a.as_str()).collect();
+        if order.len() >= 3 && order[..3] == [P1, P2, P3] {
+            return authored_moon(k);
+        }
+    }
+    panic!("no formation seed nm1 to nm59 gives the star body:0 to body:2 as its first three planets out");
+}
+
+fn authored_moon(mut k: crate::Kernel) -> crate::Kernel {
     let r = send(
         &mut k,
         serde_json::json!({"op": "set_authored_batch", "occurred_at_s": 0, "edits": [

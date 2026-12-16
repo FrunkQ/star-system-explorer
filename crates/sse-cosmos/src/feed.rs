@@ -84,8 +84,9 @@ pub struct LeadingArmParams {
     pub halo_disc_full: f64,
     /// The yardstick: at most this share of spirals shows a leading arm now
     /// (Iye, Tadaki and Fukumoto 2019, arXiv:1910.10926: all 146 spirals
-    /// with known spin and tilt trail, two "somewhat questionable"), and the
-    /// strength at which an arm counts as seen.
+    /// with known spin and tilt trail, two "somewhat questionable"; 0.0425
+    /// is the one-sided 95% upper bound for 2 in 146, so the data allow up
+    /// to about 4%), and the strength at which an arm counts as seen.
     pub seen_share_max: f64,
     pub seen_strength: f64,
 }
@@ -98,7 +99,7 @@ impl Default for LeadingArmParams {
             reach_scale_lengths: 0.4,
             halo_disc_min: 2.0,
             halo_disc_full: 8.0,
-            seen_share_max: 0.01,
+            seen_share_max: 0.0425,
             seen_strength: 0.25,
         }
     }

@@ -59,7 +59,9 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onclose () => (lensOpen = !!lensDialog?.open)", 1],
   ["onsave saveLens", 1],
   ["ondelete deleteLens", 1],
-  ["onclose () => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null)))", 1],
+  ["onclose () => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null), (tarsAsking = null)))", 1],
+  // FB3: the notice of an error no message showed is dismissed by the person; its own Ask Tars and Report go through the door.
+  ["onclick () => (pageProblem = null)", 1],
   ["onclose () => (makeOpen = !!makeDialog?.open)", 1],
   ["onview setView", 1],
   ["onclick freshSettings", 1],
@@ -74,7 +76,8 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onclick () => fetchNeeds(\"needed\")", 1],
   ["onclick () => fetchNeeds(\"newest\")", 1],
   ["onclick askNeedsAgain", 1],
-  ["onclick startFresh", 1],
+  ["onclick () => startFresh(true)", 1],
+  ["onclick () => startFresh(false)", 1],
   ["onclick () => (confirmFresh = false)", 1],
   ["onclick () => (confirmFresh = true)", 1],
   ["onbackup () => saveFile()", 1],
@@ -84,7 +87,7 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onadded constructAdded", 1],
   ["onclose () => !clipDialog?.open && (pasted = null)", 1],
   ["onclick placePaste", 1],
-  ["onclose () => ((newsDot = unseenNews()), (reportError = null))", 1],
+  ["onclose () => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))", 1],
   ["onclose () => (objMenu = null)", 1],
 ];
 

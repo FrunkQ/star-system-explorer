@@ -227,12 +227,7 @@ fn seed_of(c: &Conditions) -> u64 {
     (a << 32) ^ b
 }
 
-fn mix(mut z: u64) -> u64 {
-    // SplitMix64's finaliser (Steele, Lea and Flood 2014): integer-only, the same on every machine.
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-    z ^ (z >> 31)
-}
+use sse_core::draw::mix64 as mix;
 
 fn lattice(seed: u64, field: u64, octave: u64, slice: i64, i: i64, j: i64, k: i64) -> f64 {
     let mut z = seed ^ field.wrapping_mul(0x9e3779b97f4a7c15);

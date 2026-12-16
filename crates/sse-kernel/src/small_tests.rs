@@ -11,29 +11,55 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 }
 
 const SYS: &str = "u:small/sys:1";
+// Formation seeds are searched, not pinned: each open forms "kernel-form-N"
+// from a starting N until the system has what the tests ask about (a belt
+// cloud for the plain open, a ring for the ringed one). Rings are rare (two
+// systems in 180), so a pinned seed loses its ring whenever the draws move.
+
+/// On a fresh kernel from `fresh` each time, adopt formed systems from
+/// `kernel-form-{start}` up until `wanted` holds for the system's clouds;
+/// panics if none of `tries` seeds has one.
+fn adopt_first(
+    fresh: impl Fn() -> crate::Kernel,
+    start: u32,
+    tries: u32,
+    wanted: impl Fn(&[serde_json::Value]) -> bool,
+) -> crate::Kernel {
+    for n in start..start + tries {
+        let mut k = fresh();
+        let seed = format!("kernel-form-{n}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"adopt","formation":{"seed":seed,"system":SYS,"star_pins":{"primary_mass":1.0}}}),
+        );
+        assert_ne!(r["type"], "error", "{r}");
+        if wanted(&clouds(&mut k)) {
+            return k;
+        }
+    }
+    panic!("no formed system in kernel-form-{start}.. (+{tries}) has what the test needs");
+}
 
 fn open() -> crate::Kernel {
     let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
-    let mut k = crate::Kernel::new();
     let sheet: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("packs/base-reference/pack.json")).unwrap(),
     )
     .unwrap();
-    let r = send(
-        &mut k,
-        serde_json::json!({"op":"load_stack","packs":[sheet, packs["base-physics"].clone()]}),
-    );
-    assert_eq!(r["type"], "stack_loaded", "{r}");
-    send(
-        &mut k,
-        serde_json::json!({"op":"open_universe","id":"small","seed":"small"}),
-    );
-    let r = send(
-        &mut k,
-        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-9","system":SYS,"star_pins":{"primary_mass":1.0}}}),
-    );
-    assert_ne!(r["type"], "error", "{r}");
-    k
+    let fresh = || {
+        let mut k = crate::Kernel::new();
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"load_stack","packs":[sheet.clone(), packs["base-physics"].clone()]}),
+        );
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+        send(
+            &mut k,
+            serde_json::json!({"op":"open_universe","id":"small","seed":"small"}),
+        );
+        k
+    };
+    adopt_first(fresh, 100, 60, |cs| cs.iter().any(|c| c["kind"] != "ring"))
 }
 
 fn clouds(k: &mut crate::Kernel) -> Vec<serde_json::Value> {
@@ -45,8 +71,11 @@ fn clouds(k: &mut crate::Kernel) -> Vec<serde_json::Value> {
 fn a_belt_member_resolves_the_same_every_time() {
     let mut k = open();
     let cs = clouds(&mut k);
-    assert!(!cs.is_empty(), "the formed system has clouds");
-    let cloud = cs[0]["address"].as_str().unwrap().to_string();
+    let belt = cs
+        .iter()
+        .find(|c| c["kind"] != "ring")
+        .expect("the formed system has a cloud round its star");
+    let cloud = belt["address"].as_str().unwrap().to_string();
     let member = format!("{cloud}/obj:40");
     let a = send(
         &mut k,
@@ -197,24 +226,22 @@ fn small_shape_gives_any_small_body_its_lump() {
     assert_eq!(big["body"]["round"], true, "{big}");
 }
 
-/// A formation seed whose system has a ringed giant (found by search: kernel-form-132; re-found 13 Dec 2026 when companions moved to the starting table).
+/// A formed system with a ring round a world (searched, see `adopt_first`).
 fn open_ringed() -> crate::Kernel {
     let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
-    let mut k = crate::Kernel::new();
-    send(
-        &mut k,
-        serde_json::json!({"op":"load_stack","packs":[packs["base-physics"].clone()]}),
-    );
-    send(
-        &mut k,
-        serde_json::json!({"op":"open_universe","id":"small","seed":"small"}),
-    );
-    let r = send(
-        &mut k,
-        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-132","system":SYS,"star_pins":{"primary_mass":1.0}}}),
-    );
-    assert_ne!(r["type"], "error", "{r}");
-    k
+    let fresh = || {
+        let mut k = crate::Kernel::new();
+        send(
+            &mut k,
+            serde_json::json!({"op":"load_stack","packs":[packs["base-physics"].clone()]}),
+        );
+        send(
+            &mut k,
+            serde_json::json!({"op":"open_universe","id":"small","seed":"small"}),
+        );
+        k
+    };
+    adopt_first(fresh, 100, 400, |cs| cs.iter().any(|c| c["kind"] == "ring"))
 }
 
 #[test]
@@ -306,4 +333,50 @@ fn icy_moons_go_round_by_the_volume_of_their_ice() {
     assert!(!ask("hyperion", 270.0, 544.0), "Hyperion is a lump");
     assert!(ask("mimas", 396.4, 1150.0), "Mimas is round");
     assert!(!ask("vesta", 525.4, 3456.0), "Vesta is not round");
+}
+
+/// BX6: a companion star's own disc leaves its own belts, and every cloud
+/// `resolved_system` lists resolves through `small_body`, a companion's too.
+#[test]
+fn a_companions_belt_member_resolves() {
+    let mut k = open();
+    let mut found = None;
+    for n in 100..160 {
+        let sys = format!("u:small/sys:{n}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"adopt","formation":{"seed":format!("kernel-form-{n}"),"system":sys,"star_pins":{"primary_mass":1.0}}}),
+        );
+        assert_ne!(r["type"], "error", "{r}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":sys}),
+        );
+        let cs = r["clouds"].as_array().cloned().unwrap_or_default();
+        if let Some(c) = cs.iter().find(|c| {
+            c["address"].as_str().is_some_and(|a| a.contains("/star:")) && c["kind"] != "ring"
+        }) {
+            found = Some((
+                sys.clone(),
+                cs.clone(),
+                c["address"].as_str().unwrap().to_string(),
+            ));
+            break;
+        }
+    }
+    let (sys, cs, cloud) = found.expect("a seed with a companion's own belt");
+    for c in &cs {
+        let a = c["address"].as_str().unwrap();
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"small_body","system":sys,"cloud":a,"rank":1}),
+        );
+        assert_eq!(r["type"], "small_body_is", "{sys}, {a}: {r}");
+    }
+    let member = format!("{cloud}/obj:40");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"small_body","system":sys,"member":member}),
+    );
+    assert_eq!(r["body"]["address"], member, "{r}");
 }

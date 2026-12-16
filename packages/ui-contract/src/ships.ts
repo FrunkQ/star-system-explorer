@@ -20,6 +20,10 @@ export interface ShipNow {
   with?: string;
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
+  /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
+  ended?: boolean;
+  /** Why its end is only an estimate (no source dates it), when it is one. */
+  ended_guess?: string;
   mark?: string | null;
   words: string;
   progress?: number;

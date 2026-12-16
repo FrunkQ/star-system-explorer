@@ -137,6 +137,8 @@ mod names;
 mod names_tests;
 mod nav;
 #[cfg(test)]
+mod nav_ephemeris_tests;
+#[cfg(test)]
 mod op_table_tests;
 mod ops;
 mod orbits;
@@ -157,6 +159,8 @@ mod place_chain;
 mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
+#[cfg(test)]
+mod promise_tests;
 pub mod protocol;
 mod radiation;
 #[cfg(test)]
@@ -1585,6 +1589,7 @@ impl<'r> NavAsk<'r> {
                     run: u.runs.get(*system),
                     ports,
                     air,
+                    seed: Some(&u.seed),
                 }
             }
         }
@@ -1819,6 +1824,14 @@ impl Kernel {
     /// KR2: the kept-results store (its mode, budget and counts by stage).
     pub fn kept(&self) -> &sse_kept::Store {
         &self.kept
+    }
+
+    /// A lab op's seed: the one asked for, else the open universe's (launch
+    /// review 3.12: no read falls back to a fixed text while a campaign is
+    /// open, so a campaign's own seed reaches every draw). With no universe
+    /// open, the op's documented default (`"sse4"`) still applies.
+    pub(crate) fn seed_or_universe(&self, seed: Option<String>) -> Option<String> {
+        seed.or_else(|| self.universe.as_ref().map(|u| u.seed_text.clone()))
     }
 
     /// KR2: the kernel stamp every kept result is filed under: the host's
@@ -2497,11 +2510,17 @@ impl Kernel {
             let t = now_myr + elapsed_myr;
             let xyz = st.at(&pin, t).xyz_pc;
             let in_home = star.to_string().starts_with(&format!("{}/", st.galaxy));
+            // The cell that lists it now: a cell's systems are those in it at
+            // its frame's start (`Stars::cell`), so the slot's cell is read
+            // there too, or a star that crossed a cell face since would be
+            // named in one cell and listed in its neighbour.
+            let t0 = st.frame_of(t) as f64 * st.params.frame_myr;
+            let cell = st.cell_at(st.at(&pin, t0).xyz_pc, t0);
             Ok((
                 serde_json::json!({
                     "galaxy": st.galaxy.to_string(),
                     "in_home": in_home,
-                    "cell": st.cell_at(xyz, t),
+                    "cell": cell,
                     "xyz_pc": xyz,
                 }),
                 t / 1000.0,

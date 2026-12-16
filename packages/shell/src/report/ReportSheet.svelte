@@ -7,27 +7,46 @@
 <script lang="ts">
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { SHELF, findPassages } from "../../../agents/src/tars.ts";
+  import type { IdeaDraft } from "../../../agents/src/orac.ts";
+  import { KNOWN_URL, STATE_WORDS, codeLine, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
 
-  let { context, onask }: { context: ReportContext; onask: () => void } = $props();
+  // Two Help pages share the sheet (Alex, 16 Dec 2026: an idea is a page of its own, not hidden under problems):
+  // Report a problem (broken or an import) and Suggest an idea.
+  // draft: an idea Orac wrote for the GM (his new-physics-block issue), filled in here to read, edit and send like any.
+  let { context, onask, idea = false, draft = null }: { context: ReportContext; onask: () => void; idea?: boolean; draft?: (IdeaDraft & { n: number }) | null } = $props();
 
-  let kind = $state<ReportKind>("broken");
+  // svelte-ignore state_referenced_locally
+  let kind = $state<ReportKind>(idea ? "idea" : "broken");
+  const PROBLEMS = REPORT_KINDS.filter((x) => x.value !== "idea").map((x) => ({ value: x.value, label: x.label }));
   let what = $state("");
   let expected = $state("");
   let title = $state("");
   let titleTouched = $state(false);
   // The attached details, as text the person may edit; written afresh when the context changes (a new error).
   let details = $state("");
+  // Each report carries a code the app can find it by later (My reports, FB3); a new one after each send.
+  let code = $state(newReportCode());
   let shownFor: ReportContext | null = null;
   $effect(() => {
     if (context !== shownFor) {
       shownFor = context;
-      details = contextText(context);
-      if (context.error && kind === "idea") kind = "broken";
+      details = `${idea && draft ? `${draft.note}\n` : ""}${contextText(context)}\n${codeLine(code)}`;
     }
   });
   $effect(() => {
     if (!titleTouched) title = titleFrom(what);
+  });
+  let draftShown = 0;
+  $effect(() => {
+    if (draft && draft.n !== draftShown) {
+      draftShown = draft.n;
+      what = draft.what;
+      expected = draft.expected;
+      title = draft.title;
+      titleTouched = true;
+      details = `${draft.note}\n${contextText(context)}\n${codeLine(code)}`;
+    }
   });
 
   const k = $derived(kindOf(kind));
@@ -39,19 +58,68 @@
   const href = $derived(ready ? issueUrl({ kind, title: title.trim(), what: what.trim(), expected: expected.trim(), context: details.trim() }) : undefined);
 
   let away = $state<string | null>(null);
+  // My reports and Known problems (FB3): read from GitHub's public data as the page opens; looking marks them seen.
+  let mine = $state<KeptReport[]>([]);
+  let changed = $state<Set<string>>(new Set());
+  let known = $state<{ number: number; title: string; url: string }[]>([]);
   $effect(() => {
     void readAwayNotice().then((n) => (away = n));
+    void refreshReports().then((rs) => {
+      mine = [...rs].reverse();
+      changed = new Set(moved(rs).map((r) => r.code));
+      markReportsSeen();
+    });
+    void fetch(KNOWN_URL, { headers: { accept: "application/vnd.github+json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (known = knownProblems(j)))
+      .catch(() => undefined);
   });
+  function sent() {
+    keepReport(code, title.trim());
+    mine = [{ code, title: title.trim(), sent: new Date().toISOString(), state: "sent", seen: "sent" }, ...mine];
+    const next = newReportCode();
+    details = details.replace(code, next);
+    code = next;
+  }
 </script>
 
 <div class="report" data-report>
   {#if away}<p class="away" data-report-away>{away}</p>{/if}
+  {#if idea}
+  <p class="lead">
+    Ideas are welcome. Tars checks each one against what is planned, and Alex decides what goes in and when; you hear the
+    reason either way. Want to talk it over first? Post it in
+    <a class="linkbtn" href="{DISCUSSIONS_URL}/categories/ideas" target="_blank" rel="noopener">Ideas</a>, where others can vote.
+  </p>
+  {:else}
   <p class="lead">
     Stuck rather than broken? <button type="button" class="linkbtn" data-report-ask onclick={onask}>Ask Tars</button> first, or ask in
     <a class="linkbtn" href="{DISCUSSIONS_URL}/categories/q-a" target="_blank" rel="noopener">Questions</a>.
   </p>
+  {/if}
 
-  <Segmented label="Kind of report" value={kind} options={REPORT_KINDS.map((x) => ({ value: x.value, label: x.label }))} onchange={(v) => (kind = v)} />
+  {#if mine.length}
+    <section class="mine" data-my-reports>
+      <p class="k">Your reports</p>
+      <ul>
+        {#each mine.slice(0, 8) as r (r.code)}
+          <li data-my-report={r.code} class:moved={changed.has(r.code)}>
+            {#if r.url}<a href={r.url} target="_blank" rel="noopener">{r.title || r.code}</a>{:else}{r.title || r.code}{/if}:
+            <b>{STATE_WORDS[r.state ?? "sent"]}</b>{#if r.bin && r.bin !== "Now"}, in the {r.bin} bin{/if}.
+            {#if r.why && changed.has(r.code)}<span class="why">{r.why}</span>{/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+  {#if known.length && !idea}
+    <details class="known" data-known-problems>
+      <summary>Known problems ({known.length}): yes, we know</summary>
+      <ul>{#each known as k (k.number)}<li><a href={k.url} target="_blank" rel="noopener">{k.title}</a></li>{/each}</ul>
+    </details>
+  {/if}
+
+  {#if !idea}<Segmented label="Kind of report" value={kind} options={PROBLEMS} onchange={(v) => (kind = v)} />{/if}
 
   <label class="field">
     <span>{k.what}</span>
@@ -87,11 +155,11 @@
 
   <p class="send">
     {#if href}
-      <a class="primary" {href} target="_blank" rel="noopener" data-report-send>Open the report on GitHub</a>
+      <a class="primary" {href} target="_blank" rel="noopener" data-report-send onclick={sent}>{idea ? "Open the idea on GitHub" : "Open the report on GitHub"}</a>
     {:else}
-      <span class="primary off" aria-disabled="true" data-report-send>Open the report on GitHub</span>
+      <span class="primary off" aria-disabled="true" data-report-send>{idea ? "Open the idea on GitHub" : "Open the report on GitHub"}</span>
     {/if}
-    <span class="note">{ready ? "It opens filled in: check it and press Submit there. A free GitHub account is needed for now." : "Say a little about what happened first."}</span>
+    <span class="note">{ready ? "It opens filled in: check it and press Submit there. A free GitHub account is needed for now. A screenshot helps: drag it, or paste it, into any box on GitHub's form." : idea ? "Say a little about the idea first." : "Say a little about what happened first."}</span>
   </p>
   <p class="note">
     Replies come from Tars, our support AI, within a few hours, on GitHub.
@@ -135,9 +203,27 @@
     font-family: var(--sse-font-mono);
     font-size: 12px;
   }
+  .mine .k,
   .near .k {
     margin: 0 0 4px;
     font-weight: 600;
+  }
+  .mine ul,
+  .known ul {
+    margin: 4px 0 0;
+    padding-left: 20px;
+  }
+  .mine a,
+  .known a {
+    color: var(--sse-accent-ink);
+  }
+  .mine li.moved {
+    font-weight: 600;
+  }
+  .mine .why {
+    display: block;
+    font-weight: normal;
+    color: var(--sse-ink-muted);
   }
   .near details p {
     margin: 4px 0 6px 16px;

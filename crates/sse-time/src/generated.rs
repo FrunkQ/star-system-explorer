@@ -11,9 +11,7 @@ use sse_core::{Draws, Seed, Stream};
 use sse_formation::early::Envelope;
 use sse_formation::pipeline::SystemRun;
 
-/// Mutual inclinations of compact multi-planet systems: Rayleigh with a
-/// scale of about 1.5 degrees (Fabrycky et al. 2014, ApJ 790, 146).
-pub const INCLINATION_SCALE_DEG: f64 = 1.5;
+pub use sse_formation::violent::INCLINATION_SCALE_DEG;
 
 /// One line of the merged story.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -23,7 +21,8 @@ pub struct StoryLine {
     pub kind: String,
     pub subjects: Vec<String>,
     pub text: String,
-    /// "formation" or "ageing".
+    /// "formation" (everything up to now, a pair's past contacts included)
+    /// or "ageing" (from now on).
     pub from: String,
 }
 
@@ -96,7 +95,13 @@ pub fn planet_spec(
         Stream::new("time.generated.v1").expect("valid stream"),
     );
     let u = |i: u64| d.unit(i).clamp(1e-12, 1.0 - 1e-12);
-    let i_deg = INCLINATION_SCALE_DEG * m::sqrt(-2.0 * m::ln(u(0)));
+    // The violent phase drew the angles it judged the orbits by; worlds that
+    // came another way draw theirs by address.
+    let [varpi_deg, node_deg, i_deg] = p.angles.unwrap_or([
+        360.0 * u(2),
+        360.0 * u(1),
+        INCLINATION_SCALE_DEG * m::sqrt(-2.0 * m::ln(u(0))),
+    ]);
     let mass_me = w.mass_earth
         + if w.envelope == Envelope::Giant {
             p.gas
@@ -110,8 +115,8 @@ pub fn planet_spec(
         a_au: p.a_au,
         e: p.e.clamp(0.0, 0.9),
         i_deg,
-        node_deg: 360.0 * u(1),
-        varpi_deg: 360.0 * u(2),
+        node_deg,
+        varpi_deg,
         mean_longitude_deg: 360.0 * u(3),
         oceans: w.envelope != Envelope::Giant && !w.desiccated && w.surface_water_oceans > 0.01,
     }
@@ -160,12 +165,22 @@ pub fn long_life(
             .into_iter()
             .filter(|i| i.age_myr <= target_myr)
             .collect();
-    story.extend(binaries.iter().map(|i| StoryLine {
-        age_myr: i.age_myr,
-        kind: i.outcome.clone(),
-        subjects: i.event.subjects.clone(),
-        text: i.event.why.clone(),
-        from: "ageing".into(),
+    // A pair's contacts before now are the system's past, as found when it
+    // is opened (the formation story); only those still to come are ageing.
+    let now = run.history.inheritance.age_gyr * 1000.0;
+    story.extend(binaries.iter().map(|i| {
+        StoryLine {
+            age_myr: i.age_myr,
+            kind: i.outcome.clone(),
+            subjects: i.event.subjects.clone(),
+            text: i.event.why.clone(),
+            from: if i.age_myr < now {
+                "formation"
+            } else {
+                "ageing"
+            }
+            .into(),
+        }
     }));
     story.extend(aged.events.iter().map(|e| StoryLine {
         age_myr: e.age_myr,

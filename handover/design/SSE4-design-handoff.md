@@ -186,7 +186,7 @@ State at time T for address A = fold of the events affecting A up to T, plus der
 ### 5.5 Stores
 
 - **Authored store**: the GM's edits as events. Small. This is what a saved universe mostly is.
-- **Resolved store**: facts fixed by resolving clouds. Reproducible from seed + packs + authored events, so it can be dropped and rebuilt; it is saved anyway so old universes do not shift if a later pack version changes.
+- **Resolved store**: facts fixed by resolving clouds. Reproducible from seed + packs + authored events, so it can be dropped and rebuilt; it is saved anyway so old universes do not shift if a later pack version changes. (7 Dec 2026: the promise as adopted, and how much of it is built, is `docs/determinism.md`.)
 - **Derived cache**: outputs of flows. Always discardable.
 - **One publisher per quantity**: for a given address and quantity kind, exactly one flow (or one authored pin) publishes the value under the active pack stack. Conflicts are a pack validation error, shown to the user, never resolved silently.
 
