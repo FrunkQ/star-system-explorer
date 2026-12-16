@@ -13,6 +13,7 @@
 //
 // Colour: the kernel's ground reflectance at the vertex's place (the rock's own mineral colour waits on rock columns,
 // S9), as the scattered rocks (gpu-rocks.ts) take theirs.
+import { caveDebug } from "./cave-debug.ts";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
@@ -114,7 +115,8 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
     // Rock under a cave's roof: no sun, and only its share of the daylight scattered in (fudge GU10-cave-daylight).
     const under: N = attribute("under", "vec2") as N;
-    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, sunVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
+    if (caveDebug("flat")) return vec4(alb, 1);
+    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, (caveDebug("noshadow") ? float(1) : sunVisOf(light, p, nrm)).mul(caveDebug("nohz") ? float(1) : texelLit).mul(under.x), float(0));
     const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y));
     return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openTex).mul(under.y)), p), 1);
   })();

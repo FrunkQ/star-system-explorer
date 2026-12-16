@@ -16,6 +16,7 @@
 // daylight that falls off with distance from the nearest opening (fudge register, GU10-cave-daylight). So a mouth
 // reads dark against the sunlit ground. Formations, wet rock, lamps and things to find come later.
 
+import { caveDebug } from "./cave-debug.ts";
 import { placeHash, seedOf, unit } from "./place-noise.ts";
 import { curveDrop } from "./surface-patch.ts";
 
@@ -804,7 +805,11 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           const px0 = cx + sd[0] * q.half * A.c;
           const py0 = cy + sd[1] * q.half * A.c;
           const g = groundZ(px0, py0);
-          if (A.kind === "rim") return vert(px0, py0, A.z, 1, 0, q.half, 0, sd, true);
+          const paint = (v: number) => {
+            if (caveDebug("paint")) alb.splice(v * 3, 3, ...({ rim: [0.9, 0.1, 0.1], edge: [0.1, 0.9, 0.1], wall: [0.1, 0.3, 0.9], rubble: [0.9, 0.8, 0.1] } as const)[A.kind]);
+            return v;
+          };
+          if (A.kind === "rim") return paint(vert(px0, py0, A.z, 1, 0, q.half, 0, sd, true));
           // The face bends where it is rock: not at its foot (the rubble meets it there) nor, without a loose rim, at
           // its top (the ground's cut edge is straight).
           const rockFace = A.kind === "edge" || A.kind === "wall";
@@ -812,7 +817,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           const d = w > 0 ? faceOff(q, Math.sign(A.c), sAt, A.z, faceH) * w : 0;
           const px = px0 + (sd[0] / sl) * Math.sign(A.c) * d;
           const py = py0 + (sd[1] / sl) * Math.sign(A.c) * d;
-          return vert(px, py, A.z, A.kind === "edge" ? 1 : share, q.half * A.c, q.half, g - lo - A.z, sd, true);
+          return paint(vert(px, py, A.z, A.kind === "edge" ? 1 : share, q.half * A.c, q.half, g - lo - A.z, sd, true));
         }),
       );
     }
