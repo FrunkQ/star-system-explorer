@@ -2414,6 +2414,12 @@
   .ship-pin.sel {
     box-shadow: 0 0 0 1.5px var(--sse-accent);
   }
+  /* Craft crowd together (a pack's historic craft round the Earth): the chosen one, and the one a guided walk points
+     at, sit above the rest so a press lands on it, not on a neighbour drawn later. */
+  .ship-pin.sel,
+  .ship-pin:global([data-walk-target]) {
+    z-index: 1;
+  }
   .ship-pin .name {
     position: absolute;
     left: 14px;
