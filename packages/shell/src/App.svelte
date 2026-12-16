@@ -36,6 +36,7 @@
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import ReportThis from "./report/ReportThis.svelte";
   import { browserName, notePress, recentPresses, setReportDoor, type ReportContext } from "./report/report.ts";
+  import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
   import { BUILD, buildLine } from "./site.ts";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -2776,7 +2777,7 @@
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
-    help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
+    help: (page) => openHelp(page ?? (reportsDot ? "report" : newsDot ? "new" : "start")),
     report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
     agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
@@ -2896,6 +2897,10 @@
   // The Help door (V3 gap 31): What's new, Getting started, Keyboard. The dot marks news this device has not seen.
   let helpPage = $state<HelpPage>("new");
   let newsDot = $state(unseenNews());
+  // My reports (FB3): the reports this device sent are read from GitHub's public data when the page opens (at most every
+  // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
+  let reportsDot = $state(false);
+  void refreshReports().then((rs) => (reportsDot = moved(rs).length > 0));
   // The Report sheet's attached details (feedback loop FB1): where the person is and what went wrong, never a name,
   // a note or campaign text. Read fresh each time Help opens.
   let reportError = $state<string | null>(null);
@@ -2921,6 +2926,7 @@
     helpPage = page;
     help?.showModal();
     if (page === "new") (markNewsSeen(), (newsDot = false));
+    if (page === "report") reportsDot = false;
   }
   // V10: the seats panel opens from a quiet link once the session is shared.
   // Tree order: the star, then each planet followed by its moons.
@@ -3013,7 +3019,7 @@
     <!-- Ask (2.5): the agents, promoted from the status line. Tars needs no key. -->
     <button type="button" class="barbtn ask" onclick={() => void drive("agents")} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
     <div class="more">
-      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
+      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
       {#if moreOpen}
         <div class="menu" id="more-menu" role="group" aria-label="More">
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
@@ -3037,7 +3043,7 @@
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
-          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
+          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
@@ -3359,7 +3365,7 @@
   {#if ws.branch}<p class="hint">A what-if is open: keep it or throw it away, then paste.</p>{/if}
 </dialog>
 
-<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportError = null))}>
+<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))}>
   <HelpDoor bind:page={helpPage} context={reportContext} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
