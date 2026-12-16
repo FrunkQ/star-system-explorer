@@ -133,13 +133,13 @@ export interface GroundSolid {
   /** Rock standing out of the ground, which the walk goes round or stands on (outward solids). */
   blocks?: Block[];
   /** `cave` and `caveSide` as gpu-surface.ts reads them: where the sun reaches inside, and the scattered share. */
-  mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; cave: Float32Array; caveSide: Float32Array; indices: Uint32Array; layer: number };
+  mesh: { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; cave: Float32Array; caveSide: Float32Array; indices: Uint32Array; layer: number; ground?: Float32Array; pin?: Float32Array };
   /**
    * The rock open to the sky (an open cut's rim, walls and rubble), to be drawn in the ground's own material and light
    * (True: gpu-standing.ts, the one lighting system's sun and shadow picture, the ground's rock faces and bounce),
    * where `mesh` keeps only what lies under a roof (`inside`: its triangles' indices into `mesh`). Absent: none open.
    */
-  open?: { positions: Float32Array; albedo: Float32Array; indices: Uint32Array; inside: Uint32Array };
+  open?: { positions: Float32Array; albedo: Float32Array; indices: Uint32Array; inside: Uint32Array; ground?: Float32Array; pin?: Float32Array };
 }
 
 type Node = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
@@ -164,6 +164,85 @@ const THIN_ROOF = 0.1;
  * a gap at the rim. They face inward, so from outside the hole the part above the ground is never drawn.
  */
 const WALL_ABOVE = 0.5;
+/**
+ * How far a cave's rock at height `z` follows the ground over it when the drawn ground stands `dz` from the ground it
+ * was built on (the eye's height and the bake choose how fine a level is drawn, and the levels differ: by the
+ * landforms stamped on the finer ones, 5 m at one Moon pit, RTX 4070, 16 Dec): all of it at and above the ground, none
+ * at the passage's floor `floor`, in proportion between, so the rim stays on the drawn ground, the walls stretch and
+ * the floor stays put.
+ */
+export function follow(z: number, ground: number, floor: number): number {
+  if (z >= ground) return 1;
+  if (!(ground > floor) || z <= floor) return 0;
+  return (z - floor) / (ground - floor);
+}
+/**
+ * For each vertex that follows the ground (`pin` > 0), the vertex whose reading of the drawn ground it takes: itself
+ * when it is at or above the ground (`pin` 1: a rim reads exactly), else one vertex for each 4 m cell of the site it
+ * lies in (one on the ground there if any). -1: stays. So a pass reads the drawn ground at the rim's vertices and one
+ * point per cell, never at every vertex of the walls, and a long roofed tube costs one read per cell over it. (The
+ * nearest rim vertex instead took 35 s for a 2 km tube with one opening: the search had to reach the whole tube.)
+ */
+export function followTops(positions: Float32Array, pin: Float32Array): Int32Array {
+  const n = pin.length;
+  const top = new Int32Array(n).fill(-1);
+  const CELL = 4;
+  const keyOf = (i: number) => (Math.floor(positions[i * 3]! / CELL) + 32768) * 65536 + (Math.floor(positions[i * 3 + 1]! / CELL) + 32768);
+  const rep = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    if (!(pin[i]! > 0)) continue;
+    const k = keyOf(i);
+    const r = rep.get(k);
+    if (r === undefined || (pin[i]! >= 1 && pin[r]! < 1)) rep.set(k, i);
+  }
+  for (let i = 0; i < n; i++) if (pin[i]! > 0) top[i] = pin[i]! >= 1 ? i : rep.get(keyOf(i))!;
+  for (const r of rep.values()) top[r] = r;
+  return top;
+}
+/**
+ * Rock that follows the ground moved onto the ground as drawn (`heightAt` at a site point; NaN: none drawn there): each
+ * ground vertex (`top` its own index) by how far the drawn ground stands from the ground it was built on, the rest by
+ * their ground vertex's move times their `pin` (follow). `positions`' heights are rewritten from `built`; `dz` keeps
+ * each reading between passes (zeros at first: as built). True when any height moved by more than a centimetre (the drawn ground's float noise).
+ */
+/** The vertices that read the drawn ground themselves (`top` their own index). */
+export function readersOf(top: Int32Array): Int32Array {
+  let n = 0;
+  for (let i = 0; i < top.length; i++) if (top[i] === i) n++;
+  const out = new Int32Array(n);
+  n = 0;
+  for (let i = 0; i < top.length; i++) if (top[i] === i) out[n++] = i;
+  return out;
+}
+export function followGround(positions: Float32Array, built: Float32Array, ground: Float32Array, pin: Float32Array, top: Int32Array, dz: Float32Array, heightAt: (x: number, y: number) => number, readers?: Int32Array): boolean {
+  const each = readers ?? readersOf(top);
+  // The readings first: when none has changed by a centimetre since the last pass, nothing moves, and the (often
+  // millions of) other vertices are not visited (2.1M at one Mars landing).
+  return followRead(positions, ground, each, 0, each.length, dz, heightAt) && followApply(positions, built, pin, top, dz);
+}
+/** Readers `from` to `to` (of `readers`) read the drawn ground into `dz`; true when any reading moved a centimetre. */
+export function followRead(positions: Float32Array, ground: Float32Array, readers: Int32Array, from: number, to: number, dz: Float32Array, heightAt: (x: number, y: number) => number): boolean {
+  let changed = false;
+  for (let k = from; k < to; k++) {
+    const i = readers[k]!;
+    const h = heightAt(positions[i * 3]!, positions[i * 3 + 1]!);
+    const d = Number.isFinite(h) ? h - ground[i]! : 0;
+    if (Math.abs(d - dz[i]!) > 0.01) changed = true;
+    dz[i] = d;
+  }
+  return changed;
+}
+/** Every following vertex moved by its reader's reading times its `pin`; true when any moved a centimetre. */
+export function followApply(positions: Float32Array, built: Float32Array, pin: Float32Array, top: Int32Array, dz: Float32Array): boolean {
+  let moved = false;
+  for (let i = 0; i < built.length; i++) {
+    const t = top[i]!;
+    if (t < 0) continue;
+    const z = built[i]! + pin[i]! * dz[t]!;
+    if (Math.abs(z - positions[i * 3 + 2]!) > 0.01) ((positions[i * 3 + 2] = z), (moved = true));
+  }
+  return moved;
+}
 /** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
 const DARKEST = 0.02;
 
@@ -512,11 +591,20 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   const alb: number[] = [];
   const cav: number[] = [];
   const cside: number[] = [];
+  const gnd: number[] = [];
+  const fol: number[] = [];
   const idx: number[] = [];
   const rock = rockAt(nx(0), ny(0));
-  /** A vertex `off` metres across a piece of half-width `half` and side `sd`, `depth` below the rim; open or roofed. */
-  const vert = (x: number, y: number, z: number, share: number, off: number, half: number, depth: number, sd: readonly [number, number], open: boolean) => {
+  /**
+   * A vertex `off` metres across a piece of half-width `half` and side `sd`, `depth` below the rim; open or roofed;
+   * `floor` the passage's floor under it. It keeps the ground it was built on and how far it follows that ground when
+   * the drawn ground stands elsewhere (`follow`).
+   */
+  const vert = (x: number, y: number, z: number, share: number, off: number, half: number, depth: number, sd: readonly [number, number], open: boolean, floor: number) => {
+    const g = groundZ(x, y);
     pos.push(x, y, z - curveDrop(Math.hypot(x, y), radius_m));
+    gnd.push(g);
+    fol.push(follow(z, g, floor));
     alb.push(rock[0], rock[1], rock[2]);
     cav.push(off, half, depth, share);
     const l = Math.hypot(sd[0], sd[1]) || 1;
@@ -545,8 +633,9 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const sd = end ? q.sb : q.sa;
     const px = x + sd[0] * q.half * c;
     const py = y + sd[1] * q.half * c;
-    if (onRim) return vert(px, py, z, 1, 0, q.half, 0, sd, true);
-    return vert(px, py, z, share, q.half * c, q.half, q.open ? groundZ(px, py) - looseOf(q, end) - z : 0, sd, q.open);
+    const fl = end ? q.fb : q.fa;
+    if (onRim) return vert(px, py, z, 1, 0, q.half, 0, sd, true, fl);
+    return vert(px, py, z, share, q.half * c, q.half, q.open ? groundZ(px, py) - looseOf(q, end) - z : 0, sd, q.open, fl);
   };
   /** Where an open piece's wall ends at the top: the rock's broken edge under a loose rim, else a little over the ground. */
   const top = (q: P, end: 0 | 1, c: number) => {
@@ -662,10 +751,10 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           const py = y + r[1] * rho;
           const g = groundZ(px, py);
           const edge = R.loose > 0 ? g - R.loose : Math.max(fz + q.h, g + WALL_ABOVE);
-          if (pt.kind === "rim") return vert(px, py, R.loose > 0 ? g : edge, 1, 0, q.half, 0, r, true);
+          if (pt.kind === "rim") return vert(px, py, R.loose > 0 ? g : edge, 1, 0, q.half, 0, r, true, fz);
           const foot = fz + heapAt(R.heap, R.tan, q.half, q.half);
           const z = pt.kind === "edge" ? edge : pt.kind === "wall" ? foot + pt.t * (edge - foot) : pt.z;
-          return vert(px, py, z, pt.kind === "edge" ? 1 : share, rho, q.half, g - R.loose - z, r, true);
+          return vert(px, py, z, pt.kind === "edge" ? 1 : share, rho, q.half, g - R.loose - z, r, true, fz);
         }),
       );
     }
@@ -700,7 +789,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const sl = Math.hypot(sd[0], sd[1]) || 1;
     const su = [sd[0] / sl, sd[1] / sl] as const;
     const o = end ? t : ([-t[0], -t[1]] as const);
-    const v = (pp: readonly [number, number], z: number) => vert(pp[0], pp[1], z, 1, 0, q.half, 0, sd, true);
+    const v = (pp: readonly [number, number], z: number) => vert(pp[0], pp[1], z, 1, 0, q.half, 0, sd, true, end ? q.fb : q.fa);
     const ci = v([x, y], groundZ(x, y) - R.loose);
     const ARC = 8;
     let prev = -1;
@@ -793,6 +882,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
       const sd = [q.sa[0] + u * (q.sb[0] - q.sa[0]), q.sa[1] + u * (q.sb[1] - q.sa[1])] as const;
       const sl = Math.hypot(sd[0], sd[1]) || 1;
       const sAt = q.s0 + u * (q.s1 - q.s0);
+      const fz = q.fa + u * (q.fb - q.fa);
       const share = la + u * (lb - la);
       const lo = looseOf(q, 0) * (1 - u) + looseOf(q, 1) * u;
       const k = wide(q, sAt);
@@ -804,7 +894,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           const px0 = cx + sd[0] * q.half * A.c;
           const py0 = cy + sd[1] * q.half * A.c;
           const g = groundZ(px0, py0);
-          if (A.kind === "rim") return vert(px0, py0, A.z, 1, 0, q.half, 0, sd, true);
+          if (A.kind === "rim") return vert(px0, py0, A.z, 1, 0, q.half, 0, sd, true, fz);
           // The face bends where it is rock: not at its foot (the rubble meets it there) nor, without a loose rim, at
           // its top (the ground's cut edge is straight).
           const rockFace = A.kind === "edge" || A.kind === "wall";
@@ -812,7 +902,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
           const d = w > 0 ? faceOff(q, Math.sign(A.c), sAt, A.z, faceH) * w : 0;
           const px = px0 + (sd[0] / sl) * Math.sign(A.c) * d;
           const py = py0 + (sd[1] / sl) * Math.sign(A.c) * d;
-          return vert(px, py, A.z, A.kind === "edge" ? 1 : share, q.half * A.c, q.half, g - lo - A.z, sd, true);
+          return vert(px, py, A.z, A.kind === "edge" ? 1 : share, q.half * A.c, q.half, g - lo - A.z, sd, true, fz);
         }),
       );
     }
@@ -1003,12 +1093,16 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   const positions = new Float32Array(pos);
   const kernel_z = new Float32Array(n);
   for (let i = 0; i < n; i++) kernel_z[i] = positions[i * 3 + 2]!;
+  const ground = new Float32Array(gnd);
+  const pin = new Float32Array(fol);
   const albedo = new Float32Array(alb);
   // Split: triangles wholly open to the sky go to the ground's own material; the rest stay under the roof.
   const remap = new Map<number, number>();
   const oPos: number[] = [];
   const oAlb: number[] = [];
   const oIdx: number[] = [];
+  const oGnd: number[] = [];
+  const oPin: number[] = [];
   const inside: number[] = [];
   for (let t = 0; t < idx.length; t += 3) {
     const tri = [idx[t]!, idx[t + 1]!, idx[t + 2]!];
@@ -1023,6 +1117,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         remap.set(v, o);
         oPos.push(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
         oAlb.push(albedo[v * 3]!, albedo[v * 3 + 1]!, albedo[v * 3 + 2]!);
+        oGnd.push(ground[v]!);
+        oPin.push(pin[v]!);
       }
       oIdx.push(o);
     }
@@ -1032,8 +1128,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     kind: String(p.kind ?? "cave"),
     holes,
     pieces: [...pieces.flatMap(walkPieces), ...extra],
-    mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0 },
-    ...(oIdx.length ? { open: { positions: new Float32Array(oPos), albedo: new Float32Array(oAlb), indices: new Uint32Array(oIdx), inside: new Uint32Array(inside) } } : {}),
+    mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0, ground, pin },
+    ...(oIdx.length ? { open: { positions: new Float32Array(oPos), albedo: new Float32Array(oAlb), indices: new Uint32Array(oIdx), inside: new Uint32Array(inside), ground: new Float32Array(oGnd), pin: new Float32Array(oPin) } } : {}),
   };
 }
 let out_key = 0;
@@ -1043,7 +1139,7 @@ let out_key = 0;
  * ground structure per vertex, and open cuts' faces (structure -1 until the baked ground's recipe refines it, 0 drawn
  * meanwhile).
  */
-export function groundMaterialMesh(parts: readonly { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind?: Float32Array; under?: Float32Array }[]): { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind: Float32Array; under: Float32Array } | null {
+export function groundMaterialMesh(parts: readonly { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind?: Float32Array; under?: Float32Array; ground?: Float32Array; pin?: Float32Array }[]): { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind: Float32Array; under: Float32Array; ground: Float32Array; pin: Float32Array } | null {
   const nv = parts.reduce((a, m) => a + m.positions.length / 3, 0);
   const ni = parts.reduce((a, m) => a + m.indices.length, 0);
   if (!ni) return null;
@@ -1051,6 +1147,8 @@ export function groundMaterialMesh(parts: readonly { positions: Float32Array; in
   const albedo = new Float32Array(nv * 3);
   const kind = new Float32Array(nv).fill(-1);
   const under = new Float32Array(nv * 2).fill(1);
+  const ground = new Float32Array(nv);
+  const pin = new Float32Array(nv);
   const indices = new Uint32Array(ni);
   let v = 0;
   let i = 0;
@@ -1059,11 +1157,12 @@ export function groundMaterialMesh(parts: readonly { positions: Float32Array; in
     albedo.set(m.albedo, v * 3);
     if (m.kind) kind.set(m.kind, v);
     if (m.under) under.set(m.under, v * 2);
+    if (m.ground && m.pin) (ground.set(m.ground, v), pin.set(m.pin, v));
     for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k]! + v;
     v += m.positions.length / 3;
     i += m.indices.length;
   }
-  return { positions, indices, albedo, kind, under };
+  return { positions, indices, albedo, kind, under, ground, pin };
 }
 
 /** Every solid's holes, nearest the eye first, at most `max`. */

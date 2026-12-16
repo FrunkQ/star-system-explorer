@@ -5,7 +5,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { view } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -24,7 +24,8 @@ try {
   const MOON0 = await gm.locator("[data-picker-pop] .tree li").filter({ has: gm.locator(".name", { hasText: /^Moon$/ }) }).first().locator("[data-address]").first().getAttribute("data-address");
   assert.ok(MOON0, "the Moon's address on the picker");
   assert.deepEqual(await gm.evaluate((m) => window.sse.drive("world", { address: m }), MOON0), { status: "done" });
-  await gm.waitForTimeout(1000);
+  // The Moon's page is in (the door's settled, DR3c; was a fixed one-second sleep).
+  await settled(gm, "proper");
   await gm.locator(".rail").getByRole("button", { name: "In space" }).click();
   const view3d = gm.locator(S3D);
   await view3d.waitFor({ timeout: 30000 });
@@ -52,7 +53,8 @@ try {
     const c = document.querySelector(".chart[data-stack-body]");
     return c?.getAttribute("data-stack-body") === m && !!c.getAttribute("data-stack-laid");
   }, MOON, { timeout: 300000 });
-  await gm.waitForTimeout(2000);
+  // The picture at rest before the shot (the door's settled, DR3c; was a fixed two-second sleep).
+  await settled(gm, "rest", { timeout: 120000 });
   await shot(gm, "stand-over-moon-earth");
   assert.deepEqual(errors, []);
   await browser.close();

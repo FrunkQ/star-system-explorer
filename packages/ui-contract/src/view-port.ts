@@ -55,6 +55,10 @@ export interface ViewPort {
    * where it is not drawn here. Lets a journey aim at a world from anywhere in its system (GZ3). Absent: the view does
    * not say. */
   where?(address: string): Vec3 | null;
+  /** Whether the view has a camera now: true, false (it shows none now: a chart turned flat), or null while one is still
+   * coming (a stage being made). The drive door's `settled` waits on a camera only where there is or will be one.
+   * Absent: the view always has one. */
+  hasCamera?(): boolean | null;
 }
 
 /** A view whose camera is fixed (a lineup, a gallery): it reports where it looks and refuses to be moved. */
@@ -67,42 +71,56 @@ export function fixedPort(pose: () => Pose | null, why = "this view's camera is 
     drawn: async () => undefined,
     still: async () => null,
     onpose: () => () => undefined,
+    hasCamera: () => true,
   };
 }
 
 /**
  * A port that exists before the view's camera does: a view hands out this at mount and attaches its stage's port when
  * the stage is made (and null when it goes, a chart turned flat). Until then it reports no camera, a `set` is refused,
- * and `aim` and `settled` wait (an aim made from a bookmark before the view has drawn is taken when it can be).
+ * and `aim` and `settled` wait (an aim made from a bookmark before the view has drawn is taken when it can be). A view
+ * that shows no camera now (a chart turned flat) attaches null: the port says so (`hasCamera` false) and `settled` and
+ * `drawn` answer at once, while an aim still waits for a camera.
  */
 export function portHost(): { port: ViewPort; attach(inner: ViewPort | null): void } {
   let inner: ViewPort | null = null;
+  // Told "no camera now" (attached null) as against not told yet.
+  let none = false;
   let waiting: ((p: ViewPort) => void)[] = [];
+  // Waits for a picture: answered by a camera, or by being told there is none.
+  let picture: ((p: ViewPort | null) => void)[] = [];
   const listeners = new Set<(p: Pose | null) => void>();
   let unhook: (() => void) | null = null;
   const ready = () => (inner ? Promise.resolve(inner) : new Promise<ViewPort>((res) => waiting.push(res)));
+  const shown = () => (inner || none ? Promise.resolve(inner) : new Promise<ViewPort | null>((res) => picture.push(res)));
   const port: ViewPort = {
     pose: () => inner?.pose() ?? null,
     set: (p) => (inner ? inner.set(p) : refused("the view has no camera yet")),
     aim: async (p, over_s) => (await ready()).aim(p, over_s),
-    settled: async (level) => (await ready()).settled(level),
-    drawn: async () => (await ready()).drawn(),
+    settled: async (level) => (await shown())?.settled(level),
+    drawn: async () => (await shown())?.drawn(),
     still: async (o) => (await ready()).still(o),
     onpose(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
     where: (a) => inner?.where?.(a) ?? null,
+    hasCamera: () => (inner ? (inner.hasCamera?.() ?? true) : none ? false : null),
   };
   return {
     port,
     attach(next) {
-      if (next === inner) return;
-      unhook?.();
-      unhook = null;
-      inner = next;
-      for (const cb of listeners) cb(inner?.pose() ?? null);
-      if (!inner) return;
+      none = !next;
+      const told = picture;
+      picture = [];
+      if (next !== inner) {
+        unhook?.();
+        unhook = null;
+        inner = next;
+        for (const cb of listeners) cb(inner?.pose() ?? null);
+      }
+      for (const res of told) res(inner);
+      if (!inner || unhook) return;
       unhook = inner.onpose((p) => {
         for (const cb of listeners) cb(p);
       });
@@ -155,6 +173,7 @@ export function statePort(spec: StatePortSpec): ViewPort & { changed(): void; dr
     },
     drawn: () => new Promise<void>((res) => drawnWaiters.push(res)),
     still: async () => null,
+    hasCamera: () => true,
     onpose(cb: (p: Pose | null) => void) {
       listeners.add(cb);
       return () => void listeners.delete(cb);

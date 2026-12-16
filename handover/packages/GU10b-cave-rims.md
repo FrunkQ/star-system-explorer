@@ -160,3 +160,31 @@ pit's far rim, and in the second opening a pale floor, two dark bars along it an
   faces (not roofed rock, not another passage, not shadow: they stay with the sun turned off), and camera rays find
   no see-through gaps there. Left open; the next film shows whether the full set of cuts changes them.
 - Checks: `npm run ui:test`; headless frames `CAVE-screens/GU10b/fix6-*.png`.
+
+## GU10b follow-up 6: the black band round the far rim (16 Dec 2026)
+
+Field draw v2 (PR 1168) moved every cave, so shot 18 moved to the run 9 pit chain (-0.2715, -47.4985). There the
+RTX 4070 showed a thick near-black band between the plain and the pit's rim, at midday and at dusk. A debug run on the
+PC (URL switches for flat colour, part colours, no shadow picture, no horizon light; a debug-only commit, reverted)
+left the band unchanged in every take, and it took none of the part colours: it was not the cave's rock or its light.
+
+- **Cause**: the rim and walls were built on the ground's finest level (`heightAt` over every level), but the ground
+  draws only up to the level the eye's height allows (`finestFor`), and the levels differ. At this pit three small fault
+  scarps (landforms below the fact floor) are stamped only on levels 5 and finer, together 5.2 m: logged headless,
+  levels 0 to 4 give -3868.2 m at the pit's edge, levels 5 and finer -3863.0 m. With the rim 5 m off the drawn ground,
+  the ground's cut edge showed what lies under it, a dark band.
+- **Fix, general**: a cave's rock now follows the ground as it is drawn. Each vertex keeps the ground it was built on
+  and `follow` (1 at and above the ground, 0 at the passage's floor, in proportion between); the ground draw moves them
+  (`followGround`) whenever which levels draw over the rock changes. Only the vertices on the ground read the drawn
+  ground (about 20k at this site), plus one vertex per 4 m cell for the rest, which take that cell's reading
+  (`followTops`), so a pass is a few milliseconds. (Taking the nearest rim vertex instead froze the page on the PC's
+  aurora and run-through checks: on a long roofed tube with one opening that search took 35 s.)
+  A pass first reads, and moves nothing when no reading changed by a centimetre; it reads at most 16k points a frame
+  (`FOLLOW_READS`), so a big cave system (2.1M vertices, 220k readings at the run-through's Mars landing) is followed
+  over a few frames, and a level's edge moving with the eye does not start a pass (the PC's run-through stalled during
+  the descent when every change of the eye's height re-read the whole system at once). The rim moves whole, the walls stretch, the floor and rubble stay put. Headless at this pit the rim
+  moves 5.4 m once the drone climbs.
+- **Not a cave fault, passed on**: stamps on the finer levels only make the drawn ground itself step by 5 m where a
+  level's edge passes (the ground thread has it).
+- Run 9's bright dusk slashes did not show in the debug takes, so they are not chased here.
+- Checks: renderer tests (722 pass; the new test goes red without the follow step), `tests/ui` unit tests.

@@ -1113,7 +1113,7 @@
       const m = sd.mesh;
       const under = new Float32Array((m.positions.length / 3) * 2);
       for (let i = 0; i < under.length / 2; i++) under[i * 2 + 1] = m.cave[i * 4 + 3]!;
-      return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under };
+      return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under, ground: m.ground, pin: m.pin };
     };
     const caves = solids.filter((sd) => sd !== standing);
     gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));

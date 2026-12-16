@@ -17,6 +17,9 @@ hands over to a **solid** through one slot (`packages/renderer/src/ground-solids
    by the same holes for free: never scatter onto, or stamp across, a hole.
 2. **Its own surfaces.** A solid brings a mesh in the site's frame that meets the ground at the edge of its holes.
    Its walls reach a little above the ground they meet and face inward, so they never show from outside.
+   It meets the ground as drawn, not as built: the ground draws only as fine as the eye's height allows and the
+   levels differ, so its vertices on the ground move onto the drawn ground and the rest follow in proportion down to
+   the floor (`followGround`, called by the ground draw when which levels draw over it changes).
 3. **Standing inside.** A solid lists straight pieces with a floor at each end, a height, and whether each is open
    to the sky. `standAt` is the one place the walk asks where feet come to rest: on a floor inside when already
    under its roof, through an opening when over one, on the ground otherwise. A wall higher than a step stops the

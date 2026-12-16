@@ -116,6 +116,7 @@ export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
 export * from "./free-camera.ts";
 export * from "./camera-hud.ts";
 export * from "./view-port.ts";
+export * from "./door-settled.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
 export type { GroundCandidate, GroundSet } from "./grounds.ts";
 export { keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";
