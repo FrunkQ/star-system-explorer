@@ -138,3 +138,25 @@ thin black dashes on the plain and by the near rim.
 - The pale floor in the second opening is the sun on its rubble at midday (the pit is 120 m deep and 130 m across,
   the site 2 degrees from the equator); left as lit.
 - Checks: `npm run ui:test` 1995 pass. Headless frames `CAVE-screens/GU10b/fix5-*.png`.
+
+## GU10b follow-up 5: what the 04:10 film showed (16 Dec 2026)
+
+Re-filmed on the RTX 4070 at about 04:10 UTC with PR 1206 (`TRAILER-screens/library-run-8/`, crops there). No flat
+sheet over the main pit. Still seen: wall texture arriving at about 4 s, dark dashes on the far plain and the main
+pit's far rim, and in the second opening a pale floor, two dark bars along it and a saw-toothed end.
+
+- **Wall "pop" at 4 s**: logged headless, the cave rock's ground structure never changes; the ground character
+  arrives about 4.4 s after the first build and the walls go from 71k smooth triangles to 178k roughened ones. That is
+  the ground's normal first-quick, then-fine loading. The trailer runner now waits for `[data-surface]` to carry
+  `data-ground-landforms` before filming.
+- **Far-plain dashes, ragged ends**: the ground drew only the 48 cuts nearest the eye (uniform arrays); the site's
+  nine caves make about 540. Farther openings were left uncut, or cut only by their nearest pieces, so their walls
+  stood up through the ground as dark dashes. Now every cut is in a texture and a 512-cell grid over their box lists,
+  per cell, the cuts that reach it (`holeGridOf`, replacing the mask): a pixel tests exactly those, however many.
+- **Daylight under a roof**: the share was a guessed exp(−d / w), 1 at the mouth, so rock just under a roof's edge
+  drew as bright as open ground. It is now the opening's view factor from an upward floor (`openingView`): ½ at the
+  mouth, about 2·half·h / (π d²) inside. The test checks it against sampled directions and goes red on the old fade.
+- **Not found**: the two dark bars along the second opening's floor. Colour-coding shows they are the open cut's own
+  faces (not roofed rock, not another passage, not shadow: they stay with the sun turned off), and camera rays find
+  no see-through gaps there. Left open; the next film shows whether the full set of cuts changes them.
+- Checks: `npm run ui:test`; headless frames `CAVE-screens/GU10b/fix6-*.png`.

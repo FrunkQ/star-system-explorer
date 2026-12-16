@@ -166,6 +166,21 @@ const THIN_ROOF = 0.1;
 const WALL_ABOVE = 0.5;
 /** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
 const DARKEST = 0.02;
+
+/**
+ * The share of an upward-facing floor's view (cosine-weighted: its view factor) that a passage's opening fills, `d`
+ * metres in from it, the opening `half` wide each side of the floor and `h` high above it: the view factor from a plane
+ * element to a rectangle in a plane at right angles to it, one corner rectangle each side (the test checks it by
+ * sampling): ½ at the opening itself, where the roof over it hides the other half of the sky, and about
+ * 2 half h / (π d²) deep inside.
+ */
+export function openingView(d: number, half: number, h: number): number {
+  if (!(half > 0) || !(h > 0)) return 0;
+  const dd = Math.max(d, 1e-6);
+  const A = half / dd;
+  const r = Math.hypot(1, h / dd);
+  return (Math.atan(A) - Math.atan(A / r) / r) / Math.PI;
+}
 /**
  * How much more room rock takes once broken into rubble (its swell, or bulking, factor): about 1.5 for broken hard rock
  * (Hoek and Bray, "Rock Slope Engineering", and mining practice, 1.3 to 1.7). Fudge register GU10-cave-rims.
@@ -484,16 +499,14 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
       ...(nb ? { Nb: { half: nb.half, h: nb.h } } : {}),
     };
   }
-  // Daylight share at a point `s` metres along: falls off over one width from the nearest open piece.
-  const opens = pieces.filter((q) => q.open).map((q) => [q.s0, q.s1, q.half * 2] as const);
-  const light = (s: number) => {
+  // Daylight share at a point `s` metres along: all of it in an open piece; under a roof, the share of its view the
+  // nearest opening fills (`openingView`, the passage's own cross-section `half` and `h` as the aperture `d` along).
+  const opens = pieces.filter((q) => q.open).map((q) => [q.s0, q.s1] as const);
+  const light = (s: number, roof?: { half: number; h: number }) => {
     let d = Infinity;
-    let w = 1;
-    for (const [a, b, ww] of opens) {
-      const dd = s < a ? a - s : s > b ? s - b : 0;
-      if (dd < d) ((d = dd), (w = ww));
-    }
-    return d === Infinity ? DARKEST : Math.max(DARKEST, Math.exp(-d / w));
+    for (const [a, b] of opens) d = Math.min(d, s < a ? a - s : s > b ? s - b : 0);
+    if (d === Infinity) return DARKEST;
+    return roof ? Math.max(DARKEST, openingView(d, roof.half, roof.h)) : 1;
   };
   const pos: number[] = [];
   const alb: number[] = [];
@@ -854,8 +867,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   };
   for (let k = 0; k < pieces.length; k++) {
     const q = pieces[k]!;
-    const la = light(q.s0);
-    const lb = light(q.s1);
+    const la = light(q.s0, q.open ? undefined : q);
+    const lb = light(q.s1, q.open ? undefined : q);
     const fz = [q.fa, q.fb] as const;
     const mid: [number, number, number] = [0, 0, 0];
     const dirx = q.bx - q.ax;

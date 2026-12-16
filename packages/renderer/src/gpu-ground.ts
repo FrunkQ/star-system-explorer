@@ -21,10 +21,6 @@ import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitP
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
-import { holesNear } from "./ground-solids.ts";
-
-/** Most holes (ground-solids.ts) cut in one frame, nearest the eye first. */
-export const MAX_GROUND_HOLES = 48;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -202,20 +198,23 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uR = uniform(1);
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunR = uniform(0.0047);
-  // The holes true 3D pieces make in the ground (ground-solids.ts): a = (ax, ay, bx, by), b = (half-width, disc).
-  const uHoleA = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
-  const uHoleB = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
-  const uHoles = uniform(0, "int");
-  // Where any hole touches: a coarse mask over the box round all the holes (a texel is set where a hole comes within
-  // it), so a pixel tests the holes only where one may be. Holes are few and narrow; testing every one on every pixel
-  // cut a software GPU's frame rate by a third.
+  // The holes true 3D pieces make in the ground (ground-solids.ts), every one of them, as two texels each
+  // (`holeTexels`), and a grid over the box round them listing in each cell the holes that reach it (`holeGridOf`), so
+  // a pixel tests only those. (The 48 nearest the eye, as uniforms, left farther openings uncut, or cut only by their
+  // few nearest pieces: ragged ends and flat ground across them, RTX 4070, 15 and 16 Dec 2026.)
   const uHoleBox = uniform(new Vector4(0, 0, -1, -1));
-  const maskData = new Uint8Array(HOLE_MASK * HOLE_MASK * 4);
-  const holeMask = new DataTexture(maskData, HOLE_MASK, HOLE_MASK, RGBAFormat);
-  holeMask.minFilter = holeMask.magFilter = NearestFilter;
-  holeMask.wrapS = holeMask.wrapT = ClampToEdgeWrapping;
-  holeMask.needsUpdate = true;
-  let maskKey = "";
+  const holeData = new Float32Array(2 * HOLE_ROW * (MAX_GROUND_HOLES / HOLE_ROW) * 4);
+  const holeTex = new DataTexture(holeData, 2 * HOLE_ROW, MAX_GROUND_HOLES / HOLE_ROW, RGBAFormat, FloatType);
+  const cellData = new Float32Array(HOLE_GRID * HOLE_GRID * 4);
+  const cellTex = new DataTexture(cellData, HOLE_GRID, HOLE_GRID, RGBAFormat, FloatType);
+  const listData = new Float32Array(MAX_HOLE_LIST);
+  const listTex = new DataTexture(listData, LIST_ROW, MAX_HOLE_LIST / LIST_ROW, RedFormat, FloatType);
+  for (const t of [holeTex, cellTex, listTex]) {
+    t.minFilter = t.magFilter = NearestFilter;
+    t.wrapS = t.wrapT = ClampToEdgeWrapping;
+    t.needsUpdate = true;
+  }
+  let holeKey = "";
   /**
    * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
    * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
@@ -506,28 +505,32 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       Discard(d.x.greaterThan(t4.x).and(d.x.lessThan(t4.z)).and(d.y.greaterThan(t4.y)).and(d.y.lessThan(t4.w)));
       // Where a true 3D piece takes the ground away (a cave's opening or mouth), nothing of the height map is drawn.
       const site = vec2(positionWorld.x, positionWorld.y).add(uEyeXY);
-      // Only where the mask says a hole may be, and bounded by the holes in use.
+      // Only the holes the grid lists for this place, each by its own bounding circle first, then its exact shape.
       const span = uHoleBox.zw.sub(uHoleBox.xy);
       const muv = site.sub(uHoleBox.xy).div(max(span, vec2(1e-6, 1e-6)));
-      const inBox = muv.x.greaterThanEqual(0).and(muv.x.lessThanEqual(1)).and(muv.y.greaterThanEqual(0)).and(muv.y.lessThanEqual(1)).and(texture(holeMask, muv).r.greaterThan(0.5));
+      const inBox = muv.x.greaterThanEqual(0).and(muv.x.lessThan(1)).and(muv.y.greaterThanEqual(0)).and(muv.y.lessThan(1));
       If(inBox, () => {
-        Loop({ start: int(0), end: uHoles, type: "int", condition: "<" }, ({ i }: { i: N }) => {
-          If(i.lessThan(int(MAX_GROUND_HOLES)), () => {
-            const a: N = uHoleA.element(i);
-            const b: N = uHoleB.element(i);
-            // Each hole's own bounding circle first (b.z), then its exact shape.
-            If(length(site.sub(a.xy.add(a.zw).mul(0.5))).lessThan(b.z), () => {
-              const ab = a.zw.sub(a.xy);
-              const l2 = max(dot(ab, ab), 1e-9);
-              const t = dot(site.sub(a.xy), ab).div(l2);
-              const off = length(site.sub(a.xy).sub(ab.mul(clamp(t, float(0), float(1)))));
-              // A roof's arched edge (b.y 2): the strip opens as a quarter ellipse from a, plus its rim (b.w).
-              const u = float(1).sub(clamp(t, float(0), float(1)));
-              const reach = select(b.y.greaterThan(1.5), b.x.mul(sqrt(max(float(1).sub(u.mul(u)), float(0)))).add(b.w), b.x);
-              const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(reach));
-              const disc = length(site.sub(a.xy)).lessThan(b.x);
-              Discard(select(b.y.greaterThan(0.5).and(b.y.lessThan(1.5)), disc, strip));
-            });
+        const cell: N = textureLoad(cellTex, ivec2(floor(muv.mul(HOLE_GRID))));
+        const first: N = int(cell.x.add(0.5));
+        Loop({ start: int(0), end: int(cell.y.add(0.5)), type: "int", condition: "<" }, ({ i }: { i: N }) => {
+          const li: N = first.add(i);
+          const row: N = li.div(int(LIST_ROW));
+          const n: N = int(textureLoad(listTex, ivec2(li.sub(row.mul(int(LIST_ROW))), row)).x.add(0.5));
+          const hr: N = n.div(int(HOLE_ROW));
+          const hc: N = n.sub(hr.mul(int(HOLE_ROW))).mul(2);
+          const a: N = textureLoad(holeTex, ivec2(hc, hr));
+          const b: N = textureLoad(holeTex, ivec2(hc.add(1), hr));
+          If(length(site.sub(a.xy.add(a.zw).mul(0.5))).lessThan(b.z), () => {
+            const ab = a.zw.sub(a.xy);
+            const l2 = max(dot(ab, ab), 1e-9);
+            const t = dot(site.sub(a.xy), ab).div(l2);
+            const off = length(site.sub(a.xy).sub(ab.mul(clamp(t, float(0), float(1)))));
+            // A roof's arched edge (b.y 2): the strip opens as a quarter ellipse from a, plus its rim (b.w).
+            const u = float(1).sub(clamp(t, float(0), float(1)));
+            const reach = select(b.y.greaterThan(1.5), b.x.mul(sqrt(max(float(1).sub(u.mul(u)), float(0)))).add(b.w), b.x);
+            const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(reach));
+            const disc = length(site.sub(a.xy)).lessThan(b.x);
+            Discard(select(b.y.greaterThan(0.5).and(b.y.lessThan(1.5)), disc, strip));
           });
         });
       });
@@ -654,20 +657,28 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
-      const holes = c.s.holes?.length ? holesNear([{ holes: c.s.holes }], f.eye[0], f.eye[1], MAX_GROUND_HOLES) : [];
-      uHoles.value = holes.length;
-      holes.forEach((h, i) => {
-        (uHoleA.array[i] as Vector4).set(h.ax, h.ay, h.bx, h.by);
-        const shape = h.arch !== undefined ? 2 : h.ax === h.bx && h.ay === h.by ? 1 : 0;
-        (uHoleB.array[i] as Vector4).set(h.half, shape, Math.hypot(h.bx - h.ax, h.by - h.ay) / 2 + h.half + (h.arch ?? 0) + 0.01, h.arch ?? 0);
-      });
       const all = c.s.holes ?? [];
       const key = all.length ? `${all.length}|${all[0]!.ax}|${all[0]!.ay}|${all[all.length - 1]!.bx}|${all[all.length - 1]!.by}` : "";
-      if (key !== maskKey) {
-        maskKey = key;
-        const b = holeMaskOf(all, maskData);
-        uHoleBox.value.set(b[0], b[1], b[2], b[3]);
-        holeMask.needsUpdate = true;
+      if (key !== holeKey) {
+        holeKey = key;
+        const holes = all.slice(0, MAX_GROUND_HOLES);
+        holes.forEach((h, n) => {
+          const [a, b] = holeTexels(h);
+          holeData.set(a, n * 8);
+          holeData.set(b, n * 8 + 4);
+        });
+        const g = holeGridOf(holes);
+        // A list past the texture's room keeps its first entries (never seen: a few thousand for nine caves).
+        const L = Math.min(g.list.length, MAX_HOLE_LIST);
+        cellData.fill(0);
+        for (let k = 0; k < HOLE_GRID * HOLE_GRID; k++) {
+          const f = g.cells[k * 2]!;
+          cellData[k * 4] = f;
+          cellData[k * 4 + 1] = Math.max(0, Math.min(g.cells[k * 2 + 1]!, L - f));
+        }
+        listData.set(g.list.slice(0, L));
+        uHoleBox.value.set(g.box[0], g.box[1], g.box[2], g.box[3]);
+        holeTex.needsUpdate = cellTex.needsUpdate = listTex.needsUpdate = true;
       }
       const L0 = c.levels[0]!;
       if (L0.version !== lookVersion && L0.filled) {
@@ -759,6 +770,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       kitTex.dispose();
       hzTex.dispose();
       reflTex.dispose();
+      holeTex.dispose();
+      cellTex.dispose();
+      listTex.dispose();
       geom.dispose();
       heights.dispose();
       look.dispose();
@@ -769,16 +783,30 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   };
 }
 
-/** Texels on a side of the hole mask (gpu-ground's coarse "a hole may be here" lookup). */
-const HOLE_MASK = 512;
+/** Cells on a side of the hole grid (gpu-ground's "which holes may be here" lookup). */
+const HOLE_GRID = 512;
+/** Holes a row of the holes' texture holds (two texels each), and entries a row of the grid's lists holds. */
+const HOLE_ROW = 1024;
+const LIST_ROW = 2048;
+/** The most holes, and list entries, the ground draws (far more than a site has: 9 caves made about 540, 16 Dec 2026). */
+export const MAX_GROUND_HOLES = 8 * HOLE_ROW;
+const MAX_HOLE_LIST = 64 * LIST_ROW;
+
+/** A hole's two texels for the shader: (ax, ay, bx, by) and (half, shape, bounding radius, arch). */
+export function holeTexels(h: { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }): [number[], number[]] {
+  const shape = h.arch !== undefined ? 2 : h.ax === h.bx && h.ay === h.by ? 1 : 0;
+  return [[h.ax, h.ay, h.bx, h.by], [h.half, shape, Math.hypot(h.bx - h.ax, h.by - h.ay) / 2 + h.half + (h.arch ?? 0) + 0.01, h.arch ?? 0]];
+}
 
 /**
- * Marks, in an RGBA mask of HOLE_MASK texels a side over the box round `holes`, every texel a hole comes within
- * (conservatively: within half a texel's diagonal); returns the box (min x, min y, max x, max y), empty if none.
+ * Over the box round `holes`, a grid of HOLE_GRID cells a side, each listing every hole that comes within it
+ * (conservatively: within three quarters of a cell's diagonal), so a pixel tests exactly the holes that may take it
+ * away and no others, however many holes the site has. `cells` holds (first list entry, count) per cell, row by row;
+ * `list` the holes' indices. The box is (min x, min y, max x, max y), empty if no holes.
  */
-export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }[], out: Uint8Array): [number, number, number, number] {
-  out.fill(0);
-  if (!holes.length) return [0, 0, -1, -1];
+export function holeGridOf(holes: readonly { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }[]): { box: [number, number, number, number]; cells: Uint32Array; list: number[] } {
+  const cells = new Uint32Array(HOLE_GRID * HOLE_GRID * 2);
+  if (!holes.length) return { box: [0, 0, -1, -1], cells, list: [] };
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   // An arched hole reaches no further than its half-width and its rim.
   const R = (h: { half: number; arch?: number }) => h.half + (h.arch ?? 0);
@@ -788,25 +816,33 @@ export function holeMaskOf(holes: readonly { ax: number; ay: number; bx: number;
     x1 = Math.max(x1, h.ax + R(h), h.bx + R(h));
     y1 = Math.max(y1, h.ay + R(h), h.by + R(h));
   }
-  const tx = Math.max(1e-6, (x1 - x0) / HOLE_MASK);
-  const ty = Math.max(1e-6, (y1 - y0) / HOLE_MASK);
+  const tx = Math.max(1e-6, (x1 - x0) / HOLE_GRID);
+  const ty = Math.max(1e-6, (y1 - y0) / HOLE_GRID);
   const pad = 0.75 * Math.hypot(tx, ty);
-  for (const h of holes) {
+  const per: number[][] = [];
+  holes.forEach((h, n) => {
     const ex = h.bx - h.ax;
     const ey = h.by - h.ay;
     const l2 = ex * ex + ey * ey;
     const r = R(h) + pad;
     const i0 = Math.max(0, Math.floor((Math.min(h.ax, h.bx) - r - x0) / tx));
-    const i1 = Math.min(HOLE_MASK - 1, Math.floor((Math.max(h.ax, h.bx) + r - x0) / tx));
+    const i1 = Math.min(HOLE_GRID - 1, Math.floor((Math.max(h.ax, h.bx) + r - x0) / tx));
     const j0 = Math.max(0, Math.floor((Math.min(h.ay, h.by) - r - y0) / ty));
-    const j1 = Math.min(HOLE_MASK - 1, Math.floor((Math.max(h.ay, h.by) + r - y0) / ty));
+    const j1 = Math.min(HOLE_GRID - 1, Math.floor((Math.max(h.ay, h.by) + r - y0) / ty));
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const px = x0 + (i + 0.5) * tx - h.ax;
         const py = y0 + (j + 0.5) * ty - h.ay;
         const t = l2 > 0 ? Math.max(0, Math.min(1, (px * ex + py * ey) / l2)) : 0;
-        if (Math.hypot(px - t * ex, py - t * ey) <= r) out[(j * HOLE_MASK + i) * 4] = 255;
+        if (Math.hypot(px - t * ex, py - t * ey) <= r) (per[j * HOLE_GRID + i] ??= []).push(n);
       }
-  }
-  return [x0, y0, x1, y1];
+  });
+  const list: number[] = [];
+  per.forEach((l, c) => {
+    if (!l) return;
+    cells[c * 2] = list.length;
+    cells[c * 2 + 1] = l.length;
+    list.push(...l);
+  });
+  return { box: [x0, y0, x1, y1], cells, list };
 }
