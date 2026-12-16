@@ -121,3 +121,20 @@ skylight, pale strips still across the second opening, and the wall texture popp
 - Still seen headless: part of the second opening's floor stays lit in morning and evening light (the shadow
   picture does not shade it there; the lighting thread's reach), and thin strips of the roofed passage's floor show
   through the arched mouth on the roofed path's flat shading.
+
+## GU10b follow-up 4: what the 23:37 film showed (15 Dec 2026)
+
+Re-filmed on the RTX 4070 at 23:37 UTC with PR 1200 (stills `TRAILER-screens/library-run-7/stills/`). The wall
+pop-in was gone. Still seen: flat brown sheets in both pits, pale floor and two brown strips in the second opening,
+thin black dashes on the plain and by the near rim.
+
+- **Flat brown sheets and strips**: the roofed passages' rock, seen through the arched mouths, was drawn on its own
+  path (gpu-surface's cave lighting: flat, untextured, lit by the share alone) beside the textured open cut. Now
+  every cave's rock draws in the ground's material (gpu-standing): rock under a roof with no sun and its share of
+  the daylight on sky and bounce (`under`, per vertex), so a pit and its passage are one material. The gpu-surface
+  cave mesh stays for Wireframe only.
+- **Black dashes at rims**: the rounded end's half-disc cut ran past the drawn edge's chords (10 round the half
+  circle, 0.8 m short of the circle on a 64 m pit, against a 5 cm margin). The cut now stays inside the chords.
+- The pale floor in the second opening is the sun on its rubble at midday (the pit is 120 m deep and 130 m across,
+  the site 2 degrees from the equator); left as lit.
+- Checks: `npm run ui:test` 1995 pass. Headless frames `CAVE-screens/GU10b/fix5-*.png`.
