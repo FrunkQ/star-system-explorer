@@ -55,7 +55,8 @@ test("every example world's life sorts into the pipeline and places as a flow", 
     assert.ok(at("catastrophes").events.some((e) => e.kind === "catastrophe"));
     assert.match(at("signatures").headline, /candidate, 99%/);
     assert.match(at("fluxes").headline, /O₂ 21%/);
-    assert.ok(at("habitats").lines.some((l) => /soil/.test(l)));
+    // Life is on the land: its habitat, and the soil where an event names it there (which events land there is drawn).
+    assert.ok(at("habitats").lines.some((l) => /soil|land surface/.test(l)), JSON.stringify(at("habitats").lines));
 
     const europa = lifeFlow(views.europa!);
     assert.equal(europa.find((x) => x.id === "signatures")!.headline, "blind from outside");

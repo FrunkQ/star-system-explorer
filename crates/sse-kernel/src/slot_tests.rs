@@ -77,8 +77,20 @@ fn an_imported_system_is_given_a_drawn_star_of_home_at_adoption() {
     let s = send(&mut k, json!({"op": "star_slot", "system": sys}))["slot"].clone();
     assert_eq!(s["star"], star.as_str(), "{s}");
     assert_eq!(s["in_home"], true);
-    // The authored Sun stands in the slot: one solar mass, 4.57 Gyr.
-    let cell = send(&mut k, json!({"op": "star_cell", "cell": s["cell"]}));
+    // The authored Sun stands in the slot: one solar mass, 4.57 Gyr. A cell
+    // lists the stars drawn in it this frame; the slot's `cell` is where the
+    // star is now, which can be the next cell over once it has drifted (as
+    // it has here since the draw change of 6 Dec 2026). So look in the cell
+    // its address names.
+    let drawn_cell: Vec<i64> = star
+        .rsplit("/cell:")
+        .next()
+        .and_then(|t| t.split('/').next())
+        .unwrap()
+        .split('_')
+        .map(|n| n.parse().unwrap())
+        .collect();
+    let cell = send(&mut k, json!({"op": "star_cell", "cell": drawn_cell}));
     let rows = cell["cell"]["systems"].as_array().unwrap();
     let mine: Vec<&Value> = rows
         .iter()

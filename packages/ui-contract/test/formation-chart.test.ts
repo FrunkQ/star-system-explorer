@@ -11,16 +11,32 @@ import { formationOf } from "../src/formation-record.ts";
 import { howWorkedOut, storyFor, worldStory } from "../src/formation-story.ts";
 import { chartFate, fatePlan, withFate, FATE_LIMIT_MYR } from "../src/formation-fate.ts";
 import { nodeKernel } from "./node-kernel.ts";
+import type { FormationRan } from "../src/make.ts";
 
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
 
+/** The first of u:kestrel/sys:1..40 whose "first light" run passes `ok`. */
+async function firstSystem(s: Session, ok: (r: FormationRan) => boolean): Promise<string> {
+  for (let n = 1; n <= 40; n++) {
+    const system = `u:kestrel/sys:${n}`;
+    const r = await s.runFormation({ seed: "first light", system });
+    if (r.ok && ok(r.result)) return system;
+  }
+  throw new Error("no system among forty");
+}
+
 test("a grown system's history reads back and draws as tracks, lines, events and stages", async () => {
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
-    const req = { seed: "first light", system: "u:kestrel/sys:3" };
+    // The first of the "first light" systems whose violent phase throws a world out and merges others: whether a
+    // run does is drawn (about one system in five), so the chart's ejected and merged tracks are looked for.
+    const req = { seed: "first light", system: await firstSystem(s, (r) => {
+      const c = formationChart(r, { seed: "first light" });
+      return c.tracks.some((t) => t.end.how === "ejected") && c.tracks.some((t) => t.end.how === "merged") && c.events.some((e) => e.kind === "ejected" && e.short.includes("rogue"));
+    }) };
     assert.ok((await s.adopt({ formation: req })).ok);
     const h = await s.stateHash();
     const src = await formationOf(s, req.system);
@@ -119,14 +135,22 @@ test("the star's end: a Sun-like star swells, swallows its near worlds, widens t
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
-    // u:kestrel/sys:5 grows a 0.74 Sun star with six worlds; u:kestrel/sys:3 a red dwarf that outlives the chart.
-    const red = await s.runFormation({ seed: "first light", system: "u:kestrel/sys:3" });
+    // Which star each system grows is drawn: the first red dwarf, which outlives the chart, and the first star that
+    // ends within the chart but not yet, with a world near enough to be swallowed and one far enough to be left.
+    const redAt = await firstSystem(s, (r) => fatePlan(r, formationChart(r)).kind === "outlives");
+    const red = await s.runFormation({ seed: "first light", system: redAt });
     assert.ok(red.ok);
     const redPlan = fatePlan(red.result, formationChart(red.result));
     assert.equal(redPlan.kind, "outlives");
     assert.match(redPlan.kind === "outlives" ? redPlan.words : "", /trillion years/);
 
-    const r = await s.runFormation({ seed: "first light", system: "u:kestrel/sys:5" });
+    const sunAt = await firstSystem(s, (r) => {
+      const c = formationChart(r, { seed: "first light" });
+      const a = c.tracks.filter((t) => t.end.how === "lasts").map((t) => t.end.a);
+      const p = fatePlan(r, c);
+      return p.kind === "ahead" && p.end_myr > c.now * 1.05 && a.some((x) => x < 0.5) && a.some((x) => x > 2);
+    });
+    const r = await s.runFormation({ seed: "first light", system: sunAt });
     assert.ok(r.ok);
     const c = formationChart(r.result, { seed: "first light" });
     const plan = fatePlan(r.result, c);
@@ -181,7 +205,8 @@ test("the star's end: a Sun-like star swells, swallows its near worlds, widens t
     assert.ok(st.lines.some((l) => /^now at /.test(l.text)), "a world to be swallowed is still there now");
     assert.ok(st.lines.at(-1)!.violent && /swallowed/.test(st.lines.at(-1)!.text), JSON.stringify(st.lines.at(-1)));
     const kt = worldStory(r.result, g, kept[0]!.id)!;
-    assert.match(kt.lines.at(-1)!.text, /white dwarf; its orbit has widened/);
+    // Its widening is in its story; a world's own later turns (its heat running out) may still follow it.
+    assert.ok(kt.lines.some((l) => /white dwarf; its orbit has widened/.test(l.text)), JSON.stringify(kt.lines.map((l) => l.text)));
     assert.equal(storyFor(g, null), [...g.tracks].filter((t) => t.end.how === "lasts" || t.end.how === "engulfed").sort((a, b) => b.m_end - a.m_end)[0]!.id);
   } finally {
     await k.close();

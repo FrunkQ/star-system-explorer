@@ -939,7 +939,6 @@
      "ice_albedo": 0.6,
      "grid_deg": 2.0,
      "reach_km": 2500.0,
-     "inland_km": 1500.0,
      "barrier_m": 1500.0,
      "wet_darkening": 0.3,
      "shadow_ice_max_bar": 0.001,

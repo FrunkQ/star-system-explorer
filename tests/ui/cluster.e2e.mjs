@@ -75,8 +75,19 @@ try {
     await gm.waitForFunction(() => window.__places.at(-1)?.id === "cell:1.0.0");
     await clu.locator("[data-move='x-']").click();
     await gm.waitForFunction(() => document.querySelector(".clu")?.getAttribute("data-cell") === "0.0.0", null, { timeout: 30000 });
+    // Which floor first drops a halo depends on the drawn cell (all ten may be past 1e11), so raise it step by step:
+    // no floor shows more, and some floor shows fewer.
+    let fewer = false;
+    for (const floor of ["1e11", "1e12"]) {
+      await clu.locator("[data-min]").selectOption(floor);
+      await gm.waitForFunction(() => document.querySelector(".clu [data-halo-dot]") && !document.querySelector(".clu .hint")?.textContent?.includes("drawing the haloes"), null, { timeout: 30000 });
+      await gm.waitForTimeout(300);
+      const k = await clu.locator("[data-halo-dot]").count();
+      assert.ok(k <= n, `a higher floor never shows more (${floor}: ${k} of ${n})`);
+      if (k < n) { fewer = true; break; }
+    }
+    assert.ok(fewer, "a higher floor shows fewer");
     await clu.locator("[data-min]").selectOption("1e11");
-    await gm.waitForFunction((k) => document.querySelectorAll(".clu [data-halo-dot]").length < k, n, { timeout: 30000 });
 
     // Find a home: first like the Milky Way (whatever the nearby cells hold), then a wider wish that must find some;
     // going to one moves the map to its cell and picks it.

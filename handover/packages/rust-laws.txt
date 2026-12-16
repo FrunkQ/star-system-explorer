@@ -382,6 +382,24 @@ crates/sse-formation/src/lifeline.rs::white_dwarf_radius_rsun
 crates/sse-formation/src/multiple.rs::node
 crates/sse-formation/src/pins.rs::score
 crates/sse-formation/src/pins.rs::solve
+crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::canonical owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::evolve owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::grid_table owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::jacobi owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::laplace owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::lerp owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::pair_reach owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::reach owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::ring_on_ecc owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::ring_on_tilt owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::ring_potential owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::ring_terms owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
+crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
 crates/sse-formation/src/spectral.rs::locus_at
 crates/sse-formation/src/spectral.rs::log_g
 crates/sse-formation/src/spectral.rs::on_scale
@@ -943,15 +961,6 @@ crates/sse-time/src/pair.rs::kick_on
 crates/sse-time/src/pair.rs::place
 crates/sse-time/src/pair.rs::sig
 crates/sse-time/src/pair.rs::strip
-crates/sse-time/src/secular.rs::advance
-crates/sse-time/src/secular.rs::canonical
-crates/sse-time/src/secular.rs::evolve
-crates/sse-time/src/secular.rs::gr_precession
-crates/sse-time/src/secular.rs::jacobi
-crates/sse-time/src/secular.rs::laplace
-crates/sse-time/src/secular.rs::new
-crates/sse-time/src/secular.rs::ring_terms
-crates/sse-time/src/secular.rs::x_of_e
 crates/sse-time/src/series.rs::position_m
 crates/sse-time/src/series.rs::sum
 crates/sse-time/src/spin.rs::axes

@@ -123,16 +123,8 @@ pub struct OuterEvent {
     pub jet_axis: Option<[f64; 3]>,
 }
 
-/// Mix a key and two indices into one draw index below 2^60 (as event_tree's).
-fn index(a: u64, b: u64, s: u64) -> u64 {
-    let mut z = a
-        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
-        .wrapping_add(b.wrapping_mul(0xc2b2_ae3d_27d4_eb4f))
-        .wrapping_add(s.wrapping_mul(0x1656_67b1_9e37_79f9));
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    (z ^ (z >> 31)) & ((1u64 << 60) - 1)
-}
+/// A key and two indices as one draw index (the shared fold, below 2^60).
+use sse_core::draw::counter3 as index;
 
 /// The expected count of each kind in [t0, t1) Myr, with each root's rate read
 /// at its middle (the rate is held over a root: see the fudge register).

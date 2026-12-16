@@ -951,9 +951,15 @@ pub fn history_model(
                     }
                 }
             }
-            let oxidative = defs
-                .iter()
-                .any(|d| d.oxic && oxic && l.caps.contains_key(&format!("{METABOLISM}{}", d.id)));
+            // Held before this step: a metabolism learned at t1 powers complex
+            // cells from the next step on, so the cause always comes first.
+            let oxidative = defs.iter().any(|d| {
+                d.oxic
+                    && oxic
+                    && l.caps
+                        .get(&format!("{METABOLISM}{}", d.id))
+                        .is_some_and(|(t, _)| *t < t1)
+            });
             for &(ci, c) in &caps_used {
                 if l.caps.contains_key(&c.id) || c.at_origin {
                     continue;

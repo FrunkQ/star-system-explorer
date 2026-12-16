@@ -11,14 +11,13 @@
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
-  import { createShare, type Share } from "./share.svelte.ts";
-  import { cameFromExplorers, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
-  import { APP_VERSION } from "./share.svelte.ts";
+  import { APP_VERSION, createShare, type Share } from "./share.svelte.ts";
+  import { cameFromExplorers, campaignUniverse, chooseNextUniverse, clearStored, download, downloadRescue, fileSave, fullSave, keepForReload, keepSave, offerBytes, packCameFrom, pruneKeptPacks, readStored, setAside } from "./campaign-store.ts";
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
+  import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -141,7 +140,12 @@
   import type { ChangeRequest, ChangeSet, Json } from "../../ui-contract/src/index.ts";
   import { buildPhysics } from "../../ui-contract/src/index.ts";
 
-  const base = sceneDoc as unknown as SystemScene;
+  // Every campaign its own universe (launch review 3.2): the sample's hand-made home system and recorded facts are
+  // re-rooted under this campaign's universe id, and everything drawn around them comes from its own seed.
+  const universe = campaignUniverse();
+  const base = { ...reroot(sceneDoc as unknown as SystemScene, SAMPLE_UNIVERSE.id, universe.id), universe };
+  const SAMPLE_TITLE = (sceneDoc as unknown as SystemScene).title;
+  const factsAuthored = { ...reroot(factsDoc as unknown as AuthoredFacts, SAMPLE_UNIVERSE.id, universe.id), universe };
   const derivations = derivationsDoc as unknown as DerivationDoc;
   /** KR2c: the least time between two moves of the screens' revision from writes (see the session watch below). */
   const REVISION_GAP_MS = 250;
@@ -779,8 +783,8 @@
       ? tablePort(share, () => here(), {
           session,
           bodies: () => bodies.filter((b) => !b.parent || b.parent === bodies[0]?.address),
-          scope: () => (factsDoc as unknown as AuthoredFacts).scope,
-          at_yr: () => (factsDoc as unknown as AuthoredFacts).at_yr,
+          scope: () => factsAuthored.scope,
+          at_yr: () => factsAuthored.at_yr,
           onchange: () => (ws.revision++, ws.notePhysics()),
         }, goesWords, { state: ownView, set: showOwnView })
       : undefined;
@@ -799,7 +803,7 @@
       // U10: the campaign kept in this browser reopens first; players then join from it.
       const reopened = await reopenKept(s);
       const packs = [...opened, ...s.stack().added, ...(s.stack().campaign ? [s.stack().campaign] : [])];
-      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: (factsDoc as unknown as AuthoredFacts).scope });
+      share = await createShare(s, { universe: base.universe, packs, ...(reopened ? { opening_export: reopened } : {}), clock_yr: campaignYr, views: () => observeOf(s.stack().base)?.setup.views.map((v) => v.id) ?? [], scope: factsAuthored.scope });
       // Grounds on held screens (PC5): the campaign's postcards, and the postcard sets (PC6: the base set, then the stack's).
       void loadSets(s.stack().base);
       share.setGrounds({ bookmarks: () => ws.bookmarks ?? [], sets: () => postcardSets.list });
@@ -808,7 +812,7 @@
       if (keptSeats) share.restorePlan(keptSeats);
       // The player-facing facts the GM has recorded, entered when a fresh campaign opens (a reopened one has them).
       if (!reopened) {
-        const bad = await enterFacts(s, factsDoc as unknown as AuthoredFacts);
+        const bad = await enterFacts(s, factsAuthored);
         if (bad) throw new Error(`recorded facts refused: ${JSON.stringify(bad)}`);
       }
       scene = await deriveScene(s, { ...base, now_yr: ws.now_yr }, derivations);
@@ -921,6 +925,13 @@
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
+    // The determinism promise (docs/determinism.md): what the GM made or the table visited is held; a newer generator
+    // may improve the rest. Said once, plainly, when a campaign meets a different epoch.
+    const now = (await s.kernelIdentity()).epoch;
+    const savedEpoch = save.made_by?.epoch;
+    const made = im.made_epoch ?? (typeof savedEpoch === "number" ? savedEpoch : null);
+    if (now !== null && made !== null && made < now) keptNote += ` It was made with an older generator (epoch ${made}; this build is epoch ${now}): everything you made, edited or kept stays as it was, and places nobody has kept may now come out differently.`;
+    else if (now !== null && made !== null && made > now) keptNote += ` It was made with a newer generator (epoch ${made}) than this build (epoch ${now}): reload for the newest build before changing it.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     const notRead = (unread.bookmarks?.length ?? 0) + (unread.layouts?.length ?? 0) + (unread.playbook ? 1 : 0);
@@ -949,12 +960,14 @@
     const ex = await s.exportChronicle();
     if (!ex.ok) return null;
     const st = s.stack();
+    const id = await s.kernelIdentity();
     const seats = seatsNow();
     return makeCampaignSave({
-      campaign: { id: campaignId() },
+      campaign: { id: campaignId(), universe: ROOT, seed: universe.seed },
       ...(seats ? { seats } : {}),
       title: base.title,
       root: ROOT,
+      made_by: { app: APP_VERSION, build: id.build, ...(id.epoch !== null ? { epoch: id.epoch } : {}) },
       state_hash: await s.stateHash(),
       export: ex.export,
       workspace: workspaceNow(),
@@ -1124,7 +1137,8 @@
     packNote = null;
     needSheet = null;
     if (sniffed.kind === "v4-campaign") {
-      const problems = checkCampaignSave(sniffed.doc, ROOT);
+      // Any campaign opens, whatever its universe (launch review 3.2): reopening keeps it and the page opens in its universe.
+      const problems = checkCampaignSave(sniffed.doc);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
     }
     if (sniffed.kind === "pack" && session) {
@@ -1249,7 +1263,14 @@
     await clearAll();
     reloadClean();
   }
-  function startFresh() {
+  // New campaign (launch review 3.2): a universe of its own, from the seed the GM typed or a fresh one, or the sample
+  // (Kestrel) as shipped. The choice is kept for the next page, which opens the campaign in it.
+  let newSeed = $state("");
+  function startFresh(own = false) {
+    if (own) {
+      const bad = chooseNextUniverse(mintUniverse(newSeed));
+      if (bad) return void (keptNote = `A new universe could not be chosen: ${bad}.`);
+    }
     // The old campaign's own things go with it (its file, if downloaded, still has them).
     forgetMade(campaignId());
     clearStored();
@@ -1430,7 +1451,7 @@
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
     // The system in view, not the shipped sample's: a lens on the Solar System looks at the Solar System.
-    const sys = scene.system || (factsDoc as unknown as AuthoredFacts).scope;
+    const sys = scene.system || factsAuthored.scope;
     if (!s || !aud) return void (ws.lensScene = null);
     s.scene(sys, { audience: aud, ...(l.data ? { data_view: l.data } : {}) }).then((r) => {
       if (g === lensGen) ws.lensScene = r.ok ? r.scene : null;
@@ -2340,7 +2361,7 @@
           return r.status === "applied" ? null : r.status === "refused" ? r.reason : `not applied (${r.status})`;
         } }),
         programTarget(s, ws),
-        sifterTarget(s, ws, (factsDoc as unknown as AuthoredFacts).scope),
+        sifterTarget(s, ws, factsAuthored.scope),
         boxTarget(s, ws),
         tableTarget(s, ws),
         substanceTarget(s, ws),
@@ -2384,7 +2405,7 @@
   const minervaHost = $derived.by((): MinervaHost | undefined => {
     const s = session;
     if (!s || !oracMay(s.seat)) return undefined;
-    const scope = (factsDoc as unknown as AuthoredFacts).scope;
+    const scope = factsAuthored.scope;
     return {
       audiences: () => (share?.state.plan.audiences ?? [{ id: "everyone", label: "Everyone" }]).map((a) => ({ id: a.id, label: a.label })),
       scene: async (audience) => {
@@ -3357,12 +3378,14 @@
       {/if}
     </div>
   {/if}
-  <h3>Start fresh</h3>
+  <h3>New campaign</h3>
+  <p class="hint" data-universe>This campaign's universe is {ROOT}{universe.id === SAMPLE_UNIVERSE.id ? ", the sample" : ""}, made from the seed “{universe.seed}”. The same seed always makes the same universe.</p>
   {#if confirmFresh}
-    <p role="alert">This forgets the campaign kept in this browser and opens {base.title} as shipped. Save campaign first to keep a copy.</p>
-    <p class="row"><button type="button" onclick={startFresh}>Forget it and start fresh</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
+    <p role="alert">This forgets the campaign kept in this browser. Save campaign first to keep a copy.</p>
+    <p class="row"><label>Seed <input type="text" bind:value={newSeed} placeholder="empty for a fresh one" data-new-seed /></label></p>
+    <p class="row"><button type="button" data-new-universe onclick={() => startFresh(true)}>A universe of its own</button> <button type="button" onclick={() => startFresh(false)}>{SAMPLE_TITLE} as shipped</button> <button type="button" onclick={() => (confirmFresh = false)}>Keep it</button></p>
   {:else}
-    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>Start fresh…</button></p>
+    <p class="row"><button type="button" onclick={() => (confirmFresh = true)}>New campaign…</button></p>
   {/if}
   {#key campaignOpens}<YourData onbackup={() => saveFile()} report={diagnosticState} />{/key}
   <form method="dialog"><button type="submit">Close</button></form>

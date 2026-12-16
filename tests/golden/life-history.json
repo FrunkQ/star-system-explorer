@@ -2,24 +2,19 @@
   "earth/a": {
     "events": [
       [
-        1165.0,
+        330.0,
         "origin",
-        "u:sol/sys:0/body:2/region:@tropics/habitat:@soil"
+        "u:sol/sys:0/body:2/shell:@ocean/habitat:@sea-floor"
       ],
       [
-        1260.0,
+        365.0,
         "capability",
         "anoxygenic"
       ],
       [
-        1265.0,
+        370.0,
         "capability",
         "dormancy"
-      ],
-      [
-        1780.0,
-        "capability",
-        "oxygenic"
       ],
       [
         2170.0,
@@ -42,14 +37,9 @@
         "u:sol/sys:0/body:2"
       ],
       [
-        4310.0,
+        4190.0,
         "capability",
-        "complex_cells"
-      ],
-      [
-        4315.0,
-        "capability",
-        "sex"
+        "oxygenic"
       ],
       [
         4318.0,
@@ -57,29 +47,9 @@
         "u:sol/sys:0/body:2"
       ],
       [
-        4318.0,
-        "capability_lost",
-        "sex"
-      ],
-      [
         4330.0,
         "recovery",
         "u:sol/sys:0/body:2"
-      ],
-      [
-        4350.0,
-        "capability",
-        "sex"
-      ],
-      [
-        4380.0,
-        "capability",
-        "multicellularity"
-      ],
-      [
-        4390.0,
-        "capability",
-        "land"
       ],
       [
         4504.0,
@@ -90,54 +60,33 @@
         4515.0,
         "recovery",
         "u:sol/sys:0/body:2"
-      ],
-      [
-        4530.0,
-        "capability",
-        "large_bodies"
-      ],
-      [
-        4540.0,
-        "capability",
-        "hard_parts"
       ]
     ],
     "first": {
-      "anoxygenic": 1260.0,
-      "chemotrophy": 1165.0,
-      "complex_cells": 4310.0,
-      "dormancy": 1265.0,
-      "hard_parts": 4540.0,
-      "land": 4390.0,
-      "large_bodies": 4530.0,
-      "multicellularity": 4380.0,
-      "oxygenic": 1780.0,
-      "sex": 4315.0
+      "anoxygenic": 365.0,
+      "chemotrophy": 330.0,
+      "dormancy": 370.0,
+      "oxygenic": 4190.0
     },
-    "hash": "a38c58749b996481902e039aa63fa8681953819755bce170f3c83720bffe60d2",
-    "origin_myr": 1165.0
+    "hash": "31b9b557a7ee3ed5898a6e9141e3e263159f2217218e460d906b735fc7e3b9cb",
+    "origin_myr": 330.0
   },
   "earth/b": {
     "events": [
       [
-        1230.0,
+        670.0,
         "origin",
-        "u:sol/sys:0/body:2/region:@tropics/habitat:@land-surface"
+        "u:sol/sys:0/body:2/shell:@ocean/habitat:@ocean-sunlit"
       ],
       [
-        1270.0,
+        705.0,
         "capability",
         "anoxygenic"
       ],
       [
-        1275.0,
+        710.0,
         "capability",
         "dormancy"
-      ],
-      [
-        1690.0,
-        "capability",
-        "oxygenic"
       ],
       [
         2170.0,
@@ -148,6 +97,11 @@
         2180.0,
         "recovery",
         "u:sol/sys:0/body:2"
+      ],
+      [
+        2605.0,
+        "capability",
+        "oxygenic"
       ],
       [
         3853.0,
@@ -178,50 +132,33 @@
         4515.0,
         "recovery",
         "u:sol/sys:0/body:2"
-      ],
-      [
-        4540.0,
-        "capability",
-        "complex_cells"
-      ],
-      [
-        4555.0,
-        "capability",
-        "multicellularity"
       ]
     ],
     "first": {
-      "anoxygenic": 1270.0,
-      "chemotrophy": 1230.0,
-      "complex_cells": 4540.0,
-      "dormancy": 1275.0,
-      "multicellularity": 4555.0,
-      "oxygenic": 1690.0
+      "anoxygenic": 705.0,
+      "chemotrophy": 670.0,
+      "dormancy": 710.0,
+      "oxygenic": 2605.0
     },
-    "hash": "337d37bb040b9c3bb9b5fb2d3efe32beb0c693633612947dbb76d4c4494c8838",
-    "origin_myr": 1230.0
+    "hash": "bbe72ae04be17114e9366e30e607c66af910b388273df4e59e7494cb827861ec",
+    "origin_myr": 670.0
   },
   "earth/c": {
     "events": [
       [
-        830.0,
+        575.0,
         "origin",
-        "u:sol/sys:0/body:2/region:@north-temperate/habitat:@land-surface"
+        "u:sol/sys:0/body:2/shell:@ocean/habitat:@ocean-sunlit"
       ],
       [
-        850.0,
+        640.0,
         "capability",
         "dormancy"
       ],
       [
-        935.0,
+        685.0,
         "capability",
         "anoxygenic"
-      ],
-      [
-        1045.0,
-        "capability",
-        "oxygenic"
       ],
       [
         2170.0,
@@ -234,22 +171,27 @@
         "u:sol/sys:0/body:2"
       ],
       [
-        2795.0,
+        2405.0,
+        "capability",
+        "oxygenic"
+      ],
+      [
+        2500.0,
         "capability",
         "complex_cells"
       ],
       [
-        2830.0,
-        "capability",
-        "sex"
-      ],
-      [
-        2875.0,
+        2510.0,
         "capability",
         "multicellularity"
       ],
       [
-        2925.0,
+        2515.0,
+        "capability",
+        "sex"
+      ],
+      [
+        2540.0,
         "capability",
         "land"
       ],
@@ -264,12 +206,12 @@
         "u:sol/sys:0/body:2"
       ],
       [
-        3980.0,
+        3945.0,
         "capability",
         "large_bodies"
       ],
       [
-        3990.0,
+        3955.0,
         "capability",
         "hard_parts"
       ],
@@ -295,19 +237,19 @@
       ]
     ],
     "first": {
-      "anoxygenic": 935.0,
-      "chemotrophy": 830.0,
-      "complex_cells": 2795.0,
-      "dormancy": 850.0,
-      "hard_parts": 3990.0,
-      "land": 2925.0,
-      "large_bodies": 3980.0,
-      "multicellularity": 2875.0,
-      "oxygenic": 1045.0,
-      "sex": 2830.0
+      "anoxygenic": 685.0,
+      "chemotrophy": 575.0,
+      "complex_cells": 2500.0,
+      "dormancy": 640.0,
+      "hard_parts": 3955.0,
+      "land": 2540.0,
+      "large_bodies": 3945.0,
+      "multicellularity": 2510.0,
+      "oxygenic": 2405.0,
+      "sex": 2515.0
     },
-    "hash": "4390033ba99baabbe5fb1ff8294a153ad89010a4a9a71a8a3a6c94e423d3aac6",
-    "origin_myr": 830.0
+    "hash": "4b5a0eec9dfbeb4722127d53741fc6cb56589f89609fd54f2b981e7847999e21",
+    "origin_myr": 575.0
   },
   "europa/a": {
     "events": [],
@@ -318,16 +260,22 @@
   "europa/b": {
     "events": [
       [
-        4155.0,
+        105.0,
         "origin",
-        "u:sol/sys:0/body:8/shell:@ocean/habitat:@under-ice-ocean"
+        "u:sol/sys:0/body:8/shell:@ocean/habitat:@sea-floor"
+      ],
+      [
+        245.0,
+        "capability",
+        "dormancy"
       ]
     ],
     "first": {
-      "chemotrophy": 4155.0
+      "chemotrophy": 105.0,
+      "dormancy": 245.0
     },
-    "hash": "d169673dbc7125842ccbb47fd08700b6c27f234fd4ed0f11f5b1e70c92973741",
-    "origin_myr": 4155.0
+    "hash": "68b48502d1da4db3c52d912aa11b2231d05dff4c2260bac45f4b9dcf2a065837",
+    "origin_myr": 105.0
   },
   "europa/c": {
     "events": [],

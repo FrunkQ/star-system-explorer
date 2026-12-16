@@ -5,7 +5,7 @@ import { Carrier, frame, generations, latLon, sourcePlaces, unit, patchPlace, ty
 import { carryOnGpu, packCarry } from "../../../packages/renderer/src/stirred-gpu.ts";
 import fixture from "../../fixtures/weather/carry.json";
 
-type Out = { backend?: string; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[] }[]; ms?: number; error?: string };
+type Out = { backend?: string; cells?: { k: number; gpu: number[]; cpu: number[]; km: number[]; stretch: number[] }[]; ms?: number; error?: string };
 const w = window as unknown as { __done?: Out };
 const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   const p = unit(la1, lo1);
@@ -81,10 +81,16 @@ function withHorizon(t: CarryTable): CarryTable {
     out.cells = [];
     const m = packed.reads * 2;
     for (let k = 0; k < n * n; k++) {
-      const s = sourcePlaces(c, places[k * 2]!, places[k * 2 + 1]!);
+      const [la, lo] = [places[k * 2]!, places[k * 2 + 1]!];
+      const s = sourcePlaces(c, la, lo);
+      // How far the processor's own map stretches a kilometre at each read: a start a kilometre north and east.
+      const d = 1 / ((t.radius_m / 1000) * (Math.PI / 180));
+      const sn = sourcePlaces(c, la + d, lo);
+      const se = sourcePlaces(c, la, lo + d / Math.cos((la * Math.PI) / 180));
+      const stretch = s.places.map((q, r) => Math.max(1, km(t.radius_m, q[0], q[1], sn.places[r]![0], sn.places[r]![1]), km(t.radius_m, q[0], q[1], se.places[r]![0], se.places[r]![1])));
       const g = Array.from(gpu.subarray(k * m, (k + 1) * m));
       const cpu = s.places.flat();
-      out.cells.push({ k, gpu: g, cpu, km: s.places.map((q, r) => km(t.radius_m, g[r * 2]!, g[r * 2 + 1]!, q[0], q[1])) });
+      out.cells.push({ k, gpu: g, cpu, km: s.places.map((q, r) => km(t.radius_m, g[r * 2]!, g[r * 2 + 1]!, q[0], q[1])), stretch });
     }
   } catch (e) {
     out.error = String((e as Error).stack ?? e);

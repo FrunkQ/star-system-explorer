@@ -29,7 +29,13 @@ fn light_now_at_a_date_is_the_sample_at_that_date() {
     assert_eq!(one["light_now"]["factor"].as_f64().unwrap(), now);
     // Brighter in visible light than in total light at the top of the beat, fainter at the bottom.
     let p = one["light_curve"]["period_s"].as_f64().unwrap();
-    assert!((p / 86400.0 - 5.37).abs() < 0.15, "{p}");
+    // The basic mode at 5.37 days, or the first overtone (period ratio
+    // about 0.71) where this star's key draws it (about 3 in 10 keys).
+    let d = p / 86400.0;
+    assert!(
+        (d - 5.37).abs() < 0.15 || (0.68..0.74).contains(&(d / 5.37)),
+        "{p}"
+    );
     // Dates in any order: ask the three again one at a time, last first.
     for (i, dt) in [(2, 400_000), (0, 0), (1, 200_000)] {
         let q = send(

@@ -212,6 +212,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("orbit.semi_major_axis", "semi-major axis of an orbit"),
     ("orbit.eccentricity", "orbital eccentricity, 0 for a circle"),
     ("orbit.period", "sidereal orbital period"),
+    ("orbit.one_minus_e_squared", "one less an orbit's eccentricity squared"),
+    ("orbit.precession_rate", "rate at which an orbit's closest point turns"),
     (
         "orbit.total_mass",
         "sum of the two masses in a two-body orbit",
@@ -736,6 +738,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ring.swept_area", "the moons' cross-sections a ring meets, each times the ring's density at its orbit"),
     ("surface.ring_deposit_flux", "ring grains landing on a moon, per square metre each second"),
     ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
+    ("surface.moisture_reach", "distance inland over which moisture blown off the sea falls to 1/e, with the land evaporating part of its rain again"),
     ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
     ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
     ("surface.night_inversion", "how far the ground cools below the air above it at night (K)"),

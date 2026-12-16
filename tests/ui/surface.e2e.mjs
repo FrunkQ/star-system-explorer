@@ -52,11 +52,22 @@ try {
     for (const k of ["slope", "roughness", "touchdown"]) assert.equal(await gm.locator(`[data-hazard='${k}']`).count(), 1, `${k} judged`);
     await shot(gm, "sl1-site");
 
-    // Press anywhere: a spot inland on the largest continent, dry granite with some relief.
+    // Press anywhere: a spot inland on the largest continent. Where that is depends on the drawn world, so the press
+    // goes where the kernel's own "largest continent" landmark is pinned (a press on the map there, not on the pin).
     const map = gm.locator("[data-site-map]");
-    const box = await map.boundingBox();
-    await map.click({ position: { x: ((75.97 + 180) / 360) * box.width, y: ((90 - 10.5) / 180) * box.height } });
-    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site")?.startsWith("10."), null, { timeout: 15000 });
+    const big = await gm.locator("[data-landmark-row]", { hasText: "largest continent" }).first().getAttribute("data-landmark-row");
+    const pinAt = await gm.locator(`[data-landmark='${big}']`).evaluate((b) => [parseFloat(b.style.left), parseFloat(b.style.top)]);
+    const siteBefore = await gm.locator("[data-surface]").getAttribute("data-site");
+    await map.evaluate((m, [px, py]) => {
+      const r = m.getBoundingClientRect();
+      m.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + (px / 100) * r.width, clientY: r.top + (py / 100) * r.height }));
+    }, pinAt);
+    const pressed = [90 - (180 * pinAt[1]) / 100, -180 + (360 * pinAt[0]) / 100];
+    await gm.waitForFunction((b) => { const s = document.querySelector("[data-surface]")?.getAttribute("data-site"); return s && s !== b; }, siteBefore, { timeout: 15000 });
+    {
+      const [la, lo] = (await gm.locator("[data-surface]").getAttribute("data-site")).split(",").map(Number);
+      assert.ok(Math.abs(la - pressed[0]) < 1 && Math.abs(lo - pressed[1]) < 1, `the press lands where pressed: ${la},${lo} vs ${pressed}`);
+    }
     await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
 
     // Land: the flown descent with the kernel's log, then skip to the ground.

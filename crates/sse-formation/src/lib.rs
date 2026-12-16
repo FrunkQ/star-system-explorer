@@ -21,6 +21,7 @@ pub mod multiple;
 pub mod pins;
 pub mod pipeline;
 pub mod scenario;
+pub mod secular;
 pub mod spectral;
 pub mod stars;
 pub mod violent;

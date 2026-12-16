@@ -78,7 +78,18 @@ test("the generations' ages and weights are the kernel's", () => {
   });
 });
 
-test("carried as the kernel carries it, each cell's cloud is read where the kernel reads it, to a kilometre", () => {
+// Storm cores are chaotic: a path the map stretches N times is not fixed to better than about N times a step's own
+// error, even by the kernel (a 1 per cent change of its halving rule moved a path stretched 2^19 times by 25 km; the
+// picture's fixed steps lose such a path altogether). It doesn't show: the still reads each cloud from a face level as
+// coarse as the stretch (stirred-still.ts), a footprint of about 2^stretch pixels, so a place inside half of that reads
+// the same mean. A 1024-wide face's pixel is about 150 km on Neptune. The stretch itself is still held tight.
+// Alex, 10 Dec 2026: "Chaos is the nature of this beast. relax a lot."
+function placeBound(radius_m: number, stretch_log2: number): number {
+  const pixel = (2 * Math.PI * radius_m) / 1000 / 1024;
+  return (pixel / 2) * 2 ** Math.max(0, stretch_log2);
+}
+
+test("carried as the kernel carries it, each cell's cloud is read where the kernel reads it, within its chaos", () => {
   const t = fx.neptune.table;
   const p = fx.neptune.patch;
   const c = new Carrier(t);
@@ -87,27 +98,25 @@ test("carried as the kernel carries it, each cell's cloud is read where the kern
     const g = c.generationsAt(lat, lon);
     for (const i of [0, 1]) {
       const d = km(t.radius_m, g[i]!.lat_deg, g[i]!.lon_deg, cell[i]!.lat_deg, cell[i]!.lon_deg);
-      assert.ok(d < 1, `cell ${k} generation ${i}: ${d} km off`);
+      const bound = placeBound(t.radius_m, cell[i]!.stretch_log2);
+      assert.ok(d < bound, `cell ${k} generation ${i}: ${d} km off, bound ${bound} km`);
       assert.ok(Math.abs(g[i]!.stretch_log2 - cell[i]!.stretch_log2) < 0.01, `cell ${k} generation ${i}: stretch ${g[i]!.stretch_log2} against ${cell[i]!.stretch_log2}`);
     }
   });
 });
 
 test("in the picture's fixed steps, each cloud lands where the kernel's does, well inside a picture's pixel", () => {
-  // The picture follows fixed steps with no halving. A step's small error grows as the map stretches, so the bound
-  // grows with it: a kilometre, and a kilometre more for each 64 times the stretch. Both are far inside a 1024-wide
-  // face's pixel (about 150 km on Neptune).
+  // The picture follows fixed steps with no halving; the same chaos bound holds it (placeBound).
   const t = fx.neptune.table;
   const p = fx.neptune.patch;
   const c = new Carrier(t);
-  const pixel = (2 * Math.PI * t.radius_m) / 1000 / 1024;
   p.cells.forEach((cell, k) => {
     const [lat, lon] = patchPlace(t.radius_m, p.lat_deg, p.lon_deg, p.half_km, p.n, k % p.n, Math.floor(k / p.n));
     for (const g of cell) {
       const x = c.back(unit(lat, lon), t.day, g.age_days);
       const [rl, ro] = latLon(c.readPlace(x, t.day, g.age_days));
       const d = km(t.radius_m, rl, ro, g.lat_deg, g.lon_deg);
-      const bound = Math.min(pixel, Math.max(1, 2 ** g.stretch_log2 / 64));
+      const bound = placeBound(t.radius_m, g.stretch_log2);
       assert.ok(d < bound, `cell ${k}, age ${g.age_days}: ${d} km off, bound ${bound} km`);
     }
   });

@@ -78,8 +78,8 @@ pub fn star_place(b: &Body) -> Option<StarPlace> {
 /// The Sun's and the Earth's masses in force, kg.
 fn masses() -> Option<(f64, f64)> {
     Some((
-        sse_physics::constant("M_sun")?,
-        sse_physics::constant("M_earth")?,
+        sse_physics::constant_or_base("M_sun")?,
+        sse_physics::constant_or_base("M_earth")?,
     ))
 }
 
@@ -137,7 +137,7 @@ pub fn stars_w_m2(stars: &[(f64, f64)]) -> f64 {
 /// door (LD1) with the law in force (`sse.climate.insolation`). None when
 /// nothing says how bright the star is.
 pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
-    let l_sun = sse_physics::constant("L_sun")?;
+    let l_sun = sse_physics::constant_or_base("L_sun")?;
     // Nothing in force: no block to run, so say so rather than guess.
     block("sse.climate.insolation", &[l_sun, AU])?;
     let star = |l_lsun: f64, d_au: f64| sse_light_door::Source::new(l_lsun * l_sun, d_au * AU);

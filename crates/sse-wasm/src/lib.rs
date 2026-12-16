@@ -207,6 +207,12 @@ impl Kernel {
         self.lane.clear();
         self.kernel.handle_json(request)
     }
+    /// The build id (launch review 3.1): the host's SHA-256 of this wasm's
+    /// bytes, set once before the first call. `hello` reports it as `build`
+    /// and every kept result is keyed under it.
+    pub fn set_stamp(&mut self, stamp: &str) {
+        self.kernel.set_stamp(stamp)
+    }
     /// The answer on the binary lane; `lane_count` segments wait to be taken.
     pub fn handle_lane(&mut self, request: &str) -> String {
         let (text, segs) = self.kernel.handle_lane(request);

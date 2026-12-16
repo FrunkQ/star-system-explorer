@@ -64,17 +64,8 @@ fn stream(s: &str) -> Stream {
     Stream::new(s).expect("fixed stream names are valid")
 }
 
-/// Mix a node's path and a slot into one draw index (splitmix64 finaliser; the
-/// result is kept below 2^60 so `normal`'s 2i stays in range).
-fn index(a: u64, b: u64, slot: u64) -> u64 {
-    let mut z = a
-        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
-        .wrapping_add(b.wrapping_mul(0xc2b2_ae3d_27d4_eb4f))
-        .wrapping_add(slot.wrapping_mul(0x1656_67b1_9e37_79f9));
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    (z ^ (z >> 31)) & ((1u64 << 60) - 1)
-}
+/// A node's path and a slot as one draw index (the shared fold, below 2^60).
+use sse_core::draw::counter3 as index;
 
 /// A keyed binomial draw: exact by Bernoulli trials or the inverse CDF while the
 /// spread is small, the normal approximation (as `poisson` above 50) once it is wide.

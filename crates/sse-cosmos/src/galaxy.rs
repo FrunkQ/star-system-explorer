@@ -424,7 +424,7 @@ pub fn evolve_feeding(
         let a1 = a_of_t(&table, t + dt);
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
-        let (r_vir, v_c) = p.virial(c, mh, a);
+        let (_, v_c) = p.virial(c, mh, a);
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
         let mut eps = hot;
         eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
@@ -548,11 +548,18 @@ pub fn evolve_feeding(
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
         inflow_steps.push(inflow + fed_inflow);
         returned_steps.push(back);
-        let disc = p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir;
+        // The state is the galaxy at the END of the step, after this step's
+        // mergers and bursts, so it carries the end's time, redshift and halo
+        // (re-roll fault F3: it was stamped with the step's start, so an
+        // event 8 Myr after a grid point showed in the state "before" it).
+        let z1 = 1.0 / a1 - 1.0;
+        let mh1 = halo.mass_at(z1);
+        let (r_vir1, v_c1) = p.virial(c, mh1, a1);
+        let disc = p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir1;
         let st = GalaxyState {
-            t_gyr: t,
-            z,
-            halo: mh,
+            t_gyr: t + dt,
+            z: z1,
+            halo: mh1,
             gas,
             stars,
             bulge,
@@ -560,7 +567,7 @@ pub fn evolve_feeding(
             z_gas: if gas > 0.0 { metals / gas } else { 0.0 },
             black_hole: bh,
             quenched,
-            v_c,
+            v_c: v_c1,
             disc_kpc: disc,
         };
         if k % p.history_every == 0 || k + 1 == n {

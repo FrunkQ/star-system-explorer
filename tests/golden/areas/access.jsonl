@@ -1,5 +1,5 @@
 {"type":"stack_loaded","stack_hash":"246252d9a55f1c720141cebe115d9c9a8db920c6b38cade00577a66d60f47d5f","flows":["sse.base.body-magnetism","sse.base.body-shape","sse.base.moon-tides","sse.base.orbit-basics","sse.base.planet-bulk","sse.base.planet-climate","sse.base.planet-heat","sse.base.planetesimal-water","sse.base.star-main-sequence"],"publishers":27,"fictional_kinds":[]}
-{"type":"universe_opened","root":"u:acc","manifest_id":"bb874d25833397c10c4014f3fc8b21a703059e337a20d2c8fef7b1551e7007e1"}
+{"type":"universe_opened","root":"u:acc","manifest_id":"623c270209f9f6ba51b539f209d99cd96c19a34d5438b68ae74c58724461b869"}
 {"type":"note_added","note_id":"b224d5e89a75f4593db4ac6359fb0487ac27c0b2af77efef53f37f67d8997ff5","audience":"gm","state_hash":"b4ce838c32d979fa42556431cedfe663159e2d2a4295cbf1d55ecb0a20ddcd6b","record_hash":"ea491e2e2e13bafbf3cf2c1311fe1af6dd34fab153ed803be96ea4b398555d6d"}
 {"type":"note_added","note_id":"45d5fc1318482dc28db8a5b9c955624eb79a90483d6b190e7a64a1706b56177c","audience":["crew"],"state_hash":"b4ce838c32d979fa42556431cedfe663159e2d2a4295cbf1d55ecb0a20ddcd6b","record_hash":"0d3f9d8dbf658d4d2b26da5885edbb6b88fea782e009d1bb4d6b7c6903a0db12"}
 {"type":"caller_set","seat":"crew","audience":"crew"}

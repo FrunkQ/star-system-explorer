@@ -21,6 +21,13 @@ const port = server.port;
 // JB4 check, within a pixel of the 1024-wide face (SSE4-jet-barriers-design.md section 8; Neptune's pixel is 152 km),
 // and the first read, a few days old, to a tenth of one. Measured 1 Dec: worst 2.1 km and 61 km on SwiftShader, 45 km
 // on AC-ProArt's RTX 4070. A broken carrying misses by hundreds.
+// Near a storm the flow is chaotic: the processor's own float64 path moves a read by hundreds of kilometres when its
+// start moves by metres, so the float's grain does the same to the GPU's. The still reads such cloud from a face level
+// as coarse as the map's stretch there (stirred-still.ts), a footprint of about the stretch times a pixel, and a place
+// inside half of it reads the same mean. So a read stretched more than the checks above allow is held to half its
+// footprint instead, the stretch measured on the processor's path (as stirred-carry.test.ts holds the kernel's).
+// Alex chose this on 12 Dec 2026: "we accept random at this stage - determinism gets us so far but we are in literal
+// butterfly effect territory" (and 10 Dec: "Chaos is the nature of this beast. relax a lot.").
 const NEPTUNE_KM = 24764;
 const PIXEL_KM = (2 * Math.PI * NEPTUNE_KM) / 1024;
 const YOUNG_KM = PIXEL_KM / 10;
@@ -53,9 +60,12 @@ try {
     }
     const worst = Math.max(...out.cells.flatMap((c) => c.km));
     const limit = PIXEL_KM;
-    const bad = out.cells.filter((c) => !(c.km[0] <= YOUNG_KM && c.km.every((x) => x <= limit)));
+    const bound = (c, r) => Math.max(r === 0 ? YOUNG_KM : limit, (PIXEL_KM / 2) * c.stretch[r]);
+    const bad = out.cells.filter((c) => !c.km.every((x, r) => x <= bound(c, r)));
     const young = Math.max(...out.cells.map((c) => c.km[0]));
-    for (const c of bad.slice(0, 5)) console.log(`  cell ${c.k}: GPU ${c.gpu.map((x) => x.toFixed(3))} against ${c.cpu.map((x) => x.toFixed(3))} (${c.km.map((x) => x.toFixed(2))} km)`);
+    const stretched = out.cells.filter((c) => c.km.some((x, r) => x > (r === 0 ? YOUNG_KM : limit))).length;
+    for (const c of bad.slice(0, 5)) console.log(`  cell ${c.k}: GPU ${c.gpu.map((x) => x.toFixed(3))} against ${c.cpu.map((x) => x.toFixed(3))} (${c.km.map((x) => x.toFixed(2))} km, bounds ${c.km.map((_, r) => bound(c, r).toFixed(0))} km)`);
+    if (stretched) console.log(`  ${stretched} cells past the plain bounds, held to half their read's footprint`);
     const ok = bad.length === 0;
     console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.cells.length} cells carried, worst ${young.toFixed(2)} km (first read, limit ${YOUNG_KM.toFixed(1)}) and ${worst.toFixed(2)} km (all reads, limit ${limit.toFixed(1)}) from the processor's, in ${(out.ms / 1000).toFixed(1)} s`);
     if (!ok) failed = true;

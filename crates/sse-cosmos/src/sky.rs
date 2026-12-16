@@ -18,6 +18,7 @@
 use crate::stars::{StarSystem, Stars};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::{Draws, Stream};
 
 /// The sky draw's settings (`provides.other.cosmology.sky`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -28,8 +29,13 @@ pub struct SkyParams {
     /// cm⁻² mag⁻¹ (Güver and Özel 2009, doi:10.1111/j.1365-2966.2009.15598.x)
     /// with helium (a mass factor of 1.36).
     pub gas_per_av_msun_pc2: f64,
-    /// Steps along a sight line for its dust column.
+    /// Steps along a sight line for its dust column: a step is
+    /// `dust_step_pc` long near the start and grows to 1/`dust_steps` of the
+    /// distance travelled, so the steps are fixed by the start and the
+    /// direction alone (a farther star on the same line reads the same gas).
     pub dust_steps: u32,
+    /// Shortest step along a sight line, pc.
+    pub dust_step_pc: f64,
     /// Farthest a class is walked, pc (fudge F35).
     pub max_radius_pc: f64,
     /// Luminosity of the brightest class's brightest member, L☉ (the top
@@ -44,8 +50,42 @@ pub struct SkyParams {
     /// halo is taken to be part of our own (fudge F37).
     pub galaxy_reach_mpc: f64,
     pub home_exclusion_mpc: f64,
+    /// F17: the kinds of cloud the dust sits in. The gas gives a sight
+    /// line's mean extinction; the clouds decide how it falls, as a keyed
+    /// whole number of clouds of each kind, so most short sight lines are
+    /// clear and a few cross a cloud. Empty spreads the dust as a smooth fog.
+    pub clouds: Vec<CloudKind>,
     /// Y4 part 2: our galaxy's satellites.
     pub satellites: SatelliteParams,
+}
+
+/// One kind of interstellar cloud (Spitzer 1968, "Diffuse Matter in Space",
+/// ch. 4; from Blaauw 1952's counts of Ca II velocity components): its V
+/// extinction, how many a sight line meets per kpc in the plane, and its
+/// radius. Only the shares `a_v * per_kpc` between kinds and each kind's
+/// `a_v` steer the draw; the mean itself is the gas's.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct CloudKind {
+    pub a_v: f64,
+    pub per_kpc: f64,
+    pub radius_pc: f64,
+}
+
+/// Spitzer's "standard" clouds (A_V 0.2, 8 to 12 per kpc, radius about 7 pc)
+/// and "large" clouds (A_V 1, under 1 per kpc, radius about 15 pc).
+pub fn spitzer_clouds() -> Vec<CloudKind> {
+    vec![
+        CloudKind {
+            a_v: 0.2,
+            per_kpc: 10.0,
+            radius_pc: 7.0,
+        },
+        CloudKind {
+            a_v: 1.0,
+            per_kpc: 0.8,
+            radius_pc: 15.0,
+        },
+    ]
 }
 
 /// What acts on our galaxy's satellites after they fall in (GH2, design
@@ -67,11 +107,13 @@ impl Default for SkyParams {
         SkyParams {
             gas_per_av_msun_pc2: 21.0,
             dust_steps: 24,
+            dust_step_pc: 20.0,
             max_radius_pc: 4000.0,
             top_lsun: 1.0e6,
             radius_margin_mag: 0.5,
             galaxy_reach_mpc: 12.0,
             home_exclusion_mpc: 0.3,
+            clouds: spitzer_clouds(),
             satellites: SatelliteParams::default(),
         }
     }
@@ -109,16 +151,109 @@ impl Stars<'_> {
         if len <= 0.0 {
             return 0.0;
         }
-        let n = sky.dust_steps.max(1);
-        let ds = len / n as f64;
-        let mut col = 0.0;
-        for i in 0..n {
-            let f = (i as f64 + 0.5) / n as f64;
-            let p = [from[0] + f * d[0], from[1] + f * d[1], from[2] + f * d[2]];
-            let (gas, feh) = self.env.gas_pc3(self.place(p, t_myr));
-            col += gas * m::pow(10.0, feh) * ds;
+        let u = [d[0] / len, d[1] / len, d[2] / len];
+        let at = |s: f64| [from[0] + s * u[0], from[1] + s * u[1], from[2] + s * u[2]];
+        // The gas's dust per pc along the line, in steps laid from the start
+        // whatever the end: each step reads the gas at its own middle, the
+        // last is cut at the end. A nearer star on the same line reads a
+        // prefix of a farther one's steps.
+        let n = sky.dust_steps.max(1) as f64;
+        let h0 = if sky.dust_step_pc > 0.0 {
+            sky.dust_step_pc
+        } else {
+            len / n
+        };
+        let mut steps: Vec<(f64, f64, f64)> = Vec::new();
+        let mut s0 = 0.0;
+        while s0 < len {
+            let s1 = s0 + h0.max(s0 / n);
+            let (gas, feh) = self.env.gas_pc3(self.place(at(0.5 * (s0 + s1)), t_myr));
+            steps.push((
+                s0,
+                s1.min(len),
+                gas * m::pow(10.0, feh) / sky.gas_per_av_msun_pc2,
+            ));
+            s0 = s1;
         }
-        col / sky.gas_per_av_msun_pc2
+        let mean: f64 = steps.iter().map(|(a, b, k)| (b - a) * k).sum();
+        let total: f64 = sky.clouds.iter().map(|c| c.a_v * c.per_kpc).sum();
+        if total.is_nan() || total <= 0.0 || mean <= 0.0 {
+            return mean;
+        }
+        // F17: the dust sits in clouds. Each kind takes its share of the
+        // mean as an expected number of its clouds; the line crosses a
+        // keyed whole number of them in each cloud-sized cell of space it
+        // passes, so lines through the same cell meet the same clouds and
+        // the mean over many lines is the gas's. Each cell's expected
+        // number is the dust over the line's exact chord through it, so a
+        // farther star on the same line (a longer chord in its last cell,
+        // more cells) is never less dimmed (Poisson's inverse grows with
+        // its mean for one unit).
+        let draws = Draws::new(
+            self.seed,
+            self.galaxy.clone(),
+            Stream::new("cosmos.sky.clouds.v1").expect("stream"),
+        );
+        let mut a_v = 0.0;
+        for (kind, c) in sky.clouds.iter().enumerate() {
+            if [c.a_v, c.per_kpc, c.radius_pc]
+                .iter()
+                .any(|v| v.is_nan() || *v <= 0.0)
+            {
+                continue;
+            }
+            let share = c.a_v * c.per_kpc / total;
+            let size = 2.0 * c.radius_pc;
+            let count = |key: [i64; 3], lambda: f64| {
+                // 20 bits an axis and the kind above them (`poisson`
+                // reads draw 2i, so the index stays below 2^63).
+                let w = |v: i64| ((v + (1 << 19)) as u64) & 0xf_ffff;
+                let i = w(key[0]) | (w(key[1]) << 20) | (w(key[2]) << 40) | ((kind as u64) << 60);
+                crate::haloes::poisson(&draws, i, lambda) as f64 * c.a_v
+            };
+            // Where the line crosses a cell face, and where a step ends.
+            let mut cuts: Vec<f64> = steps.iter().map(|st| st.1).collect();
+            for j in 0..3 {
+                if u[j] == 0.0 {
+                    continue;
+                }
+                let k0 = m::floor(from[j] / size) as i64;
+                let k1 = m::floor((from[j] + len * u[j]) / size) as i64;
+                let (lo, hi) = (k0.min(k1), k0.max(k1));
+                for k in (lo + 1)..=hi {
+                    let s = (k as f64 * size - from[j]) / u[j];
+                    if s > 0.0 && s < len {
+                        cuts.push(s);
+                    }
+                }
+            }
+            cuts.sort_by(f64::total_cmp);
+            let mut run: Option<([i64; 3], f64)> = None;
+            let (mut s0, mut i) = (0.0, 0);
+            for s1 in cuts {
+                if s1 <= s0 {
+                    continue;
+                }
+                while steps[i].1 < s1 && i + 1 < steps.len() {
+                    i += 1;
+                }
+                let key = at(0.5 * (s0 + s1)).map(|x| m::floor(x / size) as i64);
+                let lambda = share * (s1 - s0) * steps[i].2 / c.a_v;
+                run = match run {
+                    Some((k, l)) if k == key => Some((k, l + lambda)),
+                    Some((k, l)) => {
+                        a_v += count(k, l);
+                        Some((key, lambda))
+                    }
+                    None => Some((key, lambda)),
+                };
+                s0 = s1;
+            }
+            if let Some((k, l)) = run {
+                a_v += count(k, l);
+            }
+        }
+        a_v
     }
 
     /// The envelope's place for a galactic position (pc) at a time (Myr).

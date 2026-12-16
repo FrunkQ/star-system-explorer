@@ -121,6 +121,11 @@ pub struct WorldReading {
     /// world's ground is ice (the surface suite's ice ground).
     #[serde(default)]
     pub ice_water_m: Option<f64>,
+    /// The iron core's radius, m, from the interior's core history (None: no
+    /// iron core is modelled, so the rock reaches the centre). The mantle's
+    /// bottom.
+    #[serde(default)]
+    pub core_radius_m: Option<f64>,
     /// Any water on or in the world (oceans, ice, a wet makeup).
     pub has_water: bool,
     /// Universe second the world formed (dates the biosphere's guilds).
@@ -387,12 +392,15 @@ pub fn stack_ocean(
             ..Default::default()
         });
     }
+    // The mantle reaches down to the world's own iron core, or to the centre
+    // when no core is modelled.
+    let mantle_bottom = -(rad - r.core_radius_m.unwrap_or(0.0).clamp(0.0, rad));
     let mantle = |top: f64| Shell {
         key: "mantle".into(),
         kind: "mantle".into(),
         name: "Mantle".into(),
         top_m: top,
-        bottom_m: -rad / 2.0,
+        bottom_m: mantle_bottom,
         within: None,
         properties: BTreeMap::new(),
         provides: if vented.get() {
@@ -454,7 +462,14 @@ pub fn stack_ocean(
                 q
             ));
         }
-        shells.push(mantle(-layer));
+        if -layer > mantle_bottom {
+            shells.push(mantle(-layer));
+        } else {
+            held.push(format!(
+                "its ice and water ({:.0} km) reach the iron core, so no rock mantle is shown: the makeup read from its density and the core history do not yet agree",
+                layer / 1000.0
+            ));
+        }
     } else {
         let wet = c.liquid.as_deref() == Some("water") && c.ocean_fraction > 0.0;
         let edges = &p.band_edges_deg;
