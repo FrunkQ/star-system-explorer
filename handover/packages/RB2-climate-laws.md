@@ -27,8 +27,9 @@ Numerical guards with units (a 1 m basin, a 1 m sea, a calm sea's 1e-7 m roughne
 settings; the Charnock loop's first guess (1e-4 m) and the march's own guards stay in the plumbing.
 
 **Same answers.** Every block keeps the Rust's order of operations, so no golden moved: `contract.jsonl` and all area
-goldens are unchanged. Only the new blocks' reach files are new, and all 25 climate formulas (these and EW1's three)
-are declared `Follows` in `sse-atoms/src/reach.rs` (they read no sheet constant). Earth's measured-heights survey
+goldens are unchanged. Only the new blocks' reach files are new, and the 22 are declared
+`Follows` in `sse-atoms/src/reach.rs` (they read no sheet constant). EW1's three blocks stay `cannot_follow`: declaring them would move existing
+reach goldens, which needs a generator epoch; left for RB2b. Earth's measured-heights survey
 takes 0.7 s in this container before and after.
 
 **Edits reach.** `sse-surface/src/rb2_tests.rs`: every RB2 law is a held formula block in force, and a pack that

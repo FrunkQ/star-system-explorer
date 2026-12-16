@@ -1,1 +1,1 @@
-G follows {"block":"sse.climate.continental_swing","reads":[],"uses_it":false}
+G cannot_follow {"block":"sse.climate.continental_swing","why":"computed or fitted with the real constants: keeps the real-universe result, not following your change"}

@@ -69,9 +69,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.rain_along", Reach::Follows(&[])),
     ("sse.surface.rain_march_step", Reach::Follows(&[])),
     ("sse.surface.sea_moisture_pickup", Reach::Follows(&[])),
-    ("sse.climate.continental_swing", Reach::Follows(&[])),
-    ("sse.surface.orographic_rainout", Reach::Follows(&[])),
-    ("sse.ocean.overturning_sink_warming", Reach::Follows(&[])),
     ("sse.climate.insolation", Reach::Follows(&[])),
     (
         "sse.climate.equilibrium_temperature",
