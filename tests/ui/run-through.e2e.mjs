@@ -155,7 +155,8 @@ try {
   await gm.waitForSelector("[data-surface][data-phase='flying']", { timeout: 30000 });
   await pl.waitForSelector("[data-surface][data-phase='flying']", { timeout: 40000 });
   await shot(pl, "rt-5-player-flying");
-  await gm.locator("[data-skip]").click();
+  // The flight lasts 24 s; a player slow to join it can find the GM already down, with no Skip left to press.
+  if ((await gm.locator("[data-surface]").getAttribute("data-phase")) === "flying") await gm.locator("[data-skip]").click().catch(() => {});
   await pl.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
   const before = await pl.locator("[data-surface]").getAttribute("data-walk");
   await gm.locator("[data-ground]").focus();
