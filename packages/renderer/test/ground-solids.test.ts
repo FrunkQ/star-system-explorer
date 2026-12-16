@@ -485,3 +485,22 @@ test("a cave's rim and walls follow the ground as it is drawn, wherever that sta
     assert.ok(onRim > 0 && floor > 0, `${onRim} on the rim, ${floor} on the floor`);
   }
 });
+
+test("a long roofed tube with one opening reads the drawn ground near every vertex, never across the tube", () => {
+  // Each following vertex takes the reading of one within its own few metres (its 4 m cell), so the work grows with
+  // the tube, not with its square (a nearest-rim search took 35 s here and froze the page: RTX 4070 checks, 16 Dec).
+  const nodes = Array.from({ length: 21 }, (_, i) => ({ x_m: i * 100, y_m: 0, ground_m: 100, floor_m: 70 }));
+  const segments = Array.from({ length: 20 }, (_, i) => ({ from: i, to: i + 1, width_m: 20, height_m: 24, roofed: i !== 0 }));
+  const tube = { passages: [{ id: "lava-tube@9", kind: "lava-tube", nodes, segments, openings: [{ kind: "skylight", form: "trench", node: 0, to_node: 1, width_m: 20 }] }] };
+  const [c] = caveSolids(tube, ground, () => [0.2, 0.2, 0.2], 1.7e6, () => ({ depth_m: LOOSE, tan: TAN35 }));
+  const m = groundMaterialMesh([c!.open!, { ...c!.mesh, indices: c!.open!.inside }])!;
+  const top = followTops(m.positions, m.pin);
+  let far = 0;
+  for (let i = 0; i < top.length; i++) {
+    if (!(m.pin[i]! > 0)) continue;
+    const t = top[i]!;
+    assert.equal(top[t], t, "a reading vertex reads for itself");
+    if (Math.hypot(m.positions[t * 3]! - m.positions[i * 3]!, m.positions[t * 3 + 1]! - m.positions[i * 3 + 1]!) > 4 * Math.SQRT2 + 1e-6) far++;
+  }
+  assert.equal(far, 0, `${far} vertices take a reading from beyond their own cell`);
+});

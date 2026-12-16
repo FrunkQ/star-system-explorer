@@ -177,41 +177,26 @@ export function follow(z: number, ground: number, floor: number): number {
   return (z - floor) / (ground - floor);
 }
 /**
- * For each vertex that follows the ground (`pin` > 0), the vertex on the ground whose move it takes: itself when it is
- * at or above the ground (`pin` 1), else the nearest such vertex across the site (a wall takes its rim's). -1: stays.
- * Only the ground vertices then read the drawn ground (a pit has a few thousand), not every vertex of its walls.
+ * For each vertex that follows the ground (`pin` > 0), the vertex whose reading of the drawn ground it takes: itself
+ * when it is at or above the ground (`pin` 1: a rim reads exactly), else one vertex for each 4 m cell of the site it
+ * lies in (one on the ground there if any). -1: stays. So a pass reads the drawn ground at the rim's vertices and one
+ * point per cell, never at every vertex of the walls, and a long roofed tube costs one read per cell over it. (The
+ * nearest rim vertex instead took 35 s for a 2 km tube with one opening: the search had to reach the whole tube.)
  */
 export function followTops(positions: Float32Array, pin: Float32Array): Int32Array {
   const n = pin.length;
   const top = new Int32Array(n).fill(-1);
-  const cell = 4;
-  const grid = new Map<string, number[]>();
-  for (let i = 0; i < n; i++)
-    if (pin[i]! >= 1) {
-      top[i] = i;
-      const key = `${Math.floor(positions[i * 3]! / cell)},${Math.floor(positions[i * 3 + 1]! / cell)}`;
-      const list = grid.get(key);
-      if (list) list.push(i);
-      else grid.set(key, [i]);
-    }
-  if (!grid.size) return top;
+  const CELL = 4;
+  const keyOf = (i: number) => (Math.floor(positions[i * 3]! / CELL) + 32768) * 65536 + (Math.floor(positions[i * 3 + 1]! / CELL) + 32768);
+  const rep = new Map<number, number>();
   for (let i = 0; i < n; i++) {
-    if (!(pin[i]! > 0) || top[i]! >= 0) continue;
-    const [x, y] = [positions[i * 3]!, positions[i * 3 + 1]!];
-    const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)];
-    let best = -1;
-    let bd = Infinity;
-    // Rings of cells outward until the nearest found lies inside the ring searched.
-    for (let r = 0; r < 4096 && (best < 0 || (r - 1) * cell < Math.sqrt(bd)); r++)
-      for (let a = -r; a <= r; a++)
-        for (const b of Math.abs(a) === r ? range(-r, r) : [-r, r]) {
-          for (const j of grid.get(`${cx + a},${cy + b}`) ?? []) {
-            const d = (positions[j * 3]! - x) ** 2 + (positions[j * 3 + 1]! - y) ** 2;
-            if (d < bd) ((bd = d), (best = j));
-          }
-        }
-    top[i] = best;
+    if (!(pin[i]! > 0)) continue;
+    const k = keyOf(i);
+    const r = rep.get(k);
+    if (r === undefined || (pin[i]! >= 1 && pin[r]! < 1)) rep.set(k, i);
   }
+  for (let i = 0; i < n; i++) if (pin[i]! > 0) top[i] = pin[i]! >= 1 ? i : rep.get(keyOf(i))!;
+  for (const r of rep.values()) top[r] = r;
   return top;
 }
 /**
@@ -234,11 +219,6 @@ export function followGround(positions: Float32Array, built: Float32Array, groun
     if (Math.abs(z - positions[i * 3 + 2]!) > 0.01) ((positions[i * 3 + 2] = z), (moved = true));
   }
   return moved;
-}
-function range(a: number, b: number): number[] {
-  const out: number[] = [];
-  for (let i = a; i <= b; i++) out.push(i);
-  return out;
 }
 /** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
 const DARKEST = 0.02;

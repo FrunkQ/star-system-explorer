@@ -176,8 +176,9 @@ left the band unchanged in every take, and it took none of the part colours: it 
 - **Fix, general**: a cave's rock now follows the ground as it is drawn. Each vertex keeps the ground it was built on
   and `follow` (1 at and above the ground, 0 at the passage's floor, in proportion between); the ground draw moves them
   (`followGround`) whenever which levels draw over the rock changes. Only the vertices on the ground read the drawn
-  ground (about 20k at this site); the others take their nearest ground vertex's move (`followTops`), so a pass is a
-  few milliseconds. The rim moves whole, the walls stretch, the floor and rubble stay put. Headless at this pit the rim
+  ground (about 20k at this site), plus one vertex per 4 m cell for the rest, which take that cell's reading
+  (`followTops`), so a pass is a few milliseconds. (Taking the nearest rim vertex instead froze the page on the PC's
+  aurora and run-through checks: on a long roofed tube with one opening that search took 35 s.) The rim moves whole, the walls stretch, the floor and rubble stay put. Headless at this pit the rim
   moves 5.4 m once the drone climbs.
 - **Not a cave fault, passed on**: stamps on the finer levels only make the drawn ground itself step by 5 m where a
   level's edge passes (the ground thread has it).
