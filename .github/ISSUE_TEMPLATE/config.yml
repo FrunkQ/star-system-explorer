@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/FrunkQ/star-system-explorer/discussions/categories/q-a
+    about: How do I...? Questions are answered in Discussions, and Tars in the app's Help can answer most at once.
+  - name: Share or vote on ideas
+    url: https://github.com/FrunkQ/star-system-explorer/discussions/categories/ideas
+    about: Talk an idea over before it becomes a request.

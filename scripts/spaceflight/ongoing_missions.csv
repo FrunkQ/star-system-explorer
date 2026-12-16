@@ -1,0 +1,47 @@
+# Missions still working on the pack's present (15 Dec 2026), so never given an estimated end of mission.
+# Only craft whose last logged event is over a year old need a row: a craft with a recent event stays live anyway.
+# key = COSPAR id (catalogue piece) or the log's construct id; why = what keeps it going.
+# Written from mission knowledge to mid 2026 (Claude, 15 Dec 2026): review against the agencies' pages before relying on it.
+1977-084A,Voyager 1,interstellar mission: meant to keep going
+1977-076A,Voyager 2,interstellar mission: meant to keep going
+2006-001A,New Horizons,Kuiper belt extended mission
+1995-065A,SOHO,watching the Sun at L1
+1997-045A,ACE,solar wind at L1
+1994-071A,Wind,solar wind at L1
+2015-007A,DSCOVR,Earth and solar wind at L1
+2003-022A,Mars Express,Mars orbiter
+2005-029A,Mars Reconnaissance Orbiter,Mars orbiter
+2016-017A,ExoMars Trace Gas Orbiter,Mars orbiter and relay
+2020-047A,Hope (Misabar Al'Amal),Mars orbiter
+2020-049A,Tianwen-1 Orbiter,Mars orbiter and relay
+2006-047A,STEREO A,solar observatory
+2008-051A,IBEX,heliosphere boundary mapper
+2009-031A,Lunar Reconnaissance Orbiter,Moon orbiter
+2007-004B,THEMIS B (ARTEMIS P1),Moon orbiter
+2007-004C,ARTEMIS P2,Moon orbiter
+2015-011A,MMS 1,magnetosphere formation
+2015-011B,MMS 2,magnetosphere formation
+2015-011C,MMS 3,magnetosphere formation
+2015-011D,MMS 4,magnetosphere formation
+2018-038A,TESS,planet-hunting telescope
+2018-045A,Queqiao,Moon far side relay
+2019-042A,Chandrayaan-2,Moon orbiter
+2019-040A,Spektr-RG,X-ray observatory (ART-XC)
+2022-094A,Danuri,Moon orbiter
+2023-092A,Euclid,survey telescope
+2016-055A,OSIRIS-REx (OSIRIS-APEX),on its way to Apophis
+2023-157A,Psyche,on its way to Psyche
+2023-132A,Aditya-L1,solar observatory at L1
+2024-048A,DRO-A,Moon distant retrograde orbit
+2024-048D,DRO-B,Moon distant retrograde orbit
+2024-051A,Queqiao-2,Moon relay
+2024-182A,Europa Clipper,on its way to Jupiter
+2024-180A,HERA,on its way to Didymos
+2018-080C,Mio,on its way to Mercury
+2018-080A,BepiColombo MPO,on its way to Mercury
+2018-065A,Parker Solar Probe,solar orbit
+2021-093A,Lucy,touring Trojan asteroids
+2025-114A,Tianwen-2,on its way to Kamo'oalewa
+iss,International Space Station,crewed station
+unity,Unity,part of the crewed station
+tianhe,Tianhe,crewed station core

@@ -171,15 +171,28 @@ export async function clearAll(): Promise<void> {
       /* already gone */
     }
   }
-  for (const db of [MEDIA_DB, PACK_DB])
-    await new Promise<void>((done) => {
-      try {
-        const r = indexedDB.deleteDatabase(db);
-        r.onsuccess = r.onerror = r.onblocked = () => done();
-      } catch {
-        done();
-      }
-    });
+  for (const db of [MEDIA_DB, PACK_DB]) await forget(db);
+}
+
+/** How long Clear all waits on one store's delete before it reloads anyway. */
+export const FORGET_WAIT_MS = 2000;
+
+/**
+ * Delete one IndexedDB store, settling on success, error or blocked, or after FORGET_WAIT_MS whatever happens. Firefox
+ * can hold a delete behind a write still in flight and fire nothing (CI, 16 Dec 2026: "Clear all data" never reloaded);
+ * a delete that has not finished goes on once this page's connections close as it reloads.
+ */
+export function forget(db: string, idb: Pick<IDBFactory, "deleteDatabase"> | undefined = globalThis.indexedDB, waitMs = FORGET_WAIT_MS): Promise<void> {
+  return new Promise<void>((done) => {
+    const timer = setTimeout(done, waitMs);
+    const end = () => (clearTimeout(timer), done());
+    try {
+      const r = idb!.deleteDatabase(db);
+      r.onsuccess = r.onerror = r.onblocked = end;
+    } catch {
+      end();
+    }
+  });
 }
 
 /** Text a download can carry. */
@@ -203,6 +216,11 @@ export function watchProblems(): void {
   };
   addEventListener("error", (e) => keep(String(e.message || e.error)));
   addEventListener("unhandledrejection", (e) => keep(`unhandled: ${String(e.reason)}`));
+}
+
+/** The newest problem the page met, for the Report sheet when no message named one; null when there was none. */
+export function latestProblem(): string | null {
+  return problems.length ? problems[problems.length - 1]!.message : null;
 }
 
 export interface DiagnosticState {

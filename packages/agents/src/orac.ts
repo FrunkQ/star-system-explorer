@@ -168,8 +168,23 @@ export function atomIssueText(a: AtomIssue): string {
   ].join("\n\n");
 }
 
-/** A new-issue address on GitHub with the draft filled in. Opening it sends nothing: the GM presses Submit there. */
-export function atomIssueUrl(a: AtomIssue, repo = "FrunkQ/star-system-explorer"): string {
-  const q = new URLSearchParams({ title: `Atom: ${a.title.trim()}`, body: atomIssueText(a), labels: "atom" });
-  return `https://github.com/${repo}/issues/new?${q.toString()}`;
+/** An idea for the app's own Suggest an idea sheet (feedback loop FB3, Alex 16 Dec 2026: "Orac will just use this exact
+ * same interface on behalf of the user"): the GM reads and edits the preview there and sends it, it gets a report code
+ * and shows in My reports, and Tars reads it like any other. Blank GitHub issues are off, so a bare issue link no
+ * longer works. */
+export interface IdeaDraft {
+  title: string;
+  what: string;
+  expected: string;
+  /** A line for the details, said before the app's own. */
+  note: string;
+}
+export function atomIssueDraft(a: AtomIssue): IdeaDraft {
+  const refs = a.references.map((r) => `- ${r.text.trim()}${r.doi ? ` https://doi.org/${r.doi.trim()}` : ""}${r.url ? ` ${r.url.trim()}` : ""}`).join("\n");
+  return {
+    title: `Atom: ${a.title.trim()}`,
+    what: `## Issue\n${a.issue.trim()}\n\n## Spec\n${a.spec.trim()}`,
+    expected: `## Test\n${a.test.trim()}\n\n## References\n${refs}`,
+    note: "- Drafted by Orac, SSE4's building agent: a new physics block (atom), in the issue-spec-test form; read and sent by the GM.",
+  };
 }

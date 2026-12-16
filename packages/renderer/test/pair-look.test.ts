@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { darkeningExponent, discRings, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, DISC_RINGS, type RocheShapeRead } from "../src/pair-look.ts";
+import { CHANNEL_M, darkeningExponent, discRings, planckOver, frameAxes, pairFrame, rocheMesh, streamLine, visibleOver, DISC_RINGS, type RocheShapeRead } from "../src/pair-look.ts";
 
 // A round star of radius 0.1 (of the separation), its pull 1 everywhere but 0 at the point toward its partner.
 const round = (lat = 8, lon = 16): RocheShapeRead => {
@@ -30,8 +30,11 @@ test("a star's mesh faces out, sits at its radii and is dark where its pull is g
     const mid = [0, 1, 2].map((k) => pa[k]! + pb[k]! + pc[k]!);
     assert.ok(nrm[0]! * mid[0]! + nrm[1]! * mid[1]! + nrm[2]! * mid[2]! > 0, `triangle ${t / 3} faces in`);
   }
-  assert.equal(m.bright[(s.lat / 2) * s.lon], 0);
-  assert.equal(m.bright[0], 1);
+  // Red, green and blue each: none where the pull is gone, the star's own light elsewhere.
+  for (let c = 0; c < 3; c++) {
+    assert.ok(m.bright[3 * (s.lat / 2) * s.lon + c]! < 1e-12);
+    assert.ok(Math.abs(m.bright[c]! - 1) < 1e-6);
+  }
   // Toward the partner is +x at the equator.
   const k = (s.lat / 2) * s.lon;
   assert.ok(m.positions[3 * k]! > 0.099 && m.normals[3 * k]! > 0.99);
@@ -42,8 +45,10 @@ test("gravity darkening follows the envelope: von Zeipel for hot stars, Lucy for
   assert.equal(darkeningExponent(5800), 0.08);
   const s = round();
   s.gravity = s.gravity!.map(() => 0.5);
-  assert.ok(Math.abs(rocheMesh(s, 15000).bright[3]! - 0.5) < 1e-6);
-  assert.ok(Math.abs(rocheMesh(s, 5800).bright[3]! - 0.5 ** 0.32) < 1e-6);
+  // Flux as the pull to the 4β (temperature as the pull to the β), seen in green as Planck says at that temperature.
+  const green = (t: number, g4: number) => planckOver(t * g4 ** 0.25, t, CHANNEL_M[1]);
+  assert.ok(Math.abs(rocheMesh(s, 15000).bright[3 * 3 + 1]! / green(15000, 0.5) - 1) < 1e-6);
+  assert.ok(Math.abs(rocheMesh(s, 5800).bright[3 * 3 + 1]! / green(5800, 0.5 ** 0.32) - 1) < 1e-6);
 });
 
 test("the pair's frame points at the partner, square to the pole, and the stream lands in it", () => {

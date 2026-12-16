@@ -1,7 +1,7 @@
 // True 3D pieces joined to the drawn ground (GU10): cave passages as holes, walls and floors one can stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caveSolids, heapAt, heapLevel, holesNear, inHole, standAt } from "../src/ground-solids.ts";
+import { caveSolids, groundMaterialMesh, heapAt, heapLevel, holesNear, inHole, standAt } from "../src/ground-solids.ts";
 
 // Flat ground at 100 m. A passage running east: roofed, then a fallen stretch (a trench), then roofed to a blind end,
 // with a shaft down at its first node. Its roof is 6 m thick over a 24 m passage.
@@ -387,4 +387,12 @@ test("a cut never reaches past its open run into the roof: a short run's rounded
   // Round the slight bend the opening stays open in the middle and stops short of both roofs.
   assert.ok(holed(140, 0) && holed(140, 5) && holed(141, -5), "open round the bend");
   for (const [x, y] of [[115, 0], [112, 5], [165, 2], [168, 0]] as const) assert.ok(!holed(x, y), `roof at ${x}, ${y} beyond the bend's run`);
+});
+
+test("one material for a whole cave: rock under a roof carries no sun and its daylight share to the ground's material", () => {
+  const open = { positions: new Float32Array(9), indices: new Uint32Array([0, 1, 2]), albedo: new Float32Array(9) };
+  const roofed = { ...open, under: new Float32Array([0, 0.3, 0, 0.2, 0, 0.1]) };
+  const m = groundMaterialMesh([open, roofed])!;
+  assert.deepEqual(Array.from(m.under), [1, 1, 1, 1, 1, 1, 0, 0.30000001192092896, 0, 0.20000000298023224, 0, 0.10000000149011612]);
+  assert.deepEqual(Array.from(m.indices), [0, 1, 2, 3, 4, 5]);
 });

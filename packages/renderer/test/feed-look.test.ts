@@ -1,7 +1,7 @@
 // GP6: jets, a thick disc's wind and a giver's heated face, drawn from the kernel's feed (pair-look.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boostAt, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, windGlow, JET_SEGMENTS, type JetRead, type PairFlowRead, type RocheShapeRead, type StreamRead } from "../src/pair-look.ts";
+import { boostAt, CHANNEL_M, jetBeams, jetKey, jetLights, pairFrame, planckOver, rocheMesh, windGlow, JET_SEGMENTS, type JetRead, type PairFlowRead, type RocheShapeRead, type StreamRead } from "../src/pair-look.ts";
 
 const AU = 1.495978707e11;
 const jet: JetRead = { launch_m: 1e5, speed_m_s: 1.7e8, lorentz: 1.22, power_w: 1e29, opening_rad: 0.1, length_m: 5e17, bubble_m: 1.7e18, age_s: 1e14, beam_bands: [{ band: "radio", power_w: 4e23 }, { band: "visible", power_w: 0 }], head_bands: [], boost: [[-1, 0.2], [0, 0.9], [1, 6]] };
@@ -42,6 +42,9 @@ test("a giver's face lit by the feed is brighter where it is heated", () => {
   const lat = 4, lon = 8, n = (lat + 1) * lon;
   const s: RocheShapeRead = { lat, lon, radii: Array(n).fill(0.1), equivalent: 0.1, fill: 1, gravity: Array(n).fill(1), heated_k: Array.from({ length: n }, (_, k) => (k === 2 * lon ? 2 * 3800 : 3800)) };
   const m = rocheMesh(s, 3800);
-  assert.ok(Math.abs(m.bright[2 * lon]! - 16) < 1e-9);
-  assert.equal(m.bright[0], 1);
+  // Twice as hot there: brighter in every colour, and more in blue than in red (it whitens), each as Planck says.
+  const at = 3 * 2 * lon;
+  for (let c = 0; c < 3; c++) assert.ok(Math.abs(m.bright[at + c]! / planckOver(7600, 3800, CHANNEL_M[c]!) - 1) < 1e-6);
+  assert.ok(m.bright[at + 2]! > m.bright[at + 1]! && m.bright[at + 1]! > m.bright[at]! && m.bright[at]! > 1);
+  for (let c = 0; c < 3; c++) assert.ok(Math.abs(m.bright[c]! - 1) < 1e-6);
 });

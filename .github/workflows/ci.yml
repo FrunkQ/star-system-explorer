@@ -88,6 +88,10 @@ jobs:
         run: |
           python3 scripts/test-audit-block-copies.py
           python3 scripts/audit-block-copies.py --check --base HEAD^1
+      - name: no new physics laws written in Rust (rust-laws ledger, may only shrink)
+        run: |
+          python3 scripts/test-audit-rust-laws.py
+          python3 scripts/audit-rust-laws.py --check --base HEAD^1
 
   rust:
     name: rust (${{ matrix.os }})
@@ -268,6 +272,7 @@ jobs:
       - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
       # Every shipped walk played to its end on the build (GW2), so no walk promises what the app does not do.
       - run: node tests/ui/walks.e2e.mjs --screens ui-screens/walks
+      - run: node tests/ui/pack-intro.e2e.mjs --screens ui-screens/pack-intro
       # Editing on a phone (3 Dec 2026): the chart ends above the stuck ruler, Undo and Redo in More, Undo shows at once.
       - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       - uses: actions/upload-artifact@v4

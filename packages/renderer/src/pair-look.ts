@@ -91,13 +91,23 @@ export function darkeningExponent(teff_k: number): number {
   return teff_k >= 7000 ? 0.25 : 0.08;
 }
 
+/** Wavelengths standing for the drawing's blue, green and red, metres (index 0 red, 1 green, 2 blue). */
+export const CHANNEL_M = [650e-9, 550e-9, 450e-9] as const;
+
+/** Planck's brightness at `lambda_m` at `t_k` over that at `ref_k`. */
+export function planckOver(t_k: number, ref_k: number, lambda_m: number): number {
+  const c = 0.0143877735 / lambda_m;
+  const b = (t: number) => 1 / Math.expm1(c / Math.max(1, t));
+  return b(t_k) / b(ref_k);
+}
+
 /** The star's surface as a mesh in its own frame (x toward its partner, z its orbit's pole), in units of the
- * separation, with each vertex's brightness from its pull. Positions are shared at the poles' rows as they come. */
+ * separation, with each vertex's light in red, green and blue over the star's own (its pull and the feed's warmth). Positions are shared at the poles' rows as they come. */
 export function rocheMesh(shape: RocheShapeRead, teff_k: number): { positions: Float32Array; normals: Float32Array; index: Uint32Array; bright: Float32Array } {
   const { lat, lon } = shape;
   const n = (lat + 1) * lon;
   const positions = new Float32Array(n * 3);
-  const bright = new Float32Array(n);
+  const bright = new Float32Array(n * 3);
   const beta4 = 4 * darkeningExponent(teff_k);
   for (let i = 0; i <= lat; i++) {
     const th = (Math.PI * i) / lat;
@@ -109,11 +119,15 @@ export function rocheMesh(shape: RocheShapeRead, teff_k: number): { positions: F
       positions[3 * k + 1] = r * Math.sin(th) * Math.sin(ph);
       positions[3 * k + 2] = r * Math.cos(th);
       const g = shape.gravity?.[k];
-      // Its own light darkened by its pull, and the light its partner's feed shines onto it (fudge F-GP6: added as
-      // brightness, its colour left the star's own).
-      const own = g === undefined ? 1 : Math.max(0, g) ** beta4;
+      // Its own flux darkened by its pull (T ∝ g^β), plus the flux its partner's feed shines onto it, as one
+      // temperature there; drawn as that temperature's light over the star's own in each colour (Planck at the
+      // channel's wavelength), so a warmed patch whitens and brightens as much as the eye would see, not as its
+      // whole flux.
+      const own4 = g === undefined ? 1 : Math.max(0, g) ** beta4;
       const h = shape.heated_k?.[k];
-      bright[k] = own + (h && teff_k > 0 ? Math.max(0, (h / teff_k) ** 4 - 1) : 0);
+      const add4 = h && teff_k > 0 ? Math.max(0, (h / teff_k) ** 4 - 1) : 0;
+      const t = teff_k > 0 ? teff_k * (own4 + add4) ** 0.25 : 0;
+      for (let c = 0; c < 3; c++) bright[3 * k + c] = teff_k > 0 ? planckOver(t, teff_k, CHANNEL_M[c]!) : own4;
     }
   }
   const tris: number[] = [];

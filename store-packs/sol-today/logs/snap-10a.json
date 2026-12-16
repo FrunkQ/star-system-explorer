@@ -61,6 +61,16 @@
    "src": "drewexmachina-snap-10a",
    "writer": "pack",
    "why": "1:24 p.m. PST (secondary)"
+  },
+  {
+   "at_s": -1064907321,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "mission probably over",
+   "why": "nothing logged after 1965"
   }
  ]
 }

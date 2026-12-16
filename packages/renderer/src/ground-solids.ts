@@ -668,7 +668,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     }
     // Half a disc beyond the end (a quarter-ellipse hole from the tip back to the end is a half circle): a whole disc
     // reached back past a short run's other end into the roof there (seen as a flat sheet in the pit, 15 Dec).
-    const rr = q.half + Math.max(0, R.rim - HOLE_INSIDE);
+    // Inside the drawn edge's chords (TURN of them round the half circle), so no sliver of cut ground shows past it.
+    const rr = (q.half + R.rim) * Math.cos(Math.PI / (2 * TURN)) - HOLE_INSIDE;
     holes.push({ ax: x + o[0] * rr, ay: y + o[1] * rr, bx: x, by: y, half: rr, arch: 0 });
     // Feet over the rounded end stand on its floor (a strip most of the way out, so feet never stand in the air).
     const reach = q.half * 0.7;
@@ -1029,13 +1030,14 @@ let out_key = 0;
  * ground structure per vertex, and open cuts' faces (structure -1 until the baked ground's recipe refines it, 0 drawn
  * meanwhile).
  */
-export function groundMaterialMesh(parts: readonly { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind?: Float32Array }[]): { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind: Float32Array } | null {
+export function groundMaterialMesh(parts: readonly { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind?: Float32Array; under?: Float32Array }[]): { positions: Float32Array; indices: Uint32Array; albedo: Float32Array; kind: Float32Array; under: Float32Array } | null {
   const nv = parts.reduce((a, m) => a + m.positions.length / 3, 0);
   const ni = parts.reduce((a, m) => a + m.indices.length, 0);
   if (!ni) return null;
   const positions = new Float32Array(nv * 3);
   const albedo = new Float32Array(nv * 3);
   const kind = new Float32Array(nv).fill(-1);
+  const under = new Float32Array(nv * 2).fill(1);
   const indices = new Uint32Array(ni);
   let v = 0;
   let i = 0;
@@ -1043,11 +1045,12 @@ export function groundMaterialMesh(parts: readonly { positions: Float32Array; in
     positions.set(m.positions, v * 3);
     albedo.set(m.albedo, v * 3);
     if (m.kind) kind.set(m.kind, v);
+    if (m.under) under.set(m.under, v * 2);
     for (let k = 0; k < m.indices.length; k++) indices[i + k] = m.indices[k]! + v;
     v += m.positions.length / 3;
     i += m.indices.length;
   }
-  return { positions, indices, albedo, kind };
+  return { positions, indices, albedo, kind, under };
 }
 
 /** Every solid's holes, nearest the eye first, at most `max`. */

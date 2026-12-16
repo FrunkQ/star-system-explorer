@@ -13,5 +13,6 @@ sse-pack.workspace = true
 sse-light-door.workspace = true
 sse-physics = { path = "../sse-physics" }
 sse-reference.workspace = true
+sse-time = { path = "../sse-time" }
 serde.workspace = true
 serde_json.workspace = true

@@ -17,7 +17,7 @@
   import Publish from "./publish/Publish.svelte";
   import { PublishSheet } from "./publish/publish.svelte.ts";
   import YourData from "./YourData.svelte";
-  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
+  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
   import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
@@ -32,8 +32,12 @@
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
   import { WALKS, walkById } from "./guide/walks.ts";
-  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, packIntros, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
+  import ReportThis from "./report/ReportThis.svelte";
+  import { browserName, errorQuestion, notePress, quietError, recentPresses, setAskDoor, setReportDoor, type ReportContext } from "./report/report.ts";
+  import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
+  import { BUILD, buildLine } from "./site.ts";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
@@ -50,6 +54,7 @@
   import storyStarters from "../../views/story-finder/src/starters.json";
   import { showReference } from "../../ui-contract/src/index.ts";
   import { oracMay } from "../../agents/src/orac.ts";
+  import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -736,6 +741,18 @@
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
   watchProblems();
+  // An error the page met that no message on screen shows (FB3; Alex 16 Dec 2026, Tars kicks in whenever an error is
+  // shown): a small notice offers Ask Tars and Report this. Once per distinct message; the browser's own
+  // housekeeping errors are left out.
+  let pageProblem = $state<string | null>(null);
+  const helpOffered = new Set<string>();
+  function offerHelp(message: string) {
+    if (!message || quietError(message) || helpOffered.has(message)) return;
+    helpOffered.add(message);
+    pageProblem = message.slice(0, 300);
+  }
+  addEventListener("error", (e) => offerHelp(String(e.message || e.error || "")));
+  addEventListener("unhandledrejection", (e) => offerHelp(String((e.reason as { message?: unknown })?.message ?? e.reason ?? "")));
   let status = $state({ kernel: "", tier: "", hash: "", stack: "", campaign: false });
   async function loadPacks(): Promise<unknown[]> {
     const packs = await Promise.all(stackDoc.packs.map(async (p) => (await fetch(new URL(p, document.baseURI))).json()));
@@ -2027,6 +2044,13 @@
   }
   // "Ask Orac to create it" (editing screens, Alex 24 Nov): opens Orac with the request written in; nothing is drafted until the GM presses Draft.
   let asking = $state<string | null>(null);
+  // An error put to Tars ("Ask Tars" beside an error message, FB3): opens Tars with the question written in.
+  let tarsAsking = $state<string | null>(null);
+  function askTars(question: string) {
+    tarsAsking = question;
+    agentsOpen = true;
+    agentsDialog?.showModal();
+  }
   function askOrac(request: string) {
     asking = request;
     agentsOpen = true;
@@ -2239,6 +2263,15 @@
   let walking = $state<GuideDoc | null>(null);
   const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
   const built = (f: string) => STARTED.has(f);
+  // Packs that introduce themselves (Alex, 15 Dec 2026): every added pack whose `provides.other.introduction` is well
+  // formed is offered at the top of the start sheet, with its own walk. Read again whenever the stack changes.
+  const APP_WALKS: ReadonlySet<string> = new Set(WALKS.map((w) => w.id));
+  const intros = $derived.by(() => {
+    void status.stack;
+    const s = session;
+    return s ? packIntros(s.stack().base, STARTED, APP_WALKS) : [];
+  });
+  const findWalk = (id: string): GuideDoc | null => walkById(id) ?? intros.find((p) => p.walk?.id === id)?.walk ?? null;
   const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
   function startWalk(g: GuideDoc) {
     if (!guideShown(g, STARTED)) return;
@@ -2262,7 +2295,7 @@
   $effect(() => {
     if (!walkAsked || walkOpened || !session) return;
     walkOpened = true;
-    const g = walkById(walkAsked);
+    const g = findWalk(walkAsked);
     if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
   });
@@ -2317,7 +2350,8 @@
         editionTarget(atlasHost),
         noteSetTarget(atlasHost),
         kitTarget(atlasHost),
-        atomIssueTarget((u) => window.open(u, "_blank", "noopener")),
+        // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
+        atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
       catalogue: () => [...flowEntries(s, atoms), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
@@ -2764,8 +2798,9 @@
     pictureNotes: () => setNotesAlways(!pictureNotes.always),
     openViewMore: () => document.querySelector<HTMLButtonElement>("[data-view-controls] [data-view-more]")?.click(),
     sound: () => document.querySelector<HTMLButtonElement>(".sound .toggle")?.click(),
-    help: (page) => openHelp(page ?? (newsDot ? "new" : "start")),
-    agents: (w = {}) => (w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
+    help: (page) => openHelp(page ?? (reportsDot ? "report" : newsDot ? "new" : "start")),
+    report: (error) => ((reportError = error ?? latestProblem()), openHelp("report")),
+    agents: (w = {}) => (w.tars !== undefined ? askTars(w.tars) : w.orac !== undefined ? askOrac(w.orac) : w.describe !== undefined ? describe(w.describe) : ((agentsOpen = true), agentsDialog?.showModal())),
     startSheet: () => (startOpen = true),
     make: openMake,
     campaign: (pick) => {
@@ -2778,7 +2813,7 @@
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
     walk: (id) => {
-      const g = walkById(id);
+      const g = findWalk(id);
       if (g) startWalk(g);
     },
     // Only a web address opens (PR 1067): a line's link is pack text, never a script.
@@ -2850,7 +2885,10 @@
     },
   };
   /** The one door: run a command of the screen's table as the GM's own seat. */
-  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => driveCommand(seat, id, args);
+  const drive = (id: string, args: CommandArgs = {}): Promise<DriveResult> => (notePress(id), driveCommand(seat, id, args));
+  // "Report this" on any error message (feedback loop FB1) is the `report` command, wherever the message is drawn.
+  setReportDoor((error) => void drive("report", error ? { error } : {}));
+  setAskDoor((error) => void drive("agents", { tars: errorQuestion(error) }));
   // `sse.drive(command, args)` in the page (Alex, 7 Dec 2026, question 9): the same door, as the person's own seat, for
   // a script on the page or the browser's console. Every command is unsettled (`sse.commands()` says so) until the UI
   // overhaul has passed; a test may use it only to reach its start, never in place of the press it tests.
@@ -2881,10 +2919,38 @@
   // The Help door (V3 gap 31): What's new, Getting started, Keyboard. The dot marks news this device has not seen.
   let helpPage = $state<HelpPage>("new");
   let newsDot = $state(unseenNews());
+  // My reports (FB3): the reports this device sent are read from GitHub's public data when the page opens (at most every
+  // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
+  let reportsDot = $state(false);
+  void refreshReports().then((rs) => (reportsDot = moved(rs).length > 0));
+  // The Report sheet's attached details (feedback loop FB1): where the person is and what went wrong, never a name,
+  // a note or campaign text. Read fresh each time Help opens.
+  let reportError = $state<string | null>(null);
+  // A draft Orac wrote for the Suggest an idea sheet; n moves with each new one.
+  let ideaDraft = $state<(IdeaDraft & { n: number }) | null>(null);
+  let reportContext = $state<ReportContext>({ build: "", kernel: "", browser: "", graphics: "", tier: "", desk: "", screen: "", level: "", selected: null, error: null, actions: [] });
+  function reportDetails(): ReportContext {
+    const sel = ws.selection ? scene.subjects.find((x) => x.address === ws.selection) : undefined;
+    return {
+      build: buildLine(BUILD) ?? "Local build",
+      kernel: status.kernel,
+      browser: browserName(navigator.userAgent),
+      graphics: "gpu" in navigator ? "WebGPU offered" : "WebGL2 (no WebGPU)",
+      tier: status.tier,
+      desk,
+      screen: ws.screen,
+      level: railScale,
+      selected: sel?.kind ?? null,
+      error: reportError ?? (failure || null),
+      actions: recentPresses(),
+    };
+  }
   function openHelp(page: HelpPage) {
+    reportContext = reportDetails();
     helpPage = page;
     help?.showModal();
     if (page === "new") (markNewsSeen(), (newsDot = false));
+    if (page === "report") reportsDot = false;
   }
   // V10: the seats panel opens from a quiet link once the session is shared.
   // Tree order: the star, then each planet followed by its moons.
@@ -2917,7 +2983,7 @@
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -2977,7 +3043,7 @@
     <!-- Ask (2.5): the agents, promoted from the status line. Tars needs no key. -->
     <button type="button" class="barbtn ask" onclick={() => void drive("agents")} title="Ask Tars, Orac or Minerva: what can I do here?">Ask</button>
     <div class="more">
-      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
+      <button type="button" class="barbtn" bind:this={moreBtn} aria-expanded={moreOpen} aria-controls="more-menu" onclick={() => (moreOpen = !moreOpen)}>More{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new in Help"></span>{/if}</button>
       {#if moreOpen}
         <div class="menu" id="more-menu" role="group" aria-label="More">
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
@@ -3001,7 +3067,7 @@
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
           <button type="button" data-more-start onclick={() => ((moreOpen = false), void drive("start_sheet"))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), void drive("theme"))}>Night chart <kbd>N</kbd></button>
-          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
+          <button type="button" data-more-help onclick={() => ((moreOpen = false), void drive("help"))}>Help and what's new{#if newsDot || reportsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
           <button type="button" data-more-zoom onclick={() => ((moreOpen = false), void drive("journey"))} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-picture-notes aria-pressed={pictureNotes.always} onclick={() => ((moreOpen = false), void drive("picture_notes"))} title="How each picture is drawn (scale, light, clock): open on every picture, or behind its About this picture press">Picture notes <small>{pictureNotes.always ? "always open" : "on press"}</small></button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), void drive("perf"))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
@@ -3018,7 +3084,7 @@
   {:else if failure}
     <main class="problem" role="alert">
       <h2>The kernel did not start</h2>
-      <p>{failure}</p>
+      <p>{failure}<ReportThis error={failure} /></p>
       <p>Nothing kept in this browser has been changed. <button type="button" class="linkbtn" onclick={() => location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-start-without onclick={() => (setAside(), location.reload())}>Start without the kept campaign</button> (it is set aside, not lost) · <button type="button" class="linkbtn" onclick={async () => downloadText(JSON.stringify({ kind: "sse4-diagnostic", failure, problems: [] }, null, 2), "sse4-diagnostic.json")}>Diagnostic file</button></p>
     </main>
   {:else if !session}
@@ -3154,6 +3220,13 @@
   {/if}
 </div>
 
+{#if pageProblem}
+  <div class="page-problem" role="alert" data-page-problem>
+    <span>Something went wrong: {pageProblem}</span><ReportThis error={pageProblem} />
+    <button type="button" class="page-problem-close" aria-label="Dismiss" onclick={() => (pageProblem = null)}>×</button>
+  </div>
+{/if}
+
 {#if perfOn}
   <PerfReadout kernel={status.kernel} edge={session?.device()} from={() => moreBtn} onclose={() => (perfOn = false)} />
 {/if}
@@ -3186,8 +3259,8 @@
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
-<dialog bind:this={agentsDialog} class="help seats-dialog" aria-label="Agents" onclose={() => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null)))}>
-  {#if agentsOpen}<AgentsPanel tars={tarsHost} orac={oracHost} minerva={minervaHost} describe={describing} ask={asking} />{/if}
+<dialog bind:this={agentsDialog} class="help seats-dialog" aria-label="Agents" onclose={() => ((agentsOpen = !!agentsDialog?.open), agentsOpen || ((describing = null), (asking = null), (tarsAsking = null)))}>
+  {#if agentsOpen}<AgentsPanel tars={tarsHost} orac={oracHost} minerva={minervaHost} describe={describing} ask={asking} tarsAsk={tarsAsking} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
@@ -3232,7 +3305,7 @@
           <p data-offered={offered.save.saved_at}><b>{offered.save.title}</b>, kept {new Date(offered.save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: {savedEvents(offered.save)} events. Save the campaign open now first if you want to keep it; players' screens reload into the opened one.</p>
           <p class="row"><button type="button" onclick={openOpened}>Open it</button></p>
         {:else if offered}
-          <p role="alert" data-offered-problem>{offered.name} cannot be opened here: {offered.problems.join("; ")}.</p>
+          <p role="alert" data-offered-problem>{offered.name} cannot be opened here: {offered.problems.join("; ")}.<ReportThis error={`Opening a campaign file: ${offered.problems.join("; ")}`} /></p>
         {/if}
       {:else if given.sniffed.kind === "v4-postcard"}
         <p class="row"><button type="button" data-open-postcard onclick={openOpened}>Open the postcard</button></p>
@@ -3268,7 +3341,7 @@
                 <label class="hint"><input type="checkbox" data-needs-dont-ask bind:checked={needsDontAsk} /> Don't ask next time: do the same whenever a pack needs others</label>
               {/if}
             {/if}
-            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
+            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}<ReportThis error={needSheet.why} /></p>{/if}
             {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
           </div>
         {/if}
@@ -3278,7 +3351,7 @@
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
           {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
-        {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.</p>{/if}
+        {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.<ReportThis error={`Adding a pack: ${packCheck.problems.join("; ")}`} /></p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
       {/if}
@@ -3323,14 +3396,41 @@
   {#if ws.branch}<p class="hint">A what-if is open: keep it or throw it away, then paste.</p>{/if}
 </dialog>
 
-<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => (newsDot = unseenNews())}>
-  <HelpDoor bind:page={helpPage} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
+<dialog bind:this={help} class="help" aria-labelledby="help-title" onclose={() => ((newsDot = unseenNews()), (reportsDot = moved(loadReports()).length > 0), (reportError = null))}>
+  <HelpDoor bind:page={helpPage} context={reportContext} draft={ideaDraft} onstart={() => (help?.close(), void drive("start_sheet"))} onask={() => (help?.close(), void drive("agents"))} onsol={() => (help?.close(), void drive("sol"))} />
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 
 {#if objMenu && objMenuItems}{@const om = objMenu}<ObjectMenu target={om.target} menu={objMenuItems} at={om.at} from={om.from} kicker={om.kicker} onpick={(id) => void drive(`object.${id}`, { address: om.target.address })} ondesk={(d) => void drive("desk", { desk: d })} onclose={() => (objMenu = null)} />{/if}
 
 <style>
+  .page-problem {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 50;
+    max-width: min(560px, calc(100vw - 24px));
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--sse-accent);
+    background: var(--sse-ground);
+    color: var(--sse-ink);
+    font-size: 13px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  }
+  .page-problem span {
+    overflow-wrap: anywhere;
+  }
+  .page-problem-close {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    height: auto;
+    cursor: pointer;
+    color: var(--sse-ink-muted);
+  }
   :global(html, body) {
     margin: 0;
     background: var(--sse-ground);

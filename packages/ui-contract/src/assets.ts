@@ -72,7 +72,11 @@ function open(): Promise<IDBDatabase | null> {
     try {
       const r = indexedDB.open(DB, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" });
-      r.onsuccess = () => resolve(r.result);
+      r.onsuccess = () => {
+        // A delete (Clear all data) asks open connections to close: this one does, so the delete is not held up.
+        r.result.onversionchange = () => r.result.close();
+        resolve(r.result);
+      };
       r.onerror = () => resolve(null);
       r.onblocked = () => resolve(null);
     } catch {
