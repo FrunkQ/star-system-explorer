@@ -32,7 +32,7 @@
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
   import { WALKS, walkById } from "./guide/walks.ts";
-  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, packIntros, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -2239,6 +2239,15 @@
   let walking = $state<GuideDoc | null>(null);
   const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
   const built = (f: string) => STARTED.has(f);
+  // Packs that introduce themselves (Alex, 15 Dec 2026): every added pack whose `provides.other.introduction` is well
+  // formed is offered at the top of the start sheet, with its own walk. Read again whenever the stack changes.
+  const APP_WALKS: ReadonlySet<string> = new Set(WALKS.map((w) => w.id));
+  const intros = $derived.by(() => {
+    void status.stack;
+    const s = session;
+    return s ? packIntros(s.stack().base, STARTED, APP_WALKS) : [];
+  });
+  const findWalk = (id: string): GuideDoc | null => walkById(id) ?? intros.find((p) => p.walk?.id === id)?.walk ?? null;
   const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
   function startWalk(g: GuideDoc) {
     if (!guideShown(g, STARTED)) return;
@@ -2262,7 +2271,7 @@
   $effect(() => {
     if (!walkAsked || walkOpened || !session) return;
     walkOpened = true;
-    const g = walkById(walkAsked);
+    const g = findWalk(walkAsked);
     if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
   });
@@ -2778,7 +2787,7 @@
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
     walk: (id) => {
-      const g = walkById(id);
+      const g = findWalk(id);
       if (g) startWalk(g);
     },
     // Only a web address opens (PR 1067): a line's link is pack text, never a script.
@@ -2917,7 +2926,7 @@
 {#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
