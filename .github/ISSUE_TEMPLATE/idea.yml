@@ -1,0 +1,29 @@
+name: I have an idea
+description: Something you would like Star System Explorer to do.
+labels: ["new", "idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Tars, our support AI, checks each one against what is already planned and replies here; Alex decides what goes in and when (now, 4.1, 4.2 or later), and you hear the reason either way.
+        Want to talk it over first? Post it in [Ideas](https://github.com/FrunkQ/star-system-explorer/discussions/categories/ideas) where others can vote.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like SSE4 to do?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would it help you with?
+      description: The game, story or lesson you have in mind.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Details from the app
+      description: Filled in by the app's Report sheet; nothing needed here otherwise.
+    validations:
+      required: false

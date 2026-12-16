@@ -23,7 +23,7 @@ export const CAMERA_MOVES = ["frame", "orbit", "look-at", "look-from"] as const;
 export type CameraMove = (typeof CAMERA_MOVES)[number];
 /** A framing step the place line's strip names (framing.ts). */
 export type FrameStep = string;
-export const HELP_PAGES = ["new", "start", "keys"] as const;
+export const HELP_PAGES = ["start", "report", "new", "keys"] as const;
 export type HelpPage = (typeof HELP_PAGES)[number];
 export const WHAT_IF_DOES = ["open", "keep", "drop"] as const;
 export const MAKE_TABS = ["import", "generate"] as const;
@@ -100,6 +100,8 @@ export interface ScreenSeat {
   sound(): void;
   // Doors and dialogs that stay in the page.
   help(page?: HelpPage): void;
+  /** Open Help's Report sheet, with the error a message raised attached (feedback loop FB1). */
+  report(error?: string): void;
   agents(with_?: { orac?: string; describe?: string }): void;
   startSheet(): void;
   make(tab: (typeof MAKE_TABS)[number]): void;
@@ -319,7 +321,8 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "view_more", words: "Open the view controls' More (the lens and light).", args: [], run: (s) => s.openViewMore() },
   { id: "sound", words: "Turn the sound on or off.", args: [], run: (s) => s.sound() },
   // Doors and dialogs that stay in the page.
-  { id: "help", words: "Open Help: what's new, getting started, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
+  { id: "help", words: "Open Help: getting started, report a problem, what's new, or the keyboard.", args: [pick("page", HELP_PAGES, "The page; left out: what's new if there is news, else getting started.", { optional: true })], keys: [{ key: "?", args: { page: "keys" } }], run: (s, a) => s.help(a.page as HelpPage | undefined) },
+  { id: "report", words: "Report a problem: Help's Report sheet, with an error message attached when the press came from one.", args: [text("error", "The error message to attach; left out: the last problem the page met, if any.", { optional: true })], run: (s, a) => s.report(a.error as string | undefined) },
   {
     id: "agents",
     words: "Open the agents: Tars, Orac and Minerva, with a request for Orac or a body for Minerva to describe.",

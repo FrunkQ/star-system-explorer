@@ -8,6 +8,7 @@
   adopt op; the chart then reads the system back from the universe.
 -->
 <script lang="ts">
+  import ReportThis from "./report/ReportThis.svelte";
   import { untrack } from "svelte";
   import { roundTo, importedSystems, noWorldsWhy, companionWorlds, reportSummary, resolveParams, sceneFromFormation, sceneFromImport, worldWords, type FormationRan, type FormationRequest, type SystemScene, type V3Imported, type ViewContext, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { systemChart } from "../../views/system-chart/src/index.ts";
@@ -315,7 +316,7 @@
     {/if}
   {/if}
 
-  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+  {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
   {#if preview && (tab === "import" ? imported : grown && grown.run.worlds.length)}
     <div class="row adopt">
       <button type="button" class="go" onclick={adopt} disabled={busy}>{busy ? "Adding…" : tab === "import" ? `Add ${systems.length === 1 ? "this system" : `these ${systems.length} systems`} to the campaign` : "Add this system to the campaign"}</button>

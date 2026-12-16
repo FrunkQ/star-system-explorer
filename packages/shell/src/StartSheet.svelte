@@ -11,6 +11,7 @@
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { MADE_LINE, SUPPORT_LINKS, V3_URL } from "./alpha.ts";
+  import { reportThis } from "./report/report.ts";
   import { BUILD, buildLine } from "./site.ts";
   import { opensKey, pickLine, safeHref, shownLines, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
@@ -193,7 +194,7 @@
       <button type="button" class="linkbtn" data-door="chart" onclick={() => open({ door: "chart" })}>Go to the chart ›</button>
     </footer>
     <p class="made" data-made>
-      {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE}{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
+      {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE} · <button type="button" class="linkbtn" data-start-report onclick={() => reportThis()}>Report a problem</button>{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
     </p>
   </div>
 </section>
