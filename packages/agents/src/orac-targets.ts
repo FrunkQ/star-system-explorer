@@ -4,7 +4,7 @@
 // each accept is the GM's own path (the Physics screen's request queue, the
 // lens list). Orac adds no validator of its own where SSE has one.
 import { checkLens, LAYERS, LINES, TOOLS, BANDS, BLEND_PREFIX, VIEW_BANDS, blendProblems, previewRequest, type AtomInfo, type ChangeRequest, type Lens, type ViewLens, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
-import { ATOM_ISSUE_FORM, atomIssueText, atomIssueUrl, checkAtomIssue, type AtomIssue, type Entry, type OracTarget } from "./orac.ts";
+import { ATOM_ISSUE_FORM, atomIssueDraft, atomIssueText, checkAtomIssue, type AtomIssue, type Entry, type IdeaDraft, type OracTarget } from "./orac.ts";
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const short = (v: number) => String(Number(v.toPrecision(6)));
@@ -164,10 +164,10 @@ export function lensEntries(lenses: readonly Lens[], fields: Record<string, stri
 
 /**
  * A new physics block that SSE does not have, drafted as an issue in the
- * issue-spec-test-code form. Accepting opens GitHub's new-issue page with the
- * draft filled in; nothing is sent until the GM presses Submit there.
+ * issue-spec-test-code form. Accepting opens the app's Suggest an idea sheet with the
+ * draft filled in; nothing is sent until the GM sends it from there and presses Submit on GitHub.
  */
-export function atomIssueTarget(open: (url: string) => void): OracTarget<AtomIssue> {
+export function atomIssueTarget(suggest: (d: IdeaDraft) => void): OracTarget<AtomIssue> {
   return {
     kind: "atom_issue",
     what: "A new physics block (atom) SSE does not have yet, drafted as an issue for the GM to read and send. Every reference needs a DOI or an address.",
@@ -178,7 +178,7 @@ export function atomIssueTarget(open: (url: string) => void): OracTarget<AtomIss
     },
     summary: (a) => `${a.title}: ${atomIssueText(a).split("\n")[1]?.slice(0, 160) ?? ""}`,
     async accept(a) {
-      open(atomIssueUrl(a));
+      suggest(atomIssueDraft(a));
       return null;
     },
   };

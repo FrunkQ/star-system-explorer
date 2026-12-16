@@ -7,12 +7,14 @@
 <script lang="ts">
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { SHELF, findPassages } from "../../../agents/src/tars.ts";
+  import type { IdeaDraft } from "../../../agents/src/orac.ts";
   import { KNOWN_URL, STATE_WORDS, codeLine, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
 
   // Two Help pages share the sheet (Alex, 16 Dec 2026: an idea is a page of its own, not hidden under problems):
   // Report a problem (broken or an import) and Suggest an idea.
-  let { context, onask, idea = false }: { context: ReportContext; onask: () => void; idea?: boolean } = $props();
+  // draft: an idea Orac wrote for the GM (his new-physics-block issue), filled in here to read, edit and send like any.
+  let { context, onask, idea = false, draft = null }: { context: ReportContext; onask: () => void; idea?: boolean; draft?: (IdeaDraft & { n: number }) | null } = $props();
 
   // svelte-ignore state_referenced_locally
   let kind = $state<ReportKind>(idea ? "idea" : "broken");
@@ -29,11 +31,22 @@
   $effect(() => {
     if (context !== shownFor) {
       shownFor = context;
-      details = `${contextText(context)}\n${codeLine(code)}`;
+      details = `${idea && draft ? `${draft.note}\n` : ""}${contextText(context)}\n${codeLine(code)}`;
     }
   });
   $effect(() => {
     if (!titleTouched) title = titleFrom(what);
+  });
+  let draftShown = 0;
+  $effect(() => {
+    if (draft && draft.n !== draftShown) {
+      draftShown = draft.n;
+      what = draft.what;
+      expected = draft.expected;
+      title = draft.title;
+      titleTouched = true;
+      details = `${draft.note}\n${contextText(context)}\n${codeLine(code)}`;
+    }
   });
 
   const k = $derived(kindOf(kind));

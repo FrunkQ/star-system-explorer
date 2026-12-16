@@ -35,14 +35,16 @@
   import { SUPPORT_LINKS } from "./alpha.ts";
   import ReportSheet from "./report/ReportSheet.svelte";
   import { DISCUSSIONS_URL, type ReportContext } from "./report/report.ts";
+  import type { IdeaDraft } from "../../agents/src/orac.ts";
 
   let {
     page = $bindable("new"),
     context,
+    draft = null,
     onstart,
     onask,
     onsol,
-  }: { page?: HelpPage; context: ReportContext; onstart: () => void; onask: () => void; onsol: () => void } = $props();
+  }: { page?: HelpPage; context: ReportContext; draft?: (IdeaDraft & { n: number }) | null; onstart: () => void; onask: () => void; onsol: () => void } = $props();
 
   const PAGES: { value: HelpPage; label: string }[] = [
     { value: "start", label: "Getting started" },
@@ -71,7 +73,7 @@
   {#if page === "report"}
     <ReportSheet {context} {onask} />
   {:else if page === "idea"}
-    <ReportSheet {context} {onask} idea />
+    <ReportSheet {context} {onask} {draft} idea />
   {:else if page === "new"}
     {#each NEWS as e (e.id)}
       <section class="entry" data-news={e.id}>

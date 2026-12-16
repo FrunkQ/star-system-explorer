@@ -102,7 +102,7 @@ export interface ScreenSeat {
   help(page?: HelpPage): void;
   /** Open Help's Report sheet, with the error a message raised attached (feedback loop FB1). */
   report(error?: string): void;
-  agents(with_?: { orac?: string; describe?: string }): void;
+  agents(with_?: { orac?: string; describe?: string; tars?: string }): void;
   startSheet(): void;
   make(tab: (typeof MAKE_TABS)[number]): void;
   campaign(pick: boolean): void;
@@ -325,9 +325,9 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "report", words: "Report a problem: Help's Report sheet, with an error message attached when the press came from one.", args: [text("error", "The error message to attach; left out: the last problem the page met, if any.", { optional: true })], run: (s, a) => s.report(a.error as string | undefined) },
   {
     id: "agents",
-    words: "Open the agents: Tars, Orac and Minerva, with a request for Orac or a body for Minerva to describe.",
-    args: [text("orac", "A request written into Orac.", { optional: true }), address("describe", "A body for Minerva to describe.", { optional: true })],
-    run: (s, a) => s.agents({ ...(a.orac !== undefined ? { orac: str(a, "orac") } : {}), ...(a.describe !== undefined ? { describe: str(a, "describe") } : {}) }),
+    words: "Open the agents: Tars, Orac and Minerva, with a question for Tars (an error to explain), a request for Orac or a body for Minerva to describe.",
+    args: [text("tars", "A question put to Tars, such as an error the page showed.", { optional: true }), text("orac", "A request written into Orac.", { optional: true }), address("describe", "A body for Minerva to describe.", { optional: true })],
+    run: (s, a) => s.agents({ ...(a.tars !== undefined ? { tars: str(a, "tars") } : {}), ...(a.orac !== undefined ? { orac: str(a, "orac") } : {}), ...(a.describe !== undefined ? { describe: str(a, "describe") } : {}) }),
   },
   { id: "start_sheet", words: "Open the start sheet.", args: [], run: (s) => s.startSheet() },
   { id: "make", words: "Make a system: import a V3 save, or grow a new one.", args: [pick("tab", MAKE_TABS, "Which way.")], run: (s, a) => s.make(a.tab as (typeof MAKE_TABS)[number]) },

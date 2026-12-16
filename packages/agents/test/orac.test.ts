@@ -15,7 +15,7 @@ import { plainWorkspace } from "../../ui-contract/test/workspace.ts";
 import { asker, emptyAgents, type AgentsState } from "../src/agents.ts";
 import { draftLoop } from "../src/loop.ts";
 import { atomIssueTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../src/orac-targets.ts";
-import { atomIssueUrl, checkAtomIssue, oracMay, oracSystem, runOrac } from "../src/orac.ts";
+import { atomIssueDraft, checkAtomIssue, oracMay, oracSystem, runOrac } from "../src/orac.ts";
 // @ts-expect-error plain JS test helper
 import { mockProvider } from "./mock-provider.mjs";
 
@@ -99,8 +99,8 @@ test("Orac: lenses and atom issues use SSE's own checks; unknown nodes, kinds an
   const saved: Lens[] = [];
   const fields = { planet: ["a_au", "surface_k", "mass_earth"], star: ["mass_sun"] };
   const lens = lensTarget({ taken: () => SHIPPED_LENSES.map((l) => l.id), fields: () => fields, save: (l) => saved.push(l) });
-  const opened: string[] = [];
-  const issue = atomIssueTarget((u) => opened.push(u));
+  const opened: { title: string; what: string; expected: string; note: string }[] = [];
+  const issue = atomIssueTarget((d) => opened.push(d));
   const goodLens = { schema: "sse.lens/0", id: "mine.survey", label: "Survey", cards: [{ subject_kind: "planet", fields: ["a_au", "surface_k"], density: "compact" }], layers: ["orbits", "labels"], tools: [], cost: "light" };
   const replies = [
     fence({ note: "n", make: [
@@ -123,8 +123,10 @@ test("Orac: lenses and atom issues use SSE's own checks; unknown nodes, kinds an
     assert.equal(saved.length, 0, "nothing saved before accept");
     for (const c of r.passed) await c.value!.target.accept(c.value!.value);
     assert.equal(saved[0]!.id, "mine.survey");
-    assert.match(opened[0]!, /^https:\/\/github\.com\/FrunkQ\/star-system-explorer\/issues\/new\?title=Atom%3A\+Tidal\+heating/);
-    assert.match(decodeURIComponent(opened[0]!), /https:\/\/doi\.org\/10\.1016\/0019-1035\(88\)90054-1/);
+    assert.equal(opened[0]!.title, "Atom: Tidal heating");
+    assert.match(opened[0]!.what, /## Issue\nHeat from tides[\s\S]*## Spec\nP = 21\/2/);
+    assert.match(opened[0]!.expected, /## Test\nIo: about 1e14 W[\s\S]*https:\/\/doi\.org\/10\.1016\/0019-1035\(88\)90054-1/);
+    assert.match(opened[0]!.note, /Drafted by Orac/);
   } finally {
     await p.close();
   }
@@ -134,7 +136,7 @@ test("Orac is for the GM only, and the loop stops at its own limit", async () =>
   assert.equal(oracMay({ authority: "gm", audience: "gm" }), true);
   assert.equal(oracMay({ authority: "player", audience: "everyone" }), false);
   assert.deepEqual(checkAtomIssue({ title: "x", issue: "x", spec: "x", test: "x", references: [{ text: "r", url: "https://example.org/a" }] }), []);
-  assert.ok(atomIssueUrl({ title: "t", issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] }).includes("labels=atom"));
+  assert.match(atomIssueDraft({ title: "t", issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] }).expected, /- r https:\/\/x\.org/);
   assert.match(oracSystem([], [{ key: "flow:a", line: "l", full: "f" }]), /flow:a: l/);
   // A run limit: no next call once the spend so far plus the last call would pass it.
   let n = 0;
