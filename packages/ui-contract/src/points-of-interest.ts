@@ -86,7 +86,8 @@ export const POI_SCAN = { radius_m: 60000, min_size_m: 400 } as const;
 
 /** Is this name one the kernel made up for a world whose ground is measured (so it must not be shown)? */
 function madeUp(id: string, measured: boolean): boolean {
-  return measured && !id.startsWith("iau@");
+  // The climate's extremes are named for what they are (Hottest place), never made up.
+  return measured && !id.startsWith("iau@") && !id.startsWith("climate@");
 }
 
 /** The survey register's landmarks (world scale) as points. */

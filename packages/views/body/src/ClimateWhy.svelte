@@ -2,15 +2,16 @@
   "Why?" for a world's climate (W7a): the kernel's one climate, in plain words.
   The regime, a short table of temperature and rain by 30° belt, then the
   kernel's own why lines (an extrapolation carries the "out of range" mark)
-  and what it assumed, with the sea's warm and cold currents drawn when the
-  world has gyres (OC1). Read-only; the Workshop's climate blocks come in W12.
+  and what it assumed. The climate zones, the sea's warm and cold currents (OC1)
+  and the climate's extremes are drawn on the planet map (PlanetMap), which
+  `onmap` opens. Read-only; the Workshop's climate blocks come in W12.
 -->
 <script lang="ts">
   import { climateBelts, constant, isExtrapolation, regimeWords, type ClimateSummary, type Depth } from "../../../ui-contract/src/index.ts";
   import { Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
-  import CurrentsMap from "./CurrentsMap.svelte";
 
-  let { climate, label, depth = "curious", from, onclose }: { climate: ClimateSummary; label: string; depth?: Depth; from?: () => Element | null | undefined; onclose: () => void } = $props();
+  let { climate, label, depth = "curious", from, onclose, onmap }: { climate: ClimateSummary; label: string; depth?: Depth; from?: () => Element | null | undefined; onclose: () => void; onmap?: () => void } = $props();
+  const extremes = $derived(climate.zones?.extremes ?? []);
 
   const belts = $derived(climateBelts(climate));
   // The kernel repeats its assumptions among the why lines; they are listed once, under Assumed.
@@ -44,7 +45,15 @@
       {climate.cells} circulation cell{climate.cells === 1 ? "" : "s"} a hemisphere, Hadley edge {n(climate.hadley_edge_deg, 0)}°; air cools {n(climate.lapse_k_km)} K per km; surface pressure {n(climate.pressure_bar, 3)} bar{climate.liquid ? `; surface liquid ${climate.liquid}` : ""}.
     </p>
   {/if}
-  {#if climate.currents?.length}<CurrentsMap lines={climate.currents} />{/if}
+  {#if extremes.length}
+    <p class="k sub">Extremes</p>
+    <ul class="lines" data-climate-extremes>
+      {#each extremes as x (x.id)}<li data-extreme={x.role}><b>{x.name}</b>: {x.because}</li>{/each}
+    </ul>
+  {/if}
+  {#if onmap && (climate.zones?.areas.length || climate.currents?.length)}
+    <p><button type="button" class="link" data-climate-map onclick={onmap}>Show climate zones{climate.currents?.length ? " and ocean currents" : ""} on the map</button></p>
+  {/if}
   <ul class="lines" data-climate-lines>
     {#each lines as w, i (i)}
       <li data-extrapolated={isExtrapolation(w) || undefined}>{#if isExtrapolation(w)}<Stamp kind="out-of-range" title="Outside the range the climate model was tested on: an extrapolation, shown but not trusted like the rest." /> {/if}{w}</li>
@@ -125,6 +134,15 @@
   .lines {
     margin: 4px 0 0;
     padding-left: 18px;
+  }
+  .link {
+    border: 0;
+    background: transparent;
+    color: var(--sse-accent-ink);
+    text-decoration: underline;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
   }
   .key {
     font-family: var(--sse-font-mono);

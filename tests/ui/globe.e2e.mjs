@@ -111,6 +111,29 @@ try {
     await shot(gm, `globe-climate-why-${name}`);
     await why.getByRole("button", { name: "Close the climate explanation" }).click();
     assert.equal(await why.count(), 0);
+
+    // The planet map (CZ1): points of interest, climate zones and ocean currents as overlays switched on together; the
+    // climate's extremes are places on it, each saying why; the zones go on the globe too.
+    await gm.locator("[data-map-toggle]").click();
+    const pm = gm.locator("[data-planet-map]");
+    await pm.waitFor({ timeout: 30000 });
+    for (const o of ["places", "zones"]) assert.equal(await pm.locator(`[data-overlay="${o}"]`).getAttribute("aria-pressed"), "true", o);
+    assert.ok((await pm.locator("[data-zone-key] li").count()) > 1, "a key of Earth's zones");
+    assert.ok((await pm.locator('[data-poi^="climate@"]').count()) >= 2, "the climate's extremes are on the map");
+    await pm.locator('[data-poi="climate@hottest"] .hit').click();
+    assert.match(await pm.locator("[data-poi-said]").innerText(), /warmest of any land/);
+    await pm.scrollIntoViewIfNeeded();
+    await shot(gm, `planet-map-${name}`);
+    await pm.locator('[data-overlay="zones"]').click();
+    assert.ok(!(await pm.getAttribute("data-overlays")).split(" ").includes("zones"), "a switch takes its overlay off");
+    assert.equal(await pm.locator("[data-zone-key]").count(), 0);
+    const plain = (await pixelsOf(gm, globe)).middle.join(",");
+    await gm.locator("[data-zones-globe]").check();
+    await gm.waitForTimeout(600);
+    assert.notEqual((await pixelsOf(gm, globe)).middle.join(","), plain, "the zones colour the globe's land");
+    await gm.locator("[data-zones-globe]").uncheck();
+    await gm.locator("[data-map-toggle]").click();
+    assert.equal(await pm.count(), 0);
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading the climate never changes the state hash");
 
     // The giants in True wear their colour seen from above (the kernel's seen_rgb, laid on as a face over the grey cloud

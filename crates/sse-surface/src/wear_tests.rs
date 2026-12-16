@@ -408,12 +408,15 @@ fn rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind() {
     assert!(land.iter().any(|&c| w.runoff_m_yr[c] > 0.0));
     // Each land cell's climate label, read off its own numbers.
     for a in ["ice-cap", "rainforest", "temperate"] {
-        assert!(land.iter().any(|&c| w.areas[c] == a), "Earth has {a}");
+        assert!(
+            land.iter().any(|&c| w.climate_map.area(c) == a),
+            "Earth has {a}"
+        );
     }
     assert!(land
         .iter()
-        .any(|&c| w.areas[c] == "desert" || w.areas[c] == "rainless"));
-    assert!((0..nc).all(|c| w.heights[c] >= 0.0 || w.areas[c].is_empty()));
+        .any(|&c| w.climate_map.area(c) == "desert" || w.climate_map.area(c) == "rainless"));
+    assert!((0..nc).all(|c| w.heights[c] >= 0.0 || w.climate_map.area(c).is_empty()));
     // Mars, dry for 3.5 Gyr: no runoff now, dunes from the wind alone.
     let (_, _, m) = mars_at(&s, 4.5);
     assert!(m.runoff_m_yr.iter().all(|x| *x == 0.0));
@@ -423,6 +426,91 @@ fn rivers_glaciers_and_dunes_read_the_one_climates_water_and_wind() {
 /// W9 part 2: with an orbit history, the ice edge advances and retreats:
 /// cells near it spend part of each cycle under ice and record advances
 /// (moraines), cells far inside or outside it record none.
+/// Climate zones and extremes ("Show climate zones and extremes"): one zone
+/// code per land cell, none under the sea, and each extreme the most or
+/// least of the world's own land, read again here from the one climate.
+#[test]
+fn climate_zones_and_extremes_read_the_worlds_own_land() {
+    let s = settings();
+    let (b, e) = env_of(&s, "Earth");
+    let h = history(&s, &e, &seed(), b.age_gyr);
+    let water = WaterHistory::steady(b.oceans, b.pressure_bar, b.age_gyr);
+    let cl = wet(&s, &b, &e, &water, 23.93);
+    let w = wear_world(&s, &e, &seed(), &h, &water, &cl, b.magma_end_myr);
+    let cm = &w.climate_map;
+    let g = Grid::new(w.n);
+    let nc = g.len();
+    assert_eq!(cm.code.len(), nc);
+    assert_eq!(cm.codes_text().chars().count(), nc);
+    let land: Vec<usize> = (0..nc).filter(|&c| w.heights[c] >= 0.0).collect();
+    assert!((0..nc).all(|c| (w.heights[c] >= 0.0) == (cm.code[c] > 0)));
+    assert!((cm.shares().iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    let lat = |c: usize| sse_core::math::asin(g.dirs[c][2].clamp(-1.0, 1.0)).to_degrees();
+    let here = |c: usize| cl.water_at(&s.climate, lat(c), w.heights[c]);
+    let roles: Vec<&str> = cm.extremes.iter().map(|x| x.role.as_str()).collect();
+    assert_eq!(
+        roles,
+        crate::climate_map::ROLES
+            .iter()
+            .map(|r| r.0)
+            .collect::<Vec<_>>(),
+        "a wet world with seasons and winds has every extreme"
+    );
+    let get = |r: &str| cm.extremes.iter().find(|x| x.role == r).unwrap();
+    let max_t = land.iter().map(|&c| here(c).t_k).fold(f64::MIN, f64::max);
+    let min_t = land.iter().map(|&c| here(c).t_k).fold(f64::MAX, f64::min);
+    let max_p = land
+        .iter()
+        .map(|&c| here(c).precip_m_yr)
+        .fold(f64::MIN, f64::max);
+    let min_p = land
+        .iter()
+        .map(|&c| here(c).precip_m_yr)
+        .fold(f64::MAX, f64::min);
+    assert_eq!(get("hottest").value, max_t);
+    assert_eq!(get("coldest").value, min_t);
+    assert_eq!(get("wettest").value, max_p);
+    assert_eq!(get("driest").value, min_p);
+    for x in &cm.extremes {
+        let c = x.cell as usize;
+        assert!(cm.code[c] > 0, "{} stands on land", x.role);
+        assert_eq!(cm.area(c), x.area);
+        assert!(!x.because.is_empty());
+    }
+    assert!(lat(get("hottest").cell as usize).abs() < lat(get("coldest").cell as usize).abs());
+    assert!(get("widest-swing").value > get("steadiest").value);
+    // The register lists them as places, by role.
+    let mut reg = crate::named::Register {
+        address: e.address.to_string(),
+        epoch_myr: 0.0,
+        level: 0,
+        features: vec![],
+        renames: vec![],
+    };
+    reg.add_climate_extremes(&e.address, cm);
+    let f = reg
+        .get("climate@hottest")
+        .expect("the hottest place is a feature");
+    assert_eq!(
+        (f.kind.as_str(), f.original_name.as_str()),
+        ("climate", "Hottest place")
+    );
+    assert_eq!(f.remarkable, vec!["hottest place".to_string()]);
+    // Mars, dry now: temperatures still differ, nothing falls, so no wettest or driest.
+    let (_, _, m) = mars_at(&s, 4.5);
+    let mr: Vec<&str> = m
+        .climate_map
+        .extremes
+        .iter()
+        .map(|x| x.role.as_str())
+        .collect();
+    assert!(mr.contains(&"hottest") && mr.contains(&"coldest"), "{mr:?}");
+    assert!(
+        !mr.contains(&"wettest") && !mr.contains(&"driest"),
+        "{mr:?}"
+    );
+}
+
 #[test]
 fn an_orbit_history_moves_the_ice_edge() {
     use sse_climate::forcing::{MoonPull, OrbitTrack, TrackSample};

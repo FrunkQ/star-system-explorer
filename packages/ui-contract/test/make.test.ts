@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
-import { beltBand, cloudShape, cloudSubjects, v3BeltShape, importedSystems, noWorldsWhy, reportSummary, sceneFromFormation, sceneFromImport, sceneFromResolved, type SystemResolved } from "../src/make.ts";
+import { beltBand, cloudShape, cloudSubjects, v3BeltShape, importedSystems, leftOutLines, noWorldsWhy, reportSummary, sceneFromFormation, sceneFromImport, sceneFromResolved, type SystemResolved } from "../src/make.ts";
 import { childrenOf, primaryOf } from "../src/scene.ts";
 import { describeLight, litFromSystem } from "../src/light.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -30,7 +30,9 @@ test("a V3 save imports as a preview scene; the open universe does not move", as
     assert.deepEqual(systems.map((x) => x.name), ["Sol"]);
     const scene = sceneFromImport(r.result, systems[0]!.address);
     assert.equal(scene.title, "Sol");
-    assert.deepEqual(scene.subjects.map((x) => [x.label, x.kind]), [["Sun", "star"], ["Earth", "planet"], ["Moon", "moon"], ["Station", "station"]]);
+    assert.deepEqual(scene.subjects.map((x) => [x.label, x.kind]), [["Sun", "star"], ["Earth", "planet"], ["Moon", "moon"]]);
+    // The station waits for ship import: left out, and named on the report.
+    assert.deepEqual(r.result.report.left_out?.map((x) => [x.kind, x.name]), [["station", "Station"]]);
     const earth = scene.subjects.find((x) => x.label === "Earth")!;
     assert.equal(earth.orbit!.a_au, 1);
     assert.equal(earth.facts.find((x) => x.field === "mass_earth")!.value, 1);
@@ -40,7 +42,7 @@ test("a V3 save imports as a preview scene; the open universe does not move", as
     const sum = reportSummary(r.result.report);
     assert.equal(sum.outside.length, 1);
     // 88: GZ13 keeps the starmap's mapMode (and scale, when it has one) as authored, for its systems' star slots.
-    assert.match(sum.line, /1 system, 3 bodies, 1 constructs, 85 facts/);
+    assert.match(sum.line, /1 system, 3 bodies, 70 facts/);
     // The Sun's temperature from the save gives it light.
     assert.ok(!describeLight(litFromSystem(scene)).missing.includes("Sun"));
     const bad = await s.importV3("not json");
@@ -157,4 +159,49 @@ test("a catalogued pair: the star that goes round nothing is the primary, whatev
   const primary = primaryOf(scene)!;
   assert.equal(primary.label, "Alpha Centauri A");
   assert.deepEqual(childrenOf(scene, primary.address).map((x) => x.label), ["Alpha Centauri B", "Proxima Centauri"]);
+});
+
+test("an imported ring is a ring and a V3 ship is never a world round its planet (read as a moon)", () => {
+  // A user's V3 save (15 Dec 2026): rings and ships came in as moons.
+  const sys = "u:t/sys:@ringed";
+  const giant = `${sys}/body:@giant`;
+  const r = {
+    type: "system_resolved",
+    system: sys,
+    source: "v3",
+    facts: {
+      [sys]: { name: "Ringed" },
+      [giant]: { name: "Giant", "v3.roleHint": "planet", "body.kind": "planet", "body.mass": 5.7e26, "body.radius": 5.8e7, "orbit.host": `${sys}/star:@sun`, parent: `${sys}/star:@sun`, "orbit.semi_major_axis": 1.4e12 },
+      [`${sys}/belt:@ring`]: { name: "Giant Ring", "v3.roleHint": "ring", "body.kind": "ring", "orbit.host": giant, parent: giant, "body.radius_inner": 7e7, "body.radius_outer": 1.4e8, "belt.shape": "disc" },
+      // As an import before the fix left a ship: its V3 role, an orbit round the planet, no body.kind.
+      [`${sys}/craft:@roci`]: { name: "Rocinante", "v3.roleHint": "ship", "orbit.host": giant, parent: giant, "orbit.semi_major_axis": 1.28e9 },
+      [`${sys}/star:@sun`]: { name: "Sun", "v3.roleHint": "star", "body.kind": "star", "body.mass": 1.989e30, "star.effective_temperature": 5772 },
+    },
+    surfaces: [],
+    tiles: [],
+    refused: [],
+  } as unknown as SystemResolved;
+  const scene = sceneFromResolved(r);
+  const kinds = Object.fromEntries(scene.subjects.map((s) => [s.label, s.kind]));
+  assert.equal(kinds["Giant Ring"], "belt");
+  assert.deepEqual(scene.subjects.find((s) => s.label === "Giant Ring")?.ring && { inner: 7e7, outer: 1.4e8 }, { inner: 7e7, outer: 1.4e8 });
+  assert.equal(scene.subjects.find((s) => s.label === "Giant Ring")?.orbit, undefined, "a ring has no point on an orbit");
+  assert.equal(kinds["Rocinante"], "ship");
+  for (const s of scene.subjects) if (s.parent === giant) assert.ok(s.kind !== "planet" && s.kind !== "moon", `${s.label} is a ${s.kind}`);
+});
+
+test("what an import leaves out reads as one line per kind, every name with its system", () => {
+  const why = "ships and stations come across once ship import is built";
+  const lines = leftOutLines({
+    left_out: [
+      { kind: "ship", name: "Rocinante (Corvette)", system: "Upsilon Maikalari", why },
+      { kind: "ship", name: "SOJOURN class", system: "Alpha Skuviozonis", why },
+      { kind: "ring", name: "Rings of Andor", system: "Procyon", why: "no edges" },
+    ],
+  });
+  assert.deepEqual(lines, [
+    { kind: "ship", line: "2 ships: Rocinante (Corvette) (Upsilon Maikalari) and SOJOURN class (Alpha Skuviozonis)", why },
+    { kind: "ring", line: "1 ring: Rings of Andor (Procyon)", why: "no edges" },
+  ]);
+  assert.deepEqual(leftOutLines({}), []);
 });

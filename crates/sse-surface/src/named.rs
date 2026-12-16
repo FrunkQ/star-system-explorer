@@ -895,6 +895,47 @@ impl Register {
         }
     }
 
+    /// The climate's extremes (`climate_map`) as features: id
+    /// `climate@<role>`, kind `climate`, the place's starting name from the
+    /// role (renamed like any feature), the reason as its cause, marked
+    /// remarkable so a short list keeps them. A role, not a place, is the
+    /// identity: a name typed over the hottest place stays with the hottest
+    /// place when the climate moves it.
+    pub fn add_climate_extremes(
+        &mut self,
+        body: &sse_core::Address,
+        map: &crate::climate_map::ClimateMap,
+    ) {
+        for x in &map.extremes {
+            let Some((_, name)) = crate::climate_map::ROLES.iter().find(|r| r.0 == x.role) else {
+                continue;
+            };
+            let id = format!("climate@{}", x.role);
+            if self.get(&id).is_some() {
+                continue;
+            }
+            let (la, lo) = lat_lon(x.dir);
+            self.features.push(NamedFeature {
+                address: body
+                    .child_key("feature", &key_of(&id))
+                    .map(|a| a.to_string())
+                    .unwrap_or_default(),
+                id,
+                kind: "climate".into(),
+                lat_deg: la,
+                lon_deg: lo,
+                extent_km: map.cell_km,
+                area_km2: None,
+                height_m: Some(x.height_m),
+                formed_myr: None,
+                cause: x.because.clone(),
+                original_name: (*name).to_string(),
+                remarkable: vec![name.to_lowercase()],
+                authored: false,
+            });
+        }
+    }
+
     pub fn get(&self, id: &str) -> Option<&NamedFeature> {
         self.features.iter().find(|f| f.id == id)
     }

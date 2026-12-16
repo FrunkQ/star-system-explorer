@@ -20,7 +20,8 @@ fn same_json_as_the_kernel_op() {
     o.remove("type");
     assert_eq!(o.remove("reconstructed"), Some(serde_json::json!([])));
     assert_eq!(serde_json::Value::Object(o.clone()), mine);
-    assert!(mine["facts"].as_object().unwrap().len() > 5);
+    // The campaign, Sol, the Sun, Earth and the Moon (its station waits for ship import).
+    assert_eq!(mine["facts"].as_object().unwrap().len(), 5);
 }
 
 #[test]
