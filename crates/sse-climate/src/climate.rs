@@ -250,7 +250,25 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
             ));
         }
     }
-    let ocean = crate::ocean::layout(cs, c);
+    let mut ocean = crate::ocean::layout(cs, c);
+    // EW1: the overturning sinks where the sea stayed open all winter, as
+    // the seasonal cycle last placed it.
+    if let Some(g) = ocean.as_mut() {
+        let nb = annual.lat_deg.len();
+        let col = |j: usize| -> Vec<f64> {
+            seasons
+                .iter()
+                .map(|s| s.t_sea_k.get(j).copied().unwrap_or(0.0))
+                .collect()
+        };
+        let skin: Vec<f64> = (0..nb)
+            .map(|j| col(j).into_iter().fold(f64::INFINITY, f64::min))
+            .collect();
+        let mean: Vec<f64> = (0..nb)
+            .map(|j| col(j).iter().sum::<f64>() / seasons.len().max(1) as f64)
+            .collect();
+        g.place_sinks(&skin, &mean);
+    }
     if let Some(w) = ocean.as_ref().and_then(|g| crate::ocean::why(g, &seasons)) {
         why.push(w);
     }

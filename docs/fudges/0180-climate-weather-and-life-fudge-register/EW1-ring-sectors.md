@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| EW1 ring of open sea (`crates/sse-surface/src/climate.rs` `deep_strips`, `Conditions::open_by_lat`) | A latitude strip is a ring when every longitude sector about as wide as the strip is tall has deep sea somewhere in it | The cube grid has no latitude rows, so an unbroken line of deep sea round the world is not traced; a sector test can call a strip open when its deep water is staggered and does not join | Trace a connected ring of deep cells round the pole on the grid | stand-in, 15 Dec 2026 |

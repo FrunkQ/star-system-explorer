@@ -127,8 +127,6 @@ pub struct CoverSettings {
     pub ice_albedo: f64,
     pub grid_deg: f64,
     pub reach_km: f64,
-    /// e-folding height of a barrier upwind (rain shadow), m.
-    pub barrier_m: f64,
     /// Wet ground darkens by up to this fraction.
     pub wet_darkening: f64,
     /// Polar craters can hold ice below this surface pressure, bar.
@@ -285,6 +283,11 @@ pub struct ClimateModel {
     pub water: bool,
     pub pressure_bar: f64,
     pub why: Vec<String>,
+    /// EW1: per row of the air grid, south to north, the share of air
+    /// that has come over land averaged over the row's land (PQ15's
+    /// `air_land`); empty without land and sea.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_land_mean: Vec<f64>,
 }
 
 impl ClimateModel {
@@ -344,11 +347,51 @@ impl ClimateModel {
         let t = match land {
             Some(c) if s.t_land_k.len() == n && s.t_sea_k.len() == n => {
                 let ts = k.lerp(&s.t_sea_k, la);
-                ts + c.clamp(0.0, 1.0) * (k.lerp(&s.t_land_k, la) - ts)
+                let c = c.clamp(0.0, 1.0);
+                let d = k.lerp(&s.t_land_k, la) - ts;
+                ts + c * self.inland(i, la, c, d)
             }
             _ => k.lerp(&s.t_k, la),
         };
         t - cool
+    }
+
+    /// EW1: the land departure from the sea, K, that air a share `c` over
+    /// land carries in season `i` (the coupling and storage are the same in
+    /// every season) at latitude `la` (degrees), given the
+    /// band land column's departure `d`. The year's mean departure is the
+    /// band's; the season's swing about it grows inland as the air keeps
+    /// less of the sea's damping (block `sse.climate.continental_swing`).
+    pub(crate) fn inland(&self, i: usize, la: f64, c: f64, d: f64) -> f64 {
+        let k = &self.world.climate;
+        let n = k.lat_deg.len();
+        let s = &k.seasons[i];
+        let (a, nr) = (&k.annual, self.air_land_mean.len());
+        if s.land_coupling_w_m2_k.len() != n
+            || a.t_land_k.len() != n
+            || nr == 0
+            || k.land.len() != n
+        {
+            return d;
+        }
+        let mean = k.lerp(&a.t_land_k, la) - k.lerp(&a.t_sea_k, la);
+        let f = k.lerp(&k.land, la);
+        if f <= 1e-6 {
+            return d;
+        }
+        let x = ((la + 90.0) / 180.0 * nr as f64 - 0.5).clamp(0.0, (nr - 1) as f64);
+        let r = (m::floor(x) as usize).min(nr - 1);
+        let r1 = (r + 1).min(nr - 1);
+        let cb = self.air_land_mean[r]
+            + (self.air_land_mean[r1] - self.air_land_mean[r]) * (x - r as f64);
+        let kl = k.lerp(&s.land_coupling_w_m2_k, la) / f;
+        let g = sse_physics::run(
+            "sse.climate.continental_swing",
+            &[s.b_w_m2_k, kl, s.land_swing_w_m2_k, c, cb],
+        )
+        .map(|o| o[0])
+        .unwrap_or(1.0);
+        mean + g * (d - mean)
     }
 
     /// PQ15: the temperature at a latitude (radians), height (m) and share
@@ -415,6 +458,7 @@ fn climate(w: &WorldClimate, inp: &CoverInputs, any_liquid: Option<String>) -> C
         water: inp.water,
         pressure_bar: inp.air.pressure_bar,
         why,
+        air_land_mean: vec![],
     }
 }
 
@@ -620,6 +664,15 @@ pub struct Layers {
     pub land_ice_k: f64,
     /// Where the sea freezes, K (the substance door; 0 with no sea).
     pub sea_ice_k: f64,
+    /// EW1: how far below [`Layers::sea_ice_k`] a sea is wholly covered by
+    /// its ice, K: nearer its freezing point only part of it is (the
+    /// climate's own ice-edge width, `ice.width_k`); 0: the edge is a line.
+    #[serde(default)]
+    pub sea_ice_full_k: f64,
+    /// EW1: where half the sea is ice, K: the climate's own edge,
+    /// `ice.edge_below_freezing_k` under [`Layers::sea_ice_k`].
+    #[serde(default)]
+    pub sea_ice_edge_k: f64,
     /// The sea's phase lines (the substance door), for floods.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sea: Option<crate::climate::Sea>,
@@ -638,11 +691,12 @@ pub struct Layers {
     /// 255 (rows from the south); empty on a world without land and sea.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub air_land: Vec<u8>,
-    /// OC1: each sea cell's share of its latitude's gyre contrast (128 is
-    /// none, 1 and 255 the coldest and warmest), rows from the south;
-    /// empty on a world without gyres (`ocean_cover`).
+    /// EW1: each sea cell's own temperature less its band's, centi-kelvin,
+    /// season by season (all of one season's cells, rows from the south,
+    /// then the next); empty on a world without currents
+    /// (`ocean_cover::sea_field`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub current: Vec<u8>,
+    pub current: Vec<i16>,
     /// OC1: the gyres' warm and cold current lines for maps and diagrams.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub currents: Vec<crate::ocean_cover::CurrentLine>,
@@ -1006,6 +1060,12 @@ pub fn layers(
     let step = 180.0 / nlat as f64;
     let mut hgt = vec![0.0; nlat * nlon];
     let mut liq = vec![false; nlat * nlon];
+    // EW1: the highest ground the wind crosses in each cell (its crest,
+    // sampled over the cell), which a cell-centre height misses: what the
+    // air must climb over, for the rain march.
+    let mut crest = vec![0.0f64; nlat * nlon];
+    const ACROSS: usize = 8;
+    let mut near = crate::atlas::PlateCorners::default();
     for i in 0..nlat {
         for j in 0..nlon {
             let la = -90.0 + (i as f64 + 0.5) * step;
@@ -1013,6 +1073,15 @@ pub fn layers(
             let (h, p) = atlas.height(from_lat_lon(la, lo), 0);
             hgt[i * nlon + j] = h;
             liq[i * nlon + j] = p.liquid;
+            // Only land is climbed; a sea cell's crest is never read.
+            let n = if p.liquid { 0 } else { ACROSS * ACROSS };
+            crest[i * nlon + j] = (0..n)
+                .map(|q| {
+                    let f = |k: usize| ((k as f64 + 0.5) / ACROSS as f64 - 0.5) * step;
+                    let (y, x) = (la + f(q / ACROSS), lo + f(q % ACROSS));
+                    atlas.height_near(from_lat_lon(y, x), 0, &mut near).0
+                })
+                .fold(h, f64::max);
         }
     }
     let any_liquid = liq.iter().any(|x| *x);
@@ -1027,49 +1096,126 @@ pub fn layers(
     } else {
         Some("water".to_string())
     };
-    let cl = climate(inp.climate, inp, liquid_kind.clone());
-    // Wetness by cell, marching upwind along each band's prevailing wind.
+    let mut cl = climate(inp.climate, inp, liquid_kind.clone());
+    // EW1: the sea's own temperature by place, worked out before the rain
+    // that its warmth or cold feeds.
+    let kcl = &inp.climate.climate;
+    let current = crate::ocean_cover::sea_field(&s.climate, kcl, &liq, &hgt, nlat, nlon, step, rk);
+    // Wetness by cell: the air's moisture marched downwind along each band's
+    // prevailing wind (EW1). Over the sea the air takes up what the sea's
+    // own temperature gives it: its saturation vapour pressure against the
+    // band's mean sea (Clausius-Clapeyron, from the liquid's vapour curve),
+    // so air off a cold current carries less. Over land it rains out over
+    // the reach of block `sse.surface.moisture_reach` (the band's wind, the
+    // vapour's residence time, the share the land gives back), and ground
+    // higher than any it has
+    // crossed wrings it out (block `sse.surface.orographic_rainout`): that water falls on the
+    // windward slope, and the range's lee lies in its rain shadow.
     let mut wet = vec![0u8; nlat * nlon];
     if any_liquid && solid {
+        let ns = kcl.seasons.len().max(1);
+        let nc = nlat * nlon;
+        let liquid = sse_climate::ebm::liquid(&s.climate, &kcl.conditions);
+        let anomaly = |c: usize| -> f64 {
+            if current.len() != ns * nc {
+                return 0.0;
+            }
+            (0..ns)
+                .map(|k| current[k * nc + c] as f64 / 100.0)
+                .sum::<f64>()
+                / ns as f64
+        };
         for i in 0..nlat {
-            let la = (-90.0 + (i as f64 + 0.5) * step).to_radians();
+            let la_deg = -90.0 + (i as f64 + 0.5) * step;
+            let la = la_deg.to_radians();
             let w0 = cl.band_wetness(la);
-            let dir: i64 = if cl.easterly(la) { 1 } else { -1 };
+            let dir: i64 = if cl.easterly(la) { -1 } else { 1 };
             let cell_km = (step.to_radians() * rk * m::cos(la)).max(1e-3);
-            let steps = ((cs.reach_km / cell_km) as i64).clamp(1, nlon as i64);
             // The sea's moisture thins inland as the air rains it out, the
             // land evaporating part of that rain again for the wind to carry
             // on (block `sse.surface.moisture_reach`, the band's own wind).
-            let la_deg = la.to_degrees();
             let u = match inp.climate.climate.speed10_at(la_deg) {
                 x if x > 0.0 => x,
                 _ => inp.climate.climate.wind_at(la_deg).abs(),
             };
-            let inland_km = sse_physics::run("sse.surface.moisture_reach", &[u])
-                .map(|o| o[0] / 1000.0)
-                .unwrap_or(0.0)
-                .max(1e-9);
-            for j in 0..nlon {
-                let c = i * nlon + j;
-                let here = hgt[c].max(0.0);
-                let w = if liq[c] {
-                    w0
-                } else {
-                    let mut barrier: f64 = 0.0;
-                    let mut sea_km = cs.reach_km;
-                    for k in 1..=steps {
-                        let jj = (j as i64 + dir * k).rem_euclid(nlon as i64) as usize;
-                        let cc = i * nlon + jj;
-                        if liq[cc] {
-                            sea_km = k as f64 * cell_km;
-                            break;
+            // The rain itself falls over the shorter `rain_km` (before the
+            // land gives any back): a climb's extra rain is set against that.
+            let (inland_km, rain_km) = sse_physics::run("sse.surface.moisture_reach", &[u])
+                .map(|o| (o[0] / 1000.0, o.get(1).map_or(o[0], |r| *r) / 1000.0))
+                .unwrap_or((0.0, 0.0));
+            let (inland_km, rain_km) = (inland_km.max(1e-9), rain_km.max(1e-9));
+            let tb = if kcl.annual.t_sea_k.len() == kcl.lat_deg.len() {
+                kcl.lerp(&kcl.annual.t_sea_k, la_deg)
+            } else {
+                kcl.lerp(&kcl.annual.t_k, la_deg)
+            };
+            let pick_up = |c: usize| -> f64 {
+                match liquid {
+                    Some(l) => {
+                        let p0 = sse_climate::ebm::p_sat(l, tb);
+                        if p0 > 0.0 {
+                            (sse_climate::ebm::p_sat(l, tb + anomaly(c)) / p0).clamp(0.0, 4.0)
+                        } else {
+                            1.0
                         }
-                        barrier = barrier.max(hgt[cc]);
                     }
-                    w0 * m::exp(-sea_km / inland_km)
-                        * m::exp(-(barrier - here).max(0.0) / cs.barrier_m)
-                };
-                wet[c] = m::round(w.clamp(0.0, 1.0) * 255.0) as u8;
+                    None => 1.0,
+                }
+            };
+            let row = i * nlon;
+            let start = (0..nlon).find(|j| liq[row + j]);
+            let mut q;
+            let mut j0 = 0usize;
+            match start {
+                Some(js) => {
+                    q = pick_up(row + js);
+                    j0 = js;
+                }
+                // No sea round the band: the air arrives from as far as the
+                // moisture reaches at all.
+                None => q = m::exp(-cs.reach_km / inland_km),
+            }
+            // Air never dries below what reaches from as far as moisture
+            // reaches at all (the same floor as a band with no sea): past
+            // `reach_km` the band's rain comes round from other directions.
+            // Air coming round a range has crossed it too, so in a range's
+            // lee the floor keeps only what the climbs since the sea left.
+            let floor = m::exp(-cs.reach_km / inland_km);
+            let mut left = 1.0;
+            // Twice round, so the march closes on itself.
+            let mut top = crest[row + j0].max(0.0);
+            for k in 0..(2 * nlon) {
+                let j = (j0 as i64 + dir * k as i64).rem_euclid(nlon as i64) as usize;
+                let c = row + j;
+                if liq[c] {
+                    q = pick_up(c);
+                    top = 0.0;
+                    left = 1.0;
+                } else {
+                    let here = crest[c].max(0.0);
+                    // Air lifted above the highest ground it has crossed since
+                    // the sea wrings out a share of its water (block
+                    // `sse.surface.orographic_rainout`),
+                    // and that water falls here, on the windward slope, on top
+                    // of the cell's own share; ground in a range's lee gets
+                    // only what is left.
+                    let rise = (here - top).max(0.0);
+                    let lost = sse_physics::run("sse.surface.orographic_rainout", &[rise])
+                        .map(|o| o[0])
+                        .unwrap_or(0.0);
+                    let rain = 1.0 - m::exp(-cell_km / inland_km);
+                    if k >= nlon || start.is_none() {
+                        let falls = 1.0 - m::exp(-cell_km / rain_km);
+                        let w = q * (1.0 + lost / falls.max(1e-6));
+                        wet[c] = m::round((w0 * w).clamp(0.0, 1.0) * 255.0) as u8;
+                    }
+                    left *= 1.0 - lost;
+                    q = (q * (1.0 - rain) * (1.0 - lost)).max((floor * left).min(q));
+                    top = top.max(here);
+                }
+                if k >= nlon && liq[c] {
+                    wet[c] = m::round(w0.clamp(0.0, 1.0) * 255.0) as u8;
+                }
             }
         }
     }
@@ -1104,6 +1250,24 @@ pub fn layers(
                 air_land[i * nlon + j] = m::round(c.clamp(0.0, 1.0) * 255.0) as u8;
             }
         }
+        // EW1: each row's mean over its land, the band land column's own
+        // share, against which a place's departure is scaled.
+        cl.air_land_mean = (0..nlat)
+            .map(|i| {
+                let (mut sum, mut cnt) = (0.0, 0usize);
+                for j in 0..nlon {
+                    if !liq[i * nlon + j] {
+                        sum += air_land[i * nlon + j] as f64 / 255.0;
+                        cnt += 1;
+                    }
+                }
+                if cnt > 0 {
+                    sum / cnt as f64
+                } else {
+                    0.0
+                }
+            })
+            .collect();
     }
     // PQ19: the dust mantle on each cell's bare ground, from the climate's own
     // winds (block `sse.surface.dust_mantle`).
@@ -1253,6 +1417,9 @@ pub fn layers(
         ice_albedo: cs.ice_albedo,
         land_ice_k: cs.land_ice_k,
         sea_ice_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k),
+        sea_ice_full_k: s.climate.ice.width_k.max(0.0),
+        sea_ice_edge_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k)
+            - s.climate.ice.edge_below_freezing_k.max(0.0),
         sea: inp.climate.sea.clone(),
         ice_dry_k: cs.ice_dry_k,
         wet_darkening: cs.wet_darkening,
@@ -1261,7 +1428,7 @@ pub fn layers(
         solid,
         impact_settings: s.impacts.clone(),
         gravity: g,
-        current: crate::ocean_cover::current_grid(kc, &liq, nlat, nlon, step, rk),
+        current,
         currents: crate::ocean_cover::current_lines(kc, &liq, nlat, nlon, step, rk, 3),
         air_land,
         snow,
@@ -1914,7 +2081,7 @@ impl Layers {
     }
 
     /// Any grid's value at a direction, `at` reading a cell by its index.
-    fn grid_lerp(&self, v: [f64; 3], at: impl Fn(usize) -> f64) -> f64 {
+    pub(crate) fn grid_lerp(&self, v: [f64; 3], at: impl Fn(usize) -> f64) -> f64 {
         self.lerp_deg(lat_lon(v), at)
     }
 
@@ -2048,7 +2215,9 @@ impl Layers {
             let land = grid(&self.air_land);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
-                "water" if self.sea_freeze_t(v, h, land, year_phase) < self.sea_ice_k => cov = 4,
+                "water" if self.sea_ice_here(v, self.sea_freeze_t(v, h, land, year_phase)) => {
+                    cov = 4
+                }
                 "none" => {
                     let water = self.climate.liquid.as_deref() == Some("water");
                     let white = if water && self.snow.is_some() && year_phase.is_some() {

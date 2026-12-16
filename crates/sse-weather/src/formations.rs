@@ -333,8 +333,8 @@ pub fn turners(systems: &[WeatherSystem], spin_sign: f64) -> Vec<crate::folds::S
     v
 }
 
-fn steering(s: &crate::WeatherSettings, p: &Prepared, lat: f64) -> f64 {
-    circulation::zonal_wind(s, &p.circ, lat) * 2.5
+fn steering(_s: &crate::WeatherSettings, p: &Prepared, lat: f64) -> f64 {
+    circulation::steering_wind(&p.circ, lat)
 }
 
 /// The drawn and permanent systems alive on a date.

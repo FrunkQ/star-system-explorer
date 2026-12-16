@@ -335,7 +335,13 @@ pub fn surface_frames(
         // Land and coasts by latitude from this frame's own heights (W7c),
         // so the climate's land is the land of then.
         let x_t = if sl.is_some() {
-            crate::climate::with_land(&x, &grid, &elev, s.climate.bands as usize)
+            crate::climate::with_land(
+                &x,
+                &grid,
+                &elev,
+                s.climate.bands as usize,
+                crate::climate::deep_sea_m(&s),
+            )
         } else {
             x.clone()
         };

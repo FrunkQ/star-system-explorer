@@ -68,6 +68,14 @@ pub struct Season {
     /// surface temperature, K (positive: a warm boundary current).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub current_k: Vec<f64>,
+    /// EW1: the band's coupling between its land and sea columns, W m⁻² K⁻¹
+    /// per square metre of band (W7c; empty without both).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub land_coupling_w_m2_k: Vec<f64>,
+    /// EW1: the land column's seasonal storage, ω C_land, W m⁻² K⁻¹ (0
+    /// without both columns).
+    #[serde(default)]
+    pub land_swing_w_m2_k: f64,
 }
 
 pub(crate) fn rad(x: f64) -> f64 {
@@ -179,9 +187,19 @@ pub fn freezing_of(
 /// none without a surface liquid.
 fn sea_ice_share(cs: &ClimateSettings, freeze_k: Option<f64>, t: f64) -> f64 {
     match freeze_k {
-        Some(f) => 0.5 * (1.0 - m::tanh((t - (f - cs.ice.edge_below_freezing_k)) / cs.ice.width_k)),
+        Some(f) => ice_share_about(f - cs.ice.edge_below_freezing_k, cs.ice.width_k, t),
         None => 0.0,
     }
+}
+
+/// EW1: the share of a sea at temperature `t` under its ice, for an edge
+/// (half cover) at `edge_k` smoothed over `width_k`: the one rule the
+/// climate's albedo and the drawn sea both read.
+pub fn ice_share_about(edge_k: f64, width_k: f64, t: f64) -> f64 {
+    if width_k <= 0.0 {
+        return if t < edge_k { 1.0 } else { 0.0 };
+    }
+    0.5 * (1.0 - m::tanh((t - edge_k) / width_k))
 }
 
 /// Fraction of absorbed sunlight that reaches the ground.
@@ -548,7 +566,8 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let (mut tl, mut ts) = (t0.clone(), t0.clone());
     // OC1: the sea's own currents, stepped explicitly from the last step's
     // sea (their time scale is months against a step of days).
-    let gyres = crate::ocean::layout(cs, c);
+    let mut gyres = crate::ocean::layout(cs, c);
+    let freeze_k = sea_freezing(cs, c).map(|f| f.t_k);
     let ne = n.saturating_sub(1);
     let t_bar = c.t_surface_k;
     let (cap_l, cap_s) = column_capacities(cs, c);
@@ -609,6 +628,9 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let years = hc.spin_up_years.max(1);
     for y in 0..years {
         let mut year_abs = 0.0;
+        // EW1: the coldest the sea surface gets over the year, by band.
+        let mut year_skin = vec![f64::INFINITY; n];
+        let mut year_mean = vec![0.0; n];
         let last = y + 1 == years;
         let z = vec![0.0; n];
         let ze = if gyres.is_some() {
@@ -629,7 +651,17 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             ns
         ];
         for (st, q) in qs.iter().enumerate() {
-            let heat = gyres.as_ref().map(|g| g.heat_w(&ts));
+            // The currents carry the water, which under ice is still liquid,
+            // at its freezing point at the coldest (not the ice's surface).
+            let tw: Vec<f64> = match freeze_k {
+                Some(fk) => ts.iter().map(|x| x.max(fk)).collect(),
+                None => ts.clone(),
+            };
+            for j in 0..n {
+                year_skin[j] = year_skin[j].min(ts[j]);
+                year_mean[j] += ts[j] / steps as f64;
+            }
+            let heat = gyres.as_ref().map(|g| g.heat_w(&tw));
             let src = match (&gyres, &heat) {
                 (Some(g), Some(h)) => g.sources(h),
                 _ => vec![0.0; n],
@@ -670,7 +702,7 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
                     e.4[j] += ts[j] * k;
                 }
                 if let (Some(g), Some(h)) = (&gyres, &heat) {
-                    let cont = g.contrast_k(&ts);
+                    let cont = g.contrast_k(&tw);
                     for i in 0..ne {
                         e.5[i] += h[i] * k;
                         e.6[i] += cont[i] * k;
@@ -679,6 +711,11 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             }
         }
         a_olr = year_abs / steps as f64 + c.internal_flux_w_m2 - b * t_bar;
+        // EW1: the overturning sinks where this year's sea was open water
+        // (its surface above freezing), the water it brings keeping it so.
+        if let Some(g) = gyres.as_mut() {
+            g.place_sinks(&year_skin, &year_mean);
+        }
         if last {
             out = acc;
         }
@@ -690,6 +727,8 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
             s.t_sea_k = sea;
             s.ocean_w = heat;
             s.current_k = cont;
+            s.land_coupling_w_m2_k = nu.clone();
+            s.land_swing_w_m2_k = 2.0 * m::PI / year_s(c) * cap_l;
             s
         })
         .collect()
@@ -938,6 +977,8 @@ pub fn diagnose_two(
         t_sea_k: vec![],
         ocean_w: vec![],
         current_k: vec![],
+        land_coupling_w_m2_k: vec![],
+        land_swing_w_m2_k: 0.0,
     }
 }
 

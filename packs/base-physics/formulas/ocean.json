@@ -452,6 +452,110 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ocean.overturning_sink_warming",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "overturning_transport",
+     "letter": "Psi"
+    },
+    {
+     "port": "water_above_freezing",
+     "letter": "dT"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "cv"
+    },
+    {
+     "port": "sea_air_exchange",
+     "letter": "lam"
+    },
+    {
+     "port": "band_sea_area",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sink_warming",
+     "letter": "W"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Toggweiler, J. R. and Samuels, B. 1995, Deep-Sea Research I 42, 477: the wind over an open ring of sea drives water north that must sink in the far hemisphere. doi:10.1016/0967-0637(95)00012-U",
+    "Marshall, J. and Schott, F. 1999, Reviews of Geophysics 37, 1: open-ocean deep convection happens where the winter sea gives its heat to the air at the ice margin. doi:10.1029/98RG02739"
+   ],
+   "shown": "W = c_v |Ψ| ΔT / (λ A)",
+   "equation": {
+    "name": "How much the overturning's water warms the sea where it sinks",
+    "formula": "W = cv * abs(Psi) * max(dT, 0) / (lam * A)",
+    "inputs": {
+     "Psi": {
+      "kind": "ocean.overturning_transport",
+      "unit": "m3 s-1",
+      "name": "water the overturning brings"
+     },
+     "dT": {
+      "kind": "ocean.water_above_freezing",
+      "unit": "K",
+      "name": "how far above freezing it arrives"
+     },
+     "cv": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "heat per cubic metre of the liquid per kelvin"
+     },
+     "lam": {
+      "kind": "ocean.sea_air_exchange",
+      "unit": "W m-2 K-1",
+      "name": "the sea's heat exchange with the air"
+     },
+     "A": {
+      "kind": "ocean.band_sea_area",
+      "unit": "m2",
+      "name": "sea area of the band"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "ocean.sink_warming",
+      "unit": "K",
+      "name": "how much warmer its sea stays while the water gives up that heat"
+     }
+    },
+    "source": {
+     "text": "Marshall, J. and Schott, F. 1999, Reviews of Geophysics 37, 1",
+     "doi": "10.1029/98RG02739",
+     "where": "deep water forms where the winter sea, cooled to near freezing, gives its heat to the air"
+    },
+    "explain": {
+     "curious": "The warm water carried north by the ocean's overturning has to cool to near freezing before it is dense enough to sink, and the heat it gives up keeps the sea there open in winter, as off Norway.",
+     "science": "Water arriving ΔT above freezing at Ψ gives up c_v |Ψ| ΔT as it cools to freezing; spread over the band's sea against its exchange λ with the air, it holds that sea W warmer. The climate lets a band take the sink when its coldest sea, warmed by W, still reaches the winter ice margin (EW1)."
+    },
+    "examples": [
+     {
+      "Psi": 15500000.0,
+      "dT": 5.0,
+      "cv": 4100000.0,
+      "lam": 25.0,
+      "A": 5000000000000.0,
+      "W": 2.542
+     },
+     {
+      "Psi": -1000000.0,
+      "dT": -2.0,
+      "cv": 4100000.0,
+      "lam": 25.0,
+      "A": 5000000000000.0,
+      "W": 0.0
+     }
+    ]
+   }
   }
  ]
 }
