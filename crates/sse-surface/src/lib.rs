@@ -1494,6 +1494,8 @@ mod land_tests;
 #[cfg(test)]
 mod measured_tests;
 #[cfg(test)]
+mod ocean_cover_tests;
+#[cfg(test)]
 mod plates_tests;
 #[cfg(test)]
 mod regimes_tests;

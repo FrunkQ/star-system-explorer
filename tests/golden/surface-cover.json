@@ -24,7 +24,7 @@
       "features": {
         "continent": 3,
         "deep": 1,
-        "ice-cap": 16,
+        "ice-cap": 17,
         "island": 26,
         "lake": 3,
         "mine": 20,
@@ -42,12 +42,12 @@
         "Sea of Ulnythu",
         "Sea of Driursa"
       ],
-      "layers": "38a4f82002aae0054e92cbfc0a97b269bc60be38fd3e822d6437ae475d50894f",
-      "register": "7b2f20156c32c9811d165d1364394eaef4715ee9bebbe361e5935114f0e5554d",
+      "layers": "ce1cc909fa4dfe77ed85642f44e72f714596397505b61221462c031348bf14c8",
+      "register": "bc256abbbfd8cbe2702a7a9ef14b5f5e4e1ceadd1532a8c9c58b47b026788827",
       "tiles": [
-        "b5f15bc0a7cf0d076d5b702882414c433892c8a952e2d314dbbc8ebf03ab88e9",
-        "bd37a364aed45cc975b6c12f7bf73dd8e14b2dfe3eb97f933835e15297ca7e53",
-        "3f11eea2ed7ec8fccc96f35cc3b0c129f1bb42d2dcbc43596aa4938c4896c49f"
+        "e7e5bb3f1796110dc8513c5dbc8c01ae93a06cc0c7cee76024e52ec7242ce86e",
+        "eb8cea28a2f6565e9f8f2ae07310cc9cf4fdb39c524337cc0fbb129106a5a6a0",
+        "232071dd80ff9dd2a20fdfc2464d185773485d35b7bd009be80f2f6eb3f64f34"
       ]
     },
     {
@@ -72,7 +72,7 @@
         "Mount Velthu",
         "Rizenthu Range"
       ],
-      "layers": "5dc08dcdf63ef7a7056a51252b64a5c17c07199bfe2452e6d4edcabac1939cfb",
+      "layers": "03613d15dded7dbfa3d24081928dd0af2d007cee47ce8680e033bfccab31dad9",
       "register": "f816a92475093b891d457a9ba8aa33856ca54f24f8954b74127dd25c95651e69",
       "tiles": [
         "417c35ee69729bd525d7a3d6e6161f140abdeb98fdce4a1dde95861dc52cdea9",

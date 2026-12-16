@@ -74,6 +74,16 @@ pub struct OceanSettings {
     /// (docs/fudges.md, OC1-tropics).
     #[serde(default)]
     pub easterly_overturning: bool,
+    /// EW1: the shelf break, m: sea deeper than this is deep water, where
+    /// sinking water can go down and an overturning return.
+    #[serde(default)]
+    pub deep_sea_m: f64,
+    /// EW1: the share of the Ekman transport driven north (or south) out
+    /// of an open ring of sea that the ring's eddies do not carry back: the
+    /// overturning's strength (Toggweiler and Samuels 1995; Marshall and
+    /// Speer 2012). 0: no overturning.
+    #[serde(default)]
+    pub overturning_share: f64,
     /// Charnock's constant: the sea's roughness z₀ = α u*² / g.
     pub charnock: f64,
     /// Fixed-point steps of the sea's roughness (quadrature, not physics).
@@ -99,6 +109,34 @@ pub struct Gyres {
     /// The band whose sea temperature the overturning's return flow holds
     /// (where it sank), per interface; meaningless where `ekman_m3_s` is 0.
     pub ekman_return: Vec<usize>,
+    /// EW1: the overturning's northward surface transport across each
+    /// interface, m³/s: driven out of an open ring of sea by the wind and
+    /// sinking where the far hemisphere's deep sea meets its cold water
+    /// (0 where it does not run).
+    #[serde(default)]
+    pub overturn_m3_s: Vec<f64>,
+    /// EW1: the band where each interface's overturning water sinks (its
+    /// return runs at that band's water temperature).
+    #[serde(default)]
+    pub overturn_sink: Vec<usize>,
+    /// EW1: each overturning cell's ring: whether it is the northern
+    /// hemisphere's, the interface its water leaves by, and its transport,
+    /// m³/s (signed northward).
+    #[serde(default)]
+    pub overturn_rings: Vec<(bool, usize, f64)>,
+    /// EW1: per band, whether the overturning's water can run on through it
+    /// toward the pole (sea with deep water in it).
+    #[serde(default)]
+    pub overturn_path: Vec<bool>,
+    /// The liquid's freezing point, K: under its ice the sea stays there, so
+    /// the currents move heat by the water's temperature, never the ice's.
+    #[serde(default)]
+    pub freeze_k: f64,
+    /// EW1: the coldest band-mean sea that is still mostly open water (where
+    /// the climate's own sea-ice share is a half: the freezing point less
+    /// the ice edge's depth below it), K.
+    #[serde(default)]
+    pub open_k: f64,
     /// Basins round each interface's latitude circle.
     pub basins: Vec<f64>,
     /// Open sea along each interface's latitude circle, m.
@@ -128,10 +166,6 @@ pub struct Gyres {
     /// The sea's heat exchange with the air at each interface's sea
     /// temperature, W m⁻² K⁻¹.
     pub lambda_w_m2_k: Vec<f64>,
-    /// The liquid's freezing point, K: under its ice the sea stays there, so
-    /// the currents move heat by the water's temperature, never the ice's.
-    #[serde(default)]
-    pub freeze_k: f64,
 }
 
 /// Interface latitude k (between band k and k + 1), degrees.
@@ -216,10 +250,9 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
     };
     // The year's mean wind, read from the steady first guess (the seasonal
     // cycle this feeds comes after it).
-    let (t0, a0) = ebm::steady(cs, c, &q);
-    let absorbed: Vec<f64> = q.iter().zip(&a0).map(|(x, a)| x * (1.0 - a)).collect();
+    let (t0, _) = ebm::steady(cs, c, &q);
     let circ = crate::circulation::circulation(cs, c);
-    let (mean, gust) = crate::wind::ten_metre_of(cs, c, &circ, &lat, &t0, &absorbed);
+    let (mean, gust) = crate::wind::ten_metre_of(cs, c, &circ, &lat, &t0);
     let tau = stress(cs, oc, c, &t0, &mean, &gust);
     let f = ebm::band_land(cs, c);
     let coasts = ebm::resample(&c.coasts_by_lat, n, f64::INFINITY)
@@ -251,6 +284,11 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         gyre_m3_s: vec![0.0; ne],
         ekman_m3_s: vec![0.0; ne],
         ekman_return: vec![0; ne],
+        overturn_m3_s: vec![0.0; ne],
+        overturn_sink: vec![0; ne],
+        overturn_rings: vec![],
+        overturn_path: vec![],
+        open_k: 0.0,
         basins: vec![0.0; ne],
         sea_m: vec![0.0; ne],
         boundary_m: vec![0.0; ne],
@@ -376,13 +414,182 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         }
         k += 1;
     }
+    overturning(cs, oc, c, &f, &t0, &tau, rho, &mut g);
     let any = g
         .gyre_m3_s
         .iter()
         .chain(&g.ekman_m3_s)
+        .chain(&g.overturn_m3_s)
         .chain(&g.eddy_w_k)
         .any(|x| *x != 0.0);
     any.then_some(g)
+}
+
+/// EW1: the overturning. Where a whole circle of latitude is open sea (no
+/// coast to close a gyre on), the westerlies' Ekman transport, τ L / (ρ |f|),
+/// drives surface water out of it toward the equator, and only part of it
+/// is carried back by the ring's eddies (`overturning_share`; Toggweiler
+/// and Samuels 1995, Marshall and Speer 2012). That water crosses into the
+/// far hemisphere and sinks where its sea is both cold and deep: the most
+/// poleward band, reached through deep water from the equator, whose sea
+/// stays open through the year (the steady start's). Its return runs deep at
+/// that band's temperature, so the surface branch carries
+/// ρ c M (T_here − T_sink) poleward and gives the heat up where it sinks.
+#[allow(clippy::too_many_arguments)]
+fn overturning(
+    cs: &ClimateSettings,
+    oc: &OceanSettings,
+    c: &Conditions,
+    f: &[f64],
+    t0: &[f64],
+    tau: &[f64],
+    rho: f64,
+    g: &mut Gyres,
+) {
+    let n = f.len();
+    let ne = g.lat_deg.len();
+    if oc.overturning_share <= 0.0 || ne + 1 != n {
+        return;
+    }
+    let tm = ebm::sea_freezing(cs, c).map_or(0.0, |x| x.t_k);
+    let deep = ebm::resample(&c.deep_by_lat, n, 1.0).unwrap_or_else(|| vec![1.0; n]);
+    // A ring: deep water all the way round somewhere in the band, or, not
+    // knowing the map, a band with no land.
+    let ring: Vec<bool> = match ebm::resample(&c.open_by_lat, n, 1.0) {
+        Some(o) => o.iter().map(|x| *x >= 1.0 - 1e-9).collect(),
+        None => f.iter().map(|x| *x <= 0.0).collect(),
+    };
+    let omega = c.omega();
+    for north_ring in [false, true] {
+        // The ring: an edge of a band with deep sea all round, under a wind
+        // whose Ekman transport leaves it toward the equator; the strongest
+        // such. Water driven across a ring's edge cannot be pushed back by a
+        // pressure across a coast that is not there (Toggweiler and Samuels
+        // 1995), so it must sink in the far hemisphere and come back deep.
+        let mut best: Option<(usize, f64)> = None;
+        for k in 0..ne {
+            let lat = g.lat_deg[k];
+            if (lat > 0.0) != north_ring || lat == 0.0 || !(ring[k] || ring[k + 1]) {
+                continue;
+            }
+            let fco = 2.0 * omega * m::sin(ebm::rad(lat));
+            if fco == 0.0 {
+                continue;
+            }
+            let te = 0.5 * (tau[k] + tau[k + 1]);
+            let mt = -te / (rho * fco) * g.sea_m[k];
+            // Toward the equator: northward in the south, southward in the north.
+            if (mt > 0.0) != north_ring && mt.abs() > best.map_or(0.0, |b| b.1.abs()) {
+                best = Some((k, mt));
+            }
+        }
+        if let Some((kr, mt)) = best {
+            g.overturn_rings
+                .push((north_ring, kr, oc.overturning_share * mt));
+        }
+    }
+    g.overturn_path = (0..n).map(|j| f[j] < 1.0 && deep[j] > 0.0).collect();
+    g.freeze_k = tm;
+    g.open_k = tm - cs.ice.edge_below_freezing_k.max(0.0);
+    g.place_sinks(t0, t0);
+}
+
+impl Gyres {
+    /// EW1: where each overturning cell's water sinks, for a sea surface at
+    /// `t_k` per band (the year's coldest; `mean_k` the year's mean): the
+    /// far hemisphere's most
+    /// poleward band that deep sea reaches from the equator and whose surface
+    /// stays open water through the winter, where the arriving water can lose
+    /// its heat to the air and sink (under winter ice it cannot). The water the
+    /// cell itself brings keeps its sea open, so the climate places the
+    /// sinks again from each year's own water.
+    pub fn place_sinks(&mut self, t_k: &[f64], mean_k: &[f64]) {
+        let n = self.overturn_path.len();
+        let ne = self.overturn_m3_s.len();
+        if n != ne + 1 || t_k.len() != n || mean_k.len() != n {
+            return;
+        }
+        // Where each ring's water sank last time: those bands already hold
+        // its heat in `t_k`.
+        let before: Vec<Option<usize>> = self
+            .overturn_rings
+            .iter()
+            .map(|&(_, kr, _)| {
+                (self.overturn_m3_s.get(kr).copied().unwrap_or(0.0) != 0.0)
+                    .then(|| self.overturn_sink[kr])
+            })
+            .collect();
+        self.overturn_m3_s.iter_mut().for_each(|x| *x = 0.0);
+        self.overturn_sink.iter_mut().for_each(|x| *x = 0);
+        let half = n / 2;
+        for (r, &(north_ring, kr, m3)) in self.overturn_rings.clone().iter().enumerate() {
+            let toward: Vec<usize> = if north_ring {
+                (0..n - half).rev().collect()
+            } else {
+                (half..n).collect()
+            };
+            let (mut sink, mut open) = (None, None);
+            let mut arrive = self.freeze_k;
+            for j in toward {
+                if !self.overturn_path[j] {
+                    break;
+                }
+                // A band beyond the last sink would also get the heat the
+                // water gives up as it cools to freezing there, spread over
+                // the band's sea against its exchange with the air: it can
+                // sink there if that keeps its coldest sea mostly open (the
+                // climate's own ice share under a half).
+                let beyond = match before[r] {
+                    Some(b) => {
+                        if north_ring {
+                            j < b
+                        } else {
+                            j > b
+                        }
+                    }
+                    None => true,
+                };
+                let edge = if north_ring { j } else { j.saturating_sub(1) };
+                let lam = self.lambda_w_m2_k.get(edge).copied().unwrap_or(0.0);
+                let area = self.band_sea_m2.get(j).copied().unwrap_or(0.0);
+                let lift = if beyond && lam > 0.0 && area > 0.0 {
+                    sse_physics::run(
+                        "sse.ocean.overturning_sink_warming",
+                        &[m3, arrive - self.freeze_k, self.heat_j_m3_k, lam, area],
+                    )
+                    .map(|o| o[0])
+                    .unwrap_or(0.0)
+                } else {
+                    0.0
+                };
+                // Deep water forms at the winter ice margin: a sea cold
+                // enough to reach freezing yet mostly open. Where no band
+                // reaches it (an ice-free world), the most poleward open one.
+                let tt = t_k[j] + lift;
+                if tt >= self.open_k {
+                    open = Some(j);
+                    if tt <= self.freeze_k {
+                        sink = Some(j);
+                    }
+                }
+                // The water reaches the next band about as warm as this
+                // one's sea over the year (below the winter skin it keeps
+                // its warmth), and never colder than freezing.
+                arrive = mean_k[j].max(self.freeze_k);
+            }
+            let Some(js) = sink.or(open) else {
+                continue;
+            };
+            let (a, b) = if north_ring { (js, kr) } else { (kr, js - 1) };
+            if a > b || b >= ne {
+                continue;
+            }
+            for k in a..=b {
+                self.overturn_m3_s[k] += m3;
+                self.overturn_sink[k] = js;
+            }
+        }
+    }
 }
 
 impl Gyres {
@@ -470,7 +677,13 @@ impl Gyres {
                     0.0
                 };
                 let eddy = self.eddy_w_k[k] * (t_sea[k] - t_sea[k + 1]);
-                gyre + cell + eddy
+                let o = self.overturn_m3_s.get(k).copied().unwrap_or(0.0);
+                let over = if o != 0.0 {
+                    self.heat_j_m3_k * o * (Self::edge_t(t_sea, k) - t_sea[self.overturn_sink[k]])
+                } else {
+                    0.0
+                };
+                gyre + cell + eddy + over
             })
             .collect()
     }
@@ -526,19 +739,6 @@ impl Gyres {
         let f = (lat_deg - l0) / (l1 - l0);
         v[i - 1] + (v[i] - v[i - 1]) * f
     }
-}
-
-/// The share of a place's sea temperature anomaly from the gyres: +1 at
-/// the boundary coast, falling off over the boundary width, less the
-/// basin's mean of that so a basin's mean temperature is the band's.
-/// `x_m` is the distance to the coast on the boundary side, `basin_m` the
-/// basin's width along the circle, `width_m` the boundary width.
-pub fn boundary_weight(x_m: f64, basin_m: f64, width_m: f64) -> f64 {
-    if width_m <= 0.0 || basin_m <= 0.0 {
-        return 0.0;
-    }
-    let mean = width_m / basin_m * (1.0 - m::exp(-basin_m / width_m));
-    m::exp(-x_m.max(0.0) / width_m) - mean
 }
 
 /// How much more a sea `depth_m` deep swings through the year than the
@@ -597,14 +797,15 @@ pub struct SeaPlace {
 }
 
 impl crate::Climate {
-    /// OC1: the sea at a place, at `lat_deg`, with boundary weight `weight`
-    /// ([`boundary_weight`]), `depth_m` of liquid beneath, at a phase of the
-    /// year (0 = northern spring; none: the year's mean). None on a world
-    /// without a land and a sea column.
+    /// OC1: the sea at a place, at `lat_deg`, with the currents' anomaly
+    /// there `anomaly_k` (EW1: `sse_surface::ocean_cover::sea_field`),
+    /// `depth_m` of liquid beneath, at a phase of the year (0 = northern
+    /// spring; none: the year's mean). None on a world without a land and a
+    /// sea column.
     pub fn sea_place(
         &self,
         lat_deg: f64,
-        weight: f64,
+        anomaly_k: f64,
         depth_m: f64,
         phase: Option<f64>,
     ) -> Option<SeaPlace> {
@@ -637,16 +838,13 @@ impl crate::Climate {
         let mut sea = ts;
         if let Some(g) = &self.ocean {
             if phase.is_some() {
-                let ann = self.lerp(&self.annual.t_sea_k, lat_deg);
                 let lam = g.at(&g.lambda_w_m2_k, lat_deg);
                 let w = 2.0 * m::PI / g.year_s;
-                sea = ann + shelf_gain(lam, w, g.heat_j_m3_k, g.mixed_m, depth_m) * (ts - ann);
+                let gain = shelf_gain(lam, w, g.heat_j_m3_k, g.mixed_m, depth_m);
+                let ann = self.lerp(&self.annual.t_sea_k, lat_deg);
+                sea = ann + gain * (ts - ann);
             }
-            let ne = g.lat_deg.len();
-            if self.seasons.iter().all(|s| s.current_k.len() == ne) {
-                let d = pick(&|s| g.at(&s.current_k, lat_deg));
-                sea += d * weight;
-            }
+            sea += anomaly_k;
         }
         Some(SeaPlace {
             sea_k: sea,
