@@ -55,7 +55,9 @@ function missions() {
   for (const row of ix.logs) {
     if (row.path.includes("/")) continue;
     const log = JSON.parse(readFileSync(join(PACK, "logs", row.path), "utf8"));
-    const ev = [...(log.events ?? [])].sort((a, b) => a.at_s - b.at_s);
+    // The ride is the flight: an end of mission (scripts/spaceflight/add_mission_ends.py, dated or estimated) says
+    // the craft went dead and drifts on, which greys it on the chart but is no stop on its journey.
+    const ev = [...(log.events ?? [])].filter((e) => e.type !== "end_of_mission").sort((a, b) => a.at_s - b.at_s);
     if (ev.length < EVENTS_MOST_FEW) continue;
     const from_s = ev[0].at_s;
     const to_s = ev.at(-1).at_s;
