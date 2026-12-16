@@ -109,6 +109,9 @@ pub struct Survey {
     pub seed: Seed,
     /// The one climate the ground was worn and covered under (None for a giant).
     pub climate: Option<WorldClimate>,
+    /// Its climate zones on the wear's grid and its climate extremes (None
+    /// for a giant), read off the climate the wear stage read.
+    pub climate_map: Option<crate::climate_map::ClimateMap>,
     /// The stages that ran, in order.
     pub stages: Vec<String>,
     /// SW1: how its bare ground weathers (None for a giant).
@@ -236,6 +239,15 @@ pub fn register_of(
         },
         (r, _, _) => r,
     };
+    // The climate's extremes are places of the register like any feature
+    // (named, renamed and pointed at the same way); a real world keeps them,
+    // as its climate is the generated one.
+    let reg = reg.map(|mut reg| {
+        if let Some(cm) = &sv.climate_map {
+            reg.add_climate_extremes(&sv.envelope.address, cm);
+        }
+        reg
+    });
     Some(reg)
 }
 
@@ -270,6 +282,7 @@ fn chain(
             level,
             aerostat,
             climate: None,
+            climate_map: None,
             stages: vec!["envelope".into(), "cloud-deck".into()],
             weathering: None,
             ice_ground: None,
@@ -409,6 +422,18 @@ fn chain(
             }),
         )
         .with_landforms(s, e.gravity_m_s2);
+    // L7: on a real world the zones and extremes read the measured land and heights, not the generated plate run.
+    let climate_map = match atlas.measured() {
+        Some(mw) => crate::climate_map::climate_map_measured(
+            &s.climate,
+            &climate,
+            &crate::plates::Grid::new(w.climate_map.n),
+            e.reference_radius_m.max(1.0),
+            w.climate_map.code.contains(&0),
+            mw,
+        ),
+        None => w.climate_map.clone(),
+    };
     let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
     Ok(Survey {
         tubes,
@@ -418,6 +443,7 @@ fn chain(
         level,
         aerostat,
         climate: Some(climate),
+        climate_map: Some(climate_map),
         stages: stages.iter().map(|x| x.to_string()).collect(),
         weathering,
         ice_ground: ice,

@@ -12,7 +12,7 @@
   and is told why a press does nothing.
 -->
 <script module lang="ts">
-  import { sampleColour, sampleNatural, type SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import { worldMapPixels, type SurfaceTile } from "../../../ui-contract/src/index.ts";
   /** Paint the world's whole map (equirectangular) from its six level-0 tiles: natural outlines, measured colours. */
   export function paintWorld(c: HTMLCanvasElement, tiles: readonly SurfaceTile[], w = 720, h = 360): void {
     const globe = [0, 1, 2, 3, 4, 5].map((f) => tiles.find((x) => x.key.face === f && x.key.level === 0));
@@ -21,21 +21,7 @@
     const g = c.getContext("2d");
     if (!g) return;
     const img = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      const lat = ((90 - (180 * (y + 0.5)) / h) * Math.PI) / 180;
-      for (let x = 0; x < w; x++) {
-        const lon = ((-180 + (360 * (x + 0.5)) / w) * Math.PI) / 180;
-        // Natural outlines (ui-contract globe.ts): coasts and ice edges between the kernel's cells, never moving a fact.
-        const s = sampleNatural(globe, [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]);
-        if (!s) continue;
-        const col = sampleColour(s.tile, s.i);
-        const k = (y * w + x) * 4;
-        img.data[k] = col[0];
-        img.data[k + 1] = col[1];
-        img.data[k + 2] = col[2];
-        img.data[k + 3] = 255;
-      }
-    }
+    img.data.set(worldMapPixels(globe, w, h));
     g.putImageData(img, 0, 0);
   }
 </script>

@@ -16,6 +16,7 @@
 pub mod atlas;
 pub mod caves;
 pub mod climate;
+pub mod climate_map;
 pub mod composition;
 pub mod core;
 pub mod cover;
