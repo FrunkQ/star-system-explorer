@@ -3,6 +3,7 @@
 // for that craft (GCAT: launched, owner, mass, size, shape, where it went) and, for a showcase craft, its own record
 // (COSPAR id and the source it was taken from). Nothing here is worked out; the pack's words and figures are said.
 import type { Json } from "./json.ts";
+import { sayNumber } from "./figures.ts";
 
 /** Reads one file a pack holds, by its path in the pack; null when it is not there. */
 export type HeldRead = (path: string) => Json | null;
@@ -40,7 +41,7 @@ const PLACES: Record<string, string> = {
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() && v.trim() !== "-" ? v.trim() : null);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
-const metres = (x: number) => (x >= 10 ? `${Math.round(x)} m` : `${Number(x.toPrecision(2))} m`);
+const metres = (x: number) => `${x >= 10 ? sayNumber(x, 1, { decimals: 0 }) : sayNumber(x, 2)} m`;
 
 /** A craft's mission as the pack holds it, or null when the pack has nothing on it. */
 export function missionOf(read: HeldRead, construct: string): Mission | null {
@@ -63,7 +64,7 @@ export function missionOf(read: HeldRead, construct: string): Mission | null {
   add("COSPAR id", text(craft?.cospar) ?? text(row?.piece));
   const mass = num(row?.mass_kg);
   const dry = num(row?.dry_mass_kg);
-  add("Mass", mass ? `${Math.round(mass).toLocaleString("en-GB")} kg${dry && dry < mass ? ` (${Math.round(dry).toLocaleString("en-GB")} kg dry)` : ""}` : null);
+  add("Mass", mass ? `${sayNumber(mass, 1, { decimals: 0 })} kg${dry && dry < mass ? ` (${sayNumber(dry, 1, { decimals: 0 })} kg dry)` : ""}` : null);
   const len = num(row?.length_m);
   const dia = num(row?.diameter_m);
   const span = num(row?.span_m);
