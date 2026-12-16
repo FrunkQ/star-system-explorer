@@ -334,3 +334,49 @@ fn icy_moons_go_round_by_the_volume_of_their_ice() {
     assert!(ask("mimas", 396.4, 1150.0), "Mimas is round");
     assert!(!ask("vesta", 525.4, 3456.0), "Vesta is not round");
 }
+
+/// BX6: a companion star's own disc leaves its own belts, and every cloud
+/// `resolved_system` lists resolves through `small_body`, a companion's too.
+#[test]
+fn a_companions_belt_member_resolves() {
+    let mut k = open();
+    let mut found = None;
+    for n in 100..160 {
+        let sys = format!("u:small/sys:{n}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"adopt","formation":{"seed":format!("kernel-form-{n}"),"system":sys,"star_pins":{"primary_mass":1.0}}}),
+        );
+        assert_ne!(r["type"], "error", "{r}");
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":sys}),
+        );
+        let cs = r["clouds"].as_array().cloned().unwrap_or_default();
+        if let Some(c) = cs.iter().find(|c| {
+            c["address"].as_str().is_some_and(|a| a.contains("/star:")) && c["kind"] != "ring"
+        }) {
+            found = Some((
+                sys.clone(),
+                cs.clone(),
+                c["address"].as_str().unwrap().to_string(),
+            ));
+            break;
+        }
+    }
+    let (sys, cs, cloud) = found.expect("a seed with a companion's own belt");
+    for c in &cs {
+        let a = c["address"].as_str().unwrap();
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"small_body","system":sys,"cloud":a,"rank":1}),
+        );
+        assert_eq!(r["type"], "small_body_is", "{sys}, {a}: {r}");
+    }
+    let member = format!("{cloud}/obj:40");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"small_body","system":sys,"member":member}),
+    );
+    assert_eq!(r["body"]["address"], member, "{r}");
+}

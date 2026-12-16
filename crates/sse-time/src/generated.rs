@@ -21,7 +21,8 @@ pub struct StoryLine {
     pub kind: String,
     pub subjects: Vec<String>,
     pub text: String,
-    /// "formation" or "ageing".
+    /// "formation" (everything up to now, a pair's past contacts included)
+    /// or "ageing" (from now on).
     pub from: String,
 }
 
@@ -164,12 +165,22 @@ pub fn long_life(
             .into_iter()
             .filter(|i| i.age_myr <= target_myr)
             .collect();
-    story.extend(binaries.iter().map(|i| StoryLine {
-        age_myr: i.age_myr,
-        kind: i.outcome.clone(),
-        subjects: i.event.subjects.clone(),
-        text: i.event.why.clone(),
-        from: "ageing".into(),
+    // A pair's contacts before now are the system's past, as found when it
+    // is opened (the formation story); only those still to come are ageing.
+    let now = run.history.inheritance.age_gyr * 1000.0;
+    story.extend(binaries.iter().map(|i| {
+        StoryLine {
+            age_myr: i.age_myr,
+            kind: i.outcome.clone(),
+            subjects: i.event.subjects.clone(),
+            text: i.event.why.clone(),
+            from: if i.age_myr < now {
+                "formation"
+            } else {
+                "ageing"
+            }
+            .into(),
+        }
     }));
     story.extend(aged.events.iter().map(|e| StoryLine {
         age_myr: e.age_myr,

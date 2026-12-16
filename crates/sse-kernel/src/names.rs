@@ -126,6 +126,12 @@ impl<'a> Names<'a> {
                     .push(a.clone());
             }
         }
+        // Siblings in address order, numbers read as numbers: body:10 comes
+        // after body:9, not between body:1 and body:2 (a string order gave the
+        // eleventh planet the third roman numeral; 16 Dec 2026).
+        for v in children.values_mut() {
+            v.sort_by(|x, y| natural_key(x).cmp(&natural_key(y)));
+        }
         Names {
             state,
             lib,
@@ -861,4 +867,16 @@ impl crate::Kernel {
             declared_tag: None,
         })
     }
+}
+
+/// An address's segments as (kind, number, key): a numeric key sorts by its
+/// value, any other after the numbers by its text.
+fn natural_key(a: &Address) -> Vec<(String, u64, String)> {
+    a.segments()
+        .iter()
+        .map(|g| {
+            let n = g.key().parse::<u64>().unwrap_or(u64::MAX);
+            (g.kind().to_string(), n, g.key().to_string())
+        })
+        .collect()
 }

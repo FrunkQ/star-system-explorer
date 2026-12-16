@@ -9,8 +9,9 @@ use crate::err;
 use crate::protocol::Response;
 use sse_core::math as m;
 use sse_core::{Address, Seed};
-use sse_formation::leftovers::Cloud;
+use sse_formation::leftovers::{Cloud, Leftovers};
 use sse_formation::pipeline::SystemRun;
+use sse_formation::violent::Upheaval;
 use sse_small::{Host, Makeup, Member, Pins, Settings};
 
 /// The base pack's numbers, read once (parsing the sheet for grain
@@ -33,28 +34,78 @@ pub(crate) fn settings() -> Settings {
 
 /// The star and age the run formed: the primary's luminosity now.
 pub(crate) fn host_of(run: &SystemRun) -> Host {
+    host_at(run, 0)
+}
+
+/// Star `i` of the run (its luminosity now), as the host its disc's small
+/// bodies see.
+fn host_at(run: &SystemRun, i: usize) -> Host {
     let h = &run.history;
     let age_myr = h.inheritance.age_gyr * 1000.0;
     let lum = h
         .state_at(age_myr)
-        .first()
+        .get(i)
         .map(|s| s.luminosity)
         .unwrap_or(1.0);
     Host {
         luminosity_lsun: lum,
-        mass_msun: h.stars.first().map(|s| s.mass).unwrap_or(1.0),
+        mass_msun: h.stars.get(i).map(|s| s.mass).unwrap_or(1.0),
         age_myr,
     }
+}
+
+/// One disc's leftovers, its upheaval and the star it circles. A system of
+/// several stars has one disc per star and per close pair (BX6), and its
+/// companions' belts are as real as the primary's.
+struct Part<'a> {
+    l: &'a Leftovers,
+    u: Option<&'a Upheaval>,
+    host: Host,
+}
+
+/// Every disc's part, the primary's first.
+fn parts(run: &SystemRun) -> Vec<Part<'_>> {
+    let mut v = vec![];
+    if let Some(l) = run.leftovers.as_ref() {
+        v.push(Part {
+            l,
+            u: run.upheaval.as_ref(),
+            host: host_of(run),
+        });
+    }
+    for o in &run.others {
+        let i = run
+            .history
+            .stars
+            .iter()
+            .position(|s| s.address == o.host)
+            .unwrap_or(0);
+        v.push(Part {
+            l: &o.leftovers,
+            u: Some(&o.upheaval),
+            host: host_at(run, i),
+        });
+    }
+    v
+}
+
+/// The cloud at `a` in any of the run's discs, with its disc.
+fn find_cloud<'p, 'a>(parts: &'p [Part<'a>], a: &str) -> Option<(&'p Part<'a>, &'a Cloud)> {
+    parts.iter().find_map(|p| {
+        p.l.clouds
+            .iter()
+            .find(|c| c.address.to_string() == a)
+            .map(|c| (p, c))
+    })
 }
 
 fn seed_of(run: &SystemRun) -> Seed {
     Seed::from_text(&run.history.manifest.seed)
 }
 
-/// Distance from the star of a planet-bound cloud's planet.
-fn star_au(run: &SystemRun, c: &Cloud) -> Option<f64> {
+/// Distance from the star of a planet-bound cloud's planet (in its own disc).
+fn star_au(l: &Leftovers, c: &Cloud) -> Option<f64> {
     let id = c.around.as_ref()?;
-    let l = run.leftovers.as_ref()?;
     l.worlds.iter().find(|w| &w.id == id).map(|w| w.a_au)
 }
 
@@ -95,18 +146,17 @@ pub(crate) fn read(
             "this system has no formation run, so its belts and rings have no members to resolve",
         )
     })?;
-    let l = run.leftovers.as_ref().ok_or_else(|| {
-        err(
+    let parts = parts(run);
+    if parts.is_empty() {
+        return Err(err(
             "no_formation",
             "this system's formation made no belts or rings",
-        )
-    })?;
+        ));
+    }
     let s = settings();
     let seed = seed_of(run);
-    let host = host_of(run);
-    let u = run.upheaval.as_ref();
-    let find = |a: &str| l.clouds.iter().find(|c| c.address.to_string() == a);
-    let (c, k) = match (member, cloud, rank) {
+    let find = |a: &str| find_cloud(&parts, a);
+    let ((p, c), k) = match (member, cloud, rank) {
         (Some(mem), None, None) => {
             let a: Address = mem
                 .parse()
@@ -129,16 +179,23 @@ pub(crate) fn read(
             r.unwrap_or(1),
         ),
         (None, None, None) => {
-            let bodies = u
-                .map(|u| sse_small::notables(u, l))
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|nb| {
-                    let c = find(&nb.cloud)?;
-                    let m = sse_small::resolve(&seed, c, nb.rank, &host, star_au(run, c), u, &s);
-                    let mut j = member_json(&m, c, &host, star_au(run, c), r_au, &s);
-                    j["why"] = nb.why.into();
-                    Some(j)
+            let bodies = parts
+                .iter()
+                .flat_map(|p| {
+                    p.u.map(|u| sse_small::notables(u, p.l))
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter_map(|nb| {
+                            let c =
+                                p.l.clouds
+                                    .iter()
+                                    .find(|c| c.address.to_string() == nb.cloud)?;
+                            let at = star_au(p.l, c);
+                            let m = sse_small::resolve(&seed, c, nb.rank, &p.host, at, p.u, &s);
+                            let mut j = member_json(&m, c, &p.host, at, r_au, &s);
+                            j["why"] = nb.why.into();
+                            Some(j)
+                        })
                 })
                 .collect();
             return Ok(Response::SmallBodyIs {
@@ -156,9 +213,10 @@ pub(crate) fn read(
     if k == 0 {
         return Err(err("bad_request", "members are ranked from 1"));
     }
-    let m = sse_small::resolve(&seed, c, k, &host, star_au(run, c), u, &s);
+    let at = star_au(p.l, c);
+    let m = sse_small::resolve(&seed, c, k, &p.host, at, p.u, &s);
     Ok(Response::SmallBodyIs {
-        body: Some(member_json(&m, c, &host, star_au(run, c), r_au, &s)),
+        body: Some(member_json(&m, c, &p.host, at, r_au, &s)),
         notables: None,
     })
 }
@@ -419,26 +477,14 @@ pub(crate) fn ring_ask_from_run(
             "this system has no formation run, so its rings have no makeup to read",
         )
     })?;
-    // Every disc's leftovers: the primary's, then each other star's in a
-    // multiple system (resolved_system lists the clouds of all of them, so a
-    // ring round a companion's world is asked for by the same address).
-    let all: Vec<&sse_formation::leftovers::Leftovers> = run
-        .leftovers
-        .iter()
-        .chain(run.others.iter().map(|o| &o.leftovers))
-        .collect();
-    if all.is_empty() {
+    let parts = parts(run);
+    if parts.is_empty() {
         return Err(err("no_formation", "this system's formation made no rings"));
     }
-    let (l, c) = all
-        .iter()
-        .find_map(|l| {
-            l.clouds
-                .iter()
-                .find(|c| c.address.to_string() == cloud && c.kind == "ring")
-                .map(|c| (*l, c))
-        })
+    let (p, c) = find_cloud(&parts, cloud)
+        .filter(|(_, c)| c.kind == "ring")
         .ok_or_else(|| err("not_found", format!("no ring {cloud} in this system")))?;
+    let l = p.l;
     let around = c.around.clone().unwrap_or_default();
     let w = l.worlds.iter().find(|w| w.id == around).ok_or_else(|| {
         err(
