@@ -9,7 +9,7 @@
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 20.000000007502077
+          "optical_depth": 20.00001619718342
         },
         {
           "colour": [
@@ -18,15 +18,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.02294601577370373
+          "optical_depth": 0.04351114601781186
         }
       ],
       "lat": 15.1,
       "lon": 120.3,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 97.10734658485907,
-        "ground_darkening": 0.9999999963241054
+        "ash_fall_mm": 74.46450762928586,
+        "ground_darkening": 0.9999996595173019
       }
     },
     {
@@ -38,15 +38,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.02294601577370373
+          "optical_depth": 0.04351114601781186
         }
       ],
       "lat": 15.1,
       "lon": 125.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 2.4789548086480804e-8,
-        "ground_darkening": 4.957909638392266e-9
+        "ash_fall_mm": 0.000034095988978491716,
+        "ground_darkening": 6.819174545036333e-6
       }
     },
     {
@@ -58,7 +58,7 @@
             0.14
           ],
           "kind": "ash",
-          "optical_depth": 2.5327394375882983
+          "optical_depth": 3.3458522635403978
         },
         {
           "colour": [
@@ -67,15 +67,15 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.01742135170863611
+          "optical_depth": 0.09069768961462912
         }
       ],
       "lat": 45.0,
       "lon": 14.0,
       "out": {
         "acid_rain": false,
-        "ash_fall_mm": 12.303294856207332,
-        "ground_darkening": 0.9146213296626874
+        "ash_fall_mm": 7.465147292420313,
+        "ground_darkening": 0.7753090684153682
       }
     },
     {
@@ -116,7 +116,7 @@
             0.93
           ],
           "kind": "spray",
-          "optical_depth": 0.024024458596794036
+          "optical_depth": 0.044927951392094385
         }
       ],
       "lat": 19.4,

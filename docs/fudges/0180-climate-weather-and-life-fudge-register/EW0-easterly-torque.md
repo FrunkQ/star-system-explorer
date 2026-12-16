@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| EW0 strength of the easterlies (`crates/sse-climate/src/circulation.rs` `Circulation::easterly_share`) | The easterly cells' wind is scaled so the surface torque, stress as u squared on a sine-shaped profile across each cell times the arm cos φ, balances the westerlies' over the year | The ground can give the air no net spin (Peixoto and Oort 1992, ch. 11); the cells' profiles are taken as half sines peaking mid-cell, not worked out, and the westerlies are taken at the eddy wind | Surface winds from the eddies' momentum flux convergence (the storm track's own profile) | stand-in, 15 Dec 2026 |

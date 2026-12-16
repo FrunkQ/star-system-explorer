@@ -2411,9 +2411,7 @@ fn snow_and_frost_follow_the_date() {
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
     // Any year will do: the dates step through it by quarters.
-    let now = r["at_s"]
-        .as_i64()
-        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let now = r["at_s"].as_i64().unwrap_or_else(crate::clock::present_s);
     let facts = r["facts"].as_object().unwrap().clone();
     // By 2° band of the north: [sea, frozen sea, land, white land] samples.
     // PQ15c: ground samples where lying snow or frost hides only part of the
@@ -2531,9 +2529,7 @@ fn frost_edge_mixes_ground_and_frost() {
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
-    let now = r["at_s"]
-        .as_i64()
-        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let now = r["at_s"].as_i64().unwrap_or_else(crate::clock::present_s);
     let facts = r["facts"].as_object().unwrap().clone();
     let (mars, _) = facts.iter().find(|(_, f)| f["name"] == "Mars").unwrap();
     // [snow share 0-255, albedo] of each northern sample.

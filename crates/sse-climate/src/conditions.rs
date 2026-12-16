@@ -84,6 +84,18 @@ pub struct Conditions {
     /// `land_by_lat`. Empty: the pack's `coasts_per_band`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coasts_by_lat: Vec<f64>,
+    /// EW1: share of each strip (as `land_by_lat`) that is sea deeper than
+    /// the shelf break (the ocean block's `deep_sea_m`): how far toward each
+    /// pole deep water reaches, where sinking water can go down. Empty:
+    /// not known, the sea is taken as deep wherever it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deep_by_lat: Vec<f64>,
+    /// EW1: share of each strip's longitudes (sectors about as wide as the
+    /// strip is tall) with deep sea somewhere in them: 1 where deep water
+    /// runs all the way round, a ring with no coast to hold a current back
+    /// (Drake Passage). Empty: not known, a strip with no land is a ring.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_by_lat: Vec<f64>,
     /// SH1: bodies and rings that pass between the world and its star.
     #[serde(default, skip_serializing_if = "crate::shade::Shade::is_empty")]
     pub shade: crate::shade::Shade,
@@ -206,4 +218,10 @@ pub struct Extra {
     /// W7c: coasts crossed going round each strip.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coasts_by_lat: Option<Vec<f64>>,
+    /// EW1: deep sea in equal latitude strips (see [`Conditions::deep_by_lat`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deep_by_lat: Option<Vec<f64>>,
+    /// EW1: deep sea all round, by strip (see [`Conditions::open_by_lat`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_by_lat: Option<Vec<f64>>,
 }

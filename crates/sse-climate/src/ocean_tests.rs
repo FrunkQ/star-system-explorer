@@ -1,6 +1,6 @@
 //! OC1: heat carried by the surface liquid's currents.
 
-use crate::ocean::{boundary_weight, shelf_gain};
+use crate::ocean::shelf_gain;
 use crate::*;
 use serde::Deserialize;
 
@@ -195,17 +195,7 @@ fn no_ocean_on_a_world_without_a_sea_or_without_land() {
 }
 
 #[test]
-fn the_basin_keeps_its_mean_and_shallow_seas_swing_more() {
-    for (basin, width) in [(5.0e6, 3.0e5), (1.0e6, 3.0e5), (2.0e5, 3.0e5)] {
-        let n = 2000;
-        let mean: f64 = (0..n)
-            .map(|i| boundary_weight((i as f64 + 0.5) / n as f64 * basin, basin, width))
-            .sum::<f64>()
-            / n as f64;
-        assert!(mean.abs() < 2e-3, "basin {basin}: mean {mean}");
-    }
-    assert!(boundary_weight(0.0, 5.0e6, 3.0e5) > 0.9);
-    assert!(boundary_weight(3.0e6, 5.0e6, 3.0e5) < 0.0);
+fn shallow_seas_swing_more() {
     let w = 2.0 * sse_core::math::PI / sse_core::sheet::YR_JULIAN;
     assert_eq!(shelf_gain(30.0, w, 4.18e6, 50.0, 4000.0), 1.0);
     let shelf = shelf_gain(30.0, w, 4.18e6, 50.0, 10.0);
@@ -213,20 +203,18 @@ fn the_basin_keeps_its_mean_and_shallow_seas_swing_more() {
 }
 
 #[test]
-fn a_place_off_the_cold_coast_is_colder_than_across_its_basin() {
+fn a_place_carries_its_own_sea_and_a_shelf_swings_more() {
     let cs = base_settings();
     let c = orbit(&cs, &earth(), 4500.0);
-    // Late northern winter, 57.5° N: off the boundary (west) coast against
-    // the far side of a 4000 km basin.
-    let g = c.ocean.as_ref().unwrap();
-    let width = g.at(&g.boundary_m, 57.5);
-    let west = boundary_weight(0.0, 4.0e6, width);
-    let east = boundary_weight(3.9e6, 4.0e6, width);
+    // EW1: each place's warmth or cold from the currents comes from the
+    // sea field over the map (sse-surface `ocean_cover::sea_field`; the
+    // cold coast against the far side is checked there on real-heights
+    // Earth). The climate adds what it is given.
     let p = Some(0.9);
-    let cold = c.sea_place(57.5, west, 3000.0, p).unwrap().sea_k;
-    let warm = c.sea_place(57.5, east, 3000.0, p).unwrap().sea_k;
-    assert!(warm > cold + 5.0, "east {warm:.1} K, west {cold:.1} K");
-    // And a shallow shelf beside the deep sea is colder in winter.
-    let shelf = c.sea_place(57.5, east, 15.0, p).unwrap().sea_k;
-    assert!(shelf < warm - 0.5, "shelf {shelf:.1} K, deep {warm:.1} K");
+    let open = c.sea_place(57.5, 0.0, 3000.0, p).unwrap().sea_k;
+    let warm = c.sea_place(57.5, 4.0, 3000.0, p).unwrap().sea_k;
+    assert!((warm - open - 4.0).abs() < 1e-9, "{warm} {open}");
+    // A shallow shelf beside the deep sea is colder in late winter.
+    let shelf = c.sea_place(57.5, 0.0, 15.0, p).unwrap().sea_k;
+    assert!(shelf < open - 0.5, "shelf {shelf:.1} K, deep {open:.1} K");
 }

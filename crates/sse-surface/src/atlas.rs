@@ -479,7 +479,7 @@ fn noise_rms() -> f64 {
 }
 
 /// Value noise on a 3D lattice, smooth interpolation, in [-1, 1].
-fn value_noise(key: u64, oct: u32, p: [f64; 3]) -> f64 {
+pub(crate) fn value_noise(key: u64, oct: u32, p: [f64; 3]) -> f64 {
     let f = [m::floor(p[0]), m::floor(p[1]), m::floor(p[2])];
     let t = [
         smooth(p[0] - f[0]),

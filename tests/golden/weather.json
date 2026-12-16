@@ -7,56 +7,56 @@
   "version": "weather-v1",
   "worlds": [
     {
-      "climate": "da7b88df381a8a895570126274983d8e345fdde01c9ff8805ee8476b4ad9d746",
+      "climate": "3d729383857bf26bebcdc6ee5854c4c6c3c4bc118c9cdad08067c90613079a07",
       "condensate": "water",
-      "field": "b785e9fd82e1d9867dd5fd91ae0a0be7b01e331ea89b5d048bf185f4363b5700",
+      "field": "0646e658078963977a4a79845323bcd521a0765950f3541ba7f47c6b8919cd4e",
       "regime": "earth-like",
       "world": "Earth"
     },
     {
-      "climate": "a838ced109e035d1139186bfcc89753b8b3c3f47afcb9c79536278e976897653",
+      "climate": "c91e4e5ba35381feb637c065269d2d2317ec322534ab48702d333baa19d60754",
       "condensate": "water",
-      "field": "55dde9e8096cb1da93b0315bf3e54c01b71b04ed2483d769ab41408689bc628c",
+      "field": "00266cc7aa77f132b355358dfa4cdd2d2106ceb5fa19f15cb64624b9d898acb1",
       "regime": "thin-air",
       "world": "Mars"
     },
     {
-      "climate": "e3f6a0772cd63cb905d9e6327bc92409ee5c00cef1edd16eca938f0b47a9686f",
+      "climate": "c2b6a6d92ae88540560beace6e726195b77e90cce3150360d18620dae0a8f023",
       "condensate": "sulphuric acid",
-      "field": "2f78485350d430ac034ec521dbc17f9a14a0c1333a2181cb29eedaeb69b6ce7a",
+      "field": "8a416b0407c992a96e68880875af1d8bd3f2c9c01a6268151bd611b4e5fc916f",
       "regime": "slow-rotator",
       "world": "Venus"
     },
     {
-      "climate": "e6b8ca21029f4e4c011e0539b51a7d8fbb6f12fb6e0bab0403558c043e98fcb2",
+      "climate": "1577ac0cc6b97b1c418ae67dc62a9a6d2fffbf806779e3df248fd871aa5822fa",
       "condensate": "methane",
-      "field": "8dce5d9ee35cb2d929668b2181ccc9edbdc0cdfaac9536d5e8c91b2a1b05f02e",
+      "field": "0d86be9181606626acaad14c53a018cdf6c84bd24264f4d27571602b33d0172d",
       "regime": "slow-rotator",
       "world": "Titan"
     },
     {
-      "climate": "d4e8dbcd01341bb36a4bc360a37c1548e69e8d7006dde1e48cf70bb47b180f76",
+      "climate": "eb4446dfc93cd995559d9e85dfae384911b6e94240c0a0db63d4040a9db48f82",
       "condensate": "water",
-      "field": "e8199c234ecd1d3d950e89851ec0117cc1efdde2101c23d87edcae1183218388",
+      "field": "7eba031bf2d8a8dbd2fd3e04eaabcc3f7836bd4dfc4ff8870dfdb38e5596ab8d",
       "regime": "tidally-locked",
       "world": "Locked temperate world"
     },
     {
-      "climate": "125977ca378d4b74face591ab375ba59b03c4972305e06318469827d8b3c36a0",
+      "climate": "b59096eaad495caef2483368841efe75371da23ab59137c8e13d73c2f7b7f004",
       "condensate": "water",
-      "field": "2f934c8ce16b0e5644043390339196f82b82a1b9937ba1db4386df98e5eebb85",
+      "field": "ac8f6b442af699cf86546bcdd18d59d765a56050c6790260306621a60134df77",
       "regime": "fast-rotator",
       "world": "Fast-spinning Earth"
     },
     {
-      "climate": "f94a57d48682ce3791b970efb9d982bb7eb37f293380d1098b454d9eece1a515",
+      "climate": "4e009c01550eaa7dc65d4ec0ed7361516debbf8b9805f8dba2b405e9d44a3f7e",
       "condensate": "",
       "field": "bf25d3abb1a0d8dbbf2edaf273cb6ec1ffe1a0d6d731534d671a9b09df5b4ce8",
       "regime": "airless",
       "world": "Moon"
     },
     {
-      "climate": "7c1d9fc0c4af1a35f25241332e66baccc520251e19ba4932c19f6de266fa824d",
+      "climate": "c7639ca6e09698df485c6bb5823117e0493dff4440bc056d63cb3709e1e2efc7",
       "condensate": "ammonia",
       "field": "c09da2accc744cb4585c8a3462e15bb49b17ade0e7235a774dba11043d599c28",
       "regime": "banded-giant",

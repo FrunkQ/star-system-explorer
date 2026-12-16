@@ -2156,6 +2156,88 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.orographic_rainout",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_rise",
+     "letter": "dz"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rain_out_share",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "rainout_height",
+     "letter": "H",
+     "default": 1500.0,
+     "range": [
+      100.0,
+      20000.0
+     ],
+     "description": "rise over which air lifted above the highest ground it has crossed since the sea loses all but 1/e of its water, m. A model value read off Earth's ranges: the Sierra Nevada and the Andes leave their lee basins with a fifth to a third of their latitude's rain (Roe 2005)."
+    }
+   ],
+   "references": [
+    "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; air forced up a range cools, condenses and rains out on the windward side, leaving the lee in a rain shadow. doi:10.1146/annurev.earth.33.092203.122541"
+   ],
+   "shown": "f = 1 − e^(−Δz/H)",
+   "equation": {
+    "name": "How much of the air's water a climb wrings out",
+    "formula": "f = 1 - exp(-max(dz, 0) / H)",
+    "inputs": {
+     "dz": {
+      "kind": "surface.air_rise",
+      "unit": "m",
+      "name": "height the air climbs above the highest ground it has crossed since the sea"
+     },
+     "H": {
+      "kind": "model.rainout_height",
+      "unit": "m",
+      "name": "rise that wrings out all but 1/e of the water"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.rain_out_share",
+      "unit": "1",
+      "name": "share of the air's water that falls on the windward slope"
+     }
+    },
+    "source": {
+     "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
+     "doi": "10.1146/annurev.earth.33.092203.122541",
+     "where": "orographic rain on the windward side and the rain shadow in the lee"
+    },
+    "explain": {
+     "curious": "Wind pushed up a mountain range cools and drops its rain on the near side, so the far side lies in a rain shadow: the Great Basin behind the Sierra Nevada, the Atacama behind the Andes.",
+     "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. Read by the surface's wetness march (EW1), one cell at a time downwind."
+    },
+    "examples": [
+     {
+      "dz": 0.0,
+      "H": 1500.0,
+      "f": 0.0
+     },
+     {
+      "dz": 1500.0,
+      "H": 1500.0,
+      "f": 0.6321205588285577
+     },
+     {
+      "dz": -300.0,
+      "H": 1500.0,
+      "f": 0.0
+     }
+    ]
+   }
   }
  ]
 }

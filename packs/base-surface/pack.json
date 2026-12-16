@@ -940,7 +940,7 @@
      "grid_deg": 2.0,
      "reach_km": 2500.0,
      "inland_km": 1500.0,
-     "barrier_m": 1500.0,
+     "recycle_share": 0.4,
      "wet_darkening": 0.3,
      "shadow_ice_max_bar": 0.001,
      "impact_ore_km": 100.0,

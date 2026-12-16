@@ -1,8 +1,8 @@
 {
   "report": [
-    "Wind 16 km/h from the east",
+    "Wind 21 km/h from the east",
     "Sky partly cloudy",
-    "Visibility 31 km"
+    "Visibility 28 km"
   ],
   "systems": [
     {
@@ -25,7 +25,7 @@
     {
       "count": 10,
       "day": 250.5,
-      "digest": "5d41b902837fd27732cdbf4d4f36fe2fb99d0f166b9633b46e17217bf2c090d0",
+      "digest": "ee0c45a9db239068958fa3e68bf3fd19eeb99f371a36cbb28429471ed6b95a5b",
       "ids": [
         "cyclone-n0-245-0",
         "cyclone-n0-246-0",
@@ -40,5 +40,5 @@
       ]
     }
   ],
-  "tile": "435a5b9ac00332d6a68e65b4de7438e7087a631162679e3cee7aed652f266ba8"
+  "tile": "b04e585a9236ebcb92398c39f77e3f0b5aa79f6209632c2d52b32420107caa5c"
 }

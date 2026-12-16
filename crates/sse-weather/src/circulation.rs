@@ -270,6 +270,13 @@ pub fn zonal_wind(_s: &WeatherSettings, circ: &Circulation, lat: f64) -> f64 {
     circ.prevailing_wind(lat)
 }
 
+/// The wind that steers a storm: the free air above the surface layer (the
+/// circulation's pattern wind, before surface drag slows it). EW0: this
+/// replaces the surface wind times 2.5, which only undid the old 0.4.
+pub fn steering_wind(circ: &Circulation, lat: f64) -> f64 {
+    circ.pattern_wind(lat)
+}
+
 fn deck_rule<'a>(
     s: &'a WeatherSettings,
     c: &Conditions,

@@ -323,7 +323,7 @@ pub fn trigger_storm(
     days: f64,
 ) -> Pin {
     let p = b.prepare(c, Date { day: from_day });
-    let u = crate::circulation::zonal_wind(&b.settings, &p.circ, lat) * 2.5;
+    let u = crate::circulation::steering_wind(&p.circ, lat);
     let (size, strength) = if kind == "tropical-cyclone" {
         (
             b.formations.tropical.size_km,

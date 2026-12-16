@@ -11327,6 +11327,110 @@
             ],
             "shown": "Hs = min(4.13×10⁻² √(gX/u*²), 211.5) u*²/g, Tp = min(0.651 (gX/u*²)^⅓, 239.8) u*/g, u* = U √C_D",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 5000000000000.0,
+                  "Psi": 15500000.0,
+                  "W": 2.542,
+                  "cv": 4100000.0,
+                  "dT": 5.0,
+                  "lam": 25.0
+                },
+                {
+                  "A": 5000000000000.0,
+                  "Psi": -1000000.0,
+                  "W": 0.0,
+                  "cv": 4100000.0,
+                  "dT": -2.0,
+                  "lam": 25.0
+                }
+              ],
+              "explain": {
+                "curious": "The warm water carried north by the ocean's overturning has to cool to near freezing before it is dense enough to sink, and the heat it gives up keeps the sea there open in winter, as off Norway.",
+                "science": "Water arriving ΔT above freezing at Ψ gives up c_v |Ψ| ΔT as it cools to freezing; spread over the band's sea against its exchange λ with the air, it holds that sea W warmer. The climate lets a band take the sink when its coldest sea, warmed by W, still reaches the winter ice margin (EW1)."
+              },
+              "formula": "W = cv * abs(Psi) * max(dT, 0) / (lam * A)",
+              "inputs": {
+                "A": {
+                  "kind": "ocean.band_sea_area",
+                  "name": "sea area of the band",
+                  "unit": "m2"
+                },
+                "Psi": {
+                  "kind": "ocean.overturning_transport",
+                  "name": "water the overturning brings",
+                  "unit": "m3 s-1"
+                },
+                "cv": {
+                  "kind": "ocean.heat_per_volume",
+                  "name": "heat per cubic metre of the liquid per kelvin",
+                  "unit": "J m-3 K-1"
+                },
+                "dT": {
+                  "kind": "ocean.water_above_freezing",
+                  "name": "how far above freezing it arrives",
+                  "unit": "K"
+                },
+                "lam": {
+                  "kind": "ocean.sea_air_exchange",
+                  "name": "the sea's heat exchange with the air",
+                  "unit": "W m-2 K-1"
+                }
+              },
+              "name": "How much the overturning's water warms the sea where it sinks",
+              "outputs": {
+                "W": {
+                  "kind": "ocean.sink_warming",
+                  "name": "how much warmer its sea stays while the water gives up that heat",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1029/98RG02739",
+                "text": "Marshall, J. and Schott, F. 1999, Reviews of Geophysics 37, 1",
+                "where": "deep water forms where the winter sea, cooled to near freezing, gives its heat to the air"
+              }
+            },
+            "id": "sse.ocean.overturning_sink_warming",
+            "inputs": [
+              {
+                "letter": "Psi",
+                "port": "overturning_transport"
+              },
+              {
+                "letter": "dT",
+                "port": "water_above_freezing"
+              },
+              {
+                "letter": "cv",
+                "port": "heat_per_volume"
+              },
+              {
+                "letter": "lam",
+                "port": "sea_air_exchange"
+              },
+              {
+                "letter": "A",
+                "port": "band_sea_area"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "sink_warming"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Toggweiler, J. R. and Samuels, B. 1995, Deep-Sea Research I 42, 477: the wind over an open ring of sea drives water north that must sink in the far hemisphere. doi:10.1016/0967-0637(95)00012-U",
+              "Marshall, J. and Schott, F. 1999, Reviews of Geophysics 37, 1: open-ocean deep convection happens where the winter sea gives its heat to the air at the ice margin. doi:10.1029/98RG02739"
+            ],
+            "shown": "W = c_v |Ψ| ΔT / (λ A)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.ocean",
@@ -14354,6 +14458,88 @@
               "Trumbo, S. K., Brown, M. E. and Hand, K. P. 2020, Astronomical Journal: endogenic and exogenic contributions to visible-wavelength spectra of Europa's trailing hemisphere; sulphur from outside on the trailing face."
             ],
             "shown": "P = max(0, (T + L)/2 + (T − L) c); S_s = 2 F_c max(c, 0) · m_S/m̄",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1500.0,
+                  "dz": 0.0,
+                  "f": 0.0
+                },
+                {
+                  "H": 1500.0,
+                  "dz": 1500.0,
+                  "f": 0.6321205588285577
+                },
+                {
+                  "H": 1500.0,
+                  "dz": -300.0,
+                  "f": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Wind pushed up a mountain range cools and drops its rain on the near side, so the far side lies in a rain shadow: the Great Basin behind the Sierra Nevada, the Atacama behind the Andes.",
+                "science": "Air lifted by Δz above any ground it has crossed since leaving the sea loses a share 1 − e^(−Δz/H) of its water, which falls on that windward slope; ground lower than that top lies in the lee and gets only what is left. Read by the surface's wetness march (EW1), one cell at a time downwind."
+              },
+              "formula": "f = 1 - exp(-max(dz, 0) / H)",
+              "inputs": {
+                "H": {
+                  "kind": "model.rainout_height",
+                  "name": "rise that wrings out all but 1/e of the water",
+                  "unit": "m"
+                },
+                "dz": {
+                  "kind": "surface.air_rise",
+                  "name": "height the air climbs above the highest ground it has crossed since the sea",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of the air's water a climb wrings out",
+              "outputs": {
+                "f": {
+                  "kind": "surface.rain_out_share",
+                  "name": "share of the air's water that falls on the windward slope",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev.earth.33.092203.122541",
+                "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
+                "where": "orographic rain on the windward side and the rain shadow in the lee"
+              }
+            },
+            "id": "sse.surface.orographic_rainout",
+            "inputs": [
+              {
+                "letter": "dz",
+                "port": "air_rise"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "rain_out_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 1500.0,
+                "description": "rise over which air lifted above the highest ground it has crossed since the sea loses all but 1/e of its water, m. A model value read off Earth's ranges: the Sierra Nevada and the Andes leave their lee basins with a fifth to a third of their latitude's rain (Roe 2005).",
+                "letter": "H",
+                "param": "rainout_height",
+                "range": [
+                  100.0,
+                  20000.0
+                ]
+              }
+            ],
+            "references": [
+              "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; air forced up a range cools, condenses and rains out on the windward side, leaving the lee in a rain shadow. doi:10.1146/annurev.earth.33.092203.122541"
+            ],
+            "shown": "f = 1 − e^(−Δz/H)",
             "version": "1.0.0"
           }
         ],
@@ -52707,6 +52893,20 @@
         "range": null
       },
       {
+        "description": "sea area of one latitude band",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.band_sea_area",
+        "range": null
+      },
+      {
         "description": "length of open water a wind blows over",
         "dim": [
           1,
@@ -52735,6 +52935,20 @@
         "range": null
       },
       {
+        "description": "heat a cubic metre of the sea's liquid holds per kelvin",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "ocean.heat_per_volume",
+        "range": null
+      },
+      {
         "description": "how far a solution departs from ideal in lowering its solvent's activity (1: ideal)",
         "dim": [
           0,
@@ -52746,6 +52960,20 @@
           0
         ],
         "id": "ocean.osmotic_coefficient",
+        "range": null
+      },
+      {
+        "description": "water the ocean's overturning carries across a latitude each second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.overturning_transport",
         "range": null
       },
       {
@@ -52763,6 +52991,20 @@
         "range": null
       },
       {
+        "description": "heat the sea gives the air per square metre per kelvin of difference",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "ocean.sea_air_exchange",
+        "range": null
+      },
+      {
         "description": "significant wave height: the mean of the highest third of the waves",
         "dim": [
           1,
@@ -52774,6 +53016,20 @@
           0
         ],
         "id": "ocean.significant_wave_height",
+        "range": null
+      },
+      {
+        "description": "how much warmer the sea stays where the overturning's water sinks and gives up its heat",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ocean.sink_warming",
         "range": null
       },
       {
@@ -52816,6 +53072,20 @@
           0
         ],
         "id": "ocean.sulfate_rel",
+        "range": null
+      },
+      {
+        "description": "how far above its freezing point sea water arrives",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ocean.water_above_freezing",
         "range": null
       },
       {
@@ -57351,6 +57621,20 @@
         "range": null
       },
       {
+        "description": "height air climbs above the highest ground it has crossed since leaving the sea",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_rise",
+        "range": null
+      },
+      {
         "description": "temperature of the air at the ground in one place (K)",
         "dim": [
           0,
@@ -57684,6 +57968,20 @@
           0
         ],
         "id": "surface.radiation_power",
+        "range": null
+      },
+      {
+        "description": "share of the air's water a climb wrings out onto the windward slope, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.rain_out_share",
         "range": null
       },
       {
