@@ -12,7 +12,7 @@ ground package may try to make it (no bending heights down to fake a hole). Wher
 hands over to a **solid** through one slot (`packages/renderer/src/ground-solids.ts`):
 
 1. **Holes.** A solid lists where the height-map ground is removed: strips along a line, or discs, in site metres.
-   The ground's fragment stage discards exactly there (`gpu-ground.ts`, the nearest 48 to the eye). Any later
+   The ground's fragment stage discards exactly there (`gpu-ground.ts`: every hole, a grid over them listing the holes that reach each cell, `holeGridOf`). Any later
    ground layer (materials GU4, rocks GU5, living cover, landing marks) is drawn by the same ground and so is cut
    by the same holes for free: never scatter onto, or stamp across, a hole.
 2. **Its own surfaces.** A solid brings a mesh in the site's frame that meets the ground at the edge of its holes.
