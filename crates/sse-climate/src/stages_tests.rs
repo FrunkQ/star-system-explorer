@@ -5,7 +5,7 @@
 use crate::stages;
 use crate::*;
 use serde::Deserialize;
-use sse_flow::{AtomRegistry, Context, Env, Flow, FlowDoc, InputValue, Val};
+use sse_flow::{AtomRegistry, Context, Env, Flow, FlowDoc, Val};
 use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
