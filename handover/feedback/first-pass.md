@@ -121,8 +121,14 @@ Examples of the register:
 - Follow that repository's own rules: SSE4 `CLAUDE.md` and `handover/START-HERE.md` (merge with every cloud check and
   "PC GPU" green on the head; never red); SSE3 `CLAUDE.md` (its own worktree off `origin/beta`, version bump,
   changelog line); Explorers its own `CLAUDE.md`.
-- The pull request says `Fixes FrunkQ/<repo>#<n>` for each report, so merging closes it. Then label it
-  `fixed in beta` and comment once: fixed, and on the beta site now.
+- The pull request says `Fixes FrunkQ/<repo>#<n>` for each report, so merging closes it. Any thread that fixes a
+  report does the same, so the next run finds it (section 1, step 3) whoever made the fix.
+- **Thank the reporter and say what it was** (Alex, 17 Dec 2026). When a report closes by a merged fix, label it
+  `fixed in beta` and comment once: thanks by name, what the cause was in one or two plain sentences a GM would follow
+  (read the fixing pull request; no file paths unless the reporter is clearly a developer), and that it is on the beta
+  site now. For example: "Thanks @someone, good catch. Sizes only asked for pictures of the worlds in the system you
+  were in, so anything brought over from another system never got drawn and stayed grey. Each world now gets its face
+  from its home system. It's on the beta site now."
 - **Released.** When a release tag is cut (`v4.x.y`), each closed issue labelled `fixed in beta` gets one comment
   naming the release, and the label comes off.
 - **Every move gets one short comment**, so GitHub tells the reporter: received and sorted, green-lit and into which
