@@ -38,7 +38,8 @@ async function issues(repo, label) {
 
 const now = new Date().toISOString();
 const all = async (label) => (await Promise.all(spec.repos.map((r) => issues(r, label)))).flat();
-const reports = await all("new");
+// A parked report comes back once Alex trusts its reporter (17 Dec 2026, issue 1223).
+const reports = [...(await all("new")), ...(await all("parked")).filter((r) => trusted.includes(r.user) && !r.labels.includes("new"))];
 const accounts = {};
 for (const who of new Set(reports.map((r) => r.user))) {
   try {
