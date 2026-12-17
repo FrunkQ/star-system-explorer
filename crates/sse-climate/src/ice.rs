@@ -98,6 +98,7 @@ fn day_swing(
 
 /// The ice's surface temperature in each season of `k`, band by band: its
 /// daily mean and its day's swing, K.
+// code block: sse.climate.lasting_ice
 pub(crate) fn ice_temps(cs: &ClimateSettings, k: &Climate, albedo: f64) -> Vec<Vec<(f64, f64)>> {
     let c = &k.conditions;
     // The patch radiates from its own surface, ε σ T⁴, with the world's
@@ -162,6 +163,7 @@ pub(crate) fn ice_temps(cs: &ClimateSettings, k: &Climate, albedo: f64) -> Vec<V
 }
 
 /// Every substance of `k`'s air whose ice would last somewhere.
+// code block: sse.climate.lasting_ice
 pub fn lasting_ice(cs: &ClimateSettings, k: &Climate) -> Vec<LastingIce> {
     let c = &k.conditions;
     if !c.solid_surface || c.pressure_bar <= 0.0 || k.seasons.is_empty() {

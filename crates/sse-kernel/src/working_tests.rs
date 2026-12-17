@@ -235,3 +235,20 @@ fn a_code_block_keeps_its_working() {
         "{r}"
     );
 }
+
+/// CB2: a climate stage, a code block from a crate above the physics, is
+/// locked the same way.
+#[test]
+fn a_climate_stage_keeps_its_working() {
+    let mut k = crate::Kernel::new();
+    let mut c = campaign(corrected("g"), "local.gravity-corrected");
+    c["provides"]["blocks"][0]["id"] = json!("sse.climate.energy_balance");
+    let r = load(&mut k, Some(c));
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    assert!(
+        r.to_string().contains(
+            "block sse.climate.energy_balance's working is kernel code: change it in a PR or a fork"
+        ),
+        "{r}"
+    );
+}

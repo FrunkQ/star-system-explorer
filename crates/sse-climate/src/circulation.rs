@@ -70,6 +70,7 @@ fn deg(x: f64) -> f64 {
 }
 
 /// The regime and cell layout.
+// code block: sse.climate.circulation
 pub fn circulation(cs: &ClimateSettings, c: &Conditions) -> Circulation {
     let cc = &cs.circulation;
     let omega = c.spin_rate();
@@ -200,6 +201,7 @@ impl Circulation {
     /// drag holds it down: the eddy wind across each cell, peaking at its
     /// middle (the storm track, where the eddies' momentum lands, in an
     /// eddy-driven cell).
+    // code block: sse.climate.circulation
     pub fn pattern_wind(&self, lat_deg: f64) -> f64 {
         let a = lat_deg.abs();
         let e = &self.edges_deg;

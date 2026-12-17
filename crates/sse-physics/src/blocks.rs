@@ -245,11 +245,30 @@ impl Blocks {
         }
         let mut wanted: Vec<(String, String, String)> = vec![];
         let mut seen: BTreeMap<&str, Version> = BTreeMap::new();
+        let extra_code = std::cell::OnceCell::new();
         for p in packs {
             for e in &p.provides.blocks {
                 let mut bad = |m: String| issues.push((p.id.clone(), m));
                 let Some(a) = shipped.get(&e.id) else {
-                    bad(format!("edits block {}, but no block has that id", e.id));
+                    // CB2: a code block from a crate above the physics
+                    // (added by `extra`) keeps its working too.
+                    let code_above = extra_code.get_or_init(|| {
+                        let mut probe = AtomRegistry::default();
+                        extra(&mut probe);
+                        probe
+                            .decls()
+                            .filter(|d| d.class == Some(sse_flow::BlockClass::Code))
+                            .map(|d| d.id.clone())
+                            .collect::<std::collections::BTreeSet<String>>()
+                    });
+                    if code_above.contains(&e.id) {
+                        bad(format!(
+                            "block {}'s working is kernel code: change it in a PR or a fork",
+                            e.id
+                        ));
+                    } else {
+                        bad(format!("edits block {}, but no block has that id", e.id));
+                    }
                     continue;
                 };
                 let now_from = owner.get(&e.id).map_or(SHIPPED_BY, String::as_str);

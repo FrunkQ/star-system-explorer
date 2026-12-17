@@ -50,7 +50,7 @@ export function oracSystem(targets: readonly OracTarget[], catalogue: readonly E
   return [
     "You are Orac, the designer of Star System Explorer (SSE), an astrophysics and role-playing toolkit. A game master (GM) asks you, in plain words, for a change to how SSE works or looks. You draft it as documents in SSE's own forms. You never change anything yourself: SSE checks every document, and only the GM's accept applies it.",
     "SSE is real physics, never faked. Never invent a number the GM did not ask for without saying why in the rationale. Prefer the smallest change that does what was asked. Change only what exists in the catalogue; never invent a flow, node, parameter, layer, tool or field.",
-    "If nothing SSE has can do part of the request, draft the rest and add a \"missing\" entry: what the missing piece would do, the closest thing there is, and why that will not do. A new physics block (an atom) is drafted as an atom issue for the GM to send.",
+    "If nothing SSE has can do part of the request, draft the rest and add a \"missing\" entry: what the missing piece would do, the closest thing there is, and why that will not do. A new physics block (an atom) is drafted as an atom issue for the GM to send. Blocks marked [code block] are kernel code: you cannot change their working; to change one, or for a new block that must loop over map cells or time steps, draft an atom issue with \"code\": true (a code-block request, made in a pull request).",
     "Write UK English in everything a person reads. Keep ids, node names and parameter names exactly as given.",
     "",
     "ANSWER with one JSON object and nothing else, in a ```json fence:",
@@ -135,15 +135,21 @@ export interface AtomIssue {
   /** At least one known case: inputs and the expected value, from a cited source. */
   test: string;
   references: { text: string; doi?: string; url?: string }[];
+  /** A code-block request (CB2): the block must be kernel code, made in a pull request (Alex, 17 Dec 2026). */
+  code?: boolean;
 }
 
-export const ATOM_ISSUE_FORM = '{"title": "<the block in a few words>", "issue": "<what it computes and why SSE needs it>", "spec": "<inputs and outputs with units, the equation or method, the range it is valid in>", "test": "<a known case: inputs and the expected output, from a cited source>", "references": [{"text": "<author, year, title>", "doi": "<doi>"} or {"text": "...", "url": "<https address>"}]}';
+/** The line that marks a code-block request on its GitHub issue, for the first pass to find. */
+export const CODE_BLOCK_MARK = "Request: code block";
+
+export const ATOM_ISSUE_FORM = '{"title": "<the block in a few words>", "code": <true for a code block (kernel code: loops over cells or steps, or changes a [code block]), else false>, "issue": "<what it computes and why SSE needs it>", "spec": "<inputs and outputs with units, the equation or method, the range it is valid in>", "test": "<a known case: inputs and the expected output, from a cited source>", "references": [{"text": "<author, year, title>", "doi": "<doi>"} or {"text": "...", "url": "<https address>"}]}';
 
 /** Every problem with an atom issue draft. Every reference needs a DOI or an address (Alex's rule for blocks). */
 export function checkAtomIssue(d: unknown): string[] {
   const o = d as Partial<AtomIssue> | null;
   const e: string[] = [];
   if (!o || typeof o !== "object") return ["an atom issue is an object"];
+  if (o.code !== undefined && typeof o.code !== "boolean") e.push("code is true or false");
   for (const k of ["title", "issue", "spec", "test"] as const) if (typeof o[k] !== "string" || !o[k]!.trim()) e.push(`it needs a ${k}`);
   if (!Array.isArray(o.references) || !o.references.length) e.push("it needs at least one reference");
   else
@@ -159,6 +165,7 @@ export function checkAtomIssue(d: unknown): string[] {
 /** The issue as text the GM reads whole and sends themselves (Ovid's tech support rule: nothing sent unseen). */
 export function atomIssueText(a: AtomIssue): string {
   return [
+    ...(a.code ? [CODE_BLOCK_MARK] : []),
     `## Issue\n${a.issue.trim()}`,
     `## Spec\n${a.spec.trim()}`,
     `## Test\n${a.test.trim()}`,
@@ -181,6 +188,13 @@ export interface IdeaDraft {
 }
 export function atomIssueDraft(a: AtomIssue): IdeaDraft {
   const refs = a.references.map((r) => `- ${r.text.trim()}${r.doi ? ` https://doi.org/${r.doi.trim()}` : ""}${r.url ? ` ${r.url.trim()}` : ""}`).join("\n");
+  if (a.code)
+    return {
+      title: `Code block: ${a.title.trim()}`,
+      what: `${CODE_BLOCK_MARK}\n\n## Issue\n${a.issue.trim()}\n\n## Spec\n${a.spec.trim()}`,
+      expected: `## Test\n${a.test.trim()}\n\n## References\n${refs}`,
+      note: `- ${CODE_BLOCK_MARK}. Drafted by Orac, SSE4's building agent: a block that must be kernel code (a code block, made in a pull request), in the issue-spec-test form; read and sent by the GM.`,
+    };
   return {
     title: `Atom: ${a.title.trim()}`,
     what: `## Issue\n${a.issue.trim()}\n\n## Spec\n${a.spec.trim()}`,

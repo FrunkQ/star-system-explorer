@@ -59,6 +59,7 @@ pub fn ten_metre_of(
 /// The circulation's own 10 m wind per band before the ground's drag holds
 /// it down: its pattern wind and the storms' spread, m/s (at the bands'
 /// temperatures `t_k`, or the world's mean temperature).
+// code block: sse.climate.ground_wind
 pub fn pattern(
     cs: &ClimateSettings,
     c: &Conditions,
@@ -139,6 +140,7 @@ pub fn drag_scale(cs: &ClimateSettings, cl: &Climate, mean: &[f64], gust: &[f64]
 }
 
 /// [`drag_scale`] from the parts of a climate it reads.
+// code block: sse.climate.ground_wind
 pub fn drag_scale_of(
     cs: &ClimateSettings,
     c: &Conditions,

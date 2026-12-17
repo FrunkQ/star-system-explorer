@@ -158,6 +158,10 @@ export interface AtomInfo {
   params: { name: string; default: number; range: [number, number] | null; dim: string; description: string }[];
   references: { text: string; doi?: string; url?: string }[];
   explain: { curious?: string; science?: string; formula?: string };
+  /** A code block (CB2): its working is kernel code, read-only here; a PR or a fork changes it. */
+  code?: boolean;
+  /** Logic, engine or code; absent for a physics block on numbers. */
+  class?: "logic" | "engine" | "code";
 }
 
 /** RW16a: what the small-body designer pins (kernel `make_small_body`); everything left out the field decides. */

@@ -69,6 +69,10 @@ pub enum BlockClass {
     Logic,
     /// A dedicated engine behind a block face, with its own editor.
     Engine,
+    /// A code block (CB1, CB2; Alex 17 Dec 2026): physics worked in kernel
+    /// code, shown in the chain with its ports, sources and words; its
+    /// working is changed only in a PR or a fork.
+    Code,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

@@ -330,6 +330,7 @@ impl Emission {
 
 use crate::exchange::SIGMA_SB;
 
+// code block: sse.climate.energy_balance
 pub(crate) fn grid(cs: &ClimateSettings, c: &Conditions) -> Grid {
     let lat = lats(cs);
     let n = lat.len();
@@ -953,6 +954,7 @@ pub fn diagnose(cs: &ClimateSettings, c: &Conditions, q: &[f64], t: &[f64], alb:
 /// As [`diagnose`], with the sea column's temperature when the world runs
 /// two columns (W7c): the sea evaporates at its own temperature, not the
 /// band's.
+// code block: sse.climate.energy_balance
 pub fn diagnose_two(
     cs: &ClimateSettings,
     c: &Conditions,
@@ -1075,6 +1077,7 @@ pub fn frost_k(sub: &Substance, p_pa: f64) -> f64 {
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+// code block: sse.climate.energy_balance
 fn moisture(
     cs: &ClimateSettings,
     c: &Conditions,
