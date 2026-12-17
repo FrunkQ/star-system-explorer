@@ -213,10 +213,7 @@ pub fn stages() -> Vec<Stage> {
             "crates/sse-climate/src/climate.rs::year",
             vec![
                 cond(),
-                Port {
-                    dim: Dimension::TIME,
-                    ..port("epoch", "time.epoch", Shape::Number)
-                },
+                port("key", "climate.key", Shape::Text),
                 seasons(),
                 recs("exchange", "climate.exchange"),
                 rec("circulation", "climate.circulation"),
@@ -224,16 +221,16 @@ pub fn stages() -> Vec<Stage> {
             ],
             vec![climate()],
             &[NC79],
-            "Gathers the seasons into the year: mean, coldest and warmest temperature by band, rain and evaporation in metres a year, and why.",
+            "Gathers the seasons into the year (labelled with the climate's key, which names the world and date): mean, coldest and warmest temperature by band, rain and evaporation in metres a year, and why.",
             "The year's means and ranges from the seasons, rain and evaporation in metres of the world's own liquid a year, the land's share of each band, and the explanation lines.",
             |cs, v| {
                 let c: Conditions = read(v, 0, "conditions")?;
-                let epoch_s = v.get(1).and_then(Val::num).ok_or("no epoch")?;
+                let key = v.get(1).and_then(Val::text).ok_or("no key")?.to_string();
                 let s = read(v, 2, "seasons")?;
                 let ex = read_maybe(v, 3, "exchange")?;
                 let cl: Circulation = read(v, 4, "circulation")?;
                 let ocean = read_maybe(v, 5, "ocean")?;
-                Ok(vec![Val::from_serde(&climate::year(cs, &c, climate::orbit_key_at(&c, epoch_s), s, ex, cl, ocean))?])
+                Ok(vec![Val::from_serde(&climate::year(cs, &c, key, s, ex, cl, ocean))?])
             },
         ),
         stage(
@@ -270,7 +267,7 @@ pub fn ids() -> Vec<String> {
     stages().iter().map(|s| s.decl.id.clone()).collect()
 }
 
-/// The kinds the stages' ports carry (records, and the date in seconds), for
+/// The kinds the stages' ports carry (records, and the climate's key), for
 /// a context that compiles the flow.
 pub fn kinds() -> std::collections::BTreeMap<String, sse_core::QuantityKind> {
     let mut out = std::collections::BTreeMap::new();

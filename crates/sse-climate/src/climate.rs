@@ -175,12 +175,6 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
     with_ground_wind(cs, out)
 }
 
-/// The orbit climate's key at a date on the one time axis, seconds
-/// (the code block `sse.climate.year` takes the date this way).
-pub fn orbit_key_at(c: &Conditions, epoch_s: f64) -> String {
-    key(c, Level::Orbit, epoch_s / (1.0e6 * YEAR_S))
-}
-
 /// Stage: the energy balance through the year (North and Coakley 1979),
 /// with the exchange between two substances when the world has one: each
 /// season's state, and the exchange.

@@ -54,22 +54,17 @@ fn world_climate_flow_is_the_kernel() {
     let flow = Flow::compile(doc, &cx).unwrap_or_else(|e| panic!("{e:?}"));
     let cs = settings();
     let epoch = 4567.0;
-    let epoch_s = epoch * 1.0e6 * sse_core::sheet::YR_JULIAN;
     let mut checked = vec![];
     for c in worlds() {
         if !["Earth", "Mars", "Titan", "Venus"].contains(&c.label.as_str()) {
             continue;
         }
         let kernel = climate::orbit(&cs, &c, epoch);
-        let mut num = BTreeMap::new();
-        num.insert(
-            "epoch".to_string(),
-            InputValue {
-                q: sse_core::Quantity::si(epoch_s, sse_core::Dimension::TIME),
-                source: sse_flow::SourceLabel::Authored,
-            },
-        );
-        let typed = BTreeMap::from([("conditions".to_string(), Val::from_serde(&c).unwrap())]);
+        let num = BTreeMap::new();
+        let typed = BTreeMap::from([
+            ("conditions".to_string(), Val::from_serde(&c).unwrap()),
+            ("key".to_string(), Val::Text(kernel.key.clone())),
+        ]);
         let ev = flow
             .eval_with(&cx, &num, &typed, &Env::empty())
             .unwrap_or_else(|e| panic!("{}: {e:?}", c.label));

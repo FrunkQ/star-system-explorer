@@ -10,8 +10,9 @@
       "shape": "record"
     },
     {
-      "name": "epoch",
-      "kind": "time.epoch"
+      "name": "key",
+      "kind": "climate.key",
+      "shape": "text"
     }
   ],
   "nodes": [
@@ -62,8 +63,8 @@
       "to": "year.conditions"
     },
     {
-      "from": "in.epoch",
-      "to": "year.epoch"
+      "from": "in.key",
+      "to": "year.key"
     },
     {
       "from": "heat.seasons",
