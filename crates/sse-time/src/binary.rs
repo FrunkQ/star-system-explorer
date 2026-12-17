@@ -84,11 +84,18 @@ fn one() -> f64 {
     1.0
 }
 
-/// Eggleton 1983: Roche lobe radius over separation, for mass ratio q = M_donor / M_accretor.
+/// Roche lobe radius over separation, for mass ratio q = M_donor /
+/// M_accretor: block `sse.orbit.roche_lobe` (Eggleton 1983) at unit
+/// separation (BE6h). No lobe (zero) where the block refuses.
 pub fn roche_fraction(q: f64) -> f64 {
-    let q3 = m::cbrt(q);
-    let q23 = q3 * q3;
-    0.49 * q23 / (0.6 * q23 + m::ln(1.0 + q3))
+    roche_lobe(q, 1.0)
+}
+
+/// Roche lobe radius in the separation's unit: block `sse.orbit.roche_lobe`.
+pub fn roche_lobe(q: f64, a: f64) -> f64 {
+    sse_physics::run("sse.orbit.roche_lobe", &[q, a])
+        .map(|v| v[0])
+        .unwrap_or(0.0)
 }
 
 /// Critical mass ratio above which transfer is unstable.

@@ -78,7 +78,7 @@ fn show_streams() {
 fn a_roche_surface_is_the_lobe_when_full_and_round_when_small() {
     for q in [0.3, 1.0, 3.0] {
         let full = roche_shape(q, 1.0);
-        let eggleton = sse_atoms::binary::roche_lobe(1.0 / q, 1.0);
+        let eggleton = crate::binary::roche_fraction(1.0 / q);
         assert!(
             (full.equivalent / eggleton - 1.0).abs() < 0.015,
             "q {q}: {} against Eggleton's {eggleton}",
