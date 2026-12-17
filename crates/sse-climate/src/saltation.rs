@@ -73,15 +73,15 @@ pub struct Laws {
 impl Laws {
     /// Take the sand laws in force (inside the call that installed them).
     pub fn take() -> Laws {
-        let l = |id: &str| sse_physics::law(id).ok();
+        let held = |id: &str| sse_physics::law(id).ok();
         Laws {
-            threshold: l("sse.surface.saltation_threshold"),
-            thin: l("sse.surface.thin_air_threshold_ratio"),
-            viscosity: l("sse.air.lennard_jones_viscosity"),
-            wall: l("sse.surface.wall_wind"),
-            weibull: l("sse.surface.weibull_exceedance"),
-            impact: l("sse.surface.saltation_impact_threshold"),
-            share: l("sse.surface.saltation_transport_share"),
+            threshold: held("sse.surface.saltation_threshold"),
+            thin: held("sse.surface.thin_air_threshold_ratio"),
+            viscosity: held("sse.air.lennard_jones_viscosity"),
+            wall: held("sse.surface.wall_wind"),
+            weibull: held("sse.surface.weibull_exceedance"),
+            impact: held("sse.surface.saltation_impact_threshold"),
+            share: held("sse.surface.saltation_transport_share"),
         }
     }
 }
