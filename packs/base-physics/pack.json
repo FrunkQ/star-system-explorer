@@ -5089,6 +5089,1714 @@
             ],
             "shown": "a = √(T_west / T_east)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.3,
+                  "E": 10.012856197810702,
+                  "O": 0.0000709,
+                  "R": 191.0,
+                  "Ro": 0.05207413427555274,
+                  "T": 210.0,
+                  "U": 25.032140494526754,
+                  "Ut": 25.032140494526754,
+                  "a": 3390000.0,
+                  "s": 0.4
+                },
+                {
+                  "D": 0.05,
+                  "E": 33.512385770040304,
+                  "O": 2.99e-7,
+                  "R": 191.0,
+                  "Ro": 536.2627036130773,
+                  "T": 735.0,
+                  "U": 83.78096442510076,
+                  "Ut": 1940.1448354017523,
+                  "a": 6050000.0,
+                  "s": 0.4
+                }
+              ],
+              "explain": {
+                "curious": "A slowly spinning world lets its warm equator's air run straight to the poles; a fast one turns it sideways into jets.",
+                "science": "The thermal wind of a contrast Δ_H on a world of radius a spinning at Ω is U = R T₀ Δ_H / (2Ωa), and the thermal Rossby number its share of the spin, Ro_T = U / (2Ωa). Where Ro_T is large (no spin to speak of) the wind is capped by what the same contrast drives with no spin, √(R T₀ Δ_H). The eddies carry a share s of it (W7b)."
+              },
+              "formula": "F = R * T * D\nW = 2 * O * a\nRo = F / (W * W)\nUt = F / W\nU = min(Ut, sqrt(F))\nE = s * U",
+              "inputs": {
+                "D": {
+                  "kind": "climate.equator_pole_contrast_share",
+                  "name": "the pole-to-equator contrast as a share of the mean temperature",
+                  "unit": "1"
+                },
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the world's spin rate",
+                  "unit": "s-1"
+                },
+                "R": {
+                  "kind": "air.specific_gas_constant",
+                  "name": "the air's gas constant per kilogram",
+                  "unit": "J kg-1 K-1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the world's mean surface temperature",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "climate.eddy_wind_share",
+                  "name": "the share of the wind scale the eddies carry",
+                  "unit": "1"
+                }
+              },
+              "name": "The wind a world's pole-to-equator contrast drives, against its spin",
+              "outputs": {
+                "E": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the eddies' wind",
+                  "unit": "m s-1"
+                },
+                "Ro": {
+                  "kind": "climate.thermal_rossby_number",
+                  "name": "the thermal Rossby number",
+                  "unit": "1"
+                },
+                "U": {
+                  "kind": "climate.wind_scale",
+                  "name": "the wind scale every other length reads",
+                  "unit": "m s-1"
+                },
+                "Ut": {
+                  "kind": "climate.thermal_wind_speed",
+                  "name": "the thermal wind before the cap",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2010JE003587",
+                "text": "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008",
+                "where": "eq. 3.3b, the thermal Rossby number"
+              }
+            },
+            "id": "sse.climate.thermal_wind",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "specific_gas_constant"
+              },
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "D",
+                "port": "contrast_share"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "s",
+                "port": "eddy_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Ro",
+                "port": "thermal_rossby"
+              },
+              {
+                "letter": "Ut",
+                "port": "thermal_wind"
+              },
+              {
+                "letter": "U",
+                "port": "wind_scale"
+              },
+              {
+                "letter": "E",
+                "port": "eddy_wind"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "spin_rate",
+                "says": "spin rate"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008: the transition to superrotation in terrestrial atmospheres; the thermal Rossby number R T0 dH / (2 Omega a)^2. doi:10.1029/2010JE003587"
+            ],
+            "shown": "Ro_T = R T₀ Δ_H / (2Ωa)², U = min(R T₀ Δ_H / 2Ωa, √(R T₀ Δ_H))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Ro": 0.05,
+                  "S": 0.0024937655860349135,
+                  "c": 1.0,
+                  "k": 2.0
+                },
+                {
+                  "Ro": 30.0,
+                  "S": 0.9988901220865705,
+                  "c": 1.0,
+                  "k": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "Venus's and Titan's upper air circles the world far faster than the ground turns.",
+                "science": "Super-rotation turns on as the thermal Rossby number passes about 1 (Mitchell and Vallis 2010): strength x^k / (1 + x^k), x = Ro_T / Ro_c (W7b)."
+              },
+              "formula": "x = Ro / c\np = max(x, 0) ^ k\nS = p / (1 + p)",
+              "inputs": {
+                "Ro": {
+                  "kind": "climate.thermal_rossby_number",
+                  "name": "the thermal Rossby number",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "climate.super_rotation_critical",
+                  "name": "the thermal Rossby number where super-rotation is half on",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "climate.super_rotation_steepness",
+                  "name": "how sharply it turns on",
+                  "unit": "1"
+                }
+              },
+              "name": "How strongly the upper air races ahead of the ground",
+              "outputs": {
+                "S": {
+                  "kind": "climate.super_rotation",
+                  "name": "super-rotation's strength, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2010JE003587",
+                "text": "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008",
+                "where": "super-rotation sets in as the thermal Rossby number passes about 1"
+              }
+            },
+            "id": "sse.climate.super_rotation_strength",
+            "inputs": [
+              {
+                "letter": "Ro",
+                "port": "thermal_rossby"
+              },
+              {
+                "letter": "c",
+                "port": "critical"
+              },
+              {
+                "letter": "k",
+                "port": "steepness"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "strength"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "critical",
+                "says": "critical number"
+              }
+            ],
+            "references": [
+              "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008: the transition to superrotation in terrestrial atmospheres; the thermal Rossby number R T0 dH / (2 Omega a)^2. doi:10.1029/2010JE003587"
+            ],
+            "shown": "S = x^k / (1 + x^k), x = Ro_T / Ro_c",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.364811588333258,
+                  "G": 2.3822592907218745e-6,
+                  "H": 40000.0,
+                  "N": 0.006523849021904634,
+                  "O": 0.0000709,
+                  "T": 210.0,
+                  "U": 20.0,
+                  "c": 770.0,
+                  "f": 0.31,
+                  "g": 3.71,
+                  "p": 610.0,
+                  "q": 0.00010026774157225245,
+                  "s": 0.5,
+                  "tr": 241088.796914699
+                }
+              ],
+              "explain": {
+                "curious": "Storms feed on the contrast between warm and cold air, but thin air forgets that contrast quickly by radiating it away.",
+                "science": "The buoyancy frequency of a troposphere a share s from neutral to isothermal is N² = (g/T)(g/c_p) s. Storms grow at σ = 0.31 f (dU/dz) / N (Lindzen and Farrell 1980), f at 45 degrees, against radiative damping over τ_rad = c_p p / (g σ T³) (Koll and Abbot 2016); the strength is σ τ / (1 + σ τ) (W7b)."
+              },
+              "formula": "N = sqrt(g / T * g / c * s)\nq = sqrt(2) * O\nG = f * q * (U / H) / N\ntr = c * p / (g * sigma * T * T * T)\nB = G * tr / (1 + G * tr)",
+              "inputs": {
+                "H": {
+                  "kind": "climate.troposphere_depth",
+                  "name": "the troposphere's depth",
+                  "unit": "m"
+                },
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the world's spin rate",
+                  "unit": "s-1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the world's mean surface temperature",
+                  "unit": "K"
+                },
+                "U": {
+                  "kind": "climate.wind_scale",
+                  "name": "the wind scale",
+                  "unit": "m s-1"
+                },
+                "c": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity per kilogram",
+                  "unit": "J kg-1 K-1"
+                },
+                "f": {
+                  "kind": "climate.lindzen_farrell_factor",
+                  "name": "Lindzen and Farrell's factor",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the surface pressure",
+                  "unit": "Pa"
+                },
+                "s": {
+                  "kind": "climate.stable_share",
+                  "name": "how far the troposphere sits from neutral toward isothermal",
+                  "unit": "1"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How strongly storms grow against the air's cooling",
+              "outputs": {
+                "B": {
+                  "kind": "climate.baroclinic",
+                  "name": "the storms' strength, 0 to 1",
+                  "unit": "1"
+                },
+                "G": {
+                  "kind": "climate.baroclinic_growth_rate",
+                  "name": "the storms' growth rate",
+                  "unit": "s-1"
+                },
+                "N": {
+                  "kind": "climate.buoyancy_frequency",
+                  "name": "the troposphere's buoyancy frequency",
+                  "unit": "s-1"
+                },
+                "q": {
+                  "kind": "climate.mid_latitude_coriolis",
+                  "name": "the Coriolis parameter at 45 degrees",
+                  "unit": "s-1"
+                },
+                "tr": {
+                  "kind": "climate.radiative_time",
+                  "name": "the air's radiative time",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1980)037<1648:ASARFT>2.0.CO;2",
+                "text": "Lindzen, R. S. and Farrell, B. 1980, Journal of the Atmospheric Sciences 37, 1648",
+                "where": "the maximum Eady growth rate"
+              }
+            },
+            "id": "sse.climate.baroclinic_strength",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "c",
+                "port": "heat_capacity"
+              },
+              {
+                "letter": "s",
+                "port": "stable_share"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "U",
+                "port": "wind_scale"
+              },
+              {
+                "letter": "H",
+                "port": "troposphere_depth"
+              },
+              {
+                "letter": "f",
+                "port": "growth_factor"
+              },
+              {
+                "letter": "p",
+                "port": "surface_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "N",
+                "port": "buoyancy_frequency"
+              },
+              {
+                "letter": "q",
+                "port": "mid_latitude_coriolis"
+              },
+              {
+                "letter": "G",
+                "port": "growth_rate"
+              },
+              {
+                "letter": "tr",
+                "port": "radiative_time"
+              },
+              {
+                "letter": "B",
+                "port": "strength"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "heat_capacity",
+                "says": "heat capacity"
+              },
+              {
+                "port": "troposphere_depth",
+                "says": "troposphere depth"
+              },
+              {
+                "port": "stable_share",
+                "says": "stable share"
+              }
+            ],
+            "references": [
+              "Lindzen, R. S. and Farrell, B. 1980, Journal of the Atmospheric Sciences 37, 1648: a simple approximate result for the maximum growth rate of baroclinic instabilities, 0.31 f (dU/dz) / N. doi:10.1175/1520-0469(1980)037<1648:ASARFT>2.0.CO;2",
+              "Koll, D. D. B. and Abbot, D. S. 2016, The Astrophysical Journal 825, 99: temperature structure and atmospheric circulation of dry tidally locked rocky exoplanets; the radiative time c_p p / (g sigma T^3) and the drag time. doi:10.3847/0004-637X/825/2/99"
+            ],
+            "shown": "σ = 0.31 f (U/H) / N, τ_rad = c_p p / (g σ_SB T³), B = σ τ / (1 + σ τ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.013137547940263117,
+                  "Cd": 0.001,
+                  "L": 0.0,
+                  "Lp": 1.0,
+                  "N": 0.012,
+                  "X": 0.07225651367144714,
+                  "a": 6400000.0,
+                  "d": 300000.0,
+                  "h": 8000.0,
+                  "q": 0.0001,
+                  "td": 83333.33333333334,
+                  "tr": 2000000.0,
+                  "tw": 66666.66666666667
+                },
+                {
+                  "C": 0.7272727272727273,
+                  "Cd": 0.001,
+                  "L": 1.0,
+                  "Lp": 1.0,
+                  "N": 0.012,
+                  "X": 1,
+                  "a": 6400000.0,
+                  "d": 0.0,
+                  "h": 8000.0,
+                  "q": 1e-6,
+                  "td": 83333.33333333334,
+                  "tr": 20000.0,
+                  "tw": 66666.66666666667
+                }
+              ],
+              "explain": {
+                "curious": "A locked world's night side can be bitter if its air is thin; thick air carries the day's heat round.",
+                "science": "The day-night contrast A = [1 + τ_rad τ_eff Δln p / τ_wave²]⁻¹ (Komacek and Showman 2016, eq. 31), τ_wave = a / (N H), τ_eff the shorter of the drag time τ_wave H / (C_D a) (Koll and Abbot 2016) and 1/f; weighted by how much of a night the air has to cool, 1 − exp(−day / 2τ_rad), all of it on a locked world (W7b)."
+              },
+              "formula": "tw = a / (N * h)\ntd = tw * h / (Cd * a)\nte = min(td, 1 / q)\nA = 1 / (1 + tr * te * Lp / (tw * tw))\nX = if L > 0 then 1 else 1 - exp(-d / (2 * tr))\nC = clamp(A * X, 0, 1)",
+              "inputs": {
+                "Cd": {
+                  "kind": "climate.surface_drag_coefficient",
+                  "name": "the ground's drag coefficient",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "body.star_locked",
+                  "name": "1 for a world that keeps one face to its star",
+                  "unit": "1"
+                },
+                "Lp": {
+                  "kind": "climate.log_pressure_span",
+                  "name": "the span in log pressure the waves cross",
+                  "unit": "1"
+                },
+                "N": {
+                  "kind": "climate.buoyancy_frequency",
+                  "name": "the troposphere's buoyancy frequency",
+                  "unit": "s-1"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "d": {
+                  "kind": "body.solar_day",
+                  "name": "the length of the day (0 for a locked world)",
+                  "unit": "s"
+                },
+                "h": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the air's scale height",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "climate.mid_latitude_coriolis",
+                  "name": "the Coriolis parameter at 45 degrees",
+                  "unit": "s-1"
+                },
+                "tr": {
+                  "kind": "climate.radiative_time",
+                  "name": "the air's radiative time",
+                  "unit": "s"
+                }
+              },
+              "name": "How much colder the night side is than the day side",
+              "outputs": {
+                "C": {
+                  "kind": "climate.day_night_contrast",
+                  "name": "the day-night contrast as a share of the no-transport contrast",
+                  "unit": "1"
+                },
+                "X": {
+                  "kind": "climate.night_cooling_share",
+                  "name": "how much of a night the air has to cool",
+                  "unit": "1"
+                },
+                "td": {
+                  "kind": "climate.drag_time",
+                  "name": "the ground's drag time",
+                  "unit": "s"
+                },
+                "tw": {
+                  "kind": "climate.wave_time",
+                  "name": "the gravity waves' crossing time",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "doi": "10.3847/0004-637X/821/1/16",
+                "text": "Komacek, T. D. and Showman, A. P. 2016, The Astrophysical Journal 821, 16",
+                "where": "eq. 31"
+              }
+            },
+            "id": "sse.climate.day_night_contrast",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "N",
+                "port": "buoyancy_frequency"
+              },
+              {
+                "letter": "h",
+                "port": "scale_height"
+              },
+              {
+                "letter": "Cd",
+                "port": "drag_coefficient"
+              },
+              {
+                "letter": "q",
+                "port": "mid_latitude_coriolis"
+              },
+              {
+                "letter": "tr",
+                "port": "radiative_time"
+              },
+              {
+                "letter": "Lp",
+                "port": "log_pressure_span"
+              },
+              {
+                "letter": "d",
+                "port": "solar_day"
+              },
+              {
+                "letter": "L",
+                "port": "locked"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tw",
+                "port": "wave_time"
+              },
+              {
+                "letter": "td",
+                "port": "drag_time"
+              },
+              {
+                "letter": "C",
+                "port": "contrast"
+              },
+              {
+                "letter": "X",
+                "port": "night_exposure"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "buoyancy_frequency",
+                "says": "buoyancy frequency"
+              },
+              {
+                "port": "scale_height",
+                "says": "scale height"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "drag_coefficient",
+                "says": "drag coefficient"
+              },
+              {
+                "port": "mid_latitude_coriolis",
+                "says": "Coriolis parameter"
+              }
+            ],
+            "references": [
+              "Komacek, T. D. and Showman, A. P. 2016, The Astrophysical Journal 821, 16: atmospheric circulation of hot Jupiters, dayside-nightside temperature differences (eq. 31). doi:10.3847/0004-637X/821/1/16",
+              "Koll, D. D. B. and Abbot, D. S. 2016, The Astrophysical Journal 825, 99: temperature structure and atmospheric circulation of dry tidally locked rocky exoplanets; the radiative time c_p p / (g sigma T^3) and the drag time. doi:10.3847/0004-637X/825/2/99"
+            ],
+            "shown": "A = [1 + τ_rad τ_eff Δln p / τ_wave²]⁻¹ × (1 − e^(−day / 2τ_rad))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.6,
+                  "F": 900.0,
+                  "T": 280.0,
+                  "Tn": 235.6983694006962,
+                  "al": 0.3,
+                  "g": 9.0,
+                  "k": 0.0001,
+                  "p": 100000.0
+                },
+                {
+                  "C": 1.0,
+                  "F": 900.0,
+                  "T": 280.0,
+                  "Tn": 235.6983694006962,
+                  "al": 0.3,
+                  "g": 9.0,
+                  "k": 0.0001,
+                  "p": 100000.0
+                }
+              ],
+              "explain": {
+                "curious": "Even with no wind to bring heat, a little air glows enough in the infrared to keep the night from falling to absolute cold.",
+                "science": "The night side keeps T_n⁴ = T⁴ (1 − A) of the day's warmth, but no colder than thin air radiating what it absorbs, [(1−α) F κ p / (4 σ g)]^¼ (Wordsworth 2015, eq. 27), never above the mean (W7b)."
+              },
+              "formula": "thin = max((1 - al) * F * k * p / (4 * sigma * g), 0) ^ (1/4)\nTn = max(T * (1 - C) ^ (1/4), min(thin, T))",
+              "inputs": {
+                "C": {
+                  "kind": "climate.day_night_contrast",
+                  "name": "the day-night contrast",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "planet.insolation",
+                  "name": "the starlight arriving",
+                  "unit": "W m-2"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the world's mean surface temperature",
+                  "unit": "K"
+                },
+                "al": {
+                  "kind": "planet.bond_albedo",
+                  "name": "the world's albedo",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "climate.thin_air_opacity",
+                  "name": "the thin air's grey opacity",
+                  "unit": "m2 kg-1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the surface pressure",
+                  "unit": "Pa"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                }
+              },
+              "name": "How cold the night side gets",
+              "outputs": {
+                "Tn": {
+                  "kind": "climate.night_side_temperature",
+                  "name": "the night side's temperature",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/806/2/180",
+                "text": "Wordsworth, R. 2015, The Astrophysical Journal 806, 180",
+                "where": "eq. 27, the thin radiator"
+              }
+            },
+            "id": "sse.climate.night_side_temperature",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "al",
+                "port": "albedo"
+              },
+              {
+                "letter": "F",
+                "port": "flux"
+              },
+              {
+                "letter": "k",
+                "port": "thin_opacity"
+              },
+              {
+                "letter": "p",
+                "port": "surface_pressure"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "C",
+                "port": "contrast"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Tn",
+                "port": "night_temperature"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Wordsworth, R. 2015, The Astrophysical Journal 806, 180: atmospheric heat redistribution and collapse on tidally locked rocky planets; the thin-air night side (eq. 27). doi:10.1088/0004-637X/806/2/180"
+            ],
+            "shown": "T_n = max(T (1 − A)^¼, [(1−α) F κ p / (4σg)]^¼)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 0.9820137900379085,
+                  "Tc": 75.0,
+                  "Tn": 60.0,
+                  "e": 1e-6,
+                  "s": 0.05
+                }
+              ],
+              "explain": {
+                "curious": "If the night side gets colder than the air's freezing point, the air snows out there and the world loses its atmosphere.",
+                "science": "The air collapses where the night side falls below its main gas's condensation temperature at the surface pressure (Wordsworth 2015), smoothly over a share of that temperature (W7b)."
+              },
+              "formula": "w = max(s * Tc, e)\nK = 1 / (1 + exp((Tn - Tc) / w))",
+              "inputs": {
+                "Tc": {
+                  "kind": "material.condensation_temperature",
+                  "name": "the main gas's condensation temperature at its pressure",
+                  "unit": "K"
+                },
+                "Tn": {
+                  "kind": "climate.night_side_temperature",
+                  "name": "the night side's temperature",
+                  "unit": "K"
+                },
+                "e": {
+                  "kind": "model.narrowest_collapse",
+                  "name": "the narrowest change",
+                  "unit": "K"
+                },
+                "s": {
+                  "kind": "climate.collapse_width",
+                  "name": "the width of the change as a share of the condensation temperature",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of the air freezes out on the night side",
+              "outputs": {
+                "K": {
+                  "kind": "climate.collapse",
+                  "name": "the share of the air freezing out, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/806/2/180",
+                "text": "Wordsworth, R. 2015, The Astrophysical Journal 806, 180",
+                "where": "collapse when the night side falls below the condensation point"
+              }
+            },
+            "id": "sse.climate.collapse_share",
+            "inputs": [
+              {
+                "letter": "Tn",
+                "port": "night_temperature"
+              },
+              {
+                "letter": "Tc",
+                "port": "condensation_temperature"
+              },
+              {
+                "letter": "s",
+                "port": "collapse_width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "collapse"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-6,
+                "description": "the narrowest the collapse's change is taken to be, K: a guard where the gas never condenses",
+                "letter": "e",
+                "param": "narrowest",
+                "range": [
+                  1e-9,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Wordsworth, R. 2015, The Astrophysical Journal 806, 180: atmospheric heat redistribution and collapse on tidally locked rocky planets; the thin-air night side (eq. 27). doi:10.1088/0004-637X/806/2/180"
+            ],
+            "shown": "K = 1 / (1 + e^((T_n − T_c) / (s T_c)))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 8.0,
+                  "H": 11000.0,
+                  "Ld": 0.45839374868432153,
+                  "Lr": 0.40528161369560434,
+                  "O": 0.0000709,
+                  "a": 3390000.0,
+                  "b": 4.182890855457227e-11,
+                  "g": 3.71
+                }
+              ],
+              "explain": {
+                "curious": "A slow world's weather spans the whole globe; a fast one's breaks into many small storms and jets.",
+                "science": "The equatorial deformation radius λ_R² = √(gH) / (2β) and the Rhines length L_R = π √(U / β), β = 2Ω / a, against the radius (Haqq-Misra et al. 2018, eqs. 8 and 9; W7b)."
+              },
+              "formula": "b = 2 * O / a\nLd = sqrt(sqrt(g * H) / (2 * b)) / a\nLr = pi * sqrt(E / b) / a",
+              "inputs": {
+                "E": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the eddies' wind",
+                  "unit": "m s-1"
+                },
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the air's scale height",
+                  "unit": "m"
+                },
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the world's spin rate",
+                  "unit": "s-1"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the world's radius",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                }
+              },
+              "name": "How big a world's weather systems are against the world",
+              "outputs": {
+                "Ld": {
+                  "kind": "climate.deformation_ratio",
+                  "name": "the deformation radius over the world's radius",
+                  "unit": "1"
+                },
+                "Lr": {
+                  "kind": "climate.rhines_ratio",
+                  "name": "the Rhines length over the world's radius",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "ocean.beta",
+                  "name": "the change of the Coriolis parameter with distance at the equator",
+                  "unit": "m-1 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/aa9f1f",
+                "text": "Haqq-Misra, J. et al. 2018, The Astrophysical Journal 852, 67",
+                "where": "eqs. 8 and 9"
+              }
+            },
+            "id": "sse.climate.regime_lengths",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "E",
+                "port": "eddy_wind"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "beta"
+              },
+              {
+                "letter": "Ld",
+                "port": "deformation_ratio"
+              },
+              {
+                "letter": "Lr",
+                "port": "rhines_ratio"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "spin_rate",
+                "says": "spin rate"
+              },
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Haqq-Misra, J., Wolf, E. T., Joshi, M., Zhang, X. and Kopparapu, R. K. 2018, The Astrophysical Journal 852, 67: demarcating circulation regimes of synchronously rotating terrestrial planets within the habitable zone; the deformation radius and Rhines length (eqs. 8 and 9). doi:10.3847/1538-4357/aa9f1f",
+              "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+            ],
+            "shown": "λ_R² = √(gH) / 2β, L_R = π √(U / β), both over the radius",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "J": 8.903182951431845,
+                  "O": 0.000164,
+                  "U": 30.0,
+                  "a": 58000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Jupiter's stripes are its jets: a fast-spinning giant packs in many, a slow one few.",
+                "science": "Jets π √(2U/β) wide with β = 2Ω cos φ / a and the eddy speed falling with the winds' cos φ envelope are the same width at every latitude, so the half circumference π a holds ½ √(a Ω / U) of them (rounded where it is used)."
+              },
+              "formula": "J = 1/2 * sqrt(a * O / U)",
+              "inputs": {
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the giant's spin rate",
+                  "unit": "s-1"
+                },
+                "U": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the equator's eddy speed",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the giant's radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How many jets a giant's half holds",
+              "outputs": {
+                "J": {
+                  "kind": "climate.jet_count",
+                  "name": "jets in each hemisphere, before rounding",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/S0022112075001504",
+                "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+                "where": "jets arrest at the Rhines length"
+              }
+            },
+            "id": "sse.climate.giant_jet_count",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "U",
+                "port": "eddy_wind"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "J",
+                "port": "jets"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "eddy_wind",
+                "says": "eddy speed"
+              }
+            ],
+            "references": [
+              "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+            ],
+            "shown": "J = ½ √(a Ω / U)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "O": 0.000164,
+                  "U": 30.0,
+                  "W": 10923418.691005766,
+                  "a": 58000000.0,
+                  "e": 1e-6,
+                  "phi": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "Jets grow wider toward the poles, where the spin's sideways push weakens.",
+                "science": "The Rhines width of one jet, π √(2U/β), β = 2Ω cos φ / a, with U the equator's eddy speed held."
+              },
+              "formula": "b = 2 * abs(O) * max(cos(phi), e) / a\nW = pi * sqrt(2 * U / b)",
+              "inputs": {
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the giant's spin rate",
+                  "unit": "s-1"
+                },
+                "U": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the equator's eddy speed",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the giant's radius",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "model.least_cosine",
+                  "name": "the least cosine of latitude",
+                  "unit": "1"
+                },
+                "phi": {
+                  "kind": "place.latitude",
+                  "name": "the latitude, in radians",
+                  "unit": "1"
+                }
+              },
+              "name": "How wide one jet is at a latitude",
+              "outputs": {
+                "W": {
+                  "kind": "climate.jet_width",
+                  "name": "one jet's width",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1017/S0022112075001504",
+                "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+                "where": "the Rhines length"
+              }
+            },
+            "id": "sse.climate.rhines_jet_width",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "U",
+                "port": "eddy_wind"
+              },
+              {
+                "letter": "phi",
+                "port": "latitude"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "W",
+                "port": "width"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-6,
+                "description": "the least cosine of latitude used: a guard at the pole",
+                "letter": "e",
+                "param": "least_cos",
+                "range": [
+                  1e-9,
+                  0.01
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+            ],
+            "shown": "W = π √(2U/β), β = 2Ω cos φ / a",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 6750995.202722308,
+                  "O": 0.000164,
+                  "U": 30.0,
+                  "a": 58000000.0
+                }
+              ],
+              "explain": {
+                "curious": "Saturn's hexagon and Jupiter's polar cyclones sit inside a jet that rings each pole.",
+                "science": "On the polar γ-plane the Rhines arrest puts the circumpolar jet one polar Rhines length L = (U a² / 2|Ω|)^⅓ from the pole."
+              },
+              "formula": "L = cbrt(U * a * a / (2 * O))",
+              "inputs": {
+                "O": {
+                  "kind": "body.spin_rate",
+                  "name": "the giant's spin rate",
+                  "unit": "s-1"
+                },
+                "U": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the wind speed",
+                  "unit": "m s-1"
+                },
+                "a": {
+                  "kind": "body.radius",
+                  "name": "the giant's radius",
+                  "unit": "m"
+                }
+              },
+              "name": "How far from the pole a giant's circumpolar jet sits",
+              "outputs": {
+                "L": {
+                  "kind": "climate.polar_rhines_length",
+                  "name": "the distance of the jet from the pole",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1017/S0022112075001504",
+                "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+                "where": "Rhines arrest on the polar gamma-plane"
+              }
+            },
+            "id": "sse.climate.polar_rhines_length",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "radius"
+              },
+              {
+                "letter": "O",
+                "port": "spin_rate"
+              },
+              {
+                "letter": "U",
+                "port": "wind"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "length"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "spin_rate",
+                "says": "spin rate"
+              }
+            ],
+            "references": [
+              "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+            ],
+            "shown": "L = (U a² / 2|Ω|)^⅓",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.012197751503312664,
+                  "col": 90.0,
+                  "f": 0.7,
+                  "p": 0.9
+                },
+                {
+                  "F": 1,
+                  "col": 0.01,
+                  "f": 0.7,
+                  "p": 0.9
+                }
+              ],
+              "explain": {
+                "curious": "Thick air soaks up sunlight before it reaches the ground: Venus's surface sees only a few per cent.",
+                "science": "The share of the absorbed sunlight that reaches the ground falls as a power of the air column against a reference column, never above all of it."
+              },
+              "formula": "F = min(f * col ^ (-p), 1)",
+              "inputs": {
+                "col": {
+                  "kind": "atmosphere.column_ratio",
+                  "name": "the air column over the reference column",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "climate.reference_ground_sun_share",
+                  "name": "the share reaching the ground under the reference column",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "climate.ground_sun_column_power",
+                  "name": "how fast it falls with the column",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of the absorbed sunlight reaches the ground",
+              "outputs": {
+                "F": {
+                  "kind": "climate.ground_sun_share",
+                  "name": "the share of absorbed sunlight reaching the ground",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 5, absorption in the air"
+              }
+            },
+            "id": "sse.climate.surface_sun_share",
+            "inputs": [
+              {
+                "letter": "col",
+                "port": "column_ratio"
+              },
+              {
+                "letter": "f",
+                "port": "reference_share"
+              },
+              {
+                "letter": "p",
+                "port": "column_power"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "share"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "column_ratio",
+                "says": "air column"
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "share = min(f (column / reference)^−p, 1)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 1.3714285714285714,
+                  "D0": 0.6,
+                  "Dm": 0.0084681,
+                  "T": 210.0,
+                  "bh": 0.6,
+                  "col": 0.015,
+                  "cp": 1.0,
+                  "mx": 2.0,
+                  "olr": 120.0,
+                  "sp": 0.97,
+                  "ss": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "Thick air on a slow world carries heat to the poles easily, so its poles and equator end up almost the same.",
+                "science": "The outgoing longwave's slope is B = b̂ 4 OLR / T (a grey body's 4σT³, a share kept by the air), and the poleward diffusion D = D₀ (column)^a (Ω₀/Ω)^b (Williams and Kasting 1997), never more than m B."
+              },
+              "formula": "B = bh * 4 * olr / T\nD = D0 * col ^ cp * sp ^ ss\nDm = min(D, mx * B)",
+              "inputs": {
+                "D0": {
+                  "kind": "climate.reference_diffusion",
+                  "name": "the diffusion under the reference column and spin",
+                  "unit": "W m-2 K-1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the world's mean surface temperature",
+                  "unit": "K"
+                },
+                "bh": {
+                  "kind": "climate.olr_slope_share",
+                  "name": "the share of the grey-body slope the air keeps",
+                  "unit": "1"
+                },
+                "col": {
+                  "kind": "atmosphere.column_ratio",
+                  "name": "the air column over the reference column",
+                  "unit": "1"
+                },
+                "cp": {
+                  "kind": "climate.diffusion_column_power",
+                  "name": "the diffusion's power on the column",
+                  "unit": "1"
+                },
+                "mx": {
+                  "kind": "climate.diffusion_max_over_b",
+                  "name": "the most diffusion against the slope",
+                  "unit": "1"
+                },
+                "olr": {
+                  "kind": "planet.outgoing_longwave",
+                  "name": "the heat the world sheds (absorbed plus its own)",
+                  "unit": "W m-2"
+                },
+                "sp": {
+                  "kind": "body.spin_period_ratio",
+                  "name": "the reference spin rate over the world's",
+                  "unit": "1"
+                },
+                "ss": {
+                  "kind": "climate.diffusion_spin_power",
+                  "name": "the diffusion's power on the spin",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a world's air spreads heat poleward and sheds it to space",
+              "outputs": {
+                "B": {
+                  "kind": "climate.longwave_slope",
+                  "name": "the outgoing longwave's slope with temperature",
+                  "unit": "W m-2 K-1"
+                },
+                "Dm": {
+                  "kind": "climate.diffusion",
+                  "name": "the poleward diffusion",
+                  "unit": "W m-2 K-1"
+                }
+              },
+              "source": {
+                "doi": "10.1006/icar.1997.5759",
+                "text": "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254",
+                "where": "diffusion scaled with the column and the spin"
+              }
+            },
+            "id": "sse.climate.ebm_coefficients",
+            "inputs": [
+              {
+                "letter": "olr",
+                "port": "outgoing"
+              },
+              {
+                "letter": "T",
+                "port": "surface_temperature"
+              },
+              {
+                "letter": "col",
+                "port": "column_ratio"
+              },
+              {
+                "letter": "sp",
+                "port": "spin_ratio"
+              },
+              {
+                "letter": "bh",
+                "port": "b_hat"
+              },
+              {
+                "letter": "D0",
+                "port": "reference_diffusion"
+              },
+              {
+                "letter": "cp",
+                "port": "column_power"
+              },
+              {
+                "letter": "ss",
+                "port": "spin_power"
+              },
+              {
+                "letter": "mx",
+                "port": "most_over_b"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Dm",
+                "port": "diffusion"
+              },
+              {
+                "letter": "B",
+                "port": "slope"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "surface_temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+              "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254: habitable planets with high obliquities; an energy balance model whose diffusion scales with the air column and the spin. doi:10.1006/icar.1997.5759",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "B = b̂ 4 OLR / T, D = D₀ (column)^a (Ω₀/Ω)^b, D ≤ m B",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 250.0,
+                  "S": 1087071.9628696728,
+                  "yr": 59400000.0
+                }
+              ],
+              "explain": {
+                "curious": "Only the top metre or so of rock feels the seasons; below that the ground keeps a steady temperature.",
+                "science": "A periodic heating reaches a skin √(κ P / π) deep into the ground, so the heat a square metre of it stores per kelvin is its thermal inertia times √(year / π). Units are plain SI numbers here because the half power of the second cannot be written."
+              },
+              "formula": "S = I * sqrt(yr / pi)",
+              "inputs": {
+                "I": {
+                  "kind": "surface.thermal_inertia",
+                  "name": "the ground's seasonal thermal inertia, in J m-2 K-1 s-1/2",
+                  "unit": "1"
+                },
+                "yr": {
+                  "kind": "orbit.period_seconds",
+                  "name": "the year's length, in seconds",
+                  "unit": "1"
+                }
+              },
+              "name": "How much heat the ground's skin stores through the year",
+              "outputs": {
+                "S": {
+                  "kind": "climate.skin_capacity",
+                  "name": "the skin's heat capacity, in J m-2 K-1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+                "where": "chapter 7, the depth a periodic heat wave reaches"
+              }
+            },
+            "id": "sse.climate.seasonal_skin_capacity",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "inertia"
+              },
+              {
+                "letter": "yr",
+                "port": "year"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "capacity"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "year",
+                "says": "year"
+              }
+            ],
+            "references": [
+              "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "C_skin = I √(year / π)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 60879200.0,
+                  "Cl": 1203200.0,
+                  "Cs": 200123200.0,
+                  "ca": 123200.0,
+                  "cw": 4000000.0,
+                  "h": 50.0,
+                  "sea": 0.3,
+                  "sk": 1080000.0
+                }
+              ],
+              "explain": {
+                "curious": "The sea's deep heat store makes seaside seasons mild; a continent's interior swings hot and cold.",
+                "science": "The sea's mixed layer c_w h, the ground's seasonal skin and the air column above, mixed by the sea's share for the world's mean."
+              },
+              "formula": "Cl = sk + ca\nCs = cw * h + ca\nC = sea * cw * h + (1 - sea) * sk + ca",
+              "inputs": {
+                "ca": {
+                  "kind": "air.column_heat_capacity",
+                  "name": "the air column's heat capacity",
+                  "unit": "J m-2 K-1"
+                },
+                "cw": {
+                  "kind": "ocean.heat_per_volume",
+                  "name": "the sea's heat per volume",
+                  "unit": "J m-3 K-1"
+                },
+                "h": {
+                  "kind": "ocean.mixed_depth",
+                  "name": "the sea's mixed layer depth",
+                  "unit": "m"
+                },
+                "sea": {
+                  "kind": "planet.ocean_fraction",
+                  "name": "the share of the surface under sea",
+                  "unit": "1"
+                },
+                "sk": {
+                  "kind": "climate.land_column_capacity",
+                  "name": "the ground's seasonal skin capacity",
+                  "unit": "J m-2 K-1"
+                }
+              },
+              "name": "How much heat a square metre stores through the year",
+              "outputs": {
+                "C": {
+                  "kind": "climate.heat_capacity",
+                  "name": "the world's mean heat capacity",
+                  "unit": "J m-2 K-1"
+                },
+                "Cl": {
+                  "kind": "climate.land_column_capacity",
+                  "name": "a land column's heat capacity",
+                  "unit": "J m-2 K-1"
+                },
+                "Cs": {
+                  "kind": "climate.sea_column_capacity",
+                  "name": "a sea column's heat capacity",
+                  "unit": "J m-2 K-1"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+                "text": "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189",
+                "where": "the seasonal heat capacity of land and sea"
+              }
+            },
+            "id": "sse.climate.seasonal_heat_capacity",
+            "inputs": [
+              {
+                "letter": "sk",
+                "port": "skin_capacity"
+              },
+              {
+                "letter": "ca",
+                "port": "air_capacity"
+              },
+              {
+                "letter": "cw",
+                "port": "water_heat"
+              },
+              {
+                "letter": "h",
+                "port": "mixed_depth"
+              },
+              {
+                "letter": "sea",
+                "port": "sea_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Cl",
+                "port": "land"
+              },
+              {
+                "letter": "Cs",
+                "port": "sea"
+              },
+              {
+                "letter": "C",
+                "port": "mean"
+              }
+            ],
+            "params": [],
+            "references": [
+              "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+            ],
+            "shown": "C = f c_w h + (1 − f) C_skin + c_p column",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -9223,6 +10931,340 @@
               "Bodhaine, B. A., Wood, N. B., Dutton, E. G. and Slusser, J. R. 1999, On Rayleigh optical depth calculations, J. Atmos. Oceanic Technol. 16, 1854: σ = 24π³(n²−1)²/(λ⁴N_s²(n²+2)²)·F; N_s = 2.546899×10¹⁹ cm⁻³ at 288.15 K; dry air 4.5105×10⁻²⁷ cm² at 550 nm; τ = P A σ / (m_a g); King factors N₂ 1.034 + 3.17×10⁻⁴ λ⁻², O₂ 1.096 + 1.385×10⁻³ λ⁻² + 1.448×10⁻⁴ λ⁻⁴, Ar 1.00, CO₂ 1.15. doi:10.1175/1520-0426(1999)016<1854:ORODC>2.0.CO;2"
             ],
             "shown": "β = n σ",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "kB": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 0.9999999546011408,
+                  "H": 20000.0,
+                  "Kn": 4.539886127048913e-8,
+                  "T": 40.0,
+                  "d": 3.7e-10,
+                  "p": 1.0
+                }
+              ],
+              "explain": {
+                "curious": "Pluto's whisper of air still behaves as a wind; the Moon's is so thin each molecule hops alone.",
+                "science": "The mean free path λ = k T / (√2 π d² p) over the scale height is the Knudsen number: air is a fluid where Kn ≪ 1 and an exosphere where Kn ≫ 1. The fluid processes run as strongly as 1 / (1 + Kn) (W7b)."
+              },
+              "formula": "Kn = kB * T / (sqrt(2) * pi * d * d * p) / H\nC = 1 / (1 + Kn)",
+              "inputs": {
+                "H": {
+                  "kind": "atmosphere.scale_height",
+                  "name": "the air's scale height",
+                  "unit": "m"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the air's temperature",
+                  "unit": "K"
+                },
+                "d": {
+                  "kind": "air.molecule_diameter",
+                  "name": "a molecule's diameter",
+                  "unit": "m"
+                },
+                "kB": {
+                  "kind": "constant.k_B",
+                  "name": "the Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "the pressure",
+                  "unit": "Pa"
+                }
+              },
+              "name": "Whether the air is a fluid or every molecule flies alone",
+              "outputs": {
+                "C": {
+                  "kind": "air.collisional",
+                  "name": "how much the air behaves as a fluid, 0 to 1",
+                  "unit": "1"
+                },
+                "Kn": {
+                  "kind": "air.knudsen_number",
+                  "name": "the mean free path over the scale height",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Chapman, S. and Cowling, T. G. 1970, The Mathematical Theory of Non-Uniform Gases, Cambridge University Press",
+                "url": "https://www.cambridge.org/9780521408448",
+                "where": "the mean free path"
+              }
+            },
+            "id": "sse.air.knudsen",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "d",
+                "port": "molecule_diameter"
+              },
+              {
+                "letter": "p",
+                "port": "pressure"
+              },
+              {
+                "letter": "H",
+                "port": "scale_height"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Kn",
+                "port": "knudsen"
+              },
+              {
+                "letter": "C",
+                "port": "collisional"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "pressure",
+                "says": "pressure"
+              },
+              {
+                "port": "scale_height",
+                "says": "scale height"
+              },
+              {
+                "port": "molecule_diameter",
+                "says": "molecule diameter"
+              }
+            ],
+            "references": [
+              "Chapman, S. and Cowling, T. G. 1970, The Mathematical Theory of Non-Uniform Gases, 3rd edn, Cambridge University Press: the mean free path k T / (sqrt 2 pi d^2 p). ISBN 978-0-521-40844-8, https://www.cambridge.org/9780521408448"
+            ],
+            "shown": "Kn = k T / (√2 π d² p) / H",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 44.0,
+                  "T": 210.0,
+                  "c0": 2.6693e-6,
+                  "e1": 0.14874,
+                  "e2": 0.7732,
+                  "e3": 2.43787,
+                  "ep": 195.2,
+                  "mu": 0.000010767361570379252,
+                  "n1": 1.16145,
+                  "n2": 0.52487,
+                  "n3": 2.16178,
+                  "s": 3.941
+                }
+              ],
+              "explain": {
+                "curious": "A gas grows stickier as it warms, the opposite of honey.",
+                "science": "Chapman-Enskog for a Lennard-Jones gas, μ = 2.6693e−6 √(M T) / (σ² Ω), M in g/mol, σ in angstroms, with Neufeld et al.'s (1972) collision integral Ω(T*), T* = T / (ε/k) (W10). The mixture's σ and ε/k are mole-fraction means."
+              },
+              "formula": "ts = T / ep\nom = n1 * ts ^ (-e1) + n2 * exp(-e2 * ts) + n3 * exp(-e3 * ts)\nmu = c0 * sqrt(M * T) / (s * s * om)",
+              "inputs": {
+                "M": {
+                  "kind": "air.molar_mass_g",
+                  "name": "the gas's molar mass, in grams per mole",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "air.temperature_number",
+                  "name": "the gas's temperature, in kelvin",
+                  "unit": "1"
+                },
+                "c0": {
+                  "kind": "model.chapman_enskog_viscosity",
+                  "name": "the Chapman-Enskog viscosity constant",
+                  "unit": "1"
+                },
+                "e1": {
+                  "kind": "model.neufeld_b",
+                  "name": "Neufeld's first power",
+                  "unit": "1"
+                },
+                "e2": {
+                  "kind": "model.neufeld_d",
+                  "name": "Neufeld's second rate",
+                  "unit": "1"
+                },
+                "e3": {
+                  "kind": "model.neufeld_f",
+                  "name": "Neufeld's third rate",
+                  "unit": "1"
+                },
+                "ep": {
+                  "kind": "air.lj_well_depth",
+                  "name": "the Lennard-Jones well depth over Boltzmann's constant, in kelvin",
+                  "unit": "1"
+                },
+                "n1": {
+                  "kind": "model.neufeld_a",
+                  "name": "Neufeld's first coefficient",
+                  "unit": "1"
+                },
+                "n2": {
+                  "kind": "model.neufeld_c",
+                  "name": "Neufeld's second coefficient",
+                  "unit": "1"
+                },
+                "n3": {
+                  "kind": "model.neufeld_e",
+                  "name": "Neufeld's third coefficient",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "air.lj_sigma_angstrom",
+                  "name": "the Lennard-Jones diameter, in angstroms",
+                  "unit": "1"
+                }
+              },
+              "name": "How sticky a gas is",
+              "outputs": {
+                "mu": {
+                  "kind": "air.viscosity_number",
+                  "name": "the gas's viscosity, in Pa s (the fit is written in its own units)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, McGraw-Hill",
+                "url": "https://www.accessengineeringlibrary.com/content/book/9780070116825",
+                "where": "eqs. 9-3.9 and 9-4.3"
+              }
+            },
+            "id": "sse.air.lennard_jones_viscosity",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "molar_mass_g"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "s",
+                "port": "collision_diameter"
+              },
+              {
+                "letter": "ep",
+                "port": "well_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.16145,
+                "description": "Neufeld et al.'s (1972) coefficient A of the collision integral",
+                "letter": "n1",
+                "param": "neufeld_a",
+                "range": [
+                  1.0,
+                  1.3
+                ]
+              },
+              {
+                "default": 0.14874,
+                "description": "Neufeld et al.'s power B",
+                "letter": "e1",
+                "param": "neufeld_b",
+                "range": [
+                  0.1,
+                  0.2
+                ]
+              },
+              {
+                "default": 0.52487,
+                "description": "Neufeld et al.'s coefficient C",
+                "letter": "n2",
+                "param": "neufeld_c",
+                "range": [
+                  0.4,
+                  0.6
+                ]
+              },
+              {
+                "default": 0.7732,
+                "description": "Neufeld et al.'s rate D",
+                "letter": "e2",
+                "param": "neufeld_d",
+                "range": [
+                  0.6,
+                  0.9
+                ]
+              },
+              {
+                "default": 2.16178,
+                "description": "Neufeld et al.'s coefficient E",
+                "letter": "n3",
+                "param": "neufeld_e",
+                "range": [
+                  2.0,
+                  2.3
+                ]
+              },
+              {
+                "default": 2.43787,
+                "description": "Neufeld et al.'s rate F",
+                "letter": "e3",
+                "param": "neufeld_f",
+                "range": [
+                  2.3,
+                  2.6
+                ]
+              },
+              {
+                "default": 2.6693e-6,
+                "description": "the Chapman-Enskog constant in Pa s for M in g/mol, T in K and sigma in angstroms",
+                "letter": "c0",
+                "param": "chapman_enskog",
+                "range": [
+                  2.6e-6,
+                  2.7e-6
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "molar_mass_g",
+                "says": "molar mass"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              },
+              {
+                "port": "collision_diameter",
+                "says": "diameter"
+              },
+              {
+                "port": "well_depth",
+                "says": "well depth"
+              }
+            ],
+            "references": [
+              "Neufeld, P. D., Janzen, A. R. and Aziz, R. A. 1972, The Journal of Chemical Physics 57, 1100: empirical equations to calculate 16 of the transport collision integrals for the Lennard-Jones (12-6) potential. doi:10.1063/1.1678363",
+              "Poling, B. E., Prausnitz, J. M. and O'Connell, J. P. 2001, The Properties of Gases and Liquids, 5th edn, McGraw-Hill, chapter 9: Chapman-Enskog viscosity of a gas. ISBN 978-0-07-011682-5, https://www.accessengineeringlibrary.com/content/book/9780070116825"
+            ],
+            "shown": "μ = 2.6693e−6 √(M T) / (σ² Ω(T*)), T* = T / (ε/k)",
             "version": "1.0.0"
           }
         ],
@@ -17160,6 +19202,1561 @@
               "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686: robust responses of the hydrological cycle to global warming; the air's water follows the saturation vapour pressure of the surface it takes it from (Clausius-Clapeyron). doi:10.1175/JCLI3990.1"
             ],
             "shown": "u = e_sat(T_here) / e_sat(T_band)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.111,
+                  "air": 0.02,
+                  "d": 0.00025,
+                  "g": 3.71,
+                  "gam": 0.0003,
+                  "rp": 3000.0,
+                  "u": 1.5663394028753794
+                }
+              ],
+              "explain": {
+                "curious": "Fine dust clings together and coarse sand is heavy, so the easiest grains to lift are in between, about a tenth of a millimetre.",
+                "science": "The fluid threshold friction speed u*ft = A_N √(ρp g D / ρa + γ / (ρa D)) (Shao and Lu 2000, as Kok et al. 2012 give it): gravity holds big grains down, cohesion small ones (W9)."
+              },
+              "formula": "u = A * sqrt(rp * g * d / air + gam / (air * d))",
+              "inputs": {
+                "A": {
+                  "kind": "surface.shao_lu_factor",
+                  "name": "Shao and Lu's factor",
+                  "unit": "1"
+                },
+                "air": {
+                  "kind": "air.density",
+                  "name": "the air's density at the ground",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "surface.grain_diameter",
+                  "name": "the grain's diameter",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "gam": {
+                  "kind": "surface.grain_cohesion",
+                  "name": "the grains' cohesion",
+                  "unit": "N m-1"
+                },
+                "rp": {
+                  "kind": "material.density",
+                  "name": "the grain's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "The wind at the ground that starts sand hopping",
+              "outputs": {
+                "u": {
+                  "kind": "surface.threshold_friction_speed",
+                  "name": "the friction speed that starts sand moving",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2000JD900304",
+                "text": "Shao, Y. and Lu, H. 2000, Journal of Geophysical Research 105, 22437",
+                "where": "as given by Kok et al. 2012, eq. 2.8"
+              }
+            },
+            "id": "sse.surface.saltation_threshold",
+            "inputs": [
+              {
+                "letter": "air",
+                "port": "air_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "d",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "rp",
+                "port": "grain_density"
+              },
+              {
+                "letter": "A",
+                "port": "shao_lu"
+              },
+              {
+                "letter": "gam",
+                "port": "cohesion"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "u",
+                "port": "friction_speed"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "air_density",
+                "says": "air density"
+              },
+              {
+                "port": "grain_diameter",
+                "says": "grain diameter"
+              }
+            ],
+            "references": [
+              "Shao, Y. and Lu, H. 2000, Journal of Geophysical Research 105, 22437: a simple expression for wind erosion threshold friction velocity. doi:10.1029/2000JD900304",
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+            ],
+            "shown": "u*ft = A_N √(ρp g D / ρa + γ / (ρa D))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.111,
+                  "Ga": 5.361403088605855,
+                  "Gc": 3.0,
+                  "R": 0.9534758842981851,
+                  "air": 0.02,
+                  "d": 0.00025,
+                  "e": 1e-12,
+                  "e2": 1e-30,
+                  "g": 3.71,
+                  "mu": 0.000011,
+                  "n": 4.0,
+                  "rp": 3000.0,
+                  "th": 8.8
+                }
+              ],
+              "explain": {
+                "curious": "On Mars the sand moves in winds weaker than Earth-based laws predict.",
+                "science": "Andreotti et al. (2021) measured, below a Galileo number G = √((ρp/ρf − 1) g d³) / ν of about 3, a threshold Shields number Θ D ≈ 8.8, D = √(ρp (ρp − ρf) g d³) / η. The fall is applied as a ratio to Shao and Lu's inertial part, never above 1, handed over about G_c with weight 1 / (1 + (G/G_c)^n) (W10)."
+              },
+              "formula": "nu = mu / air\nGa = sqrt((rp / air - 1) * g * d * d * d) / nu\nSt = sqrt(rp * (rp - air) * g * d * d * d) / mu\nlow = th / max(St, e) * (rp - air) * g * d / air\nin = A * A * rp * g * d / air\nr = min(sqrt(max(low / max(in, e2), 0)), 1)\nw = 1 / (1 + (Ga / Gc) ^ n)\nR = r ^ w",
+              "inputs": {
+                "A": {
+                  "kind": "surface.shao_lu_factor",
+                  "name": "Shao and Lu's factor",
+                  "unit": "1"
+                },
+                "Gc": {
+                  "kind": "surface.galileo_cut",
+                  "name": "the Galileo number of the handover",
+                  "unit": "1"
+                },
+                "air": {
+                  "kind": "air.density",
+                  "name": "the air's density at the ground",
+                  "unit": "kg m-3"
+                },
+                "d": {
+                  "kind": "surface.grain_diameter",
+                  "name": "the grain's diameter",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "model.least_stokes",
+                  "name": "the least Stokes-like number",
+                  "unit": "1"
+                },
+                "e2": {
+                  "kind": "model.least_inertial_threshold",
+                  "name": "the least inertial threshold",
+                  "unit": "m2 s-2"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "mu": {
+                  "kind": "air.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                },
+                "n": {
+                  "kind": "surface.handover_power",
+                  "name": "the handover's steepness",
+                  "unit": "1"
+                },
+                "rp": {
+                  "kind": "material.density",
+                  "name": "the grain's density",
+                  "unit": "kg m-3"
+                },
+                "th": {
+                  "kind": "surface.low_pressure_shields",
+                  "name": "Andreotti et al.'s Shields number times D",
+                  "unit": "1"
+                }
+              },
+              "name": "How much lower the sand threshold falls in very thin air",
+              "outputs": {
+                "Ga": {
+                  "kind": "surface.galileo_number",
+                  "name": "the Galileo number",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "surface.thin_threshold_ratio",
+                  "name": "the fall of the threshold against Shao and Lu's",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1038/s41567-020-1035-5",
+                "text": "Andreotti, B. et al. 2021, Nature Physics 17, 81",
+                "where": "the threshold Shields number at low Galileo number"
+              }
+            },
+            "id": "sse.surface.thin_air_threshold_ratio",
+            "inputs": [
+              {
+                "letter": "air",
+                "port": "air_density"
+              },
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "d",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "rp",
+                "port": "grain_density"
+              },
+              {
+                "letter": "A",
+                "port": "shao_lu"
+              },
+              {
+                "letter": "th",
+                "port": "theta_d"
+              },
+              {
+                "letter": "Gc",
+                "port": "galileo_cut"
+              },
+              {
+                "letter": "n",
+                "port": "handover_power"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "R",
+                "port": "ratio"
+              },
+              {
+                "letter": "Ga",
+                "port": "galileo"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-12,
+                "description": "a guard against no grain",
+                "letter": "e",
+                "param": "least_stokes",
+                "range": [
+                  1e-15,
+                  1e-9
+                ]
+              },
+              {
+                "default": 1e-30,
+                "description": "a guard against no grain",
+                "letter": "e2",
+                "param": "least_inertial",
+                "range": [
+                  1e-35,
+                  1e-25
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "air_density",
+                "says": "air density"
+              },
+              {
+                "port": "viscosity",
+                "says": "viscosity"
+              },
+              {
+                "port": "galileo_cut",
+                "says": "Galileo cut"
+              }
+            ],
+            "references": [
+              "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, Nature Physics 17, 81: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1038/s41567-020-1035-5"
+            ],
+            "shown": "R = min(√(Θ_low / Θ_inertial), 1)^(1/(1 + (G/G_c)^n)), Θ_low D = 8.8",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "U": 24.776788404648258,
+                  "d": 0.00025,
+                  "k": 0.4,
+                  "r": 0.03333333333333333,
+                  "u": 0.8,
+                  "z": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "The wind slows toward the ground and stops at a height set by the bumps of the grains.",
+                "science": "The law of the wall: U = (u*/κ) ln(z/z₀), the roughness length z₀ a share of the grain's diameter (Kok et al. 2012; W9)."
+              },
+              "formula": "U = u / k * ln(z / (d * r))",
+              "inputs": {
+                "d": {
+                  "kind": "surface.grain_diameter",
+                  "name": "the grain's diameter",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "air.von_karman",
+                  "name": "von Karman's constant",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "surface.roughness_per_diameter",
+                  "name": "the roughness length per grain diameter",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "surface.threshold_friction_speed",
+                  "name": "the friction speed",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "surface.wind_height",
+                  "name": "the height of the wind",
+                  "unit": "m"
+                }
+              },
+              "name": "The wind at a height from the friction speed at the ground",
+              "outputs": {
+                "U": {
+                  "kind": "surface.wind_speed",
+                  "name": "the wind at the height",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0034-4885/75/10/106901",
+                "text": "Kok, J. F. et al. 2012, Reports on Progress in Physics 75, 106901",
+                "where": "the law of the wall"
+              }
+            },
+            "id": "sse.surface.wall_wind",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "friction_speed"
+              },
+              {
+                "letter": "k",
+                "port": "karman"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "d",
+                "port": "grain_diameter"
+              },
+              {
+                "letter": "r",
+                "port": "roughness_per_diameter"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "U",
+                "port": "wind"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "karman",
+                "says": "von Karman's constant"
+              },
+              {
+                "port": "grain_diameter",
+                "says": "grain diameter"
+              }
+            ],
+            "references": [
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+            ],
+            "shown": "U = (u*/κ) ln(z / z₀), z₀ = D / 30",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 6.0,
+                  "P": 1.197367954711309e-6,
+                  "U": 25.0,
+                  "k": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "Even a gentle breeze gusts now and then: often enough, over a year, to shift sand.",
+                "science": "A Weibull distribution of the wind about its mean: P(U > U_r) = exp(−[(U_r/Ū) Γ(1 + 1/k)]^k), k = 2 (Kok 2010; W9)."
+              },
+              "formula": "x = U / M * tgamma(1 + 1 / k)\nP = exp(-(max(x, 0) ^ k))",
+              "inputs": {
+                "M": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "the mean wind",
+                  "unit": "m s-1"
+                },
+                "U": {
+                  "kind": "surface.wind_speed",
+                  "name": "the speed to pass",
+                  "unit": "m s-1"
+                },
+                "k": {
+                  "kind": "surface.weibull_shape",
+                  "name": "the Weibull shape",
+                  "unit": "1"
+                }
+              },
+              "name": "How often a gusty wind blows above a speed",
+              "outputs": {
+                "P": {
+                  "kind": "surface.time_share",
+                  "name": "the share of the time the wind blows faster",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1103/PhysRevLett.104.074502",
+                "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+                "where": "eq. 1"
+              }
+            },
+            "id": "sse.surface.weibull_exceedance",
+            "inputs": [
+              {
+                "letter": "U",
+                "port": "speed"
+              },
+              {
+                "letter": "M",
+                "port": "mean"
+              },
+              {
+                "letter": "k",
+                "port": "shape"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "share"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "mean",
+                "says": "mean wind"
+              },
+              {
+                "port": "shape",
+                "says": "shape"
+              }
+            ],
+            "references": [
+              "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502"
+            ],
+            "shown": "P(U > U_r) = exp(−[(U_r/Ū) Γ(1 + 1/k)]^k)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.9,
+                  "I": 0.164,
+                  "r": 0.82,
+                  "u": 0.2
+                }
+              ],
+              "explain": {
+                "curious": "Hopping grains knock others loose, so once sand is moving a much weaker wind keeps it going.",
+                "science": "The impact threshold is about 0.82 of the fluid threshold for loose sand on Earth, and comparable to Earth's on Mars (Kok 2010): the ratio of the fluid threshold in air no thinner than a reference, never above the ratio of the threshold here (W9)."
+              },
+              "formula": "I = min(r * u, r * F)",
+              "inputs": {
+                "F": {
+                  "kind": "surface.threshold_friction_speed",
+                  "name": "the fluid threshold here",
+                  "unit": "m s-1"
+                },
+                "r": {
+                  "kind": "surface.impact_ratio",
+                  "name": "the impact threshold over the fluid threshold",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "surface.threshold_friction_speed",
+                  "name": "the fluid threshold in air no thinner than the reference",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The wind that keeps sand hopping once started",
+              "outputs": {
+                "I": {
+                  "kind": "surface.impact_friction_speed",
+                  "name": "the friction speed that keeps sand moving",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1103/PhysRevLett.104.074502",
+                "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+                "where": "the impact threshold"
+              }
+            },
+            "id": "sse.surface.saltation_impact_threshold",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "dense_threshold"
+              },
+              {
+                "letter": "F",
+                "port": "fluid_threshold"
+              },
+              {
+                "letter": "r",
+                "port": "impact_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "I",
+                "port": "friction_speed"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502"
+            ],
+            "shown": "u*it = r u*ft(dense air), never above r u*ft",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "N": 52560.0,
+                  "T": 0.008175989247862645,
+                  "i": 0.00001,
+                  "l": 0.0,
+                  "s": 0.02
+                },
+                {
+                  "N": 52560.0,
+                  "T": 0.012,
+                  "i": 0.0,
+                  "l": 0.6,
+                  "s": 0.02
+                }
+              ],
+              "explain": {
+                "curious": "Once a gust starts the sand moving, it keeps moving in winds that could never have started it.",
+                "science": "Sand keeps moving while the wind stays above the impact threshold, so the share is P(>impact) wherever transport starts at all: from lofted grains, or from the chance that one of the year's ten-minute winds passes the fluid threshold, 1 − exp(−P(>fluid) N) (W9; one start a year is ours, docs/fudges.md)."
+              },
+              "formula": "S = 1 - exp(-i * N)\nT = s * max(S, clamp(l, 0, 1))",
+              "inputs": {
+                "N": {
+                  "kind": "surface.gusts_per_year",
+                  "name": "the year's ten-minute winds",
+                  "unit": "1"
+                },
+                "i": {
+                  "kind": "surface.time_share",
+                  "name": "the share of the time the wind passes the fluid threshold",
+                  "unit": "1"
+                },
+                "l": {
+                  "kind": "surface.lofting",
+                  "name": "grains lifted by subliming ice, 0 to 1",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "surface.time_share",
+                  "name": "the share of the time it passes the impact threshold",
+                  "unit": "1"
+                }
+              },
+              "name": "The share of the time sand moves",
+              "outputs": {
+                "T": {
+                  "kind": "surface.transport_share",
+                  "name": "the share of the time sand moves",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1103/PhysRevLett.104.074502",
+                "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+                "where": "hysteresis between the thresholds"
+              }
+            },
+            "id": "sse.surface.saltation_transport_share",
+            "inputs": [
+              {
+                "letter": "i",
+                "port": "initiation"
+              },
+              {
+                "letter": "s",
+                "port": "sustained"
+              },
+              {
+                "letter": "l",
+                "port": "lofting"
+              },
+              {
+                "letter": "N",
+                "port": "gusts_per_year"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "transport_share"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502",
+              "Telfer, M. W. et al. 2018, Science 360, 992: dunes on Pluto; subliming ice lifts grains the wind then moves. doi:10.1126/science.aao2975"
+            ],
+            "shown": "share = P(>impact) × max(1 − e^(−P(>fluid) N), lofting)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 1.0,
+                  "E": 8.0,
+                  "M": 4.8517625663257675,
+                  "gs": 0.6,
+                  "r0": 0.5,
+                  "rho": 0.02,
+                  "s10": 0.7,
+                  "u": 5.0
+                },
+                {
+                  "C": 1.0,
+                  "E": 8.0,
+                  "M": 3.5,
+                  "gs": 0.6,
+                  "r0": 0.5,
+                  "rho": 0.0,
+                  "s10": 0.7,
+                  "u": 5.0
+                }
+              ],
+              "explain": {
+                "curious": "Thin air needs faster winds to carry the same push, so Mars's gusts are fierce.",
+                "science": "The mean wind at the reference height is a share of the climate's zonal wind together with the eddies' gusts, a share of the eddy wind that falls as the cube root of the air's density over the reference (the same power carries a slower wind in denser air), scaled by how well the air acts as a fluid (W9)."
+              },
+              "formula": "dn = if rho > 0 then min(cbrt(r0 / rho), 1) else 0\ng = gs * E * dn * C\nM = s10 * sqrt(u * u + g * g)",
+              "inputs": {
+                "C": {
+                  "kind": "air.collisional",
+                  "name": "how much the air behaves as a fluid",
+                  "unit": "1"
+                },
+                "E": {
+                  "kind": "climate.eddy_wind_speed",
+                  "name": "the eddies' wind",
+                  "unit": "m s-1"
+                },
+                "gs": {
+                  "kind": "surface.gust_share",
+                  "name": "the share of the eddy wind in gusts",
+                  "unit": "1"
+                },
+                "r0": {
+                  "kind": "air.density",
+                  "name": "the dense air the gusts are counted in",
+                  "unit": "kg m-3"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "the air's density at the ground",
+                  "unit": "kg m-3"
+                },
+                "s10": {
+                  "kind": "surface.ten_metre_share",
+                  "name": "the reference height's share of the near-ground wind",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "climate.wind_speed",
+                  "name": "the climate's near-ground zonal wind",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The mean wind near the ground, gusts included",
+              "outputs": {
+                "M": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "the mean wind at the reference height",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0034-4885/75/10/106901",
+                "text": "Kok, J. F. et al. 2012, Reports on Progress in Physics 75, 106901",
+                "where": "the wind at the reference height"
+              }
+            },
+            "id": "sse.surface.gusty_mean_wind",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "zonal_wind"
+              },
+              {
+                "letter": "rho",
+                "port": "air_density"
+              },
+              {
+                "letter": "r0",
+                "port": "reference_density"
+              },
+              {
+                "letter": "gs",
+                "port": "gust_share"
+              },
+              {
+                "letter": "E",
+                "port": "eddy_wind"
+              },
+              {
+                "letter": "C",
+                "port": "collisional"
+              },
+              {
+                "letter": "s10",
+                "port": "ten_metre_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "M",
+                "port": "mean_wind"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+            ],
+            "shown": "Ū = s √(u² + (g E (ρ₀/ρ)^⅓ C)²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 0.9371859360017427,
+                  "Tc": 37.0,
+                  "Tm": 35.0,
+                  "e": 1e-6,
+                  "s": 0.02
+                }
+              ],
+              "explain": {
+                "curious": "On Pluto, frost turning straight to gas in sunlight kicks up grains that the faint wind then builds into dunes.",
+                "science": "Where the air's main gas freezes onto the ground in the coldest season, its ice sublimes in sunlight and lifts grains without wind (Telfer et al. 2018), so only the impact threshold must be met; smoothly over a share of the frost point (W9)."
+              },
+              "formula": "w = max(s * Tc, e)\nL = 1 / (1 + exp(-(Tc - Tm) / w))",
+              "inputs": {
+                "Tc": {
+                  "kind": "material.condensation_temperature",
+                  "name": "the main gas's frost point",
+                  "unit": "K"
+                },
+                "Tm": {
+                  "kind": "climate.coldest_temperature",
+                  "name": "the coldest season's temperature here",
+                  "unit": "K"
+                },
+                "e": {
+                  "kind": "model.narrowest_lofting",
+                  "name": "the narrowest change",
+                  "unit": "K"
+                },
+                "s": {
+                  "kind": "surface.lofting_width",
+                  "name": "the width of the change as a share of the frost point",
+                  "unit": "1"
+                }
+              },
+              "name": "Whether subliming frost lifts grains without wind",
+              "outputs": {
+                "L": {
+                  "kind": "surface.lofting",
+                  "name": "grains lifted by subliming ice, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1126/science.aao2975",
+                "text": "Telfer, M. W. et al. 2018, Science 360, 992",
+                "where": "sublimation lifts Pluto's grains"
+              }
+            },
+            "id": "sse.surface.frost_lofting",
+            "inputs": [
+              {
+                "letter": "Tc",
+                "port": "condensation_temperature"
+              },
+              {
+                "letter": "Tm",
+                "port": "coldest"
+              },
+              {
+                "letter": "s",
+                "port": "width"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "lofting"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-6,
+                "description": "the narrowest the change is taken to be, K: a guard",
+                "letter": "e",
+                "param": "narrowest",
+                "range": [
+                  1e-9,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Telfer, M. W. et al. 2018, Science 360, 992: dunes on Pluto; subliming ice lifts grains the wind then moves. doi:10.1126/science.aao2975"
+            ],
+            "shown": "L = 1 / (1 + e^(−(T_c − T_min)/(s T_c)))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 250.0,
+                  "T": 230.0,
+                  "ab": 120.0,
+                  "ch": 0.005699595634173114,
+                  "cp": 770.0,
+                  "g": 3.71,
+                  "iw": 1.4874474780643516,
+                  "k": 0.4,
+                  "n2": 0.0001,
+                  "om": 0.0000708,
+                  "r": 2.75965782223892,
+                  "rcp": 11.549999999999999,
+                  "rho": 0.015,
+                  "st": 0.0061994609164420485,
+                  "sw": 188.49555921538757,
+                  "z": 2.0,
+                  "z0": 0.01
+                }
+              ],
+              "explain": {
+                "curious": "Some of the day's sunshine soaks into the rock, some glows back to the sky, and the rest warms the air.",
+                "science": "The sunlight reaching the ground swings by π/2 of its daily mean (the first harmonic of a clipped cosine day); conduction into the ground answers with I √(ω/2), radiation with 4σT³, and the air with ρc_p C_H U, C_H = (κ / ln(z/z₀))² (Garratt 1992). The troposphere's stability dθ/dz is N² T / g (W10). Units are plain SI numbers where the half power of the second appears."
+              },
+              "formula": "iw = I * sqrt(om) / sqrt(2)\nr = 4 * sigma * T * T * T\nsw = pi / 2 * ab\nlz = ln(z / z0)\nch = if lz > 0 then (k / lz) * (k / lz) else 0\nrcp = rho * cp\nst = n2 * T / g",
+              "inputs": {
+                "I": {
+                  "kind": "surface.thermal_inertia",
+                  "name": "the ground's thermal inertia, in J m-2 K-1 s-1/2",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the band's temperature",
+                  "unit": "K"
+                },
+                "ab": {
+                  "kind": "surface.absorbed_sunlight",
+                  "name": "the day's mean sunlight absorbed at the ground",
+                  "unit": "W m-2"
+                },
+                "cp": {
+                  "kind": "air.specific_heat",
+                  "name": "the air's heat capacity per kilogram",
+                  "unit": "J kg-1 K-1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "air.von_karman",
+                  "name": "von Karman's constant",
+                  "unit": "1"
+                },
+                "n2": {
+                  "kind": "air.buoyancy_frequency_squared",
+                  "name": "the troposphere's buoyancy frequency squared",
+                  "unit": "s-2"
+                },
+                "om": {
+                  "kind": "surface.day_frequency_number",
+                  "name": "the day's angular frequency, in radians per second (0 for a locked world)",
+                  "unit": "1"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "the air's density at the ground",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "the Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "z": {
+                  "kind": "surface.wind_height",
+                  "name": "the height of the wind",
+                  "unit": "m"
+                },
+                "z0": {
+                  "kind": "surface.roughness_length",
+                  "name": "the ground's roughness length",
+                  "unit": "m"
+                }
+              },
+              "name": "How the sunlit ground shares the day's heat between rock, sky and air",
+              "outputs": {
+                "ch": {
+                  "kind": "surface.heat_transfer_coefficient",
+                  "name": "the bulk heat transfer coefficient",
+                  "unit": "1"
+                },
+                "iw": {
+                  "kind": "surface.ground_conduction_number",
+                  "name": "the ground's conduction over a day, I √(ω/2), in W m-2 K-1",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "surface.radiative_slope",
+                  "name": "the ground's radiation slope, 4σT³",
+                  "unit": "W m-2 K-1"
+                },
+                "rcp": {
+                  "kind": "air.heat_per_volume",
+                  "name": "the air's heat per volume",
+                  "unit": "J m-3 K-1"
+                },
+                "st": {
+                  "kind": "air.potential_temperature_gradient",
+                  "name": "the troposphere's stability",
+                  "unit": "K m-1"
+                },
+                "sw": {
+                  "kind": "surface.sun_swing",
+                  "name": "the swing of the sunlight reaching the ground",
+                  "unit": "W m-2"
+                }
+              },
+              "source": {
+                "text": "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press",
+                "url": "https://www.cambridge.org/9780521380522",
+                "where": "the surface energy balance and bulk transfer"
+              }
+            },
+            "id": "sse.surface.daytime_balance_terms",
+            "inputs": [
+              {
+                "letter": "I",
+                "port": "inertia"
+              },
+              {
+                "letter": "om",
+                "port": "day_frequency"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "ab",
+                "port": "absorbed"
+              },
+              {
+                "letter": "k",
+                "port": "karman"
+              },
+              {
+                "letter": "z",
+                "port": "height"
+              },
+              {
+                "letter": "z0",
+                "port": "roughness"
+              },
+              {
+                "letter": "rho",
+                "port": "air_density"
+              },
+              {
+                "letter": "cp",
+                "port": "air_heat"
+              },
+              {
+                "letter": "n2",
+                "port": "buoyancy_squared"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "iw",
+                "port": "ground_conduction"
+              },
+              {
+                "letter": "r",
+                "port": "radiation"
+              },
+              {
+                "letter": "sw",
+                "port": "sun_swing"
+              },
+              {
+                "letter": "ch",
+                "port": "heat_transfer"
+              },
+              {
+                "letter": "rcp",
+                "port": "heat_per_volume_air"
+              },
+              {
+                "letter": "st",
+                "port": "stability"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "roughness",
+                "says": "roughness"
+              }
+            ],
+            "references": [
+              "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: bulk transfer and the surface energy balance. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522"
+            ],
+            "shown": "I √(ω/2), 4σT³, (π/2) S, C_H = (κ / ln(z/z₀))², ρc_p, N² T / g",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "I": 242.55702484253396,
+                  "K": 81000.0,
+                  "c": 0.0015,
+                  "d": 250.0,
+                  "e": 0.11,
+                  "p": 4.5,
+                  "rc": 1200000.0
+                }
+              ],
+              "explain": {
+                "curious": "Sand under thin air hardly conducts heat, so Mars's ground scorches by day and freezes by night.",
+                "science": "Christensen's fit for particulate materials, k = C P^0.6 d^(−0.11 log₁₀(P/K)) (P in torr, d in µm), held to the pressures measured; I = √(k ρc). Mars's 6 mbar over 250 µm sand gives about 250 (W10)."
+              },
+              "formula": "k = c * p ^ (3/5) * d ^ (-e * log10(p / K))\nI = sqrt(max(k, 0) * rc)",
+              "inputs": {
+                "K": {
+                  "kind": "surface.conductivity_pivot_torr",
+                  "name": "their pressure constant, in torr",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "surface.conductivity_fit",
+                  "name": "Presley and Christensen's constant, in W m-1 K-1",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "surface.grain_diameter_um",
+                  "name": "the grain's diameter, in micrometres",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.pc97_log_pressure_power",
+                  "name": "their power on the log of pressure",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure_torr",
+                  "name": "the gas pressure in the pores, in torr, held to the measured range",
+                  "unit": "1"
+                },
+                "rc": {
+                  "kind": "surface.heat_per_volume",
+                  "name": "the ground's heat per volume, in J m-3 K-1",
+                  "unit": "1"
+                }
+              },
+              "name": "How well loose ground holds the day's heat",
+              "outputs": {
+                "I": {
+                  "kind": "surface.thermal_inertia",
+                  "name": "the ground's thermal inertia, in J m-2 K-1 s-1/2 (a half power of the second, which units here cannot hold)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1029/96JE03303",
+                "text": "Presley, M. A. and Christensen, P. R. 1997, Journal of Geophysical Research 102, 6551",
+                "where": "the fit for particulate materials"
+              }
+            },
+            "id": "sse.surface.regolith_thermal_inertia",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "pressure_torr"
+              },
+              {
+                "letter": "d",
+                "port": "grain_um"
+              },
+              {
+                "letter": "c",
+                "port": "fit"
+              },
+              {
+                "letter": "K",
+                "port": "pivot_torr"
+              },
+              {
+                "letter": "rc",
+                "port": "heat_per_volume"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "I",
+                "port": "inertia"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.11,
+                "description": "Presley and Christensen's (1997) power on the log of pressure in their fit",
+                "letter": "e",
+                "param": "log_pressure_power",
+                "range": [
+                  0.0,
+                  0.3
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "pressure_torr",
+                "says": "pressure"
+              },
+              {
+                "port": "grain_um",
+                "says": "grain size"
+              }
+            ],
+            "references": [
+              "Presley, M. A. and Christensen, P. R. 1997, Journal of Geophysical Research 102, 6551: thermal conductivity measurements of particulate materials 2, results; k = C P^0.6 d^(-0.11 log10(P / K)). doi:10.1029/96JE03303"
+            ],
+            "shown": "k = C P^0.6 d^(−0.11 log₁₀(P/K)), I = √(k ρc)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 17.836159669470558,
+                  "L": 0.0,
+                  "T": 230.0,
+                  "bt": 1.2,
+                  "ch": 0.003,
+                  "d": 88775.0,
+                  "g": 3.71,
+                  "h": 10000.0,
+                  "iw": 1.4,
+                  "r": 2.0,
+                  "rcp": 15.0,
+                  "st": 0.004,
+                  "sw": 300.0,
+                  "u": 5.0,
+                  "w": 4.283895545501828,
+                  "ws": 1.0,
+                  "z": 3.891913169660794,
+                  "zi": 4098.835156061558
+                },
+                {
+                  "F": 31.10922207162683,
+                  "L": 1.0,
+                  "T": 230.0,
+                  "bt": 1.2,
+                  "ch": 0.003,
+                  "d": 0.0,
+                  "g": 3.71,
+                  "h": 10000.0,
+                  "iw": 0.0,
+                  "r": 2.0,
+                  "rcp": 15.0,
+                  "st": 0.004,
+                  "sw": 300.0,
+                  "u": 5.0,
+                  "w": 6.941947451838084,
+                  "ws": 1.0,
+                  "z": 2.231389282379284,
+                  "zi": 10000.0
+                }
+              ],
+              "explain": {
+                "curious": "Sun-baked ground heats the air above it into rising thermals that stir up dust devils in the afternoon.",
+                "science": "The sunlight swing is shared by a linear surface balance among conduction into the ground (I √ω, 45 degrees out of phase), radiation 4σT³ and the bulk flux ρc_p C_H U, U stirred by the thermals themselves in a calm, √(U² + (βw*)²) (Beljaars 1995). The day's sensible heat H P/π deepens a mixed layer by encroachment, z_i = √(2E / (ρc_p dθ/dz)) (Tennekes 1973), no deeper than the thermal depth, and w* = (g/T · H/(ρc_p) · z_i)^⅓ (Deardorff 1970). One step of the fixed point; the code repeats it (W10)."
+              },
+              "formula": "ue = sqrt(u * u + (bt * ws) * (bt * ws))\nH = rcp * ch * ue\nz = sqrt((iw + r + H) * (iw + r + H) + iw * iw)\nF = H * sw / z\nzi = if L > 0 then h else min(sqrt(2 * (F * d / pi) / (rcp * st)), h)\nw = cbrt(g / T * F / rcp * zi)",
+              "inputs": {
+                "L": {
+                  "kind": "body.star_locked",
+                  "name": "1 for a world that keeps one face to its star",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "the band's temperature",
+                  "unit": "K"
+                },
+                "bt": {
+                  "kind": "surface.free_convection_beta",
+                  "name": "Beljaars's factor on the thermals' stirring",
+                  "unit": "1"
+                },
+                "ch": {
+                  "kind": "surface.heat_transfer_coefficient",
+                  "name": "the bulk heat transfer coefficient",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "body.solar_day",
+                  "name": "the day's length (0 for a locked world)",
+                  "unit": "s"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "air.thermal_depth",
+                  "name": "the deepest the thermals reach",
+                  "unit": "m"
+                },
+                "iw": {
+                  "kind": "surface.ground_conduction",
+                  "name": "the ground's conduction over a day, I √(ω/2)",
+                  "unit": "W m-2 K-1"
+                },
+                "r": {
+                  "kind": "surface.radiative_slope",
+                  "name": "the ground's radiation slope, 4σT³",
+                  "unit": "W m-2 K-1"
+                },
+                "rcp": {
+                  "kind": "air.heat_per_volume",
+                  "name": "the air's heat per volume",
+                  "unit": "J m-3 K-1"
+                },
+                "st": {
+                  "kind": "air.potential_temperature_gradient",
+                  "name": "the troposphere's stability",
+                  "unit": "K m-1"
+                },
+                "sw": {
+                  "kind": "surface.sun_swing",
+                  "name": "the swing of the sunlight reaching the ground",
+                  "unit": "W m-2"
+                },
+                "u": {
+                  "kind": "surface.mean_wind_speed",
+                  "name": "the 10 m wind's mean speed",
+                  "unit": "m s-1"
+                },
+                "ws": {
+                  "kind": "surface.convective_velocity",
+                  "name": "the thermals' speed so far",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How deep and lively the sunlit ground makes the afternoon air",
+              "outputs": {
+                "F": {
+                  "kind": "surface.sensible_flux",
+                  "name": "the peak sensible heat flux into the air",
+                  "unit": "W m-2"
+                },
+                "w": {
+                  "kind": "surface.convective_velocity",
+                  "name": "Deardorff's convective velocity",
+                  "unit": "m s-1"
+                },
+                "z": {
+                  "kind": "surface.daily_balance",
+                  "name": "the ground's whole response to the day's swing",
+                  "unit": "W m-2 K-1"
+                },
+                "zi": {
+                  "kind": "air.mixed_layer_depth",
+                  "name": "the afternoon mixed layer's depth",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+                "text": "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211",
+                "where": "the convective velocity scale"
+              }
+            },
+            "id": "sse.surface.daytime_mixed_layer",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "wind"
+              },
+              {
+                "letter": "bt",
+                "port": "free_convection"
+              },
+              {
+                "letter": "ws",
+                "port": "convective_velocity"
+              },
+              {
+                "letter": "rcp",
+                "port": "heat_per_volume_air"
+              },
+              {
+                "letter": "ch",
+                "port": "heat_transfer"
+              },
+              {
+                "letter": "iw",
+                "port": "ground_conduction"
+              },
+              {
+                "letter": "r",
+                "port": "radiation"
+              },
+              {
+                "letter": "sw",
+                "port": "sun_swing"
+              },
+              {
+                "letter": "d",
+                "port": "day"
+              },
+              {
+                "letter": "L",
+                "port": "locked"
+              },
+              {
+                "letter": "st",
+                "port": "stability"
+              },
+              {
+                "letter": "h",
+                "port": "thermal_depth"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "balance"
+              },
+              {
+                "letter": "F",
+                "port": "flux"
+              },
+              {
+                "letter": "zi",
+                "port": "depth"
+              },
+              {
+                "letter": "w",
+                "port": "convective_velocity"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "heat_per_volume_air",
+                "says": "air heat per volume"
+              },
+              {
+                "port": "stability",
+                "says": "stability"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: bulk transfer and the surface energy balance. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522",
+              "Tennekes, H. 1973, Journal of the Atmospheric Sciences 30, 558: a model for the dynamics of the inversion above a convective boundary layer; growth by encroachment. doi:10.1175/1520-0469(1973)030<0558:AMFTDO>2.0.CO;2",
+              "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211: convective velocity and temperature scales for the unstable planetary boundary layer. doi:10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+              "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203"
+            ],
+            "shown": "H = ρc_p C_H U, flux = H S / |I√ω + 4σT³ + H + iI√ω|, z_i = √(2E / ρc_p ∂θ/∂z), w* = (g/T · H/ρc_p · z_i)^⅓",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "S": 0.924655597148662,
+                  "c": 0.4,
+                  "k": 0.4,
+                  "w": 2.5
+                }
+              ],
+              "explain": {
+                "curious": "On a hot afternoon the wind comes in fits and starts as thermals rise and sink.",
+                "science": "The thermals spread each horizontal wind component by (κ/2)^⅓ w*, the free-convection limit of Panofsky et al. (1977), as a day's mean through the share of the day they run (W10)."
+              },
+              "formula": "S = sqrt(clamp(c, 0, 1)) * cbrt(k / 2) * w",
+              "inputs": {
+                "c": {
+                  "kind": "surface.convective_day_share",
+                  "name": "the share of the day the thermals run",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "air.von_karman",
+                  "name": "von Karman's constant",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "surface.convective_velocity",
+                  "name": "Deardorff's convective velocity",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much the afternoon thermals spread the wind",
+              "outputs": {
+                "S": {
+                  "kind": "surface.gust_spread",
+                  "name": "the day's mean spread of each wind component",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1007/BF02186086",
+                "text": "Panofsky, H. A. et al. 1977, Boundary-Layer Meteorology 11, 355",
+                "where": "the free-convection limit"
+              }
+            },
+            "id": "sse.surface.thermal_gust_spread",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "day_share"
+              },
+              {
+                "letter": "k",
+                "port": "karman"
+              },
+              {
+                "letter": "w",
+                "port": "convective_velocity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "spread"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Panofsky, H. A., Tennekes, H., Lenschow, D. H. and Wyngaard, J. C. 1977, Boundary-Layer Meteorology 11, 355: the characteristics of turbulent velocity components in the surface layer under convective conditions. doi:10.1007/BF02186086"
+            ],
+            "shown": "σ = √(day share) (κ/2)^⅓ w*",
             "version": "1.0.0"
           }
         ],
@@ -49173,6 +52770,76 @@
     ],
     "quantity_kinds": [
       {
+        "description": "the troposphere's buoyancy frequency squared (s-2)",
+        "dim": [
+          0,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.buoyancy_frequency_squared",
+        "range": null
+      },
+      {
+        "description": "how much the air behaves as a fluid, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.collisional",
+        "range": null
+      },
+      {
+        "description": "the air column's heat capacity (J m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.column_heat_capacity",
+        "range": null
+      },
+      {
+        "description": "the air's density (kg m-3)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.density",
+        "range": null
+      },
+      {
+        "description": "the air's heat per volume (J m-3 K-1)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.heat_per_volume",
+        "range": null
+      },
+      {
         "description": "height above an air's reference level, such as a giant's 1 bar level (m)",
         "dim": [
           1,
@@ -49198,6 +52865,90 @@
           0
         ],
         "id": "air.hydrogen_total_mixing",
+        "range": null
+      },
+      {
+        "description": "the mean free path over the scale height",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.knudsen_number",
+        "range": null
+      },
+      {
+        "description": "the Lennard-Jones diameter, in angstroms",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.lj_sigma_angstrom",
+        "range": null
+      },
+      {
+        "description": "the Lennard-Jones well depth over Boltzmann's constant, in kelvin",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.lj_well_depth",
+        "range": null
+      },
+      {
+        "description": "the afternoon mixed layer's depth (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.mixed_layer_depth",
+        "range": null
+      },
+      {
+        "description": "the gas's molar mass, in grams per mole",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.molar_mass_g",
+        "range": null
+      },
+      {
+        "description": "a molecule's diameter (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.molecule_diameter",
         "range": null
       },
       {
@@ -49257,6 +53008,20 @@
         "range": null
       },
       {
+        "description": "the troposphere's stability (K m-1)",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "air.potential_temperature_gradient",
+        "range": null
+      },
+      {
         "description": "pressure at an air's reference level, where heights are counted from (Pa)",
         "dim": [
           -1,
@@ -49268,6 +53033,104 @@
           0
         ],
         "id": "air.reference_pressure",
+        "range": null
+      },
+      {
+        "description": "the air's gas constant per kilogram (J kg-1 K-1)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.specific_gas_constant",
+        "range": null
+      },
+      {
+        "description": "the air's heat capacity per kilogram (J kg-1 K-1)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "air.specific_heat",
+        "range": null
+      },
+      {
+        "description": "the gas's temperature, in kelvin",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.temperature_number",
+        "range": null
+      },
+      {
+        "description": "the deepest the thermals reach (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.thermal_depth",
+        "range": null
+      },
+      {
+        "description": "the air's viscosity (Pa s)",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.viscosity",
+        "range": null
+      },
+      {
+        "description": "the gas's viscosity, in Pa s (the fit is written in its own units)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.viscosity_number",
+        "range": null
+      },
+      {
+        "description": "von Karman's constant",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.von_karman",
         "range": null
       },
       {
@@ -49296,6 +53159,20 @@
           0
         ],
         "id": "atmosphere.column_mass",
+        "range": null
+      },
+      {
+        "description": "the air column over the reference column",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.column_ratio",
         "range": null
       },
       {
@@ -49618,6 +53495,20 @@
           0
         ],
         "id": "atmosphere.surface_pressure",
+        "range": null
+      },
+      {
+        "description": "the gas pressure in the pores, in torr, held to the measured range",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.surface_pressure_torr",
         "range": null
       },
       {
@@ -50307,6 +54198,34 @@
         "range": null
       },
       {
+        "description": "the length of the day (0 for a locked world) (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.solar_day",
+        "range": null
+      },
+      {
+        "description": "the reference spin rate over the world's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.spin_period_ratio",
+        "range": null
+      },
+      {
         "description": "how fast a world spins, as an angular rate (s⁻¹)",
         "dim": [
           0,
@@ -50318,6 +54237,20 @@
           0
         ],
         "id": "body.spin_rate",
+        "range": null
+      },
+      {
+        "description": "1 for a world that keeps one face to its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.star_locked",
         "range": null
       },
       {
@@ -50447,6 +54380,34 @@
         "range": null
       },
       {
+        "description": "the storms' strength, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.baroclinic",
+        "range": null
+      },
+      {
+        "description": "the storms' growth rate (s-1)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.baroclinic_growth_rate",
+        "range": null
+      },
+      {
         "description": "how strongly displaced air springs back in a stable atmosphere: its Brunt–Väisälä frequency (s-1)",
         "dim": [
           0,
@@ -50461,6 +54422,146 @@
         "range": null
       },
       {
+        "description": "the coldest season's temperature here (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.coldest_temperature",
+        "range": null
+      },
+      {
+        "description": "the share of the air freezing out, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.collapse",
+        "range": null
+      },
+      {
+        "description": "the width of the change as a share of the condensation temperature",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.collapse_width",
+        "range": null
+      },
+      {
+        "description": "the day-night contrast as a share of the no-transport contrast",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.day_night_contrast",
+        "range": null
+      },
+      {
+        "description": "the deformation radius over the world's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.deformation_ratio",
+        "range": null
+      },
+      {
+        "description": "the poleward diffusion (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.diffusion",
+        "range": null
+      },
+      {
+        "description": "the diffusion's power on the column",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.diffusion_column_power",
+        "range": null
+      },
+      {
+        "description": "the most diffusion against the slope",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.diffusion_max_over_b",
+        "range": null
+      },
+      {
+        "description": "the diffusion's power on the spin",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.diffusion_spin_power",
+        "range": null
+      },
+      {
+        "description": "the ground's drag time (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.drag_time",
+        "range": null
+      },
+      {
         "description": "the easterlies' surface wind over the westerlies' eddy wind, at most 1",
         "dim": [
           0,
@@ -50472,6 +54573,90 @@
           0
         ],
         "id": "climate.easterly_share",
+        "range": null
+      },
+      {
+        "description": "the share of the wind scale the eddies carry",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.eddy_wind_share",
+        "range": null
+      },
+      {
+        "description": "the eddies' wind speed (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.eddy_wind_speed",
+        "range": null
+      },
+      {
+        "description": "the pole-to-equator contrast as a share of the mean temperature",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.equator_pole_contrast_share",
+        "range": null
+      },
+      {
+        "description": "how fast it falls with the column",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_sun_column_power",
+        "range": null
+      },
+      {
+        "description": "the share of absorbed sunlight reaching the ground",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.ground_sun_share",
+        "range": null
+      },
+      {
+        "description": "the world's mean heat capacity (J m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.heat_capacity",
         "range": null
       },
       {
@@ -50503,6 +54688,48 @@
         "range": null
       },
       {
+        "description": "jets in each hemisphere, before rounding",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.jet_count",
+        "range": null
+      },
+      {
+        "description": "one jet's width (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.jet_width",
+        "range": null
+      },
+      {
+        "description": "a land column's seasonal heat capacity (J m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.land_column_capacity",
+        "range": null
+      },
+      {
         "description": "heat a land column exchanges with its sea per kelvin between them, per square metre of land",
         "dim": [
           0,
@@ -50517,6 +54744,118 @@
         "range": null
       },
       {
+        "description": "Lindzen and Farrell's factor",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.lindzen_farrell_factor",
+        "range": null
+      },
+      {
+        "description": "the span in log pressure the waves cross",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.log_pressure_span",
+        "range": null
+      },
+      {
+        "description": "the outgoing longwave's slope with temperature (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.longwave_slope",
+        "range": null
+      },
+      {
+        "description": "the Coriolis parameter at 45 degrees (s-1)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.mid_latitude_coriolis",
+        "range": null
+      },
+      {
+        "description": "how much of a night the air has to cool",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.night_cooling_share",
+        "range": null
+      },
+      {
+        "description": "the night side's temperature (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "climate.night_side_temperature",
+        "range": null
+      },
+      {
+        "description": "the share of the grey-body slope the air keeps",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.olr_slope_share",
+        "range": null
+      },
+      {
+        "description": "the distance of the jet from the pole (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.polar_rhines_length",
+        "range": null
+      },
+      {
         "description": "outgoing heat per kelvin of surface temperature",
         "dim": [
           0,
@@ -50528,6 +54867,76 @@
           0
         ],
         "id": "climate.radiative_restoring",
+        "range": null
+      },
+      {
+        "description": "the air's radiative time (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.radiative_time",
+        "range": null
+      },
+      {
+        "description": "the diffusion under the reference column and spin (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.reference_diffusion",
+        "range": null
+      },
+      {
+        "description": "the share reaching the ground under the reference column",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.reference_ground_sun_share",
+        "range": null
+      },
+      {
+        "description": "the Rhines length over the world's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.rhines_ratio",
+        "range": null
+      },
+      {
+        "description": "a sea column's heat capacity (J m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "climate.sea_column_capacity",
         "range": null
       },
       {
@@ -50573,6 +54982,90 @@
         "range": null
       },
       {
+        "description": "the skin's heat capacity, in J m-2 K-1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.skin_capacity",
+        "range": null
+      },
+      {
+        "description": "how far the troposphere sits from neutral toward isothermal",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.stable_share",
+        "range": null
+      },
+      {
+        "description": "super-rotation's strength, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.super_rotation",
+        "range": null
+      },
+      {
+        "description": "the thermal Rossby number where super-rotation is half on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.super_rotation_critical",
+        "range": null
+      },
+      {
+        "description": "how sharply it turns on",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.super_rotation_steepness",
+        "range": null
+      },
+      {
+        "description": "the ground's drag coefficient",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.surface_drag_coefficient",
+        "range": null
+      },
+      {
         "description": "a set of circulation cells' summed surface torque weight",
         "dim": [
           0,
@@ -50612,6 +55105,104 @@
           0
         ],
         "id": "climate.swing_gain",
+        "range": null
+      },
+      {
+        "description": "the thermal Rossby number",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.thermal_rossby_number",
+        "range": null
+      },
+      {
+        "description": "the thermal wind before the cap (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.thermal_wind_speed",
+        "range": null
+      },
+      {
+        "description": "the thin air's grey opacity (m2 kg-1)",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.thin_air_opacity",
+        "range": null
+      },
+      {
+        "description": "the troposphere's depth (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.troposphere_depth",
+        "range": null
+      },
+      {
+        "description": "the gravity waves' crossing time (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wave_time",
+        "range": null
+      },
+      {
+        "description": "the wind scale every other length reads (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wind_scale",
+        "range": null
+      },
+      {
+        "description": "the climate's near-ground zonal wind (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.wind_speed",
         "range": null
       },
       {
@@ -55098,6 +59689,20 @@
         "range": null
       },
       {
+        "description": "the main gas's condensation temperature at its pressure (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "material.condensation_temperature",
+        "range": null
+      },
+      {
         "description": "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -55109,6 +59714,20 @@
           0
         ],
         "id": "material.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "the grain's density (kg m-3)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.density",
         "range": null
       },
       {
@@ -57719,6 +62338,20 @@
         "range": null
       },
       {
+        "description": "the year's length, in seconds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.period_seconds",
+        "range": null
+      },
+      {
         "description": "rate at which an orbit's closest point turns",
         "dim": [
           0,
@@ -58344,6 +62977,20 @@
         "range": null
       },
       {
+        "description": "the latitude, in radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "place.latitude",
+        "range": null
+      },
+      {
         "description": "fraction of all incoming starlight reflected",
         "dim": [
           0,
@@ -58386,6 +63033,34 @@
           0
         ],
         "id": "planet.insolation",
+        "range": null
+      },
+      {
+        "description": "the share of the surface under sea",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.ocean_fraction",
+        "range": null
+      },
+      {
+        "description": "the heat the world sheds (absorbed plus its own) (W m-2)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.outgoing_longwave",
         "range": null
       },
       {
@@ -61968,6 +66643,20 @@
         "range": null
       },
       {
+        "description": "the day's mean sunlight absorbed at the ground (W m-2)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.absorbed_sunlight",
+        "range": null
+      },
+      {
         "description": "share of a place's air that has come over land",
         "dim": [
           0,
@@ -62066,6 +66755,62 @@
         "range": null
       },
       {
+        "description": "Presley and Christensen's constant, in W m-1 K-1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.conductivity_fit",
+        "range": null
+      },
+      {
+        "description": "their pressure constant, in torr",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.conductivity_pivot_torr",
+        "range": null
+      },
+      {
+        "description": "the share of the day the thermals run",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.convective_day_share",
+        "range": null
+      },
+      {
+        "description": "Deardorff's convective velocity of the afternoon thermals (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.convective_velocity",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -62080,6 +66825,20 @@
         "range": null
       },
       {
+        "description": "the ground's whole response to the day's swing (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "surface.daily_balance",
+        "range": null
+      },
+      {
         "description": "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation",
         "dim": [
           0,
@@ -62091,6 +66850,20 @@
           0
         ],
         "id": "surface.darkened_share",
+        "range": null
+      },
+      {
+        "description": "the day's angular frequency, in radians per second (0 for a locked world)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.day_frequency_number",
         "range": null
       },
       {
@@ -62164,6 +66937,20 @@
         "range": null
       },
       {
+        "description": "Beljaars's factor on the thermals' stirring",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.free_convection_beta",
+        "range": null
+      },
+      {
         "description": "mass of fresh ice settling on the ground per square metre each second: plume fallout, ring grains",
         "dim": [
           -2,
@@ -62178,6 +66965,48 @@
         "range": null
       },
       {
+        "description": "the Galileo number of the handover",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.galileo_cut",
+        "range": null
+      },
+      {
+        "description": "the Galileo number",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.galileo_number",
+        "range": null
+      },
+      {
+        "description": "the grains' cohesion (N m-1)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.grain_cohesion",
+        "range": null
+      },
+      {
         "description": "diameter of one grain of ground",
         "dim": [
           1,
@@ -62189,6 +67018,48 @@
           0
         ],
         "id": "surface.grain_diameter",
+        "range": null
+      },
+      {
+        "description": "the grain's diameter, in micrometres",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.grain_diameter_um",
+        "range": null
+      },
+      {
+        "description": "the ground's conduction over a day, I √(ω/2) (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "surface.ground_conduction",
+        "range": null
+      },
+      {
+        "description": "the ground's conduction over a day, I √(ω/2), in W m-2 K-1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ground_conduction_number",
         "range": null
       },
       {
@@ -62220,6 +67091,90 @@
         "range": null
       },
       {
+        "description": "the share of the eddy wind in gusts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.gust_share",
+        "range": null
+      },
+      {
+        "description": "the day's mean spread of each wind component (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.gust_spread",
+        "range": null
+      },
+      {
+        "description": "the year's ten-minute winds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.gusts_per_year",
+        "range": null
+      },
+      {
+        "description": "the handover's steepness",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.handover_power",
+        "range": null
+      },
+      {
+        "description": "the ground's heat per volume, in J m-3 K-1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.heat_per_volume",
+        "range": null
+      },
+      {
+        "description": "the bulk heat transfer coefficient",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.heat_transfer_coefficient",
+        "range": null
+      },
+      {
         "description": "depth of open ice an airless world loses over its age",
         "dim": [
           1,
@@ -62231,6 +67186,34 @@
           0
         ],
         "id": "surface.ice_lost",
+        "range": null
+      },
+      {
+        "description": "the friction speed that keeps sand moving (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.impact_friction_speed",
+        "range": null
+      },
+      {
+        "description": "the impact threshold over the fluid threshold",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.impact_ratio",
         "range": null
       },
       {
@@ -62290,6 +67273,48 @@
         "range": null
       },
       {
+        "description": "grains lifted by subliming ice, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lofting",
+        "range": null
+      },
+      {
+        "description": "the width of the change as a share of the frost point",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lofting_width",
+        "range": null
+      },
+      {
+        "description": "Andreotti et al.'s Shields number times D",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.low_pressure_shields",
+        "range": null
+      },
+      {
         "description": "depth of snow or of an air's frost lying on the ground (m)",
         "dim": [
           1,
@@ -62315,6 +67340,20 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "the mean wind near the ground (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.mean_wind_speed",
         "range": null
       },
       {
@@ -62402,6 +67441,20 @@
         "range": null
       },
       {
+        "description": "the ground's radiation slope, 4σT³ (W m-2 K-1)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "surface.radiative_slope",
+        "range": null
+      },
+      {
         "description": "share of the air's water a climb wrings out onto the windward slope, 0 to 1",
         "dim": [
           0,
@@ -62486,6 +67539,34 @@
         "range": null
       },
       {
+        "description": "the ground's roughness length (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.roughness_length",
+        "range": null
+      },
+      {
+        "description": "the roughness length per grain diameter",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.roughness_per_diameter",
+        "range": null
+      },
+      {
         "description": "how strongly fully rusted ground takes the measured rust's colour, 0 to 1, from the iron its rock holds",
         "dim": [
           0,
@@ -62497,6 +67578,34 @@
           0
         ],
         "id": "surface.rust_strength",
+        "range": null
+      },
+      {
+        "description": "the peak sensible heat flux into the air (W m-2)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.sensible_flux",
+        "range": null
+      },
+      {
+        "description": "Shao and Lu's factor",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.shao_lu_factor",
         "range": null
       },
       {
@@ -62556,6 +67665,104 @@
         "range": null
       },
       {
+        "description": "the swing of the sunlight reaching the ground (W m-2)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.sun_swing",
+        "range": null
+      },
+      {
+        "description": "the reference height's share of the near-ground wind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ten_metre_share",
+        "range": null
+      },
+      {
+        "description": "the ground's thermal inertia, in J m-2 K-1 s-1/2",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.thermal_inertia",
+        "range": null
+      },
+      {
+        "description": "the fall of the threshold against Shao and Lu's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.thin_threshold_ratio",
+        "range": null
+      },
+      {
+        "description": "a friction speed that starts sand moving (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.threshold_friction_speed",
+        "range": null
+      },
+      {
+        "description": "a share of the time a gusty wind blows above a speed",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.time_share",
+        "range": null
+      },
+      {
+        "description": "the share of the time sand moves",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.transport_share",
+        "range": null
+      },
+      {
         "description": "weathered over fresh reflectance of the same soil at 450 nm (blue)",
         "dim": [
           0,
@@ -62598,6 +67805,20 @@
         "range": null
       },
       {
+        "description": "the Weibull shape",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.weibull_shape",
+        "range": null
+      },
+      {
         "description": "share of the time ground had liquid water on it, 0 to 1",
         "dim": [
           0,
@@ -62626,6 +67847,20 @@
         "range": null
       },
       {
+        "description": "the height of the wind (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.wind_height",
+        "range": null
+      },
+      {
         "description": "1 when the star's wind reaches the ground, 0 when a magnetic field holds it off",
         "dim": [
           0,
@@ -62637,6 +67872,20 @@
           0
         ],
         "id": "surface.wind_reaches_ground",
+        "range": null
+      },
+      {
+        "description": "the wind at the height (m s-1)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.wind_speed",
         "range": null
       },
       {

@@ -34,7 +34,6 @@ use crate::climate::Climate;
 use crate::conditions::R_GAS;
 use crate::settings::{Grain, SaltationSettings};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Saltation {
@@ -57,9 +56,16 @@ pub struct Saltation {
     pub transport_share: f64,
 }
 
+/// The fluid threshold is block `sse.surface.saltation_threshold` (RB2b);
+/// no threshold to pass (infinite) where it refuses.
 fn u_star(ss: &SaltationSettings, air: f64, g: f64, gr: &Grain) -> f64 {
     let d = gr.diameter_m.max(1e-9);
-    ss.a_n * m::sqrt(gr.density_kg_m3 * g * d / air + ss.cohesion_n_m / (air * d))
+    sse_physics::run(
+        "sse.surface.saltation_threshold",
+        &[air, g, d, gr.density_kg_m3, ss.a_n, ss.cohesion_n_m],
+    )
+    .map(|v| v[0])
+    .unwrap_or(f64::INFINITY)
 }
 
 /// W10: the fluid threshold in thin air. Andreotti et al. (2021) measured,
@@ -78,15 +84,24 @@ fn thin_ratio(ss: &SaltationSettings, air: f64, mu: f64, g: f64, gr: &Grain) -> 
     if air <= 0.0 || mu <= 0.0 || rp <= air {
         return (1.0, f64::INFINITY);
     }
-    let nu = mu / air;
-    let galileo = m::sqrt((rp / air - 1.0) * g * d * d * d) / nu;
-    let stokes = m::sqrt(rp * (rp - air) * g * d * d * d) / mu;
-    let shields_low = t.theta_d / stokes.max(1e-12);
-    let low2 = shields_low * (rp - air) * g * d / air;
-    let inertial2 = ss.a_n * ss.a_n * rp * g * d / air;
-    let ratio = m::sqrt((low2 / inertial2.max(1e-30)).max(0.0)).min(1.0);
-    let w = 1.0 / (1.0 + m::pow(galileo / t.galileo_cut.max(1e-9), t.handover_power));
-    (m::pow(ratio, w), galileo)
+    // RB2b: block `sse.surface.thin_air_threshold_ratio`; no fall where it
+    // refuses.
+    sse_physics::run(
+        "sse.surface.thin_air_threshold_ratio",
+        &[
+            air,
+            mu,
+            g,
+            d,
+            rp,
+            ss.a_n,
+            t.theta_d,
+            t.galileo_cut.max(1e-9),
+            t.handover_power,
+        ],
+    )
+    .map(|v| (v[0], v[1]))
+    .unwrap_or((1.0, f64::INFINITY))
 }
 
 /// Viscosity of the air, Pa s: Chapman–Enskog for a Lennard-Jones gas,
@@ -115,17 +130,32 @@ pub fn viscosity(
         sigma /= tot;
         eps /= tot;
     }
-    let ts = t_k.max(1.0) / eps.max(1e-9);
-    let omega = 1.16145 * m::pow(ts, -0.14874)
-        + 0.52487 * m::exp(-0.7732 * ts)
-        + 2.16178 * m::exp(-2.43787 * ts);
-    2.6693e-6 * m::sqrt(molar_kg * 1000.0 * t_k.max(1.0)) / (sigma * sigma * omega)
+    // RB2b: Chapman-Enskog with Neufeld's integral is block
+    // `sse.air.lennard_jones_viscosity` (in its own units: g/mol, K, angstroms);
+    // the mole-fraction means above are the mixing rule's plumbing.
+    sse_physics::run(
+        "sse.air.lennard_jones_viscosity",
+        &[molar_kg * 1000.0, t_k.max(1.0), sigma, eps.max(1e-9)],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 /// Wind at the reference height for a friction speed (law of the wall).
 pub fn wind_for(ss: &SaltationSettings, u_star: f64, gr: &Grain) -> f64 {
-    let z0 = gr.diameter_m.max(1e-9) * ss.roughness_per_diameter;
-    u_star / ss.karman * m::ln(ss.wind_height_m / z0)
+    // RB2b: the law of the wall is block `sse.surface.wall_wind`.
+    sse_physics::run(
+        "sse.surface.wall_wind",
+        &[
+            u_star,
+            ss.karman,
+            ss.wind_height_m,
+            gr.diameter_m.max(1e-9),
+            ss.roughness_per_diameter,
+        ],
+    )
+    .map(|v| v[0])
+    .unwrap_or(f64::INFINITY)
 }
 
 /// Share of the time a Weibull wind of mean `mean` blows above `ur`.
@@ -133,9 +163,13 @@ pub fn above(ss: &SaltationSettings, ur: f64, mean: f64) -> f64 {
     if mean <= 0.0 || !mean.is_finite() {
         return 0.0;
     }
-    let k = ss.weibull_k.max(0.1);
-    let x = ur / mean * m::tgamma(1.0 + 1.0 / k);
-    m::exp(-m::pow(x.max(0.0), k))
+    // RB2b: block `sse.surface.weibull_exceedance`.
+    sse_physics::run(
+        "sse.surface.weibull_exceedance",
+        &[ur, mean, ss.weibull_k.max(0.1)],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 /// Saltation for an air density and viscosity, gravity, grain, mean wind
@@ -153,9 +187,13 @@ pub fn saltation(
     let (fluid, impact, ini, sus) = if air_kg_m3 > 0.0 {
         let fluid =
             u_star(ss, air_kg_m3, g, grain) * thin_ratio(ss, air_kg_m3, viscosity_pa_s, g, grain).0;
-        let impact =
-            ss.impact_ratio * u_star(ss, air_kg_m3.max(ss.impact_reference_kg_m3), g, grain);
-        let impact = impact.min(ss.impact_ratio * fluid);
+        let dense = u_star(ss, air_kg_m3.max(ss.impact_reference_kg_m3), g, grain);
+        let impact = sse_physics::run(
+            "sse.surface.saltation_impact_threshold",
+            &[dense, fluid, ss.impact_ratio],
+        )
+        .map(|v| v[0])
+        .unwrap_or(f64::INFINITY);
         let ini = above(ss, wind_for(ss, fluid, grain), mean_wind_m_s);
         let sus = above(ss, wind_for(ss, impact, grain), mean_wind_m_s);
         (fluid, impact, ini, sus)
@@ -163,8 +201,12 @@ pub fn saltation(
         (f64::INFINITY, f64::INFINITY, 0.0, 0.0)
     };
     let lofting = lofting.clamp(0.0, 1.0);
-    let start = 1.0 - m::exp(-ini * ss.gusts_per_year);
-    let share = sus * start.max(lofting);
+    let share = sse_physics::run(
+        "sse.surface.saltation_transport_share",
+        &[ini, sus, lofting, ss.gusts_per_year],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0);
     Saltation {
         grain: grain.name.clone(),
         air_kg_m3,
@@ -215,13 +257,21 @@ pub fn mean_wind(ss: &SaltationSettings, cl: &Climate, lat_deg: f64) -> f64 {
 pub fn mean_wind_with(ss: &SaltationSettings, cl: &Climate, lat_deg: f64, u: f64) -> f64 {
     let st = &cl.circulation.strengths;
     let rho = air_density(cl, cl.t_at(lat_deg));
-    let dense = if rho > 0.0 {
-        m::cbrt(ss.impact_reference_kg_m3 / rho).min(1.0)
-    } else {
-        0.0
-    };
-    let gust = ss.gust_share * st.eddy_wind_m_s * dense * st.collisional;
-    ss.ten_metre_share * m::sqrt(u * u + gust * gust)
+    // RB2b: block `sse.surface.gusty_mean_wind`.
+    sse_physics::run(
+        "sse.surface.gusty_mean_wind",
+        &[
+            u,
+            rho,
+            ss.impact_reference_kg_m3,
+            ss.gust_share,
+            st.eddy_wind_m_s,
+            st.collisional,
+            ss.ten_metre_share,
+        ],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 /// Lofting at a latitude: ice of the air's main gas sublimes from the
@@ -247,8 +297,10 @@ pub fn lofting(ss: &SaltationSettings, cl: &Climate, lat_deg: f64) -> f64 {
         return 0.0;
     };
     let t_min = cl.lerp(&cl.t_min_k, lat_deg);
-    let w = (ss.lofting_width * tc).max(1e-6);
-    1.0 / (1.0 + m::exp(-(tc - t_min) / w))
+    // RB2b: block `sse.surface.frost_lofting`.
+    sse_physics::run("sse.surface.frost_lofting", &[tc, t_min, ss.lofting_width])
+        .map(|v| v[0])
+        .unwrap_or(0.0)
 }
 
 /// Saltation of `grain` at a latitude under the one climate.
