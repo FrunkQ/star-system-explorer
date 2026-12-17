@@ -119,7 +119,9 @@
   }
   const token = (name: string, fallback: string) => rgb(`var(${name}, var(${fallback}))`);
   // A world's spin flattening, a locked moon's three axes and a giant's winds, from the one store with its face.
-  const airOf = (k: string) => trueAirs.get(`${system}|${k}`);
+  // A body added from another system of the campaign carries that system: its face and air are read and kept there.
+  const sysOf = (i: CompareItem) => i.system ?? system;
+  const airOf = (i: CompareItem) => trueAirs.get(`${sysOf(i)}|${i.key}`);
   // A giant carried by its winds is moved pixel by pixel each frame (true-air.ts `flowFace`), so the lineup carries a
   // copy of the store's face and its winds 256 across (box-averaged once a face), as it read its own before the store.
   // The face and its winds must match in size, or flowFace leaves the face where it is.
@@ -132,30 +134,31 @@
     return had;
   }
   // Its face as the lineup draws it, with the winds that carry it when it has them.
-  const lookOf = (k: string): { face: TrueTexture; flow?: AirFlow } | undefined => {
-    const t = surfaces.get(k);
-    const fl = airOf(k)?.flow;
+  const lookOf = (i: CompareItem): { face: TrueTexture; flow?: AirFlow } | undefined => {
+    const t = surfaces.get(i.key);
+    const fl = airOf(i)?.flow;
     return t && fl ? forFlow(t, fl) : t ? { face: t } : undefined;
   };
 
-  // True: each of this system's worlds' own surface, read in the background on the GM's seat. One read per world at a
+  // True: each world's own surface, this system's and any added from another system of the campaign (read in its own
+  // system), in the background on the GM's seat. One read per world at a
   // time across every run of this effect (a re-laid grid re-runs it, and two loops once read the same world twice); a
   // read that fails or has nothing to read is counted as plain, and the loop goes on to the next world.
   let surfaces = $state(new Map<string, TrueTexture>());
   let plain = $state<string[]>([]);
   $effect(() => {
     if (look !== "true" || ctx.session.seat.authority !== "gm") return;
-    const worlds = placed.map((p) => p.item).filter((i) => (i.kind === "planet" || i.kind === "moon") && own(i));
+    const worlds = placed.map((p) => p.item).filter((i) => (i.kind === "planet" || i.kind === "moon") && (own(i) || i.system !== undefined));
     let gone = false;
     untrack(() =>
       void (async () => {
         for (const i of worlds) {
           if (gone) return;
-          const key = `${system}|${i.key}`;
+          const key = `${sysOf(i)}|${i.key}`;
           // The one store of True looks (views/body true-store.ts): the very faces the system view and the card wear,
           // read once for the page whichever view asks first.
           if (!trueSurfaces.has(key)) {
-            await readTrueWorld(ctx, system, i.key, i.label).catch((e: unknown) => void trueSurfaces.set(key, `failed: ${String(e)}`));
+            await readTrueWorld(ctx, sysOf(i), i.key, i.label).catch((e: unknown) => void trueSurfaces.set(key, `failed: ${String(e)}`));
             if (gone) return;
           }
           const t = trueSurfaces.get(key);
@@ -252,7 +255,7 @@
         const starFace = live && seen ? { ...liveFace(`${system}|${i.key}`, live, { t: live.age_s + starT, clock: starRate, span: starRate / 10, calm: still, px: 2 * p.r * dpr, lat_deg: onStep(seen.lat_deg, step), lon_view_deg: onStep(seen.lon_deg, step) }).face, roll: seen.roll_rad } : undefined;
         const face =
           look === "true"
-            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(lookOf(i.key) ? { surface: lookOf(i.key)!.face } : {}), ...(airOf(i.key)?.flatten ? { flatten: airOf(i.key)!.flatten! } : {}), ...(airOf(i.key)?.stretch ? { stretch: airOf(i.key)!.stretch! } : {}), ...(lookOf(i.key)?.flow ? { flow: { flow: lookOf(i.key)!.flow!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
+            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${sysOf(i)}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(lookOf(i) ? { surface: lookOf(i)!.face } : {}), ...(airOf(i)?.flatten ? { flatten: airOf(i)!.flatten! } : {}), ...(airOf(i)?.stretch ? { stretch: airOf(i)!.stretch! } : {}), ...(lookOf(i)?.flow ? { flow: { flow: lookOf(i)!.flow!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
             : { colour: rgb(colour(i)), ...(i.kind === "star" ? { shines: true } : {}) };
         // A lump seeded by its address alone, as the system's True and the Body globe seed it: the same lump everywhere.
         const lump = lumps.get(i.key);
@@ -286,7 +289,7 @@
   }
 </script>
 
-<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-wire={look === "wireframe" ? wire : undefined} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
+<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-wire={look === "wireframe" ? wire : undefined} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-surfaces-away={[...surfaces.keys()].filter((k) => placed.some((p) => p.item.key === k && p.item.system !== undefined)).length} data-live-stars={stars.size} aria-hidden="true"></canvas>
 
 <style>
   .globes {

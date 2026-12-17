@@ -136,7 +136,8 @@
         const r = await ctx.session.resolvedSystem(x.system);
         if (!r.ok) continue;
         const sc = sceneFromResolved(r.result, listedTitle(x));
-        const its = sc.subjects.filter(shown).map((s) => itemFromSubject(s, sc.title, sc.subjects)).filter((v): v is CompareItem => v !== null);
+        // Each carries its own system, so the globes read its True face there (issue 1223: worlds from another system drew plain grey).
+        const its = sc.subjects.filter(shown).map((s) => itemFromSubject(s, sc.title, sc.subjects)).filter((v): v is CompareItem => v !== null).map((v) => ({ ...v, system: x.system }));
         out.push({ title: sc.title, system: x.system, items: its, without: sc.subjects.filter(shown).length - its.length });
       }
     poolLoading = false;

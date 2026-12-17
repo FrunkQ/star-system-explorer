@@ -59,6 +59,8 @@ export interface CompareItem {
   radius_km: number;
   /** Where it comes from: a system's title, or "Reference". */
   where: string;
+  /** The system it was read from when it is not the lineup's own (added from the campaign): its True face is read there. */
+  system?: string;
   /** What the radius rests on: the fact's evidence ("set", "resolved", ...) or "reference". */
   basis: string;
   type?: string;

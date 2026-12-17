@@ -140,6 +140,8 @@ try {
         continue;
       }
       assert.match(await cmp2.locator("[data-pace]").innerText(), /turns once every 40 seconds, its own way round/);
+      // True (issue 1223): Sol's Earth, added from another system of the campaign, wears its own surface read in Sol, not plain grey.
+      if (look === "true") await gm.waitForFunction(() => Number(document.querySelector('canvas[data-lineup-3d="true"]')?.getAttribute("data-surfaces-away")) > 0, null, { timeout: 30000 });
       await gm.waitForTimeout(look === "true" ? 4000 : 800);
       await shot(gm, `globes-${look}-${name}`);
     }
