@@ -761,7 +761,7 @@ pub(crate) fn fill_after_giving(
     let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
     let a2 = x * x / (G_AU * mt2);
     let r2 = r0 * m::pow(md2 / md, zeta);
-    r2 / bx::roche_lobe(md2 / ma2, a2)
+    r2 / crate::binary::roche_lobe(md2 / ma2, a2)
 }
 
 /// BX3 and GP6: the gas a donor driven by the orbit's loss gives to stay at its
@@ -985,7 +985,7 @@ pub fn giving_now(
     let span = 1e-6 * drain.min(1e12);
     let jr = (1.0 + jdot * span / j).max(0.5);
     let a2 = (a * jr * jr + adot * span).max(1e-9);
-    let r0 = bx::roche_lobe(md / ma, a);
+    let r0 = crate::binary::roche_lobe(md / ma, a);
     let zeta = if dwarf {
         set.degenerate_radius_exponent
     } else {
@@ -1059,7 +1059,7 @@ fn fill(d: &Star, acc: &Star, t: f64, peri: f64) -> f64 {
     if n.phase != Phase::WhiteDwarf && (n.phase.is_remnant() || d.bare.is_some()) {
         return 0.0;
     }
-    n.radius_rsun * rsun_au() / bx::roche_lobe(d.mass / acc.mass, peri)
+    n.radius_rsun * rsun_au() / crate::binary::roche_lobe(d.mass / acc.mass, peri)
 }
 
 /// BX2: the draws for one body's death or jump, keyed by its address.
@@ -1712,7 +1712,8 @@ fn age_two(
                             let r_d = nd.radius_rsun * rsun_au();
                             let a_f = common_envelope_separation(md, nd.core, ma, a, r_d, rules);
                             let r_acc = s[ai].now(t1).radius_rsun * rsun_au();
-                            let fits = r_acc < bx::roche_lobe(ma / nd.core.max(1e-3), a_f);
+                            let fits =
+                                r_acc < crate::binary::roche_lobe(ma / nd.core.max(1e-3), a_f);
                             numbers.insert("separation_after_au".into(), a_f);
                             if fits {
                                 let menv = md - nd.core;

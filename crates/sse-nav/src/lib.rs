@@ -42,7 +42,6 @@ pub mod voyage;
 
 use kepler::{Elements, V3};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G, L_SUN, R_SUN};
 use std::collections::BTreeMap;
 
@@ -697,9 +696,20 @@ impl NavBody {
         G * self.mass_earth * M_EARTH_KG
     }
     /// Hill radius around the star, m.
+    /// BE6h: block `sse.orbit.hill_radius` (Hamilton and Burns, at
+    /// periapsis); none (zero) where it refuses.
     pub fn hill_m(&self, star_msun: f64) -> f64 {
-        let q = self.mass_earth * M_EARTH_KG / (3.0 * star_msun * M_SUN_KG);
-        self.a_au * AU * (1.0 - self.e) * m::cbrt(q)
+        sse_physics::run(
+            "sse.orbit.hill_radius",
+            &[
+                self.a_au * AU,
+                self.e,
+                self.mass_earth * M_EARTH_KG,
+                star_msun * M_SUN_KG,
+            ],
+        )
+        .map(|v| v[0])
+        .unwrap_or(0.0)
     }
 }
 

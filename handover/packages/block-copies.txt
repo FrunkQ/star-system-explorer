@@ -15,7 +15,6 @@ sse.activity.surface_field crates/sse-activity/src/prominence.rs
 sse.air.column_optical_depth crates/sse-light/src/air.rs
 sse.air.dry_air_refractivity crates/sse-light/src/air.rs
 sse.air.rayleigh_cross_section crates/sse-light/src/air.rs
-sse.air.scale_height crates/sse-light/src/air.rs
 sse.air.scattering_coefficient crates/sse-light/src/air.rs
 sse.atmosphere.scale_height crates/sse-activity/src/prominence.rs
 sse.atmosphere.scale_height crates/sse-atoms/src/convection.rs

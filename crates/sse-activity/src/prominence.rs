@@ -228,7 +228,13 @@ pub fn corona(s: &Star, a: &Activity, p: &ProminenceSettings, set: &Settings) ->
     let t = act::corona_temperature(a.xray_w, s.radius_m, p.corona_t_scale, p.corona_t_index);
     let g = G * s.mass_kg / (s.radius_m * s.radius_m);
     let n = act::corona_base_density(a.xray_w, s.radius_m, t, g, p.corona_loss, p.corona_mu);
-    let h = sse_atoms::air::scale_height(t, p.corona_mu * sse_atoms::air::AMU, g);
+    // BE6c: block `sse.air.scale_height`.
+    let h = sse_physics::run(
+        "sse.air.scale_height",
+        &[t, p.corona_mu * sse_atoms::air::AMU, g],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0);
     let rc = act::closed_corona_radius(b, p.closed_ref_radii, p.closed_ref_field_g, p.closed_index);
     let rk = act::corotation_radius(s.mass_kg, a.rotation_period_s) / s.radius_m;
     Some(Corona {
