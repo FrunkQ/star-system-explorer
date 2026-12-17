@@ -125,7 +125,7 @@ impl Kernel {
                     &stack.kinds,
                     &stack.units,
                     &stack.boxes,
-                    &|r| sse_logic::register(r),
+                    &crate::kernel_blocks,
                 ) {
                     Ok(b) => std::sync::Arc::new(b),
                     Err(es) => {
@@ -281,7 +281,7 @@ impl Kernel {
                         &stack.kinds,
                         &stack.units,
                         &stack.boxes,
-                        &|r| sse_logic::register(r),
+                        &crate::kernel_blocks,
                     )
                     .ok()
                     .map(std::sync::Arc::new)
@@ -372,6 +372,12 @@ impl Kernel {
                 "references": d.references,
                 "explain": d.explain,
             }));
+            // CB2: a code block's working is kernel code (locked; a PR or a
+            // fork changes it): the 18 Rust atoms and every `Code` block.
+            if d.class == Some(sse_flow::BlockClass::Code) || self.physics.blocks().is_code(&d.id) {
+                let last = atoms.last_mut().expect("just pushed");
+                last["code"] = serde_json::json!(true);
+            }
             if let Some(c) = d.class {
                 let last = atoms.last_mut().expect("just pushed");
                 last["class"] = serde_json::json!(c);

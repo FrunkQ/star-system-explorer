@@ -155,9 +155,39 @@ pub struct Climate {
 
 const YEAR_S: f64 = sse_core::sheet::YR_JULIAN;
 
-/// D1: the one climate of a world at an epoch.
+/// D1: the one climate of a world at an epoch. The kernel runs the stages
+/// in this order; each stage is also a code block (CB2, `crate::stages`),
+/// and the flow `sse.base.world-climate` wires them the same way.
 pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
-    let ns = cs.seasons.max(1);
+    let (seasons, exchange) = energy_balance(cs, c);
+    let cl = circulation(cs, c);
+    let ocean = ocean_of(cs, c, &seasons);
+    let out = year(
+        cs,
+        c,
+        key(c, Level::Orbit, epoch_myr),
+        seasons,
+        exchange,
+        cl,
+        ocean,
+    );
+    let out = with_lasting_ice(cs, out);
+    with_ground_wind(cs, out)
+}
+
+/// The orbit climate's key at a date on the one time axis, seconds
+/// (the code block `sse.climate.year` takes the date this way).
+pub fn orbit_key_at(c: &Conditions, epoch_s: f64) -> String {
+    key(c, Level::Orbit, epoch_s / (1.0e6 * YEAR_S))
+}
+
+/// Stage: the energy balance through the year (North and Coakley 1979),
+/// with the exchange between two substances when the world has one: each
+/// season's state, and the exchange.
+pub fn energy_balance(
+    cs: &ClimateSettings,
+    c: &Conditions,
+) -> (Vec<Season>, Option<crate::exchange::Exchange>) {
     let mut seasons: Vec<Season> = ebm::cycle(cs, c);
     let mut exchange = None;
     if let Some((sub, x)) = crate::exchange::candidate(cs, c, &seasons) {
@@ -165,6 +195,49 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         seasons = s;
         exchange = Some(ex);
     }
+    (seasons, exchange)
+}
+
+/// Stage: the sea's gyres and overturning, its sinks placed where the
+/// seasons left the sea open all winter (EW1). None on a dry world.
+pub fn ocean_of(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    seasons: &[Season],
+) -> Option<crate::ocean::Gyres> {
+    let mut ocean = crate::ocean::layout(cs, c);
+    if let Some(g) = ocean.as_mut() {
+        let nb = seasons.first().map_or(0, |s| s.lat_deg.len());
+        let col = |j: usize| -> Vec<f64> {
+            seasons
+                .iter()
+                .map(|s| s.t_sea_k.get(j).copied().unwrap_or(0.0))
+                .collect()
+        };
+        let skin: Vec<f64> = (0..nb)
+            .map(|j| col(j).into_iter().fold(f64::INFINITY, f64::min))
+            .collect();
+        let mean: Vec<f64> = (0..nb)
+            .map(|j| col(j).iter().sum::<f64>() / seasons.len().max(1) as f64)
+            .collect();
+        g.place_sinks(&skin, &mean);
+    }
+    ocean
+}
+
+/// Stage: the year from its seasons: means, ranges, rain in metres a year,
+/// the land's share of each band, and the words for why.
+// code block: sse.climate.year
+pub fn year(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    key: String,
+    seasons: Vec<Season>,
+    exchange: Option<crate::exchange::Exchange>,
+    cl: Circulation,
+    ocean: Option<crate::ocean::Gyres>,
+) -> Climate {
+    let ns = cs.seasons.max(1);
     let annual = ebm::mean(&seasons);
     let n = annual.lat_deg.len();
     let rho = ebm::liquid(cs, c)
@@ -187,7 +260,6 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
                 .fold(f64::NEG_INFINITY, f64::max)
         })
         .collect();
-    let cl = circulation(cs, c);
     let w: Vec<f64> = annual
         .lat_deg
         .iter()
@@ -250,25 +322,6 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
             ));
         }
     }
-    let mut ocean = crate::ocean::layout(cs, c);
-    // EW1: the overturning sinks where the sea stayed open all winter, as
-    // the seasonal cycle last placed it.
-    if let Some(g) = ocean.as_mut() {
-        let nb = annual.lat_deg.len();
-        let col = |j: usize| -> Vec<f64> {
-            seasons
-                .iter()
-                .map(|s| s.t_sea_k.get(j).copied().unwrap_or(0.0))
-                .collect()
-        };
-        let skin: Vec<f64> = (0..nb)
-            .map(|j| col(j).into_iter().fold(f64::INFINITY, f64::min))
-            .collect();
-        let mean: Vec<f64> = (0..nb)
-            .map(|j| col(j).iter().sum::<f64>() / seasons.len().max(1) as f64)
-            .collect();
-        g.place_sinks(&skin, &mean);
-    }
     if let Some(w) = ocean.as_ref().and_then(|g| crate::ocean::why(g, &seasons)) {
         why.push(w);
     }
@@ -278,8 +331,8 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
     if c.retrograde() {
         why.push("It spins backwards, so its winds and storms turn the other way.".into());
     }
-    let mut out = Climate {
-        key: key(c, Level::Orbit, epoch_myr),
+    Climate {
+        key,
         level: Level::Orbit,
         conditions: c.clone(),
         circulation: cl,
@@ -304,7 +357,13 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         ocean,
         lasting_ice: vec![],
         why,
-    };
+    }
+}
+
+/// Stage: ices that last the year (Mellon and Jakosky 1993), with their
+/// words.
+pub fn with_lasting_ice(cs: &ClimateSettings, mut out: Climate) -> Climate {
+    let n = out.lat_deg.len();
     out.lasting_ice = crate::ice::lasting_ice(cs, &out);
     for li in &out.lasting_ice {
         let lat: Vec<f64> = (0..n)
@@ -321,6 +380,12 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
             li.vapour_pa
         ));
     }
+    out
+}
+
+/// Stage: the wind near the ground: ten-metre wind, gusts and the
+/// convective updraughts.
+pub fn with_ground_wind(cs: &ClimateSettings, mut out: Climate) -> Climate {
     (out.wind10_m_s, out.gust_m_s) = crate::wind::ten_metre(cs, &out);
     out.convect_m_s = crate::wind::convective(cs, &out);
     out

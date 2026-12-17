@@ -1,0 +1,94 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.world-climate",
+  "version": "1.0.0",
+  "hook": "world.climate",
+  "inputs": [
+    {
+      "name": "conditions",
+      "kind": "climate.conditions",
+      "shape": "record"
+    },
+    {
+      "name": "epoch",
+      "kind": "time.epoch"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "heat",
+      "atom": "sse.climate.energy_balance"
+    },
+    {
+      "id": "air",
+      "atom": "sse.climate.circulation"
+    },
+    {
+      "id": "sea",
+      "atom": "sse.climate.ocean_gyres"
+    },
+    {
+      "id": "year",
+      "atom": "sse.climate.year"
+    },
+    {
+      "id": "ice",
+      "atom": "sse.climate.lasting_ice"
+    },
+    {
+      "id": "wind",
+      "atom": "sse.climate.ground_wind"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.conditions",
+      "to": "heat.conditions"
+    },
+    {
+      "from": "in.conditions",
+      "to": "air.conditions"
+    },
+    {
+      "from": "in.conditions",
+      "to": "sea.conditions"
+    },
+    {
+      "from": "heat.seasons",
+      "to": "sea.seasons"
+    },
+    {
+      "from": "in.conditions",
+      "to": "year.conditions"
+    },
+    {
+      "from": "in.epoch",
+      "to": "year.epoch"
+    },
+    {
+      "from": "heat.seasons",
+      "to": "year.seasons"
+    },
+    {
+      "from": "heat.exchange",
+      "to": "year.exchange"
+    },
+    {
+      "from": "air.circulation",
+      "to": "year.circulation"
+    },
+    {
+      "from": "sea.ocean",
+      "to": "year.ocean"
+    },
+    {
+      "from": "year.climate",
+      "to": "ice.climate"
+    },
+    {
+      "from": "ice.climate",
+      "to": "wind.climate"
+    }
+  ],
+  "publishes": []
+}

@@ -33,6 +33,7 @@ pub mod ocean;
 pub mod saltation;
 pub mod settings;
 pub mod shade;
+pub mod stages;
 pub mod strengths;
 pub mod water;
 pub mod wind;
@@ -90,6 +91,8 @@ mod ocean_tests;
 mod shade_tests;
 #[cfg(test)]
 mod species_tests;
+#[cfg(test)]
+mod stages_tests;
 #[cfg(test)]
 mod strengths_tests;
 #[cfg(test)]

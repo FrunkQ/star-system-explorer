@@ -129,6 +129,50 @@ impl Val {
             Shape::List(_) => Val::List(vec![]),
         }
     }
+    /// A kernel record carried through a flow (CB2, code blocks): any value
+    /// serde can write becomes a `Val` (objects as records, arrays as
+    /// lists, strings as text, nothing as the choice `null`), with every
+    /// number's bits kept. [`Val::to_serde`] reads it back exactly.
+    pub fn from_serde<T: serde::Serialize>(t: &T) -> Result<Val, String> {
+        fn go(v: serde_json::Value) -> Val {
+            use serde_json::Value as J;
+            match v {
+                J::Null => Val::Choice("null".into()),
+                J::Bool(b) => Val::Flag(b),
+                // A whole number written as an integer stays one; a float's
+                // bits are its own (in memory, never through text).
+                J::Number(n) => Val::Number(n.as_f64().unwrap_or(0.0)),
+                J::String(s) => Val::Text(s),
+                J::Array(a) => Val::List(a.into_iter().map(go).collect()),
+                J::Object(o) => Val::Record(o.into_iter().map(|(k, v)| (k, go(v))).collect()),
+            }
+        }
+        serde_json::to_value(t).map(go).map_err(|e| e.to_string())
+    }
+    /// The record [`Val::from_serde`] wrote, read back as `T`.
+    pub fn to_serde<T: serde::de::DeserializeOwned>(&self) -> Result<T, String> {
+        fn go(v: &Val) -> serde_json::Value {
+            use serde_json::Value as J;
+            match v {
+                Val::Choice(s) if s == "null" => J::Null,
+                Val::Flag(b) => J::Bool(*b),
+                // Integral and in range: an integer, so integer fields read
+                // it; -0.0 stays a float to keep its sign.
+                Val::Number(x)
+                    if x.fract() == 0.0
+                        && x.abs() < 9.0e15
+                        && !(*x == 0.0 && x.is_sign_negative()) =>
+                {
+                    J::Number(serde_json::Number::from(*x as i64))
+                }
+                Val::Number(x) => serde_json::Number::from_f64(*x).map_or(J::Null, J::Number),
+                Val::Choice(s) | Val::Ref(s) | Val::Text(s) => J::String(s.clone()),
+                Val::List(a) => J::Array(a.iter().map(go).collect()),
+                Val::Record(o) => J::Object(o.iter().map(|(k, v)| (k.clone(), go(v))).collect()),
+            }
+        }
+        serde_json::from_value(go(self)).map_err(|e| e.to_string())
+    }
     /// Read a JSON value as `shape`.
     pub fn from_json(v: &serde_json::Value, shape: &Shape) -> Result<Val, String> {
         use serde_json::Value as J;
