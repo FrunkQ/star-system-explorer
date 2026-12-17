@@ -15,5 +15,6 @@ serde_json.workspace = true
 sse-core.workspace = true
 sse-pack.workspace = true
 sse-physics.workspace = true
+sse-kernel.workspace = true
 sse-catalogue = { path = "../sse-catalogue" }
 sse-import-v3 = { workspace = true, features = ["reconstruct"] }
