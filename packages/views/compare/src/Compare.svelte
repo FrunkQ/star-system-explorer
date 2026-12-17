@@ -371,7 +371,7 @@
     {/if}
   </div>
   {#if grid && !giantLab}
-    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}> Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length} Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
+    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}>{" "}Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length}{" "}Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
   {/if}
   {#if look && !grid && !giantLab}
     <p class="note turning" data-pace={pace}>

@@ -174,6 +174,9 @@ try {
       const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
       assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
       assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
+      // The count reads as its own sentence once a world is read (the spaces were once trimmed: "its card.Surfaces").
+      await cmp2.locator("[data-surfaces-read]").waitFor({ timeout: 30000 });
+      assert.doesNotMatch(await cmp2.locator('[data-hint="portraits"]').innerText(), /\.(Surfaces|Drawn)/);
       assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
       await gm.waitForTimeout(4000);
       await shot(gm, `portraits-true-${name}`);
