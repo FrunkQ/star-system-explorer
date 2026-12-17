@@ -129,6 +129,20 @@ Examples of the register:
   site now. For example: "Thanks @someone, good catch. Sizes only asked for pictures of the worlds in the system you
   were in, so anything brought over from another system never got drawn and stayed grey. Each world now gets its face
   from its home system. It's on the beta site now."
+- **Still broken** (Alex, 17 Dec 2026: "allow users to reopen an existing query. If it isn't fixed... give that to
+  the agent who did the original fix with the extra information"). Two ways in:
+  - A new report whose details carry `- Follows: #<n>` (the app's "Still broken?" button in My reports). Reopen #n,
+    comment there with what the person still sees (quote their report, link it), close the new one as a duplicate of
+    #n with one friendly line, and drop `fixed in beta`/`released` from #n.
+  - A comment by the reporter (or anyone who can reproduce it) on a closed report saying it is not fixed. Same: reopen,
+    one short comment ("Back on the list: thanks for telling me"), drop the fixed labels. Look for these each run among
+    reports closed in the last 60 days (`gh api -X GET search/issues -f q='repo:FrunkQ/<repo> is:issue is:closed
+    label:"fixed in beta" updated:>=<last_run date>'`, then read the comments after the closing one).
+  - **Hand it back to whoever fixed it.** Find the pull request that closed it (its timeline) and the project thread
+    that made that pull request (its branch `claude/project-thread-...`; `list_threads` with pull requests). Message that
+    thread through the coordinator with the issue link and what is still wrong; if the thread is gone or resolved, the
+    coordinator starts a new one from the same pull request. Put it in the daily digest either way.
+  - Tars does not argue. If it looks like a different problem, say so kindly and keep it as a new report instead.
 - **Released.** When a release tag is cut (`v4.x.y`), each closed issue labelled `fixed in beta` gets one comment
   naming the release, and the label comes off.
 - **Every move gets one short comment**, so GitHub tells the reporter: received and sorted, green-lit and into which

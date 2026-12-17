@@ -30,6 +30,17 @@ export interface KeptReport {
 
 export type ReportState = "sent" | "received" | "needs-info" | "confirmed" | "waiting" | "planned" | "being-fixed" | "fixed-in-beta" | "released" | "answered" | "duplicate" | "not-planned" | "closed";
 
+/** States after which the person may say the fix did not work (Alex, 17 Dec 2026: "allow users to reopen"). */
+export const REOPENABLE: ReadonlySet<ReportState> = new Set(["fixed-in-beta", "released", "answered", "closed"]);
+export const canSayStillBroken = (r: KeptReport): boolean => !!r.number && !!r.state && REOPENABLE.has(r.state);
+
+/**
+ * The line a "still broken" report carries: which report it follows. Tars reads it, reopens that report with what
+ * the person still sees, and hands it back to whoever made the fix (handover/feedback/first-pass.md).
+ */
+export const followsLine = (r: KeptReport): string => `- Follows: #${r.number}${r.url ? ` (${r.url})` : ""}, still broken after the fix`;
+export const stillBrokenTitle = (r: KeptReport): string => `Still broken: ${r.title || `#${r.number}`}`.slice(0, 120);
+
 export const STATE_WORDS: Record<ReportState, string> = {
   sent: "Sent; not found on GitHub yet",
   received: "Received; Tars reads it within a few hours",

@@ -2,7 +2,7 @@
 // no-key reads that find and follow a report.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkReports, moved, newReportCode, reasonOf, searchUrls, stateOf, knownProblems, type IssueData, type KeptReport } from "../../packages/shell/src/report/my-reports.ts";
+import { canSayStillBroken, followsLine, stillBrokenTitle, checkReports, moved, newReportCode, reasonOf, searchUrls, stateOf, knownProblems, type IssueData, type KeptReport } from "../../packages/shell/src/report/my-reports.ts";
 
 const issue = (over: Partial<IssueData>): IssueData => ({ number: 7, html_url: "https://github.com/FrunkQ/star-system-explorer/issues/7", state: "open", labels: [], milestone: null, ...over });
 
@@ -76,4 +76,13 @@ test("a failed read keeps what was kept", async () => {
 test("known problems are the open confirmed issues, pull requests left out", () => {
   assert.deepEqual(knownProblems([{ number: 1, title: "Black worlds", html_url: "u1" }, { number: 2, title: "PR", html_url: "u2", pull_request: {} }]), [{ number: 1, title: "Black worlds", url: "u1" }]);
   assert.deepEqual(knownProblems({ message: "rate limited" }), []);
+});
+
+test("a fixed report can be said to be still broken, and the new one names the one it follows", () => {
+  const base = { code: "r-abc1234", title: "Rings came in as moons", sent: "2026-12-16T00:00:00Z", number: 12, url: "https://github.com/FrunkQ/star-system-explorer/issues/12" };
+  for (const state of ["fixed-in-beta", "released", "answered", "closed"] as const) assert.ok(canSayStillBroken({ ...base, state }), state);
+  for (const state of ["sent", "received", "being-fixed", "confirmed"] as const) assert.ok(!canSayStillBroken({ ...base, state }), state);
+  assert.ok(!canSayStillBroken({ ...base, number: undefined, state: "closed" }), "not found on GitHub yet");
+  assert.equal(followsLine({ ...base, state: "released" }), "- Follows: #12 (https://github.com/FrunkQ/star-system-explorer/issues/12), still broken after the fix");
+  assert.equal(stillBrokenTitle({ ...base, state: "released" }), "Still broken: Rings came in as moons");
 });

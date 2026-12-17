@@ -8,7 +8,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { SHELF, findPassages } from "../../../agents/src/tars.ts";
   import type { IdeaDraft } from "../../../agents/src/orac.ts";
-  import { KNOWN_URL, STATE_WORDS, codeLine, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
+  import { KNOWN_URL, STATE_WORDS, canSayStillBroken, codeLine, followsLine, stillBrokenTitle, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
 
   // Two Help pages share the sheet (Alex, 16 Dec 2026: an idea is a page of its own, not hidden under problems):
@@ -74,6 +74,18 @@
       .then((j) => (known = knownProblems(j)))
       .catch(() => undefined);
   });
+  // The fix did not work: a new report that names the one it follows, so Tars reopens that one with what is still
+  // wrong and hands it back to whoever fixed it (Alex, 17 Dec 2026).
+  function stillBroken(r: KeptReport) {
+    kind = "broken";
+    title = stillBrokenTitle(r);
+    titleTouched = true;
+    what = "";
+    expected = "";
+    details = `${followsLine(r)}\n${contextText(context)}\n${codeLine(code)}`;
+    whatBox?.focus();
+  }
+  let whatBox: HTMLTextAreaElement | undefined = $state();
   function sent() {
     keepReport(code, title.trim());
     mine = [{ code, title: title.trim(), sent: new Date().toISOString(), state: "sent", seen: "sent" }, ...mine];
@@ -107,6 +119,7 @@
             {#if r.url}<a href={r.url} target="_blank" rel="noopener">{r.title || r.code}</a>{:else}{r.title || r.code}{/if}:
             <b>{STATE_WORDS[r.state ?? "sent"]}</b>{#if r.bin && r.bin !== "Now"}, in the {r.bin} bin{/if}.
             {#if r.why && changed.has(r.code)}<span class="why">{r.why}</span>{/if}
+            {#if !idea && canSayStillBroken(r)}<button type="button" class="linkbtn" data-still-broken onclick={() => stillBroken(r)}>Still broken?</button>{/if}
           </li>
         {/each}
       </ul>
@@ -123,7 +136,7 @@
 
   <label class="field">
     <span>{k.what}</span>
-    <textarea rows="3" bind:value={what} data-report-what placeholder={kind === "idea" ? "For example: let me name the seasons on a world" : "For example: the rings came in as moons after importing my SSE3 file"}></textarea>
+    <textarea rows="3" bind:this={whatBox} bind:value={what} data-report-what placeholder={kind === "idea" ? "For example: let me name the seasons on a world" : "For example: the rings came in as moons after importing my SSE3 file"}></textarea>
   </label>
 
   {#if near.length}
