@@ -929,6 +929,8 @@ fn dust_mantle_grid(
     let cell_m = (step * m::PI / 180.0) * radius_m.max(1.0);
     let mut lift = vec![0.0; nlat * nlon];
     let (mut sum, mut area) = (0.0, 0.0);
+    // The sand laws held once for the whole map (RB2b: they run per cell).
+    let laws = salt::Laws::take();
     for i in 0..nlat {
         let la = -90.0 + (i as f64 + 0.5) * step;
         let zonals: Vec<f64> = winds.iter().map(|w| kc.lerp(w, la)).collect();
@@ -970,8 +972,8 @@ fn dust_mantle_grid(
             // Winds that start sand moving or, where subliming ice lofts
             // it, every wind that keeps it moving.
             // The thresholds are the cell's own; only the wind changes.
-            let mu = salt::viscosity(ss, &c.gases, c.mean_molar_kg, t);
-            let sa = salt::saltation(ss, rho, mu, g, gr, means[0], loft);
+            let mu = salt::viscosity_with(&laws, ss, &c.gases, c.mean_molar_kg, t);
+            let sa = salt::saltation_with(&laws, ss, rho, mu, g, gr, means[0], loft);
             // The cell's regional slope, from its neighbours' heights.
             let (sin_a, down_e, _) = slope_at(hgt, liq, nlat, nlon, i, j, cell_m, w);
             // Night drainage per kelvin of the ground's swing (Prandtl).
@@ -987,8 +989,8 @@ fn dust_mantle_grid(
                 0.0
             };
             let strip = |u: f64| {
-                let ini = salt::above(ss, sa.fluid_wind_m_s, u);
-                let sus = salt::above(ss, sa.impact_wind_m_s, u);
+                let ini = salt::above_with(&laws, ss, sa.fluid_wind_m_s, u);
+                let sus = salt::above_with(&laws, ss, sa.impact_wind_m_s, u);
                 ini.max(sa.lofting * sus)
             };
             let n = means

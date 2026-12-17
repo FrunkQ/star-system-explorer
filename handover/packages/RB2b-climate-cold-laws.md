@@ -46,3 +46,16 @@ raises `sse.climate.rhines_jet_width`'s least cosine narrows a giant's polar jet
 `rust-laws.txt` 1,074 to 1,054: `strengths`, `sigmoid`, `giant_jets`, `polar_jet_lat`, `rhines_width_m`, `coefficients`,
 `column_capacities`, `heat_capacity`, `surface_sun_fraction`, saltation's eight, `convective_for`, `daytime_for`,
 `diurnal_inertia`. Checked by hand that none keeps a law beside its block call (the gate's one-call gap).
+
+## Speed fix after the first CI run
+
+The first push put the WebKit browser harness over its 120 s wait (main
+already sits near 116 s there). A call count over the kernel contract run
+found the sand laws running per map cell in the cover loop
+(`sse-surface/src/cover.rs`): about a million Weibull exceedances, and the
+other sand laws tens of thousands of times each, every one looked up by
+name. `saltation::Laws` now holds the seven sand laws once (RB0's held
+law); the cover loop takes them before the map and calls the `_with`
+forms, and the per-body forms take them per call as before. Same bits:
+no golden moved. Native kernel contract run: 23.3 to 23.8 s against
+main's 22.8 to 23.3 s on the same machine.
