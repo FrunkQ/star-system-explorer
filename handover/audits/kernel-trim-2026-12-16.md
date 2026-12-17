@@ -124,6 +124,12 @@ and the kernel's file door, not the kernel's size. Question 5.
 
 ## 7. Questions for Alex
 
+Answered 17 Dec 01:33 (Alex: "yes to 1, 3, 4 and 5, not yet to 2, and 6 later"). Done: the warning line is 21.5 MiB
+and the start-up files travel as four bundles (KS2). Question 3 is with "Move hard-coded physics into editable blocks"
+(RB2b). The 56 ops stay. Trims 2 (more size builds) and 6 (each type read one way) wait.
+
+The questions as asked:
+
 1. Lower the kernel size warning from 23 MiB to 21.5 MiB now that it sits at 20.7? **Recommend yes** (a check change,
    so yours to say; the 25 MiB fail stays).
 2. Size-build more crates (trim 6, perhaps 2 to 3 MiB more) after timing the Land on a world walk on the PC?
