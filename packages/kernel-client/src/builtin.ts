@@ -15,7 +15,8 @@ export interface OnDemandGlue {
 }
 
 interface BuiltinIndex {
-  files: Record<string, { url: string; sha256: string; bytes: number; on_demand?: boolean }>;
+  /** A start-up file names its bundle (KS1: a JSON object of path to text); an on-demand file its own url. */
+  files: Record<string, { bundle?: string; url?: string; sha256: string; bytes: number; on_demand?: boolean }>;
 }
 
 /** The built-in files read at start, and where to find the on-demand ones. */
@@ -45,10 +46,24 @@ export function readBuiltin(jsUrl: string): Promise<Builtin> {
   return readText(indexUrl, true).then(async (text) => {
     const index = JSON.parse(text) as BuiltinIndex;
     const all = Object.entries(index.files);
-    const entries = await Promise.all(
-      all.filter(([, f]) => !f.on_demand).map(async ([path, f]) => [path, await readText(new URL(f.url, indexUrl), false)] as const),
+    // KS1: start-up files come in a few bundles; each is fetched once, however many files it holds.
+    const bundles = [...new Set(all.filter(([, f]) => !f.on_demand).map(([, f]) => f.bundle ?? ""))];
+    const read = new Map(
+      await Promise.all(
+        bundles.map(async (b) => {
+          if (!b) throw new Error("builtin/index.json lists a start-up file with no bundle; rebuild the site");
+          return [b, JSON.parse(await readText(new URL(b, indexUrl), false)) as Record<string, string>] as const;
+        }),
+      ),
     );
-    const onDemand = new Map(all.filter(([, f]) => f.on_demand).map(([path, f]) => [path, new URL(f.url, indexUrl)] as const));
+    const entries = all
+      .filter(([, f]) => !f.on_demand)
+      .map(([path, f]) => {
+        const text = read.get(f.bundle!)?.[path];
+        if (text === undefined) throw new Error(`${path} is missing from its bundle ${f.bundle}; rebuild the site`);
+        return [path, text] as const;
+      });
+    const onDemand = new Map(all.filter(([, f]) => f.on_demand).map(([path, f]) => [path, new URL(f.url!, indexUrl)] as const));
     return { texts: new Map(entries), onDemand };
   });
 }
