@@ -7,6 +7,7 @@
     { "name": "user issue", "color": "c5def5", "description": "Kind: works as built; answered with where to find it" },
     { "name": "idea", "color": "a2eeef", "description": "Kind: a request for something new" },
     { "name": "docs", "color": "0075ca", "description": "Kind: help or documentation is missing or wrong" },
+    { "name": "code-block", "color": "5319e7", "description": "Orac asks for a new kernel code block: spec, test, cited sources" },
     { "name": "area: import", "color": "fbca04", "description": "Area: importing SSE3 or other files" },
     { "name": "area: pictures", "color": "fbca04", "description": "Area: what is drawn" },
     { "name": "area: physics", "color": "fbca04", "description": "Area: the numbers and how they are worked out" },
