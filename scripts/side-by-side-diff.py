@@ -13,6 +13,7 @@ Prints Markdown. Exit 0 whether or not anything moved (a report, not a gate);
 2 if it could not run. Deterministic: no build, no clock.
 """
 import json
+import re
 import sys
 
 
@@ -91,6 +92,17 @@ def report(name, base_lines, head_lines, top=20):
         f"{len(moved)} of {n} answers moved: {len(nums)} numbers changed, {len(others)} other values changed, appeared or went."
     )
     if nums:
+        # By field, list positions folded (`built[].dir[]`): a list that
+        # reordered moves every entry, and one line says so.
+        by = {}
+        for r, i, op, p, o, w in nums:
+            key = (op, re.sub(r"\[\d+\]", "[]", p))
+            c, m = by.get(key, (0, 0.0))
+            by[key] = (c + 1, max(m, r))
+        grouped = sorted(by.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0]))
+        lines += ["", f"By field (of {len(grouped)}):", "", "| answer type | field | numbers moved | largest change |", "|---|---|---|---|"]
+        for (op, f), (c, m) in grouped[:top]:
+            lines.append(f"| {op} | `{f}` | {c} | {100 * m:.3g} % |")
         lines += ["", f"Largest number changes (of {len(nums)}):", "", "| answer | field | base | head | change |", "|---|---|---|---|---|"]
         for r, i, op, p, o, w in nums[:top]:
             lines.append(f"| {i} {op} | `{p}` | {o!r} | {w!r} | {100 * r:.3g} % |")

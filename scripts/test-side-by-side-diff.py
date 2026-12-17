@@ -38,6 +38,12 @@ text, _ = sbs.report("order", base, head)
 assert text.index("`a`") < text.index("`b`"), text
 assert "`f` | value" in text, text
 
+# A reordered list folds into one line by field.
+base = [j({"type": "s", "built": [{"dir": [0.5, 0.1]}, {"dir": [-0.5, 0.2]}]})]
+head = [j({"type": "s", "built": [{"dir": [-0.5, 0.2]}, {"dir": [0.5, 0.1]}]})]
+text, _ = sbs.report("fold", base, head)
+assert "| s | `built[].dir[]` | 4 | 200 % |" in text, text
+
 # Zero to zero is no change; zero to something is 100 %.
 assert sbs.rel(0.0, 0.0) == 0.0 and sbs.rel(0.0, 5.0) == 1.0
 
