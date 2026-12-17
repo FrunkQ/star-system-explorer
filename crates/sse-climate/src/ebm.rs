@@ -208,19 +208,38 @@ pub fn surface_sun_fraction(cs: &ClimateSettings, c: &Conditions) -> f64 {
     if col <= 0.0 {
         return 1.0;
     }
-    (cs.supply.earth_fraction * m::pow(col, -cs.supply.column_power)).min(1.0)
+    // RB2b: block `sse.climate.surface_sun_share`; all of it where it refuses.
+    sse_physics::run(
+        "sse.climate.surface_sun_share",
+        &[col, cs.supply.earth_fraction, cs.supply.column_power],
+    )
+    .map(|v| v[0])
+    .unwrap_or(1.0)
 }
 
 /// Diffusivity and longwave slope for a world, W m⁻² K⁻¹.
 pub fn coefficients(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let olr = c.absorbed_w_m2() + c.internal_flux_w_m2;
-    let b = cs.olr.b_hat * 4.0 * olr.max(1e-6) / c.t_surface_k.max(1.0);
     let col = (c.column_kg_m2() / EARTH_COLUMN_KG_M2).max(0.0);
     let spin = EARTH_OMEGA / c.spin_rate().max(1e-12);
-    let d = cs.diffusion.d_earth_w_m2_k
-        * m::pow(col, cs.diffusion.column_power)
-        * m::pow(spin, cs.diffusion.spin_power);
-    (d.min(cs.diffusion.max_over_b * b), b)
+    // RB2b: block `sse.climate.ebm_coefficients`.
+    let d = &cs.diffusion;
+    sse_physics::run(
+        "sse.climate.ebm_coefficients",
+        &[
+            olr.max(1e-6),
+            c.t_surface_k.max(1.0),
+            col,
+            spin,
+            cs.olr.b_hat,
+            d.d_earth_w_m2_k,
+            d.column_power,
+            d.spin_power,
+            d.max_over_b,
+        ],
+    )
+    .map(|v| (v[0], v[1]))
+    .unwrap_or((0.0, 0.0))
 }
 
 /// Steady temperature for a season's declination (no heat capacity), with
@@ -398,7 +417,6 @@ pub(crate) fn steady(cs: &ClimateSettings, c: &Conditions, q: &[f64]) -> (Vec<f6
 /// J m⁻² K⁻¹: the sea's mixed layer, the ground's seasonal skin
 /// (thermal inertia × sqrt(year / π)) and the air column above.
 pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
-    let h = &cs.heat_capacity;
     let year_s = year_s(c);
     let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
@@ -410,8 +428,26 @@ pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     } else {
         0.0
     };
-    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
-    sea * h.water_j_m3_k * h.mixed_layer_m + (1.0 - sea) * skin + air
+    capacities(cs, c, air, year_s, sea)[2]
+}
+
+/// RB2b: the land, sea and mean column capacities, blocks
+/// `sse.climate.seasonal_skin_capacity` and `sse.climate.seasonal_heat_capacity`;
+/// the air alone where they refuse.
+fn capacities(cs: &ClimateSettings, c: &Conditions, air: f64, year_s: f64, sea: f64) -> [f64; 3] {
+    let h = &cs.heat_capacity;
+    let skin = sse_physics::run(
+        "sse.climate.seasonal_skin_capacity",
+        &[seasonal_inertia(cs, c), year_s],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0);
+    sse_physics::run(
+        "sse.climate.seasonal_heat_capacity",
+        &[skin, air, h.water_j_m3_k, h.mixed_layer_m, sea],
+    )
+    .map(|v| [v[0], v[1], v[2]])
+    .unwrap_or([air; 3])
 }
 
 /// W7c: the land fraction of each band, south to north. A world with no
@@ -488,12 +524,11 @@ pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
 }
 
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
-    let h = &cs.heat_capacity;
     let year_s = year_s(c);
     let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
-    let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
-    (skin + air, h.water_j_m3_k * h.mixed_layer_m + air)
+    let [land, sea, _] = capacities(cs, c, air, year_s, 0.0);
+    (land, sea)
 }
 
 /// W7c: the coupling between a band's land and sea columns, W m⁻² K⁻¹ per

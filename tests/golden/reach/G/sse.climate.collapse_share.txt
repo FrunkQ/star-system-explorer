@@ -1,0 +1,1 @@
+G follows {"block":"sse.climate.collapse_share","reads":[],"uses_it":false}

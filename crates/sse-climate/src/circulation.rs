@@ -279,16 +279,28 @@ impl Circulation {
 /// the width is the same at every latitude, so the half circumference π a
 /// holds round(½ sqrt(a |Ω| / U)) of them, U the equator's eddy speed (10 to
 /// 40 m/s on Jupiter), not the jet speed (Rhines 1975; Gastine et al. 2014).
+/// The count is block `sse.climate.giant_jet_count` (RB2b), rounded and held
+/// to 1 to 60 here; 1 where the block refuses.
 pub fn giant_jets(radius_m: f64, spin_rate: f64, eddy_m_s: f64) -> u32 {
-    m::round(0.5 * m::sqrt(radius_m * spin_rate / eddy_m_s)).clamp(1.0, 60.0) as u32
+    sse_physics::run(
+        "sse.climate.giant_jet_count",
+        &[radius_m, spin_rate, eddy_m_s],
+    )
+    .map(|v| m::round(v[0]).clamp(1.0, 60.0) as u32)
+    .unwrap_or(1)
 }
 
 /// The Rhines width of one jet at a latitude, m: π sqrt(2U/β) with
 /// β = 2Ω cos φ / a and U the equator's eddy speed (the width with the eddy
 /// speed held; [`giant_jets`] lets it fall with the winds' cos φ envelope).
+/// The width is block `sse.climate.rhines_jet_width` (RB2b); 0 where it refuses.
 pub fn rhines_width_m(radius_m: f64, spin_rate: f64, eddy_m_s: f64, lat_deg: f64) -> f64 {
-    let beta = 2.0 * spin_rate.abs() * m::cos(lat_deg * m::PI / 180.0).max(1e-6) / radius_m;
-    m::PI * m::sqrt(2.0 * eddy_m_s / beta)
+    sse_physics::run(
+        "sse.climate.rhines_jet_width",
+        &[radius_m, spin_rate, eddy_m_s, lat_deg * m::PI / 180.0],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 /// A giant's band coordinate at a latitude: bands counted from the equator,
@@ -315,7 +327,15 @@ pub fn giant_band_edges(jets: u32) -> Vec<f64> {
 
 /// A giant's circumpolar jet latitude: one polar Rhines length
 /// L = (U a² / 2|Ω|)^⅓ from the pole (Rhines arrest on the polar γ-plane).
+/// The length is block `sse.climate.polar_rhines_length` (RB2b), turned into
+/// degrees from the pole here; the equator where it refuses (no spin, no
+/// arrest).
 pub fn polar_jet_lat(radius_m: f64, spin_rate: f64, wind_m_s: f64) -> f64 {
-    let l = m::cbrt(wind_m_s * radius_m * radius_m / (2.0 * spin_rate));
+    let l = sse_physics::run(
+        "sse.climate.polar_rhines_length",
+        &[radius_m, spin_rate, wind_m_s],
+    )
+    .map(|v| v[0])
+    .unwrap_or(f64::INFINITY);
     (90.0 - l / radius_m * (180.0 / m::PI)).max(0.0)
 }

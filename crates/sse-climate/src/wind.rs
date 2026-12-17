@@ -263,8 +263,14 @@ pub fn diurnal_inertia(cs: &ClimateSettings, c: &crate::conditions::Conditions, 
     let grain = crate::saltation::grain_for(&cs.saltation, t_k);
     let d_um = grain.diameter_m.max(1e-9) * 1.0e6;
     let p_torr = (c.pressure_bar * 1.0e5 / TORR_PA).clamp(r.min_torr, r.max_torr);
-    let k = r.c_fit * m::pow(p_torr, 0.6) * m::pow(d_um, -0.11 * m::log10(p_torr / r.k_torr));
-    m::sqrt(k.max(0.0) * r.heat_j_m3_k)
+    // RB2b: Christensen's fit is block `sse.surface.regolith_thermal_inertia`
+    // (pressure in torr, grain in micrometres); no inertia where it refuses.
+    sse_physics::run(
+        "sse.surface.regolith_thermal_inertia",
+        &[p_torr, d_um, r.c_fit, r.k_torr, r.heat_j_m3_k],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 const TORR_PA: f64 = sse_core::sheet::ATM / 760.0;
@@ -302,11 +308,15 @@ pub fn convective_for(
     t_k: &[f64],
     absorbed_w_m2: &[f64],
 ) -> Vec<f64> {
-    let share = m::sqrt(cs.wind10.convective_day_share.clamp(0.0, 1.0));
-    let kappa = m::cbrt(cs.saltation.karman / 2.0);
+    // RB2b: block `sse.surface.thermal_gust_spread`.
+    let Ok(law) = sse_physics::law("sse.surface.thermal_gust_spread") else {
+        return vec![0.0; cl.lat_deg.len()];
+    };
+    let share = cs.wind10.convective_day_share;
+    let karman = cs.saltation.karman;
     daytime_for(cs, cl, t_k, absorbed_w_m2)
         .iter()
-        .map(|d| share * kappa * d.w_star_m_s)
+        .map(|d| law.run1(&[share, karman, d.w_star_m_s]).unwrap_or(0.0))
         .collect()
 }
 
@@ -348,14 +358,14 @@ pub fn daytime_for(
     } else {
         0.0
     };
-    let ln_z = m::ln(cs.saltation.wind_height_m / w.roughness_m.max(1e-6));
-    let c_h = if ln_z > 0.0 {
-        (kappa / ln_z) * (kappa / ln_z)
-    } else {
-        0.0
-    };
     let sun = crate::ebm::surface_sun_fraction(cs, c);
     let depth = c.scale_height_m() * cs.thermal_depth_scale_heights;
+    let (Ok(terms), Ok(step)) = (
+        sse_physics::law("sse.surface.daytime_balance_terms"),
+        sse_physics::law("sse.surface.daytime_mixed_layer"),
+    ) else {
+        return vec![Daytime::default(); n_b];
+    };
     (0..n_b)
         .map(|j| {
             let t = t_k.get(j).copied().unwrap_or(cl.t_k[j]).max(1.0);
@@ -363,33 +373,55 @@ pub fn daytime_for(
             if rho <= 0.0 || n2 <= 0.0 {
                 return Daytime::default();
             }
-            let i_w = diurnal_inertia(cs, c, t) * m::sqrt(omega) / m::sqrt(2.0);
-            let rcp = rho * cp;
             let absorbed = sun * absorbed_w_m2.get(j).copied().unwrap_or(0.0).max(0.0);
-            let swing = m::PI / 2.0 * absorbed;
             let u = mean_speed(cl.wind10_m_s[j], cl.gust_m_s[j]);
-            let r = 4.0 * crate::exchange::SIGMA_SB * t * t * t;
-            let stab = n2 * t / g;
-            // Free convection: the thermals stir the ground's air even in a
-            // calm, U = √(U² + (β w*)²) (Beljaars 1995), to its fixed point.
+            // RB2b: the balance's terms are block `sse.surface.daytime_balance_terms`,
+            // one step of it `sse.surface.daytime_mixed_layer`; the repeat to the
+            // fixed point (free convection stirring its own calm, Beljaars 1995)
+            // is the solver's stepping here.
+            let mut b = [0.0; 6];
+            let ins = [
+                diurnal_inertia(cs, c, t),
+                omega,
+                t,
+                absorbed,
+                kappa,
+                cs.saltation.wind_height_m,
+                w.roughness_m.max(1e-6),
+                rho,
+                cp,
+                n2,
+                g,
+            ];
+            if terms.run_into(&ins, &mut b).is_err() {
+                return Daytime::default();
+            }
+            let [i_w, r, swing, c_h, rcp, stab] = b;
+            let locked = !day_s.is_finite();
+            let day = if locked { 0.0 } else { day_s };
             let (mut z, mut flux, mut zi, mut w_star) = (0.0, 0.0, 0.0, 0.0);
+            let mut o = [0.0; 4];
             for _ in 0..w.drag_iterations.max(1) {
-                let ue = m::sqrt(
-                    u * u + (w.free_convection_beta * w_star) * (w.free_convection_beta * w_star),
-                );
-                let h = rcp * c_h * ue;
-                z = m::sqrt((i_w + r + h) * (i_w + r + h) + i_w * i_w);
-                if z <= 0.0 {
+                let x = [
+                    u,
+                    w.free_convection_beta,
+                    w_star,
+                    rcp,
+                    c_h,
+                    i_w,
+                    r,
+                    swing,
+                    day,
+                    locked as u8 as f64,
+                    stab,
+                    depth,
+                    g,
+                    t,
+                ];
+                if step.run_into(&x, &mut o).is_err() || o[0] <= 0.0 {
                     return Daytime::default();
                 }
-                flux = h * swing / z;
-                let energy = if day_s.is_finite() {
-                    flux * day_s / m::PI
-                } else {
-                    f64::INFINITY
-                };
-                zi = m::sqrt(2.0 * energy / (rcp * stab)).min(depth);
-                w_star = m::cbrt(g / t * flux / rcp * zi);
+                (z, flux, zi, w_star) = (o[0], o[1], o[2], o[3]);
             }
             Daytime {
                 swing_k: swing / z,

@@ -64,9 +64,9 @@ pub const ID: &str = "sse.math.equation";
 pub const MAX_OPS: usize = 64;
 /// Largest whole number a formula may hold as a bare number.
 pub const MAX_WHOLE: u32 = 32;
-const FUNCS: [&str; 15] = [
+const FUNCS: [&str; 17] = [
     "exp", "expm1", "ln", "log10", "sqrt", "cbrt", "abs", "min", "max", "clamp", "sin", "cos",
-    "tan", "atan2", "tanh",
+    "tan", "atan2", "tanh", "erfc", "tgamma",
 ];
 const WORDS: [&str; 7] = ["if", "then", "else", "and", "or", "not", "pi"];
 
@@ -432,6 +432,8 @@ impl P<'_> {
                         Func::Tan,
                         Func::Atan2,
                         Func::Tanh,
+                        Func::Erfc,
+                        Func::Gamma,
                     ][f];
                     let arity = match op {
                         Func::Min | Func::Max | Func::Atan2 => 2,
@@ -654,7 +656,9 @@ impl Dims<'_> {
                 | Func::Sin
                 | Func::Cos
                 | Func::Tan
-                | Func::Tanh => {
+                | Func::Tanh
+                | Func::Erfc
+                | Func::Gamma => {
                     self.pure(args[0], op.id().trim_start_matches("math."))?;
                     Dv::D(Dimension::NONE)
                 }
@@ -1309,10 +1313,12 @@ pub enum Func {
     Tan,
     Atan2,
     Tanh,
+    Erfc,
+    Gamma,
 }
 
 impl Func {
-    pub const ALL: [Func; 20] = [
+    pub const ALL: [Func; 22] = [
         Func::Add,
         Func::Subtract,
         Func::Multiply,
@@ -1333,6 +1339,8 @@ impl Func {
         Func::Tan,
         Func::Atan2,
         Func::Tanh,
+        Func::Erfc,
+        Func::Gamma,
     ];
     /// The number block that does the same.
     pub fn id(self) -> &'static str {
@@ -1357,6 +1365,8 @@ impl Func {
             Func::Tan => "math.tan",
             Func::Atan2 => "math.atan2",
             Func::Tanh => "math.tanh",
+            Func::Erfc => "math.erfc",
+            Func::Gamma => "math.gamma",
         }
     }
 }
@@ -1393,6 +1403,8 @@ pub fn number(op: Func, x: &[f64]) -> Result<f64, String> {
         Cos => m::cos(x[0]),
         Tan => m::tan(x[0]),
         Tanh => m::tanh(x[0]),
+        Erfc => m::erfc(x[0]),
+        Gamma => m::tgamma(x[0]),
         Atan2 => m::atan2(x[0], x[1]),
     };
     if !r.is_finite() {
