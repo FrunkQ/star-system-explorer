@@ -72,6 +72,15 @@ and list them at the end of the digest. Alex can say "trust <login>" to add a lo
 wait for Alex is labelled `waiting for Alex` and its comment says so with the notice's date if it has one. No daily
 digest goes out; the waiting list builds up for the catch-up digest.
 
+### Orac's requests (Alex, 17 Dec 2026: "we get an issue and can roll in a PR")
+
+- **Code block:** an issue whose title starts `Code block: ` or whose body has the line `Request: code block` asks for
+  a new kernel code block. Label it `code-block` as well as `idea`. Check it carries a spec, a test and cited sources;
+  if any is missing, label `needs info` and say which in one short comment. Put it in Alex's daily digest as a
+  candidate pull request: title, link, what it would add, and whether spec, test and sources are all there. Do not
+  build it: Alex green-lights it first, then it rolls into a pull request like any planned work.
+- **Atom:** an issue whose title starts `Atom: ` stays a formula-block request, handled as any idea.
+
 ## 3. The voice: Tars, in public
 
 Every public comment is Tars, the app's support agent, and says plainly that an AI did the reading, the analysis and,
