@@ -49,6 +49,16 @@ measured model, not the tides' lock (its own cold interior gives k2/Q about 1.5e
 break-up spin: the known Iapetus puzzle, Castillo-Rogez et al. 2007). The main-sequence lifetime now scales by
 homology with changed constants (M / L), as the retired formula did.
 
+## Speed
+
+The first push failed the PC GPU check: a base-set postcard took 111 s to draw (main 63 to 74 s, limit 90 s),
+because the cosmos worked out Hurley's fits and main sequence for every star it drew (a remnant too), and a star
+of its own metal share built a fresh fit set each time. Now the cosmos reads each composition's main sequence from
+a table worked once (`sse-cosmos/src/stars.rs` `MsTable`, log L and log R on 64 masses by 32 shares of life,
+read bilinearly) at the nearest 0.1 dex of [Fe/H] (a soft edge for speed; Alex 1 Dec, "accepting soft edges"),
+only for the phases that read it. The block itself keeps its fits per composition (`hurley::fits_for`). The
+postcard now draws in 73 to 79 s here, native contract requests within a few percent of main.
+
 ## Left
 
 - `orbits.rs` and the surface still start a world's spin by different rules (break-up spin against the pack's

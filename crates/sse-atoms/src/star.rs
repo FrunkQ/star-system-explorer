@@ -71,7 +71,7 @@ fn hurley_ms(i: &[f64]) -> Result<(f64, f64, f64), sse_flow::AtomError> {
     let z = positive(i[1], "metallicity")?;
     let myr = 1e6 * JULIAN_YEAR;
     let age = i[2] / myr;
-    let f = crate::hurley::Fits::new(z);
+    let f = crate::hurley::fits_for(z);
     main_sequence_with(&f, ms, age).ok_or_else(|| {
         sse_flow::AtomError(format!(
             "age is {:.3} of the main-sequence lifetime; this block covers 0 to 1 (later life is the star's life line)",

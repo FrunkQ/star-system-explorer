@@ -27,6 +27,34 @@ pub const Z_REF: f64 = 0.02;
 /// which read the Sun as metal-poor ([Fe/H] -0.15) and 13 percent too bright.
 pub const Z_SUN: f64 = 0.0142;
 
+/// The fits for metal share `z`, worked once and kept: a star's block runs
+/// once per star asked, and most stars share a handful of compositions, so the
+/// coefficients (a few hundred sums) are kept by `z`'s exact bits, the newest
+/// 16, per thread (one in the browser).
+pub fn fits_for(z: f64) -> std::rc::Rc<Fits> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    thread_local! {
+        static KEPT: RefCell<Vec<(u64, Rc<Fits>)>> = const { RefCell::new(Vec::new()) };
+    }
+    let key = z.to_bits();
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        if let Some(i) = k.iter().position(|(b, _)| *b == key) {
+            let hit = k.remove(i);
+            let f = hit.1.clone();
+            k.push(hit);
+            return f;
+        }
+        let f = Rc::new(Fits::new(z));
+        if k.len() >= 16 {
+            k.remove(0);
+        }
+        k.push((key, f.clone()));
+        f
+    })
+}
+
 /// The fits' Z for a measured metal mass fraction (the same [Fe/H]).
 pub fn fit_z(z: f64) -> f64 {
     z * Z_REF / Z_SUN
