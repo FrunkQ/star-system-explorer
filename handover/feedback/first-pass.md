@@ -32,10 +32,13 @@ numbers, or anything on the Explorers database.
    `away` (is Alex away, and the notice), `take` (read these now, oldest first: at most 20 a run, 3 a reporter a day,
    10 if trusted), `park` (new or unknown accounts: cheap check only), `wait` (next run), `quiet` (`needs info` with
    14 days of silence).
-3. Also look at open issues labelled `needs info` or `waiting for Alex` whose reporter has commented since Tars's last
-   comment, and at issues closed since the last run by a merged pull request (section 4). Read Alex's answers to the
+   It also prints the loop's two lists, over every issue Tars has acted on in the last 60 days (section 4):
+   `replies` (someone wrote after Tars's last word, or GitHub counts comments it no longer shows: on a closed report
+   that is the "still broken" case) and `vanished` (a report GitHub now answers 404, to Tars and to everyone).
+3. Act on every entry in `replies` (open ones are answers to read; closed ones go through "Still broken", section 4),
+   and look at issues closed since the last run by a merged pull request (section 4). Read Alex's answers to the
    daily digest (section 5).
-4. Nothing new, no answers, nothing quiet, no merged fixes: write `last_run` in the state file and stop. A run with
+4. Nothing new, no replies, nothing new in `vanished`, no answers, nothing quiet, no merged fixes: write `last_run` in the state file and stop. A run with
    nothing to do costs almost nothing; keep it so.
 
 ## 2. Each report in `take`
@@ -144,9 +147,16 @@ Examples of the register:
     comment there with what the person still sees (quote their report, link it), close the new one as a duplicate of
     #n with one friendly line, and drop `fixed in beta`/`released` from #n.
   - A comment by the reporter (or anyone who can reproduce it) on a closed report saying it is not fixed. Same: reopen,
-    one short comment ("Back on the list: thanks for telling me"), drop the fixed labels. Look for these each run among
-    reports closed in the last 60 days (`gh api -X GET search/issues -f q='repo:FrunkQ/<repo> is:issue is:closed
-    label:"fixed in beta" updated:>=<last_run date>'`, then read the comments after the closing one).
+    one short comment ("Back on the list: thanks for telling me"), drop the fixed labels.
+  - The inbox finds these for you (`replies`, section 1). Do not rely on a search or the comment list alone: both
+    drop issues GitHub hides. A reply whose words are hidden (`hidden` above zero, no `words`) cannot be read: say so
+    in the digest and treat it as possibly still broken.
+  - **Vanished reports** (issue 1236, 18 Dec 2026: the reporter's account was hidden by GitHub, so their "still broken"
+    reply at 06:28 and both their reports answered 404 and no run saw them). For each entry in `vanished` with
+    `new: true`, put one line high in the next digest, whatever else waits: the report, its last activity, how many
+    comments cannot be seen, and that Alex should ask the reporter (Discord) to check their GitHub account or send the
+    reply another way. Then add its `mark` to `vanished_told` in the state file. Do not comment on a vanished report:
+    nobody can see it. If the reporter's words reach the run another way (Alex pastes them), treat them as a reply.
   - **Hand it back to whoever fixed it.** Find the pull request that closed it (its timeline) and the project thread
     that made that pull request (its branch `claude/project-thread-...`; `list_threads` with pull requests). Message that
     thread through the coordinator with the issue link and what is still wrong; if the thread is gone or resolved, the
@@ -200,7 +210,7 @@ Tars's voice, one light line at most.
 `/mnt/project-files/sse4/feedback/state.json`, the run's own notebook (create it if missing):
 
 ```json
-{ "last_run": "2026-12-16T08:05:00Z", "last_daily_digest": "2026-12-16T08:05:00Z", "oldest_unanswered_digest": null, "last_weekly_digest": "2026-12-14T08:05:00Z", "last_release_seen": "v4.0.0" }
+{ "last_run": "2026-12-16T08:05:00Z", "last_daily_digest": "2026-12-16T08:05:00Z", "oldest_unanswered_digest": null, "last_weekly_digest": "2026-12-14T08:05:00Z", "last_release_seen": "v4.0.0", "vanished_told": [] }
 ```
 
 Write it at the end of every run, even an empty one. Read it again just before writing (other runs and threads use

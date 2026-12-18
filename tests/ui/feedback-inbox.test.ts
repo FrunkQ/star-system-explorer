@@ -2,7 +2,7 @@
 // parked, quiet "needs info" reports closed, and away mode.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUTO_AWAY_NOTICE, LIMITS, awayState, pickForRun, quietToClose } from "../../scripts/feedback/inbox-lib.mjs";
+import { AUTO_AWAY_NOTICE, LIMITS, awayState, loopChecks, pickForRun, quietToClose } from "../../scripts/feedback/inbox-lib.mjs";
 
 const NOW = "2026-12-20T12:00:00Z";
 const OLD = "2020-01-01T00:00:00Z";
@@ -49,4 +49,41 @@ test("away mode: Alex's own notice, or on by itself after a week of unanswered d
   assert.equal(awayState({ awayIssue: null, oldestUnanswered: "2026-12-14T12:00:00Z", now: NOW }).away, false);
   assert.deepEqual(awayState({ awayIssue: null, oldestUnanswered: "2026-12-13T12:00:00Z", now: NOW }), { away: true, notice: AUTO_AWAY_NOTICE, issue: null, auto: true });
   assert.equal(awayState({ awayIssue: null, oldestUnanswered: null, now: NOW }).away, false);
+});
+
+// Closing the loop (issue 1236, 18 Dec 2026): the reporter answered "still broken" on a closed report and no run saw it,
+// because GitHub had hidden his account; the issue answered 404 and only Tars's comments were listed.
+const BOT = "tars-starsystemx[bot]";
+const said = (user: string, created_at: string, body = "") => ({ user, created_at, body });
+
+test("a report GitHub no longer shows is flagged, and flagged again when it moves", () => {
+  const gone = { repo: "FrunkQ/star-system-explorer", number: 1236, status: 404, total: 4, updated_at: "2026-12-18T06:28:19Z", comments: [said(BOT, "2026-12-18T00:54:04Z"), said(BOT, "2026-12-18T04:53:23Z")] };
+  const first = loopChecks({ tracked: [gone], bot: BOT });
+  assert.equal(first.vanished.length, 1);
+  assert.equal(first.vanished[0].new, true);
+  assert.equal(first.vanished[0].unseen_comments, 2);
+  assert.equal(loopChecks({ tracked: [gone], bot: BOT, told: [first.vanished[0].mark] }).vanished[0].new, false);
+  const moved = { ...gone, updated_at: "2026-12-19T09:00:00Z" };
+  assert.equal(loopChecks({ tracked: [moved], bot: BOT, told: [first.vanished[0].mark] }).vanished[0].new, true);
+});
+
+test("a reply after Tars's last word on a closed report is handed to the run", () => {
+  const closed = { repo: "r", number: 7, status: 200, state: "closed", total: 3, updated_at: "2026-12-18T06:28:19Z", labels: ["fixed in beta"], title: "t", comments: [said(BOT, "2026-12-18T00:54:04Z"), said(BOT, "2026-12-18T04:53:23Z"), said("TheRealBeef1213", "2026-12-18T06:28:19Z", "still there in Firefox")] };
+  const out = loopChecks({ tracked: [closed], bot: BOT });
+  assert.equal(out.replies.length, 1);
+  assert.equal(out.replies[0].closed, true);
+  assert.deepEqual(out.replies[0].from, ["TheRealBeef1213"]);
+  assert.deepEqual(out.replies[0].words, ["still there in Firefox"]);
+});
+
+test("comments GitHub counts but hides, after Tars's last word, still count as a reply", () => {
+  const t = { repo: "r", number: 8, status: 200, state: "closed", total: 3, updated_at: "2026-12-18T06:28:19Z", comments: [said(BOT, "2026-12-18T00:54:04Z"), said(BOT, "2026-12-18T04:53:23Z")] };
+  const out = loopChecks({ tracked: [t], bot: BOT });
+  assert.equal(out.replies.length, 1);
+  assert.equal(out.replies[0].hidden, 1);
+});
+
+test("nothing after Tars's last word is quiet", () => {
+  const t = { repo: "r", number: 9, status: 200, state: "closed", total: 2, updated_at: "2026-12-18T04:53:25Z", comments: [said("someone", "2026-12-17T00:00:00Z"), said(BOT, "2026-12-18T04:53:23Z")] };
+  assert.deepEqual(loopChecks({ tracked: [t], bot: BOT }), { vanished: [], replies: [] });
 });

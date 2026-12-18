@@ -68,3 +68,56 @@ export function awayState({ awayIssue, oldestUnanswered, now }) {
   if (oldestUnanswered && Date.parse(now) - Date.parse(oldestUnanswered) >= AUTO_AWAY_DAYS * DAY) return { away: true, notice: AUTO_AWAY_NOTICE, issue: null, auto: true };
   return { away: false, notice: null, issue: null, auto: false };
 }
+
+/**
+ * Closing the loop on reports Tars has already answered (issue 1236, 18 Dec 2026: the reporter said at 06:28 UTC that
+ * the fix had not worked, and no run saw it). `tracked` is every issue Tars acted on in the last LOOP_DAYS, as GitHub
+ * answers it now: `status` 200, or 404 when the issue has gone from view; `total` the comment count GitHub keeps for it
+ * and `updated_at` its last activity (both from the repository's event list, which still carries a hidden issue); and,
+ * where it can be read, its state, labels and visible comments.
+ * - `vanished`: a report GitHub no longer shows, to Tars or to anyone. On 18 Dec this was a reporter's account hidden by
+ *   GitHub: their issues and comments 404 or drop out of every list, while Tars's own comments stay. What they write
+ *   cannot be read, so Alex is told, and told again whenever the report shows new activity (`told` holds
+ *   `repo#n@updated_at` keys already in a digest).
+ * - `replies`: someone other than Tars wrote after Tars's last word, or the report has comments GitHub counts but does
+ *   not show (`hidden`). On a closed report this is the "still broken" case (first-pass.md section 4); on an open one an
+ *   answer to read. The run reads the words and decides.
+ * @param {{ tracked: { repo: string, number: number, status: number, total?: number, updated_at?: string, state?: string, labels?: string[], title?: string, comments?: { user: string, created_at: string, body: string }[] }[], bot: string, told?: string[] }} o
+ */
+export const LOOP_DAYS = 60;
+export function loopChecks({ tracked, bot, told = [] }) {
+  const key = (t) => `${t.repo}#${t.number}`;
+  const was = new Set(told);
+  const vanished = [];
+  const replies = [];
+  for (const t of tracked) {
+    const cs = [...(t.comments ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    const hidden = Math.max(0, (t.total ?? cs.length) - cs.length);
+    if (t.status === 404) {
+      const mark = `${key(t)}@${t.updated_at ?? ""}`;
+      vanished.push({ report: key(t), mark, new: !was.has(mark), last_activity: t.updated_at ?? null, unseen_comments: hidden });
+      continue;
+    }
+    if (t.status !== 200) continue;
+    let last = -1;
+    cs.forEach((c, i) => {
+      if (c.user === bot) last = i;
+    });
+    if (last < 0) continue;
+    const after = cs.slice(last + 1).filter((c) => c.user !== bot && !/\[bot\]$/.test(c.user));
+    const lateHidden = hidden > 0 && t.updated_at && Date.parse(t.updated_at) > Date.parse(cs[last].created_at) + 5_000;
+    if (after.length || lateHidden) {
+      replies.push({
+        report: key(t),
+        title: t.title ?? "",
+        closed: t.state === "closed",
+        labels: t.labels ?? [],
+        from: [...new Set(after.map((c) => c.user))],
+        since: after[0]?.created_at ?? t.updated_at,
+        hidden,
+        words: after.map((c) => c.body.slice(0, 600)),
+      });
+    }
+  }
+  return { vanished, replies };
+}

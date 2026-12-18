@@ -1018,10 +1018,13 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           if (!sh) shells.set(it.air.key, (sh = makeAirShell(it.air.shape, it.air.luts)));
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
-          sh.set(it.rel, it.radius, toStar, STAR_LIGHT);
+          // The shell wears the globe's turn and stretch (a giant's flattening, a locked moon's stretch): a round shell
+          // left a giant's bulging equator poking through its air (issue 1236, second pass).
+          sh.set(it.rel, it.radius, toStar, STAR_LIGHT, m.quaternion, [m.scale.x / it.radius, m.scale.y / it.radius, m.scale.z / it.radius]);
           const am = new Mesh(globeFor(disc_px, dist, it.radius), sh.material);
           am.position.copy(m.position);
-          am.scale.setScalar(it.radius * sh.top);
+          am.quaternion.copy(m.quaternion);
+          am.scale.copy(m.scale).multiplyScalar(sh.top);
           am.renderOrder = 1;
           scene.add(am);
         }

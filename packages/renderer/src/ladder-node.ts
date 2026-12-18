@@ -22,6 +22,7 @@ export const TSL: Ops<N> = {
   add: (a, b) => a.add(b),
   sub: (a, b) => a.sub(b),
   mul: (a, b) => a.mul(b),
+  div: (a, b) => a.div(b),
   floor: (a) => floor(a),
   abs: (a) => abs(a),
   min: (a, b) => min(a, b),

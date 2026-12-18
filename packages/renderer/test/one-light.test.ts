@@ -15,7 +15,7 @@ test("the Body globe's star is the system view's star", () => {
   assert.match(src("globe-scene.ts"), /light: \{ from: lamp \}, finish: \{/);
   assert.doesNotMatch(src("runtime.ts") + src("globe-scene.ts") + src("photograph.ts"), /WebGPURenderer|gpu-globe/);
   assert.match(src("gpu.ts"), /new PointLight\(0xffffff, STAR_LIGHT, 0, 0\), sun: new DirectionalLight\(0xffffff, STAR_LIGHT\)/);
-  assert.match(src("gpu.ts"), /sh\.set\(it\.rel, it\.radius, toStar, STAR_LIGHT\)/);
+  assert.match(src("gpu.ts"), /sh\.set\(it\.rel, it\.radius, toStar, STAR_LIGHT[,)]/);
 });
 
 test("one tone map for the Body globe and the system view: PBR Neutral by default (Alex, 2 Dec 2026); classic on request", () => {

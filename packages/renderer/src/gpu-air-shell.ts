@@ -3,11 +3,12 @@
 // steps; at each, the sun's light reaching that point is one read of the transmittance table and the light scattered
 // many times one read of the multiple-scattering table, so no step marches towards the light. The output is
 // premultiplied: what is behind is dimmed by the view ray's transmittance, the scattered light added. The camera is at
-// the origin (gpu.ts), so the ray's direction is the pixel's own position, and the march starts at the pixel.
-import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Vector3 } from "three";
+// the origin (gpu.ts), so the ray's direction is the pixel's own position. The shell wears the globe's own turn and
+// stretch (a giant's flattening), and the march runs where both are spheres (air-luts.ts `shapedRay`).
+import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, Loop, clamp, dot, exp, float, length, max, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { hazeExt, MS_N, shellSpan, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { hazeExt, MS_N, shapedRay, shellSpan, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -27,8 +28,12 @@ export interface AirShell {
   material: MeshBasicNodeMaterial;
   /** The shell's radius over the globe's. */
   top: number;
-  /** Each frame: the globe's camera-relative centre and drawn radius, the unit direction to the star, the sun's strength. */
-  set(centre: readonly number[], radius: number, toStar: readonly number[], sun: number): void;
+  /**
+   * Each frame: the globe's camera-relative centre and drawn radius, the unit direction to the star, the sun's
+   * strength, and the globe's turn and stretch along its own axes (its mesh's quaternion and scale over the radius;
+   * absent, a round world). The shell's mesh must wear the same turn, and the stretch times `top`.
+   */
+  set(centre: readonly number[], radius: number, toStar: readonly number[], sun: number, turn?: Quaternion, stretch?: readonly number[]): void;
   dispose(): void;
 }
 
@@ -39,6 +44,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uC = uniform(new Vector3());
   const uR = uniform(1);
   const uL = uniform(new Vector3(0, 0, 1));
+  // The world's own frame (world to globe, rotation only) and one over its stretch along each of its axes.
+  const uTurn = uniform(new Matrix3());
+  const uInv = uniform(new Vector3(1, 1, 1));
   const uSun = uniform(STAR_LIGHT);
   const uBeta = uniform(new Vector3(...shape.beta));
   // LT3: the gas's own absorption (methane's red bands), extinction only.
@@ -65,12 +73,20 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     // In the globe's own units, measured from this fragment of the shell's front face, so the numbers stay near 1
     // however far the camera is. The march runs where the ray is in the shell's true sphere (air-luts.ts `shellSpan`),
     // not from the fragment: the mesh's flat facets dip inside that sphere, below the ground on a giant (issue 1236).
+    // In the globe's own shape (air-luts.ts `shapedRay`): a flattened giant's bulge no longer pokes through a round air.
     const d = normalize(positionWorld);
-    const o = positionWorld.sub(uC).div(uR);
-    const b = dot(o, d);
+    const oT = uTurn.mul(positionWorld.sub(uC).div(uR));
+    const dT = uTurn.mul(d);
+    const ray = shapedRay(TSL, [oT.x, oT.y, oT.z], [dT.x, dT.y, dT.z], [uInv.x, uInv.y, uInv.z]);
+    const o = vec3(ray.o[0], ray.o[1], ray.o[2]);
+    const dS = vec3(ray.d[0], ray.d[1], ray.d[2]);
+    const b = dot(o, dS);
     const oo = dot(o, o);
-    const { tIn, tEnd } = shellSpan(TSL, b, oo, length(positionWorld).div(uR), top);
-    const ds = max(tEnd.sub(tIn), 0).div(N);
+    const { tIn, tEnd } = shellSpan(TSL, b, oo, length(positionWorld).div(uR).mul(ray.k), top);
+    // A step in the shaped space; its true length (for the air's depth) is that over k.
+    const dsS = max(tEnd.sub(tIn), 0).div(N);
+    const ds = dsS.div(ray.k);
+    const lT = uTurn.mul(uL);
     const tau = vec3(0, 0, 0).toVar();
     const sum = vec3(0, 0, 0).toVar();
     const nu = dot(d, uL);
@@ -79,14 +95,14 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const hgBase = max(float(1 + hg * hg).sub(nu.mul(2 * hg)), 1e-4);
     const henyey = float((1 - hg * hg) / (4 * Math.PI)).div(hgBase.mul(sqrt(hgBase)));
     Loop(N, ({ i }) => {
-      const p = o.add(d.mul(tIn.add(float(i).add(0.5).mul(ds))));
+      const p = o.add(dS.mul(tIn.add(float(i).add(0.5).mul(dsS))));
       const r = length(p);
       const h = max(r.sub(1), 0);
       const rho = exp(h.div(uH).negate());
       const sigma = uBeta.mul(rho);
       const hazeE = uExt.mul(rho);
       const hazeS = uW.mul(hazeE);
-      const muS = dot(p, uL).div(r);
+      const muS = dot(p, lT).div(r);
       const tSun = texture(tTex, uvOf(muS, h, TRANS_W, TRANS_H)).xyz;
       const psi = texture(mTex, uvOf(muS, h, MS_N, MS_N)).xyz;
       const ext = sigma.add(uAbs.mul(rho)).add(hazeE);
@@ -99,11 +115,16 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const tv = exp(tau.negate());
     return vec4(sum.mul(uSun), float(1).sub(tv.x.add(tv.y).add(tv.z).div(3)));
   })();
+  const turnM = new Matrix4();
   return {
     material,
     top,
-    set(centre, radius, toStar, sun) {
+    set(centre, radius, toStar, sun, turn, stretch) {
       uC.value.set(centre[0]!, centre[1]!, centre[2]!);
+      // World to globe: the inverse (transpose) of the globe's turn.
+      if (turn) uTurn.value.setFromMatrix4(turnM.makeRotationFromQuaternion(turn)).transpose();
+      else uTurn.value.identity();
+      uInv.value.set(1 / (stretch?.[0] ?? 1), 1 / (stretch?.[1] ?? 1), 1 / (stretch?.[2] ?? 1));
       uR.value = radius;
       uL.value.set(toStar[0]!, toStar[1]!, toStar[2]!).normalize();
       uSun.value = sun;
