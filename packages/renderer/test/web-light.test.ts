@@ -24,9 +24,9 @@ test("the glow carries the mean light less the listed galaxies', shared by matte
   assert.ok(Math.abs(lit.glow_lsun + lit.listed_lsun - total) / total < 1e-9, "listed and glow make up the mean");
   // Light follows matter (bias 1): every parcel the same lumens.
   for (const l of all.lum) assert.ok(Math.abs(l - all.lum[0]!) / all.lum[0]! < 1e-6);
-  // A squeezed parcel is a narrower, brighter glow; a spread one wider and fainter.
-  assert.ok(all.sigma[4]! < all.sigma[1]! && all.sigma[1]! < all.sigma[0]!);
-  assert.ok(all.rgb[3 * 4 + 1]! > all.rgb[3 * 1 + 1]! && all.rgb[3 * 1 + 1]! > all.rgb[1]!);
+  // Its shape comes from where the step carried its neighbours (web-light-shape.test): here the grid is undeformed,
+  // so every parcel is the same round glow, as bright as the next.
+  for (let j = 1; j < all.sigma.length; j++) assert.ok(Math.abs(all.sigma[j]! - all.sigma[0]!) < 1e-6 && Math.abs(all.rgb[3 * j + 1]! - all.rgb[1]!) / all.rgb[1]! < 1e-5);
 });
 
 test("the meter reads the web absurdly dim, and falls as the square of the distance", () => {

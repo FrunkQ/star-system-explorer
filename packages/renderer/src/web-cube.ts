@@ -70,7 +70,13 @@ export function webParcelLevels(v: WebCubeData, shrink = 1, margin = 0.02): { ki
  * `shrink`), with the parcel it is (`index`) and the side of the cube it started in (`cell`, Mpc, unshrunk). Parcels
  * carried out of the cube are left out.
  */
-export function webParcelPlaces(v: WebCubeData, shrink = 1, margin = 0.02): { at: Float32Array; index: Uint32Array; cell: number } {
+export function webParcelPlaces(
+  v: WebCubeData,
+  shrink = 1,
+  margin = 0.02,
+  opts: { scatter?: boolean } = {},
+): { at: Float32Array; index: Uint32Array; cell: number; shape: Float32Array } {
+  const scattered = opts.scatter ?? true;
   const half = v.extent / 2;
   const lim = half * (1 + 2 * margin);
   const n = v.environment.length;
@@ -94,10 +100,14 @@ export function webParcelPlaces(v: WebCubeData, shrink = 1, margin = 0.02): { at
   };
   const at = new Float32Array(3 * n);
   const index = new Uint32Array(n);
+  const shape = new Float32Array(6 * n);
+  // The deformed cell's second moment: a cube of side c has c²/12 along each axis; carried by the deformation D it is
+  // (c²/12) D Dᵀ (display units², with the shrink).
+  const m2 = ((cell * shrink) ** 2) / 12;
   let k = 0;
   for (let i = 0; i < n; i++) {
     const cols = [column(i, 0), column(i, 1), column(i, 2)];
-    const off = [scatter(i, 1) - 0.5, scatter(i, 2) - 0.5, scatter(i, 3) - 0.5].map((u) => u * cell);
+    const off = scattered ? [scatter(i, 1) - 0.5, scatter(i, 2) - 0.5, scatter(i, 3) - 0.5].map((u) => u * cell) : [0, 0, 0];
     const x = P[3 * i]! - v.centre[0] + cols[0]![0] * off[0]! + cols[1]![0] * off[1]! + cols[2]![0] * off[2]!;
     const y = P[3 * i + 1]! - v.centre[1] + cols[0]![1] * off[0]! + cols[1]![1] * off[1]! + cols[2]![1] * off[2]!;
     const z = P[3 * i + 2]! - v.centre[2] + cols[0]![2] * off[0]! + cols[1]![2] * off[1]! + cols[2]![2] * off[2]!;
@@ -105,9 +115,11 @@ export function webParcelPlaces(v: WebCubeData, shrink = 1, margin = 0.02): { at
     at[3 * k] = x * shrink;
     at[3 * k + 1] = y * shrink;
     at[3 * k + 2] = z * shrink;
+    const dd = (p: number, q: number) => m2 * (cols[0]![p]! * cols[0]![q]! + cols[1]![p]! * cols[1]![q]! + cols[2]![p]! * cols[2]![q]!);
+    shape.set([dd(0, 0), dd(1, 1), dd(2, 2), dd(0, 1), dd(0, 2), dd(1, 2)], 6 * k);
     index[k++] = i;
   }
-  return { at: at.slice(0, 3 * k), index: index.slice(0, k), cell };
+  return { at: at.slice(0, 3 * k), index: index.slice(0, k), cell, shape: shape.slice(0, 6 * k) };
 }
 
 /**

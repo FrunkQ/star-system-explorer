@@ -8,8 +8,10 @@
 //   drawn as flux over one pixel.
 // - Everything below the floor (the dwarfs too faint and too many to list, and the light between them) is the
 //   universe's mean visible light per volume less what the listed galaxies carry, shared among the parcels of
-//   matter. Each parcel is a soft Gaussian of light the size of the room it takes today, so matter squeezed into a
-//   filament is a bright narrow strip and matter spread through a void a wide faint haze. Seen through, the light
+//   matter. Each parcel is a Gaussian of light the shape its matter has today: the second moment of the starting cell
+//   as the Zel'dovich step has carried and deformed it ((c²/12) D Dᵀ, D the step's own deformation read from where
+//   the neighbouring parcels went). Matter squeezed into a filament is a needle along it, in a sheet a disc, spread
+//   through a void a wide faint haze: the strips are the matter's own shape, not drawn on. Seen through, the light
 //   adds along the line of sight: a filament's brightness is its own column of stars.
 //
 // Fudge register "web light: the light below the floor": its share follows matter (a galaxy bias of 1, the
@@ -28,10 +30,11 @@ export const WEB_GLOW = {
   j_lsun_mpc3: 1.84e8 * 0.674,
   /** Light per matter by how crowded the matter is (1: light follows matter; Mo and White 1996). */
   bias: 1,
-  /** A parcel's glow: its Gaussian width as a share of the side of the room it takes today. */
-  width_share: 0.3,
-  /** The widest and narrowest glow, as shares of the cell it started in. */
-  width_range: [0.18, 1.6] as const,
+  /**
+   * The narrowest a parcel's light is drawn along any axis, as a share of the cell it started in: added in quadrature
+   * to its shape, since the field was smoothed before the step and no structure finer than that was read.
+   */
+  floor_share: 0.18,
 };
 
 export const WEB_GLOW_REFS = [
@@ -50,6 +53,8 @@ export interface WebLightCloud {
   at: Float32Array;
   sigma: Float32Array;
   rgb: Float32Array;
+  /** Each emitter's shape, its covariance in display units² (xx yy zz xy xz yz), as gpu-light-cloud.ts takes it. */
+  shape: Float32Array;
   /** Point sources: place (x y z) and r g b of their luminous intensity over a megaparsec squared, lux at 1 Mpc. */
   points: Float32Array;
   points_rgb: Float32Array;
@@ -99,7 +104,8 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
   const total = WEB_GLOW.j_lsun_mpc3 * v.extent ** 3;
   const glow = Math.max(0, total - listed);
 
-  const { at, index, cell } = webParcelPlaces(v, shrink, margin);
+  // Each parcel's light at its own place (no scatter: the Gaussian is the spread), shaped as its matter is.
+  const { at, index, cell, shape } = webParcelPlaces(v, shrink, margin, { scatter: false });
   const n = index.length;
   const weight = new Float64Array(n);
   let wsum = 0;
@@ -114,12 +120,16 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
   const sigma = new Float32Array(n);
   const rgb = new Float32Array(3 * n);
   const lum = new Float64Array(n);
-  const [lo, hi] = WEB_GLOW.width_range;
+  const floor2 = (WEB_GLOW.floor_share * cell * shrink) ** 2;
   for (let j = 0; j < n; j++) {
-    const room = Math.max(1e-3, Math.abs(v.room?.[index[j]!] ?? 1));
-    const s = cell * Math.min(hi, Math.max(lo, WEB_GLOW.width_share * Math.cbrt(room))) * shrink;
+    // The shape with its floor; its width for the light's sum is the geometric mean, det^(1/6).
+    const S = shape.subarray(6 * j, 6 * j + 6);
+    for (let a = 0; a < 3; a++) S[a] = S[a]! + floor2;
+    const det = S[0]! * (S[1]! * S[2]! - S[5]! * S[5]!) - S[3]! * (S[3]! * S[2]! - S[5]! * S[4]!) + S[4]! * (S[3]! * S[5]! - S[1]! * S[4]!);
+    const s = Math.cbrt(Math.sqrt(Math.max(det, floor2 ** 3)));
     const lm = wsum > 0 ? (glow * SUN_LM * weight[j]!) / wsum : 0;
-    // A Gaussian's column over its middle: L / (2π σ²); luminance is that over 4π steradians.
+    // A round Gaussian's column over its middle: L / (2π σ²); luminance is that over 4π steradians (the shape keeps
+    // the whole light: gpu-light-cloud.ts draws its projection).
     const sm = s * MPC_M;
     const i0 = lm / (4 * Math.PI * 2 * Math.PI * sm * sm);
     sigma[j] = s;
@@ -128,7 +138,7 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
     rgb[3 * j + 2] = c[2] * i0;
     lum[j] = lm;
   }
-  return { at, sigma, rgb, lum, points: Float32Array.from(pts), points_rgb: Float32Array.from(prgb), points_lum: Float64Array.from(plum), index, points_of: Uint32Array.from(pof), listed_lsun: listed, glow_lsun: glow, colour_k };
+  return { at, sigma, rgb, shape, lum, points: Float32Array.from(pts), points_rgb: Float32Array.from(prgb), points_lum: Float64Array.from(plum), index, points_of: Uint32Array.from(pof), listed_lsun: listed, glow_lsun: glow, colour_k };
 }
 
 /**

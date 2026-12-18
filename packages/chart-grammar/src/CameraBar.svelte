@@ -336,6 +336,15 @@
     bottom: auto;
     top: calc(100% + 6px);
   }
+  /* With the long-exposure note beside the pill, the postcard's words go past it rather than over it (the note is
+     32 px tall, 8 px from the pill). */
+  .cbar:has(> .long) .quiet .shot {
+    bottom: calc(100% + 46px);
+  }
+  .cbar.down:has(> .long) .quiet .shot {
+    bottom: auto;
+    top: calc(100% + 46px);
+  }
   .shot,
   .plate {
     font-family: var(--sse-font-mono, monospace);
@@ -484,6 +493,8 @@
   .long {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
+    height: 32px;
     gap: 8px;
     padding-left: 10px;
     background: var(--cb-ground);

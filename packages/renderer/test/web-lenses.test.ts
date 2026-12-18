@@ -66,9 +66,14 @@ test("life follows safe stars, not light, and keeps the whole so the meter holds
   const bi = [...w.points_of].indexOf(1);
   assert.ok(Y(l.points_rgb, gi) / Y(l.points_rgb, bi) > Y(w.points_rgb, gi) / Y(w.points_rgb, bi));
   assert.ok((l.faint_share ?? -1) >= 0 && (l.faint_share ?? 2) <= 1);
-  // Green, and no marks unless asked.
-  const g = unitColour(WEB_LENS.life);
-  assert.ok(near(l.rgb[1]! / Y(l.rgb, 0), g[1]));
+  // Coloured by safety: the quiet giant (nearly all safe) toward the safe colour, the busy dwarf toward the unsafe.
+  const safe = unitColour(WEB_LENS.life.safe);
+  const unsafe = unitColour(WEB_LENS.life.unsafe);
+  const toward = (i: number, c: [number, number, number]) => Math.abs(l.points_rgb[3 * i]! / Y(l.points_rgb, i) - c[0]);
+  assert.ok(toward(gi, safe) < toward(gi, unsafe), "the giant is drawn safe");
+  assert.ok(toward(bi, unsafe) < toward(bi, safe), "the busy dwarf is drawn less safe");
+  assert.ok(lifeSafety(giant) > lifeSafety(busy));
   assert.equal(l.at.length, w.at.length);
+  assert.equal(l.shape.length, w.shape.length);
   assert.equal(webLensLight(w, v, [giant, busy], "life", 1, true).clusters, 1);
 });
