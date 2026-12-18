@@ -180,6 +180,7 @@
       <span>{measuring ? "Measuring the graphics (about half a second)…" : speedWords(speed)}</span>
       <button type="button" class="quiet" onclick={again} disabled={measuring} data-perf-measure>Measure again</button>
     </p>
+    {#if q === "canvas"}<p class="m" data-perf-canvas>Every view opened from now on is drawn on a 2D canvas, with no GPU: the lightest pictures there are.</p>{/if}
     <p class="m" data-perf-ground>{groundWhy}</p>
     <div class="acts">
       <label class="lab"><span>This device</span><input type="text" bind:value={label} placeholder="e.g. my phone" maxlength="60" /></label>

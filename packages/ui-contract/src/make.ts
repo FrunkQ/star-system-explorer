@@ -549,7 +549,7 @@ export interface SystemResolved {
    * its exact digits (past 2^53 a JSON number would round it), so the reply stays plain JSON: read it with `BigInt`.
    */
   birth_s?: string;
-  surfaces: { address: string; kind: string; t_surface_now_k: number; regime_label?: string; speculative: boolean }[];
+  surfaces: { address: string; kind: string; t_surface_now_k: number; regime_label?: string; speculative: boolean; locked?: boolean }[];
   tiles: Json[];
   refused: Json[];
   /** F5's leftover clouds for a grown system (kernel PR 64); omitted when empty and for V3 and facts systems. */
@@ -666,6 +666,8 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
         ...(band ? { band_au: band, shape: v3BeltShape(name, band) } : a !== primary && sma !== undefined ? { orbit: { a_au: sma / AU_M, phase_deg: phase(i++) } } : {}),
         ...(ring ? { ring } : {}),
         ...(tilt !== undefined && kind !== "belt" ? { tilt_rad: tilt } : {}),
+        // The tides hold one face to its host (the kernel's surface record, `locked`): the Sizes lineup keeps it still.
+        ...(s?.locked || val(a, "spin.host_locked") === true || val(a, "spin.star_locked") === true ? { locked: true } : {}),
         facts: out,
         stamps: r.evidence
           ? [...(grown ? ["generated"] : r.source === "v3" ? ["imported"] : []), ...(classes(a).has("authored") ? ["authored"] : []), ...(classes(a).has("catalogued") ? ["catalogued"] : []), ...(classes(a).has("authored-impossible") ? ["authored", "impossible"] : []), ...(s?.speculative ? ["speculative"] : [])].filter((x, j, all) => all.indexOf(x) === j)

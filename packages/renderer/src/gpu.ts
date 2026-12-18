@@ -1020,7 +1020,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           // The point light's strength (3), as the lit globe gets.
           // The shell wears the globe's turn and stretch (a giant's flattening, a locked moon's stretch): a round shell
           // left a giant's bulging equator poking through its air (issue 1236, second pass).
-          sh.set(it.rel, it.radius, toStar, STAR_LIGHT, m.quaternion, [m.scale.x / it.radius, m.scale.y / it.radius, m.scale.z / it.radius]);
+          // Under an orthographic camera (the Body screen, the card) every ray runs along the view, not out from the origin.
+          sh.set(it.rel, it.radius, toStar, STAR_LIGHT, m.quaternion, [m.scale.x / it.radius, m.scale.y / it.radius, m.scale.z / it.radius], o.ortho ? o.forward : null);
           const am = new Mesh(globeFor(disc_px, dist, it.radius), sh.material);
           am.position.copy(m.position);
           am.quaternion.copy(m.quaternion);

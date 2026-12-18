@@ -71,6 +71,8 @@ export interface CompareItem {
   tilt_rad?: number;
   /** Its day (one turn on its axis), hours, when known; negative turns backwards. */
   day_h?: number;
+  /** The tides hold one face to its host: at the lineup's "same" pace it stands still (issue 1236, the reporter's ask). */
+  locked?: true;
   /** Its rings, edges from its centre in km, with their depth and brightness when known (the 3D lineups draw them). */
   rings?: { inner_km: number; outer_km: number; tau: number | null; albedo: number | null }[];
   /** A lump drawn as its own shape (RW16a): how far its farthest point reaches, in its mean radius. */
@@ -159,6 +161,7 @@ export function itemFromSubject(s: SceneSubject, where: string, all: readonly Sc
     teff_k: typeof t === "number" ? t : undefined,
     ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}),
     ...(typeof day === "number" && day !== 0 ? { day_h: day } : {}),
+    ...(s.locked ? { locked: true as const } : {}),
     ...(rings.length ? { rings } : {}),
   };
 }

@@ -40,6 +40,8 @@ export interface Ops<S> {
   sqrt(a: S): S;
   sin(a: S): S;
   cos(a: S): S;
+  exp(a: S): S;
+  log(a: S): S;
 }
 
 export type V3<S> = [S, S, S];
@@ -59,6 +61,8 @@ export const NUM: Ops<number> = {
   sqrt: Math.sqrt,
   sin: Math.sin,
   cos: Math.cos,
+  exp: Math.exp,
+  log: Math.log,
 };
 
 /**

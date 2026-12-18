@@ -17,7 +17,7 @@
 // exposure. The lamp set stays the layer's; a material only reads it.
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
-import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, cos, sin, normalWorld, sign } from "three/tsl";
+import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, cos, sin, normalWorld, sign, exp, log } from "three/tsl";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { textureValue, type TOps } from "./texture-recipe.ts";
@@ -41,6 +41,8 @@ export const TSL_T: TOps<N> = {
   sqrt: (a) => sqrt(a),
   sin: (a) => sin(a),
   cos: (a) => cos(a),
+  exp: (a) => exp(a),
+  log: (a) => log(a),
   fw: (a) => fwidth(a),
 };
 

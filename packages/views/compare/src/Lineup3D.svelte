@@ -202,7 +202,9 @@
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Each globe's turn: on the clock its own day (hours, the sign its way round) at the clock's time; at the same pace
   // one turn in SECONDS_PER_TURN of watching.
-  const turnAngle = (day_h: number | undefined) => (pace === "clock" ? (day_h && Number.isFinite(day_h) ? Math.sign(day_h) * 2 * Math.PI * cycleAt(Math.abs(day_h) * 3600, clockT) : 0) : spinAt(day_h, t, "same", 24));
+  // A world the tides hold (locked) stands still at the same pace: every globe there turns once in 40 s whatever its day,
+  // and a locked world's turn is its orbit, which the lineup does not draw.
+  const turnAngle = (day_h: number | undefined, locked = false) => (pace === "clock" ? (day_h && Number.isFinite(day_h) ? Math.sign(day_h) * 2 * Math.PI * cycleAt(Math.abs(day_h) * 3600, clockT) : 0) : locked ? 0 : spinAt(day_h, t, "same", 24));
   const bodyDt = (day_h: number | undefined) => (pace === "clock" ? clockT - (readAt ?? clockT) : bodySeconds(day_h, t, "same", 24));
   const starRate = $derived(clock?.rate ?? 0);
 
@@ -237,7 +239,7 @@
       const reach = (reachKm(i) / i.radius_km) * p.r;
       deepest = Math.max(deepest, reach + 10);
       const c: Vec3 = [p.x - width / 2, height / 2 - (p.cy ?? base - p.r), 0];
-      const f = globeFrame(i.tilt_rad, view, turnAngle(i.day_h));
+      const f = globeFrame(i.tilt_rad, view, turnAngle(i.day_h, i.locked === true));
       if (look === "wireframe") {
         // Wireframe (WF1): the globe or lump itself through the shared looks, turned by its own frame, in the view's ink
         // (the lineup's pale fills vanish on the chart's ground).

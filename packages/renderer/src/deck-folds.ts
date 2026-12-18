@@ -170,6 +170,7 @@ export const FOLD_NUM: FoldOps<number> = {
   sin: Math.sin,
   cos: Math.cos,
   exp: Math.exp,
+  log: Math.log,
   acos: Math.acos,
 };
 

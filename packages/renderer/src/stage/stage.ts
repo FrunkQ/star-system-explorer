@@ -20,6 +20,7 @@ import type { Device, DeviceAsk } from "./device.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
+import { quality as qualityChoice } from "../device.ts";
 import { LIBRARY } from "../passes.ts";
 import { paintScene } from "./paint2d.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
@@ -665,6 +666,9 @@ export function createStage(o: StageOptions): Stage {
     invalidate();
   };
   if (o.backend === "canvas2d") useCanvas("canvas tier chosen", true);
+  // The person chose 2D canvas in Performance: every stage draws its plain picture, and a view with none (fallback
+  // "none") is told so and draws its own flat form, as on a device with no GPU.
+  else if (qualityChoice() === "canvas") useCanvas("2D canvas chosen in Performance");
   else if (layered) {
     canvas ??= makeCanvas("gpu");
     if (canvas2d) canvas2d.style.display = "none";

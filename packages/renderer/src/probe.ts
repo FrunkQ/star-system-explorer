@@ -120,17 +120,20 @@ export function forgetProbe(store: Pick<Storage, "removeItem"> | null | undefine
   }
 }
 
-/** The person's quality choice (More › Quality). Auto lets the probe place the device. */
-export type QualityChoice = "auto" | "light" | "full" | "ultra";
+/**
+ * The person's quality choice (More › Quality). Auto lets the probe place the device. "canvas" puts every view on
+ * its plain 2D canvas picture, no GPU at all: the lightest there is (issue 1236, a reporter's ask on a weak device).
+ */
+export type QualityChoice = "auto" | "canvas" | "light" | "full" | "ultra";
 
 export const QUALITY_STORE = "sse4.render.quality";
 
-export const QUALITY_WORDS: Readonly<Record<QualityChoice, string>> = { auto: "Auto", light: "Light", full: "Full", ultra: "Ultra" };
+export const QUALITY_WORDS: Readonly<Record<QualityChoice, string>> = { auto: "Auto", canvas: "2D canvas", light: "Light", full: "Full", ultra: "Ultra" };
 
 export function loadQuality(store: Pick<Storage, "getItem"> | null | undefined): QualityChoice {
   try {
     const v = store?.getItem(QUALITY_STORE);
-    return v === "light" || v === "full" || v === "ultra" ? v : "auto";
+    return v === "canvas" || v === "light" || v === "full" || v === "ultra" ? v : "auto";
   } catch {
     return "auto";
   }
@@ -208,6 +211,10 @@ const budgetOf = (o: PlaceOptions, t: Tier) => o.budgets?.[t] ?? o.recipe.budget
 export function place(o: PlaceOptions): Placement {
   const allowed = gpuTiersAllowed(o.caps);
   const choice = o.choice ?? "auto";
+  if (choice === "canvas") {
+    const t: Tier = o.recipe.tiers.includes("canvas") ? "canvas" : "text";
+    return { tier: t, ceiling: t, earned: t, by: "choice", predictions: [], note: t === "canvas" ? "Drawn on a 2D canvas, as you chose in Performance: no GPU, the lightest picture." : "Quality set to 2D canvas by you, and this view has no 2D canvas form, so it is told in words." };
+  }
   if (!allowed.length) {
     const t: Tier = o.recipe.tiers.includes("canvas") ? "canvas" : "text";
     return { tier: t, ceiling: t, earned: t, by: "capabilities", predictions: [], note: "No WebGPU or WebGL2 here, so this is drawn on a 2D canvas." };

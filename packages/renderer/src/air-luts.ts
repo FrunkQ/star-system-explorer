@@ -105,6 +105,50 @@ export function shapedRay<S>(n: Ops<S>, o: V3<S>, d: V3<S>, inv: V3<S>): { o: V3
   return { o: os, d: [n.div(dx, k), n.div(dy, k), n.div(dz, k)], k };
 }
 
+/**
+ * How much of one march step's light reaches the start of the step, per unit of light scattered per unit length:
+ * (1 - e^(-ext ds)) / ext, the step's own optical depth integrated exactly (Hillaire 2020, section 5.6) instead of the
+ * light at its middle times its length. The middle rule dims a step by half its own depth before counting it, so a
+ * step that is opaque on its own counted almost nothing: an air hundreds of optical depths thick (a 65,000 bar giant
+ * from a V3 save, issue 1236 third report) drew grey with a dark ring inside its limb, where the march's first step
+ * was already deep. Exact, an opaque step gives its source (scattered light over extinction), however long it is.
+ * Below 1e-4 of depth the series' first terms (ds (1 - x/2)) stand in, so a clear step divides nothing by nothing.
+ */
+export function stepShare<S>(n: Ops<S>, ext: S, ds: S): S {
+  const x = n.mul(ext, ds);
+  const thin = n.step(x, n.k(1e-4)); // 1 when x <= 1e-4
+  const exact = n.div(n.sub(n.k(1), n.exp(n.sub(n.k(0), x))), n.max(ext, n.k(1e-30)));
+  const series = n.mul(ds, n.sub(n.k(1), n.mul(x, n.k(0.5))));
+  return n.add(n.mul(thin, series), n.mul(n.sub(n.k(1), thin), exact));
+}
+
+/** Optical depth past which a march stops: nothing behind it reaches the eye (e^-30). */
+export const OPAQUE_DEPTH = 30;
+
+/**
+ * Where a view ray's march can stop because the air in front is already opaque (issue 1236 third report): a 65,000
+ * bar giant's air is hundreds of optical depths thick, and sixteen steps spread to the ground put one or two of them
+ * where the light comes from, so the picture banded into rings. From where the march starts (`tIn`, along the ray
+ * from the fragment with `b` = o·d and `oo` = o·o), the depth OPAQUE_DEPTH in the clearest colour (`ext0`, its
+ * extinction at the ground per radius) is reached about where the air's density has risen to it on a straight
+ * descent at the ray's slope (never shallower than a grazing ray's column, √(H/2π)); the march ends there, or at
+ * `tEnd` when that comes first or the ray never gets so deep. A thin air never reaches it, so nothing changes there.
+ */
+export function opaqueEnd<S>(n: Ops<S>, b: S, oo: S, tIn: S, tEnd: S, ext0: S, H: number): S {
+  const bi = n.add(b, tIn);
+  const ri2 = n.add(n.add(oo, n.mul(n.k(2), n.mul(b, tIn))), n.mul(tIn, tIn));
+  const ri = n.sqrt(n.max(ri2, n.k(1e-12)));
+  const slope = n.max(n.sub(n.k(0), n.div(bi, ri)), n.k(Math.sqrt(H / (2 * Math.PI))));
+  const rhoIn = n.exp(n.sub(n.k(0), n.div(n.max(n.sub(ri, n.k(1)), n.k(0)), n.k(H))));
+  const rhoCut = n.add(rhoIn, n.div(n.mul(n.k(OPAQUE_DEPTH), slope), n.max(n.mul(ext0, n.k(H)), n.k(1e-30))));
+  // Below the ground (rhoCut > 1) there is no cut; otherwise the radius of that depth and the ray's near crossing.
+  const rc = n.sub(n.k(1), n.mul(n.k(H), n.log(n.max(rhoCut, n.k(1e-30)))));
+  const disc = n.sub(n.mul(bi, bi), n.sub(ri2, n.mul(rc, rc)));
+  const t = n.sub(n.sub(n.k(0), bi), n.sqrt(n.max(disc, n.k(0))));
+  const ok = n.mul(n.mul(n.step(rhoCut, n.k(1)), n.step(n.k(0), disc)), n.step(n.k(0), t));
+  return n.min(tEnd, n.add(n.mul(ok, n.add(tIn, t)), n.mul(n.sub(n.k(1), ok), n.k(1e9))));
+}
+
 /** Distance along a ray from radius r with zenith cosine mu to a sphere of radius R (outward), or -1 if it misses. */
 function toSphere(r: number, mu: number, R: number, near: boolean): number {
   const disc = r * r * (mu * mu - 1) + R * R;
