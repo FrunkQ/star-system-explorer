@@ -220,6 +220,16 @@
       2.0
      ],
      "description": "how fast the optical depth grows with the air's pressure (pressure broadening pushes it above 1)"
+    },
+    {
+     "param": "reference_pressure",
+     "letter": "p0",
+     "default": 100000.0,
+     "range": [
+      1000.0,
+      10000000.0
+     ],
+     "description": "the pressure the optical depth of k is quoted at, 1 bar"
     }
    ],
    "references": [
@@ -229,7 +239,7 @@
    "shown": "τ = k (p / 1 bar)ⁿ",
    "equation": {
     "name": "How opaque a world's air is to heat",
-    "formula": "tau = if p <= 0 then 0 else k * (p / 100000) ^ n",
+    "formula": "tau = if p <= 0 then 0 else k * (p / p0) ^ n",
     "inputs": {
      "p": {
       "kind": "atmosphere.surface_pressure",
@@ -245,6 +255,11 @@
       "kind": "model.pressure_exponent",
       "unit": "1",
       "name": "how fast it grows with pressure"
+     },
+     "p0": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "the pressure k is quoted at (1 bar)"
      }
     },
     "outputs": {
@@ -255,8 +270,9 @@
      }
     },
     "source": {
-     "text": "A fitted power law through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), for the grey greenhouse of sse.climate.grey_surface_temperature (fudge register: one law for every air until the air's own gases give its opacity)",
-     "where": "fitted here; the grey greenhouse after Pierrehumbert 2010 section 8.7"
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (the grey greenhouse and pressure broadening); the power law itself is fitted here through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), a fitted law in the fudge register until the air's own gases give its opacity",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "sections 4.4, 4.5 and 8.7"
     },
     "explain": {
      "curious": "Thicker air holds back more of the heat a world tries to shed. Earth's one bar keeps it about 33 degrees warmer than bare rock; Venus's 92 bar make it hotter than Mercury.",

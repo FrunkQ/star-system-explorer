@@ -1667,6 +1667,10 @@
             "name": "mass"
           },
           {
+            "kind": "star.metallicity_z",
+            "name": "metallicity"
+          },
+          {
             "kind": "star.age",
             "name": "age"
           }
@@ -1683,14 +1687,6 @@
           {
             "atom": "sse.star.effective_temperature",
             "id": "teff"
-          },
-          {
-            "atom": "sse.star.ms_lifetime",
-            "id": "life"
-          },
-          {
-            "atom": "sse.star.ms_luminosity_at_age",
-            "id": "now"
           }
         ],
         "publishes": [
@@ -1707,39 +1703,30 @@
             "kind": "star.effective_temperature"
           },
           {
-            "from": "life.lifetime",
+            "from": "lum.lifetime",
             "kind": "star.main_sequence_lifetime"
-          },
-          {
-            "from": "now.luminosity",
-            "kind": "star.luminosity_at_age"
           }
         ],
         "tests": [
           {
             "expect": {
               "star.effective_temperature": {
-                "tol": 200.0,
+                "tol": 100.0,
                 "unit": "k",
                 "value": 5772.0
               },
               "star.luminosity": {
-                "tol": 0.03,
-                "unit": "l_sun",
-                "value": 1.0
-              },
-              "star.luminosity_at_age": {
-                "tol": 0.03,
+                "tol": 0.05,
                 "unit": "l_sun",
                 "value": 1.0
               },
               "star.main_sequence_lifetime": {
-                "tol": 0.3,
+                "tol": 1.5,
                 "unit": "gyr",
                 "value": 10.0
               },
               "star.radius": {
-                "tol": 0.07,
+                "tol": 0.05,
                 "unit": "r_sun",
                 "value": 1.0
               }
@@ -1752,9 +1739,13 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 1.0
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sun at 4.57 Gyr (IAU 2015 B3 nominal values; tolerances are the empirical relations' scatter)"
+            "name": "Sun at 4.57 Gyr, protosolar Z 0.0142 (IAU 2015 B3 nominal values; tolerances are the fits' scatter against the Sun)"
           },
           {
             "expect": {
@@ -1777,20 +1768,40 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 2.063
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sirius A, 2.06 M☉, 0.24 Gyr (Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉). The radius relation is for a typical-age star; young Sirius is 14 percent smaller, a known limit of the first wave"
+            "name": "Sirius A, 2.06 M☉, 0.24 Gyr, solar Z (its metal-rich surface is a skin, Am star; Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.mass",
             "to": "lum.mass"
           },
           {
+            "from": "in.metallicity",
+            "to": "lum.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "lum.age"
+          },
+          {
             "from": "in.mass",
             "to": "rad.mass"
+          },
+          {
+            "from": "in.metallicity",
+            "to": "rad.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "rad.age"
           },
           {
             "from": "lum.luminosity",
@@ -1799,26 +1810,6 @@
           {
             "from": "rad.radius",
             "to": "teff.radius"
-          },
-          {
-            "from": "in.mass",
-            "to": "life.mass"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "life.luminosity"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "now.typical"
-          },
-          {
-            "from": "in.age",
-            "to": "now.age"
-          },
-          {
-            "from": "life.lifetime",
-            "to": "now.lifetime"
           }
         ]
       }
@@ -3582,115 +3573,6 @@
           },
           {
             "constants": {
-              "L_sun": "sheet/L_sun",
-              "M_sun": "sheet/M_sun"
-            },
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "L": 4.1e+26,
-                  "M": 2.1e+30,
-                  "t": 3.1117551991424026e+17
-                }
-              ],
-              "explain": {
-                "curious": "A star lives on its fuel divided by how fast it burns it. Bright heavy stars burn out in millions of years; dim red dwarfs outlast the present age of the universe.",
-                "science": "The usable hydrogen scales with mass and the burn rate with luminosity, so the lifetime scales as M/L, normalised to the Sun's 10 Gyr. Ignores the larger burnt fraction in fully convective dwarfs and mass loss in massive stars."
-              },
-              "formula": "t = t_sun * (M / M_sun) / (L / L_sun)",
-              "inputs": {
-                "L": {
-                  "kind": "star.luminosity",
-                  "name": "light the star gives off",
-                  "unit": "W"
-                },
-                "L_sun": {
-                  "kind": "constant.L_sun",
-                  "name": "the Sun's luminosity",
-                  "unit": "W"
-                },
-                "M": {
-                  "kind": "star.mass",
-                  "name": "mass of the star",
-                  "unit": "kg",
-                  "valid": [
-                    "0.179 sheet/M_sun",
-                    "31 sheet/M_sun"
-                  ]
-                },
-                "M_sun": {
-                  "kind": "constant.M_sun",
-                  "name": "the Sun's mass",
-                  "unit": "kg"
-                },
-                "t_sun": {
-                  "kind": "model.sun_lifetime",
-                  "name": "the Sun's main-sequence lifetime",
-                  "unit": "s"
-                }
-              },
-              "name": "How long a star burns hydrogen",
-              "outputs": {
-                "t": {
-                  "kind": "star.main_sequence_lifetime",
-                  "name": "time on the main sequence",
-                  "unit": "s"
-                }
-              },
-              "source": {
-                "doi": "10.1007/978-1-4419-9110-2",
-                "text": "Hansen, C. J., Kawaler, S. D. and Trimble, V. 2004, Stellar Interiors, 2nd edn, Springer",
-                "where": "section 1.4"
-              }
-            },
-            "id": "sse.star.ms_lifetime",
-            "inputs": [
-              {
-                "letter": "M",
-                "port": "mass"
-              },
-              {
-                "letter": "L",
-                "port": "luminosity"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "t",
-                "port": "lifetime"
-              }
-            ],
-            "params": [
-              {
-                "default": 3.15576e+17,
-                "description": "the Sun's main-sequence lifetime",
-                "letter": "t_sun",
-                "param": "sun_lifetime",
-                "range": [
-                  2.524608e+17,
-                  3.786912e+17
-                ]
-              }
-            ],
-            "positive": [
-              {
-                "port": "mass",
-                "says": "mass"
-              },
-              {
-                "port": "luminosity",
-                "says": "luminosity"
-              }
-            ],
-            "references": [
-              "Hansen, C. J., Kawaler, S. D. and Trimble, V. 2004, Stellar Interiors, 2nd edn, Springer, section 1.4 (main-sequence lifetime scaling). doi:10.1007/978-1-4419-9110-2"
-            ],
-            "shown": "t_MS = t☉ (M/M☉) / (L/L☉)",
-            "version": "1.0.0"
-          },
-          {
-            "constants": {
               "G": "constants/G"
             },
             "cost": "trivial",
@@ -4568,6 +4450,112 @@
               "Seager, S. 2010, Exoplanet Atmospheres, Princeton University Press, section 3.1 (heat redistribution factor)"
             ],
             "shown": "T_eq = (f S (1 - A) / σ)^¼",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "p": 101325.0,
+                  "tau": 0.8485277491063122
+                },
+                {
+                  "p": 0.0,
+                  "tau": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Thicker air holds back more of the heat a world tries to shed. Earth's one bar keeps it about 33 degrees warmer than bare rock; Venus's 92 bar make it hotter than Mercury.",
+                "science": "A grey infrared optical depth from surface pressure alone, a power law fitted through Earth and Venus that also gives Mars and Titan within a few kelvin. It ignores what the air is made of: a nitrogen air of 1 bar warms as much here as one of carbon dioxide. Airless worlds have none."
+              },
+              "formula": "tau = if p <= 0 then 0 else k * (p / p0) ^ n",
+              "inputs": {
+                "k": {
+                  "kind": "model.tau_at_one_bar",
+                  "name": "optical depth of a 1 bar air",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "model.pressure_exponent",
+                  "name": "how fast it grows with pressure",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air at the ground",
+                  "unit": "Pa"
+                },
+                "p0": {
+                  "kind": "model.reference_pressure",
+                  "name": "the pressure k is quoted at (1 bar)",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How opaque a world's air is to heat",
+              "outputs": {
+                "tau": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "how opaque the air is to heat (infrared optical depth)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (the grey greenhouse and pressure broadening); the power law itself is fitted here through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), a fitted law in the fudge register until the air's own gases give its opacity",
+                "where": "sections 4.4, 4.5 and 8.7"
+              }
+            },
+            "id": "sse.climate.infrared_optical_depth",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "surface_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.836,
+                "description": "infrared optical depth of a 1 bar air (Earth's, 0.84 against its 288 K over 255 K)",
+                "letter": "k",
+                "param": "tau_at_one_bar",
+                "range": [
+                  0.0,
+                  10.0
+                ]
+              },
+              {
+                "default": 1.13,
+                "description": "how fast the optical depth grows with the air's pressure (pressure broadening pushes it above 1)",
+                "letter": "n",
+                "param": "pressure_exponent",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 100000.0,
+                "description": "the pressure the optical depth of k is quoted at, 1 bar",
+                "letter": "p0",
+                "param": "reference_pressure",
+                "range": [
+                  1000.0,
+                  10000000.0
+                ]
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 4.4 and 4.5 (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
+              "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause, with infrared optical depths of the Solar System's thick airs. doi:10.1038/ngeo2020"
+            ],
+            "shown": "τ = k (p / 1 bar)ⁿ",
             "version": "1.0.0"
           },
           {
@@ -65984,7 +65972,7 @@
         "range": null
       },
       {
-        "description": "bolometric luminosity, typical for the star's mass on the main sequence",
+        "description": "bolometric luminosity of a star at its age",
         "dim": [
           2,
           1,
@@ -65995,20 +65983,6 @@
           0
         ],
         "id": "star.luminosity",
-        "range": null
-      },
-      {
-        "description": "bolometric luminosity at the star's present age",
-        "dim": [
-          2,
-          1,
-          -3,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "star.luminosity_at_age",
         "range": null
       },
       {

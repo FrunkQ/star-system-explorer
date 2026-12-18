@@ -159,16 +159,22 @@ impl Model {
         }
     }
 
-    /// Luminosity of the star at the system's age, W.
+    /// Luminosity of the star at the system's age, W (BE6d: Hurley and
+    /// Tout's main sequence, at the Sun's metals: a placed system names no
+    /// metallicity).
     pub fn luminosity_w(&self, sys: &System) -> Result<f64, String> {
         let ins: BTreeMap<String, InputValue> = [
             ("mass".to_string(), q(sys.star_mass_msun * M_SUN, D::MASS)),
+            (
+                "metallicity".to_string(),
+                q(sse_atoms::hurley::Z_SUN, D::NONE),
+            ),
             ("age".to_string(), q(sys.age_gyr * GYR_S, D::TIME)),
         ]
         .into_iter()
         .collect();
         let ev = self.star.eval(&self.cx(), &ins).map_err(|e| e.message)?;
-        ev.published("star.luminosity_at_age")
+        ev.published("star.luminosity")
             .map(|x| x.value)
             .ok_or("no luminosity".into())
     }

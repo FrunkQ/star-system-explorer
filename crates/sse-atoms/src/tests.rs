@@ -216,33 +216,35 @@ fn every_port_kind_is_described_and_dimensionally_consistent() {
 
 // ---- stars --------------------------------------------------------------
 
+/// BE6d: the main-sequence blocks are Hurley, Pols and Tout 2000 (the
+/// fits themselves, bit for bit), and give the Sun today.
 #[test]
-fn star_luminosity_reproduces_eker_2018() {
-    // Formula reproduction (Eker et al. 2018 table 4) and the Sun.
-    let l = |ms: f64| run("sse.star.ms_luminosity", &[ms * M_SUN])[0] / L_SUN;
-    close(l(1.0), m::pow(10.0, -0.007), 1e-12, "1 M☉");
-    close(
-        l(2.0),
-        m::pow(10.0, 4.329 * m::log10(2.0) + 0.010),
-        1e-12,
-        "2 M☉",
-    );
-    close(
-        l(0.3),
-        m::pow(10.0, 2.028 * m::log10(0.3) - 0.976),
-        1e-12,
-        "0.3 M☉",
-    );
-    close(l(10.0), m::pow(10.0, 2.865 + 1.105), 1e-12, "10 M☉");
-    close(l(1.0), 1.0, 0.03, "Sun (IAU 2015 B3 L☉)");
-}
-
-#[test]
-fn star_radius_reproduces_demircan_kahraman_1991() {
-    let r = |ms: f64| run("sse.star.ms_radius", &[ms * M_SUN])[0] / R_SUN;
-    close(r(1.0), 1.06, 1e-12, "1 M☉");
-    close(r(4.0), 1.33 * m::pow(4.0, 0.555), 1e-12, "4 M☉");
-    close(r(1.0), 1.0, 0.07, "Sun");
+fn star_blocks_are_hurley_and_tout() {
+    let myr = 1e6 * JULIAN_YEAR;
+    let z = crate::hurley::Z_SUN;
+    for (ms, t) in [(1.0, 4570.0), (2.0, 100.0), (0.3, 1000.0), (10.0, 5.0)] {
+        let f = crate::hurley::Fits::new(z);
+        let (l, r) = f.ms_state(ms, t).unwrap();
+        let lum = run("sse.star.ms_luminosity", &[ms * M_SUN, z, t * myr]);
+        close(lum[0], l * L_SUN, 1e-12, "luminosity");
+        close(lum[1], f.t_ms(ms) * myr, 1e-12, "lifetime");
+        let rad = run("sse.star.ms_radius", &[ms * M_SUN, z, t * myr])[0];
+        close(rad, r * R_SUN, 1e-12, "radius");
+    }
+    let sun = run("sse.star.ms_luminosity", &[M_SUN, z, 4570.0 * myr]);
+    close(sun[0] / L_SUN, 1.0, 0.05, "Sun (IAU 2015 B3 L☉)");
+    close(sun[1] / GYR, 10.0, 0.15, "Sun's main-sequence life");
+    close(run("sse.star.ms_radius", &[M_SUN, z, 4570.0 * myr])[0] / R_SUN, 1.0, 0.05, "Sun's radius");
+    // The young Sun was fainter (about 70 percent of today's light).
+    let young = run("sse.star.ms_luminosity", &[M_SUN, z, 0.0])[0] / sun[0];
+    assert!(young > 0.65 && young < 0.8, "zero-age Sun {young}");
+    // A 2 M☉ star burns out in about 1 Gyr.
+    let t2 = run("sse.star.ms_luminosity", &[2.0 * M_SUN, z, 0.0])[1] / GYR;
+    assert!(t2 > 0.7 && t2 < 1.5, "2 M☉ lifetime {t2} Gyr");
+    // Past the main sequence: refused, not guessed.
+    let reg = registry();
+    let a = reg.get("sse.star.ms_luminosity").unwrap();
+    assert!(a.eval(&[M_SUN, z, 13_000.0 * myr], &[]).is_err());
 }
 
 #[test]
@@ -250,29 +252,6 @@ fn star_effective_temperature_of_the_sun() {
     // IAU 2015 B3: nominal T_eff of the Sun 5772 K from nominal L and R.
     let t = run("sse.star.effective_temperature", &[L_SUN, R_SUN])[0];
     close(t, 5772.0, 2e-4, "Sun T_eff");
-}
-
-#[test]
-fn star_lifetime_and_brightening() {
-    let life = run("sse.star.ms_lifetime", &[M_SUN, L_SUN])[0];
-    close(life / GYR, 10.0, 1e-12, "Sun lifetime");
-    // A 2 M☉ star burns out in about 1 Gyr.
-    let l2 = run("sse.star.ms_luminosity", &[2.0 * M_SUN])[0];
-    let t2 = run("sse.star.ms_lifetime", &[2.0 * M_SUN, l2])[0] / GYR;
-    assert!(t2 > 0.7 && t2 < 1.3, "2 M☉ lifetime {t2} Gyr");
-    // Gough 1981: the zero-age Sun had about 70 percent of today's light.
-    let at = |age: f64| {
-        run(
-            "sse.star.ms_luminosity_at_age",
-            &[L_SUN, age * GYR, 10.0 * GYR],
-        )[0]
-    };
-    close(at(4.57), L_SUN, 1e-12, "today");
-    close(at(0.0) / L_SUN, 1.0 / 1.4, 1e-12, "zero age");
-    // Out of the main sequence: refused, not guessed.
-    let reg = registry();
-    let a = reg.get("sse.star.ms_luminosity_at_age").unwrap();
-    assert!(a.eval(&[L_SUN, 11.0 * GYR, 10.0 * GYR], &[0.457]).is_err());
 }
 
 // ---- orbits -------------------------------------------------------------
@@ -1135,12 +1114,6 @@ fn old(id: &str, i: &[f64], p: &[f64]) -> Result<Vec<f64>, sse_flow::AtomError> 
             let rs = positive(i[2], "satellite density")?;
             vec![p[0] * r * m::cbrt(rp / rs)]
         }
-        "sse.star.ms_lifetime" => {
-            let m_sun = sse_core::quantity::consts::GM_SUN / sse_core::quantity::consts::G;
-            let ms = positive(i[0], "mass")? / m_sun;
-            let ls = positive(i[1], "luminosity")? / sse_core::quantity::consts::L_SUN;
-            vec![p[0] * ms / ls]
-        }
         _ => unreachable!(),
     })
 }
@@ -1158,7 +1131,6 @@ fn formula_blocks_give_the_old_bits_and_refusals() {
         "sse.orbit.apsides",
         "sse.orbit.hill_radius",
         "sse.orbit.roche_limit",
-        "sse.star.ms_lifetime",
     ];
     // Values over many decades, and the refusals at zero and below.
     let mut xs = vec![0.0, -1.0, -0.0];

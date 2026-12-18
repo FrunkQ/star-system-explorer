@@ -18,6 +18,7 @@ pub mod extinction;
 pub mod field;
 pub mod formulas;
 pub mod heat;
+pub mod hurley;
 pub mod ice_ground;
 pub mod inertia;
 pub mod layers;
@@ -193,11 +194,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ),
     (
         "star.luminosity",
-        "bolometric luminosity, typical for the star's mass on the main sequence",
-    ),
-    (
-        "star.luminosity_at_age",
-        "bolometric luminosity at the star's present age",
+        "bolometric luminosity of a star at its age",
     ),
     ("star.radius", "photospheric radius of a star"),
     (
@@ -726,8 +723,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.radiation_power", "power that charged particles put into the top layer of a world's ground"),
     ("model.layer_column", "mass per square metre of the top layer light sees and radiation works in"),
     ("model.mixed_column", "mass per square metre of ground that what lands is stirred into"),
-    ("model.tau_at_one_bar", "infrared optical depth of an air of 1 bar at the ground"),
-    ("model.pressure_exponent", "how fast an air's infrared optical depth grows with its pressure"),
     ("surface.reddened_share", "share of the top layer's carbon-bearing ice turned to red residue by radiation"),
     ("surface.darkened_share", "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation"),
     ("surface.grain_diameter", "diameter of one grain of ground"),

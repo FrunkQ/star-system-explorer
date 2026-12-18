@@ -50,10 +50,10 @@ pub struct StarParams {
     pub giant_l_factor: f64,
     pub giant_l_floor_lsun: f64,
     pub giant_teff_k: f64,
-    /// Eker et al. 2018's relation is fitted up to 31 M☉; above it the
+    /// Hurley, Pols and Tout 2000's fits reach 100 M☉; above it the
     /// main-sequence luminosity grows as M^mlr_top_slope, which meets the
     /// Geneva tracks (Ekström et al. 2012, doi:10.1051/0004-6361/201117751:
-    /// log L about 6.2 at 120 M☉) instead of Eker's extrapolated 7.
+    /// log L about 6.2 at 120 M☉).
     pub mlr_top_msun: f64,
     pub mlr_top_slope: f64,
     /// No cool supergiant is brighter than the Humphreys-Davidson limit,
@@ -111,7 +111,7 @@ impl Default for StarParams {
             giant_l_factor: 2.0,
             giant_l_floor_lsun: 50.0,
             giant_teff_k: 4500.0,
-            mlr_top_msun: 31.0,
+            mlr_top_msun: 100.0,
             mlr_top_slope: 1.5,
             cool_limit_lsun: 6.3e5,
             pairs: crate::pairs::PairStarts::default(),
@@ -355,6 +355,12 @@ pub fn imf_quantile(p: &StarParams, u: f64) -> f64 {
     *e.last().unwrap()
 }
 
+/// The fits at the Sun's metals, worked once.
+fn solar_fits() -> &'static sse_atoms::hurley::Fits {
+    static F: std::sync::OnceLock<sse_atoms::hurley::Fits> = std::sync::OnceLock::new();
+    F.get_or_init(|| sse_atoms::hurley::Fits::new(sse_atoms::hurley::Z_SUN))
+}
+
 impl StarParams {
     pub fn lifetime_gyr(&self, mass: f64) -> f64 {
         (self.sun_life_gyr * m::pow(mass, -self.lifetime_slope)).max(0.003)
@@ -368,15 +374,29 @@ impl StarParams {
     /// The primary's state at an age and [Fe/H] (analytic stand-in for pack tracks).
     pub fn state_at_feh(&self, mass: f64, age_gyr: f64, feh: f64) -> StarState {
         let life = self.lifetime_gyr(mass);
-        // Eker et al. 2018 six-piece MLR and Demircan and Kahraman 1991 radii,
-        // the same relations as the base-physics atoms.
-        let ms_l = if mass > self.mlr_top_msun {
-            sse_atoms::star::luminosity_solar(self.mlr_top_msun)
-                * m::pow(mass / self.mlr_top_msun, self.mlr_top_slope)
-        } else {
-            sse_atoms::star::luminosity_solar(mass)
+        // BE6d: brightness and size on the main sequence by Hurley, Pols and
+        // Tout 2000 (the one law everywhere), at the same share of its life
+        // as this population's lifetime gives; above the fits' top mass the
+        // luminosity grows as M^mlr_top_slope.
+        let (ms_l, ms_r) = {
+            let own;
+            let fits: &sse_atoms::hurley::Fits = if feh == 0.0 {
+                solar_fits()
+            } else {
+                own = sse_atoms::hurley::Fits::new(sse_atoms::hurley::Z_SUN * m::pow(10.0, feh));
+                &own
+            };
+            let top = mass.min(self.mlr_top_msun);
+            let share = (age_gyr / life).clamp(0.0, 1.0 - 1e-9);
+            let t = share * fits.t_ms(top);
+            let (l, r, _) = sse_atoms::star::main_sequence_with(fits, top, t)
+                .unwrap_or_else(|| (fits.l_zams(top), fits.r_zams(top), 0.0));
+            if mass > self.mlr_top_msun {
+                (l * m::pow(mass / self.mlr_top_msun, self.mlr_top_slope), r)
+            } else {
+                (l, r)
+            }
         };
-        let ms_r = sse_atoms::star::radius_solar(mass);
         let teff = |l: f64, r: f64| sse_core::sheet::T_SUN * m::pow(l / (r * r), 0.25);
         if age_gyr < 0.0 {
             return StarState {

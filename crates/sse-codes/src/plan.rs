@@ -118,18 +118,18 @@ pub fn star(text: &str) -> Option<StarCode> {
     })
 }
 
-/// Main-sequence luminosity from mass (solar units): the textbook piecewise
-/// power law (Duric 2004, Advanced Astrophysics, section 4.3).
+/// Main-sequence luminosity from mass (solar units), halfway through its
+/// main sequence at the Sun's metals: a code names neither age nor metals
+/// (BE6d: the block `sse.star.ms_luminosity`, Hurley, Pols and Tout 2000).
 pub fn luminosity(mass: f64) -> f64 {
-    if mass < 0.43 {
-        0.23 * m::pow(mass, 2.3)
-    } else if mass < 2.0 {
-        m::pow(mass, 4.0)
-    } else if mass < 55.0 {
-        1.4 * m::pow(mass, 3.5)
-    } else {
-        32_000.0 * mass
-    }
+    let k = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+    let (m_sun, l_sun) = (k("M_sun"), k("L_sun"));
+    let kg = mass.clamp(0.1, 100.0) * m_sun;
+    let z = sse_atoms::hurley::Z_SUN;
+    let at = |age_s: f64| sse_physics::run("sse.star.ms_luminosity", &[kg, z, age_s]).ok();
+    at(0.0)
+        .and_then(|zero| at(0.5 * zero[1]))
+        .map_or(0.0, |o| o[0] / l_sun)
 }
 
 /// A rocky world's mass from its radius (Earth units): Zeng, Sasselov and
