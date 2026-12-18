@@ -35,7 +35,8 @@
     onchange: (c: ViewChoice) => void;
     compact?: boolean;
     limits?: BandLimits;
-    only?: "show";
+    /** "show": the camera bar alone (a postcard). "style", "seen", "scale": that one field, for the frame's chip tray. */
+    only?: "show" | "style" | "seen" | "scale";
     metered?: CameraMetered | null;
     bar?: "inline" | "none";
     seat?: { parts?: readonly CameraPart[]; sensors?: number } | null;
@@ -53,22 +54,24 @@
   </div>
 {:else}
 <div class="vc" class:compact data-view-controls data-style={o.shown.style} data-wire={o.shown.wire} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-camera={o.shown.camera.mode} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
-  <div class="field">
+  {#if !only || only === "style"}<div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s, o.shown.style, spec))} />
-  </div>
-  <div class="field">
+  </div>{/if}
+  {#if !only || only === "seen"}<div class="field">
     <span class="k" aria-hidden="true">Seen from</span>
     <Segmented label="Seen from" value={o.shown.seen} options={o.seen} onchange={(s: SeenFrom) => onchange(pickSeen(spec, choice, s))} />
-  </div>
-  <div class="field">
+  </div>{/if}
+  {#if !only || only === "scale"}<div class="field">
     <span class="k" aria-hidden="true">Scale</span>
     <Segmented label="Scale" value={o.shown.scale} options={o.scales} onchange={(s: ViewScale) => onchange(pickScale(spec, choice, s))} />
-  </div>
+  </div>{/if}
+  {#if !only}
   {#if o.line}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
   {#if legend}<p class="legend" data-composite-legend data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
   {#if o.shown.seen === "free" && o.turnable}<p class="hint" data-free-hint>{FREE_HINT}</p>{/if}
   {#if bar === "inline"}<div class="inline-bar"><CameraBar {spec} {choice} {onchange} {metered} {limits} {seat} {zoom} {onzoom} {ontake} opens="down" /></div>{/if}
+  {/if}
 </div>
 {/if}
 

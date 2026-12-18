@@ -1,10 +1,15 @@
 <!-- The stage (system chart and body cards section, owned by the chart room build): the view in front with its view
      controls, the tools beside it, the undo and clipboard notes, and the card. App says which views are mounted and
-     mounts them (`view`); this lays them out. -->
+     mounts them (`view`); this lays them out.
+     A view whose module says `frame` sits in the one frame (track UF1, one render engine design 14 and 17): the picture
+     fills the stage; the slim tool rail lies over its left edge (the fixed group, then what this desk brings); the scale
+     bar is the one thing pinned on it; one line under it holds what the picture is and the chips (Style, Seen from,
+     Scale, then the camera bar's Lens and Camera and the shutter). The view draws its own card in the info panel over
+     the right edge, and the shell draws the time bar in the ruler's place. Views not yet moved keep the old layout. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { CameraBar, ToolButton, ViewControls } from "../../../chart-grammar/src/index.ts";
-  import { actionById, hasTool, partShows, type Desk, type Json, type ViewChoice, type ViewControlsSpec, type ViewModule, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { CameraBar, FrameRail, ScaleMark, ToolButton, ViewChips, ViewControls } from "../../../chart-grammar/src/index.ts";
+  import { actionById, hasTool, partShows, viewOptions, DEFAULT_VIEW, type Desk, type Json, type ViewChoice, type ViewControlsSpec, type ViewModule, type Workspace } from "../../../ui-contract/src/index.ts";
 
   type Mount = { module: ViewModule; params: Record<string, Json> };
   let {
@@ -34,6 +39,10 @@
     takePostcard,
     askZoom,
     askBlend,
+    framed = false,
+    railTucked = false,
+    tuckRail,
+    goPostcards,
   }: {
     ws: Workspace;
     desk: Desk;
@@ -71,7 +80,20 @@
     askZoom?: (mm: number) => void;
     /** The sensor panel's Make a new blend and Edit (CB3): the `blend` command. */
     askBlend?: (a: { from: string; edit: boolean }) => void;
+    /** The view in front sits in the one frame (its module's `frame`, track UF1). */
+    framed?: boolean;
+    /** The frame's tool rail is tucked away (kept on the device by the shell). */
+    railTucked?: boolean;
+    tuckRail?: (tucked: boolean) => void;
+    /** The rail's Postcards: the postcards taken here and everywhere. */
+    goPostcards?: () => void;
   } = $props();
+  // The frame's Home (17.9): ring home and level the view; the view adds its own (the galaxy: back to the Sun's ring).
+  const home = () => {
+    ws.frame?.home?.();
+    if (ws.view) setView({ ...ws.view, framed: (ws.view.framed ?? 0) + 1 });
+  };
+  const darkPicture = $derived(!!ws.view && !!viewSpec && viewOptions(viewSpec, ws.view ?? DEFAULT_VIEW).shown.style === "true");
 
   // The view controls' height: what sits below them starts there, however many rows they wrap to.
   let viewbarH = $state(0);
@@ -96,6 +118,36 @@
   };
 </script>
 
+{#if framed}
+<main class="stage framed" data-framed data-desk={desk} data-screen={ws.screen} data-lens={lensId} data-branch={ws.branch ? "open" : ahead ? "ahead" : undefined}>
+  {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
+  <div class="picture">
+    <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
+    <div class="rail-at">
+      <FrameRail tucked={railTucked} ontuck={(t) => tuckRail?.(t)}>
+        {#snippet fixed()}
+          <ToolButton label="Measure: comes to this level with the one stage" icon="M3 17L17 3M6 14l2 2M9 11l2 2M12 8l2 2M15 5l2 2" disabled={true} />
+          <ToolButton label="Home: ring home and level the view" icon="M4 11l8-7 8 7M6 9.5V20h12V9.5" onclick={home} />
+          <ToolButton label="Postcards" icon="M4 6h16v12H4zM4 6l8 6 8-6" onclick={() => goPostcards?.()} />
+        {/snippet}
+        {#snippet context()}
+          {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}<ToolButton label="Undo" icon="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" keyhint="Control+Z" disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(true)} />
+          <ToolButton label="Redo" icon="M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" keyhint="Control+Shift+Z" disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(false)} />{/if}
+          {@render extraTools?.()}
+          {#if partShows("tools", desk, "keys")}<ToolButton label="Keyboard shortcuts" icon="M3 7h18v10H3zM7 11h1M11 11h1M15 11h2M7 14h10" keyhint="?" onclick={openKeys} />{/if}
+        {/snippet}
+      </FrameRail>
+    </div>
+    <div class="scale-at"><ScaleMark m_per_px={ws.frame?.m_per_px} dark={darkPicture} /></div>
+    {#if undoNote}<p class="undo-note" role="status">{undoNote}</p>{:else if clipNote}<p class="undo-note clip-note" role="status" data-clip-note>{clipNote}</p>{/if}
+  </div>
+  <div class="wordsline" data-words-line>
+    <p class="words" data-frame-words data-refining={ws.frame?.refining ? "" : undefined}>{#if ws.frame?.refining}<span class="refining">Refining…</span> {/if}{ws.frame?.words ?? ""}</p>
+    {@render viewLead?.()}
+    {#if viewSpec && ws.view}<ViewChips spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} />{/if}
+  </div>
+</main>
+{:else}
 <main class="stage" style:--viewbar-h={viewbarH ? `${viewbarH}px` : undefined} style:--chart-top={chartTop ? `${chartTop}px` : undefined} data-viewbar={viewSpec ? "" : undefined} data-desk={desk} data-screen={ws.screen} data-page={cardMount ? undefined : ""} data-lens={lensId} data-branch={ws.branch ? "open" : ahead ? "ahead" : undefined}>
   {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
   {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} bar="none" />{/if}</div></div>{/if}
@@ -119,8 +171,88 @@
   {:else if clipNote}<p class="undo-note clip-note" role="status" data-clip-note>{clipNote}</p>{/if}
   <aside class="area-card" aria-label={ws.screen === "physics" ? "Draft" : "Selected body"} data-picked={ws.selection ? "" : undefined} data-sheet={partShows("card-sheet", desk) ? "" : undefined}>{#if partShows("card-sheet", desk) && ws.selection}<button type="button" class="sheet-close" data-sheet-close onclick={() => ws.select(null)}>Close</button>{/if}{#if cardMount}<div use:view={cardMount} data-chart-overlay></div>{/if}</aside>
 </main>
+{/if}
 
 <style>
+  /* The one frame (track UF1): the picture takes every pixel the line under it leaves. */
+  .stage.framed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .framed .picture {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .framed .area-chart {
+    position: absolute;
+    inset: 0;
+  }
+  .rail-at {
+    position: absolute;
+    left: 0;
+    top: 16px;
+    z-index: 4;
+  }
+  .scale-at {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    z-index: 3;
+  }
+  .framed .undo-note {
+    left: 76px;
+    top: 16px;
+    z-index: 3;
+  }
+  .wordsline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 4px 12px;
+    border-top: var(--sse-line) solid var(--sse-ink);
+  }
+  .words {
+    flex: 999 1 300px;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    color: var(--sse-ink-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .refining {
+    color: var(--sse-accent-ink);
+  }
+  /* A phone (UF5 makes the sheets): the picture keeps most of the screen and the card follows it in the page. */
+  @media (max-width: 760px) {
+    .stage.framed {
+      display: flex;
+    }
+    .framed .picture {
+      flex: none;
+      height: auto;
+      overflow: visible;
+    }
+    .stage.framed[data-framed] .area-chart {
+      position: relative;
+      inset: auto;
+      height: auto;
+      border-bottom: 0;
+    }
+    .stage.framed[data-framed] .area-chart .fill {
+      position: relative;
+      height: auto;
+      overflow: visible;
+    }
+    .words {
+      white-space: normal;
+    }
+  }
   .branch-stamp {
     position: absolute;
     top: 14px;

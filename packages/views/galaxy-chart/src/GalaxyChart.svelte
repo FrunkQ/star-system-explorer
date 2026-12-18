@@ -10,10 +10,10 @@
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
-  import { CompositeStack } from "../../../chart-grammar/src/index.ts";
+  import { CompositeStack, InfoPanel } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt } from "../../../renderer/src/index.ts";
-  import { announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { constant, frameDate, partShows, type FrameMark, announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -137,6 +137,64 @@
   });
   const sunRing = $derived(chart ? ringAt(chart.rings, chart.sun_radius_kpc) : -1);
 
+  // The one frame (UF1): the card opens on a pick and closes to a tab; the frame is handed the words, the scale, the
+  // time and Home through the workspace.
+  let cardOpen = $state(true);
+  let picW = $state(0);
+  let picH = $state(0);
+  $effect(() => {
+    void picked;
+    cardOpen = true;
+  });
+  // Metres one pixel spans on the face-on chart: the square drawing sits in the picture's shorter side. A turned disc's
+  // camera says nothing of its scale yet, so there is no bar there.
+  const mPerPx = $derived(chart && f && !turned && picW > 0 && picH > 0 ? (constant("pc") * 1e3 * W) / (f.k * Math.min(picW, picH - 24)) : null);
+  const marks = $derived.by((): FrameMark[] => {
+    if (!chart) return [];
+    const ms: FrameMark[] = chart.epochs.map((e) => ({ t: 10 ** e.log10_yr / 1e9, label: e.name, kind: "era" as const })).filter((m) => m.t >= chart!.t_start_gyr && m.t < chart!.now_gyr - 0.05);
+    for (const e of chart.events) if (e.kind === "merger" || e.kind === "starburst") ms.push({ t: e.t_myr / 1000, label: e.kind === "merger" ? "Merger" : "Starburst", kind: "event", authored: e.id.startsWith("edit/") });
+    ms.push({ t: chart.now_gyr, label: "Now", kind: "now" });
+    return ms;
+  });
+  const frameWords = $derived(
+    chart
+      ? `${galaxyName(halo)}, ${frameDate(chart.at_gyr, "gyr")}: a ${MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology} grown from the universe's seed, rings shaded by ${LAYER_WORDS[layer].label.toLowerCase()}.`
+      : failed
+        ? "The galaxy could not be charted."
+        : "Growing the galaxy from the universe's seed.",
+  );
+  $effect(() => {
+    const c = chart;
+    const ws = ctx.workspace;
+    ws.frame = {
+      words: frameWords,
+      refining: busy,
+      m_per_px: mPerPx,
+      time: c
+        ? {
+            at: c.at_gyr,
+            min: Math.ceil(c.t_start_gyr * 10) / 10,
+            max: c.now_gyr,
+            unit: "gyr",
+            marks,
+            rates: [0.1, 0.5, 2],
+            run: 0.5,
+            busy,
+            // Play is read only from Web to Galaxy (17.5): where the free ruler is not offered, the bar only shows where now sits.
+            readOnly: !!ws.desk && !partShows("ruler", ws.desk),
+            go: (t: number) => (at = Math.round(Math.min(c.now_gyr, Math.max(Math.ceil(c.t_start_gyr * 10) / 10, t)) * 100) / 100),
+          }
+        : null,
+      home: () => {
+        if (chart) picked = ringAt(chart.rings, chart.sun_radius_kpc);
+        cardOpen = true;
+      },
+    };
+  });
+  $effect(() => () => {
+    ctx.workspace.frame = null;
+  });
+
   // History curves.
   const HW = 880;
   const HH = 150;
@@ -211,232 +269,223 @@
 </script>
 
 <div class="gal" data-galaxy={chart?.halo ?? ""} data-morphology={chart?.morphology ?? ""} data-leading-seen={seenArms} bind:this={root}>
-  <div class="bar">
-    <label>Galaxy
-      <select value={halo} onchange={(e) => chooseHalo(e.currentTarget.value as HaloKey)} data-halo>
-        {#each NAMED_HALOES as h (h.key)}<option value={h.key}>{h.label}</option>{/each}
-        {#if catalogued}<option value={halo}>Halo {catalogued.key} of cell {catalogued.cell.join(".")} (cluster map)</option>{/if}
-      </select>
-    </label>
-    <div class="seg" role="group" aria-label="Shade the rings by">
-      {#each Object.entries(LAYER_WORDS) as [id, w] (id)}<button type="button" class:on={layer === id} aria-pressed={layer === id} onclick={() => (layer = id as RingLayer)} data-layer={id}>{w.label}</button>{/each}
-    </div>
-    {#if busy}<span class="hint">growing…</span>{/if}
-  </div>
-
-  {#if failed}
-    <p class="note" role="alert">Could not chart the galaxy: {failed}</p>
-  {:else if chart && f}
-    <header class="head">
-      <h2>{galaxyName(halo)}</h2>
-      <span class="stamp">grown, not prebaked</span>
-      {#if chart.edits.length}<span class="stamp authored" data-inked>history inked by the GM</span>{/if}
-      <p class="lede">
-        {#if then && chart.at_gyr < chart.now_gyr - 1e-6}
-          At {gyr(chart.at_gyr)} after the Big Bang: {sci(then.stars)} solar masses of stars, forming {sci(then.sfr)} a year, with {sci(then.gas)} of gas. Today it is a {MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology}.
-        {:else}
-          A {MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology} of {sci(chart.now.stars)} solar masses of stars, forming {sci(chart.now.sfr)} a year;
-          {sci(chart.core_collapse_per_century)} core-collapse and {sci(chart.ia_per_century)} white-dwarf supernovae a century. Shown today, {gyr(chart.at_gyr)} after the Big Bang.
-        {/if}
-      </p>
-      {#if chart.compare}
-        <p class="lede" data-compare>
-          {#if chart.compare.first_change_gyr !== null}
-            The inked history changes this galaxy from {gyr(chart.compare.first_change_gyr)} on; everything before is as grown.
-            {chart.compare.morphology[0] !== chart.compare.morphology[1] ? `It was a ${MORPHOLOGY_WORDS[chart.compare.morphology[0]] ?? chart.compare.morphology[0]}; now it is a ${MORPHOLOGY_WORDS[chart.compare.morphology[1]] ?? chart.compare.morphology[1]}.` : `It is still a ${MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology}.`}
-            Stars today {sci(chart.compare.curves.find((c) => c.name === "stars")?.before.at(-1) ?? 0)} → {sci(chart.now.stars)} M☉.
-          {:else}
-            The inked edits change nothing in this galaxy's history.
-          {/if}
-        </p>
-      {/if}
-    </header>
-
-    <div class="cols">
+  <!-- The picture (the one frame, UF1): the disc fills the stage; everything said about it is in the card. -->
+  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+    {#if failed}
+      <p class="note" role="alert">Could not chart the galaxy: {failed}</p>
+    {:else if chart && f}
       <div class="disc">
         {#if turned}
-          <div class="frame3d">
-            {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} />{/snippet}
-            {#if viewed.composite}
-              <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
-              <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>
-            {:else}
-              {@render turnedDisc(shownView.band, true)}
+            <div class="frame3d">
+              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} />{/snippet}
+              {#if viewed.composite}
+                <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
+                <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>
+              {:else}
+                {@render turnedDisc(shownView.band, true)}
+              {/if}
+            </div>
+          {:else}
+          <svg viewBox="0 0 {W} {W}" role="img" aria-label="The galaxy face-on at {gyr(chart.at_gyr)}: {chart.rings.length} rings shaded by {LAYER_WORDS[layer].label.toLowerCase()}, {chart.arms.length} arms, the green band{green?.habitable ? ` from ${green.habitable[0].toFixed(1)} to ${green.habitable[1].toFixed(1)} kpc` : ' absent'}">
+            {#each chart.rings as g, i (i)}
+              <circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => (picked = i)} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>
+            {/each}
+            {#if green?.habitable}
+              <circle class="green" cx={f.cx} cy={f.cy} r={((green.habitable[0] + green.habitable[1]) / 2) * f.k} stroke-width={(green.habitable[1] - green.habitable[0]) * f.k} />
+              {#each green.habitable as edge, i (i)}<circle class="greenedge" cx={f.cx} cy={f.cy} r={edge * f.k} />{/each}
             {/if}
-          </div>
-        {:else}
-        <svg viewBox="0 0 {W} {W}" role="img" aria-label="The galaxy face-on at {gyr(chart.at_gyr)}: {chart.rings.length} rings shaded by {LAYER_WORDS[layer].label.toLowerCase()}, {chart.arms.length} arms, the green band{green?.habitable ? ` from ${green.habitable[0].toFixed(1)} to ${green.habitable[1].toFixed(1)} kpc` : ' absent'}">
-          {#each chart.rings as g, i (i)}
-            <circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => (picked = i)} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>
-          {/each}
-          {#if green?.habitable}
-            <circle class="green" cx={f.cx} cy={f.cy} r={((green.habitable[0] + green.habitable[1]) / 2) * f.k} stroke-width={(green.habitable[1] - green.habitable[0]) * f.k} />
-            {#each green.habitable as edge, i (i)}<circle class="greenedge" cx={f.cx} cy={f.cy} r={edge * f.k} />{/each}
+            {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + chart.arm_contrast * 4}" />{/each}
+            <GalaxyScars {chart} frame={f} />
+            {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
+            <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>At the Sun's distance from the centre, scaled to this disc</title></circle>
+            {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}
+            <circle class="core" cx={f.cx} cy={f.cy} r="3" />
+          </svg>
           {/if}
-          {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + chart.arm_contrast * 4}" />{/each}
-          <GalaxyScars {chart} frame={f} />
-          {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
-          <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>At the Sun's distance from the centre, scaled to this disc</title></circle>
-          {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}
-          <circle class="core" cx={f.cx} cy={f.cy} r="3" />
-        </svg>
+      </div>
+    {:else}
+      <p class="note">Growing the galaxy from the universe's seed…</p>
+    {/if}
+  </div>
+
+  <div class="card-at">
+    <InfoPanel kind="Galaxy" name={galaxyName(halo)} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+      <div class="pickers">
+        <label>Galaxy
+          <select value={halo} onchange={(e) => chooseHalo(e.currentTarget.value as HaloKey)} data-halo>
+            {#each NAMED_HALOES as h (h.key)}<option value={h.key}>{h.label}</option>{/each}
+            {#if catalogued}<option value={halo}>Halo {catalogued.key} of cell {catalogued.cell.join(".")} (cluster map)</option>{/if}
+          </select>
+        </label>
+        <div class="seg" role="group" aria-label="Shade the rings by">
+          {#each Object.entries(LAYER_WORDS) as [id, w] (id)}<button type="button" class:on={layer === id} aria-pressed={layer === id} onclick={() => (layer = id as RingLayer)} data-layer={id}>{w.label}</button>{/each}
+        </div>
+      </div>
+      {#if chart && f && !failed}
+        <p class="stamps"><span class="stamp">grown, not prebaked</span>{#if chart.edits.length}<span class="stamp authored" data-inked>history inked by the GM</span>{/if}</p>
+      <p class="lede">
+          {#if then && chart.at_gyr < chart.now_gyr - 1e-6}
+            At {gyr(chart.at_gyr)} after the Big Bang: {sci(then.stars)} solar masses of stars, forming {sci(then.sfr)} a year, with {sci(then.gas)} of gas. Today it is a {MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology}.
+          {:else}
+            A {MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology} of {sci(chart.now.stars)} solar masses of stars, forming {sci(chart.now.sfr)} a year;
+            {sci(chart.core_collapse_per_century)} core-collapse and {sci(chart.ia_per_century)} white-dwarf supernovae a century. Shown today, {gyr(chart.at_gyr)} after the Big Bang.
+          {/if}
+        </p>
+        {#if chart.compare}
+          <p class="lede" data-compare>
+            {#if chart.compare.first_change_gyr !== null}
+              The inked history changes this galaxy from {gyr(chart.compare.first_change_gyr)} on; everything before is as grown.
+              {chart.compare.morphology[0] !== chart.compare.morphology[1] ? `It was a ${MORPHOLOGY_WORDS[chart.compare.morphology[0]] ?? chart.compare.morphology[0]}; now it is a ${MORPHOLOGY_WORDS[chart.compare.morphology[1]] ?? chart.compare.morphology[1]}.` : `It is still a ${MORPHOLOGY_WORDS[chart.morphology] ?? chart.morphology}.`}
+              Stars today {sci(chart.compare.curves.find((c) => c.name === "stars")?.before.at(-1) ?? 0)} → {sci(chart.now.stars)} M☉.
+            {:else}
+              The inked edits change nothing in this galaxy's history.
+            {/if}
+          </p>
+        {/if}
+        <p class="hint">{LAYER_WORDS[layer].legend}. Arms in ink; the green band{green?.habitable ? "" : " (none at this time)"} where simple life could start; the dot at the Sun's distance scaled to this disc. {#if chart.assembly?.marks.length}The dashed outline, accent rings and knots are scars from passing and merging galaxies at this time.{" "}{/if}Pick a ring for its ledger.</p>
+      {#if ring}
+  <section class="ledger" aria-label="Ring {picked! + 1}" data-ring={picked}>
+            <h3>Ring {picked! + 1}{picked === sunRing ? " · at the Sun's distance" : ""}</h3>
+            <label class="ringpick">Ring
+              <select value={picked} onchange={(e) => (picked = Number(e.currentTarget.value))} data-ring-pick>
+                {#each chart.rings as g, i (i)}<option value={i}>{i + 1}: {g.radius_kpc.toFixed(1)} kpc{i === sunRing ? " (Sun's distance)" : ""}</option>{/each}
+              </select>
+            </label>
+            <div class="row"><span>Distance from centre</span><span class="v">{ring.radius_kpc.toFixed(2)} kpc</span></div>
+            <div class="row"><span>Iron, relative to the Sun</span><span class="v">{dex(ring.abundances.fe)}</span></div>
+            {#each ["alpha", "cn", "r", "k40"] as const as gk (gk)}
+              <div class="row"><span>{GROUP_WORDS[gk as Group]}</span><span class="v">{timesSun(ring.abundances[gk as Group])}</span></div>
+            {/each}
+            <h4>What died here</h4>
+            <div class="row"><span>Massive-star deaths (core collapse)</span><span class="v">{sci(ring.deaths.core_collapse)}</span></div>
+            <div class="row"><span>White-dwarf blasts (type Ia)</span><span class="v">{sci(ring.deaths.type_ia)}</span></div>
+            <div class="row"><span>Neutron-star mergers</span><span class="v">{ring.deaths.neutron_star_mergers.toLocaleString("en-GB")}</span></div>
+            <div class="row"><span>Gas returned by dying giants</span><span class="v">{sci(ring.deaths.agb_returned)} M☉</span></div>
+            {#if chart.place}
+              {@const l = chart.place.local}
+              <h4>Conditions at {gyr(l.place.t_gyr)}</h4>
+              <div class="row"><span>Star systems per cubic parsec</span><span class="v">{sci(l.systems_pc3)}</span></div>
+              <div class="row"><span>Sterilising supernovae nearby, per Gyr</span><span class="v">{sci(l.sterilising_per_gyr)}</span></div>
+              <div class="row"><span>Close stellar passes, per Myr</span><span class="v">{sci(l.encounters_per_myr)}</span></div>
+              <div class="row"><span>Lethal gamma-ray bursts, per Gyr</span><span class="v">{sci(l.grb_per_gyr)}</span></div>
+              <div class="row"><span>Carbon to oxygen</span><span class="v">{l.c_o.toFixed(2)}</span></div>
+              <p class="verdict" data-green={chart.place.green.complex ? "complex" : chart.place.green.habitable ? "habitable" : "no"}>
+                {chart.place.green.complex ? "Green: complex life has had time here." : chart.place.green.habitable ? "Green for simple life; not yet quiet long enough for complex life." : "Not green here at this time."}
+              </p>
+              <ul class="crit">{#each CRITERIA as c (c.key)}<li class:fail={!chart.place.green[c.key]}>{chart.place.green[c.key] ? "✓" : "✗"} {c.words}</li>{/each}</ul>
+              {#if reached !== null}<p class="hint">The green band first reached this ring at {gyr(reached)}.</p>{/if}
+            {/if}
+          </section>
         {/if}
         <GalaxyEdgeOn {chart} width={W} />
-        <p class="hint">
-          {chart.rings.length} rings out to {chart.rings.at(-1)!.outer_kpc.toFixed(0)} kpc, narrow near the centre and wider outside. {LAYER_WORDS[layer].legend}. Arms in ink; the green band{green?.habitable ? "" : " (none at this time)"} where simple life could start; the dot at the Sun's distance scaled to this disc. {#if chart.assembly?.marks.length}The dashed outline, accent rings and knots are scars from passing and merging galaxies at this time.{" "}{/if}Pick a ring for its ledger.
-        </p>
-        <label class="time">Time
-          <input type="range" min={Math.ceil(chart.t_start_gyr * 10) / 10} max={chart.now_gyr} step="0.1" value={chart.at_gyr} onchange={(e) => (at = Number(e.currentTarget.value))} aria-valuetext={gyr(chart.at_gyr)} data-time />
-          <span class="v">{gyr(chart.at_gyr)}</span>
-        </label>
-      </div>
-
-      {#if ring}
-        <section class="ledger" aria-label="Ring {picked! + 1}" data-ring={picked}>
-          <h3>Ring {picked! + 1}{picked === sunRing ? " · at the Sun's distance" : ""}</h3>
-          <label class="ringpick">Ring
-            <select value={picked} onchange={(e) => (picked = Number(e.currentTarget.value))} data-ring-pick>
-              {#each chart.rings as g, i (i)}<option value={i}>{i + 1}: {g.radius_kpc.toFixed(1)} kpc{i === sunRing ? " (Sun's distance)" : ""}</option>{/each}
-            </select>
-          </label>
-          <div class="row"><span>Distance from centre</span><span class="v">{ring.radius_kpc.toFixed(2)} kpc</span></div>
-          <div class="row"><span>Iron, relative to the Sun</span><span class="v">{dex(ring.abundances.fe)}</span></div>
-          {#each ["alpha", "cn", "r", "k40"] as const as gk (gk)}
-            <div class="row"><span>{GROUP_WORDS[gk as Group]}</span><span class="v">{timesSun(ring.abundances[gk as Group])}</span></div>
-          {/each}
-          <h4>What died here</h4>
-          <div class="row"><span>Massive-star deaths (core collapse)</span><span class="v">{sci(ring.deaths.core_collapse)}</span></div>
-          <div class="row"><span>White-dwarf blasts (type Ia)</span><span class="v">{sci(ring.deaths.type_ia)}</span></div>
-          <div class="row"><span>Neutron-star mergers</span><span class="v">{ring.deaths.neutron_star_mergers.toLocaleString("en-GB")}</span></div>
-          <div class="row"><span>Gas returned by dying giants</span><span class="v">{sci(ring.deaths.agb_returned)} M☉</span></div>
-          {#if chart.place}
-            {@const l = chart.place.local}
-            <h4>Conditions at {gyr(l.place.t_gyr)}</h4>
-            <div class="row"><span>Star systems per cubic parsec</span><span class="v">{sci(l.systems_pc3)}</span></div>
-            <div class="row"><span>Sterilising supernovae nearby, per Gyr</span><span class="v">{sci(l.sterilising_per_gyr)}</span></div>
-            <div class="row"><span>Close stellar passes, per Myr</span><span class="v">{sci(l.encounters_per_myr)}</span></div>
-            <div class="row"><span>Lethal gamma-ray bursts, per Gyr</span><span class="v">{sci(l.grb_per_gyr)}</span></div>
-            <div class="row"><span>Carbon to oxygen</span><span class="v">{l.c_o.toFixed(2)}</span></div>
-            <p class="verdict" data-green={chart.place.green.complex ? "complex" : chart.place.green.habitable ? "habitable" : "no"}>
-              {chart.place.green.complex ? "Green: complex life has had time here." : chart.place.green.habitable ? "Green for simple life; not yet quiet long enough for complex life." : "Not green here at this time."}
-            </p>
-            <ul class="crit">{#each CRITERIA as c (c.key)}<li class:fail={!chart.place.green[c.key]}>{chart.place.green[c.key] ? "✓" : "✗"} {c.words}</li>{/each}</ul>
-            {#if reached !== null}<p class="hint">The green band first reached this ring at {gyr(reached)}.</p>{/if}
+        <section aria-label="History" class="hist">
+          <h4>History, on cosmic time</h4>
+          {#if ax}
+            <svg viewBox="0 0 {HW} {HH}" class="curves" role="img" aria-label="Stars, gas and star formation over {gyr(chart.now_gyr)}">
+              {#each ticks as t (t.e.id)}<line class="tick" class:spec={t.e.speculative} x1={t.x} x2={t.x} y1="14" y2={HH - 18}><title>{t.e.name}: {t.e.why}</title></line><text class="tlabel" x={t.x + 2} y="11">{t.e.name}</text>{/each}
+              {#each chart.active_nuclei as [t, m], i (i)}<circle class="agn" cx={ax.x(t)} cy={HH - 22} r="3"><title>Active nucleus at {gyr(t)}: the black hole gained {sci(m)} M☉</title></circle>{/each}
+              <line class="nowline" x1={ax.x(chart.at_gyr)} x2={ax.x(chart.at_gyr)} y1="14" y2={HH - 18} />
+              {#each curves as c (c.id)}{#if c.ghost}<path class="ghost {c.id}" d={c.ghost}><title>{c.label} as grown, before the inked history</title></path>{/if}{/each}
+              {#each chart.events.filter((e) => e.kind === "merger" || e.kind === "starburst") as e (e.id)}
+                {@const x = ax.x(e.t_myr / 1000)}
+                <path class="mark {e.kind}" class:inked={e.id.startsWith("edit/")} d="M{x} {HH - 30} l5 6 l-5 6 l-5 -6 z" data-event={e.id}><title>{e.kind === "merger" ? "Merger" : "Starburst"} at {gyr(e.t_myr / 1000)}{e.id.startsWith("edit/") ? " (inked by the GM)" : ""}</title></path>
+              {/each}
+              {#each curves as c (c.id)}{#if c.d}<path class="curve {c.id}" d={c.d}><title>{c.label}, log scale 10^{c.lo} to 10^{c.hi}</title></path>{/if}{/each}
+              <text class="axis" x="10" y={HH - 4}>Big Bang</text>
+              <text class="axis end" x={HW - 10} y={HH - 4}>{gyr(chart.now_gyr)}</text>
+            </svg>
+            <p class="hint key"><span class="sw stars"></span> stars <span class="sw gas"></span> gas <span class="sw sfr"></span> star formation (each on its own log scale, three decades tall) · dots: active-nucleus episodes · diamonds: mergers (filled when inked) · ticks: cosmic epochs{chart.compare ? " · faint: as grown, before the inked history" : ""}</p>
+          {/if}
+          <p class="hint">Model: {chart.model.join("; ")}.</p>
+        </section>
+        {#if chart.assembly}
+          {@const a = chart.assembly}
+          {@const share = chart.now.stars > 0 ? a.exsitu_msun / chart.now.stars : 0}
+          <section aria-label="Built from other galaxies" class="built" data-assembly>
+            <h4>Built from other galaxies</h4>
+            <p class="hint">What {a.members} smaller galaxies brought by {gyr(chart.now_gyr)}: {a.merged} merged into this one and {a.torn_apart} were torn apart on the way in.</p>
+            <div class="row" data-exsitu><span>Stars not born here</span><span class="v">{sci(a.exsitu_msun)} M☉{share > 0 ? ` · ${(share * 100).toFixed(share < 0.1 ? 1 : 0)}% of all stars` : ""}</span></div>
+            <div class="row" data-stellar-halo><span>Stellar halo (stars torn off passing galaxies)</span><span class="v" title="Stripped by tides as each satellite fell in, left as streams, shells or mixed remains (GH4)">{sci(a.stellar_halo_msun)} M☉</span></div>
+            {#if chart.now.z_gas > 0 && a.stellar_halo_z > 0}<div class="row"><span>Halo stars' metals, against the gas now</span><span class="v">{fewer(a.stellar_halo_z / chart.now.z_gas)}</span></div>{/if}
+            <div class="row"><span>Thick disc (stars heated by the collisions)</span><span class="v">{sci(a.thick_disc_msun)} M☉</span></div>
+            {#if a.biggest}<div class="row" data-biggest><span>Gave the most</span><span class="v" title={a.biggest}>{shortAddress(a.biggest)} · {(a.biggest_share * 100).toFixed(0)}% of the stars not born here</span></div>{/if}
+            {#if lead}
+              <!-- GH8: arms trail by the disc's own rotation; a leading arm is the mark of a backwards pass, and it fades. -->
+              <p class="lead-arm" class:faded={!lead.live} data-leading-arm={lead.live ? "showing" : "wound back"}>
+                {lead.line}{lead.made > 1 ? ` (${lead.made} in this galaxy's history so far.)` : ""}
+                <span class="hint">Rare: spirals trail, and no more than about 1 in 100 shows a leading arm (Iye, Tadaki and Fukumoto 2019).</span>
+              </p>
+            {/if}
+            {#if a.marks.length}
+              {@const kinds = markKinds(a.marks, chart.at_gyr)}
+              <details data-mark-list>
+                <summary>The marks collisions left: {a.marks.length} in all, {kinds.reduce((n, k) => n + k.live, 0)} still showing at {gyr(chart.at_gyr)}</summary>
+                <ul class="marks">
+                  {#each kinds as k (k.kind)}
+                    <li data-mark={k.kind} class:faded={!k.live}>{MARK_WORDS[k.kind] ?? k.kind.replace(/_/g, " ")}: {k.n} from {k.culprits} galax{k.culprits === 1 ? "y" : "ies"}, the first at {gyr(k.first)}; {k.live ? `${k.live} still showing, the strongest at ${k.strongest.toFixed(2)}` : chart.at_gyr < k.first ? "none made yet" : "all faded by this time"}.</li>
+                  {/each}
+                </ul>
+              </details>
+            {/if}
+          </section>
+        {/if}
+        <section aria-label="Ink history" class="ink" data-ink>
+          <h4>Ink history</h4>
+          <p class="hint" data-ink-keeps={keeps ? "campaign" : "preview"}>Rewrite this galaxy's past: each edit acts from its own time on, so what came before is untouched. {keeps ? "Inked into the campaign, and undone like any edit." : halo === "home" || catalogued ? "A preview: ink it on the Edit desk to keep it." : "A preview of a reference galaxy: nothing keeps it."}</p>
+          <div class="inkform">
+            <label>Event
+              <select bind:value={inkKind} data-ink-kind>
+                <option value="merger">A merger</option>
+                <option value="starburst">A starburst</option>
+                <option value="quiet_nucleus">A quiet nucleus</option>
+              </select>
+            </label>
+            <label>{inkKind === "quiet_nucleus" ? "From" : "At"} <input type="number" min={Math.ceil(chart.t_start_gyr * 10) / 10} max={chart.now_gyr} step="0.1" bind:value={inkT} data-ink-t /> Gyr</label>
+            {#if inkKind === "merger"}
+              <label>Size
+                <select bind:value={inkRatio} data-ink-ratio>
+                  <option value={0.1}>minor (1 : 10)</option>
+                  <option value={0.33}>major (1 : 3)</option>
+                  <option value={1}>equal (1 : 1)</option>
+                </select>
+              </label>
+            {:else if inkKind === "starburst"}
+              <label>Gas into stars
+                <select bind:value={inkGas}>
+                  <option value={0.1}>10%</option>
+                  <option value={0.3}>30%</option>
+                  <option value={0.6}>60%</option>
+                </select>
+              </label>
+            {:else}
+              <label>To <input type="number" min={inkT} max={chart.now_gyr} step="0.1" bind:value={inkTo} /> Gyr</label>
+            {/if}
+            <button type="button" class="act" onclick={ink} data-ink-add>Ink it</button>
+          </div>
+          {#if edits.length}
+            <ul class="edits">
+              {#each edits as e, i (i)}<li data-edit={i}>{editWords(e, chart.mergers)} <button type="button" class="x" aria-label="Remove this edit" onclick={() => setEdits(edits.filter((_, j) => j !== i))}>✕</button></li>{/each}
+            </ul>
+            <button type="button" class="act" onclick={() => setEdits([])} data-ink-clear>Back to the galaxy as grown</button>
+          {/if}
+          {#if chart.mergers.length}
+            <h4>The halo's own mergers</h4>
+            <ul class="edits">
+              {#each chart.mergers as mg (mg.index)}
+                <li class:out={mg.removed} data-merger={mg.index}>{gyr(mg.t_gyr)}, {mg.ratio >= 0.25 ? "major" : "minor"} (1 : {Math.round(1 / mg.ratio)}) <button type="button" class="act small" onclick={() => setEdits(toggleRemoval(edits, mg.index))}>{mg.removed ? "Put back" : "Take out"}</button></li>
+              {/each}
+            </ul>
           {/if}
         </section>
       {/if}
-    </div>
-
-    <section aria-label="History" class="hist">
-      <h4>History, on cosmic time</h4>
-      {#if ax}
-        <svg viewBox="0 0 {HW} {HH}" class="curves" role="img" aria-label="Stars, gas and star formation over {gyr(chart.now_gyr)}">
-          {#each ticks as t (t.e.id)}<line class="tick" class:spec={t.e.speculative} x1={t.x} x2={t.x} y1="14" y2={HH - 18}><title>{t.e.name}: {t.e.why}</title></line><text class="tlabel" x={t.x + 2} y="11">{t.e.name}</text>{/each}
-          {#each chart.active_nuclei as [t, m], i (i)}<circle class="agn" cx={ax.x(t)} cy={HH - 22} r="3"><title>Active nucleus at {gyr(t)}: the black hole gained {sci(m)} M☉</title></circle>{/each}
-          <line class="nowline" x1={ax.x(chart.at_gyr)} x2={ax.x(chart.at_gyr)} y1="14" y2={HH - 18} />
-          {#each curves as c (c.id)}{#if c.ghost}<path class="ghost {c.id}" d={c.ghost}><title>{c.label} as grown, before the inked history</title></path>{/if}{/each}
-          {#each chart.events.filter((e) => e.kind === "merger" || e.kind === "starburst") as e (e.id)}
-            {@const x = ax.x(e.t_myr / 1000)}
-            <path class="mark {e.kind}" class:inked={e.id.startsWith("edit/")} d="M{x} {HH - 30} l5 6 l-5 6 l-5 -6 z" data-event={e.id}><title>{e.kind === "merger" ? "Merger" : "Starburst"} at {gyr(e.t_myr / 1000)}{e.id.startsWith("edit/") ? " (inked by the GM)" : ""}</title></path>
-          {/each}
-          {#each curves as c (c.id)}{#if c.d}<path class="curve {c.id}" d={c.d}><title>{c.label}, log scale 10^{c.lo} to 10^{c.hi}</title></path>{/if}{/each}
-          <text class="axis" x="10" y={HH - 4}>Big Bang</text>
-          <text class="axis end" x={HW - 10} y={HH - 4}>{gyr(chart.now_gyr)}</text>
-        </svg>
-        <p class="hint key"><span class="sw stars"></span> stars <span class="sw gas"></span> gas <span class="sw sfr"></span> star formation (each on its own log scale, three decades tall) · dots: active-nucleus episodes · diamonds: mergers (filled when inked) · ticks: cosmic epochs{chart.compare ? " · faint: as grown, before the inked history" : ""}</p>
-      {/if}
-      <p class="hint">Model: {chart.model.join("; ")}.</p>
-    </section>
-
-    {#if chart.assembly}
-      {@const a = chart.assembly}
-      {@const share = chart.now.stars > 0 ? a.exsitu_msun / chart.now.stars : 0}
-      <section aria-label="Built from other galaxies" class="built" data-assembly>
-        <h4>Built from other galaxies</h4>
-        <p class="hint">What {a.members} smaller galaxies brought by {gyr(chart.now_gyr)}: {a.merged} merged into this one and {a.torn_apart} were torn apart on the way in.</p>
-        <div class="row" data-exsitu><span>Stars not born here</span><span class="v">{sci(a.exsitu_msun)} M☉{share > 0 ? ` · ${(share * 100).toFixed(share < 0.1 ? 1 : 0)}% of all stars` : ""}</span></div>
-        <div class="row" data-stellar-halo><span>Stellar halo (stars torn off passing galaxies)</span><span class="v" title="Stripped by tides as each satellite fell in, left as streams, shells or mixed remains (GH4)">{sci(a.stellar_halo_msun)} M☉</span></div>
-        {#if chart.now.z_gas > 0 && a.stellar_halo_z > 0}<div class="row"><span>Halo stars' metals, against the gas now</span><span class="v">{fewer(a.stellar_halo_z / chart.now.z_gas)}</span></div>{/if}
-        <div class="row"><span>Thick disc (stars heated by the collisions)</span><span class="v">{sci(a.thick_disc_msun)} M☉</span></div>
-        {#if a.biggest}<div class="row" data-biggest><span>Gave the most</span><span class="v" title={a.biggest}>{shortAddress(a.biggest)} · {(a.biggest_share * 100).toFixed(0)}% of the stars not born here</span></div>{/if}
-        {#if lead}
-          <!-- GH8: arms trail by the disc's own rotation; a leading arm is the mark of a backwards pass, and it fades. -->
-          <p class="lead-arm" class:faded={!lead.live} data-leading-arm={lead.live ? "showing" : "wound back"}>
-            {lead.line}{lead.made > 1 ? ` (${lead.made} in this galaxy's history so far.)` : ""}
-            <span class="hint">Rare: spirals trail, and no more than about 1 in 100 shows a leading arm (Iye, Tadaki and Fukumoto 2019).</span>
-          </p>
-        {/if}
-        {#if a.marks.length}
-          {@const kinds = markKinds(a.marks, chart.at_gyr)}
-          <details data-mark-list>
-            <summary>The marks collisions left: {a.marks.length} in all, {kinds.reduce((n, k) => n + k.live, 0)} still showing at {gyr(chart.at_gyr)}</summary>
-            <ul class="marks">
-              {#each kinds as k (k.kind)}
-                <li data-mark={k.kind} class:faded={!k.live}>{MARK_WORDS[k.kind] ?? k.kind.replace(/_/g, " ")}: {k.n} from {k.culprits} galax{k.culprits === 1 ? "y" : "ies"}, the first at {gyr(k.first)}; {k.live ? `${k.live} still showing, the strongest at ${k.strongest.toFixed(2)}` : chart.at_gyr < k.first ? "none made yet" : "all faded by this time"}.</li>
-              {/each}
-            </ul>
-          </details>
-        {/if}
-      </section>
-    {/if}
-
-    <section aria-label="Ink history" class="ink" data-ink>
-      <h4>Ink history</h4>
-      <p class="hint" data-ink-keeps={keeps ? "campaign" : "preview"}>Rewrite this galaxy's past: each edit acts from its own time on, so what came before is untouched. {keeps ? "Inked into the campaign, and undone like any edit." : halo === "home" || catalogued ? "A preview: ink it on the Edit desk to keep it." : "A preview of a reference galaxy: nothing keeps it."}</p>
-      <div class="inkform">
-        <label>Event
-          <select bind:value={inkKind} data-ink-kind>
-            <option value="merger">A merger</option>
-            <option value="starburst">A starburst</option>
-            <option value="quiet_nucleus">A quiet nucleus</option>
-          </select>
-        </label>
-        <label>{inkKind === "quiet_nucleus" ? "From" : "At"} <input type="number" min={Math.ceil(chart.t_start_gyr * 10) / 10} max={chart.now_gyr} step="0.1" bind:value={inkT} data-ink-t /> Gyr</label>
-        {#if inkKind === "merger"}
-          <label>Size
-            <select bind:value={inkRatio} data-ink-ratio>
-              <option value={0.1}>minor (1 : 10)</option>
-              <option value={0.33}>major (1 : 3)</option>
-              <option value={1}>equal (1 : 1)</option>
-            </select>
-          </label>
-        {:else if inkKind === "starburst"}
-          <label>Gas into stars
-            <select bind:value={inkGas}>
-              <option value={0.1}>10%</option>
-              <option value={0.3}>30%</option>
-              <option value={0.6}>60%</option>
-            </select>
-          </label>
-        {:else}
-          <label>To <input type="number" min={inkT} max={chart.now_gyr} step="0.1" bind:value={inkTo} /> Gyr</label>
-        {/if}
-        <button type="button" class="act" onclick={ink} data-ink-add>Ink it</button>
-      </div>
-      {#if edits.length}
-        <ul class="edits">
-          {#each edits as e, i (i)}<li data-edit={i}>{editWords(e, chart.mergers)} <button type="button" class="x" aria-label="Remove this edit" onclick={() => setEdits(edits.filter((_, j) => j !== i))}>✕</button></li>{/each}
-        </ul>
-        <button type="button" class="act" onclick={() => setEdits([])} data-ink-clear>Back to the galaxy as grown</button>
-      {/if}
-      {#if chart.mergers.length}
-        <h4>The halo's own mergers</h4>
-        <ul class="edits">
-          {#each chart.mergers as mg (mg.index)}
-            <li class:out={mg.removed} data-merger={mg.index}>{gyr(mg.t_gyr)}, {mg.ratio >= 0.25 ? "major" : "minor"} (1 : {Math.round(1 / mg.ratio)}) <button type="button" class="act small" onclick={() => setEdits(toggleRemoval(edits, mg.index))}>{mg.removed ? "Put back" : "Take out"}</button></li>
-          {/each}
-        </ul>
-      {/if}
-    </section>
-  {:else}
-    <p class="note">Growing the galaxy from the universe's seed…</p>
-  {/if}
+    </InfoPanel>
+  </div>
 </div>
 
 <style>
   .frame3d {
-    width: 100%;
-    height: min(62vh, 640px);
+    position: absolute;
+    inset: 0;
   }
   .built .marks { margin: 4px 0 0; padding-left: 18px; }
   .built .marks li.faded { color: var(--sse-ink-muted); }
@@ -513,19 +562,61 @@
     min-width: 28px;
     min-height: 28px;
   }
+  /* The one frame (UF1): the picture fills the stage and the card lies over its right edge. */
   .gal {
+    position: absolute;
+    inset: 0;
     color: var(--sse-ink);
     font-size: 13px;
+  }
+  .picture {
+    position: absolute;
+    inset: 0;
+  }
+  .picture > .note {
+    padding: 24px 24px 24px 80px;
+  }
+  .card-at {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 1180px;
+    align-items: flex-end;
+    pointer-events: none;
   }
-  .bar {
+  .card-at > :global(*) {
+    pointer-events: auto;
+  }
+  .pickers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .stamps {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+  }
+  .card-at section {
+    margin-top: 10px;
+  }
+  @media (max-width: 760px) {
+    .gal {
+      position: static;
+    }
+    .picture {
+      position: relative;
+      height: 62dvh;
+    }
+    .card-at {
+      position: static;
+      display: block;
+      padding: 12px;
+    }
   }
   label {
     display: inline-flex;
@@ -556,18 +647,6 @@
   .seg button.on {
     background: var(--sse-ink);
     color: var(--sse-ground);
-  }
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: baseline;
-  }
-  h2 {
-    font-family: var(--sse-font-display, serif);
-    font-size: 24px;
-    font-weight: 600;
-    margin: 0;
   }
   h3 {
     font-family: var(--sse-font-display, serif);
@@ -604,28 +683,16 @@
   .hint {
     font-size: 12px;
   }
-  .cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr);
-    gap: 18px;
-    align-items: start;
-  }
-  @media (max-width: 900px) {
-    .cols {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   .disc {
-    margin: 0;
+    position: absolute;
+    inset: 0;
     display: flex;
-    flex-direction: column;
-    gap: 8px;
+    align-items: center;
+    justify-content: center;
   }
   .disc svg {
     width: 100%;
-    max-width: 560px;
-    height: auto;
-    align-self: center;
+    height: calc(100% - 24px);
   }
   .ring {
     fill: none;
@@ -672,14 +739,6 @@
   }
   .core {
     fill: var(--sse-ink);
-  }
-  .time input {
-    flex: 1;
-    min-width: 160px;
-    accent-color: var(--sse-accent);
-  }
-  .time {
-    display: flex;
   }
   .v {
     font-family: var(--sse-font-mono, monospace);

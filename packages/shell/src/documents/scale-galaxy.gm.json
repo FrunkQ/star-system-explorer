@@ -13,10 +13,6 @@
     {
       "view": "sse.view.galaxy-chart",
       "area": "chart"
-    },
-    {
-      "view": "sse.view.time-ruler",
-      "area": "ruler"
     }
   ],
   "rail": [

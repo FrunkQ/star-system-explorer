@@ -78,7 +78,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -1922,6 +1922,14 @@
     const id = opening[railScale as PlaceScale] ?? noteId(railScale);
     return m && id && m.module.params.some((x) => x.name === "place") ? { ...m, params: { ...m.params, place: id } } : m;
   });
+  // The one frame (track UF1): the view in front sits in it when its module says so. The frame's tool rail may be tucked
+  // away, and stays tucked on this device until brought back (17.10).
+  const framed = $derived(!!chartMount?.module.frame);
+  let railTucked = $state(loadPref("frame.rail") === "tucked");
+  const tuckRail = (t: boolean) => {
+    railTucked = t;
+    savePref("frame.rail", t ? "tucked" : "shown");
+  };
   $effect(() => {
     const hear = (e: Event) => {
       const d = (e as CustomEvent<PlaceNote>).detail;
@@ -3033,7 +3041,7 @@
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
-<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
+<div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-framed={framed ? "" : undefined} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-revision={ws.revision} data-scene-revision={sceneRevision} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
     <div class="fill-edge" aria-hidden="true" onpointerenter={() => (peek = true)}></div>
@@ -3188,6 +3196,10 @@
         takePostcard={shutter}
         askZoom={(mm) => void drive("zoom", { mm })}
         askBlend={(a) => void drive("blend", a)}
+        {framed}
+        {railTucked}
+        {tuckRail}
+        goPostcards={() => void drive("screen", { screen: "postcards" })}
       >
         {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
@@ -3195,7 +3207,10 @@
       {/key}
     </div>
     <footer class="area-ruler" aria-label="Time" bind:offsetHeight={rulerH}>
-      {#if partShows("ruler", desk)}
+      {#if framed}
+        <!-- The one frame's time bar (UF1) in the ruler's place: the level's own time, by jog, run and shuttle. -->
+        <div class="ruler-view">{#if ws.frame?.time}<TimeBar time={ws.frame.time} />{/if}</div>
+      {:else if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
@@ -3520,6 +3535,10 @@
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
+  }
+  /* The one frame (UF1): the time bar is one row, so the picture gets the rest. */
+  .app[data-framed]:not([data-filled]) {
+    grid-template-rows: 64px minmax(0, 1fr) auto 28px;
   }
   /* Fill the screen (TM9a): the picture alone. The bar waits above the top edge and slides in while the pointer is there. */
   .app[data-filled] {

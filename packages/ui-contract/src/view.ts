@@ -161,6 +161,9 @@ export interface Workspace {
   /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
    * strip on the place line; null or absent where the view has no framing. */
   framing?: import("./framing.ts").Framing | null;
+  /** The one frame (track UF): what the view in front hands the frame round it (words, scale, time, Home), kept
+   * current by a view whose module says `frame`; null or absent elsewhere. */
+  frame?: import("./frame.ts").FrameFill | null;
   /** FC1: frame an object in the view in front (the strip, the picker). The view takes it once and clears it. */
   frameAsk?: import("./framing.ts").FrameAsk | null;
   /** A camera to go to, set by the shell when a bookmark with a pose is opened. The view whose camera it is about
@@ -339,6 +342,10 @@ export interface ViewModule<S = SystemScene, C = ViewContext> {
   /** When what it can draw depends on the subject (a star's disc can be seen in X-rays, a world's globe not yet): the
    * controls for a subject of this kind. The shell's one set of view controls reads this over `controls`. */
   controlsFor?: (kind: string | undefined) => import("./view-controls.ts").ViewControlsSpec;
+  /** The view sits in the one frame (track UF, one render engine design 14 and 17): the picture fills the stage, the
+   * frame draws the tool rail, the words and chips line, the scale bar and the time bar round it, and the view hands
+   * them what it knows through `Workspace.frame`. Absent: the view still lays out its own page (until its package). */
+  frame?: boolean;
   /** The part's own presses a layout can switch on or off (AT13): sort, select, step... Absent: it draws none. */
   switchable?: readonly import("./part-controls.ts").PartControl[];
   mount(el: HTMLElement, ctx: C, scene: S): ViewHandle<S>;

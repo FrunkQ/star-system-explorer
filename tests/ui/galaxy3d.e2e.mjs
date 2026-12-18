@@ -22,7 +22,8 @@ try {
   await drive(gm, "scale", { scale: "galaxy" }); // The start, through the page's door: the whole galaxy.
   await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
-  const style = (name) => gm.getByRole("group", { name: "View style" }).getByRole("button", { name, exact: true });
+  // The one frame (UF1): the view controls are chips under the picture; view() opens a chip and picks.
+  const style = (name) => ({ click: () => view(gm, "View style", name) });
   const g3d = gm.locator("[data-galaxy-3d]");
   // 3D: the chart's disc turned.
   await style("3D").click();
@@ -46,10 +47,10 @@ try {
     await shot(gm, `v9t-galaxy-true-${id}`);
   }
   await view(gm, "Lens", "Visible");
-  await gm.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Edge-on" }).click();
+  await view(gm, "Seen from", "Edge-on");
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
   await shot(gm, "v9t-galaxy-true-edge");
-  await gm.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Above" }).click();
+  await view(gm, "Seen from", "Above");
   await about.click();
   assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
   await view(gm, "HUD", "Off");
