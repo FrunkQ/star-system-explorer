@@ -2,7 +2,7 @@
 // into the ground lets nothing through, and light scattered many times is bluer than red and grows with the air.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airLuts, airShapeOf, readMultiple, readTransmittance, shellSpan, TOP_H } from "../src/air-luts.ts";
+import { airLuts, airShapeOf, readMultiple, readTransmittance, shapedRay, shellSpan, TOP_H } from "../src/air-luts.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
 // Earth-like: Rayleigh at the ground per metre at 680, 550 and 440 nm (Bucholtz 1995 order), 8.5 km scale height.
@@ -103,3 +103,59 @@ test("a thin air for its world's size gives finite tables: no NaN from marching 
   }
 });
 
+
+test("a flattened giant's air follows its shape: no step under the bulging ground, none above the air (issue 1236)", () => {
+  // Jupiter: flattening 0.0649, drawn with its volume kept (true-shape.ts flattenScale), so its equator stands 2.3%
+  // beyond the mean radius, far above a round air's top (0.4% up). The shell wears the same stretch, turned to a
+  // tilted pole, and marches where the drawn globe is the unit sphere.
+  const f = 0.0649;
+  const a = Math.cbrt(1 / (1 - f));
+  const axis = [a, a, a * (1 - f)];
+  const top = 1 + TOP_H * (27 / 71492);
+  assert.ok(axis[0]! > top, "the drawn equator is above a round air's top");
+  // The globe's turn: its pole tipped 30 degrees about x. Columns are its own axes in the world.
+  const c = Math.cos(Math.PI / 6);
+  const s = Math.sin(Math.PI / 6);
+  const toWorld = (v: number[]) => [v[0]!, c * v[1]! - s * v[2]!, s * v[1]! + c * v[2]!];
+  const toGlobe = (v: number[]) => [v[0]!, c * v[1]! + s * v[2]!, -s * v[1]! + c * v[2]!];
+  const N = 64;
+  const cam = [0.4, 0.3, -12];
+  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  // The shell's mesh vertex in the world: the unit globe's, stretched by axis times top, turned.
+  const vert = (i: number, j: number) => {
+    const lon = (2 * Math.PI * i) / N;
+    const lat = Math.PI / 2 - (Math.PI * j) / (N / 2);
+    return toWorld([top * axis[0]! * Math.cos(lat) * Math.cos(lon), top * axis[1]! * Math.cos(lat) * Math.sin(lon), top * axis[2]! * Math.sin(lat)]);
+  };
+  // Height over the drawn ground in the globe's own stretched space (1 = the ground), for a world point.
+  const shaped = (p: number[]) => Math.hypot(...toGlobe(p).map((v, k) => v / axis[k]!));
+  let checked = 0;
+  let throughBulge = 0;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N / 2; j++) {
+      const q = [vert(i, j), vert(i + 1, j), vert(i, j + 1), vert(i + 1, j + 1)];
+      const o = [0, 1, 2].map((k) => (q[0]![k]! + q[1]![k]! + q[2]![k]! + q[3]![k]!) / 4);
+      const toO = o.map((v, k) => v - cam[k]!);
+      const camBack = Math.hypot(...toO);
+      const d = toO.map((v) => v / camBack);
+      const nrm = toWorld(toGlobe(o).map((v, k) => v / (axis[k]! * axis[k]!)));
+      if (dot(nrm, d) > 0) continue; // a back face: not drawn
+      const ray = shapedRay(NUM, toGlobe(o) as [number, number, number], toGlobe(d) as [number, number, number], axis.map((x) => 1 / x) as [number, number, number]);
+      const { tIn, tEnd } = shellSpan(NUM, dot(ray.o, ray.d), dot(ray.o, ray.o), camBack * ray.k, top);
+      // The round march's way: the same fragment against round spheres. Count rays it took under the drawn ground.
+      const old = shellSpan(NUM, dot(o, d), dot(o, o), camBack, top);
+      for (const fr of [0.01, 0.5, 0.99]) if (shaped(o.map((v, k) => v + d[k]! * (old.tIn + fr * (old.tEnd - old.tIn)))) < 1 - 1e-6) throughBulge++;
+      for (const fr of [0.01, 0.5, 0.99]) {
+        const t = tIn + fr * (tEnd - tIn);
+        // Back to the world: a step of t in the shaped space is t / k along the true ray.
+        const h = shaped(o.map((v, k) => v + (d[k]! * t) / ray.k));
+        assert.ok(h >= 1 - 1e-9 && h <= top + 1e-9, `facet ${i},${j}: a step at shaped radius ${h}`);
+      }
+      checked++;
+    }
+  assert.ok(checked > 500, `${checked} facets checked`);
+  assert.ok(throughBulge > 50, `a round shell marched under the drawn ground on ${throughBulge} steps`);
+  // A round world is unchanged: the shaped ray is the ray itself.
+  const same = shapedRay(NUM, [0.1, 0.2, -1], [0, 0.6, 0.8], [1, 1, 1]);
+  assert.deepEqual([same.k, ...same.d], [1, 0, 0.6, 0.8]);
+});

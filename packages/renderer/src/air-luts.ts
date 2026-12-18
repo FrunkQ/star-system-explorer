@@ -8,7 +8,7 @@
 // op's, spread up with the gas's own scale height (the op gives no haze height yet); no droplets, and no light bounced
 // off the ground (docs/fudges.md).
 
-import type { Ops } from "./ladder-noise.ts";
+import type { Ops, V3 } from "./ladder-noise.ts";
 
 /** One world's air in units of its own radius (radius 1). */
 export interface AirShape {
@@ -82,6 +82,27 @@ export function shellSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: number): {
   const hit = n.mul(n.step(n.k(0), discG), n.step(tIn, tG));
   const tEnd = n.min(tOut, n.add(n.mul(tG, hit), n.mul(n.k(1e9), n.sub(n.k(1), hit))));
   return { tIn, tEnd };
+}
+
+/**
+ * The view ray in the drawn globe's own shape, where that globe is the unit sphere (issue 1236, second pass). A giant
+ * spinning fast is drawn flattened (true-shape.ts `flattenScale`: Jupiter 2.3% wider at the equator than its mean
+ * radius, Saturn 3.5%), a locked moon stretched; its air's top is only 0.4% above the ground. A round shell left the
+ * bulging equator poking through the air and treated the ground as round where it is not, so the shell is drawn with
+ * the globe's own turn and stretch and the march runs in the space where both are spheres again.
+ *
+ * `o` the fragment and `d` the unit view direction, both turned into the world's own frame and in units of its radius;
+ * `inv` one over the globe's stretch along each of its own axes (1, 1, 1 for a round world). Returns the fragment `o`
+ * and unit direction `d` in that space, and `k`, its length for one radius along the true ray (steps in that space
+ * are divided by `k` to count the air's depth in true lengths).
+ */
+export function shapedRay<S>(n: Ops<S>, o: V3<S>, d: V3<S>, inv: V3<S>): { o: V3<S>; d: V3<S>; k: S } {
+  const os: V3<S> = [n.mul(o[0], inv[0]), n.mul(o[1], inv[1]), n.mul(o[2], inv[2])];
+  const dx = n.mul(d[0], inv[0]);
+  const dy = n.mul(d[1], inv[1]);
+  const dz = n.mul(d[2], inv[2]);
+  const k = n.sqrt(n.add(n.add(n.mul(dx, dx), n.mul(dy, dy)), n.mul(dz, dz)));
+  return { o: os, d: [n.div(dx, k), n.div(dy, k), n.div(dz, k)], k };
 }
 
 /** Distance along a ray from radius r with zenith cosine mu to a sphere of radius R (outward), or -1 if it misses. */

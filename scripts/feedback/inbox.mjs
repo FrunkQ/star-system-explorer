@@ -7,10 +7,10 @@
 // Prints JSON. Reads through Tars's own sign-in (scripts/feedback/tars.mjs), falling back to `gh` where Tars is not
 // set up: a project session's `gh` is refused `users/...`, so reporter accounts are always read as Tars (16 Dec 2026,
 // the first run parked every reporter as an account GitHub could not describe). The state file is the run's own notebook (see first-pass.md);
-// only `oldest_unanswered_digest` is read here.
+// only `oldest_unanswered_digest` and `vanished_told` are read here.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { awayState, pickForRun, quietToClose } from "./inbox-lib.mjs";
+import { LOOP_DAYS, awayState, loopChecks, pickForRun, quietToClose } from "./inbox-lib.mjs";
 import { api } from "./tars.mjs";
 
 const spec = JSON.parse(readFileSync(new URL("./labels.json", import.meta.url), "utf8"));
@@ -51,6 +51,41 @@ for (const who of new Set(reports.map((r) => r.user))) {
 const picked = pickForRun({ reports, accounts, trusted, now });
 const awayIssue = (await issues(spec.repos[0], "away"))[0] ?? null;
 const quiet = quietToClose(await all("needs info"), now);
+
+// Closing the loop (first-pass.md section 4): every issue Tars has acted on lately, read as it stands now. Found
+// through the repository's event list, which keeps naming an issue GitHub hides (issue 1236: the reporter's account was
+// hidden, the issue and the replies answered 404 and dropped out of the comment and search lists; the events still
+// carried the issue with its true comment count and last activity).
+const BOT = "tars-starsystemx[bot]";
+async function status(path) {
+  if (hasTars) {
+    const r = await api("GET", `/${path}`);
+    return { status: r.status, body: r.status === 200 ? r.body : null };
+  }
+  try {
+    return { status: 200, body: JSON.parse(execFileSync("gh", ["api", "-X", "GET", path], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })) };
+  } catch (e) {
+    return { status: /404|Not Found/.test(String(e.stderr ?? e.message)) ? 404 : 500, body: null };
+  }
+}
+const since = Date.parse(now) - LOOP_DAYS * 86_400_000;
+const tracked = [];
+for (const repo of spec.repos) {
+  const acted = new Map();
+  for (let page = 1; page <= 10; page++) {
+    const got = await gh(`repos/${repo}/issues/events?per_page=100&page=${page}`);
+    for (const e of got) if (e.actor?.login === BOT && e.issue && !e.issue.pull_request && !acted.has(e.issue.number)) acted.set(e.issue.number, e.issue);
+    if (got.length < 100 || Date.parse(got[got.length - 1].created_at) < since) break;
+  }
+  for (const [number, snap] of acted) {
+    const i = await status(`repos/${repo}/issues/${number}`);
+    const cs = await gh(`repos/${repo}/issues/${number}/comments?per_page=100`).catch(() => []);
+    const comments = cs.map((c) => ({ user: c.user.login, created_at: c.created_at, body: c.body ?? "" }));
+    const now_ = i.body ?? snap;
+    tracked.push({ repo, number, status: i.status, total: now_.comments, updated_at: now_.updated_at, state: now_.state, title: now_.title, labels: (now_.labels ?? []).map((l) => l.name), comments });
+  }
+}
+const loop = loopChecks({ tracked: tracked.filter((t) => t.status === 200 || t.status === 404), bot: BOT, told: state.vanished_told ?? [] });
 console.log(
   JSON.stringify(
     {
@@ -60,6 +95,8 @@ console.log(
       park: picked.park,
       wait: picked.wait.map((r) => `${r.repo}#${r.number}`),
       quiet,
+      vanished: loop.vanished,
+      replies: loop.replies,
     },
     null,
     2,

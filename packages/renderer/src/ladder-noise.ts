@@ -30,6 +30,7 @@ export interface Ops<S> {
   add(a: S, b: S): S;
   sub(a: S, b: S): S;
   mul(a: S, b: S): S;
+  div(a: S, b: S): S;
   floor(a: S): S;
   abs(a: S): S;
   min(a: S, b: S): S;
@@ -49,6 +50,7 @@ export const NUM: Ops<number> = {
   add: (a, b) => a + b,
   sub: (a, b) => a - b,
   mul: (a, b) => a * b,
+  div: (a, b) => a / b,
   floor: Math.floor,
   abs: Math.abs,
   min: Math.min,
