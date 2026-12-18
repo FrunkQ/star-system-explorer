@@ -608,9 +608,10 @@
     // Down to a place inside a system (GZB1): the same journey a postcard of this very view would play, so the levels
     // below the galaxy are the chart room's own screens carried by their camera ports and it ends exactly on the view
     // in front, instead of fading from the whole galaxy straight onto the system (eight factors of ten in one fade).
-    const rec = recNow();
-    if (rec.scope && rungRank(cardRung(rec)) > rungRank("galaxy") && !travel({ ...rec, travel: { ...ZOOM_IN_FROM, from: "web" } })) return;
-    journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
+    // Only when the place in front is below the galaxy (the link's place, as before); above it the journey ends there.
+    const goes = journeyFor(location.hash, viewing?.system || scene.system || "");
+    if (goes.handover && !travel({ ...recNow(), travel: { ...ZOOM_IN_FROM, from: "web" } })) return;
+    journeyGoes = goes;
     journeyOpen = true;
   }
 
