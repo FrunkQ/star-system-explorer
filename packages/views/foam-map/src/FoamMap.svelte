@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { announcePlace, cubeShares, exposureScale, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, cubeShares, exposureScale, hudElementOn, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -29,6 +29,10 @@
   // Scale (Alex, 23 Nov): Readable draws the slice comoving, the same size at every time; Real draws it at its
   // physical size then, shrunk by the scale factor, so the young web sits small in the middle and grows as it plays.
   const shownView = $derived(viewOptions(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
+  // The web's lenses, ticked under the HUD (Structures on, Life off, until the viewer changes them): Life recolours the
+  // light when ticked, Structures otherwise; Structures' marks for groups and clusters stay with either.
+  const hudTick = (id: string) => hudElementOn(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
+  const webLens = $derived(hudTick("life") ? "life" : hudTick("structure") ? "structure" : null);
   const real = $derived(shownView.scale === "real");
   // 3D and True turn a cube of the web (V9w); Chart is the flat slice.
   const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
@@ -270,7 +274,7 @@
     <div class="map">
       {#if turned}
         {#if cube}
-          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} />
+          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} />
         {:else}
           <p class="lede">Growing the cube…</p>
         {/if}

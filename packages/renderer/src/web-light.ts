@@ -56,6 +56,10 @@ export interface WebLightCloud {
   /** Each emitter's and point's whole luminous output, lumens (the meter's sum; 64-bit, as a galaxy's passes 3e38). */
   lum: Float64Array;
   points_lum: Float64Array;
+  /** Which parcel of the cube each emitter is (index into its lists), and which of the galaxies given each point is:
+   * what a lens (web-lenses.ts) reads to recolour them. */
+  index: Uint32Array;
+  points_of: Uint32Array;
   /** L☉: what the listed galaxies give, and what the glow carries. */
   listed_lsun: number;
   glow_lsun: number;
@@ -71,10 +75,11 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
   const pts: number[] = [];
   const prgb: number[] = [];
   const plum: number[] = [];
+  const pof: number[] = [];
   let listed = 0;
   let tw = 0;
   let tk = 0;
-  for (const g of galaxies ?? []) {
+  for (const [gi, g] of (galaxies ?? []).entries()) {
     const { l_sun, colour_k } = galaxyLight(g);
     if (!(l_sun > 0)) continue;
     const p: Vec3 = [g.position[0] - v.centre[0], g.position[1] - v.centre[1], g.position[2] - v.centre[2]];
@@ -88,6 +93,7 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
     pts.push(p[0] * shrink, p[1] * shrink, p[2] * shrink);
     prgb.push(c[0] * k, c[1] * k, c[2] * k);
     plum.push(lm);
+    pof.push(gi);
   }
   const colour_k = tw > 0 ? tk / tw : 5000;
   const total = WEB_GLOW.j_lsun_mpc3 * v.extent ** 3;
@@ -122,7 +128,7 @@ export function webLightCloud(v: WebCubeData, galaxies: readonly WebGalaxyData[]
     rgb[3 * j + 2] = c[2] * i0;
     lum[j] = lm;
   }
-  return { at, sigma, rgb, lum, points: Float32Array.from(pts), points_rgb: Float32Array.from(prgb), points_lum: Float64Array.from(plum), listed_lsun: listed, glow_lsun: glow, colour_k };
+  return { at, sigma, rgb, lum, points: Float32Array.from(pts), points_rgb: Float32Array.from(prgb), points_lum: Float64Array.from(plum), index, points_of: Uint32Array.from(pof), listed_lsun: listed, glow_lsun: glow, colour_k };
 }
 
 /**
