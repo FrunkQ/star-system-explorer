@@ -17,9 +17,10 @@ fn main() -> ExitCode {
         Some("reconstruct-v3") => reconstruct_v3(&args[1..]),
         Some("catalogue") => catalogue(&args[1..]),
         Some("pack-info") => pack_info(&args[1..]),
+        Some("ask") => ask(&args[1..]),
         _ => {
             eprintln!(
-                "usage: sse <command>\n  harness                      run the cross-device hash harness and print digests\n  import-v3 <file> [universe]  import a V3 starmap.json or system.json; print the report\n  reconstruct-v3 <file>        give each imported system a reconstructed formation history; print a summary\n  catalogue pack <in.json> <out.ssecat> [--sort] [--block-rows N]\n                               pack a text-form catalogue (sse.catalogue/1)\n  catalogue show <file> [--min-size S | --rank K] [--limit N]\n                               print the import preview of either form\n  pack-info <pack.json> [lower.json ...]\n                               a pack's content hash, kinds and about block, and\n                               whether it resolves over the lower packs (SP9)"
+                "usage: sse <command>\n  harness                      run the cross-device hash harness and print digests\n  import-v3 <file> [universe]  import a V3 starmap.json or system.json; print the report\n  reconstruct-v3 <file>        give each imported system a reconstructed formation history; print a summary\n  catalogue pack <in.json> <out.ssecat> [--sort] [--block-rows N]\n                               pack a text-form catalogue (sse.catalogue/1)\n  catalogue show <file> [--min-size S | --rank K] [--limit N]\n                               print the import preview of either form\n  pack-info <pack.json> [lower.json ...]\n                               a pack's content hash, kinds and about block, and\n                               whether it resolves over the lower packs (SP9)\n  ask <requests.json> [packs-dir]\n                               run a contract request file on a fresh kernel; one\n                               response per line, build and epoch masked (CB3)"
             );
             ExitCode::from(2)
         }
@@ -245,4 +246,39 @@ fn pack_info(args: &[String]) -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// `sse ask <requests.json> [packs-dir]` (CB3, the side-by-side runner): run
+/// a contract request file (`tests/contract/requests.json` or an area file)
+/// on a fresh kernel, the same way the contract test does, and print one
+/// response per line with the build id and generator epoch masked, so two
+/// builds' answers can be diffed (`scripts/side-by-side.sh`).
+fn ask(args: &[String]) -> ExitCode {
+    let Some(file) = args.first() else {
+        eprintln!("usage: sse ask <requests.json> [packs-dir]");
+        return ExitCode::from(2);
+    };
+    let packs = args.get(1).map_or_else(
+        || std::path::PathBuf::from("tests/fixtures/packs"),
+        Into::into,
+    );
+    let reqs: serde_json::Value = match std::fs::read_to_string(file)
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("{file}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    if !reqs.is_array() {
+        eprintln!("{file}: a request file is a JSON array");
+        return ExitCode::from(2);
+    }
+    let packs = sse_kernel::contract::load_packs(&packs);
+    for line in sse_kernel::contract::run(&reqs, &packs) {
+        println!("{}", sse_kernel::contract::mask_identity(&line));
+    }
+    ExitCode::SUCCESS
 }

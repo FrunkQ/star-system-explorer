@@ -553,6 +553,7 @@ dependencies = [
  "sse-catalogue",
  "sse-core",
  "sse-import-v3",
+ "sse-kernel",
  "sse-pack",
  "sse-physics",
 ]
