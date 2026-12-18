@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW } from "../src/web-light.ts";
+
+// A 2-a-side cube 8 Mpc across: parcels on their starting grid, one squeezed (room 0.1), one spread (room 4).
+const v = {
+  centre: [0, 0, 0] as [number, number, number],
+  extent: 8,
+  scale_factor: 1,
+  position: [-2, -2, -2, 2, -2, -2, -2, 2, -2, 2, 2, -2, -2, -2, 2, 2, -2, 2, -2, 2, 2, 2, 2, 2],
+  environment: ["void", "void", "sheet", "filament", "knot", "void", "sheet", "knot"],
+  room: [4, 1, 1, 1, 0.1, 1, 1, 1],
+};
+const galaxy = { position: [1, 1, 1] as [number, number, number], halo_msun: 1e12, stars_msun: 5e10, sfr_msun_yr: 1, quenched: false };
+
+test("the glow carries the mean light less the listed galaxies', shared by matter", () => {
+  const all = webLightCloud(v, null);
+  const total = WEB_GLOW.j_lsun_mpc3 * 8 ** 3;
+  assert.ok(Math.abs(all.glow_lsun - total) / total < 1e-12);
+  assert.equal(all.points.length, 0);
+  const lit = webLightCloud(v, [galaxy]);
+  assert.equal(lit.points.length, 3);
+  assert.ok(lit.listed_lsun > 0);
+  assert.ok(Math.abs(lit.glow_lsun + lit.listed_lsun - total) / total < 1e-9, "listed and glow make up the mean");
+  // Light follows matter (bias 1): every parcel the same lumens.
+  for (const l of all.lum) assert.ok(Math.abs(l - all.lum[0]!) / all.lum[0]! < 1e-6);
+  // A squeezed parcel is a narrower, brighter glow; a spread one wider and fainter.
+  assert.ok(all.sigma[4]! < all.sigma[1]! && all.sigma[1]! < all.sigma[0]!);
+  assert.ok(all.rgb[3 * 4 + 1]! > all.rgb[3 * 1 + 1]! && all.rgb[3 * 1 + 1]! > all.rgb[1]!);
+});
+
+test("the meter reads the web absurdly dim, and falls as the square of the distance", () => {
+  const c = webLightCloud(v, null);
+  const at = (d: number) => webGlowMeter(c, { eye: [0, 0, d], forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.8, aspect: 1 });
+  const near = at(60);
+  const far = at(120);
+  assert.ok(near > 0 && near < 1e-6, `about 1e-8 cd/m² (read ${near})`);
+  assert.ok(Math.abs(near / far - 4) < 0.2, "inverse square once it is small in the frame");
+  // A real galaxy's lumens pass a 32-bit float's top (3.4e38): the meter still reads a finite light.
+  const g = webGlowMeter(webLightCloud(v, [galaxy]), { eye: [0, 0, 60], forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.8, aspect: 1 });
+  assert.ok(Number.isFinite(g) && g > near, `galaxies add light (${g})`);
+  assert.equal(webGlowMeter(c, { eye: [0, 0, 60], forward: [0, 0, 1], up: [0, 1, 0], fovY: 0.8, aspect: 1 }), 0, "looking away reads nothing");
+});
+
+test("shutter times in words a person can hold", () => {
+  assert.equal(longTimeWords(1 / 60), "1/60 s");
+  assert.equal(longTimeWords(40), "40 s");
+  assert.equal(longTimeWords(3 * 3600), "3 hours");
+  assert.equal(longTimeWords(25 * 365.25 * 86400), "25 years");
+  assert.equal(longTimeWords(4e6 * 365.25 * 86400), "4 million years");
+});
