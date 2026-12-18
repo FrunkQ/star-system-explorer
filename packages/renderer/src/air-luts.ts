@@ -8,6 +8,8 @@
 // op's, spread up with the gas's own scale height (the op gives no haze height yet); no droplets, and no light bounced
 // off the ground (docs/fudges.md).
 
+import type { Ops } from "./ladder-noise.ts";
+
 /** One world's air in units of its own radius (radius 1). */
 export interface AirShape {
   /** Rayleigh scattering at the ground per planet radius, red, green, blue. */
@@ -54,6 +56,33 @@ export interface AirLuts {
 }
 
 const topOf = (a: AirShape) => 1 + TOP_H * a.scale_height;
+
+/**
+ * Where a view ray is in the air, as the air's shell (gpu-air-shell.ts) marches it: from where it enters the shell's
+ * true sphere (radius `top`), or from the camera when the camera is inside, to where it leaves that sphere or meets
+ * the ground (radius 1), whichever comes first. In units of the world's radius, along the ray from the fragment's own
+ * point `o` with unit direction `d`: `b` is o·d, `oo` is o·o, and `camBack` how far behind that point the camera is.
+ * Written once for the GPU (a TSL node) and the processor (numbers, for the test), as the ladder's noises are.
+ *
+ * The fragment is on the shell's mesh, whose flat facets lie inside the sphere they approximate by up to about a
+ * pixel of the disc (limb.ts): on a giant, whose air is a few thousandths of its radius deep, that is below the
+ * ground. Starting the march at the fragment marched those facets through the whole planet at ground density, and
+ * every such facet drew black (issue 1236, 18 Dec 2026: a gas giant covered in black triangles in True and on the
+ * Globe, fine on Sizes, which draws no air).
+ */
+export function shellSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: number): { tIn: S; tEnd: S } {
+  const nb = n.sub(n.k(0), b);
+  const bb = n.mul(b, b);
+  const rootTop = n.sqrt(n.max(n.sub(bb, n.sub(oo, n.k(top * top))), n.k(0)));
+  const tIn = n.max(n.sub(nb, rootTop), n.sub(n.k(0), camBack));
+  const tOut = n.add(nb, rootTop);
+  // The ground's near crossing, counted only when the ray meets the ground at all and after it entered the air.
+  const discG = n.sub(bb, n.sub(oo, n.k(1)));
+  const tG = n.sub(nb, n.sqrt(n.max(discG, n.k(0))));
+  const hit = n.mul(n.step(n.k(0), discG), n.step(tIn, tG));
+  const tEnd = n.min(tOut, n.add(n.mul(tG, hit), n.mul(n.k(1e9), n.sub(n.k(1), hit))));
+  return { tIn, tEnd };
+}
 
 /** Distance along a ray from radius r with zenith cosine mu to a sphere of radius R (outward), or -1 if it misses. */
 function toSphere(r: number, mu: number, R: number, near: boolean): number {

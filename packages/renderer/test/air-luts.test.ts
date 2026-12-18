@@ -2,7 +2,8 @@
 // into the ground lets nothing through, and light scattered many times is bluer than red and grows with the air.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airLuts, airShapeOf, readMultiple, readTransmittance, TOP_H } from "../src/air-luts.ts";
+import { airLuts, airShapeOf, readMultiple, readTransmittance, shellSpan, TOP_H } from "../src/air-luts.ts";
+import { NUM } from "../src/ladder-noise.ts";
 
 // Earth-like: Rayleigh at the ground per metre at 680, 550 and 440 nm (Bucholtz 1995 order), 8.5 km scale height.
 const EARTH = airShapeOf({ rayleigh_m: [5.8e-6, 13.5e-6, 33.1e-6], scale_height_m: 8500 }, 6.371e6);
@@ -23,6 +24,54 @@ test("straight up, the air lets through e^-(β H) of the light; into the ground,
   // At the top looking up, nothing in the way.
   readTransmittance(l, l.top - 1, 1, out);
   assert.ok(out.every((x) => x > 0.999), out.join(" "));
+});
+
+test("the air's shell marches the true sphere, not its mesh's facets: no march through a giant (issue 1236)", () => {
+  // A Jupiter-like air: scale height 27 km on a 71,492 km radius, so the shell's top is 0.4% above the ground. Its mesh
+  // at 32 segments (the governor's or a small disc's) has facets whose middles sag 1% inside the sphere, below the
+  // ground. Marched from the fragment, those facets went through the planet at ground density and drew black.
+  const top = 1 + TOP_H * (27 / 71492);
+  const N = 32;
+  const cam = [0.3, -0.2, -40];
+  const dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const vert = (i: number, j: number) => {
+    const lon = (2 * Math.PI * i) / N;
+    const lat = Math.PI / 2 - (Math.PI * j) / (N / 2);
+    return [top * Math.cos(lat) * Math.cos(lon), top * Math.cos(lat) * Math.sin(lon), top * Math.sin(lat)];
+  };
+  let checked = 0;
+  let belowGround = 0;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N / 2; j++) {
+      // The middle of one facet of the mesh, as the GPU interpolates it.
+      const q = [vert(i, j), vert(i + 1, j), vert(i, j + 1), vert(i + 1, j + 1)];
+      const o = [0, 1, 2].map((k) => (q[0]![k]! + q[1]![k]! + q[2]![k]! + q[3]![k]!) / 4);
+      const toO = o.map((v, k) => v - cam[k]!);
+      const camBack = Math.hypot(...toO);
+      const d = toO.map((v) => v / camBack);
+      if (dot(o, d) > 0) continue; // a back face: not drawn
+      if (dot(o, o) < 1) belowGround++;
+      const { tIn, tEnd } = shellSpan(NUM, dot(o, d), dot(o, o), camBack, top);
+      // The same ray from the camera: into the sphere of the top, out of it or into the ground.
+      const cb = dot(cam, d);
+      const cc = dot(cam, cam);
+      const enter = -cb - Math.sqrt(cb * cb - (cc - top * top));
+      const leave = -cb + Math.sqrt(cb * cb - (cc - top * top));
+      const g = cb * cb - (cc - 1);
+      const end = g >= 0 ? Math.min(leave, -cb - Math.sqrt(g)) : leave;
+      assert.ok(Math.abs(tEnd - tIn - (end - enter)) < 1e-6, `facet ${i},${j}: path ${tEnd - tIn} in the air, want ${end - enter}`);
+      // Every step of the march is in the air, never under the ground.
+      for (const f of [0.01, 0.5, 0.99]) {
+        const t = tIn + f * (tEnd - tIn);
+        const r = Math.hypot(...o.map((v, k) => v + d[k]! * t));
+        assert.ok(r >= 1 - 1e-9 && r <= top + 1e-9, `facet ${i},${j}: a step at radius ${r}`);
+      }
+      checked++;
+    }
+  assert.ok(checked > 100 && belowGround > 50, `${checked} facets checked, ${belowGround} of them under the ground`);
+  // A camera inside the air (a close-up) starts the march at itself.
+  const inside = shellSpan(NUM, -0.5, 1.001 * 1.001, 0.0005, 1.004);
+  assert.ok(Math.abs(inside.tIn + 0.0005) < 1e-12, `from the camera: ${inside.tIn}`);
 });
 
 test("light scattered many times is blue, grows with thicker air, and is none in the shadow's depth", () => {
@@ -53,3 +102,4 @@ test("a thin air for its world's size gives finite tables: no NaN from marching 
     assert.ok(out[2]! > 0.001 && out[2]! < 0.1, `ground blue ψ_ms ${out[2]} at scale height ${scale_height}`);
   }
 });
+

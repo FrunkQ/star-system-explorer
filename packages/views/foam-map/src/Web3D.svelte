@@ -9,10 +9,11 @@
   without a GPU draws the dots turned on a canvas.
 -->
 <script lang="ts">
+  import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
-  import { constant, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind } from "../../../renderer/src/index.ts";
+  import { adaptedKey, constant, HUMAN_EYE, meteredAt, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type CameraMetered, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -28,6 +29,8 @@
     inner = null,
     wire = null,
     onport,
+    exposure = 1,
+    onmetered,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -57,6 +60,10 @@
     wire?: WireLook | null;
     /** The camera's port (step E): handed up once the stage is made, null when it goes. */
     onport?: (p: ViewPort | null) => void;
+    /** True: the camera's brightness over auto's own (ui-contract camera.ts `exposureScale`), in the shared finish. */
+    exposure?: number;
+    /** True: what the camera's meter reads of the web's light (its auto shutter), as the view turns; null off True. */
+    onmetered?: (read: CameraMetered | null) => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -76,6 +83,14 @@
     return k;
   });
   const lit = $derived(lights ? lights.reduce((a, g) => a + g.points.length, 0) : 0);
+  // True on the GPU: the web's own light (renderer web-light.ts) in real units, the galaxies as points and the light
+  // below them as glow along the matter, metered by the camera. Built once per cube, galaxies and scale.
+  const cloud = $derived(isTrue && !wire ? webLightCloud(cube.volume, galaxies?.galaxies ?? null, shrink) : null);
+  let cloudGen = 0;
+  const cloudKey = $derived(cloud ? `web-light:${++cloudGen}` : "");
+  // What the meter last read (cd/m²): the frame's scale puts it at middle grey; told upward when it moves a tenth of a stop.
+  let La = $state(0);
+  let toldLa = 0;
 
   // Camera orbiting the cube's centre, distances in Mpc (comoving, so the camera stays put as Real shrinks it).
   let yaw = $state(-0.6);
@@ -174,7 +189,7 @@
   });
   // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
   $effect(() => {
-    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads];
+    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads, cloud, exposure];
     untrack(() => stage?.invalidate());
   });
   // The camera moved (the slow turn, a framing, the zoom buttons, the hand, the port): it draws and tells the port.
@@ -201,7 +216,9 @@
     const hs = half * shrink;
     const layers: Layer[] = [];
     if (isTrue) {
-      if (lights) {
+      if (cloud && using === "gpu") {
+        if (hud) for (const g of levels) layers.push({ points: g.points, colour: colours.sheet, glow: WEB_DARK_GLOW * WEB_LEVEL_INK[g.level]!, size: 1 });
+      } else if (lights) {
         if (hud) for (const g of levels) layers.push({ points: g.points, colour: colours.sheet, glow: WEB_DARK_GLOW * WEB_LEVEL_INK[g.level]!, size: 1 });
         for (const g of lights) {
           if (!inner || !aim) {
@@ -254,11 +271,60 @@
       };
     }
     const dots: GpuDots[] = layers.map((l) => ({ points: l.points.map(rel), colour: l.colour, size: l.size, ...(l.glow !== undefined ? { glow: l.glow } : {}) }));
+    const clouds = cloud ? lightClouds(fw, u, f) : [];
     return {
-      scene: { look: isTrue ? "true" : "shaded", items: [], rings, dots, space: isTrue, ground },
+      scene: { look: isTrue ? "true" : "shaded", items: [], rings, dots, space: isTrue, ground, ...(cloud ? { lightClouds: clouds, finish: finishOf(f) } : {}) },
       camera: { forward: fw, up: u, fovY: FOV },
     };
   }
+
+  /**
+   * The finish for this frame: the camera's exposure, and the quality controller's glare and drawing size (the
+   * system-true recipe, placed by the device's speed and stepped down on slow frames, as System True is).
+   */
+  function finishOf(f: StageFrame): NonNullable<StageScene["finish"]> {
+    const q = f.quality;
+    const fin = q?.params["finish"] ?? {};
+    return {
+      exposure,
+      ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
+      ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
+      ...(q ? { render_scale: q.render_scale } : {}),
+    };
+  }
+  // True's light runs under the quality controller (VP4): on a slow device it draws smaller and enlarges.
+  $effect(() => {
+    const on = isTrue && !wire;
+    untrack(() => stage?.setQuality(on ? { recipe: SYSTEM_TRUE, source: "render.web" } : null));
+  });
+
+  /**
+   * The web's light for this frame: the meter read from here (a camera's linear mean over the frame), the light put at
+   * middle grey by it, and on a journey's seam the light near its target split off and faded as the level below takes it.
+   */
+  function lightClouds(fw: Vec3, u: Vec3, f: StageFrame): LightCloud[] {
+    const c = cloud!;
+    const read = webGlowMeter(c, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) });
+    if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
+      toldLa = read;
+      La = read;
+      untrack(() => onmetered?.(meteredAt(read, (FOV * 180) / Math.PI)));
+    }
+    // Auto's grey for a dim scene (as the ground's meter does, ground-air.ts): the adapted key lowers it so dark reads
+    // dark, held at AUTO_DIM_FLOOR (two stops under); the web is far below the eye's limit, so it sits at the floor.
+    const key = read > 0 ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : 1;
+    const scale = read > 0 ? (0.18 * key) / read : 1;
+    const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
+    const origin: Vec3 = [eye[0], eye[1], eye[2]];
+    const fade = inner && aim ? { centre: [lookAt[0], lookAt[1], lookAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
+    return [{ key: cloudKey, at: c.at, sigma: c.sigma, rgb: c.rgb, points: c.points, points_rgb: c.points_rgb, origin, scale, pixel_sr, fade }];
+  }
+  // Off True the meter has nothing to read.
+  $effect(() => {
+    if (!cloud) untrack(() => ((toldLa = 0), (La = 0), onmetered?.(null)));
+  });
+  $effect(() => () => untrack(() => onmetered?.(null)));
+  const autoShutter = $derived(La > 0 ? meteredAt(La).auto_s : 0);
 
   /** No GPU: the same layers projected by hand, added as light where they glow. */
   function paint2d(g: CanvasRenderingContext2D) {
@@ -330,6 +396,7 @@
   data-wire={wire ?? undefined}
   data-parcels={total}
   data-galaxies={lit}
+  data-meter-cd={La > 0 ? La.toExponential(2) : undefined}
   data-marks={marked}
   data-spinning={spinning && !aim ? "yes" : "no"}
   data-journey={aim ? "" : undefined}
@@ -345,7 +412,7 @@
     </div>{/if}
     {#if !aim}<PictureNotes id="w3d-notes">
       <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
-      {#if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
+      {#if isTrue && cloud && using === "gpu"}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, as points, each shining by its own stars; and the light of everything fainter, {Math.round((100 * cloud.glow_lsun) / Math.max(1, cloud.glow_lsun + cloud.listed_lsun))}% of the cube's (the universe's mean visible light per volume, Blanton et al. 2003, less the points'), as a glow spread along the matter, so a filament shines by its own column of stars.{La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m², a ${sayNumber(1.7e-4 / La, 2)}th of the darkest night sky on Earth: a camera at f/8 and ISO 100 would need a shutter of ${longTimeWords(autoShutter)}.` : ""}</span>{:else if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
     </PictureNotes>{/if}
   </div>
 </div>

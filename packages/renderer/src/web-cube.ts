@@ -56,6 +56,21 @@ export function webParcels(v: WebCubeData, shrink = 1, margin = 0.02): Record<We
 export function webParcelLevels(v: WebCubeData, shrink = 1, margin = 0.02): { kind: WebKind; level: number; points: Vec3[] }[] {
   const groups = new Map<string, { kind: WebKind; level: number; points: Vec3[] }>();
   for (const kind of WEB_KINDS) for (let level = 0; level < WEB_LEVELS; level++) groups.set(`${kind}:${level}`, { kind, level, points: [] });
+  const { at, index } = webParcelPlaces(v, shrink, margin);
+  for (let j = 0; j < index.length; j++) {
+    const i = index[j]!;
+    const g = groups.get(`${v.environment[i]}:${densityLevel(v.room?.[i])}`);
+    if (g) g.points.push([at[3 * j]!, at[3 * j + 1]!, at[3 * j + 2]!]);
+  }
+  return [...groups.values()].filter((g) => g.points.length);
+}
+
+/**
+ * Each parcel's drawn place (see `webParcelLevels`), in display units (Mpc from the cube's centre, shrunk by
+ * `shrink`), with the parcel it is (`index`) and the side of the cube it started in (`cell`, Mpc, unshrunk). Parcels
+ * carried out of the cube are left out.
+ */
+export function webParcelPlaces(v: WebCubeData, shrink = 1, margin = 0.02): { at: Float32Array; index: Uint32Array; cell: number } {
   const half = v.extent / 2;
   const lim = half * (1 + 2 * margin);
   const n = v.environment.length;
@@ -77,17 +92,22 @@ export function webParcelLevels(v: WebCubeData, shrink = 1, margin = 0.02): { ki
     const len = Math.hypot(col[0], col[1], col[2]);
     return len > 3 ? (col.map((c) => (c * 3) / len) as Vec3) : col;
   };
+  const at = new Float32Array(3 * n);
+  const index = new Uint32Array(n);
+  let k = 0;
   for (let i = 0; i < n; i++) {
-    const room = v.room?.[i];
     const cols = [column(i, 0), column(i, 1), column(i, 2)];
     const off = [scatter(i, 1) - 0.5, scatter(i, 2) - 0.5, scatter(i, 3) - 0.5].map((u) => u * cell);
-    const at = [0, 1, 2].map((k) => P[3 * i + k]! - v.centre[k]! + cols[0]![k]! * off[0]! + cols[1]![k]! * off[1]! + cols[2]![k]! * off[2]!);
-    const [x, y, z] = at as [number, number, number];
+    const x = P[3 * i]! - v.centre[0] + cols[0]![0] * off[0]! + cols[1]![0] * off[1]! + cols[2]![0] * off[2]!;
+    const y = P[3 * i + 1]! - v.centre[1] + cols[0]![1] * off[0]! + cols[1]![1] * off[1]! + cols[2]![1] * off[2]!;
+    const z = P[3 * i + 2]! - v.centre[2] + cols[0]![2] * off[0]! + cols[1]![2] * off[1]! + cols[2]![2] * off[2]!;
     if (Math.abs(x) > lim || Math.abs(y) > lim || Math.abs(z) > lim) continue;
-    const g = groups.get(`${v.environment[i]}:${densityLevel(room)}`);
-    if (g) g.points.push([x * shrink, y * shrink, z * shrink]);
+    at[3 * k] = x * shrink;
+    at[3 * k + 1] = y * shrink;
+    at[3 * k + 2] = z * shrink;
+    index[k++] = i;
   }
-  return [...groups.values()].filter((g) => g.points.length);
+  return { at: at.slice(0, 3 * k), index: index.slice(0, k), cell };
 }
 
 /**
