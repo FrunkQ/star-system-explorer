@@ -7,7 +7,7 @@
 // the canvas ground. Phone (no sideways scroll) too.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more, view } from "./nav.mjs";
+import { cameraBox, go, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -79,7 +79,24 @@ try {
     await view(gm, "HUD", "On");
     await gm.waitForTimeout(300);
     await shot(gm, "v9w-web-true-hud");
+    // V9w5: the web's lenses, HUD elements on the light (renderer web-lenses.ts). With the HUD on, Structures (ticked
+    // from the start) colours the light by where its matter is and marks the groups and clusters; Life, once ticked,
+    // brightens where planets could host life.
+    if ((await gm.locator("[data-web-3d]").getAttribute("data-tier")) === "gpu") {
+      await gm.waitForSelector("[data-web-3d][data-lens='structure']", { timeout: 30000 });
+      assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-lens-marks")) > 0, "groups and clusters are marked");
+      const box = await cameraBox(gm, "hud");
+      await box.locator("[data-hud-element='life']").check();
+      await gm.keyboard.press("Escape");
+      await gm.waitForSelector("[data-web-3d][data-lens='life']", { timeout: 30000 });
+      await gm.waitForTimeout(500);
+      await shot(gm, "v9w-web-true-life");
+      await (await cameraBox(gm, "hud")).locator("[data-hud-element='life']").uncheck();
+      await gm.keyboard.press("Escape");
+      await gm.waitForSelector("[data-web-3d][data-lens='structure']", { timeout: 30000 });
+    }
     await view(gm, "HUD", "Off");
+    await gm.waitForSelector("[data-web-3d]:not([data-lens])");
     await style("Chart").click();
     await gm.waitForSelector("[data-web-3d]", { state: "detached" });
     await foam.locator("[data-extent='200']").click();
