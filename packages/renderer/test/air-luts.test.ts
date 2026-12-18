@@ -2,7 +2,7 @@
 // into the ground lets nothing through, and light scattered many times is bluer than red and grows with the air.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { airLuts, airShapeOf, readMultiple, readTransmittance, shapedRay, shellSpan, TOP_H } from "../src/air-luts.ts";
+import { airLuts, airShapeOf, opaqueEnd, readMultiple, readTransmittance, shapedRay, shellSpan, stepShare, TOP_H } from "../src/air-luts.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
 // Earth-like: Rayleigh at the ground per metre at 680, 550 and 440 nm (Bucholtz 1995 order), 8.5 km scale height.
@@ -158,4 +158,41 @@ test("a flattened giant's air follows its shape: no step under the bulging groun
   // A round world is unchanged: the shaped ray is the ray itself.
   const same = shapedRay(NUM, [0.1, 0.2, -1], [0, 0.6, 0.8], [1, 1, 1]);
   assert.deepEqual([same.k, ...same.d], [1, 0, 0.6, 0.8]);
+});
+
+test("a very thick air marches without rings: each step counted exactly, the march ends where nothing behind shows (issue 1236)", () => {
+  // Keofry, the reporter's 65,000 bar giant: Rayleigh at the ground 5.9e5 per radius in green, scale height 5.9e-4 of
+  // its radius. The light each height gives is the sun's straight down to it (scattering albedo 1), so the true
+  // colour of a ray is one integral; the shader's sixteen steps must come close to it across the whole disc.
+  const beta = 5.94e5, H = 5.9e-4, top = 1 + TOP_H * H, cam = 40;
+  const src = (h: number) => Math.exp(-beta * H * (Math.exp(-h / H) - Math.exp(-TOP_H)));
+  const march = (o: number[], d: number[], tIn: number, tEnd: number, n: number, rule: "midpoint" | "shader") => {
+    if (rule === "shader") tEnd = opaqueEnd(NUM, o[0]! * d[0]! + o[1]! * d[1]! + o[2]! * d[2]!, o[0]! ** 2 + o[1]! ** 2 + o[2]! ** 2, tIn, tEnd, beta, H);
+    const ds = Math.max(tEnd - tIn, 0) / n;
+    let tau = 0, sum = 0;
+    for (let i = 0; i < n; i++) {
+      const t = tIn + (i + 0.5) * ds;
+      const h = Math.max(Math.hypot(o[0]! + d[0]! * t, o[1]! + d[1]! * t, o[2]! + d[2]! * t) - 1, 0);
+      const ext = beta * Math.exp(-h / H);
+      // The old rule dimmed a step by half its own depth; the shader's counts the step's light exactly.
+      sum += rule === "midpoint" ? Math.exp(-(tau + (ext * ds) / 2)) * ext * ds * src(h) : Math.exp(-tau) * ext * stepShare(NUM, ext, ds) * src(h);
+      tau += ext * ds;
+    }
+    return sum;
+  };
+  let worstOld = 0, worstNew = 0;
+  for (let p = 0; p < 1.006; p += 0.002) {
+    const len = Math.hypot(p, cam), d = [p / len, 0, cam / len], o0 = [0, 0, -cam];
+    const b0 = o0[2]! * d[2]!, disc = b0 * b0 - (cam * cam - top * top);
+    if (disc < 0) continue;
+    const t0 = -b0 - Math.sqrt(disc), o = o0.map((v, k) => v + d[k]! * t0);
+    const span = shellSpan(NUM, o[0]! * d[0]! + o[1]! * d[1]! + o[2]! * d[2]!, o[0]! ** 2 + o[1]! ** 2 + o[2]! ** 2, t0, top);
+    const truth = march(o, d, span.tIn, span.tEnd, 100000, "shader");
+    worstOld = Math.max(worstOld, Math.abs(march(o, d, span.tIn, span.tEnd, 16, "midpoint") - truth));
+    worstNew = Math.max(worstNew, Math.abs(march(o, d, span.tIn, span.tEnd, 16, "shader") - truth));
+  }
+  assert.ok(worstOld > 0.1, `the old rule banded (worst ${worstOld.toFixed(3)}): the test can see the fault`);
+  assert.ok(worstNew < 0.02, `sixteen steps come within 0.02 of the true colour everywhere on the disc (worst ${worstNew.toFixed(4)})`);
+  // A thin air never reaches the opaque depth, so its march is not cut.
+  assert.equal(opaqueEnd(NUM, -1, 4, 0, 1.5, 0.15, 1.3e-3), 1.5);
 });

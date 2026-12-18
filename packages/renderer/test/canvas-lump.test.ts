@@ -52,3 +52,15 @@ test("with a lump it draws the lump: an ellipsoid twice as long as it is wide, s
   assert.ok(short < 0.6 * n && short > 0.4 * n, `the short axis is half of it: ${s.w} by ${s.h}`);
   assert.ok(s.count < 0.6 * ((Math.PI * n * n) / 4), `fewer pixels than the disc: ${s.count}`);
 });
+
+test("the canvas air veils a thick giant brightly and a thin air as before (issue 1236: a lava giant drawn black)", async () => {
+  const { columnVeil } = await import("../src/canvas.ts");
+  // Thin air: the veil is the view path's depth, tau times its air mass.
+  assert.ok(Math.abs(columnVeil(1e-4, 2, 1) - 2e-4) < 1e-7);
+  // A 14,000 bar giant (hundreds to thousands of optical depths): half the light comes back with the sun and eye
+  // both overhead, never black.
+  assert.ok(Math.abs(columnVeil(5000, 1, 1) - 0.5) < 1e-9);
+  assert.ok(columnVeil(800, 1, 3) > 0.2);
+  // No air, or the sun gone: nothing.
+  assert.equal(columnVeil(0, 1, 1), 0);
+});

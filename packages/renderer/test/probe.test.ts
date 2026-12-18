@@ -113,6 +113,10 @@ test("the person's choice overrides the probe, and the note says it is theirs", 
   assert.match(full.note, /above what this device measured/);
   const ultra = place({ caps: webgl2, probe: probe(0.2), pixels: PIXELS, recipe: trueColour, library: LIBRARY, choice: "ultra" });
   assert.equal(ultra.tier, "gpu-high", "Ultra asked on WebGL2: the richest it allows");
+  // 2D canvas (issue 1236, a reporter's ask): every view on its plain picture, however fast the GPU.
+  const plain = place({ caps: webgpu, probe: probe(0.1), pixels: PIXELS, recipe: trueColour, library: LIBRARY, choice: "canvas" });
+  assert.equal(plain.tier, trueColour.tiers.includes("canvas") ? "canvas" : "text");
+  assert.equal(plain.by, "choice");
 });
 
 test("the heat watch: three steps down inside a minute lowers the ceiling once", () => {

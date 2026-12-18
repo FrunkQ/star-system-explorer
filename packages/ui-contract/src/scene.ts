@@ -77,6 +77,8 @@ export interface SceneSubject {
   };
   /** A world's axial tilt to its orbit, radians, when the universe holds it (its rings lie in its equator). */
   tilt_rad?: number;
+  /** The tides hold one face to its host (or its star): its day is its orbit, and a lineup keeps it still. */
+  locked?: true;
   facts: SceneFact[];
   /** Evidence and honesty stamps (resolved, authored, impossible, fictional, ...). */
   stamps: string[];

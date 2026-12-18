@@ -107,6 +107,9 @@ test("a subject brings its tilt, its day and its rings; a lineup that draws ring
   const i = itemFromSubject(planet, "Here", [planet, ring])!;
   assert.equal(i.tilt_rad, 0.47);
   assert.equal(i.day_h, 10.7);
+  assert.equal(i.locked, undefined, "a world the tides do not hold turns in the lineup");
+  const held = itemFromSubject({ ...(planet as object), locked: true } as never, "Here")!;
+  assert.equal(held.locked, true, "a locked world says so, so the Sizes lineup keeps it still (issue 1236)");
   assert.equal(i.rings?.[0]?.outer_km, 1.4e5);
   assert.equal(reachKm(i), 1.4e5);
   const other = { ...i, key: "q", rings: undefined };

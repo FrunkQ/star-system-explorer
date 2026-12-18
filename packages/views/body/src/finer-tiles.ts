@@ -109,13 +109,14 @@ export const SLOW_MS = 6000;
 /** Slower than this, live views keep level 0 (Alex: "even they can be skipped if it's going to take 10+ secs"). */
 export const TOO_SLOW_MS = 12000;
 
-export type GroundQuality = "auto" | "light" | "full" | "ultra";
+export type GroundQuality = "auto" | "canvas" | "light" | "full" | "ultra";
 
 /**
  * The deepest level live views read, and whether the page may warm other worlds when idle: from the Quality choice
  * (render settings) and, on Auto, from this device's own measured reads, the second one counted.
  */
 export function groundDepth(q: GroundQuality, measured_ms: number | null): { level: number; warm: boolean; focus: boolean; why: string } {
+  if (q === "canvas") return { level: 0, warm: false, focus: false, why: "Quality is 2D canvas: worlds keep their coarse ground, nothing read in the background." };
   if (q === "light") return { level: 1, warm: false, focus: false, why: "Quality is Light: worlds sharpen to 1 km-class ground, not the finest." };
   if (q === "full" || q === "ultra") return { level: FINER_MAX_LEVEL, warm: true, focus: true, why: `Quality is ${q === "full" ? "Full" : "Ultra"}: the finest ground for every world drawn large.` };
   if (measured_ms === null) return { level: FINER_MAX_LEVEL, warm: true, focus: true, why: "Finest ground for every world drawn large; this device's speed at reading ground is measured on the first two worlds." };

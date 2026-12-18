@@ -11,6 +11,19 @@ export function airMass(cosz: number): number {
   return 1 / (cosz + 0.50572 * Math.pow(Math.max(0.5, 96.07995 - z), -1.6364));
 }
 
+/**
+ * The light a column of air of vertical optical depth `tau` scatters towards the eye, seen through `amV` air masses
+ * with the sun through `amS` (single scattering, the column's own dimming of both paths counted at every depth):
+ * amV/(amV+amS) (1 - e^(-tau (amV+amS))). Thin air gives tau amV, as before; a very thick air (a giant's thousands of
+ * bar) gives a bright veil, where the old form dimmed the veil by the sun's whole path to the ground and drew the
+ * world black (issue 1236: a lava giant vanished on the 2D canvas).
+ */
+export function columnVeil(tau: number, amV: number, amS: number): number {
+  const m = amV + amS;
+  if (!(tau > 0) || !(m > 0)) return 0;
+  return (amV / m) * -Math.expm1(-tau * m);
+}
+
 const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
 
 /** A small body's lump (renderer small-body.ts `smallBodyShape`): its radius along a unit direction, at most 1. */
@@ -201,9 +214,9 @@ export function drawCanvas(out: HTMLCanvasElement, p: Prepared, plan: Plan, lon:
         const tv0 = Math.exp(-air.beta[0] * H * amV);
         const tv1 = Math.exp(-air.beta[1] * H * amV);
         const tv2 = Math.exp(-air.beta[2] * H * amV);
-        r = r * Math.exp(-air.beta[0] * H * Math.max(0, amS - 1)) * tv0 + 255 * (1 - tv0) * lightUp * Math.exp(-air.beta[0] * H * amS);
-        gg = gg * Math.exp(-air.beta[1] * H * Math.max(0, amS - 1)) * tv1 + 255 * (1 - tv1) * lightUp * Math.exp(-air.beta[1] * H * amS);
-        b = b * Math.exp(-air.beta[2] * H * Math.max(0, amS - 1)) * tv2 + 255 * (1 - tv2) * lightUp * Math.exp(-air.beta[2] * H * amS);
+        r = r * Math.exp(-air.beta[0] * H * Math.max(0, amS - 1)) * tv0 + 255 * lightUp * columnVeil(air.beta[0] * H, amV, amS);
+        gg = gg * Math.exp(-air.beta[1] * H * Math.max(0, amS - 1)) * tv1 + 255 * lightUp * columnVeil(air.beta[1] * H, amV, amS);
+        b = b * Math.exp(-air.beta[2] * H * Math.max(0, amS - 1)) * tv2 + 255 * lightUp * columnVeil(air.beta[2] * H, amV, amS);
       }
       data[o] = r * gain;
       data[o + 1] = gg * gain;
