@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLACE_SCALES, parsePlaceHash, placeHash, type Place } from "../src/place.ts";
 import { RUNGS, RUNG_INFO, ZOOM_IN_FROM, approachFrom, checkApproach, fullApproach, oneSmoothZoom, rungDrawn, rungOfPlace, sharedRung, splitApproach, withApproach, SITE_SCREEN, type Approach, type LadderRung } from "../src/approach.ts";
-import { PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, widthAt, type JourneyAsk, type JourneyPlan } from "../src/journey.ts";
+import { GAP_SEEN_DECADES, PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, widthAt, type JourneyAsk, type JourneyPlan } from "../src/journey.ts";
 import type { Pose, Vec3 } from "../src/pose.ts";
 
 const plan = (ask: JourneyAsk): JourneyPlan => {
@@ -116,6 +116,38 @@ test("the seam: two views, the outgoing one fading over the incoming one, never 
   assert.equal(journeyAt(p, s.t + 0.01).rung, "system");
   assert.ok(journeyAt(p, s.t + 0.01).moving, "the zoom never stops at a seam");
   assert.ok(p.path[1]!.t_in < s.t && p.path[0]!.t_out > s.t, "each view is drawn through the whole fade");
+});
+
+test("a gap (GZB1): widths no view draws are crossed in one quick fade, each view held at its own edge", () => {
+  const PC_M = 3.0857e16;
+  const AU_M = 1.496e11;
+  const hi = 3e3 * PC_M;
+  const lo = 600 * AU_M;
+  const ask = { to: "system", approach: { from: "galaxy", pace: "stately", stops: "none" } } as const;
+  const plain = plan(ask);
+  const p = plan({ ...ask, down: { galaxy: { floor_m: hi }, system: { widest_m: lo } } });
+  const s = p.seams[0]!;
+  assert.deepEqual(s.gap, { hi_m: hi, lo_m: lo });
+  // Six factors of ten no view draws take about GAP_SEEN_DECADES of the pace, not six decades' worth.
+  const gapD = Math.log10(hi / lo);
+  close(plain.total_s - p.total_s, (gapD - GAP_SEEN_DECADES) * PACE_S_PER_DECADE.stately, 1e-6);
+  // Inside the fade each view holds at its own edge while the width line goes on.
+  for (const f of [0.25, 0.5, 0.75]) {
+    const fr = journeyAt(p, s.fade[0] + f * (s.fade[1] - s.fade[0]));
+    assert.equal(fr.views.length, 2);
+    assert.ok(fr.views[1]!.rung === "galaxy" && fr.views[1]!.width_m >= hi * (1 - 1e-9), "the galaxy never draws closer than its floor");
+    assert.ok(fr.views[0]!.rung === "system" && fr.views[0]!.width_m <= lo * (1 + 1e-9), "the system never draws wider than its widest");
+  }
+  // The width still runs smoothly down through the gap, never back up.
+  let last = Infinity;
+  for (let t = 0; t <= p.total_s; t += 0.02) {
+    const w = widthAt(p, t);
+    assert.ok(w <= last * (1 + 1e-9), `width rose at t ${t}`);
+    last = w;
+  }
+  // Sent and read back, the same frame.
+  const back = JSON.parse(JSON.stringify(p)) as JourneyPlan;
+  assert.deepEqual(journeyAt(back, s.t), journeyAt(p, s.t));
 });
 
 test("directions: each rung opens, views and leaves as aimed, with no jump, and the end is the bookmark's pose", () => {

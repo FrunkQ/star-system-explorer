@@ -37,7 +37,7 @@
   import JourneyWeb from "./JourneyWeb.svelte";
   import JourneyGalaxy from "./JourneyGalaxy.svelte";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, RUNG_INFO, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -87,7 +87,16 @@
   let closeIn = $state(false);
   // The player starts where the way in says, if it draws that level; else at the web.
   const from = $derived(approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
-  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
+  /** The widest picture the room's first screen can show (its port says, once prepared at the start). */
+  let roomWidest = $state<number | null>(null);
+  /** Until the room's screen says, the widest a System 3D in True at Real scale shows of a planetary system (measured
+   * on Sol, 18 Dec 2026: it holds still above about 600 AU across). */
+  const ROOM_WIDEST_M = 1e3 * constant("au");
+  // What each view can draw truthfully (GZB1): the galaxy no closer than its face says something (a few kiloparsecs
+  // round the system's place; the whole galaxy where the system has no place in it), the room's first screen no wider
+  // than its camera reaches. The widths between are crossed in one cross-fade, never a picture blown up past itself.
+  const down = $derived(ROOM.length && system ? { galaxy: { floor_m: closeIn ? HANDOVER_END_M : RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: roomWidest ?? ROOM_WIDEST_M } } : undefined);
+  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
   let t = $state(0);
@@ -194,6 +203,8 @@
     }
     roomScreen = screen;
     const r = await room!.prepare(plan!.path[i]!.rung, camAt(i));
+    // The first room screen says how wide it can show: the plan takes it before the journey has left its start.
+    if (r.ok && i === roomFirst && t === 0) roomWidest = room!.widest?.(plan!.path[i]!.rung) ?? null;
     readyOf(i)({ ok: r.ok, note: r.note ?? (r.ok ? "" : "the place could not be drawn") });
     for (let j = i + 1; j < plan!.path.length; j++) if (roomEntry(j) && room!.screenOf(plan!.path[j]!.rung) === screen && ready[j] === undefined) ((began[j] = performance.now()), (opened = [...opened, j]), readyOf(j)({ ok: r.ok }));
     if (switching) dipping = false;
@@ -224,11 +235,24 @@
   const clusterAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "cluster") : -1);
   const webBehind = $derived(clusterAt > 0 && plan?.path[clusterAt - 1]?.rung === "web" && shown(clusterAt));
   const layerShown = (i: number) => shown(i) || (webBehind && i === clusterAt - 1);
-  const layerOpacity = (i: number) => {
-    if (webBehind && i === clusterAt - 1) return 1;
-    if (webBehind && i === clusterAt) return 1 - (camOf(clusterAt - 1)?.opacity ?? 0);
-    return camOf(i)?.opacity ?? 0;
+  // The levels are light on black, so a seam is a sum of light (GZB1): each layer is added to the ones below it
+  // (`plus-lighter`), the incoming one weighted by how far the seam has gone and the outgoing one by what is left, so
+  // the picture's light never dips or doubles and no layer's black ground hides another. The web behind the galaxies
+  // nearby goes when they go (at the galaxy's seam), never left lit after them.
+  const own = (i: number) => {
+    const c = camOf(i);
+    if (!c) return 0;
+    const v = frame?.views ?? [];
+    return v.length === 2 && v[0]!.entry === i ? 1 - v[1]!.opacity : c.opacity;
   };
+  const layerOpacity = (i: number) => {
+    if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
+    if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
+    return own(i);
+  };
+  // Our galaxy is the galaxy level's to draw from the moment that level is on screen (handed over by address).
+  const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
+  const homeHanded = $derived(galaxyAt >= 0 && shown(galaxyAt));
   const layerZ = (i: number) => (webBehind && i === clusterAt - 1 ? 0 : layerOrder(i) + 1);
   const restsNow = $derived(!playing || !!frame?.done || (!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1)));
   const picture = (i: number): "proper" | "coarse" | "hold" => {
@@ -347,7 +371,7 @@
               <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={camFor(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
-              <Nearby {session} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
+              <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
             {/if}
           </div>
           {/if}
@@ -488,6 +512,7 @@
     position: absolute;
     inset: 0;
     will-change: opacity;
+    mix-blend-mode: plus-lighter;
   }
   .layer.hidden {
     visibility: hidden;

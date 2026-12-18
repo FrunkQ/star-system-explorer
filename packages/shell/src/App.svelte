@@ -41,7 +41,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -605,6 +605,11 @@
   // postcard's journey (TL4) carries the card, its way of arriving and the chart room's levels below the galaxy.
   let journeyGoes = $state.raw<JourneyGoes | null>(null);
   function openJourney() {
+    // Down to a place inside a system (GZB1): the same journey a postcard of this very view would play, so the levels
+    // below the galaxy are the chart room's own screens carried by their camera ports and it ends exactly on the view
+    // in front, instead of fading from the whole galaxy straight onto the system (eight factors of ten in one fade).
+    const rec = recNow();
+    if (rec.scope && rungRank(cardRung(rec)) > rungRank("galaxy") && !travel({ ...rec, travel: { ...ZOOM_IN_FROM, from: "web" } })) return;
     journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
     journeyOpen = true;
   }
@@ -738,6 +743,9 @@
       finish() {
         // The card exactly: its own record, camera and all, as Go there without a journey.
         go(card);
+      },
+      widest(r) {
+        return screenOf(r) === screen && port ? (port.widths?.()?.widest_m ?? null) : null;
       },
     };
   }

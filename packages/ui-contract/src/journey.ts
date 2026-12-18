@@ -43,6 +43,13 @@ export interface RungAim {
   target?: string;
   /** The picture's width at this rung's stop, metres. Left out: `RUNG_INFO[rung].stop_m`. */
   width_m?: number;
+  /**
+   * The narrowest picture this rung's view draws truthfully (grand zoom blends, GZB1): closer in, its picture says
+   * nothing more (a galaxy's face a few hundred parsecs a pixel), so the seam to the rung below comes no lower.
+   */
+  floor_m?: number;
+  /** The widest picture this rung's view can draw (its camera's furthest): the seam from the rung above comes no higher. */
+  widest_m?: number;
   arrive?: Vec3;
   good?: Vec3;
   leave?: Vec3;
@@ -106,9 +113,39 @@ export interface JourneySeam {
   /** Under reduced motion nothing zooms: each view keeps its own width through the fade. */
   out_m?: number;
   in_m?: number;
+  /**
+   * Widths no view draws truthfully (GZB1): the rung above stops at `hi_m`, the rung below starts at `lo_m`. The
+   * journey crosses the gap in one cross-fade of `GAP_SEEN_DECADES`' time, each view held at its own edge, rather
+   * than zooming a picture past what it can say (a galaxy's face blown to white, a system frozen at its widest).
+   */
+  gap?: { hi_m: number; lo_m: number };
 }
 
-export type JourneyLeg = { kind: "move"; t0: number; t1: number; w0: number; w1: number; k: number } | { kind: "rest"; t0: number; t1: number; w: number };
+/** A gap of `D` factors of ten, starting `from` factors of ten into a move, travelled in the time of `seen`. */
+export interface JourneyGap {
+  from: number;
+  D: number;
+  seen: number;
+}
+export type JourneyLeg = { kind: "move"; t0: number; t1: number; w0: number; w1: number; k: number; gaps?: JourneyGap[] } | { kind: "rest"; t0: number; t1: number; w: number };
+/** How many factors of ten of ordinary travel a gap between two rungs takes (GZB1): about a second at stately pace. */
+export const GAP_SEEN_DECADES = 0.5;
+/** A move's factors of ten as travelled in time (gaps shrunk to their `seen`), from real ones, and back. */
+const effOf = (gaps: readonly JourneyGap[] | undefined, p: number): number => {
+  let e = p;
+  for (const g of gaps ?? []) if (p > g.from) e -= Math.min(p - g.from, g.D) * (1 - g.seen / g.D);
+  return e;
+};
+const realOf = (gaps: readonly JourneyGap[] | undefined, e: number): number => {
+  let shift = 0;
+  for (const g of gaps ?? []) {
+    const start = g.from - shift;
+    if (e <= start) break;
+    if (e <= start + g.seen) return g.from + ((e - start) * g.D) / g.seen;
+    shift += g.D - g.seen;
+  }
+  return e + shift;
+};
 
 export interface JourneyNote {
   code: "knowledge" | "held" | "widths" | "landing";
@@ -275,6 +312,8 @@ interface Way {
   /** A seam from entry `seam` to the next. */
   seam?: number;
   entry: number;
+  /** A seam across widths no view draws (GZB1). */
+  gap?: { hi_m: number; lo_m: number };
 }
 
 /** Lay out a journey. Fails only when there is nothing to travel to: a held rung, or no "here" for "from here". */
@@ -344,6 +383,23 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
   for (let i = top - 1; i >= 0; i--) fix(i, stopW[i + 1]!);
   const seamW = entries.slice(1).map((_, i) => Math.sqrt(stopW[i]! * stopW[i + 1]!));
   const n = entries.length;
+  // Where a view says what it can draw (GZB1): the seam moves inside both views' honest widths, and where the one above
+  // stops before the one below can start, the widths between are a gap crossed in one cross-fade. On the way down only.
+  const gapAt: ({ hi_m: number; lo_m: number } | undefined)[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    if (entries[i]!.side === "up" || entries[i + 1]!.side === "up") continue;
+    const room = [stopW[i + 1]! * MIN_STOP_RATIO, stopW[i]! / MIN_STOP_RATIO] as const;
+    const fit = (w: number) => Math.max(room[0], Math.min(room[1], w));
+    const hi = entries[i]!.aim.floor_m ? fit(entries[i]!.aim.floor_m!) : undefined;
+    const lo = entries[i + 1]!.aim.widest_m ? fit(entries[i + 1]!.aim.widest_m!) : undefined;
+    if (hi !== undefined && lo !== undefined && hi > lo * 1.01) {
+      gapAt[i] = { hi_m: hi, lo_m: lo };
+      seamW[i] = Math.sqrt(hi * lo);
+    } else {
+      if (hi !== undefined) seamW[i] = Math.max(seamW[i]!, hi);
+      if (lo !== undefined) seamW[i] = Math.min(seamW[i]!, lo);
+    }
+  }
   let startW = a.from === "here" && ask.start_m && ask.start_m > 0 ? ask.start_m : stopW[0]!;
   let endW = ask.end?.width_m && ask.end.width_m > 0 ? ask.end.width_m : stopW[n - 1]!;
   if (n > 1) {
@@ -380,7 +436,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     ways.push({ w: startW, rest: true, entry: 0, ...(stopsOn(0) ? { stop: 0 } : {}) });
     if (n === 1 && Math.abs(lg(endW / startW)) > 1e-9) ways.push({ w: endW, rest: true, entry: 0 });
     for (let i = 1; i < n; i++) {
-      ways.push({ w: seamW[i - 1]!, rest: false, seam: i - 1, entry: i });
+      ways.push({ w: seamW[i - 1]!, rest: false, seam: i - 1, entry: i, ...(gapAt[i - 1] ? { gap: gapAt[i - 1]! } : {}) });
       if (i === n - 1) ways.push({ w: endW, rest: true, entry: i });
       else if (entries[i]!.side === "turn" || stopsOn(i)) ways.push({ w: stopW[i]!, rest: true, entry: i, ...(stopsOn(i) ? { stop: i } : {}) });
     }
@@ -417,8 +473,22 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     }
   } else {
     const rests = ways.map((w, i) => (w.rest ? i : -1)).filter((i) => i >= 0);
-    const runs = rests.slice(1).map((r, j) => ({ from: rests[j]!, to: r, D: Math.abs(lg(ways[r]!.w / ways[rests[j]!]!.w)) }));
-    const unit = runs.reduce((s, r) => s + unitTime(r.D), 0);
+    const runs = rests.slice(1).map((r, j) => {
+      const from = rests[j]!;
+      const w0 = ways[from]!.w;
+      const D = Math.abs(lg(ways[r]!.w / w0));
+      // The gaps this run crosses, in factors of ten from its start.
+      const gaps: JourneyGap[] = [];
+      for (let wi = from + 1; wi < r; wi++) {
+        const g = ways[wi]!.gap;
+        if (!g) continue;
+        const a0 = Math.abs(lg(g.hi_m / w0));
+        const gD = Math.abs(lg(g.lo_m / g.hi_m));
+        if (gD > GAP_SEEN_DECADES) gaps.push({ from: Math.min(a0, D), D: gD, seen: GAP_SEEN_DECADES });
+      }
+      return { from, to: r, D, gaps, De: effOf(gaps, D) };
+    });
+    const unit = runs.reduce((s, r) => s + unitTime(r.De), 0);
     const kOf = () => {
       if (typeof a.pace === "object") return unit > 0 ? a.pace.total_s / unit : 0;
       if (a.pace === "short") return unit > 0 ? (SHORT_RUNG_S * Math.max(1, n - 1)) / unit : 0;
@@ -437,16 +507,20 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     for (const run of runs) {
       const w0 = ways[run.from]!.w;
       const w1 = ways[run.to]!.w;
-      const dur = unitTime(run.D) * k;
+      const dur = unitTime(run.De) * k;
+      const at = (p: number) => t + timeOf(run.De, effOf(run.gaps, Math.max(0, Math.min(run.D, p)))) * k;
       for (let wi = run.from + 1; wi < run.to; wi++) {
         const wy = ways[wi]!;
         const p = Math.abs(lg(wy.w / w0));
-        const ts = t + timeOf(run.D, p) * k;
-        const lo = Math.min(ts - SEAM_FADE_S / 2, t + timeOf(run.D, Math.max(0, p - SEAM_FADE_DECADES)) * k);
-        const hi = Math.max(ts + SEAM_FADE_S / 2, t + timeOf(run.D, Math.min(run.D, p + SEAM_FADE_DECADES)) * k);
-        seams.push({ from_entry: wy.seam!, to_entry: wy.entry, t: ts, width_m: wy.w, fade: [lo, hi] });
+        const ts = at(p);
+        // A gap's fade spans the gap itself, from the view above's floor to the view below's widest.
+        const pHi = wy.gap ? Math.abs(lg(wy.gap.hi_m / w0)) : p;
+        const pLo = wy.gap ? Math.abs(lg(wy.gap.lo_m / w0)) : p;
+        const lo = Math.min(ts - SEAM_FADE_S / 2, at(pHi - SEAM_FADE_DECADES));
+        const hi = Math.max(ts + SEAM_FADE_S / 2, at(pLo + SEAM_FADE_DECADES));
+        seams.push({ from_entry: wy.seam!, to_entry: wy.entry, t: ts, width_m: wy.w, fade: [lo, hi], ...(wy.gap ? { gap: wy.gap } : {}) });
       }
-      if (dur > 0) legs.push({ kind: "move", t0: t, t1: t + dur, w0, w1, k });
+      if (dur > 0) legs.push({ kind: "move", t0: t, t1: t + dur, w0, w1, k, ...(run.gaps.length ? { gaps: run.gaps } : {}) });
       t += dur;
       restAt(run.to);
     }
@@ -498,7 +572,7 @@ function crossing(plan: JourneyPlan, w: number, t0: number, t1: number): number 
     const hi = Math.max(l.w0, l.w1);
     if (w < lo * 0.977 || w > hi * 1.023) continue;
     const D = Math.abs(lg(l.w1 / l.w0));
-    const tt = l.t0 + timeOf(D, Math.min(D, Math.abs(lg(w / l.w0)))) * l.k;
+    const tt = l.t0 + timeOf(effOf(l.gaps, D), effOf(l.gaps, Math.min(D, Math.abs(lg(w / l.w0))))) * l.k;
     if (tt >= t0 - 1e-9 && tt <= t1 + 1e-9) return tt;
   }
   return null;
@@ -513,7 +587,7 @@ export function widthAt(plan: JourneyPlan, t: number): number {
   if (l.kind === "rest") return l.w;
   if (tt >= l.t1) return l.w1;
   const D = Math.abs(lg(l.w1 / l.w0));
-  const p = travelled(D, (tt - l.t0) / l.k);
+  const p = realOf(l.gaps, travelled(effOf(l.gaps, D), (tt - l.t0) / l.k));
   return l.w0 * 10 ** (l.w1 < l.w0 ? -p : p);
 }
 
@@ -550,7 +624,10 @@ export function journeyAt(plan: JourneyPlan, t: number): JourneyFrame {
     return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity };
   };
   const seam = plan.seams.find((s) => tt > s.fade[0] && tt < s.fade[1]);
-  const views = seam ? [cam(seam.to_entry, seam.in_m ?? w, 1), cam(seam.from_entry, seam.out_m ?? w, 1 - smooth((tt - seam.fade[0]) / (seam.fade[1] - seam.fade[0])))] : [cam(front, w, 1)];
+  // Across a gap each view holds at its own edge (the one above at its floor, the one below at its widest).
+  const inW = seam ? (seam.in_m ?? (seam.gap ? Math.min(w, seam.gap.lo_m) : w)) : w;
+  const outW = seam ? (seam.out_m ?? (seam.gap ? Math.max(w, seam.gap.hi_m) : w)) : w;
+  const views = seam ? [cam(seam.to_entry, inW, 1), cam(seam.from_entry, outW, 1 - smooth((tt - seam.fade[0]) / (seam.fade[1] - seam.fade[0])))] : [cam(front, w, 1)];
   const stop = plan.stops.find((s) => tt >= s.t - 1e-9 && tt <= s.t + (s.hold_s ?? 0) + 1e-9) ?? null;
   const leg = plan.legs.find((l) => tt >= l.t0 && tt < l.t1);
   const moving = !stop && leg?.kind === "move";
