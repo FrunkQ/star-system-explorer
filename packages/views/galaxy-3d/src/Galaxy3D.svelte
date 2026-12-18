@@ -121,7 +121,10 @@
     if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2), (pan = [0, 0]));
   });
   const MIN = $derived(near_kpc ?? outer * 0.12);
-  const MAX = $derived(outer * 8);
+  // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
+  // picture: the port must honour that width, or the galaxy arrives several times too big and then seems to shrink
+  // (GZB1). Hand zooming keeps its own limit.
+  const MAX = $derived(outer * (journey ? 200 : 8));
   const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
   const FOV = (45 * Math.PI) / 180;

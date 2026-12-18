@@ -286,6 +286,9 @@ export interface JourneyRoom {
   set(cam: JourneyCamera): void;
   /** The journey is over: the card's own view, exactly. */
   finish(): void;
+  /** The widest picture the screen drawing this rung can show, metres across, once it is prepared (GZB1: the journey
+   * crosses wider widths than this by one cross-fade instead of holding the screen at its widest). Null: not known. */
+  widest?(r: LadderRung): number | null;
 }
 
 /** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */

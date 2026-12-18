@@ -124,9 +124,10 @@ try {
   }
 
   // The Grand Zoom down to a place (More > Grand Zoom on the Solar System): the web, the galaxies nearby, then our
-  // galaxy on its camera port, closing in on the star cell the system sits in when it has a star slot (GZ13), and at
-  // the end a fade onto the chart room behind, which was on the system all along. Without a slot it stops at the whole
-  // galaxy and says so, never inventing a place.
+  // galaxy on its camera port, closing in on the star cell the system sits in when it has a star slot (GZ13); without
+  // a slot it stays at the whole galaxy and says so, never inventing a place. Then (GZB1) the widths no view draws are
+  // crossed in one fade onto the chart room's own System screen, which the journey carries on down to the view that
+  // was in front, and ends there.
   for (const slotted of [false, true]) {
     const p3 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     p3.on("pageerror", (e) => errors.push(e.message));
@@ -148,17 +149,28 @@ try {
     else assert.match(where, /^none: .*no place in our galaxy/, "no slot: says so, and stops at the whole galaxy");
     await p3.waitForFunction(() => /Zoom in/.test(document.querySelector("[data-journey-go]")?.textContent ?? ""), null, { timeout: 240000 });
     let least = Infinity;
+    let galaxyLeast = Infinity;
+    let roomSeen = false;
     await p3.keyboard.press("Space");
     while (await pl.count()) {
       const w = await p3.locator("[data-journey-width]").getAttribute("data-journey-width").catch(() => null);
       if (w !== null && Number(w) < least) least = Number(w);
+      // The galaxy drawn alone: how close it came before the level below took over.
+      // (The chart room's screen is behind the player, not a layer: while it shows, the player is marked roomy.)
+      const alone = await p3.evaluate(() => (document.querySelector("[data-journey-player].roomy") ? "room" : [...document.querySelectorAll("[data-journey-layer]:not(.hidden)")].map((l) => l.getAttribute("data-journey-layer")).join(" "))).catch(() => "");
+      if (w !== null && alone === "galaxy" && Number(w) < galaxyLeast) galaxyLeast = Number(w);
+      if ((await pl.getAttribute("data-journey-room").catch(() => null)) === "card") roomSeen = true;
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
-    // Closing in ends a few kiloparsecs across (about 1e20 m); without a place it rests at the galaxy's stop (~2e21 m).
-    if (slotted) assert.ok(least <= 20, `closed in to 1e${least} m`);
-    else assert.ok(least >= 21, `stayed at the whole galaxy (1e${least} m)`);
-    // Handed over: the player is gone and the chart room is on the system it was opened on.
+    // The galaxy closes in to its floor, a few kiloparsecs across (about 9e19 m); without a place it stays whole (its
+    // floor is half its stop, about 9e20 m). Either way it never draws closer than that (GZB1: no face blown to white).
+    if (slotted) assert.ok(galaxyLeast <= 20 && galaxyLeast >= 19, `closed in to 1e${galaxyLeast} m`);
+    else assert.ok(galaxyLeast >= 20, `stayed at the whole galaxy (1e${galaxyLeast} m)`);
+    // Then on down through the chart room's System screen to the view in front (a planetary system, under 1e14 m).
+    assert.ok(roomSeen, "carried on down through the chart room's own screen");
+    assert.ok(least <= 14, `ended on the system (1e${least} m)`);
+    // Arrived: the player is gone and the chart room is on the system it was opened on.
     assert.ok(decodeURIComponent(await p3.evaluate(() => location.hash)).includes(sys), "the chart room is on the system");
     assert.ok(await p3.locator("[data-motion]").first().isVisible(), "the system's own screen, already drawn behind");
     await shot(p3, slotted ? "7-grand-zoom-handed-over" : "6-grand-zoom-no-slot");

@@ -43,6 +43,7 @@
     coarse = false,
     oncoarse,
     picture = "proper",
+    handed = false,
   }: {
     session: ViewSession;
     seen: NearbySeen;
@@ -69,6 +70,11 @@
     oncoarse?: (galaxies: number) => void;
     /** Which picture to draw once both are in: the journey keeps the coarse one until it rests (design 6). */
     picture?: "proper" | "coarse";
+    /**
+     * On a journey, our own galaxy has been handed to the level below (grand zoom blends, GZB1): that level draws it
+     * now, at its own size and light, so it is left out here and never drawn twice. One thing, one drawing, by address.
+     */
+    handed?: boolean;
   } = $props();
 
   // Free (GZ5 part 2): the turn the viewer has dragged to, starting from Tilted.
@@ -438,7 +444,9 @@
             {#if (!isTrue || hud) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
           {/each}
           <!-- Our own galaxy at the middle: a disc in our own plane. -->
-          {#if isTrue && homeFace && homeW > 4}
+          {#if handed}
+            <!-- Our galaxy is drawn by the level below (the journey's galaxy level). -->
+          {:else if isTrue && homeFace && homeW > 4}
             <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" style="mix-blend-mode: screen" data-home-galaxy data-home-face />
             {#if homeFace.bulge}{@const bw = 8 * homeFace.bulge.scale_kpc * kpcPx}<image href={homeFace.bulge.url} x={centre.x - bw / 2} y={centre.y - bw / 2} width={bw} height={bw} style="mix-blend-mode: screen" />{/if}
           {:else}
