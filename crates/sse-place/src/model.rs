@@ -196,7 +196,8 @@ impl Model {
             } else {
                 0.0
             };
-            let solid = (1.07 - 0.21 * cmf) * m::pow(core, 1.0 / 3.7) * (1.0 + 0.5 * c.ice);
+            // BE6e: the one rocky radius block, with its core and water.
+            let solid = sse_physics::sizes::rocky_radius_earth(core, cmf, c.ice);
             if c.gas > 0.0 {
                 let env = 2.06
                     * m::pow(core, -0.21)

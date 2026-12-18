@@ -10,7 +10,6 @@
 use crate::{pins, typical_world, CodeSheet, Codes, SegmentPins};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
-use sse_core::math as m;
 use sse_core::Address;
 use sse_formation::history::Manifest;
 use sse_formation::pins::{Pins, WorldPin};
@@ -132,12 +131,17 @@ pub fn luminosity(mass: f64) -> f64 {
         .map_or(0.0, |o| o[0] / l_sun)
 }
 
-/// A rocky world's mass from its radius (Earth units): Zeng, Sasselov and
-/// Jacobsen (2016), ApJ 819, 127, doi:10.3847/0004-637X/819/2/127 (Earth-like
-/// composition, M = R^3.7 to within a few per cent below 1.5 Earth radii).
+/// A rocky world's mass from its radius (Earth units), of Earth's make-up (a
+/// code names a size, not a core): the block `sse.interior.rocky_radius`
+/// asked backwards (BE6e, Zeng, Sasselov and Jacobsen 2016,
+/// doi:10.3847/0004-637X/819/2/127).
 pub fn rocky_mass(radius_earth: f64) -> f64 {
-    m::pow(radius_earth.max(1e-4), 3.7)
+    sse_physics::sizes::rocky_mass_earth(radius_earth.max(1e-4), EARTH_CORE_SHARE, 0.0)
 }
+
+/// Earth's core share of its mass (Stacey and Davis 2008), for a coded world
+/// that names only its size.
+pub const EARTH_CORE_SHARE: f64 = 0.325; // not-sheet: Earth's own make-up for a code with none
 
 /// Escape speed, m/s.
 pub fn escape_speed(mass_kg: f64, radius_m: f64) -> f64 {

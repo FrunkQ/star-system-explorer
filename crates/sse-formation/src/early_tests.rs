@@ -74,7 +74,7 @@ fn photoevaporation_carves_the_radius_valley() {
     // 1 to 5 percent hydrogen spans the sub-Neptune peak Fulton et al. 2017 see
     // (about 2 to 3.5 Earth radii, mode near 2.4).
     for fenv in [0.01, 0.02, 0.05] {
-        let r = rocky_radius(5.0, 0.33) + envelope_thickness(5.0, fenv, 10.0, 5.0);
+        let r = rocky_radius(5.0, 0.33, 0.0) + envelope_thickness(5.0, fenv, 10.0, 5.0);
         assert!((1.9..3.5).contains(&r), "LF14 {fenv}: {r}");
     }
     // A gas-rich body is a giant.

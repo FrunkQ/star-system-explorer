@@ -229,10 +229,12 @@ fn host_l(fits: &Fits, host: &LifeLine, t: f64) -> f64 {
     host.state_at(fits, t).luminosity.max(1.0e-6)
 }
 
-/// Rocky radius (Zeng 2016), the `sse.interior.rocky_radius` atom's relation,
-/// used outside its 1 to 8 Earth-mass validity range as a labelled extrapolation.
-pub fn rocky_radius(mass_earth: f64, cmf: f64) -> f64 {
-    (1.07 - 0.21 * cmf) * m::pow(mass_earth, 1.0 / 3.7)
+/// Rocky radius, Earth radii: the block `sse.interior.rocky_radius` (BE6e,
+/// Zeng 2016 with a water mantle after Zeng et al. 2019) with the world's
+/// own core and water shares, used outside its 1 to 8 Earth-mass validity
+/// range as a labelled extrapolation.
+pub fn rocky_radius(mass_earth: f64, cmf: f64, wf: f64) -> f64 {
+    sse_physics::sizes::rocky_radius_earth(mass_earth, cmf, wf)
 }
 
 /// Lopez and Fortney 2014 envelope thickness, Earth radii (solar metallicity,
@@ -270,8 +272,6 @@ fn xuv_fluence(fits: &Fits, host: &LifeLine, a_au: f64, t0: f64, t_myr: f64) -> 
 
 /// Gas above this fraction of the total makes a giant (the envelope is the planet).
 pub const GIANT_GAS_FRACTION: f64 = 0.5;
-/// Photoevaporation efficiency (Owen and Wu 2017 use about 0.1).
-pub const EFFICIENCY: f64 = 0.1;
 /// Fraction of CO2 that stays in a solidifying mantle (Elkins-Tanton 2008: a
 /// few to tens of percent). Water no longer uses it: its share comes from
 /// solubility, `sse.formation.mantle_water` (HF7.0b).
@@ -295,8 +295,8 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         0.0
     };
     let wf = if solids > 0.0 { water / solids } else { 0.0 };
-    // Solid radius: rock and metal by Zeng, a water mantle adds about half its mass fraction (Zeng et al. 2019: 50 percent water, about 25 percent larger).
-    let solid_radius = rocky_radius(solids.max(1e-6), cmf) * (1.0 + 0.5 * wf);
+    // Solid radius: rock, metal and a water mantle (BE6e, one block).
+    let solid_radius = rocky_radius(solids.max(1e-6), cmf, wf);
 
     let l_form = host_l(fits, host, p.formed_myr.max(1.0));
     let flux = l_form / (p.a_au * p.a_au);
@@ -311,13 +311,19 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         let fenv = p.gas / total;
         let r = (solid_radius + envelope_thickness(solids, fenv, flux, 0.1)) * R_EARTH_M;
         let fluence = xuv_fluence(fits, host, p.a_au, p.formed_myr, 1000.0);
-        let absorbed = EFFICIENCY * fluence * m::PI * r * r;
-        let binding = G * solids * M_EARTH_KG * p.gas * M_EARTH_KG / r;
-        if absorbed > binding {
+        // BE6g: the block `sse.atmosphere.envelope_loss` (Owen and Wu 2017).
+        let kept = sse_physics::run(
+            "sse.atmosphere.envelope_loss",
+            &[fluence, r, solids * M_EARTH_KG, p.gas * M_EARTH_KG],
+        )
+        .ok()
+        .and_then(|o| o.first().copied())
+        .unwrap_or(1.0);
+        if kept <= 0.0 {
             (Envelope::Stripped, 0.0)
         } else {
             // Partial loss: what the energy could lift, a first-order share.
-            (Envelope::Kept, fenv * (1.0 - absorbed / binding))
+            (Envelope::Kept, fenv * kept)
         }
     };
     let radius = match envelope {

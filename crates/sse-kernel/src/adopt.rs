@@ -989,10 +989,9 @@ fn makeup_shares(r: &BTreeMap<String, Value>) -> Option<(f64, f64)> {
 /// K3 (editing design 15): the radius a solid world's mass and makeup give
 /// when none is set: the Zeng, Sasselov and Jacobsen rocky block
 /// (`sse.interior.rocky_radius`) with the core share read from the makeup's
-/// metal against its rock (Earth's 0.32 when no makeup is set), and a water
-/// or ice mantle adding half its mass share to the radius, as formation's
-/// stage 8 does (Zeng et al. 2019: half water by mass is about a quarter
-/// larger). Outside the block's 1 to 8 Earth masses it is an extrapolation,
+/// metal against its rock (Earth's 0.32 when no makeup is set) and its water
+/// or ice share (the block's water mantle, Zeng et al. 2019), the one
+/// writing formation's stage 8 also asks (BE6e). Outside the block's 1 to 8 Earth masses it is an extrapolation,
 /// as in formation. A world mostly of gas gets none: no giant radius block
 /// is in the base pack yet.
 pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Option<f64> {
@@ -1007,8 +1006,9 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
         return None;
     }
     let (cmf, wf) = makeup_shares(r).unwrap_or((0.32, 0.0));
-    let out = sse_physics::run("sse.interior.rocky_radius", &[mass, cmf.min(1.0)]).ok()?;
-    Some(out[0] * (1.0 + 0.5 * wf)).filter(|x| x.is_finite() && *x > 0.0)
+    let out =
+        sse_physics::run("sse.interior.rocky_radius", &[mass, cmf.min(1.0), wf.min(1.0)]).ok()?;
+    Some(out[0]).filter(|x| x.is_finite() && *x > 0.0)
 }
 
 /// SH1: what passes between the world at `a` and its star, from the facts:

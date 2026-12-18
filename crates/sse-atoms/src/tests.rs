@@ -371,8 +371,11 @@ fn bulk_properties_of_earth_mars_and_moon() {
 #[test]
 fn rocky_interiors_of_earth() {
     // Earth: CMF 0.325 (Zeng et al. 2016), core radius 3480 km (PREM).
-    let r = run("sse.interior.rocky_radius", &[M_EARTH, 0.325])[0];
+    let r = run("sse.interior.rocky_radius", &[M_EARTH, 0.325, 0.0])[0];
     close(r, 6.371e6, 0.01, "Earth radius from CMF");
+    // BE6e: a world half water by mass is a quarter larger (Zeng et al. 2019).
+    let wet = run("sse.interior.rocky_radius", &[M_EARTH, 0.325, 0.5])[0];
+    close(wet / r, 1.25, 1e-12, "half water");
     let cmf = run("sse.interior.core_mass_fraction", &[M_EARTH, 6.371e6])[0];
     assert!((cmf - 0.325).abs() < 0.05, "Earth CMF {cmf}");
     let rc = run("sse.interior.core_radius", &[6.371e6, 0.325])[0];

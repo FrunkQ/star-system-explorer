@@ -256,6 +256,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "interior.core_mass_fraction",
         "fraction of the mass in the iron core",
     ),
+    ("interior.water_fraction", "fraction of the mass in water and ice"),
+    ("interior.core_mass", "mass of a world's rock and metal under its gas"),
+    ("atmosphere.envelope_mass", "mass of a world's hydrogen and helium envelope"),
+    ("atmosphere.envelope_kept_share", "share of its gas envelope a world keeps against its star's X-rays"),
+    ("star.xuv_fluence", "X-ray and far-ultraviolet energy a star sends per square metre over a span of time"),
     ("interior.core_radius", "radius of the iron core"),
     (
         "interior.dynamo_density",
@@ -1480,7 +1485,7 @@ fn range_of(kind: &str, _dim: Dimension) -> Option<(f64, f64)> {
         }
         "particle.asymmetry" => Some((-1.0, 1.0)),
         "particle.size_variance" => Some((0.0, 0.5)),
-        "interior.core_mass_fraction" => Some((0.0, 1.0)),
+        "interior.core_mass_fraction" | "interior.water_fraction" => Some((0.0, 1.0)),
         "planetesimal.water_kept_fraction" => Some((0.0, 1.0)),
         _ => None,
     }
