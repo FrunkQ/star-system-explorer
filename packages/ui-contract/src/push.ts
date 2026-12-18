@@ -223,6 +223,32 @@ export async function pollPairing(deviceCode: string, get: Fetch = fetch): Promi
   }
 }
 
+/**
+ * The whole pairing, start to token: shows the code through `onCode`, polls at the store's pace, keeps the connection
+ * on this device when approved. One loop for every sheet that connects (Publish, Report); `wanted` stops it early.
+ */
+export async function pairDevice(o: { onCode: (p: Pairing) => void; wanted?: () => boolean; version?: string; get?: Fetch; sleep?: (ms: number) => Promise<void>; now?: () => number; store?: Pick<Storage, "setItem" | "removeItem"> | null }): Promise<{ ok: true; connected: Connected } | { ok: false; why: string }> {
+  const get = o.get ?? fetch;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = o.now ?? Date.now;
+  const st = await startPairing(get, o.version);
+  if (!st.ok) return st;
+  o.onCode(st.pairing);
+  const until = now() + st.pairing.expires_in * 1000;
+  let wait = Math.max(1, st.pairing.interval) * 1000;
+  while ((o.wanted?.() ?? true) && now() < until) {
+    await sleep(wait);
+    const p = await pollPairing(st.pairing.device_code, get);
+    if (p.status === "ready") {
+      keepConnection(p.connected, o.store === undefined ? (globalThis.localStorage ?? null) : o.store);
+      return { ok: true, connected: p.connected };
+    }
+    if (p.status === "slow_down") wait += 1000;
+    if (p.status === "expired" || p.status === "failed") break;
+  }
+  return { ok: false, why: "The code was not approved in time: connect again" };
+}
+
 /** The device's connection, if any (a browser preference). */
 export function connection(store: Pick<Storage, "getItem"> | null = globalThis.localStorage ?? null): Connected | null {
   try {

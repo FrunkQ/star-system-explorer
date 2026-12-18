@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { LOOP_DAYS, awayState, loopChecks, pickForRun, quietToClose } from "./inbox-lib.mjs";
+import { explorersReporter } from "./explorers-lib.mjs";
 import { api } from "./tars.mjs";
 
 const spec = JSON.parse(readFileSync(new URL("./labels.json", import.meta.url), "utf8"));
@@ -31,7 +32,15 @@ async function issues(repo, label) {
   const out = [];
   for (let page = 1; ; page++) {
     const got = await gh(`repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100&page=${page}`);
-    out.push(...got.filter((i) => !i.pull_request).map((i) => ({ repo, number: i.number, title: i.title, user: i.user.login, created_at: i.created_at, updated_at: i.updated_at, labels: i.labels.map((l) => l.name), url: i.html_url })));
+    // A report Tars filed for an explorer (FB4, explorers.mjs) is from that explorer, named in its body.
+    out.push(
+      ...got
+        .filter((i) => !i.pull_request)
+        .map((i) => {
+          const site = /\[bot\]$/.test(i.user.login) ? explorersReporter(i.body) : null;
+          return { repo, number: i.number, title: i.title, user: site ?? i.user.login, ...(site ? { via: "explorers" } : {}), created_at: i.created_at, updated_at: i.updated_at, labels: i.labels.map((l) => l.name), url: i.html_url };
+        }),
+    );
     if (got.length < 100) return out;
   }
 }
@@ -41,7 +50,7 @@ const all = async (label) => (await Promise.all(spec.repos.map((r) => issues(r, 
 // A parked report comes back once Alex trusts its reporter (17 Dec 2026, issue 1223).
 const reports = [...(await all("new")), ...(await all("parked")).filter((r) => trusted.includes(r.user) && !r.labels.includes("new"))];
 const accounts = {};
-for (const who of new Set(reports.map((r) => r.user))) {
+for (const who of new Set(reports.filter((r) => r.via !== "explorers").map((r) => r.user))) {
   try {
     accounts[who] = (await gh(`users/${who}`)).created_at;
   } catch {

@@ -6,6 +6,8 @@
 // younger than NEW_ACCOUNT_DAYS gets the cheap check only and is parked for Alex's digest. The rest wait for the next
 // run, oldest first. A "needs info" report quiet for QUIET_DAYS is closed.
 
+import { NOTE_MARK } from "./explorers-lib.mjs";
+
 export const LIMITS = Object.freeze({ RUN_MAX: 20, PER_DAY: 3, PER_DAY_TRUSTED: 10, NEW_ACCOUNT_DAYS: 7, QUIET_DAYS: 14 });
 const DAY = 86_400_000;
 
@@ -28,11 +30,14 @@ export function pickForRun({ reports, accounts, trusted, now, limits = LIMITS })
   for (const r of sorted) {
     const who = r.user.toLowerCase();
     const madeAt = accounts[r.user] ?? accounts[who];
-    if (!isTrusted.has(who) && (!madeAt || t - Date.parse(madeAt) < limits.NEW_ACCOUNT_DAYS * DAY)) {
+    // Sent through Explorers (FB4): filed by Tars for a signed-in explorer, after the site's own account check and
+    // daily limit (3, or 10 trusted), so never parked here and counted at the trusted cap.
+    const viaSite = r.via === "explorers";
+    if (!viaSite && !isTrusted.has(who) && (!madeAt || t - Date.parse(madeAt) < limits.NEW_ACCOUNT_DAYS * DAY)) {
       park.push({ ...r, why: madeAt ? "a GitHub account under a week old" : "an account GitHub could not describe" });
       continue;
     }
-    const cap = isTrusted.has(who) ? limits.PER_DAY_TRUSTED : limits.PER_DAY;
+    const cap = viaSite || isTrusted.has(who) ? limits.PER_DAY_TRUSTED : limits.PER_DAY;
     const fromToday = r.created_at.slice(0, 10) === today;
     const used = usedToday.get(who) ?? 0;
     if (take.length >= limits.RUN_MAX || (fromToday && used >= cap)) {
@@ -99,12 +104,14 @@ export function loopChecks({ tracked, bot, told = [] }) {
       continue;
     }
     if (t.status !== 200) continue;
+    // An explorer's answer carried by Tars (FB4) is the reporter speaking, though Tars posted it.
+    const carried = (c) => c.user === bot && c.body.includes(NOTE_MARK);
     let last = -1;
     cs.forEach((c, i) => {
-      if (c.user === bot) last = i;
+      if (c.user === bot && !carried(c)) last = i;
     });
     if (last < 0) continue;
-    const after = cs.slice(last + 1).filter((c) => c.user !== bot && !/\[bot\]$/.test(c.user));
+    const after = cs.slice(last + 1).filter((c) => carried(c) || (c.user !== bot && !/\[bot\]$/.test(c.user)));
     const lateHidden = hidden > 0 && t.updated_at && Date.parse(t.updated_at) > Date.parse(cs[last].created_at) + 5_000;
     if (after.length || lateHidden) {
       replies.push({
@@ -112,7 +119,7 @@ export function loopChecks({ tracked, bot, told = [] }) {
         title: t.title ?? "",
         closed: t.state === "closed",
         labels: t.labels ?? [],
-        from: [...new Set(after.map((c) => c.user))],
+        from: [...new Set(after.map((c) => (carried(c) ? (c.body.match(/^\*\*(\S+)\*\* answered in the app/)?.[1] ?? "an explorer") + " (through Explorers)" : c.user)))],
         since: after[0]?.created_at ?? t.updated_at,
         hidden,
         words: after.map((c) => c.body.slice(0, 600)),

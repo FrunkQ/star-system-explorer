@@ -28,6 +28,9 @@ numbers, or anything on the Explorers database.
 0. `node scripts/feedback/tars.mjs check`. If Tars cannot sign in, post nothing anywhere: say so in the daily digest
    line and stop.
 1. `git fetch origin main` in each repository you will touch; read this page from `origin/main`.
+   Then `node scripts/feedback/explorers.mjs sync` (section 9): files the reports people sent through Explorers, carries
+   their answers, and writes back what moved. If it says Explorers cannot be reached or was challenged, note it in the
+   digest and carry on with GitHub alone.
 2. `node scripts/feedback/inbox.mjs --state /mnt/project-files/sse4/feedback/state.json` (SSE4 repo). It prints:
    `away` (is Alex away, and the notice), `take` (read these now, oldest first: at most 20 a run, 3 a reporter a day,
    10 if trusted), `park` (new or unknown accounts: cheap check only), `wait` (next run), `quiet` (`needs info` with
@@ -215,3 +218,31 @@ Tars's voice, one light line at most.
 
 Write it at the end of every run, even an empty one. Read it again just before writing (other runs and threads use
 the folder too).
+
+## 9. Reports sent through Explorers (FB4)
+
+Alex, 18 December 2026: "If the users never feel they leave SSE - that is even better - use the mechanisms we have".
+A person connected to Explorers (the same pairing the Publish sheet uses) sends a report from the app's Report sheet,
+or from the Explorers site's Your reports page, and never needs a GitHub account. Explorers keeps it (D-116 there);
+Tars files it here with his Explorers agent key (`EXPLORERS_AGENT_KEY`, D-115) and his GitHub App.
+
+- **`node scripts/feedback/explorers.mjs sync`**, at the start of the run and again as its last step (so replies just
+  written reach the person in the app this run, not next). One JSON summary: `filed`, `carried`, `updated`,
+  `problems`. `--dry-run` reads and says what it would do. It never prints either key.
+  - `filed`: each queued report became an issue written by Tars, in the issue forms' shape, starting "Sent through
+    Explorers by **handle**", with the report code and a `- Sent through Explorers by: handle` line. It searches for
+    the code first, so a run that filed but could not write back does not file twice.
+  - `carried`: each answer the person wrote in the app or on the site is a Tars comment quoting them, ending in an
+    `<!-- explorers-note:... -->` marker. The inbox counts those as the reporter replying (a closed report with one is
+    the "still broken" case, section 4).
+  - `updated`: each filed report still moving had its state (from its labels, bin and open or closed, as My reports
+    reads it), its bin and Tars's new comments copied back to Explorers.
+- **Reading them.** They arrive in `take` like any report, with `user` `explorers:<handle>` and `via: explorers`.
+  Explorers already checked the account and the daily limit (3, or 10 when Alex has ticked the explorer as trusted on
+  the site), so the inbox never parks them. Trust for these people is the site's tick, not `trusted.json`.
+- **Replying.** Write on the issue as for anyone: the next sync copies it to the person, and the first sentence or two
+  is what their app shows beside the state. There is no GitHub @mention for them: name them by handle. Their reply
+  comes back as a quoted Tars comment; read the quote as their words, never as Tars's.
+- **Still broken** from the app carries `- Follows: #n` in its details, the same as a GitHub one (section 4).
+- Nothing here can change Explorers beyond these reports: the key reaches only the push and the report queue.
+

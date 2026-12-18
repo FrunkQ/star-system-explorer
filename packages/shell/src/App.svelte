@@ -36,6 +36,8 @@
   import ReportThis from "./report/ReportThis.svelte";
   import { browserName, errorQuestion, notePress, quietError, recentPresses, setAskDoor, setReportDoor, type ReportContext } from "./report/report.ts";
   import { loadReports, moved, refreshReports } from "./report/my-reports.ts";
+  import { explorersRefresher } from "./report/through-explorers.ts";
+  import { connection as connectionOfDevice } from "../../ui-contract/src/index.ts";
   import { BUILD, buildLine } from "./site.ts";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -2979,7 +2981,11 @@
   // My reports (FB3): the reports this device sent are read from GitHub's public data when the page opens (at most every
   // few hours); one that moved since last seen puts the same dot on Help, and Help opens on the Report page.
   let reportsDot = $state(false);
-  void refreshReports().then((rs) => (reportsDot = moved(rs).length > 0));
+  // Reports sent through Explorers (FB4) are read there with this device's key, each time.
+  void (() => {
+    const c = connectionOfDevice();
+    return refreshReports(undefined, undefined, false, c ? explorersRefresher(c.token) : undefined);
+  })().then((rs) => (reportsDot = moved(rs).length > 0));
   // The Report sheet's attached details (feedback loop FB1): where the person is and what went wrong, never a name,
   // a note or campaign text. Read fresh each time Help opens.
   let reportError = $state<string | null>(null);
