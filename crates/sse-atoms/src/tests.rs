@@ -216,33 +216,40 @@ fn every_port_kind_is_described_and_dimensionally_consistent() {
 
 // ---- stars --------------------------------------------------------------
 
+/// BE6d: the main-sequence blocks are Hurley, Pols and Tout 2000 (the
+/// fits themselves, bit for bit), and give the Sun today.
 #[test]
-fn star_luminosity_reproduces_eker_2018() {
-    // Formula reproduction (Eker et al. 2018 table 4) and the Sun.
-    let l = |ms: f64| run("sse.star.ms_luminosity", &[ms * M_SUN])[0] / L_SUN;
-    close(l(1.0), m::pow(10.0, -0.007), 1e-12, "1 M☉");
+fn star_blocks_are_hurley_and_tout() {
+    let myr = 1e6 * JULIAN_YEAR;
+    let z = crate::hurley::Z_SUN;
+    for (ms, t) in [(1.0, 4570.0), (2.0, 100.0), (0.3, 1000.0), (10.0, 5.0)] {
+        let f = crate::hurley::Fits::new(z);
+        let (l, r) = f.ms_state(ms, t).unwrap();
+        let lum = run("sse.star.ms_luminosity", &[ms * M_SUN, z, t * myr]);
+        close(lum[0], l * L_SUN, 1e-12, "luminosity");
+        close(lum[1], f.t_ms(ms) * myr, 1e-12, "lifetime");
+        let rad = run("sse.star.ms_radius", &[ms * M_SUN, z, t * myr])[0];
+        close(rad, r * R_SUN, 1e-12, "radius");
+    }
+    let sun = run("sse.star.ms_luminosity", &[M_SUN, z, 4570.0 * myr]);
+    close(sun[0] / L_SUN, 1.0, 0.05, "Sun (IAU 2015 B3 L☉)");
+    close(sun[1] / GYR, 10.0, 0.15, "Sun's main-sequence life");
     close(
-        l(2.0),
-        m::pow(10.0, 4.329 * m::log10(2.0) + 0.010),
-        1e-12,
-        "2 M☉",
+        run("sse.star.ms_radius", &[M_SUN, z, 4570.0 * myr])[0] / R_SUN,
+        1.0,
+        0.05,
+        "Sun's radius",
     );
-    close(
-        l(0.3),
-        m::pow(10.0, 2.028 * m::log10(0.3) - 0.976),
-        1e-12,
-        "0.3 M☉",
-    );
-    close(l(10.0), m::pow(10.0, 2.865 + 1.105), 1e-12, "10 M☉");
-    close(l(1.0), 1.0, 0.03, "Sun (IAU 2015 B3 L☉)");
-}
-
-#[test]
-fn star_radius_reproduces_demircan_kahraman_1991() {
-    let r = |ms: f64| run("sse.star.ms_radius", &[ms * M_SUN])[0] / R_SUN;
-    close(r(1.0), 1.06, 1e-12, "1 M☉");
-    close(r(4.0), 1.33 * m::pow(4.0, 0.555), 1e-12, "4 M☉");
-    close(r(1.0), 1.0, 0.07, "Sun");
+    // The young Sun was fainter (about 70 percent of today's light).
+    let young = run("sse.star.ms_luminosity", &[M_SUN, z, 0.0])[0] / sun[0];
+    assert!(young > 0.65 && young < 0.8, "zero-age Sun {young}");
+    // A 2 M☉ star burns out in about 1 Gyr.
+    let t2 = run("sse.star.ms_luminosity", &[2.0 * M_SUN, z, 0.0])[1] / GYR;
+    assert!(t2 > 0.7 && t2 < 1.5, "2 M☉ lifetime {t2} Gyr");
+    // Past the main sequence: refused, not guessed.
+    let reg = registry();
+    let a = reg.get("sse.star.ms_luminosity").unwrap();
+    assert!(a.eval(&[M_SUN, z, 13_000.0 * myr], &[]).is_err());
 }
 
 #[test]
@@ -250,29 +257,6 @@ fn star_effective_temperature_of_the_sun() {
     // IAU 2015 B3: nominal T_eff of the Sun 5772 K from nominal L and R.
     let t = run("sse.star.effective_temperature", &[L_SUN, R_SUN])[0];
     close(t, 5772.0, 2e-4, "Sun T_eff");
-}
-
-#[test]
-fn star_lifetime_and_brightening() {
-    let life = run("sse.star.ms_lifetime", &[M_SUN, L_SUN])[0];
-    close(life / GYR, 10.0, 1e-12, "Sun lifetime");
-    // A 2 M☉ star burns out in about 1 Gyr.
-    let l2 = run("sse.star.ms_luminosity", &[2.0 * M_SUN])[0];
-    let t2 = run("sse.star.ms_lifetime", &[2.0 * M_SUN, l2])[0] / GYR;
-    assert!(t2 > 0.7 && t2 < 1.3, "2 M☉ lifetime {t2} Gyr");
-    // Gough 1981: the zero-age Sun had about 70 percent of today's light.
-    let at = |age: f64| {
-        run(
-            "sse.star.ms_luminosity_at_age",
-            &[L_SUN, age * GYR, 10.0 * GYR],
-        )[0]
-    };
-    close(at(4.57), L_SUN, 1e-12, "today");
-    close(at(0.0) / L_SUN, 1.0 / 1.4, 1e-12, "zero age");
-    // Out of the main sequence: refused, not guessed.
-    let reg = registry();
-    let a = reg.get("sse.star.ms_luminosity_at_age").unwrap();
-    assert!(a.eval(&[L_SUN, 11.0 * GYR, 10.0 * GYR], &[0.457]).is_err());
 }
 
 // ---- orbits -------------------------------------------------------------
@@ -392,8 +376,11 @@ fn bulk_properties_of_earth_mars_and_moon() {
 #[test]
 fn rocky_interiors_of_earth() {
     // Earth: CMF 0.325 (Zeng et al. 2016), core radius 3480 km (PREM).
-    let r = run("sse.interior.rocky_radius", &[M_EARTH, 0.325])[0];
+    let r = run("sse.interior.rocky_radius", &[M_EARTH, 0.325, 0.0])[0];
     close(r, 6.371e6, 0.01, "Earth radius from CMF");
+    // BE6e: a world half water by mass is a quarter larger (Zeng et al. 2019).
+    let wet = run("sse.interior.rocky_radius", &[M_EARTH, 0.325, 0.5])[0];
+    close(wet / r, 1.25, 1e-12, "half water");
     let cmf = run("sse.interior.core_mass_fraction", &[M_EARTH, 6.371e6])[0];
     assert!((cmf - 0.325).abs() < 0.05, "Earth CMF {cmf}");
     let rc = run("sse.interior.core_radius", &[6.371e6, 0.325])[0];
@@ -468,7 +455,7 @@ fn io_tidal_heating() {
     // and observed heat flow (0.93 ± 0.19) × 10¹⁴ W.
     let p = run(
         "sse.tides.eccentricity_heating",
-        &[M_JUP, 1.8216e6, 4.217e8, 0.0041],
+        &[M_JUP, 8.93e22, 1.8216e6, 4.217e8, 0.0041, 0.015],
     )[0];
     close(p, 0.93e14, 0.2, "Io heating");
 }
@@ -578,11 +565,15 @@ fn locking_time_formula() {
         1.7374e6,
         M_EARTH,
     );
-    let t = run("sse.tides.locking_time", &[w, a, mb, r, mh])[0];
+    // BE6f: the Moon's own moment factor 0.393 and k2/Q 0.024 / 38
+    // (Williams et al. 2014, GRAIL and lunar laser ranging).
+    let (c, kq) = (0.393, 0.024 / 38.0);
+    let t = run("sse.tides.locking_time", &[w, a, mb, r, mh, c, kq])[0];
     let (a6, r5) = (a * a * a * a * a * a, r * r * r * r * r);
-    let want = w * a6 * 0.4 * mb * r * r * 100.0 / (3.0 * G * mh * mh * 0.3 * r5);
+    let want = w * a6 * c * mb * r * r / (3.0 * G * mh * mh * kq * r5);
     close(t, want, 1e-12, "Gladman eq. 9");
-    // The Moon at today's distance locks in tens of millions of years.
+    // The Moon at today's distance locks in tens to hundreds of millions of
+    // years.
     let yr = t / JULIAN_YEAR;
     assert!(yr > 1e6 && yr < 1e9, "Moon locking time {yr} yr");
 }
@@ -1131,12 +1122,6 @@ fn old(id: &str, i: &[f64], p: &[f64]) -> Result<Vec<f64>, sse_flow::AtomError> 
             let rs = positive(i[2], "satellite density")?;
             vec![p[0] * r * m::cbrt(rp / rs)]
         }
-        "sse.star.ms_lifetime" => {
-            let m_sun = sse_core::quantity::consts::GM_SUN / sse_core::quantity::consts::G;
-            let ms = positive(i[0], "mass")? / m_sun;
-            let ls = positive(i[1], "luminosity")? / sse_core::quantity::consts::L_SUN;
-            vec![p[0] * ms / ls]
-        }
         _ => unreachable!(),
     })
 }
@@ -1154,7 +1139,6 @@ fn formula_blocks_give_the_old_bits_and_refusals() {
         "sse.orbit.apsides",
         "sse.orbit.hill_radius",
         "sse.orbit.roche_limit",
-        "sse.star.ms_lifetime",
     ];
     // Values over many decades, and the refusals at zero and below.
     let mut xs = vec![0.0, -1.0, -0.0];
@@ -1723,35 +1707,22 @@ fn the_dipole_ratio_constant_is_the_blocks_default() {
     assert_eq!(k, crate::magnetic::DIPOLE_RATIO);
 }
 
-/// The inertia blocks give the same C as `inertia`'s sums; Earth's comes
-/// out a few per cent over its measured 0.3307 (no self-compression), the
-/// coreless Moon near a uniform ball's 0.4, a giant at the polytrope's 0.261.
+/// The inertia blocks (the only writing since BE6f): Earth's comes out a
+/// few per cent over its measured 0.3307 (no self-compression), the coreless
+/// Moon at a uniform ball's 0.4, a giant at the polytrope's 0.261, a core
+/// too big for its world as a uniform ball.
 #[test]
-fn inertia_blocks_match_their_sums() {
-    use crate::inertia as ia;
-    for (q, rc, r) in [
-        (0.325, 3.48e6, 6.371e6),
-        (0.24, 1.83e6, 3.39e6),
-        (0.0, 0.0, 1.7374e6),
-        (0.5, 7.0e6, 6.0e6),
-    ] {
-        let got = run("sse.interior.inertia_two_layer", &[q, rc, r])[0];
-        assert!(
-            (got - ia::two_layer(q, rc, r)).abs() < 1e-12,
-            "{q} {rc} {r}: {got}"
-        );
-    }
-    let earth = ia::two_layer(0.325, 3.48e6, 6.4e6);
+fn inertia_blocks_give_known_worlds() {
+    let two = |q: f64, rc: f64, r: f64| run("sse.interior.inertia_two_layer", &[q, rc, r])[0];
+    let earth = two(0.325, 3.48e6, 6.4e6);
     assert!(earth > 0.3307 && earth < 0.36, "{earth}");
-    assert!((ia::two_layer(0.0, 0.0, 1.7e6) - 0.4).abs() < 1e-12);
-    for z in [0.0, 0.1, 0.25] {
-        let got = run("sse.interior.inertia_giant", &[z])[0];
-        assert!(
-            (got - ia::giant(z, ia::CORE_SHARE)).abs() < 1e-12,
-            "{z}: {got}"
-        );
-    }
-    assert!((ia::giant(0.0, 0.5) - 0.2614).abs() < 1e-4);
+    assert!((two(0.0, 0.0, 1.7e6) - 0.4).abs() < 1e-12);
+    assert!((two(0.5, 7.0e6, 6.0e6) - 0.4).abs() < 1e-12);
+    let mars = two(0.24, 1.83e6, 3.39e6);
+    assert!(mars > 0.34 && mars < 0.4, "{mars}");
+    let giant = run("sse.interior.inertia_giant", &[0.0])[0];
+    assert!((giant - 0.2614).abs() < 1e-4, "{giant}");
+    assert!(run("sse.interior.inertia_giant", &[0.25])[0] < giant);
 }
 
 #[test]

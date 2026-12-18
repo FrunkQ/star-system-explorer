@@ -129,10 +129,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
             law: "stellar homology, R ∝ G M at a fixed ignition energy (Adams 2008, doi:10.1088/1475-7516/2008/08/010)",
         },
     ),
-    // t = t☉ (M/M☉)/(L/L☉): the energy per kilogram of fuel is nuclear, so
-    // the lifetime moves only through the luminosity it is given.
-    ("sse.star.ms_lifetime", Reach::Follows(&[])),
-    ("sse.star.ms_luminosity_at_age", Reach::Follows(&[])),
     // MP17a: the Look up block gives whatever the stacked sheet holds, so a
     // changed constant or material value reaches it directly.
     ("sse.reference.lookup", Reach::Follows(&[])),

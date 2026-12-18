@@ -15,6 +15,12 @@
      "unit": "m_sun"
     },
     {
+     "input": "metallicity",
+     "from": "const",
+     "value": 0.0142,
+     "unit": "one"
+    },
+    {
      "input": "age",
      "from": "now",
      "scale": 1000000000.0,
@@ -25,7 +31,7 @@
     {
      "field": "luminosity_sun",
      "label": "Luminosity now",
-     "kind": "star.luminosity_at_age",
+     "kind": "star.luminosity",
      "scale": {"sheet": "constants/L_sun"},
      "unit": "L☉",
      "digits": 3

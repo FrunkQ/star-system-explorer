@@ -27,6 +27,34 @@ pub const Z_REF: f64 = 0.02;
 /// which read the Sun as metal-poor ([Fe/H] -0.15) and 13 percent too bright.
 pub const Z_SUN: f64 = 0.0142;
 
+/// The fits for metal share `z`, worked once and kept: a star's block runs
+/// once per star asked, and most stars share a handful of compositions, so the
+/// coefficients (a few hundred sums) are kept by `z`'s exact bits, the newest
+/// 16, per thread (one in the browser).
+pub fn fits_for(z: f64) -> std::rc::Rc<Fits> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    thread_local! {
+        static KEPT: RefCell<Vec<(u64, Rc<Fits>)>> = const { RefCell::new(Vec::new()) };
+    }
+    let key = z.to_bits();
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        if let Some(i) = k.iter().position(|(b, _)| *b == key) {
+            let hit = k.remove(i);
+            let f = hit.1.clone();
+            k.push(hit);
+            return f;
+        }
+        let f = Rc::new(Fits::new(z));
+        if k.len() >= 16 {
+            k.remove(0);
+        }
+        k.push((key, f.clone()));
+        f
+    })
+}
+
 /// The fits' Z for a measured metal mass fraction (the same [Fe/H]).
 pub fn fit_z(z: f64) -> f64 {
     z * Z_REF / Z_SUN
@@ -42,6 +70,7 @@ fn poly(c: &[f64], s: usize, n: usize, x: f64) -> f64 {
     v
 }
 
+// plumbing: the pinned power, named short for the fits' long sums
 fn pw(x: f64, y: f64) -> f64 {
     m::pow(x, y)
 }
@@ -62,6 +91,7 @@ pub struct Fits {
 
 impl Fits {
     /// The fits for a star of measured metal mass fraction `z`.
+    // code block: sse.star.ms_luminosity
     pub fn new(z_measured: f64) -> Self {
         let z = fit_z(z_measured);
         let lzs = m::log10(z / Z_REF);
@@ -251,6 +281,7 @@ impl Fits {
     }
 
     /// ZAMS luminosity (Tout et al. 1996 eq. 1).
+    // code block: sse.star.ms_luminosity
     pub fn l_zams(&self, mass: f64) -> f64 {
         let a = &self.a;
         let mx = m::sqrt(mass);
@@ -264,6 +295,7 @@ impl Fits {
     }
 
     /// ZAMS radius (Tout et al. 1996 eq. 2).
+    // code block: sse.star.ms_radius
     pub fn r_zams(&self, mass: f64) -> f64 {
         let a = &self.a;
         let mx = m::sqrt(mass);
@@ -425,6 +457,7 @@ impl Fits {
         v.max(0.0)
     }
 
+    // code block: sse.star.ms_radius
     fn r_hook(&self, mass: f64) -> f64 {
         let a = &self.a;
         let mhook = self.zpars[1];
@@ -458,6 +491,7 @@ impl Fits {
 
     /// Luminosity and radius on the main sequence at age `t` Myr (`hrdiag`,
     /// HPT00 eqs. 12 and 13 with the hook terms). `None` past the main sequence.
+    // code block: sse.star.ms_luminosity
     pub fn ms_state(&self, mass: f64, t: f64) -> Option<(f64, f64)> {
         let tbgb = self.t_bgb(mass);
         let tm = self.t_ms(mass);

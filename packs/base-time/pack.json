@@ -17,7 +17,7 @@
       "shape": "line",
       "anchor": "system.birth",
       "tau": {
-       "block": "sse.star.ms_lifetime",
+       "block": "sse.star.ms_luminosity",
        "output": "lifetime"
       },
       "subjects": [
@@ -25,7 +25,8 @@
         "says": "the Sun",
         "inputs": {
          "mass": "sheet/M_sun",
-         "luminosity": "sheet/L_sun"
+         "metallicity": "sheet/Z_sun",
+         "age": "sheet/age_sun"
         }
        }
       ],

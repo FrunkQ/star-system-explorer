@@ -78,6 +78,10 @@ pub const T_SUN: f64 = 5772.0;
 pub const P_ROT_SUN: f64 = 2192832.0;
 /// `S_sun`: nominal total solar irradiance (W m-2; iau2015b3).
 pub const S_SUN: f64 = 1361.0;
+/// `Z_sun`: protosolar metal mass fraction (1; asplund2009).
+pub const Z_SUN: f64 = 0.0142;
+/// `age_sun`: age of the Sun (oldest solids) (s; bouvier2010).
+pub const AGE_SUN: f64 = 1.4416142832e+17;
 /// `GM_earth`: nominal Earth mass parameter (m3 s-2; iau2015b3).
 pub const GM_EARTH: f64 = 398600400000000.0;
 /// `M_earth`: Earth mass (kg; iau2015b3).
@@ -156,7 +160,7 @@ pub const SIGMA_DM: f64 = 0.0;
 pub const M_FDM: f64 = 0.0;
 
 /// Every constant above by its sheet id, in sheet order.
-pub const ALL: [(&str, f64); 74] = [
+pub const ALL: [(&str, f64); 76] = [
     ("c", C),
     ("h", H),
     ("hbar", HBAR),
@@ -193,6 +197,8 @@ pub const ALL: [(&str, f64); 74] = [
     ("T_sun", T_SUN),
     ("P_rot_sun", P_ROT_SUN),
     ("S_sun", S_SUN),
+    ("Z_sun", Z_SUN),
+    ("age_sun", AGE_SUN),
     ("GM_earth", GM_EARTH),
     ("M_earth", M_EARTH),
     ("R_earth_equatorial", R_EARTH_EQUATORIAL),
@@ -509,6 +515,30 @@ pub mod molar_mass {
     pub const N2O4: f64 = 0.09201000000000001;
     /// h2o2.
     pub const H2O2: f64 = 0.034014;
+    /// f2.
+    pub const F2: f64 = 0.037996806323999995;
+    /// hf.
+    pub const HF: f64 = 0.020006403162;
+    /// i2.
+    pub const I2: f64 = 0.25380894;
+    /// hno3.
+    pub const HNO3: f64 = 0.063012;
+    /// b5h9.
+    pub const B5H9: f64 = 0.063122;
+    /// b2o3.
+    pub const B2O3: f64 = 0.069617;
+    /// clf3.
+    pub const CLF3: f64 = 0.09244520948599999;
+    /// cl2.
+    pub const CL2: f64 = 0.0709;
+    /// n2o.
+    pub const N2O: f64 = 0.044013;
+    /// al.
+    pub const AL: f64 = 0.0269815384;
+    /// h.
+    pub const H: f64 = 0.001008;
+    /// li.
+    pub const LI: f64 = 0.00694;
     /// c2h6.
     pub const C2H6: f64 = 0.03007;
     /// c3h8.
@@ -601,6 +631,10 @@ pub mod density_solid {
     pub const H2S: f64 = 1120.0;
     /// nh4sh (fudge-register).
     pub const NH4SH: f64 = 1170.0;
+    /// i2 (fudge-register).
+    pub const I2: f64 = 4933.0;
+    /// al (fudge-register).
+    pub const AL: f64 = 2700.0;
     /// p2h4 (crc-ph3).
     pub const P2H4: f64 = 1010.0;
 }
@@ -631,6 +665,18 @@ pub mod density_liquid {
     pub const N2O4: f64 = 1450.0;
     /// h2o2 (evonik-h2o2).
     pub const H2O2: f64 = 1450.0;
+    /// f2 (fudge-register).
+    pub const F2: f64 = 1505.0;
+    /// hno3 (fudge-register).
+    pub const HNO3: f64 = 1513.0;
+    /// b5h9 (fudge-register).
+    pub const B5H9: f64 = 618.0;
+    /// clf3 (fudge-register).
+    pub const CLF3: f64 = 1770.0;
+    /// n2o (fudge-register).
+    pub const N2O: f64 = 1220.0;
+    /// li (fudge-register).
+    pub const LI: f64 = 512.0;
     /// c2h6 (buecker-wagner2006).
     pub const C2H6: f64 = 651.527;
     /// c3h8 (lemmon2009-propane).
@@ -719,6 +765,16 @@ pub mod isotope_half_life_s {
     pub const RA226: f64 = 50492160000.0;
     /// rn222 (nubase2020).
     pub const RN222: f64 = 330350.4;
+    /// pu238 (nubase2020).
+    pub const PU238: f64 = 2767601520.0;
+    /// pu239 (nubase2020).
+    pub const PU239: f64 = 760853736000.0;
+    /// po210 (nubase2020).
+    pub const PO210: f64 = 11955686.4;
+    /// am241 (nubase2020).
+    pub const AM241: f64 = 13651817760.0;
+    /// np237 (nubase2020).
+    pub const NP237: f64 = 67659494400000.0;
 }
 
 /// Decay heat, W per kg of the isotope, by isotope (the sheet's isotopes).

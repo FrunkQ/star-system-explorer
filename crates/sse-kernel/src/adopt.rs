@@ -989,10 +989,9 @@ fn makeup_shares(r: &BTreeMap<String, Value>) -> Option<(f64, f64)> {
 /// K3 (editing design 15): the radius a solid world's mass and makeup give
 /// when none is set: the Zeng, Sasselov and Jacobsen rocky block
 /// (`sse.interior.rocky_radius`) with the core share read from the makeup's
-/// metal against its rock (Earth's 0.32 when no makeup is set), and a water
-/// or ice mantle adding half its mass share to the radius, as formation's
-/// stage 8 does (Zeng et al. 2019: half water by mass is about a quarter
-/// larger). Outside the block's 1 to 8 Earth masses it is an extrapolation,
+/// metal against its rock (Earth's 0.32 when no makeup is set) and its water
+/// or ice share (the block's water mantle, Zeng et al. 2019), the one
+/// writing formation's stage 8 also asks (BE6e). Outside the block's 1 to 8 Earth masses it is an extrapolation,
 /// as in formation. A world mostly of gas gets none: no giant radius block
 /// is in the base pack yet.
 pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Option<f64> {
@@ -1007,8 +1006,12 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
         return None;
     }
     let (cmf, wf) = makeup_shares(r).unwrap_or((0.32, 0.0));
-    let out = sse_physics::run("sse.interior.rocky_radius", &[mass, cmf.min(1.0)]).ok()?;
-    Some(out[0] * (1.0 + 0.5 * wf)).filter(|x| x.is_finite() && *x > 0.0)
+    let out = sse_physics::run(
+        "sse.interior.rocky_radius",
+        &[mass, cmf.min(1.0), wf.min(1.0)],
+    )
+    .ok()?;
+    Some(out[0]).filter(|x| x.is_finite() && *x > 0.0)
 }
 
 /// SH1: what passes between the world at `a` and its star, from the facts:
@@ -1249,13 +1252,17 @@ fn bodies_from_facts(
         };
         // A catalogued world brings what was measured: its own Bond albedo,
         // its mean surface temperature and its air. Only what is missing is
-        // estimated (equilibrium with the star, the pack's greenhouse).
+        // estimated (equilibrium with the star, warmed by its own air).
         let measured_albedo = r
             .get("body.albedo")
             .and_then(as_f64)
             .filter(|x| (0.0..1.0).contains(x));
         let albedo = measured_albedo.unwrap_or(s.albedo_default);
-        let greenhouse = if oceans > 0.0 { s.greenhouse_k } else { 0.0 };
+        let pressure_pa = r
+            .get("atmosphere.surface_pressure")
+            .and_then(as_f64)
+            .unwrap_or(0.0)
+            .max(0.0);
         let t_eq = bare_temperature_k(teff, r_star, a_star, albedo);
         // A measured mean temperature belongs to the world it was measured
         // on. Typed by the GM, it stands as typed. Catalogued, it holds the
@@ -1267,7 +1274,8 @@ fn bodies_from_facts(
             .and_then(as_f64)
             .filter(|t| *t > 0.0);
         let t_surface_k = match measured {
-            None => t_eq + greenhouse,
+            // BE6b: the grey greenhouse of the world's own air.
+            None => sse_physics::warmth::under_air_k(t_eq, pressure_pa),
             Some(t) => {
                 let cat = catalogued.get(a);
                 let same = cat
@@ -1283,11 +1291,6 @@ fn bodies_from_facts(
                 }
             }
         };
-        let pressure_pa = r
-            .get("atmosphere.surface_pressure")
-            .and_then(as_f64)
-            .unwrap_or(0.0)
-            .max(0.0);
         let measured_core = r
             .get("interior.core_mass_fraction")
             .and_then(as_f64)
@@ -1455,8 +1458,10 @@ fn bodies_from_facts(
         // GH1: an estimated temperature (no measured one) warmed by a
         // giant's own heat, as its star warms it.
         if measured.is_none() {
-            let t =
-                sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq) + greenhouse;
+            let t = sse_physics::warmth::under_air_k(
+                sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq),
+                pressure_pa,
+            );
             if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut body.climate {
                 *t_surface_k = t;
             }
@@ -2569,7 +2574,7 @@ pub(crate) fn resolved_system(
     // Every world's moment of inertia factor (for flattening and
     // precession), unless the record holds a measured one.
     for (b, e) in bodies.iter().zip(&envelopes) {
-        if let Some(c) = inertia_factor(b, e) {
+        if let Some(c) = inertia_factor(b, e, &s) {
             facts
                 .entry(b.address.clone())
                 .or_default()
@@ -3006,28 +3011,18 @@ pub(crate) fn unhex(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// A world's moment of inertia factor C = I/(M R²): a giant as an n = 1
-/// polytrope less its heavy-element core (`sse.interior.inertia_giant`, its
-/// heavy share from the mass-metallicity relation at the default star), a
-/// world with an iron core as core and mantle (`sse.interior.inertia_two_layer`).
+/// A world's moment of inertia factor C = I/(M R²), by its own make-up
+/// (`sse_surface::moment_factor`, BE6f). None for a solid world with no
+/// iron core worked out.
 pub(crate) fn inertia_factor(
     b: &sse_surface::Body,
     e: &sse_surface::SurfaceEnvelope,
+    s: &sse_surface::SurfaceSettings,
 ) -> Option<f64> {
-    use sse_atoms::{inertia as ia, matter as mt};
-    if b.deep_envelope {
-        let z = mt::heavy_element_share(
-            DEFAULT_Z,
-            b.mass_earth * sse_core::sheet::M_EARTH,
-            sse_core::sheet::M_JUP,
-            mt::GIANT_METAL_COEFFICIENT,
-            mt::GIANT_METAL_SLOPE,
-        );
-        return Some(ia::giant(z, ia::CORE_SHARE));
+    if !b.deep_envelope && e.core.is_none() {
+        return None;
     }
-    let c = e.core.as_ref()?;
-    let r = b.radius_earth * R_EARTH;
-    (r > 0.0).then(|| ia::two_layer(b.core_mass_fraction, c.core_radius_km * 1000.0, r))
+    Some(sse_surface::moment_factor(&s.core, b)).filter(|c| *c > 0.0)
 }
 
 /// Spread of the dipolar planets' dipole tilts, degrees (Earth 9.4,

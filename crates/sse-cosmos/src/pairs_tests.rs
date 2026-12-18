@@ -100,7 +100,8 @@ fn orbits_are_born_detached_and_hierarchical() {
                 } else {
                     // Periastron outside both stars' lobes times the fill.
                     let peri = c.a_au * (1.0 - c.e);
-                    let r = sse_atoms::star::radius_solar(c.mass_msun.max(m1))
+                    let big = c.mass_msun.max(m1);
+                    let r = sse_atoms::hurley::Fits::new(sse_atoms::hurley::Z_SUN).r_zams(big)
                         * sse_core::sheet::R_SUN
                         / sse_core::sheet::AU;
                     assert!(peri > r, "{m1} {c:?}");

@@ -18,6 +18,7 @@ pub mod extinction;
 pub mod field;
 pub mod formulas;
 pub mod heat;
+pub mod hurley;
 pub mod ice_ground;
 pub mod inertia;
 pub mod layers;
@@ -193,11 +194,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ),
     (
         "star.luminosity",
-        "bolometric luminosity, typical for the star's mass on the main sequence",
-    ),
-    (
-        "star.luminosity_at_age",
-        "bolometric luminosity at the star's present age",
+        "bolometric luminosity of a star at its age",
     ),
     ("star.radius", "photospheric radius of a star"),
     (
@@ -259,6 +256,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "interior.core_mass_fraction",
         "fraction of the mass in the iron core",
     ),
+    ("interior.water_fraction", "fraction of the mass in water and ice"),
+    ("interior.core_mass", "mass of a world's rock and metal under its gas"),
+    ("atmosphere.envelope_mass", "mass of a world's hydrogen and helium envelope"),
+    ("atmosphere.envelope_kept_share", "share of its gas envelope a world keeps against its star's X-rays"),
+    ("star.xuv_fluence", "X-ray and far-ultraviolet energy a star sends per square metre over a span of time"),
     ("interior.core_radius", "radius of the iron core"),
     (
         "interior.dynamo_density",
@@ -285,6 +287,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("element.core_share", "share of a body's element held in its core"),
     ("element.crust_enrichment", "an element's concentration in crust over its concentration in mantle"),
     ("interior.crust_fraction", "the crust's mass share of a body's silicate"),
+    ("interior.tidal_k2_over_q", "how strongly a world flexes under a tide and turns it to heat: its Love number k2 over its quality factor Q"),
     ("element.crust_share", "share of the silicate's element held in the crust"),
     ("interior.silicate_mass", "mass of a body's silicate (mantle and crust)"),
     ("star.metallicity_z", "a star's share of heavy elements by mass"),
@@ -1482,7 +1485,7 @@ fn range_of(kind: &str, _dim: Dimension) -> Option<(f64, f64)> {
         }
         "particle.asymmetry" => Some((-1.0, 1.0)),
         "particle.size_variance" => Some((0.0, 0.5)),
-        "interior.core_mass_fraction" => Some((0.0, 1.0)),
+        "interior.core_mass_fraction" | "interior.water_fraction" => Some((0.0, 1.0)),
         "planetesimal.water_kept_fraction" => Some((0.0, 1.0)),
         _ => None,
     }

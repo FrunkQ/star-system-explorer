@@ -54,10 +54,11 @@ fn a_v3_water_ammonia_world_keeps_its_sea_liquid() {
 
 /// The same physics over another row: a V3 methane sea far out is liquid
 /// methane, from methane's own melting and boiling lines, with no code of
-/// its own.
+/// its own. (9 AU since BE6b: its 1 bar of air warms it by its own optical
+/// depth, about 11 K here, not the old flat 30 K, so 13 AU froze it.)
 #[test]
 fn a_v3_methane_sea_is_liquid_between_its_own_lines() {
-    let c = climate(&far_earth(13.0, "methane"));
+    let c = climate(&far_earth(9.0, "methane"));
     let t = c["t_surface_k"].as_f64().unwrap();
     assert!((90.7..111.0).contains(&t), "{c}");
     assert_eq!(c["liquid"], "methane", "{c}");

@@ -81,7 +81,6 @@ fn lit_by(mut b: Body, msun: f64, a_au: f64, age_myr: f64) -> Body {
         z: Z,
         a_au,
         albedo: 0.3,
-        greenhouse_k: 0.0,
         formed_myr: 0.0,
         others: vec![],
     };

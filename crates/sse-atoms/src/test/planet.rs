@@ -45,21 +45,22 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
     vec![
         Def {
             id: "sse.interior.rocky_radius",
-            version: "1.0.1",
+            version: "2.0.0",
             inputs: vec![
                 port("mass", "body.mass", D::MASS, Some((1.0 * M_EARTH, 8.0 * M_EARTH))),
                 port("core_mass_fraction", "interior.core_mass_fraction", D::NONE, Some((0.0, 0.4))),
+                port("water_fraction", "interior.water_fraction", D::NONE, Some((0.0, 0.5))),
             ],
             outputs: vec![port("radius", "body.radius", D::LENGTH, None)],
             params: vec![],
             cost: CostClass::Trivial,
-            references: &[ZENG16],
+            references: &[ZENG16, "Zeng, L. et al. 2019, PNAS 116, 9723: growth model interpretation of planet size distribution (water worlds: half water by mass is about 25 percent larger). doi:10.1073/pnas.1812905116"],
             curious: "An iron-rich rocky world is smaller than a rock-rich one of the same mass, because iron packs tighter.",
-            science: "Fit to two-layer (iron core, silicate mantle) models scaled from Earth's seismic profile (PREM), for rocky planets without water or atmosphere. Agrees with the model curves to about 0.01 R⊕ in its range (1 to 8 M⊕, core mass fraction 0 to 0.4); the inverse gives core mass fraction to about ±0.02.",
-            formula: "R/R⊕ = (1.07 - 0.21 CMF) (M/M⊕)^(1/3.7)",
+            science: "Fit to two-layer (iron core, silicate mantle) models scaled from Earth's seismic profile (PREM), for rocky planets without water or atmosphere. Agrees with the model curves to about 0.01 R⊕ in its range (1 to 8 M⊕, core mass fraction 0 to 0.4); the inverse gives core mass fraction to about ±0.02. A water or ice mantle adds half its mass share to the radius (Zeng et al. 2019: half water by mass is about a quarter larger); each world brings its own core share and water share.",
+            formula: "R/R⊕ = (1.07 - 0.21 CMF) (M/M⊕)^(1/3.7) (1 + 0.5 W)",
             f: |i, _| {
                 let me = positive(i[0], "mass")? / M_EARTH;
-                Ok(vec![R_EARTH_ZENG * (1.07 - 0.21 * i[1]) * m::pow(me, 1.0 / 3.7)])
+                Ok(vec![R_EARTH_ZENG * (1.07 - 0.21 * i[1]) * m::pow(me, 1.0 / 3.7) * (1.0 + 0.5 * i[2])])
             },
         }
         .build(),

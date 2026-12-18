@@ -1,7 +1,7 @@
 {
   "solar_patch": {
     "brown_dwarf_primaries": 0,
-    "digest": "60153af844dc48844823f9a994137f25654e2ad8d03fcf3244cfd3a33f45d84b",
+    "digest": "b990f782ed0eae8a9c11512841920493af256af87a35864ee8475d2943057ea3",
     "formed": 315,
     "multiple": 51,
     "refused": 0,
@@ -178,7 +178,7 @@
     },
     {
       "events": 14,
-      "hash": "b0ad15cea26d50dfd63dea4f1eede280de5538dfd5660f26cdd0abd891801700",
+      "hash": "6084984c8276ddf82c935e60e4d87c90012390a52da2088742dc623baf459c5b",
       "primary_mass": 0.13797361660224336,
       "slices": 121,
       "stars": 2,

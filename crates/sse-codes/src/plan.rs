@@ -10,7 +10,6 @@
 use crate::{pins, typical_world, CodeSheet, Codes, SegmentPins};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
-use sse_core::math as m;
 use sse_core::Address;
 use sse_formation::history::Manifest;
 use sse_formation::pins::{Pins, WorldPin};
@@ -118,26 +117,31 @@ pub fn star(text: &str) -> Option<StarCode> {
     })
 }
 
-/// Main-sequence luminosity from mass (solar units): the textbook piecewise
-/// power law (Duric 2004, Advanced Astrophysics, section 4.3).
+/// Main-sequence luminosity from mass (solar units), halfway through its
+/// main sequence at the Sun's metals: a code names neither age nor metals
+/// (BE6d: the block `sse.star.ms_luminosity`, Hurley, Pols and Tout 2000).
 pub fn luminosity(mass: f64) -> f64 {
-    if mass < 0.43 {
-        0.23 * m::pow(mass, 2.3)
-    } else if mass < 2.0 {
-        m::pow(mass, 4.0)
-    } else if mass < 55.0 {
-        1.4 * m::pow(mass, 3.5)
-    } else {
-        32_000.0 * mass
-    }
+    let k = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+    let (m_sun, l_sun) = (k("M_sun"), k("L_sun"));
+    let kg = mass.clamp(0.1, 100.0) * m_sun;
+    let z = sse_atoms::hurley::Z_SUN;
+    let at = |age_s: f64| sse_physics::run("sse.star.ms_luminosity", &[kg, z, age_s]).ok();
+    at(0.0)
+        .and_then(|zero| at(0.5 * zero[1]))
+        .map_or(0.0, |o| o[0] / l_sun)
 }
 
-/// A rocky world's mass from its radius (Earth units): Zeng, Sasselov and
-/// Jacobsen (2016), ApJ 819, 127, doi:10.3847/0004-637X/819/2/127 (Earth-like
-/// composition, M = R^3.7 to within a few per cent below 1.5 Earth radii).
+/// A rocky world's mass from its radius (Earth units), of Earth's make-up (a
+/// code names a size, not a core): the block `sse.interior.rocky_radius`
+/// asked backwards (BE6e, Zeng, Sasselov and Jacobsen 2016,
+/// doi:10.3847/0004-637X/819/2/127).
 pub fn rocky_mass(radius_earth: f64) -> f64 {
-    m::pow(radius_earth.max(1e-4), 3.7)
+    sse_physics::sizes::rocky_mass_earth(radius_earth.max(1e-4), EARTH_CORE_SHARE, 0.0)
 }
+
+/// Earth's core share of its mass (Stacey and Davis 2008), for a coded world
+/// that names only its size.
+pub const EARTH_CORE_SHARE: f64 = 0.325; // not-sheet: Earth's own make-up for a code with none
 
 /// Escape speed, m/s.
 pub fn escape_speed(mass_kg: f64, radius_m: f64) -> f64 {
@@ -207,18 +211,17 @@ fn num(f: &BTreeMap<String, Value>, k: &str) -> Option<f64> {
     }
 }
 
-/// Infrared optical depth assumed for a coded air when placing the world:
-/// Earth's 0.83 (the base-physics climate flow's own test value) scaled by
-/// surface pressure in bar (docs/fudges.md).
+/// Infrared optical depth of a coded air of `p_bar` when placing the world
+/// (BE6b: the block `sse.climate.infrared_optical_depth` in force).
 pub fn optical_depth(p_bar: f64) -> f64 {
-    0.83 * p_bar.max(0.0)
+    sse_physics::warmth::optical_depth(p_bar.max(0.0) * 1e5)
 }
 
 /// Equilibrium temperature that gives surface temperature `ts` under the
-/// grey atmosphere of atom `sse.climate.grey_surface_temperature`
-/// (T_s = T_eq (1 + 3/4 tau)^(1/4)), solved for T_eq.
+/// grey atmosphere of block `sse.climate.grey_surface_temperature`, asked
+/// for its factor (BE6b: no inverted copy).
 pub fn teq_for(ts: f64, tau: f64) -> f64 {
-    ts / m::pow(1.0 + 0.75 * tau, 0.25)
+    ts / sse_physics::warmth::grey_factor(tau)
 }
 
 /// Orbit (AU) where a world of albedo 0.3 has this equilibrium temperature

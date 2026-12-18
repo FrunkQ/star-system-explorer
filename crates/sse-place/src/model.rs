@@ -31,9 +31,6 @@ pub struct Settings {
     pub keep: u32,
     /// A fit at or above this counts as full.
     pub full_fit: f64,
-    /// Infrared optical depth = k * (pressure in bar)^n.
-    pub optical_depth_k: f64,
-    pub optical_depth_n: f64,
     /// Cosmic shoreline: air is kept while I/I_Earth <= (v_esc / v0)^4.
     pub shoreline_v0_m_s: f64,
     /// Surface dose = free * exp(-column / attenuation) + ground, mSv/yr.
@@ -162,27 +159,30 @@ impl Model {
         }
     }
 
-    /// Luminosity of the star at the system's age, W.
+    /// Luminosity of the star at the system's age, W (BE6d: Hurley and
+    /// Tout's main sequence, at the Sun's metals: a placed system names no
+    /// metallicity).
     pub fn luminosity_w(&self, sys: &System) -> Result<f64, String> {
         let ins: BTreeMap<String, InputValue> = [
             ("mass".to_string(), q(sys.star_mass_msun * M_SUN, D::MASS)),
+            (
+                "metallicity".to_string(),
+                q(sse_atoms::hurley::Z_SUN, D::NONE),
+            ),
             ("age".to_string(), q(sys.age_gyr * GYR_S, D::TIME)),
         ]
         .into_iter()
         .collect();
         let ev = self.star.eval(&self.cx(), &ins).map_err(|e| e.message)?;
-        ev.published("star.luminosity_at_age")
+        ev.published("star.luminosity")
             .map(|x| x.value)
             .ok_or("no luminosity".into())
     }
 
-    /// Infrared optical depth from surface pressure (rough, pack law).
+    /// Infrared optical depth from surface pressure (BE6b: the block
+    /// `sse.climate.infrared_optical_depth` in force).
     pub fn optical_depth(&self, p_bar: f64) -> f64 {
-        if p_bar <= 0.0 {
-            0.0
-        } else {
-            self.settings.optical_depth_k * m::pow(p_bar, self.settings.optical_depth_n)
-        }
+        sse_physics::warmth::optical_depth(p_bar * 1e5)
     }
 
     /// Radius in Earth radii from mass and make-up.
@@ -196,7 +196,8 @@ impl Model {
             } else {
                 0.0
             };
-            let solid = (1.07 - 0.21 * cmf) * m::pow(core, 1.0 / 3.7) * (1.0 + 0.5 * c.ice);
+            // BE6e: the one rocky radius block, with its core and water.
+            let solid = sse_physics::sizes::rocky_radius_earth(core, cmf, c.ice);
             if c.gas > 0.0 {
                 let env = 2.06
                     * m::pow(core, -0.21)

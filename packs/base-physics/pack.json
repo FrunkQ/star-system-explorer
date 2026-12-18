@@ -515,6 +515,10 @@
             "name": "host_mass"
           },
           {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
             "kind": "body.radius",
             "name": "radius"
           },
@@ -525,15 +529,16 @@
           {
             "kind": "orbit.eccentricity",
             "name": "eccentricity"
+          },
+          {
+            "kind": "interior.tidal_k2_over_q",
+            "name": "k2_over_q"
           }
         ],
         "nodes": [
           {
             "atom": "sse.tides.eccentricity_heating",
-            "id": "heat",
-            "params": {
-              "k2_over_q": 0.015
-            }
+            "id": "heat"
           }
         ],
         "publishes": [
@@ -560,6 +565,14 @@
                 "unit": "m_jupiter",
                 "value": 1.0
               },
+              "k2_over_q": {
+                "unit": "one",
+                "value": 0.015
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 8.93e+22
+              },
               "radius": {
                 "unit": "km",
                 "value": 1821.6
@@ -572,11 +585,15 @@
             "name": "Io (Lainey et al. 2009: observed (0.93 ± 0.19) × 10¹⁴ W with k2/Q 0.015)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.host_mass",
             "to": "heat.host_mass"
+          },
+          {
+            "from": "in.mass",
+            "to": "heat.mass"
           },
           {
             "from": "in.radius",
@@ -589,6 +606,10 @@
           {
             "from": "in.eccentricity",
             "to": "heat.eccentricity"
+          },
+          {
+            "from": "in.k2_over_q",
+            "to": "heat.k2_over_q"
           }
         ]
       },
@@ -1646,6 +1667,10 @@
             "name": "mass"
           },
           {
+            "kind": "star.metallicity_z",
+            "name": "metallicity"
+          },
+          {
             "kind": "star.age",
             "name": "age"
           }
@@ -1662,14 +1687,6 @@
           {
             "atom": "sse.star.effective_temperature",
             "id": "teff"
-          },
-          {
-            "atom": "sse.star.ms_lifetime",
-            "id": "life"
-          },
-          {
-            "atom": "sse.star.ms_luminosity_at_age",
-            "id": "now"
           }
         ],
         "publishes": [
@@ -1686,39 +1703,30 @@
             "kind": "star.effective_temperature"
           },
           {
-            "from": "life.lifetime",
+            "from": "lum.lifetime",
             "kind": "star.main_sequence_lifetime"
-          },
-          {
-            "from": "now.luminosity",
-            "kind": "star.luminosity_at_age"
           }
         ],
         "tests": [
           {
             "expect": {
               "star.effective_temperature": {
-                "tol": 200.0,
+                "tol": 100.0,
                 "unit": "k",
                 "value": 5772.0
               },
               "star.luminosity": {
-                "tol": 0.03,
-                "unit": "l_sun",
-                "value": 1.0
-              },
-              "star.luminosity_at_age": {
-                "tol": 0.03,
+                "tol": 0.05,
                 "unit": "l_sun",
                 "value": 1.0
               },
               "star.main_sequence_lifetime": {
-                "tol": 0.3,
+                "tol": 1.5,
                 "unit": "gyr",
                 "value": 10.0
               },
               "star.radius": {
-                "tol": 0.07,
+                "tol": 0.05,
                 "unit": "r_sun",
                 "value": 1.0
               }
@@ -1731,9 +1739,13 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 1.0
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sun at 4.57 Gyr (IAU 2015 B3 nominal values; tolerances are the empirical relations' scatter)"
+            "name": "Sun at 4.57 Gyr, protosolar Z 0.0142 (IAU 2015 B3 nominal values; tolerances are the fits' scatter against the Sun)"
           },
           {
             "expect": {
@@ -1756,20 +1768,40 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 2.063
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sirius A, 2.06 M☉, 0.24 Gyr (Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉). The radius relation is for a typical-age star; young Sirius is 14 percent smaller, a known limit of the first wave"
+            "name": "Sirius A, 2.06 M☉, 0.24 Gyr, solar Z (its metal-rich surface is a skin, Am star; Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.mass",
             "to": "lum.mass"
           },
           {
+            "from": "in.metallicity",
+            "to": "lum.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "lum.age"
+          },
+          {
             "from": "in.mass",
             "to": "rad.mass"
+          },
+          {
+            "from": "in.metallicity",
+            "to": "rad.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "rad.age"
           },
           {
             "from": "lum.luminosity",
@@ -1778,26 +1810,6 @@
           {
             "from": "rad.radius",
             "to": "teff.radius"
-          },
-          {
-            "from": "in.mass",
-            "to": "life.mass"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "life.luminosity"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "now.typical"
-          },
-          {
-            "from": "in.age",
-            "to": "now.age"
-          },
-          {
-            "from": "life.lifetime",
-            "to": "now.lifetime"
           }
         ]
       }
@@ -3561,115 +3573,6 @@
           },
           {
             "constants": {
-              "L_sun": "sheet/L_sun",
-              "M_sun": "sheet/M_sun"
-            },
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "L": 4.1e+26,
-                  "M": 2.1e+30,
-                  "t": 3.1117551991424026e+17
-                }
-              ],
-              "explain": {
-                "curious": "A star lives on its fuel divided by how fast it burns it. Bright heavy stars burn out in millions of years; dim red dwarfs outlast the present age of the universe.",
-                "science": "The usable hydrogen scales with mass and the burn rate with luminosity, so the lifetime scales as M/L, normalised to the Sun's 10 Gyr. Ignores the larger burnt fraction in fully convective dwarfs and mass loss in massive stars."
-              },
-              "formula": "t = t_sun * (M / M_sun) / (L / L_sun)",
-              "inputs": {
-                "L": {
-                  "kind": "star.luminosity",
-                  "name": "light the star gives off",
-                  "unit": "W"
-                },
-                "L_sun": {
-                  "kind": "constant.L_sun",
-                  "name": "the Sun's luminosity",
-                  "unit": "W"
-                },
-                "M": {
-                  "kind": "star.mass",
-                  "name": "mass of the star",
-                  "unit": "kg",
-                  "valid": [
-                    "0.179 sheet/M_sun",
-                    "31 sheet/M_sun"
-                  ]
-                },
-                "M_sun": {
-                  "kind": "constant.M_sun",
-                  "name": "the Sun's mass",
-                  "unit": "kg"
-                },
-                "t_sun": {
-                  "kind": "model.sun_lifetime",
-                  "name": "the Sun's main-sequence lifetime",
-                  "unit": "s"
-                }
-              },
-              "name": "How long a star burns hydrogen",
-              "outputs": {
-                "t": {
-                  "kind": "star.main_sequence_lifetime",
-                  "name": "time on the main sequence",
-                  "unit": "s"
-                }
-              },
-              "source": {
-                "doi": "10.1007/978-1-4419-9110-2",
-                "text": "Hansen, C. J., Kawaler, S. D. and Trimble, V. 2004, Stellar Interiors, 2nd edn, Springer",
-                "where": "section 1.4"
-              }
-            },
-            "id": "sse.star.ms_lifetime",
-            "inputs": [
-              {
-                "letter": "M",
-                "port": "mass"
-              },
-              {
-                "letter": "L",
-                "port": "luminosity"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "t",
-                "port": "lifetime"
-              }
-            ],
-            "params": [
-              {
-                "default": 3.15576e+17,
-                "description": "the Sun's main-sequence lifetime",
-                "letter": "t_sun",
-                "param": "sun_lifetime",
-                "range": [
-                  2.524608e+17,
-                  3.786912e+17
-                ]
-              }
-            ],
-            "positive": [
-              {
-                "port": "mass",
-                "says": "mass"
-              },
-              {
-                "port": "luminosity",
-                "says": "luminosity"
-              }
-            ],
-            "references": [
-              "Hansen, C. J., Kawaler, S. D. and Trimble, V. 2004, Stellar Interiors, 2nd edn, Springer, section 1.4 (main-sequence lifetime scaling). doi:10.1007/978-1-4419-9110-2"
-            ],
-            "shown": "t_MS = t☉ (M/M☉) / (L/L☉)",
-            "version": "1.0.0"
-          },
-          {
-            "constants": {
               "G": "constants/G"
             },
             "cost": "trivial",
@@ -4547,6 +4450,112 @@
               "Seager, S. 2010, Exoplanet Atmospheres, Princeton University Press, section 3.1 (heat redistribution factor)"
             ],
             "shown": "T_eq = (f S (1 - A) / σ)^¼",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "p": 100000.0,
+                  "tau": 0.836
+                },
+                {
+                  "p": 0.0,
+                  "tau": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Thicker air holds back more of the heat a world tries to shed. Earth's one bar keeps it about 33 degrees warmer than bare rock; Venus's 92 bar make it hotter than Mercury.",
+                "science": "A grey infrared optical depth from surface pressure alone, a power law fitted through Earth and Venus that also gives Mars and Titan within a few kelvin. It ignores what the air is made of: a nitrogen air of 1 bar warms as much here as one of carbon dioxide. Airless worlds have none."
+              },
+              "formula": "tau = if p <= 0 then 0 else k * (p / p0) ^ n",
+              "inputs": {
+                "k": {
+                  "kind": "model.tau_at_one_bar",
+                  "name": "optical depth of a 1 bar air",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "model.pressure_exponent",
+                  "name": "how fast it grows with pressure",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air at the ground",
+                  "unit": "Pa"
+                },
+                "p0": {
+                  "kind": "model.reference_pressure",
+                  "name": "the pressure k is quoted at (1 bar)",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How opaque a world's air is to heat",
+              "outputs": {
+                "tau": {
+                  "kind": "atmosphere.infrared_optical_depth",
+                  "name": "how opaque the air is to heat (infrared optical depth)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9780511780783",
+                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (the grey greenhouse and pressure broadening); the power law itself is fitted here through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), a fitted law in the fudge register until the air's own gases give its opacity",
+                "where": "sections 4.4, 4.5 and 8.7"
+              }
+            },
+            "id": "sse.climate.infrared_optical_depth",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "surface_pressure"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tau",
+                "port": "optical_depth"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.836,
+                "description": "infrared optical depth of a 1 bar air (Earth's, 0.84 against its 288 K over 255 K)",
+                "letter": "k",
+                "param": "tau_at_one_bar",
+                "range": [
+                  0.0,
+                  10.0
+                ]
+              },
+              {
+                "default": 1.13,
+                "description": "how fast the optical depth grows with the air's pressure (pressure broadening pushes it above 1)",
+                "letter": "n",
+                "param": "pressure_exponent",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 100000.0,
+                "description": "the pressure the optical depth of k is quoted at, 1 bar",
+                "letter": "p0",
+                "param": "reference_pressure",
+                "range": [
+                  1000.0,
+                  10000000.0
+                ]
+              }
+            ],
+            "references": [
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 4.4 and 4.5 (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
+              "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause, with infrared optical depths of the Solar System's thick airs. doi:10.1038/ngeo2020"
+            ],
+            "shown": "τ = k (p / 1 bar)ⁿ",
             "version": "1.0.0"
           },
           {
@@ -7753,6 +7762,137 @@
             ],
             "shown": "Φ = 2.5e13 f_T cm⁻² s⁻¹ × area; O2 left = Φ/2",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "xuv_fluence",
+                "says": "XUV fluence is negative"
+              }
+            ],
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 100000000000000.0,
+                  "Mc": 3e+25,
+                  "Me": 6e+23,
+                  "R": 15000000.0,
+                  "k": 0.9999117437600126
+                }
+              ],
+              "explain": {
+                "curious": "A young star blazes in X-rays. Close in, that heat can boil a small world's hydrogen away, leaving bare rock; that is why there are few planets about twice Earth's size.",
+                "science": "Energy-limited escape: the XUV energy the world's disc absorbs, times an efficiency, against the envelope's binding energy on the core, G M_c M_env / R. Where the energy wins the envelope goes; where it falls short, the world keeps the share the energy could not lift (a first-order share, not a time history)."
+              },
+              "formula": "absorbed = eps * F * pi * R * R\nbinding = G * Mc * Me / R\nk = max(1 - absorbed / binding, 0)",
+              "inputs": {
+                "F": {
+                  "kind": "star.xuv_fluence",
+                  "name": "X-ray and far-ultraviolet energy the star sends per square metre over the time",
+                  "unit": "J m-2"
+                },
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "Mc": {
+                  "kind": "interior.core_mass",
+                  "name": "mass of the rock and metal under the gas",
+                  "unit": "kg"
+                },
+                "Me": {
+                  "kind": "atmosphere.envelope_mass",
+                  "name": "mass of the gas envelope",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world with its envelope",
+                  "unit": "m"
+                },
+                "eps": {
+                  "kind": "model.escape_efficiency",
+                  "name": "share of the energy that lifts gas out",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a young world's gas envelope its star's X-rays leave",
+              "outputs": {
+                "k": {
+                  "kind": "atmosphere.envelope_kept_share",
+                  "name": "share of the envelope the world keeps (0: stripped to its rock)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/aa890a",
+                "text": "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29",
+                "where": "section 2, energy-limited mass loss"
+              }
+            },
+            "id": "sse.atmosphere.envelope_loss",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "xuv_fluence"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "Mc",
+                "port": "core_mass"
+              },
+              {
+                "letter": "Me",
+                "port": "envelope_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "kept_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "share of the absorbed XUV energy that lifts gas out (Owen and Wu 2017 use about 0.1)",
+                "letter": "eps",
+                "param": "efficiency",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "core_mass",
+                "says": "core mass"
+              },
+              {
+                "port": "envelope_mass",
+                "says": "envelope mass"
+              }
+            ],
+            "references": [
+              "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: the evaporation valley in the Kepler planets (energy-limited photoevaporation carves the radius valley). doi:10.3847/1538-4357/aa890a",
+              "Watson, A. J., Donahue, T. M. and Walker, J. C. G. 1981, Icarus 48, 150: the dynamics of a rapidly escaping atmosphere (the energy limit). doi:10.1016/0019-1035(81)90101-9"
+            ],
+            "shown": "kept = max(0, 1 − ε F π R² / (G M_c M_env / R))",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.atmosphere",
@@ -7770,17 +7910,19 @@
               "examples": [
                 {
                   "M": 2e+27,
-                  "P": 106357942339463.36,
+                  "P": 106360316754022.0,
                   "R": 1821600.0,
                   "a": 421700000.0,
-                  "e": 0.0041
+                  "e": 0.0041,
+                  "kq": 0.015,
+                  "m": 8.93e+22
                 }
               ],
               "explain": {
                 "curious": "A moon on a slightly oval orbit is squeezed and relaxed every lap, and the flexing heats it. It makes Io the most volcanic place known.",
-                "science": "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything."
+                "science": "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything. The orbit's rate n counts both masses (Kepler's third law), and k2/Q is the world's own: from its make-up, or measured (Io 0.015, Lainey et al. 2009)."
               },
-              "formula": "n = sqrt(G * M / (a * a * a))\nr5 = R * R * R * R * R\na6 = a * a * a * a * a * a\nP = 21/2 * kq * G * M * M * r5 * n * e * e / a6",
+              "formula": "n = sqrt(G * (M + m) / (a * a * a))\nr5 = R * R * R * R * R\na6 = a * a * a * a * a * a\nP = 21/2 * kq * G * M * M * r5 * n * e * e / a6",
               "inputs": {
                 "G": {
                   "kind": "constant.G",
@@ -7812,9 +7954,14 @@
                   ]
                 },
                 "kq": {
-                  "kind": "model.k2_over_q",
-                  "name": "how strongly the world flexes and loses heat (k2/Q)",
+                  "kind": "interior.tidal_k2_over_q",
+                  "name": "how strongly the world flexes and loses heat (its own k2/Q)",
                   "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "mass of the world",
+                  "unit": "kg"
                 }
               },
               "name": "Heat squeezed out of a world by its stretched orbit",
@@ -7838,6 +7985,10 @@
                 "port": "host_mass"
               },
               {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
                 "letter": "R",
                 "port": "radius"
               },
@@ -7848,6 +7999,10 @@
               {
                 "letter": "e",
                 "port": "eccentricity"
+              },
+              {
+                "letter": "kq",
+                "port": "k2_over_q"
               }
             ],
             "outputs": [
@@ -7856,22 +8011,14 @@
                 "port": "power"
               }
             ],
-            "params": [
-              {
-                "default": 0.015,
-                "description": "tidal response: Love number k2 over quality factor Q (Io 0.015, Lainey et al. 2009)",
-                "letter": "kq",
-                "param": "k2_over_q",
-                "range": [
-                  1e-6,
-                  0.1
-                ]
-              }
-            ],
             "positive": [
               {
                 "port": "host_mass",
                 "says": "host mass"
+              },
+              {
+                "port": "mass",
+                "says": "mass"
               },
               {
                 "port": "radius",
@@ -7887,8 +8034,8 @@
               "Segatz, M., Spohn, T., Ross, M. N. and Schubert, G. 1988, Icarus 75, 187: tidal dissipation in Io https://ui.adsabs.harvard.edu/abs/1988Icar...75..187S",
               "Lainey, V. et al. 2009, Nature 459, 957 (Io's k2/Q). doi:10.1038/nature08108"
             ],
-            "shown": "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G M / a³)",
-            "version": "1.0.0"
+            "shown": "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G (M + m) / a³)",
+            "version": "2.0.0"
           },
           {
             "constants": {},
@@ -8044,16 +8191,18 @@
                   "M": 2.1e+30,
                   "R": 6800000.0,
                   "a": 160000000000.0,
+                  "cI": 0.4,
+                  "kq": 0.003,
                   "m": 6.4e+24,
-                  "t": 3.74870021767237e+18,
+                  "t": 3.748700217672368e+18,
                   "w": 0.0000727
                 }
               ],
               "explain": {
                 "curious": "Tides slowly brake a spinning world until one face always points at its partner, as the Moon does. Close in, it takes a few million years; far out, longer than the universe has existed.",
-                "science": "Despinning time for a body whose tidal response is a constant Q, from an initial spin to synchronous. Order-of-magnitude only: Q and k2 are uncertain by factors of several, and Q depends on frequency."
+                "science": "Despinning time for a body whose tidal response is a constant k2/Q, from an initial spin to synchronous. Each world brings its own moment of inertia factor (from its core) and its own k2/Q (from its rock's rigidity and creep at the tide's frequency); both are uncertain by factors of a few, and k2/Q depends on frequency."
               },
-              "formula": "I = cI * m * R * R\na6 = a * a * a * a * a * a\nr5 = R * R * R * R * R\nt = w * a6 * I * Q / (3 * G * M * M * k2 * r5)",
+              "formula": "I = cI * m * R * R\na6 = a * a * a * a * a * a\nr5 = R * R * R * R * R\nt = w * a6 * I / (3 * G * M * M * kq * r5)",
               "inputs": {
                 "G": {
                   "kind": "constant.G",
@@ -8064,11 +8213,6 @@
                   "kind": "orbit.host_mass",
                   "name": "mass of what it circles",
                   "unit": "kg"
-                },
-                "Q": {
-                  "kind": "model.tidal_quality",
-                  "name": "tidal quality factor Q",
-                  "unit": "1"
                 },
                 "R": {
                   "kind": "body.radius",
@@ -8081,13 +8225,17 @@
                   "unit": "m"
                 },
                 "cI": {
-                  "kind": "model.moment_of_inertia_factor",
-                  "name": "moment of inertia factor",
-                  "unit": "1"
+                  "kind": "body.moment_of_inertia_factor",
+                  "name": "how much of its mass sits near the middle, I/(m R²) (0.4 uniform)",
+                  "unit": "1",
+                  "valid": [
+                    0.05,
+                    0.4
+                  ]
                 },
-                "k2": {
-                  "kind": "model.love_number_k2",
-                  "name": "Love number k2",
+                "kq": {
+                  "kind": "interior.tidal_k2_over_q",
+                  "name": "how strongly the world flexes and loses spin (its own k2/Q)",
                   "unit": "1"
                 },
                 "m": {
@@ -8136,44 +8284,20 @@
               {
                 "letter": "M",
                 "port": "host_mass"
+              },
+              {
+                "letter": "cI",
+                "port": "moment_factor"
+              },
+              {
+                "letter": "kq",
+                "port": "k2_over_q"
               }
             ],
             "outputs": [
               {
                 "letter": "t",
                 "port": "time"
-              }
-            ],
-            "params": [
-              {
-                "default": 100.0,
-                "description": "tidal quality factor Q",
-                "letter": "Q",
-                "param": "q",
-                "range": [
-                  10.0,
-                  1000000.0
-                ]
-              },
-              {
-                "default": 0.3,
-                "description": "Love number k2",
-                "letter": "k2",
-                "param": "k2",
-                "range": [
-                  0.001,
-                  1.5
-                ]
-              },
-              {
-                "default": 0.4,
-                "description": "moment of inertia factor I/(m R²); 0.4 for a uniform sphere",
-                "letter": "cI",
-                "param": "moment_factor",
-                "range": [
-                  0.05,
-                  0.4
-                ]
               }
             ],
             "positive": [
@@ -8196,13 +8320,21 @@
               {
                 "port": "host_mass",
                 "says": "host mass"
+              },
+              {
+                "port": "moment_factor",
+                "says": "moment of inertia factor"
+              },
+              {
+                "port": "k2_over_q",
+                "says": "tidal response k2/Q"
               }
             ],
             "references": [
               "Gladman, B. et al. 1996, Icarus 122, 166: synchronous locking of tidally evolving satellites, eq. 9 https://ui.adsabs.harvard.edu/abs/1996Icar..122..166G"
             ],
-            "shown": "t = ω a⁶ I Q / (3 G M² k2 R⁵), I = α m R²",
-            "version": "1.0.0"
+            "shown": "t = ω a⁶ I / (3 G M² (k2/Q) R⁵), I = C m R²",
+            "version": "2.0.0"
           },
           {
             "cost": "trivial",
@@ -15758,14 +15890,21 @@
                 {
                   "M": 1.2e+25,
                   "R": 7747155.54181288,
-                  "f": 0.3
+                  "f": 0.3,
+                  "w": 0.0
+                },
+                {
+                  "M": 1.2e+25,
+                  "R": 9683944.4272661,
+                  "f": 0.3,
+                  "w": 0.5
                 }
               ],
               "explain": {
                 "curious": "An iron-rich rocky world is smaller than a rock-rich one of the same mass, because iron packs tighter.",
-                "science": "Fit to two-layer (iron core, silicate mantle) models scaled from Earth's seismic profile (PREM), for rocky planets without water or atmosphere. Agrees with the model curves to about 0.01 R⊕ in its range (1 to 8 M⊕, core mass fraction 0 to 0.4); the inverse gives core mass fraction to about ±0.02."
+                "science": "Fit to two-layer (iron core, silicate mantle) models scaled from Earth's seismic profile (PREM), for rocky planets without water or atmosphere. Agrees with the model curves to about 0.01 R⊕ in its range (1 to 8 M⊕, core mass fraction 0 to 0.4); the inverse gives core mass fraction to about ±0.02. A water or ice mantle adds half its mass share to the radius (Zeng et al. 2019: half water by mass is about a quarter larger); each world brings its own core share and water share."
               },
-              "formula": "x = M / M_e\nR = R_e * (c0 - c1 * f) * x ^ (1 / c2)",
+              "formula": "x = M / M_e\nR = R_e * (c0 - c1 * f) * x ^ (1 / c2) * (1 + c3 * w)",
               "inputs": {
                 "M": {
                   "kind": "body.mass",
@@ -15801,6 +15940,11 @@
                   "name": "mass exponent's inverse",
                   "unit": "1"
                 },
+                "c3": {
+                  "kind": "model.water_swelling",
+                  "name": "how much larger a world grows per share of water",
+                  "unit": "1"
+                },
                 "f": {
                   "kind": "interior.core_mass_fraction",
                   "name": "share of the mass in the core",
@@ -15809,9 +15953,18 @@
                     0.0,
                     0.4
                   ]
+                },
+                "w": {
+                  "kind": "interior.water_fraction",
+                  "name": "share of the mass in water and ice",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    0.5
+                  ]
                 }
               },
-              "name": "Size of a rocky world from its mass and core",
+              "name": "Size of a rocky world from its mass, core and water",
               "outputs": {
                 "R": {
                   "kind": "body.radius",
@@ -15834,6 +15987,10 @@
               {
                 "letter": "f",
                 "port": "core_mass_fraction"
+              },
+              {
+                "letter": "w",
+                "port": "water_fraction"
               }
             ],
             "models": {
@@ -15851,6 +16008,11 @@
                 "grade": "fitted",
                 "source": "Zeng, Sasselov and Jacobsen 2016 eq. 2",
                 "value": 3.7
+              },
+              "c3": {
+                "grade": "fitted",
+                "source": "Zeng et al. 2019, PNAS 116, 9723: a world half water by mass is about a quarter larger than the same rock alone",
+                "value": 0.5
               }
             },
             "outputs": [
@@ -15866,10 +16028,11 @@
               }
             ],
             "references": [
-              "Zeng, L., Sasselov, D. D. and Jacobsen, S. B. 2016, ApJ 819, 127: mass-radius relation for rocky planets based on PREM, eq. 2 (inverse eq. 3). doi:10.3847/0004-637X/819/2/127"
+              "Zeng, L., Sasselov, D. D. and Jacobsen, S. B. 2016, ApJ 819, 127: mass-radius relation for rocky planets based on PREM, eq. 2 (inverse eq. 3). doi:10.3847/0004-637X/819/2/127",
+              "Zeng, L. et al. 2019, PNAS 116, 9723: growth model interpretation of planet size distribution (water worlds: half water by mass is about 25 percent larger). doi:10.1073/pnas.1812905116"
             ],
-            "shown": "R/R⊕ = (1.07 - 0.21 CMF) (M/M⊕)^(1/3.7)",
-            "version": "1.0.1"
+            "shown": "R/R⊕ = (1.07 - 0.21 CMF) (M/M⊕)^(1/3.7) (1 + 0.5 W)",
+            "version": "2.0.0"
           },
           {
             "constants": {
@@ -53176,6 +53339,34 @@
         "range": null
       },
       {
+        "description": "share of its gas envelope a world keeps against its star's X-rays",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.envelope_kept_share",
+        "range": null
+      },
+      {
+        "description": "mass of a world's hydrogen and helium envelope",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.envelope_mass",
+        "range": null
+      },
+      {
         "description": "O2 a year that hydrogen lost to space leaves behind",
         "dim": [
           0,
@@ -58174,6 +58365,20 @@
         "range": null
       },
       {
+        "description": "mass of a world's rock and metal under its gas",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.core_mass",
+        "range": null
+      },
+      {
         "description": "fraction of the mass in the iron core",
         "dim": [
           0,
@@ -58751,6 +58956,20 @@
         "range": null
       },
       {
+        "description": "how strongly a world flexes under a tide and turns it to heat: its Love number k2 over its quality factor Q",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.tidal_k2_over_q",
+        "range": null
+      },
+      {
         "description": "dynamic viscosity of a world's insides over long times: how slowly the solid rock or ice creeps",
         "dim": [
           -1,
@@ -58763,6 +58982,23 @@
         ],
         "id": "interior.viscosity",
         "range": null
+      },
+      {
+        "description": "fraction of the mass in water and ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.water_fraction",
+        "range": [
+          0.0,
+          1.0
+        ]
       },
       {
         "description": "effective height-integrated Pedersen conductance of one hemisphere's ionosphere",
@@ -65957,7 +66193,7 @@
         "range": null
       },
       {
-        "description": "bolometric luminosity, typical for the star's mass on the main sequence",
+        "description": "bolometric luminosity of a star at its age",
         "dim": [
           2,
           1,
@@ -65968,20 +66204,6 @@
           0
         ],
         "id": "star.luminosity",
-        "range": null
-      },
-      {
-        "description": "bolometric luminosity at the star's present age",
-        "dim": [
-          2,
-          1,
-          -3,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "star.luminosity_at_age",
         "range": null
       },
       {
@@ -66472,6 +66694,20 @@
           0
         ],
         "id": "star.xray_luminosity",
+        "range": null
+      },
+      {
+        "description": "X-ray and far-ultraviolet energy a star sends per square metre over a span of time",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.xuv_fluence",
         "range": null
       },
       {

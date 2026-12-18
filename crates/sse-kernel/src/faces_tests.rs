@@ -108,15 +108,19 @@ fn every_catalogued_world_turns() {
     let mut s = Sol::new();
     let p = s.placed(&[j2000_s() + 9_000 * DAY]);
     let rule = |n: &str| p[n]["at"][0]["spin"].as_str().unwrap_or("none").to_string();
+    // Iapetus (BE6f): by its own cold, stiff interior (k2/Q about 1.5e-6 from
+    // the Andrade response) the tides would take about 700 Gyr to stop it from
+    // its break-up spin; that it is locked is the known Iapetus puzzle, which
+    // needs a warm early interior (Castillo-Rogez et al. 2007). It turns by
+    // its measured (synchronous) IAU model instead.
     for n in [
         "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto",
-        "Ceres", "Moon",
+        "Ceres", "Moon", "Iapetus",
     ] {
         assert_eq!(rule(n), "measured", "{n}");
     }
     for n in [
-        "Io", "Europa", "Ganymede", "Callisto", "Titan", "Iapetus", "Triton", "Charon", "Phobos",
-        "Miranda",
+        "Io", "Europa", "Ganymede", "Callisto", "Titan", "Triton", "Charon", "Phobos", "Miranda",
     ] {
         assert_eq!(rule(n), "locked", "{n}");
     }

@@ -14,69 +14,66 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
     vec![
         Def {
             id: "sse.tides.eccentricity_heating",
-            version: "1.0.0",
+            version: "2.0.0",
             inputs: vec![
                 port("host_mass", "orbit.host_mass", D::MASS, None),
+                port("mass", "body.mass", D::MASS, None),
                 port("radius", "body.radius", D::LENGTH, None),
                 port("semi_major_axis", "orbit.semi_major_axis", D::LENGTH, None),
                 port("eccentricity", "orbit.eccentricity", D::NONE, Some((0.0, 0.1))),
+                port("k2_over_q", "interior.tidal_k2_over_q", D::NONE, None),
             ],
             outputs: vec![port("power", "tides.heating_power", D::POWER, None)],
-            params: vec![param(
-                "k2_over_q",
-                D::NONE,
-                0.015,
-                (1.0e-6, 0.1),
-                "tidal response: Love number k2 over quality factor Q (Io 0.015, Lainey et al. 2009)",
-            )],
+            params: vec![],
             cost: CostClass::Trivial,
             references: &[PCR, SEGATZ, "Lainey, V. et al. 2009, Nature 459, 957 (Io's k2/Q). doi:10.1038/nature08108"],
             curious: "A moon on a slightly oval orbit is squeezed and relaxed every lap, and the flexing heats it. It makes Io the most volcanic place known.",
-            science: "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything.",
-            formula: "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G M / a³)",
-            f: |i, p| {
+            science: "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything. The orbit's rate n counts both masses (Kepler's third law), and k2/Q is the world's own: from its make-up, or measured (Io 0.015, Lainey et al. 2009).",
+            formula: "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G (M + m) / a³)",
+            f: |i, _| {
                 let mh = positive(i[0], "host mass")?;
-                let r = positive(i[1], "radius")?;
-                let a = positive(i[2], "semi-major axis")?;
-                let e = i[3];
-                let n = m::sqrt(sse_core::constants::g() * mh / (a * a * a));
+                let mb = positive(i[1], "mass")?;
+                let r = positive(i[2], "radius")?;
+                let a = positive(i[3], "semi-major axis")?;
+                let e = i[4];
+                let n = m::sqrt(sse_core::constants::g() * (mh + mb) / (a * a * a));
                 let r5 = r * r * r * r * r;
                 let a6 = a * a * a * a * a * a;
-                Ok(vec![10.5 * p[0] * sse_core::constants::g() * mh * mh * r5 * n * e * e / a6])
+                Ok(vec![10.5 * i[5] * sse_core::constants::g() * mh * mh * r5 * n * e * e / a6])
             },
         }
         .build(),
         Def {
             id: "sse.tides.locking_time",
-            version: "1.0.0",
+            version: "2.0.0",
             inputs: vec![
                 port("initial_spin_rate", "body.initial_spin_rate", dims::RATE, None),
                 port("semi_major_axis", "orbit.semi_major_axis", D::LENGTH, None),
                 port("mass", "body.mass", D::MASS, None),
                 port("radius", "body.radius", D::LENGTH, None),
                 port("host_mass", "orbit.host_mass", D::MASS, None),
+                port("moment_factor", "body.moment_of_inertia_factor", D::NONE, Some((0.05, 0.4))),
+                port("k2_over_q", "interior.tidal_k2_over_q", D::NONE, None),
             ],
             outputs: vec![port("time", "tides.locking_time", D::TIME, None)],
-            params: vec![
-                param("q", D::NONE, 100.0, (10.0, 1.0e6), "tidal quality factor Q"),
-                param("k2", D::NONE, 0.3, (1.0e-3, 1.5), "Love number k2"),
-                param("moment_factor", D::NONE, 0.4, (0.05, 0.4), "moment of inertia factor I/(m R²); 0.4 for a uniform sphere"),
-            ],
+            params: vec![],
             cost: CostClass::Trivial,
             references: &[GLADMAN],
             curious: "Tides slowly brake a spinning world until one face always points at its partner, as the Moon does. Close in, it takes a few million years; far out, longer than the universe has existed.",
-            science: "Despinning time for a body whose tidal response is a constant Q, from an initial spin to synchronous. Order-of-magnitude only: Q and k2 are uncertain by factors of several, and Q depends on frequency.",
-            formula: "t = ω a⁶ I Q / (3 G M² k2 R⁵), I = α m R²",
-            f: |i, p| {
+            science: "Despinning time for a body whose tidal response is a constant k2/Q, from an initial spin to synchronous. Each world brings its own moment of inertia factor (from its core) and its own k2/Q (from its rock's rigidity and creep at the tide's frequency); both are uncertain by factors of a few, and k2/Q depends on frequency.",
+            formula: "t = ω a⁶ I / (3 G M² (k2/Q) R⁵), I = C m R²",
+            f: |i, _| {
                 let w = positive(i[0], "initial spin rate")?;
                 let a = positive(i[1], "semi-major axis")?;
                 let mb = positive(i[2], "mass")?;
                 let r = positive(i[3], "radius")?;
                 let mh = positive(i[4], "host mass")?;
-                let inertia = p[2] * mb * r * r;
+                let c = positive(i[5], "moment of inertia factor")?;
+                let kq = positive(i[6], "tidal response k2/Q")?;
+                let inertia = c * mb * r * r;
                 let a6 = a * a * a * a * a * a;
                 let r5 = r * r * r * r * r;
-                Ok(vec![w * a6 * inertia * p[0] / (3.0 * sse_core::constants::g() * mh * mh * p[1] * r5)])
+                Ok(vec![w * a6 * inertia / (3.0 * sse_core::constants::g() * mh * mh * kq * r5)])
             },
         }
         .build(),

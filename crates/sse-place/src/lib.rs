@@ -218,8 +218,6 @@ pub struct Placer<'a> {
     pub life_rules: &'a [sse_life::HabitatRule],
 }
 
-const T_GREY: f64 = 0.75;
-
 /// A scored candidate: (recognised, fit, index, causes, facts).
 type Cand = (bool, f64, u32, Causes, BTreeMap<String, Value>);
 
@@ -238,7 +236,8 @@ impl Placer<'_> {
         };
         let lum_sun = lum / sse_core::quantity::consts::L_SUN;
         // Temperatures to an orbit band, through teq = (L(1-A)/(16 pi sigma a^2))^(1/4)
-        // and the grey greenhouse tsurf = teq (1 + 0.75 tau)^(1/4).
+        // and the grey greenhouse tsurf = teq (1 + 0.75 tau)^(1/4) (the block
+        // in force, asked for its factor).
         let p = num(b, "atmosphere.surface_pressure").map(|(a, c)| (a / 1e5, c / 1e5));
         let pp = s.prior("pressure_bar");
         let (plo, phi) = p.map_or(pp, |(a, c)| (a.max(0.0), c.min(pp.1).max(a)));
@@ -249,8 +248,8 @@ impl Placer<'_> {
         }
         if let Some((lo, hi)) = num(b, "planet.surface_temperature") {
             teq = (
-                teq.0.max(lo / m::pow(1.0 + T_GREY * tau_hi, 0.25)),
-                teq.1.min(hi / m::pow(1.0 + T_GREY * tau_lo, 0.25)),
+                teq.0.max(lo / sse_physics::warmth::grey_factor(tau_hi)),
+                teq.1.min(hi / sse_physics::warmth::grey_factor(tau_lo)),
             );
         }
         if teq.0 > 0.0 || teq.1.is_finite() {
@@ -341,7 +340,9 @@ impl Placer<'_> {
                         .1
                         .max(num(b, "body.mass").map_or(0.0, |x| x.1 / model::M_EARTH)),
                 );
-                let r = (1.07 - 0.21 * 0.33) * m::pow(me, 1.0 / 3.7) * 6.371e6; // Zeng et al. 2016 R⊕ (mean radius)
+                // BE6e: the rocky radius block, at a core share of a third
+                // (no make-up is asked for here).
+                let r = sse_physics::sizes::rocky_radius_earth(me, 0.33, 0.0) * 6.371e6;
                 let v = m::sqrt(2.0 * sse_core::quantity::consts::G * me * model::M_EARTH / r);
                 let i_max = m::pow(v / s.shoreline_v0_m_s, 4.0);
                 let a_min = m::sqrt(lum_sun / i_max);

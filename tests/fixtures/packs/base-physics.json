@@ -332,6 +332,10 @@
             "name": "host_mass"
           },
           {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
             "kind": "body.radius",
             "name": "radius"
           },
@@ -342,15 +346,16 @@
           {
             "kind": "orbit.eccentricity",
             "name": "eccentricity"
+          },
+          {
+            "kind": "interior.tidal_k2_over_q",
+            "name": "k2_over_q"
           }
         ],
         "nodes": [
           {
             "atom": "sse.tides.eccentricity_heating",
-            "id": "heat",
-            "params": {
-              "k2_over_q": 0.015
-            }
+            "id": "heat"
           }
         ],
         "publishes": [
@@ -377,6 +382,14 @@
                 "unit": "m_jupiter",
                 "value": 1.0
               },
+              "k2_over_q": {
+                "unit": "one",
+                "value": 0.015
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 8.93e+22
+              },
               "radius": {
                 "unit": "km",
                 "value": 1821.6
@@ -389,11 +402,15 @@
             "name": "Io (Lainey et al. 2009: observed (0.93 ± 0.19) × 10¹⁴ W with k2/Q 0.015)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.host_mass",
             "to": "heat.host_mass"
+          },
+          {
+            "from": "in.mass",
+            "to": "heat.mass"
           },
           {
             "from": "in.radius",
@@ -406,6 +423,10 @@
           {
             "from": "in.eccentricity",
             "to": "heat.eccentricity"
+          },
+          {
+            "from": "in.k2_over_q",
+            "to": "heat.k2_over_q"
           }
         ]
       },
@@ -1335,6 +1356,10 @@
             "name": "mass"
           },
           {
+            "kind": "star.metallicity_z",
+            "name": "metallicity"
+          },
+          {
             "kind": "star.age",
             "name": "age"
           }
@@ -1351,14 +1376,6 @@
           {
             "atom": "sse.star.effective_temperature",
             "id": "teff"
-          },
-          {
-            "atom": "sse.star.ms_lifetime",
-            "id": "life"
-          },
-          {
-            "atom": "sse.star.ms_luminosity_at_age",
-            "id": "now"
           }
         ],
         "publishes": [
@@ -1375,39 +1392,30 @@
             "kind": "star.effective_temperature"
           },
           {
-            "from": "life.lifetime",
+            "from": "lum.lifetime",
             "kind": "star.main_sequence_lifetime"
-          },
-          {
-            "from": "now.luminosity",
-            "kind": "star.luminosity_at_age"
           }
         ],
         "tests": [
           {
             "expect": {
               "star.effective_temperature": {
-                "tol": 200.0,
+                "tol": 100.0,
                 "unit": "k",
                 "value": 5772.0
               },
               "star.luminosity": {
-                "tol": 0.03,
-                "unit": "l_sun",
-                "value": 1.0
-              },
-              "star.luminosity_at_age": {
-                "tol": 0.03,
+                "tol": 0.05,
                 "unit": "l_sun",
                 "value": 1.0
               },
               "star.main_sequence_lifetime": {
-                "tol": 0.3,
+                "tol": 1.5,
                 "unit": "gyr",
                 "value": 10.0
               },
               "star.radius": {
-                "tol": 0.07,
+                "tol": 0.05,
                 "unit": "r_sun",
                 "value": 1.0
               }
@@ -1420,9 +1428,13 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 1.0
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sun at 4.57 Gyr (IAU 2015 B3 nominal values; tolerances are the empirical relations' scatter)"
+            "name": "Sun at 4.57 Gyr, protosolar Z 0.0142 (IAU 2015 B3 nominal values; tolerances are the fits' scatter against the Sun)"
           },
           {
             "expect": {
@@ -1445,20 +1457,40 @@
               "mass": {
                 "unit": "m_sun",
                 "value": 2.063
+              },
+              "metallicity": {
+                "unit": "one",
+                "value": 0.0142
               }
             },
-            "name": "Sirius A, 2.06 M☉, 0.24 Gyr (Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉). The radius relation is for a typical-age star; young Sirius is 14 percent smaller, a known limit of the first wave"
+            "name": "Sirius A, 2.06 M☉, 0.24 Gyr, solar Z (its metal-rich surface is a skin, Am star; Liebert et al. 2005; Bond et al. 2017: L 24.74 L☉, R 1.71 R☉)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.mass",
             "to": "lum.mass"
           },
           {
+            "from": "in.metallicity",
+            "to": "lum.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "lum.age"
+          },
+          {
             "from": "in.mass",
             "to": "rad.mass"
+          },
+          {
+            "from": "in.metallicity",
+            "to": "rad.metallicity"
+          },
+          {
+            "from": "in.age",
+            "to": "rad.age"
           },
           {
             "from": "lum.luminosity",
@@ -1467,26 +1499,6 @@
           {
             "from": "rad.radius",
             "to": "teff.radius"
-          },
-          {
-            "from": "in.mass",
-            "to": "life.mass"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "life.luminosity"
-          },
-          {
-            "from": "lum.luminosity",
-            "to": "now.typical"
-          },
-          {
-            "from": "in.age",
-            "to": "now.age"
-          },
-          {
-            "from": "life.lifetime",
-            "to": "now.lifetime"
           }
         ]
       }
@@ -7310,6 +7322,20 @@
           0
         ],
         "id": "wind.transverse_field",
+        "range": null
+      },
+      {
+        "description": "how strongly a world flexes under a tide and turns it to heat: its Love number k2 over its quality factor Q",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.tidal_k2_over_q",
         "range": null
       }
     ]

@@ -50,10 +50,10 @@ pub struct StarParams {
     pub giant_l_factor: f64,
     pub giant_l_floor_lsun: f64,
     pub giant_teff_k: f64,
-    /// Eker et al. 2018's relation is fitted up to 31 M☉; above it the
+    /// Hurley, Pols and Tout 2000's fits reach 100 M☉; above it the
     /// main-sequence luminosity grows as M^mlr_top_slope, which meets the
     /// Geneva tracks (Ekström et al. 2012, doi:10.1051/0004-6361/201117751:
-    /// log L about 6.2 at 120 M☉) instead of Eker's extrapolated 7.
+    /// log L about 6.2 at 120 M☉).
     pub mlr_top_msun: f64,
     pub mlr_top_slope: f64,
     /// No cool supergiant is brighter than the Humphreys-Davidson limit,
@@ -111,7 +111,7 @@ impl Default for StarParams {
             giant_l_factor: 2.0,
             giant_l_floor_lsun: 50.0,
             giant_teff_k: 4500.0,
-            mlr_top_msun: 31.0,
+            mlr_top_msun: 100.0,
             mlr_top_slope: 1.5,
             cool_limit_lsun: 6.3e5,
             pairs: crate::pairs::PairStarts::default(),
@@ -355,6 +355,87 @@ pub fn imf_quantile(p: &StarParams, u: f64) -> f64 {
     *e.last().unwrap()
 }
 
+/// The main sequence of one composition as a table, worked once and read by
+/// the cosmos for every star it draws ("save the middle work"): log L and
+/// log R of Hurley, Pols and Tout 2000 (`sse.star.ms_luminosity`'s code
+/// block) on a grid of log mass (0.07 to 100 suns) and share of the main
+/// sequence, read bilinearly. The fits themselves are a few hundred sums a
+/// star; the table is two exponentials. Its grid is fine enough that a star's
+/// light moves by under 1 percent away from the hook of the heaviest stars.
+struct MsTable {
+    l: Vec<f64>,
+    r: Vec<f64>,
+}
+
+const MS_LO: f64 = 0.07;
+const MS_HI: f64 = 100.0;
+const MS_NM: usize = 64;
+const MS_NS: usize = 32;
+
+impl MsTable {
+    // plumbing: tabulating the code block's answers on a grid, and reading the grid
+    fn new(fits: &sse_atoms::hurley::Fits) -> Self {
+        let (lo, hi) = (m::ln(MS_LO), m::ln(MS_HI));
+        let mut l = Vec::with_capacity(MS_NM * MS_NS);
+        let mut r = Vec::with_capacity(MS_NM * MS_NS);
+        for i in 0..MS_NM {
+            let mass = m::exp(lo + (hi - lo) * i as f64 / (MS_NM - 1) as f64);
+            let tm = fits.t_ms(mass);
+            for j in 0..MS_NS {
+                let share = (j as f64 / (MS_NS - 1) as f64).min(1.0 - 1e-9);
+                let (lj, rj, _) = sse_atoms::star::main_sequence_with(fits, mass, share * tm)
+                    .unwrap_or_else(|| (fits.l_zams(mass), fits.r_zams(mass), 0.0));
+                l.push(m::ln(lj));
+                r.push(m::ln(rj));
+            }
+        }
+        MsTable { l, r }
+    }
+
+    // plumbing: bilinear reading of the table above
+    fn at(&self, mass: f64, share: f64) -> (f64, f64) {
+        let (lo, hi) = (m::ln(MS_LO), m::ln(MS_HI));
+        let x = ((m::ln(mass.clamp(MS_LO, MS_HI)) - lo) / (hi - lo) * (MS_NM - 1) as f64)
+            .clamp(0.0, (MS_NM - 1) as f64);
+        let y = (share.clamp(0.0, 1.0) * (MS_NS - 1) as f64).clamp(0.0, (MS_NS - 1) as f64);
+        let (i, j) = ((x as usize).min(MS_NM - 2), (y as usize).min(MS_NS - 2));
+        let (fx, fy) = (x - i as f64, y - j as f64);
+        let read = |v: &[f64]| {
+            let k = i * MS_NS + j;
+            let a = v[k] + (v[k + 1] - v[k]) * fy;
+            let b = v[k + MS_NS] + (v[k + MS_NS + 1] - v[k + MS_NS]) * fy;
+            m::exp(a + (b - a) * fx)
+        };
+        (read(&self.l), read(&self.r))
+    }
+}
+
+/// The table for [Fe/H] `feh`, read at the nearest 0.1 dex from -3 to +1
+/// (41 compositions, each worked the first time a star asks for it and kept
+/// for the session; about 32 KB each).
+// plumbing: a cache of tables by composition ([Fe/H] to a metal share is a unit change)
+fn ms_table(feh: f64) -> std::rc::Rc<MsTable> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    const STEPS: usize = 41;
+    thread_local! {
+        static KEPT: RefCell<Vec<Option<Rc<MsTable>>>> = RefCell::new(vec![None; STEPS]);
+    }
+    let i = m::round((feh.clamp(-3.0, 1.0) + 3.0) * 10.0) as usize;
+    let i = i.min(STEPS - 1);
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        if let Some(t) = &k[i] {
+            return t.clone();
+        }
+        let step = i as f64 / 10.0 - 3.0;
+        let z = sse_atoms::hurley::Z_SUN * m::pow(10.0, step);
+        let t = Rc::new(MsTable::new(&sse_atoms::hurley::Fits::new(z)));
+        k[i] = Some(t.clone());
+        t
+    })
+}
+
 impl StarParams {
     pub fn lifetime_gyr(&self, mass: f64) -> f64 {
         (self.sun_life_gyr * m::pow(mass, -self.lifetime_slope)).max(0.003)
@@ -368,15 +449,23 @@ impl StarParams {
     /// The primary's state at an age and [Fe/H] (analytic stand-in for pack tracks).
     pub fn state_at_feh(&self, mass: f64, age_gyr: f64, feh: f64) -> StarState {
         let life = self.lifetime_gyr(mass);
-        // Eker et al. 2018 six-piece MLR and Demircan and Kahraman 1991 radii,
-        // the same relations as the base-physics atoms.
-        let ms_l = if mass > self.mlr_top_msun {
-            sse_atoms::star::luminosity_solar(self.mlr_top_msun)
-                * m::pow(mass / self.mlr_top_msun, self.mlr_top_slope)
-        } else {
-            sse_atoms::star::luminosity_solar(mass)
+        // BE6d: brightness and size on the main sequence by Hurley, Pols and
+        // Tout 2000 (the one law everywhere), at the same share of its life
+        // as this population's lifetime gives; above the fits' top mass the
+        // luminosity grows as M^mlr_top_slope.
+        // Worked only where a phase reads it (a remnant needs none), from the
+        // composition's table, read at the nearest 0.1 dex of [Fe/H] (a soft
+        // edge for speed: each star of the cosmos has its own metal share).
+        let ms = || {
+            let top = mass.min(self.mlr_top_msun);
+            let share = (age_gyr / life).clamp(0.0, 1.0 - 1e-9);
+            let (l, r) = ms_table(feh).at(top, share);
+            if mass > self.mlr_top_msun {
+                (l * m::pow(mass / self.mlr_top_msun, self.mlr_top_slope), r)
+            } else {
+                (l, r)
+            }
         };
-        let ms_r = sse_atoms::star::radius_solar(mass);
         let teff = |l: f64, r: f64| sse_core::sheet::T_SUN * m::pow(l / (r * r), 0.25);
         if age_gyr < 0.0 {
             return StarState {
@@ -388,6 +477,7 @@ impl StarParams {
             };
         }
         if age_gyr < life {
+            let (ms_l, ms_r) = ms();
             return StarState {
                 phase: "main sequence".into(),
                 mass_msun: mass,
@@ -397,6 +487,7 @@ impl StarParams {
             };
         }
         if age_gyr < life * (1.0 + self.giant_share) {
+            let (ms_l, ms_r) = ms();
             let l = ms_l * self.giant_l_factor + self.giant_l_floor_lsun;
             let cool = l <= self.cool_limit_lsun;
             return StarState {

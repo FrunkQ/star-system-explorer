@@ -502,7 +502,7 @@
         "mass_earth": 9.988382349842098e-7
       }
     ],
-    "digest": "40abae37e7a1ac7e0b53b0bbf758458c98a66c26ac5f8924d02f709a993357f3",
+    "digest": "568ce5f1adf0a8371853dd78ed5d81561caef6a04c81217ba5f2679adfd9cfbe",
     "moons": [
       {
         "address": "u:f0/sys:0/lost_moon:0/impact_moon:0",
@@ -580,7 +580,7 @@
         "mass_earth": 12.358691737729215
       }
     ],
-    "digest": "424bd1004a3b68bd0145f315cb8686b804b8e13125e5e7b3a9ae4bf0f97dbad1",
+    "digest": "5cf4f14efbd7af1406390731054b6ad76fa9c269463eaef6496d0a268e77a609",
     "moons": [],
     "system": 1
   },
@@ -1587,7 +1587,7 @@
         "mass_earth": 6.325975488233329e-6
       }
     ],
-    "digest": "b2c4edd7a68f3e8882a99a6c7dee16422ae2afa26c7197677e7ee8f9d7722650",
+    "digest": "bdbd93472ef38c4fb57a794d8ec8f91066a3e12c95f79a5baeca8dbe31c4e8e8",
     "moons": [
       {
         "address": "u:f0/sys:2/body:4/impact_moon:0",
@@ -1850,7 +1850,7 @@
         "mass_earth": 1.9530996513253875
       }
     ],
-    "digest": "750730f37d405d1aaa8e63835a06d400d7f7d6fa29dbba06e86094111af2f585",
+    "digest": "4a89700509cee8e35a1d8e9d1a3a80f03011ce2f5625940aee5aeca50ed926fe",
     "moons": [
       {
         "address": "u:f0/sys:3/body:0/moon:0",
@@ -4801,7 +4801,7 @@
         "mass_earth": 0.09900750942026151
       }
     ],
-    "digest": "8c49cee6f1688dd65636e7ed0dac088cff0c51eed51fad78cbe528b42c3864c2",
+    "digest": "e2712569624db14185e33673e6a2ea146fc80dfd73a6a993a2e3024de26375d0",
     "moons": [
       {
         "address": "u:f0/sys:5/body:6/moon:0",

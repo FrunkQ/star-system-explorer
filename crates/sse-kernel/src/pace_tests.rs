@@ -185,7 +185,9 @@ fn the_live_ladder_works_out_every_rung() {
     let year = tau("orbit.kepler", "1 au");
     assert!(near(year, 365.256 * day, 1e-4), "year {}", year / day);
     let sun = tau("star.life", "Sun");
-    assert!(near(sun, 1.0e10 * yr, 1e-9), "Sun {}", sun / yr);
+    // Hurley, Pols and Tout 2000's main sequence for the Sun at Z 0.0142
+    // (BE6d; before, 10 Gyr x M / L exactly).
+    assert!(near(sun, 1.1003e10 * yr, 1e-3), "Sun {}", sun / yr);
     assert_eq!(
         tau("system.ageing", "Sun"),
         sun,

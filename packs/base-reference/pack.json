@@ -418,6 +418,30 @@
      }
     },
     {
+     "id": "Z_sun",
+     "name": "protosolar metal mass fraction",
+     "group": "nature",
+     "value": {
+      "v": 0.0142,
+      "unit": "1",
+      "src": "asplund2009",
+      "check": "unverified",
+      "note": "the Sun's metals at its birth; today's photosphere reads 0.0134"
+     }
+    },
+    {
+     "id": "age_sun",
+     "name": "age of the Sun (oldest solids)",
+     "group": "nature",
+     "value": {
+      "v": 1.4416142832e+17,
+      "unit": "s",
+      "src": "bouvier2010",
+      "check": "unverified",
+      "note": "4568.2 Myr, the Pb-Pb age of the oldest calcium-aluminium-rich inclusion"
+     }
+    },
+    {
      "id": "GM_earth",
      "name": "nominal Earth mass parameter",
      "group": "convention",
@@ -24274,6 +24298,12 @@
      "status": "unverified"
     },
     {
+     "id": "asplund2009",
+     "text": "Asplund, M., Grevesse, N., Sauval, A. J. and Scott, P. 2009, ARA&A 47, 481: the chemical composition of the Sun (protosolar Z = 0.0142, present-day photosphere 0.0134)",
+     "status": "unverified",
+     "doi": "10.1146/annurev.astro.46.060407.145222"
+    },
+    {
      "id": "ati-304",
      "text": "ATI 2014, ATI 302/304/304L/305 technical data sheet (v1, 17 Feb 2014), page 4: melting range 2550-2590 F (1399-1421 C), specific heat 0.12 Btu/lb F (500 J/kg K) over 0-100 C, density 0.285 lb/in3 (7.90 g/cm3); typical values",
      "status": "unverified",
@@ -24320,6 +24350,12 @@
      "text": "Boran, S. et al. 2018, Phys. Rev. D 97, 041501: GW170817 falsifies dark matter emulators",
      "status": "verified",
      "doi": "10.1103/PhysRevD.97.041501"
+    },
+    {
+     "id": "bouvier2010",
+     "text": "Bouvier, A. and Wadhwa, M. 2010, Nature Geoscience 3, 637: the age of the Solar System redefined by the oldest Pb-Pb age of a meteoritic inclusion (4568.2 Myr)",
+     "status": "unverified",
+     "doi": "10.1038/ngeo941"
     },
     {
      "id": "brandt-chapman2004",

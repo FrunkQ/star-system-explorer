@@ -185,6 +185,16 @@
    "unit": "W m-2",
    "src": "iau2015b3"
   },
+  "Z_sun": {
+   "v": 0.0142,
+   "unit": "1",
+   "src": "asplund2009"
+  },
+  "age_sun": {
+   "v": 1.4416142832e+17,
+   "unit": "s",
+   "src": "bouvier2010"
+  },
   "GM_earth": {
    "v": 398600400000000.0,
    "unit": "m3 s-2",

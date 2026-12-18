@@ -136,9 +136,22 @@ impl Conditions {
         }
     }
 
-    /// Pressure scale height at the surface, m.
+    /// Pressure scale height at the surface, m: the block
+    /// `sse.air.scale_height` in force (BE6c, H = k T / (m g), one writing
+    /// for the sky, star activity and the climate), held once per physics.
     pub fn scale_height_m(&self) -> f64 {
-        R_GAS * self.t_surface_k / (self.mean_molar_kg * self.gravity_m_s2)
+        let held = sse_physics::memo("sse-climate.scale_height", || {
+            let n_a = sse_physics::constant_or_base("N_A").unwrap_or(f64::NAN);
+            (sse_physics::law("sse.air.scale_height").ok(), n_a)
+        });
+        let (law, n_a) = (&held.0, held.1);
+        let molecule_kg = self.mean_molar_kg / n_a;
+        law.as_ref()
+            .and_then(|l| {
+                l.run1(&[self.t_surface_k, molecule_kg, self.gravity_m_s2])
+                    .ok()
+            })
+            .unwrap_or(0.0)
     }
 
     /// Mass of air above each square metre of ground, kg/m².

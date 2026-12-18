@@ -1,7 +1,7 @@
 {
   "before": {
     "count": 109,
-    "digest": "8e1e39c73fc0e72fffb260c2ff80fe414becd87eba689634100862cfa0039a94"
+    "digest": "918dd0be84942cc68bd56edd51114a4891d11f14e8f7343d7173a9b1a5bf6278"
   },
   "birth": {
     "address": "u:g5/cell:988_0_0/sys:f138000k0",
@@ -25,7 +25,7 @@
   ],
   "now": {
     "count": 94,
-    "digest": "dfb523ba730e6a7ae8e3661cc74ecda0a25a0dd9d69d49c8df2cbe2a5c61987a"
+    "digest": "987ee2c9f0339e50e0dbbdd11a00af8b85cb2025ddd1f1fd618ea72707f60781"
   },
   "pin": {
     "address": "u:g5/cell:988_0_0/sys:f138000k0",
@@ -63,10 +63,10 @@
     {
       "state": {
         "age_gyr": 9.853592869723373,
-        "luminosity_lsun": 0.0006596498669025475,
+        "luminosity_lsun": 0.0005572832199674255,
         "mass_msun": 0.08182320166072565,
         "phase": "main sequence",
-        "teff_k": 2932.02472292845
+        "teff_k": 2275.2735808295083
       },
       "xyz_pc": [
         -4563.563646100918,
@@ -77,10 +77,10 @@
     {
       "state": {
         "age_gyr": 11.853592869723373,
-        "luminosity_lsun": 0.0006596498669025475,
+        "luminosity_lsun": 0.0005574067157286588,
         "mass_msun": 0.08182320166072565,
         "phase": "main sequence",
-        "teff_k": 2932.02472292845
+        "teff_k": 2275.399622349107
       },
       "xyz_pc": [
         -1005.2048621903845,
@@ -91,10 +91,10 @@
     {
       "state": {
         "age_gyr": 12.353592869723373,
-        "luminosity_lsun": 0.0006596498669025475,
+        "luminosity_lsun": 0.0005574375939448333,
         "mass_msun": 0.08182320166072565,
         "phase": "main sequence",
-        "teff_k": 2932.02472292845
+        "teff_k": 2275.431133819964
       },
       "xyz_pc": [
         4884.682348278636,

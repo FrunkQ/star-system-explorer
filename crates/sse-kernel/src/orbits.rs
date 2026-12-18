@@ -305,7 +305,8 @@ fn spin_of(
 }
 
 /// Whether the tides have turned one face of the body to its host: the
-/// locking-time block (`sse.tides.locking_time`, with its settings in force)
+/// locking-time block (`sse.tides.locking_time`, with the world's own
+/// moment factor and k2/Q)
 /// against the age of its system (`system.age`). Its first spin is its own
 /// `body.initial_spin_rate`, else its break-up spin (an upper bound, so the
 /// lock is never claimed early). False where the record lacks what it needs.
@@ -335,10 +336,34 @@ fn locked_by_tides(
         .and_then(num)
         .filter(|x| *x > 0.0)
         .unwrap_or_else(|| m::sqrt(G * mass / (radius * radius * radius)));
-    sse_physics::run("sse.tides.locking_time", &[w, a_m, mass, radius, host_mass])
-        .ok()
-        .and_then(|t| t.first().copied())
-        .is_some_and(|t| t.is_finite() && t < age)
+    // BE6f: its own moment factor (published, else a uniform ball's 0.4,
+    // the most, so again a lock is never claimed early) and its own k2/Q at
+    // that spin (`sse_surface::k2_over_q`; a world under a deep envelope
+    // answers as a giant).
+    let c = row
+        .get("body.moment_of_inertia_factor")
+        .and_then(num)
+        .filter(|x| *x > 0.0)
+        .unwrap_or(0.4);
+    let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
+    let deep = sse_surface::deep_envelope(
+        row.get("atmosphere.h2_envelope_fraction").and_then(num),
+        mass / sse_physics::constant_or_base("M_earth").unwrap_or(f64::NAN),
+        density,
+    );
+    let tide = &sse_surface::settings().tide;
+    let kq = row
+        .get("interior.tidal_k2_over_q")
+        .and_then(num)
+        .filter(|x| *x > 0.0)
+        .unwrap_or_else(|| sse_surface::k2_over_q(tide, mass, radius, deep, w));
+    sse_physics::run(
+        "sse.tides.locking_time",
+        &[w, a_m, mass, radius, host_mass, c, kq],
+    )
+    .ok()
+    .and_then(|t| t.first().copied())
+    .is_some_and(|t| t.is_finite() && t < age)
 }
 
 fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
