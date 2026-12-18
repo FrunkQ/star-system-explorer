@@ -348,7 +348,7 @@ fn locked_by_tides(
     let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
     let deep = sse_surface::deep_envelope(
         row.get("atmosphere.h2_envelope_fraction").and_then(num),
-        mass / sse_core::sheet::M_EARTH,
+        mass / sse_physics::constant_or_base("M_earth").unwrap_or(f64::NAN),
         density,
     );
     let tide = &sse_surface::settings().tide;
@@ -357,10 +357,13 @@ fn locked_by_tides(
         .and_then(num)
         .filter(|x| *x > 0.0)
         .unwrap_or_else(|| sse_surface::k2_over_q(tide, mass, radius, deep, w));
-    sse_physics::run("sse.tides.locking_time", &[w, a_m, mass, radius, host_mass, c, kq])
-        .ok()
-        .and_then(|t| t.first().copied())
-        .is_some_and(|t| t.is_finite() && t < age)
+    sse_physics::run(
+        "sse.tides.locking_time",
+        &[w, a_m, mass, radius, host_mass, c, kq],
+    )
+    .ok()
+    .and_then(|t| t.first().copied())
+    .is_some_and(|t| t.is_finite() && t < age)
 }
 
 fn unit(v: [f64; 3]) -> Option<[f64; 3]> {

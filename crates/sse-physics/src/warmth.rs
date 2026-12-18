@@ -55,9 +55,12 @@ pub fn optical_depth(pressure_pa: f64) -> f64 {
     if pressure_pa.is_nan() || pressure_pa <= 0.0 {
         return 0.0;
     }
-    first(crate::run("sse.climate.infrared_optical_depth", &[pressure_pa]))
-        .unwrap_or(0.0)
-        .max(0.0)
+    first(crate::run(
+        "sse.climate.infrared_optical_depth",
+        &[pressure_pa],
+    ))
+    .unwrap_or(0.0)
+    .max(0.0)
 }
 
 /// BE6b: how warm the ground is, K, under an air of infrared optical depth

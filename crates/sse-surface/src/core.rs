@@ -671,6 +671,9 @@ pub struct CoreSize {
 /// The core's size from iron squeezed by its own and the mantle's weight:
 /// guess a density, find the radius and the mean pressure, read iron's
 /// density there, repeat. None where the core would not fit inside the world.
+// plumbing: the fixed-point stepping moved out of core_history (BE6f) so the
+// moment factor shares it; the laws it steps are iron's squeeze
+// (vinet_compression) and the mantle's weight, each on its own.
 pub fn core_size(s: &CoreSettings, b: &Body) -> Option<CoreSize> {
     let g_n = sse_core::constants::g();
     let mass = b.mass_earth * M_EARTH;

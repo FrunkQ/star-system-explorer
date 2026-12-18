@@ -234,7 +234,12 @@ fn star_blocks_are_hurley_and_tout() {
     let sun = run("sse.star.ms_luminosity", &[M_SUN, z, 4570.0 * myr]);
     close(sun[0] / L_SUN, 1.0, 0.05, "Sun (IAU 2015 B3 L☉)");
     close(sun[1] / GYR, 10.0, 0.15, "Sun's main-sequence life");
-    close(run("sse.star.ms_radius", &[M_SUN, z, 4570.0 * myr])[0] / R_SUN, 1.0, 0.05, "Sun's radius");
+    close(
+        run("sse.star.ms_radius", &[M_SUN, z, 4570.0 * myr])[0] / R_SUN,
+        1.0,
+        0.05,
+        "Sun's radius",
+    );
     // The young Sun was fainter (about 70 percent of today's light).
     let young = run("sse.star.ms_luminosity", &[M_SUN, z, 0.0])[0] / sun[0];
     assert!(young > 0.65 && young < 0.8, "zero-age Sun {young}");

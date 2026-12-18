@@ -85,8 +85,6 @@ crates/sse-atoms/src/shield.rs::air_dose
 crates/sse-atoms/src/shield.rs::cutoff_rigidity
 crates/sse-atoms/src/shield.rs::ground_share
 crates/sse-atoms/src/shield.rs::space_share
-crates/sse-atoms/src/star.rs::luminosity_solar
-crates/sse-atoms/src/star.rs::radius_solar
 crates/sse-atoms/src/water.rs::magma_ocean_water
 crates/sse-atoms/src/weathering.rs::factors
 crates/sse-atoms/src/weathering.rs::maturity
@@ -119,9 +117,6 @@ crates/sse-climate/src/water.rs::fu_evaporation
 crates/sse-climate/src/water.rs::phi
 crates/sse-climate/src/wind.rs::expect
 crates/sse-codes/src/lib.rs::sig_figures
-crates/sse-codes/src/plan.rs::luminosity
-crates/sse-codes/src/plan.rs::rocky_mass
-crates/sse-codes/src/plan.rs::teq_for
 crates/sse-cosmos/src/assembly.rs::mass_today_for
 crates/sse-cosmos/src/assembly.rs::tree
 crates/sse-cosmos/src/cosmology.rs::atoms
@@ -307,9 +302,7 @@ crates/sse-formation/src/disc.rs::mix
 crates/sse-formation/src/disc.rs::new
 crates/sse-formation/src/disc.rs::sigma_at
 crates/sse-formation/src/disc.rs::viscous_time
-crates/sse-formation/src/early.rs::early_life
 crates/sse-formation/src/early.rs::envelope_thickness
-crates/sse-formation/src/early.rs::rocky_radius
 crates/sse-formation/src/early.rs::xuv_fluence
 crates/sse-formation/src/growth.rs::core_gas_fraction
 crates/sse-formation/src/growth.rs::grow
@@ -319,12 +312,6 @@ crates/sse-formation/src/growth.rs::omega
 crates/sse-formation/src/growth.rs::pebble_efficiency
 crates/sse-formation/src/growth.rs::scale_height
 crates/sse-formation/src/history.rs::state_at
-crates/sse-atoms/src/hurley/mod.rs::l_zams
-crates/sse-atoms/src/hurley/mod.rs::ms_state
-crates/sse-atoms/src/hurley/mod.rs::new
-crates/sse-atoms/src/hurley/mod.rs::pw
-crates/sse-atoms/src/hurley/mod.rs::r_hook
-crates/sse-atoms/src/hurley/mod.rs::r_zams
 crates/sse-formation/src/inherit.rs::z_of_feh
 crates/sse-formation/src/leftovers.rs::diameter_km
 crates/sse-formation/src/leftovers.rs::leftovers
@@ -602,10 +589,7 @@ crates/sse-physics/src/warmth.rs::falling_to
 crates/sse-place/src/lib.rs::draw_causes
 crates/sse-place/src/lib.rs::perturb
 crates/sse-place/src/lib.rs::place
-crates/sse-place/src/lib.rs::quick_bounds
 crates/sse-place/src/model.rs::forward
-crates/sse-place/src/model.rs::optical_depth
-crates/sse-place/src/model.rs::radius_re
 crates/sse-record/src/holdings.rs::dist
 crates/sse-reference/src/expr.rs::factor
 crates/sse-reference/src/lib.rs::check_vapour
@@ -785,7 +769,6 @@ crates/sse-surface/src/lib.rs::ice_shell_m
 crates/sse-surface/src/lib.rs::mean_motion
 crates/sse-surface/src/lib.rs::round_ratio
 crates/sse-surface/src/lib.rs::shell_activity
-crates/sse-surface/src/lib.rs::tidal_flux
 crates/sse-surface/src/lib.rs::water_layer_m
 crates/sse-surface/src/measured.rs::block_slope
 crates/sse-surface/src/measured.rs::load

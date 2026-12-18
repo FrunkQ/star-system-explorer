@@ -218,7 +218,6 @@ pub struct Placer<'a> {
     pub life_rules: &'a [sse_life::HabitatRule],
 }
 
-
 /// A scored candidate: (recognised, fit, index, causes, facts).
 type Cand = (bool, f64, u32, Causes, BTreeMap<String, Value>);
 

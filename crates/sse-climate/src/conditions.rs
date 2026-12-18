@@ -141,7 +141,7 @@ impl Conditions {
     /// for the sky, star activity and the climate), held once per physics.
     pub fn scale_height_m(&self) -> f64 {
         let held = sse_physics::memo("sse-climate.scale_height", || {
-            let n_a = sse_physics::constant_or_base("N_A").unwrap_or(sse_core::sheet::N_A);
+            let n_a = sse_physics::constant_or_base("N_A").unwrap_or(f64::NAN);
             (sse_physics::law("sse.air.scale_height").ok(), n_a)
         });
         let (law, n_a) = (&held.0, held.1);

@@ -7762,6 +7762,137 @@
             ],
             "shown": "Φ = 2.5e13 f_T cm⁻² s⁻¹ × area; O2 left = Φ/2",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "xuv_fluence",
+                "says": "XUV fluence is negative"
+              }
+            ],
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 100000000000000.0,
+                  "Mc": 3e+25,
+                  "Me": 6e+23,
+                  "R": 15000000.0,
+                  "k": 0.9999117437600126
+                }
+              ],
+              "explain": {
+                "curious": "A young star blazes in X-rays. Close in, that heat can boil a small world's hydrogen away, leaving bare rock; that is why there are few planets about twice Earth's size.",
+                "science": "Energy-limited escape: the XUV energy the world's disc absorbs, times an efficiency, against the envelope's binding energy on the core, G M_c M_env / R. Where the energy wins the envelope goes; where it falls short, the world keeps the share the energy could not lift (a first-order share, not a time history)."
+              },
+              "formula": "absorbed = eps * F * pi * R * R\nbinding = G * Mc * Me / R\nk = max(1 - absorbed / binding, 0)",
+              "inputs": {
+                "F": {
+                  "kind": "star.xuv_fluence",
+                  "name": "X-ray and far-ultraviolet energy the star sends per square metre over the time",
+                  "unit": "J m-2"
+                },
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "Mc": {
+                  "kind": "interior.core_mass",
+                  "name": "mass of the rock and metal under the gas",
+                  "unit": "kg"
+                },
+                "Me": {
+                  "kind": "atmosphere.envelope_mass",
+                  "name": "mass of the gas envelope",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world with its envelope",
+                  "unit": "m"
+                },
+                "eps": {
+                  "kind": "model.escape_efficiency",
+                  "name": "share of the energy that lifts gas out",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a young world's gas envelope its star's X-rays leave",
+              "outputs": {
+                "k": {
+                  "kind": "atmosphere.envelope_kept_share",
+                  "name": "share of the envelope the world keeps (0: stripped to its rock)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/aa890a",
+                "text": "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29",
+                "where": "section 2, energy-limited mass loss"
+              }
+            },
+            "id": "sse.atmosphere.envelope_loss",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "xuv_fluence"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "Mc",
+                "port": "core_mass"
+              },
+              {
+                "letter": "Me",
+                "port": "envelope_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "kept_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.1,
+                "description": "share of the absorbed XUV energy that lifts gas out (Owen and Wu 2017 use about 0.1)",
+                "letter": "eps",
+                "param": "efficiency",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "core_mass",
+                "says": "core mass"
+              },
+              {
+                "port": "envelope_mass",
+                "says": "envelope mass"
+              }
+            ],
+            "references": [
+              "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: the evaporation valley in the Kepler planets (energy-limited photoevaporation carves the radius valley). doi:10.3847/1538-4357/aa890a",
+              "Watson, A. J., Donahue, T. M. and Walker, J. C. G. 1981, Icarus 48, 150: the dynamics of a rapidly escaping atmosphere (the energy limit). doi:10.1016/0019-1035(81)90101-9"
+            ],
+            "shown": "kept = max(0, 1 − ε F π R² / (G M_c M_env / R))",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.atmosphere",
@@ -53208,6 +53339,34 @@
         "range": null
       },
       {
+        "description": "share of its gas envelope a world keeps against its star's X-rays",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.envelope_kept_share",
+        "range": null
+      },
+      {
+        "description": "mass of a world's hydrogen and helium envelope",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.envelope_mass",
+        "range": null
+      },
+      {
         "description": "O2 a year that hydrogen lost to space leaves behind",
         "dim": [
           0,
@@ -58203,6 +58362,20 @@
           0
         ],
         "id": "interior.core_heat_flux",
+        "range": null
+      },
+      {
+        "description": "mass of a world's rock and metal under its gas",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.core_mass",
         "range": null
       },
       {
@@ -66521,6 +66694,20 @@
           0
         ],
         "id": "star.xray_luminosity",
+        "range": null
+      },
+      {
+        "description": "X-ray and far-ultraviolet energy a star sends per square metre over a span of time",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.xuv_fluence",
         "range": null
       },
       {

@@ -324,7 +324,10 @@ impl PairStarts {
         };
         let need = |mi: f64, mo: f64| {
             // BE6d: its zero-age size at the Sun's metals (Hurley and Tout).
-            let r = run("sse.star.ms_radius", &[mi * m_sun, sse_atoms::hurley::Z_SUN, 0.0]) / au;
+            let r = run(
+                "sse.star.ms_radius",
+                &[mi * m_sun, sse_atoms::hurley::Z_SUN, 0.0],
+            ) / au;
             r / (self.periastron_fill * run("sse.orbit.roche_lobe", &[mi / mo, 1.0]))
         };
         need(m_a, m_b).max(need(m_b, m_a))

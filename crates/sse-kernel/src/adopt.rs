@@ -1006,8 +1006,11 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
         return None;
     }
     let (cmf, wf) = makeup_shares(r).unwrap_or((0.32, 0.0));
-    let out =
-        sse_physics::run("sse.interior.rocky_radius", &[mass, cmf.min(1.0), wf.min(1.0)]).ok()?;
+    let out = sse_physics::run(
+        "sse.interior.rocky_radius",
+        &[mass, cmf.min(1.0), wf.min(1.0)],
+    )
+    .ok()?;
     Some(out[0]).filter(|x| x.is_finite() && *x > 0.0)
 }
 

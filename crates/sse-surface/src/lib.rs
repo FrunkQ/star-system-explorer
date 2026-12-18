@@ -659,14 +659,17 @@ pub fn moment_factor(s: &core::CoreSettings, b: &Body) -> f64 {
         let share = sse_atoms::matter::heavy_element_share(
             z,
             mass,
-            sse_core::sheet::M_JUP,
+            sse_physics::constant_or_base("M_jup").unwrap_or(f64::NAN),
             sse_atoms::matter::GIANT_METAL_COEFFICIENT,
             sse_atoms::matter::GIANT_METAL_SLOPE,
         );
         return run("sse.interior.inertia_giant", &[share]);
     }
     let rc = core::core_size(s, b).map_or(0.0, |c| c.rc);
-    run("sse.interior.inertia_two_layer", &[b.core_mass_fraction, rc, r])
+    run(
+        "sse.interior.inertia_two_layer",
+        &[b.core_mass_fraction, rc, r],
+    )
 }
 
 /// BE6f: a world's own k2/Q for a tide of frequency `omega` rad/s: its
@@ -688,7 +691,15 @@ pub fn k2_over_q(t: &Tide, mass_kg: f64, radius_m: f64, deep: bool, omega: f64) 
     let g = G * mass_kg / (r * r);
     sse_physics::run(
         "sse.tides.andrade_response",
-        &[rock.rigidity, rock.eta_ref, rho, g, r, omega, rock.andrade_exponent],
+        &[
+            rock.rigidity,
+            rock.eta_ref,
+            rho,
+            g,
+            r,
+            omega,
+            rock.andrade_exponent,
+        ],
     )
     .ok()
     .and_then(|o| o.first().copied())

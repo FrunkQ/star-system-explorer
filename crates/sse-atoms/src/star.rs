@@ -49,24 +49,20 @@ pub fn homology_radius_factor() -> f64 {
 /// BE6d: a main-sequence star by the fits of Hurley, Pols and Tout 2000
 /// with Tout et al. 1996's zero-age fits (`crate::hurley`), the one law of
 /// a star's brightness everywhere: (luminosity L☉, radius R☉, main-sequence
-/// lifetime Myr) of a star of `mass_msun` and measured metal share `z` at
-/// `age_myr`. None before its birth or past its main sequence.
-pub fn main_sequence(mass_msun: f64, z: f64, age_myr: f64) -> Option<(f64, f64, f64)> {
-    let f = crate::hurley::Fits::new(z);
-    main_sequence_with(&f, mass_msun, age_myr)
-}
-
-/// [`main_sequence`] with the metallicity's fits already worked.
+/// lifetime) of a star of `mass_msun` with the metallicity's fits `f`, at
+/// `fit_age`. Ages here are on the fits' own clock (millions of years);
+/// callers convert from seconds at this edge. None before its birth or past
+/// its main sequence.
 pub fn main_sequence_with(
     f: &crate::hurley::Fits,
     mass_msun: f64,
-    age_myr: f64,
+    fit_age: f64,
 ) -> Option<(f64, f64, f64)> {
-    if age_myr.is_nan() || age_myr < 0.0 {
+    if fit_age.is_nan() || fit_age < 0.0 {
         return None;
     }
     let tm = f.t_ms(mass_msun);
-    let (l, r) = f.ms_state(mass_msun, age_myr)?;
+    let (l, r) = f.ms_state(mass_msun, fit_age)?;
     Some((l, r, tm))
 }
 
@@ -86,7 +82,14 @@ fn hurley_ms(i: &[f64]) -> Result<(f64, f64, f64), sse_flow::AtomError> {
 
 pub fn atoms() -> Vec<Box<dyn Atom>> {
     let mass = |valid| port("mass", "star.mass", D::MASS, valid);
-    let z = || port("metallicity", "star.metallicity_z", D::NONE, Some((7.0e-5, 0.021)));
+    let z = || {
+        port(
+            "metallicity",
+            "star.metallicity_z",
+            D::NONE,
+            Some((7.0e-5, 0.021)),
+        )
+    };
     vec![
         Def {
             id: "sse.star.ms_luminosity",

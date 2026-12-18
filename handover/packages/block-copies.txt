@@ -20,7 +20,6 @@ sse.atmosphere.scale_height crates/sse-activity/src/prominence.rs
 sse.atmosphere.scale_height crates/sse-atoms/src/convection.rs
 sse.belts.radiation_yield crates/sse-field/src/belts.rs
 sse.belts.radiation_yield crates/sse-field/src/lib.rs
-sse.climate.grey_surface_temperature crates/sse-codes/src/plan.rs
 sse.composition.core_share crates/sse-atoms/src/matter.rs
 sse.composition.core_share crates/sse-surface/src/composition.rs
 sse.composition.crust_fraction crates/sse-atoms/src/matter.rs
