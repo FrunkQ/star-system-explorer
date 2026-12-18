@@ -111,10 +111,10 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             formula: "L(M, Z, t) and t_MS(M, Z) of Hurley et al. 2000 eqs. 4 to 16 (code block); × (σ/σ₀)(G/G₀)⁴(k_B₀/k_B)⁴ with changed constants (ESTIMATED)",
             f: |i, _| {
                 let (l, _, tm) = hurley_ms(i)?;
-                Ok(vec![
-                    L_SUN * l * homology_luminosity_factor(),
-                    tm * 1e6 * JULIAN_YEAR,
-                ])
+                // The fuel is the mass, so the life scales as M / L: with
+                // changed constants it shortens as the light grows.
+                let k = homology_luminosity_factor();
+                Ok(vec![L_SUN * l * k, tm * 1e6 * JULIAN_YEAR / k])
             },
         }
         .build(),

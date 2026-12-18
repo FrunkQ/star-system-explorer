@@ -140,9 +140,9 @@
       0.016640473198841835,
       0.0005635827539350128
     ],
-    "radius": 0.9992499933968251,
+    "radius": 0.999249993396825,
     "redox_iw": 0.18508269698165325,
-    "solid_radius": 0.9992499933968251,
+    "solid_radius": 0.999249993396825,
     "surface_water_oceans": 4.014561403519512,
     "water_fraction": 0.001
   },
@@ -295,7 +295,7 @@
   },
   {
     "address": "u:f0/sys:1/body:4",
-    "co2_bar": 27.686817958275526,
+    "co2_bar": 27.68681795827551,
     "core_mass_fraction": 0.3392827710105658,
     "desiccated": false,
     "early_insolation": 0.3004063458612987,
@@ -312,7 +312,7 @@
         "kind": "body.radius",
         "read_by": "base-physics flows, surface (S)",
         "unit": "m",
-        "value": 3479790.1176269418
+        "value": 3479790.117626942
       },
       {
         "kind": "orbit.semi_major_axis",
@@ -366,7 +366,7 @@
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
-        "value": 2768681.7958275527
+        "value": 2768681.795827551
       },
       {
         "kind": "early.desiccated",
@@ -420,7 +420,7 @@
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 9.45660503261723e-6
+        "value": 9.45660503261722e-6
       }
     ],
     "giant_impact_share": 0.0,
@@ -432,17 +432,17 @@
       0.521679265623469,
       0.05740058795515718,
       0.016265942489063753,
-      9.45660503261723e-6
+      9.45660503261722e-6
     ],
-    "radius": 0.5461921390090946,
+    "radius": 0.5461921390090947,
     "redox_iw": 0.18508269698165325,
-    "solid_radius": 0.5461921390090946,
+    "solid_radius": 0.5461921390090947,
     "surface_water_oceans": 0.4397280399852078,
     "water_fraction": 0.001
   },
   {
     "address": "u:f0/sys:1/body:1",
-    "co2_bar": 950.4175476086098,
+    "co2_bar": 950.4175476086106,
     "core_mass_fraction": 0.3396226415094339,
     "desiccated": true,
     "early_insolation": 279.08662765806065,
@@ -459,7 +459,7 @@
         "kind": "body.radius",
         "read_by": "base-physics flows, surface (S)",
         "unit": "m",
-        "value": 9829794.5636972
+        "value": 9829794.563697198
       },
       {
         "kind": "orbit.semi_major_axis",
@@ -513,7 +513,7 @@
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
-        "value": 95041754.76086098
+        "value": 95041754.76086105
       },
       {
         "kind": "early.desiccated",
@@ -581,15 +581,15 @@
       0.21924479448395096,
       0.0
     ],
-    "radius": 1.5428966510276565,
+    "radius": 1.5428966510276563,
     "redox_iw": 0.17732880451276767,
-    "solid_radius": 1.5428966510276565,
+    "solid_radius": 1.5428966510276563,
     "surface_water_oceans": 0.0,
     "water_fraction": 0.0
   },
   {
     "address": "u:f0/sys:1/body:5",
-    "co2_bar": 950.4175476086098,
+    "co2_bar": 950.4175476086106,
     "core_mass_fraction": 0.3396226415094339,
     "desiccated": false,
     "early_insolation": 2.790866276580607,
@@ -660,7 +660,7 @@
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
-        "value": 95041754.76086098
+        "value": 95041754.76086105
       },
       {
         "kind": "early.desiccated",
@@ -730,7 +730,7 @@
     ],
     "radius": 2.648509205677324,
     "redox_iw": 0.17732880451276767,
-    "solid_radius": 1.5428966510276565,
+    "solid_radius": 1.5428966510276563,
     "surface_water_oceans": 0.0,
     "water_fraction": 0.0
   },

@@ -261,7 +261,7 @@ fn phase_at_answers_through_the_kernel() {
 /// the real age of 4.57 Gyr such a Sun would be gone: 0.625 Gyr of life.)
 #[test]
 fn doubling_g_makes_the_sun_estimated_sixteen_times_brighter() {
-    let sun = serde_json::json!({"mass": {"value": 1, "unit": "m_sun"}, "age": {"value": 0.1, "unit": "gyr"}});
+    let sun = serde_json::json!({"mass": {"value": 1, "unit": "m_sun"}, "metallicity": {"value": 0.0142}, "age": {"value": 0.1, "unit": "gyr"}});
     let base = || pack("packs/base-physics/pack.json");
     let mut real = crate::Kernel::new();
     send(

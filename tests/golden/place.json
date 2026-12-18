@@ -44,7 +44,7 @@
       "blocking": [],
       "class": "surface/cold-desert",
       "fit": 1.0,
-      "hash": "7ebc1744953c8188be7c767fc03bf210b91dbc5504bba0b8c2b9e96693294d5e",
+      "hash": "0324572e1759ec94cebec32f62382ef77327691770f76c61528c8fc4c2d65124",
       "interventions": [],
       "label": "surface/cold-desert",
       "outcome": "placed",
@@ -110,7 +110,7 @@
       "blocking": [],
       "class": "habitable/shirt-sleeve",
       "fit": 1.0,
-      "hash": "0e63121a017c60ccfd2c3de05e8387c340a7d9bc56a3a4db3c013572ca57a386",
+      "hash": "533eb981b2737510864e30b51fde465f3eb763c74645fb3abfe1a8ade7226a4e",
       "interventions": [
         "seed oxygenic_photosynthesis life (air/nitrogen-oxygen needs it; the life suite says: no life model installed)"
       ],
