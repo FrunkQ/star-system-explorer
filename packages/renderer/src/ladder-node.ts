@@ -8,7 +8,7 @@
 //   // every frame:
 //   lad.set(rungs(resolved, discScale(R, px, w), tier, t_s, seed), { axis: spinAxis, stretch: resolved.stretch });
 import { Vector3, Vector4 } from "three";
-import { Fn, Loop, abs, cos, dot, float, floor, If, int, max, min, sin, sqrt, step, uniform, uniformArray, vec3 } from "three/tsl";
+import { Fn, Loop, abs, cos, dot, exp, float, floor, If, int, log, max, min, sin, sqrt, step, uniform, uniformArray, vec3 } from "three/tsl";
 import { MAX_RUNGS, FLOW_REACH, type NoiseKind, type Rung } from "./ladder.ts";
 import { cell, curl, ridged, simplex, type Ops, type V3 } from "./ladder-noise.ts";
 
@@ -31,6 +31,8 @@ export const TSL: Ops<N> = {
   sqrt: (a) => sqrt(a),
   sin: (a) => sin(a),
   cos: (a) => cos(a),
+  exp: (a) => exp(a),
+  log: (a) => log(a),
 };
 
 export interface LadderNode {

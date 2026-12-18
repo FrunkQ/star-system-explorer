@@ -8,7 +8,7 @@
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, Loop, clamp, dot, exp, float, length, max, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { hazeExt, MS_N, shapedRay, shellSpan, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { hazeExt, MS_N, opaqueEnd, shapedRay, shellSpan, stepShare, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -57,6 +57,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uExt = uniform(hazeExt(shape));
   const uW = uniform(new Vector3(...(shape.haze?.albedo ?? [1, 1, 1])));
   const hg = shape.haze?.g ?? 0;
+  // The clearest colour's extinction at the ground, for where the march can stop (air-luts.ts `opaqueEnd`).
+  const ext0 = Math.min(...[0, 1, 2].map((c) => shape.beta[c]! + (shape.absorb?.[c] ?? 0))) + hazeExt(shape);
   const top = luts.top;
   const material = new MeshBasicNodeMaterial({ side: FrontSide, transparent: true, depthWrite: false });
   material.blending = CustomBlending;
@@ -82,7 +84,11 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const dS = vec3(ray.d[0], ray.d[1], ray.d[2]);
     const b = dot(o, dS);
     const oo = dot(o, o);
-    const { tIn, tEnd } = shellSpan(TSL, b, oo, length(positionWorld).div(uR).mul(ray.k), top);
+    const span = shellSpan(TSL, b, oo, length(positionWorld).div(uR).mul(ray.k), top);
+    const tIn = span.tIn;
+    // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
+    // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
+    const tEnd = opaqueEnd(TSL, b, oo, tIn, span.tEnd, float(ext0).div(ray.k), shape.scale_height);
     // A step in the shaped space; its true length (for the air's depth) is that over k.
     const dsS = max(tEnd.sub(tIn), 0).div(N);
     const ds = dsS.div(ray.k);
@@ -106,10 +112,11 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const tSun = texture(tTex, uvOf(muS, h, TRANS_W, TRANS_H)).xyz;
       const psi = texture(mTex, uvOf(muS, h, MS_N, MS_N)).xyz;
       const ext = sigma.add(uAbs.mul(rho)).add(hazeE);
-      const tv = exp(tau.add(ext.mul(ds).mul(0.5)).negate());
-      // Single scattering by each kind with its own phase, and the many-times-scattered light by both.
+      // Single scattering by each kind with its own phase, and the many-times-scattered light by both, over the
+      // step's own depth integrated exactly (air-luts.ts `stepShare`): an opaque step gives its source, not nothing.
       const single = tSun.mul(sigma.mul(rayleigh).add(hazeS.mul(henyey)));
-      sum.addAssign(tv.mul(single.add(sigma.add(hazeS).mul(psi))).mul(ds));
+      const share = vec3(stepShare(TSL, ext.x, ds), stepShare(TSL, ext.y, ds), stepShare(TSL, ext.z, ds));
+      sum.addAssign(exp(tau.negate()).mul(single.add(sigma.add(hazeS).mul(psi))).mul(share));
       tau.addAssign(ext.mul(ds));
     });
     const tv = exp(tau.negate());
