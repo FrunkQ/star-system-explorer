@@ -7,7 +7,7 @@
 // stretch (a giant's flattening), and the march runs where both are spheres (air-luts.ts `shapedRay`).
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, Loop, clamp, dot, exp, float, length, max, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, Loop, clamp, dot, exp, float, length, max, mix, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { hazeExt, MS_N, opaqueEnd, shapedRay, shellSpan, stepShare, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
@@ -31,9 +31,11 @@ export interface AirShell {
   /**
    * Each frame: the globe's camera-relative centre and drawn radius, the unit direction to the star, the sun's
    * strength, and the globe's turn and stretch along its own axes (its mesh's quaternion and scale over the radius;
-   * absent, a round world). The shell's mesh must wear the same turn, and the stretch times `top`.
+   * absent, a round world). The shell's mesh must wear the same turn, and the stretch times `top`. `look`: under an
+   * orthographic camera (the Body screen's globe, the card's), the one direction every ray takes; absent, the rays
+   * spread from the camera at the origin.
    */
-  set(centre: readonly number[], radius: number, toStar: readonly number[], sun: number, turn?: Quaternion, stretch?: readonly number[]): void;
+  set(centre: readonly number[], radius: number, toStar: readonly number[], sun: number, turn?: Quaternion, stretch?: readonly number[], look?: readonly number[] | null): void;
   dispose(): void;
 }
 
@@ -47,6 +49,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // The world's own frame (world to globe, rotation only) and one over its stretch along each of its axes.
   const uTurn = uniform(new Matrix3());
   const uInv = uniform(new Vector3(1, 1, 1));
+  // An orthographic camera's one view direction, and 1 when the camera is orthographic (0: perspective from the origin).
+  const uLook = uniform(new Vector3(0, 0, -1));
+  const uFlat = uniform(0);
   const uSun = uniform(STAR_LIGHT);
   const uBeta = uniform(new Vector3(...shape.beta));
   // LT3: the gas's own absorption (methane's red bands), extinction only.
@@ -76,7 +81,11 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     // however far the camera is. The march runs where the ray is in the shell's true sphere (air-luts.ts `shellSpan`),
     // not from the fragment: the mesh's flat facets dip inside that sphere, below the ground on a giant (issue 1236).
     // In the globe's own shape (air-luts.ts `shapedRay`): a flattened giant's bulge no longer pokes through a round air.
-    const d = normalize(positionWorld);
+    // The view ray: from the camera at the origin through the fragment, or, under an orthographic camera, the camera's
+    // one direction. The Body screen and the card draw their globe orthographic; marching perspective rays there put
+    // the air's ground where it is not: a second edge inside a world's limb (Nati), a tall air's disc slid off its
+    // moon (Kappa Beashykis f II) and a black ring round the card's globe (issue 1236, fourth report).
+    const d = normalize(mix(normalize(positionWorld), uLook, uFlat));
     const oT = uTurn.mul(positionWorld.sub(uC).div(uR));
     const dT = uTurn.mul(d);
     const ray = shapedRay(TSL, [oT.x, oT.y, oT.z], [dT.x, dT.y, dT.z], [uInv.x, uInv.y, uInv.z]);
@@ -84,7 +93,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const dS = vec3(ray.d[0], ray.d[1], ray.d[2]);
     const b = dot(o, dS);
     const oo = dot(o, o);
-    const span = shellSpan(TSL, b, oo, length(positionWorld).div(uR).mul(ray.k), top);
+    // How far behind the fragment the camera is (shaped units); an orthographic camera is as good as infinitely far.
+    const camBack = mix(length(positionWorld).div(uR).mul(ray.k), float(1e6), uFlat);
+    const span = shellSpan(TSL, b, oo, camBack, top);
     const tIn = span.tIn;
     // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
     // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
@@ -126,7 +137,9 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   return {
     material,
     top,
-    set(centre, radius, toStar, sun, turn, stretch) {
+    set(centre, radius, toStar, sun, turn, stretch, look) {
+      if (look) uLook.value.set(look[0]!, look[1]!, look[2]!).normalize();
+      uFlat.value = look ? 1 : 0;
       uC.value.set(centre[0]!, centre[1]!, centre[2]!);
       // World to globe: the inverse (transpose) of the globe's turn.
       if (turn) uTurn.value.setFromMatrix4(turnM.makeRotationFromQuaternion(turn)).transpose();

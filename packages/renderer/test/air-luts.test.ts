@@ -196,3 +196,29 @@ test("a very thick air marches without rings: each step counted exactly, the mar
   // A thin air never reaches the opaque depth, so its march is not cut.
   assert.equal(opaqueEnd(NUM, -1, 4, 0, 1.5, 0.15, 1.3e-3), 1.5);
 });
+
+test("under the Body screen's flat (orthographic) camera the air's ground is the globe's own disc (issue 1236, fourth report)", async () => {
+  const { readFileSync } = await import("node:fs");
+  // Kappa Beashykis f II: a moon's air ten scale heights tall reaches 1.44 of its radius. The Body screen looks at its
+  // globe straight on from three radii out with an orthographic camera, so every ray runs along -z.
+  const top = 1.437, centre = [0, 0, -3];
+  const groundEdge = (flat: boolean) => {
+    // The screen radius (in globe radii) where the march stops meeting the ground, scanning out along x.
+    for (let x = 0; x < top; x += 0.001) {
+      const zf = Math.sqrt(top * top - x * x); // the shell's front face at this screen point
+      const world = [x + centre[0]!, centre[1]!, zf + centre[2]!];
+      const len = Math.hypot(world[0]!, world[1]!, world[2]!);
+      const d = flat ? [0, 0, -1] : world.map((v) => v / len);
+      const o = [x, 0, zf];
+      const b = o[0]! * d[0]! + o[1]! * d[1]! + o[2]! * d[2]!, oo = x * x + zf * zf;
+      const { tEnd } = shellSpan(NUM, b, oo, flat ? 1e6 : len, top);
+      if (tEnd > 1e8 || Math.abs(oo + 2 * b * tEnd + tEnd * tEnd - 1) > 1e-6) return x;
+    }
+    return top;
+  };
+  assert.ok(Math.abs(groundEdge(true) - 1) < 0.002, `flat rays meet the ground out to its own edge (${groundEdge(true).toFixed(3)})`);
+  assert.ok(groundEdge(false) < 0.9, `rays spread from the origin miss it well inside: the old slid, shrunken disc (${groundEdge(false).toFixed(3)})`);
+  // And the drawing tells the shell when its camera is flat.
+  assert.match(readFileSync(new URL("../src/gpu.ts", import.meta.url), "utf8"), /sh\.set\([^\n]*o\.ortho \? o\.forward : null\)/);
+  assert.match(readFileSync(new URL("../src/gpu-air-shell.ts", import.meta.url), "utf8"), /normalize\(mix\(normalize\(positionWorld\), uLook, uFlat\)\)/);
+});
