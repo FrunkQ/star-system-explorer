@@ -2,13 +2,18 @@
   The Report sheet (feedback loop FB1, design sections 1 and 5): Help's "Report a problem" page. It answers before it
   files: as the person types, the nearest help passages show first ("Is it one of these?"). Then it asks two things,
   what happened and what they expected, and shows everything else that would be sent in a preview they can edit. The
-  report leaves as GitHub's own issue form, filled in; the person presses Submit there. Nothing is sent from here.
+  report goes one of two ways. Connected to Explorers (the pairing Publish uses), Send sends it from here: Tars files it
+  on GitHub under his own name with the person's Explorers handle, and his replies and their answers stay in this sheet
+  (FB4; Alex 18 Dec 2026: "If the users never feel they leave SSE - that is even better"). Or it opens GitHub's own
+  issue form, filled in, for anyone who would rather use their GitHub account.
 -->
 <script lang="ts">
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { SHELF, findPassages } from "../../../agents/src/tars.ts";
   import type { IdeaDraft } from "../../../agents/src/orac.ts";
   import { KNOWN_URL, STATE_WORDS, canSayStillBroken, codeLine, followsLine, stillBrokenTitle, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
+  import { connection, keepConnection, pairDevice, type Connected, type Pairing } from "../../../ui-contract/src/index.ts";
+  import { answerThroughExplorers, explorersRefresher, sendThroughExplorers } from "./through-explorers.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
 
   // Two Help pages share the sheet (Alex, 16 Dec 2026: an idea is a page of its own, not hidden under problems):
@@ -58,13 +63,19 @@
   const href = $derived(ready ? issueUrl({ kind, title: title.trim(), what: what.trim(), expected: expected.trim(), context: details.trim() }) : undefined);
 
   let away = $state<string | null>(null);
+  // This device's Explorers connection (push.ts), the same one Publish uses; null until connected.
+  let linked = $state<Connected | null>(connection());
+  let pairing = $state<Pairing | null>(null);
+  let sending = $state(false);
+  let said = $state<string | null>(null);
+  let problem = $state<string | null>(null);
   // My reports and Known problems (FB3): read from GitHub's public data as the page opens; looking marks them seen.
   let mine = $state<KeptReport[]>([]);
   let changed = $state<Set<string>>(new Set());
   let known = $state<{ number: number; title: string; url: string }[]>([]);
   $effect(() => {
     void readAwayNotice().then((n) => (away = n));
-    void refreshReports().then((rs) => {
+    void refreshReports(undefined, undefined, false, linked ? explorersRefresher(linked.token) : undefined).then((rs) => {
       mine = [...rs].reverse();
       changed = new Set(moved(rs).map((r) => r.code));
       markReportsSeen();
@@ -86,12 +97,64 @@
     whatBox?.focus();
   }
   let whatBox: HTMLTextAreaElement | undefined = $state();
-  function sent() {
-    keepReport(code, title.trim());
-    mine = [{ code, title: title.trim(), sent: new Date().toISOString(), state: "sent", seen: "sent" }, ...mine];
+  function nextCode() {
     const next = newReportCode();
     details = details.replace(code, next);
     code = next;
+  }
+  function sent() {
+    keepReport(code, title.trim());
+    mine = [{ code, title: title.trim(), sent: new Date().toISOString(), state: "sent", seen: "sent" }, ...mine];
+    nextCode();
+  }
+  // Send from here, through Explorers: connect first if this device is not yet (a short code to approve once).
+  async function sendHere() {
+    if (!ready || sending) return;
+    problem = null;
+    said = null;
+    if (!linked) {
+      const got = await pairDevice({
+        version: context.build,
+        wanted: () => !!pairing,
+        onCode: (p) => {
+          pairing = p;
+          window.open(p.verification_url, "_blank", "noopener");
+        },
+      });
+      pairing = null;
+      if (!got.ok) return void (problem = got.why);
+      linked = got.connected;
+    }
+    sending = true;
+    const d = { kind, title: title.trim(), what: what.trim(), expected: expected.trim(), context: details.trim() };
+    const got = await sendThroughExplorers(linked.token, d, code);
+    sending = false;
+    if (!got.ok) {
+      if (got.status === 401) {
+        keepConnection(null);
+        linked = null;
+      }
+      return void (problem = `${got.why} You can still open it on GitHub.`);
+    }
+    keepReport(code, d.title, new Date(), "explorers");
+    mine = [{ code, title: d.title, sent: new Date().toISOString(), state: "queued", seen: "queued", via: "explorers" }, ...mine];
+    said = `Sent${linked.handle ? ` as ${linked.handle}` : ""}. Tars picks it up within a few hours; his replies show here, under Your reports.`;
+    what = "";
+    expected = "";
+    titleTouched = false;
+    nextCode();
+  }
+  // Answer Tars under a report sent through Explorers; he carries it to the issue on his next run.
+  let answering = $state<string | null>(null);
+  let answer = $state("");
+  async function sendAnswer(r: KeptReport) {
+    if (!linked || answer.trim().length < 2) return;
+    const got = await answerThroughExplorers(linked.token, r.code, answer.trim());
+    if (!got.ok) return void (problem = got.why);
+    const note = { from: "you" as const, body: answer.trim(), at: new Date().toISOString(), carried: false };
+    mine = mine.map((x) => (x.code === r.code ? { ...x, notes: [...(x.notes ?? []), note] } : x));
+    answer = "";
+    answering = null;
   }
 </script>
 
@@ -118,7 +181,15 @@
           <li data-my-report={r.code} class:moved={changed.has(r.code)}>
             {#if r.url}<a href={r.url} target="_blank" rel="noopener">{r.title || r.code}</a>{:else}{r.title || r.code}{/if}:
             <b>{STATE_WORDS[r.state ?? "sent"]}</b>{#if r.bin && r.bin !== "Now"}, in the {r.bin} bin{/if}.
-            {#if r.why && changed.has(r.code)}<span class="why">{r.why}</span>{/if}
+            {#if r.why && (changed.has(r.code) || r.via)}<span class="why">Tars: {r.why}</span>{/if}
+            {#if r.via && linked}<button type="button" class="linkbtn" data-report-answer onclick={() => ((answering = answering === r.code ? null : r.code), (answer = ""))}>Answer</button>{/if}
+            {#if answering === r.code}
+              <span class="answer">
+                <textarea rows="2" bind:value={answer} data-report-answer-text placeholder="Answer Tars, or add more"></textarea>
+                <button type="button" onclick={() => void sendAnswer(r)} disabled={answer.trim().length < 2}>Send answer</button>
+              </span>
+            {/if}
+            {#if r.via && (r.notes ?? []).some((n) => n.from === "you" && !n.carried)}<span class="why">Your answer is waiting for Tars to carry it over.</span>{/if}
             {#if !idea && canSayStillBroken(r)}<button type="button" class="linkbtn" data-still-broken onclick={() => stillBroken(r)}>Still broken?</button>{/if}
           </li>
         {/each}
@@ -163,19 +234,25 @@
       <span>Details from the app</span>
       <textarea rows="7" class="mono" bind:value={details} data-report-details></textarea>
     </label>
-    <p class="note">No names, notes or campaign text are attached. Reports are public on GitHub, and so is any file you add there: leave out a save you would not share.</p>
+    <p class="note">No names, notes or campaign text are attached. Reports are public on GitHub (sent from here, under your Explorers handle), and so is any file you add there: leave out a save you would not share.</p>
   </details>
 
   <p class="send">
     {#if href}
-      <a class="primary" {href} target="_blank" rel="noopener" data-report-send onclick={sent}>{idea ? "Open the idea on GitHub" : "Open the report on GitHub"}</a>
+      <button type="button" class="primary" data-report-send disabled={sending || !!pairing} onclick={() => void sendHere()}>{linked ? (idea ? "Send the idea" : "Send the report") : "Connect to Explorers and send"}</button>
+      <a class="linkbtn" {href} target="_blank" rel="noopener" data-report-github onclick={sent}>or open it on GitHub</a>
     {:else}
-      <span class="primary off" aria-disabled="true" data-report-send>{idea ? "Open the idea on GitHub" : "Open the report on GitHub"}</span>
+      <span class="primary off" aria-disabled="true" data-report-send>{idea ? "Send the idea" : "Send the report"}</span>
     {/if}
-    <span class="note">{ready ? "It opens filled in: check it and press Submit there. A free GitHub account is needed for now. A screenshot helps: drag it, or paste it, into any box on GitHub's form." : idea ? "Say a little about the idea first." : "Say a little about what happened first."}</span>
+    <span class="note">{ready ? (linked ? "It goes from here: no GitHub account needed." : "Connect once with your free Explorers account, the same as for publishing; no GitHub account needed.") : idea ? "Say a little about the idea first." : "Say a little about what happened first."}</span>
   </p>
+  {#if pairing}
+    <p class="note" data-report-code>Your code: <b>{pairing.user_code}</b>. Approve it at <a class="linkbtn" href={pairing.verification_url} target="_blank" rel="noopener">{pairing.verification_url}</a>, then it sends. <button type="button" class="linkbtn" onclick={() => (pairing = null)}>Stop</button></p>
+  {/if}
+  {#if said}<p class="said" data-report-sent>{said}</p>{/if}
+  {#if problem}<p class="problem" data-report-problem>{problem}</p>{/if}
   <p class="note">
-    Replies come from Tars, our support AI, within a few hours, on GitHub.
+    Replies come from Tars, our support AI, within a few hours: here when sent from here, on GitHub when opened there.
     {#if BOARD_URL}<a class="linkbtn" href={BOARD_URL} target="_blank" rel="noopener">Where every report stands</a>{/if}
   </p>
 </div>
@@ -263,6 +340,29 @@
     color: var(--sse-on-ink);
     text-decoration: none;
     font-weight: 600;
+  }
+  button.primary {
+    border: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.primary:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+  .said {
+    margin: 0;
+    color: var(--sse-accent-ink);
+  }
+  .problem {
+    margin: 0;
+    color: var(--sse-warn);
+  }
+  .mine .answer {
+    display: grid;
+    gap: 4px;
+    margin: 4px 0;
   }
   .primary.off {
     opacity: 0.5;

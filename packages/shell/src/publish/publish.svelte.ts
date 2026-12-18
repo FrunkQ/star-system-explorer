@@ -14,11 +14,10 @@ import {
   packFile,
   placeOf,
   planWords,
-  pollPairing,
+  pairDevice,
   pushSlug,
   releasePush,
   sendPush,
-  startPairing,
   statedFigures,
   builtOnOf,
   type CampaignSave,
@@ -459,30 +458,21 @@ export class PublishSheet {
 
   /** Connect this device to Explorers: a short code to approve in the browser, then the token comes back once. */
   async connect(): Promise<string | void> {
-    const st = await startPairing(fetch, this.host.appVersion);
-    if (!st.ok) return this.#problem(st.why);
-    this.pairing = st.pairing;
-    this.status = { ...this.status, note: `Approve the code ${st.pairing.user_code} at ${st.pairing.verification_url}`, problems: [] };
-    window.open(st.pairing.verification_url, "_blank", "noopener");
-    const until = Date.now() + st.pairing.expires_in * 1000;
-    let wait = Math.max(1, st.pairing.interval) * 1000;
-    while (this.pairing && Date.now() < until) {
-      await new Promise((r) => setTimeout(r, wait));
-      const p = await pollPairing(st.pairing.device_code);
-      if (p.status === "ready") {
-        this.connected = p.connected;
-        keepConnection(p.connected);
-        if (p.connected.handle) this.handle = p.connected.handle;
-        this.pairing = null;
-        this.status = { ...this.status, note: `Connected${p.connected.handle ? ` as ${p.connected.handle}` : ""}` };
-        if (this.open) await this.refresh();
-        return;
-      }
-      if (p.status === "slow_down") wait += 1000;
-      if (p.status === "expired" || p.status === "failed") break;
-    }
+    const got = await pairDevice({
+      version: this.host.appVersion,
+      wanted: () => !!this.pairing,
+      onCode: (p) => {
+        this.pairing = p;
+        this.status = { ...this.status, note: `Approve the code ${p.user_code} at ${p.verification_url}`, problems: [] };
+        window.open(p.verification_url, "_blank", "noopener");
+      },
+    });
     this.pairing = null;
-    return this.#problem("The code was not approved in time: connect again");
+    if (!got.ok) return this.#problem(got.why);
+    this.connected = got.connected;
+    if (got.connected.handle) this.handle = got.connected.handle;
+    this.status = { ...this.status, note: `Connected${got.connected.handle ? ` as ${got.connected.handle}` : ""}` };
+    if (this.open) await this.refresh();
   }
 
   /** Forget this device's connection. */
