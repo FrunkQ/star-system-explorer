@@ -39,8 +39,8 @@ export const WEB_GLOW_REFS = [
   "Mo and White 1996, MNRAS 282, 347: halo bias, the peak-background split",
 ];
 
-/** The Sun's visible output, lumens (its watts times the luminous efficacy of 5,772 K light, about 93 lm/W). */
-const SUN_LM = constant("L_sun") * luminousEfficacy(5772);
+/** The Sun's visible output, lumens (its watts times the luminous efficacy of its own light, about 93 lm/W). */
+const SUN_LM = constant("L_sun") * luminousEfficacy(constant("T_sun"));
 /** A megaparsec, metres (IAU 2015 B2). */
 const MPC_M = 1e6 * constant("pc");
 
@@ -160,10 +160,12 @@ export function longTimeWords(t: number): string {
   if (t < 1) return `1/${Math.round(1 / t)} s`;
   const n = (x: number) => sayNumber(x, 2);
   if (t < 60) return `${n(t)} s`;
+  const day = constant("day");
+  const year = constant("yr_julian");
   if (t < 3600) return `${n(t / 60)} minutes`;
-  if (t < 86400) return `${n(t / 3600)} hours`;
-  if (t < 86400 * 365.25) return `${n(t / 86400)} days`;
-  const y = t / (86400 * 365.25);
+  if (t < day) return `${n(t / 3600)} hours`;
+  if (t < year) return `${n(t / day)} days`;
+  const y = t / year;
   if (y < 1e6) return `${n(y)} years`;
   if (y < 1e9) return `${n(y / 1e6)} million years`;
   return `${n(y / 1e9)} billion years`;
