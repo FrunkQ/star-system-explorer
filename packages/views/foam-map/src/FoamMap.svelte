@@ -32,6 +32,10 @@
   const real = $derived(shownView.scale === "real");
   // 3D and True turn a cube of the web (V9w); Chart is the flat slice.
   const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
+  // Drawn flat, the map has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
+  $effect(() => {
+    if (!turned) untrack(() => onport?.(null));
+  });
   const CUBE_N = 48;
   let cube = $state<WebCube | null>(null);
   const keptCubes = new Map<string, WebCube>();

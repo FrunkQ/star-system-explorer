@@ -929,6 +929,8 @@ fn dust_mantle_grid(
     let cell_m = (step * m::PI / 180.0) * radius_m.max(1.0);
     let mut lift = vec![0.0; nlat * nlon];
     let (mut sum, mut area) = (0.0, 0.0);
+    // The sand laws held once for the whole map (RB2b: they run per cell).
+    let laws = salt::Laws::take();
     for i in 0..nlat {
         let la = -90.0 + (i as f64 + 0.5) * step;
         let zonals: Vec<f64> = winds.iter().map(|w| kc.lerp(w, la)).collect();
@@ -970,8 +972,8 @@ fn dust_mantle_grid(
             // Winds that start sand moving or, where subliming ice lofts
             // it, every wind that keeps it moving.
             // The thresholds are the cell's own; only the wind changes.
-            let mu = salt::viscosity(ss, &c.gases, c.mean_molar_kg, t);
-            let sa = salt::saltation(ss, rho, mu, g, gr, means[0], loft);
+            let mu = salt::viscosity_with(&laws, ss, &c.gases, c.mean_molar_kg, t);
+            let sa = salt::saltation_with(&laws, ss, rho, mu, g, gr, means[0], loft);
             // The cell's regional slope, from its neighbours' heights.
             let (sin_a, down_e, _) = slope_at(hgt, liq, nlat, nlon, i, j, cell_m, w);
             // Night drainage per kelvin of the ground's swing (Prandtl).
@@ -987,8 +989,8 @@ fn dust_mantle_grid(
                 0.0
             };
             let strip = |u: f64| {
-                let ini = salt::above(ss, sa.fluid_wind_m_s, u);
-                let sus = salt::above(ss, sa.impact_wind_m_s, u);
+                let ini = salt::above_with(&laws, ss, sa.fluid_wind_m_s, u);
+                let sus = salt::above_with(&laws, ss, sa.impact_wind_m_s, u);
                 ini.max(sa.lofting * sus)
             };
             let n = means
@@ -1112,7 +1114,18 @@ pub fn layers(
     // crossed wrings it out (block `sse.surface.orographic_rainout`): that water falls on the
     // windward slope, and the range's lee lies in its rain shadow.
     let mut wet = vec![0u8; nlat * nlon];
-    if any_liquid && solid {
+    // RB2: the march's laws are blocks, held for the cells; the march
+    // itself (downwind, twice round each band) is plumbing.
+    let held = |id: &str| sse_physics::law(id).ok();
+    let laws = (
+        held("sse.surface.rain_along"),
+        held("sse.surface.rain_march_step"),
+        held("sse.surface.orographic_rainout"),
+        held("sse.surface.sea_moisture_pickup"),
+    );
+    if let (true, (Some(along), Some(step_law), Some(rainout), Some(pickup))) =
+        (any_liquid && solid, laws)
+    {
         let ns = kcl.seasons.len().max(1);
         let nc = nlat * nlon;
         let liquid = sse_climate::ebm::liquid(&s.climate, &kcl.conditions);
@@ -1130,7 +1143,7 @@ pub fn layers(
             let la = la_deg.to_radians();
             let w0 = cl.band_wetness(la);
             let dir: i64 = if cl.easterly(la) { -1 } else { 1 };
-            let cell_km = (step.to_radians() * rk * m::cos(la)).max(1e-3);
+            let cell_m = (step.to_radians() * rk * 1000.0 * m::cos(la)).max(1.0);
             // The sea's moisture thins inland as the air rains it out, the
             // land evaporating part of that rain again for the wind to carry
             // on (block `sse.surface.moisture_reach`, the band's own wind).
@@ -1140,10 +1153,22 @@ pub fn layers(
             };
             // The rain itself falls over the shorter `rain_km` (before the
             // land gives any back): a climb's extra rain is set against that.
-            let (inland_km, rain_km) = sse_physics::run("sse.surface.moisture_reach", &[u])
-                .map(|o| (o[0] / 1000.0, o.get(1).map_or(o[0], |r| *r) / 1000.0))
+            let (inland_m, rain_m) = sse_physics::run("sse.surface.moisture_reach", &[u])
+                .map(|o| (o[0], o.get(1).map_or(o[0], |r| *r)))
                 .unwrap_or((0.0, 0.0));
-            let (inland_km, rain_km) = (inland_km.max(1e-9), rain_km.max(1e-9));
+            let (inland_m, rain_m) = (inland_m.max(1e-6), rain_m.max(1e-6));
+            // Kept and rained shares over a stretch, against a reach.
+            let over = |x: f64, reach: f64| -> (f64, f64) {
+                let mut o = [1.0, 0.0];
+                if along.run_into(&[x, reach], &mut o).is_err() {
+                    o = [1.0, 0.0];
+                }
+                (o[0], o[1])
+            };
+            let (floor, _) = over(cs.reach_km * 1000.0, inland_m);
+            let (_, rain) = over(cell_m, inland_m);
+            let (_, falls) = over(cell_m, rain_m);
+            let falls = falls.max(1e-6);
             let tb = if kcl.annual.t_sea_k.len() == kcl.lat_deg.len() {
                 kcl.lerp(&kcl.annual.t_sea_k, la_deg)
             } else {
@@ -1153,11 +1178,8 @@ pub fn layers(
                 match liquid {
                     Some(l) => {
                         let p0 = sse_climate::ebm::p_sat(l, tb);
-                        if p0 > 0.0 {
-                            (sse_climate::ebm::p_sat(l, tb + anomaly(c)) / p0).clamp(0.0, 4.0)
-                        } else {
-                            1.0
-                        }
+                        let p1 = sse_climate::ebm::p_sat(l, tb + anomaly(c));
+                        pickup.run1(&[p1, p0]).unwrap_or(1.0)
                     }
                     None => 1.0,
                 }
@@ -1173,14 +1195,13 @@ pub fn layers(
                 }
                 // No sea round the band: the air arrives from as far as the
                 // moisture reaches at all.
-                None => q = m::exp(-cs.reach_km / inland_km),
+                None => q = floor,
             }
             // Air never dries below what reaches from as far as moisture
             // reaches at all (the same floor as a band with no sea): past
             // `reach_km` the band's rain comes round from other directions.
             // Air coming round a range has crossed it too, so in a range's
             // lee the floor keeps only what the climbs since the sea left.
-            let floor = m::exp(-cs.reach_km / inland_km);
             let mut left = 1.0;
             // Twice round, so the march closes on itself.
             let mut top = crest[row + j0].max(0.0);
@@ -1200,17 +1221,20 @@ pub fn layers(
                     // of the cell's own share; ground in a range's lee gets
                     // only what is left.
                     let rise = (here - top).max(0.0);
-                    let lost = sse_physics::run("sse.surface.orographic_rainout", &[rise])
-                        .map(|o| o[0])
-                        .unwrap_or(0.0);
-                    let rain = 1.0 - m::exp(-cell_km / inland_km);
-                    if k >= nlon || start.is_none() {
-                        let falls = 1.0 - m::exp(-cell_km / rain_km);
-                        let w = q * (1.0 + lost / falls.max(1e-6));
-                        wet[c] = m::round((w0 * w).clamp(0.0, 1.0) * 255.0) as u8;
+                    let lost = rainout.run1(&[rise]).unwrap_or(0.0);
+                    // Block `sse.surface.rain_march_step`: the cell's
+                    // wetness and what the air carries on.
+                    let mut o = [q, 0.0, left];
+                    if step_law
+                        .run_into(&[q, rain, lost, falls, floor, left, w0], &mut o)
+                        .is_err()
+                    {
+                        o = [q, 0.0, left];
                     }
-                    left *= 1.0 - lost;
-                    q = (q * (1.0 - rain) * (1.0 - lost)).max((floor * left).min(q));
+                    if k >= nlon || start.is_none() {
+                        wet[c] = m::round(o[1] * 255.0) as u8;
+                    }
+                    (q, left) = (o[0], o[2]);
                     top = top.max(here);
                 }
                 if k >= nlon && liq[c] {

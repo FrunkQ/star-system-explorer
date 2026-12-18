@@ -79,6 +79,14 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-rust-laws.py --check
 fi
+# KS1 (Alex 16 Dec 2026, kernel trim): dates and spans in years (`_yr`, `_myr`, `_gyr`) and structs carrying a
+# body's own mass and radius may only shrink. Move them to seconds and SI facts, then `audit-old-shapes.py --shrink`.
+python3 scripts/test-audit-old-shapes.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-old-shapes.py --check --base origin/main
+else
+  python3 scripts/audit-old-shapes.py --check
+fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null

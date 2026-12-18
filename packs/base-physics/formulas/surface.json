@@ -2353,6 +2353,1884 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.rain_along",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "stretch",
+     "letter": "x"
+    },
+    {
+     "port": "reach",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept_share",
+     "letter": "k"
+    },
+    {
+     "port": "rained_share",
+     "letter": "f"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "reach",
+     "says": "reach"
+    }
+   ],
+   "references": [
+    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017"
+   ],
+   "shown": "f = 1 − e^(−x/L)",
+   "equation": {
+    "name": "How much of the air's water rains out over a stretch",
+    "formula": "k = exp(-x / L)\nf = 1 - k",
+    "inputs": {
+     "x": {
+      "kind": "surface.stretch",
+      "unit": "m",
+      "name": "the distance the air crosses"
+     },
+     "L": {
+      "kind": "surface.moisture_reach",
+      "unit": "m",
+      "name": "how far the air carries its water before it rains out (block sse.surface.moisture_reach)"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "share of the air's water still in it after the stretch"
+     },
+     "f": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share that fell over the stretch"
+     }
+    },
+    "source": {
+     "text": "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779",
+     "doi": "10.5194/hess-21-779-2017",
+     "where": "moisture rained out exponentially over its residence time"
+    },
+    "explain": {
+     "curious": "Air off the sea loses its water as rain the further it blows inland.",
+     "science": "Air carrying its water a reach L before it rains out keeps e^(−x/L) of it over a stretch x and drops 1 − e^(−x/L). The wetness march (EW1) steps it cell by cell downwind."
+    },
+    "examples": [
+     {
+      "x": 200000.0,
+      "L": 1500000.0,
+      "k": 0.8751733190429475,
+      "f": 0.12482668095705252
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rain_march_step",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carried",
+     "letter": "q"
+    },
+    {
+     "port": "rained_share",
+     "letter": "r"
+    },
+    {
+     "port": "rain_out_share",
+     "letter": "f"
+    },
+    {
+     "port": "falling_share",
+     "letter": "p"
+    },
+    {
+     "port": "floor",
+     "letter": "m"
+    },
+    {
+     "port": "climbs_left",
+     "letter": "k"
+    },
+    {
+     "port": "band_wetness",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "carried_on",
+     "letter": "q2"
+    },
+    {
+     "port": "wetness",
+     "letter": "wet"
+    },
+    {
+     "port": "climbs_left_on",
+     "letter": "k2"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "falling_share",
+     "says": "falling share"
+    }
+   ],
+   "references": [
+    "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: the residence time of water in the atmosphere revisited; moisture carried downwind is rained out exponentially over the wind's reach. doi:10.5194/hess-21-779-2017",
+    "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645: orographic precipitation; the windward slope takes what a climb wrings out, the lee gets what is left. doi:10.1146/annurev.earth.33.092203.122541"
+   ],
+   "shown": "wet = b q (1 + f/p),  q′ = max(q (1 − r)(1 − f), min(q_floor k′, q))",
+   "equation": {
+    "name": "One step of the air's water downwind",
+    "formula": "W = q * (1 + f / p)\nwet = clamp(b * W, 0, 1)\nk2 = k * (1 - f)\nq2 = max(q * (1 - r) * (1 - f), min(m * k2, q))",
+    "inputs": {
+     "q": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the air's water arriving, against what it took up off the sea"
+     },
+     "r": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share it rains out crossing this cell (block sse.surface.rain_along)"
+     },
+     "f": {
+      "kind": "surface.rain_out_share",
+      "unit": "1",
+      "name": "share a climb here wrings out (block sse.surface.orographic_rainout)"
+     },
+     "p": {
+      "kind": "surface.rained_share",
+      "unit": "1",
+      "name": "share that falls as rain over the cell before the land gives any back"
+     },
+     "m": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "the least water air keeps, what reaches from as far as moisture reaches at all"
+     },
+     "k": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "what the climbs since the sea have left of the air's water"
+     },
+     "b": {
+      "kind": "surface.wet_share",
+      "unit": "1",
+      "name": "the band's own wetness"
+     }
+    },
+    "outputs": {
+     "q2": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the air's water leaving downwind"
+     },
+     "wet": {
+      "kind": "surface.wet_share",
+      "unit": "1",
+      "name": "the cell's wetness, 0 to 1"
+     },
+     "k2": {
+      "kind": "surface.moisture_kept_share",
+      "unit": "1",
+      "name": "what the climbs have left, after this one"
+     }
+    },
+    "source": {
+     "text": "Roe, G. H. 2005, Annual Review of Earth and Planetary Sciences 33, 645",
+     "doi": "10.1146/annurev.earth.33.092203.122541",
+     "where": "the windward slope takes what the climb wrings out; the lee gets what is left"
+    },
+    "explain": {
+     "curious": "Rain falls where the wind brings wet air; a mountain range takes the rain on its windward side and leaves the lee in its shadow.",
+     "science": "A cell is as wet as its band times the water the air brings, plus what a climb wrings out onto it (its share against the cell's own fall). The air then carries on what neither the cell's rain nor the climb took, never drier than the floor that air coming round from other directions keeps, less what the ranges it crossed took (EW1)."
+    },
+    "examples": [
+     {
+      "q": 0.8,
+      "r": 0.12,
+      "f": 0.3,
+      "p": 0.1,
+      "m": 0.05,
+      "k": 1.0,
+      "b": 0.6,
+      "q2": 0.4928,
+      "wet": 1,
+      "k2": 0.7
+     },
+     {
+      "q": 0.04,
+      "r": 0.12,
+      "f": 0.0,
+      "p": 0.1,
+      "m": 0.05,
+      "k": 0.5,
+      "b": 0.6,
+      "q2": 0.0352,
+      "wet": 0.024,
+      "k2": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sea_moisture_pickup",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vapour_pressure_here",
+     "letter": "p1"
+    },
+    {
+     "port": "vapour_pressure_band",
+     "letter": "p0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pickup",
+     "letter": "u"
+    }
+   ],
+   "params": [
+    {
+     "param": "most_pickup",
+     "letter": "n",
+     "default": 4.0,
+     "range": [
+      1.0,
+      32.0
+     ],
+     "description": "the most a warm current's air is taken to carry against its band's mean sea: a cap on the Clausius-Clapeyron ratio (a guard where the band's sea is near its freezing point)"
+    }
+   ],
+   "references": [
+    "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686: robust responses of the hydrological cycle to global warming; the air's water follows the saturation vapour pressure of the surface it takes it from (Clausius-Clapeyron). doi:10.1175/JCLI3990.1"
+   ],
+   "shown": "u = e_sat(T_here) / e_sat(T_band)",
+   "equation": {
+    "name": "How much water air takes off a sea warmer or colder than its band's",
+    "formula": "u = if p0 > 0 then clamp(p1 / p0, 0, n) else 1",
+    "inputs": {
+     "p1": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "the liquid's saturation vapour pressure at this sea's temperature"
+     },
+     "p0": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "the same at the band's mean sea"
+     },
+     "n": {
+      "kind": "model.most_moisture_pickup",
+      "unit": "1",
+      "name": "most water air takes up against the band's mean sea"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "surface.moisture_carried",
+      "unit": "1",
+      "name": "the water the air takes up here against what it takes off the band's mean sea"
+     }
+    },
+    "source": {
+     "text": "Held, I. M. and Soden, B. J. 2006, Journal of Climate 19, 5686",
+     "doi": "10.1175/JCLI3990.1",
+     "where": "the air's water follows the saturation vapour pressure (Clausius-Clapeyron)"
+    },
+    "explain": {
+     "curious": "Air over a warm current picks up much more water than air over a cold one, so coasts beside cold currents are dry.",
+     "science": "The water air takes up off a sea goes as the liquid's saturation vapour pressure at the sea's temperature (Clausius-Clapeyron), so against the band's mean sea it is e_sat(T_here)/e_sat(T_band), held to at most n (EW1)."
+    },
+    "examples": [
+     {
+      "p1": 3170.0,
+      "p0": 1700.0,
+      "n": 4.0,
+      "u": 1.8647058823529412
+     },
+     {
+      "p1": 3170.0,
+      "p0": 0.0,
+      "n": 4.0,
+      "u": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.saltation_threshold",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "air"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "grain_diameter",
+     "letter": "d"
+    },
+    {
+     "port": "grain_density",
+     "letter": "rp"
+    },
+    {
+     "port": "shao_lu",
+     "letter": "A"
+    },
+    {
+     "port": "cohesion",
+     "letter": "gam"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "friction_speed",
+     "letter": "u"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "air_density",
+     "says": "air density"
+    },
+    {
+     "port": "grain_diameter",
+     "says": "grain diameter"
+    }
+   ],
+   "references": [
+    "Shao, Y. and Lu, H. 2000, Journal of Geophysical Research 105, 22437: a simple expression for wind erosion threshold friction velocity. doi:10.1029/2000JD900304",
+    "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+   ],
+   "shown": "u*ft = A_N √(ρp g D / ρa + γ / (ρa D))",
+   "equation": {
+    "name": "The wind at the ground that starts sand hopping",
+    "formula": "u = A * sqrt(rp * g * d / air + gam / (air * d))",
+    "inputs": {
+     "air": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "the air's density at the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "d": {
+      "kind": "surface.grain_diameter",
+      "unit": "m",
+      "name": "the grain's diameter"
+     },
+     "rp": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "the grain's density"
+     },
+     "A": {
+      "kind": "surface.shao_lu_factor",
+      "unit": "1",
+      "name": "Shao and Lu's factor"
+     },
+     "gam": {
+      "kind": "surface.grain_cohesion",
+      "unit": "N m-1",
+      "name": "the grains' cohesion"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "surface.threshold_friction_speed",
+      "unit": "m s-1",
+      "name": "the friction speed that starts sand moving"
+     }
+    },
+    "source": {
+     "text": "Shao, Y. and Lu, H. 2000, Journal of Geophysical Research 105, 22437",
+     "doi": "10.1029/2000JD900304",
+     "where": "as given by Kok et al. 2012, eq. 2.8"
+    },
+    "explain": {
+     "curious": "Fine dust clings together and coarse sand is heavy, so the easiest grains to lift are in between, about a tenth of a millimetre.",
+     "science": "The fluid threshold friction speed u*ft = A_N √(ρp g D / ρa + γ / (ρa D)) (Shao and Lu 2000, as Kok et al. 2012 give it): gravity holds big grains down, cohesion small ones (W9)."
+    },
+    "examples": [
+     {
+      "air": 0.02,
+      "g": 3.71,
+      "d": 0.00025,
+      "rp": 3000.0,
+      "A": 0.111,
+      "gam": 0.0003,
+      "u": 1.5663394028753794
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.thin_air_threshold_ratio",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "air"
+    },
+    {
+     "port": "viscosity",
+     "letter": "mu"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "grain_diameter",
+     "letter": "d"
+    },
+    {
+     "port": "grain_density",
+     "letter": "rp"
+    },
+    {
+     "port": "shao_lu",
+     "letter": "A"
+    },
+    {
+     "port": "theta_d",
+     "letter": "th"
+    },
+    {
+     "port": "galileo_cut",
+     "letter": "Gc"
+    },
+    {
+     "port": "handover_power",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ratio",
+     "letter": "R"
+    },
+    {
+     "port": "galileo",
+     "letter": "Ga"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_stokes",
+     "letter": "e",
+     "default": 1e-12,
+     "range": [
+      1e-15,
+      1e-09
+     ],
+     "description": "a guard against no grain"
+    },
+    {
+     "param": "least_inertial",
+     "letter": "e2",
+     "default": 1e-30,
+     "range": [
+      1e-35,
+      1e-25
+     ],
+     "description": "a guard against no grain"
+    }
+   ],
+   "positive": [
+    {
+     "port": "air_density",
+     "says": "air density"
+    },
+    {
+     "port": "viscosity",
+     "says": "viscosity"
+    },
+    {
+     "port": "galileo_cut",
+     "says": "Galileo cut"
+    }
+   ],
+   "references": [
+    "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, Nature Physics 17, 81: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1038/s41567-020-1035-5"
+   ],
+   "shown": "R = min(√(Θ_low / Θ_inertial), 1)^(1/(1 + (G/G_c)^n)), Θ_low D = 8.8",
+   "equation": {
+    "name": "How much lower the sand threshold falls in very thin air",
+    "formula": "nu = mu / air\nGa = sqrt((rp / air - 1) * g * d * d * d) / nu\nSt = sqrt(rp * (rp - air) * g * d * d * d) / mu\nlow = th / max(St, e) * (rp - air) * g * d / air\nin = A * A * rp * g * d / air\nr = min(sqrt(max(low / max(in, e2), 0)), 1)\nw = 1 / (1 + (Ga / Gc) ^ n)\nR = r ^ w",
+    "inputs": {
+     "air": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "the air's density at the ground"
+     },
+     "mu": {
+      "kind": "air.viscosity",
+      "unit": "Pa s",
+      "name": "the air's viscosity"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "d": {
+      "kind": "surface.grain_diameter",
+      "unit": "m",
+      "name": "the grain's diameter"
+     },
+     "rp": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "the grain's density"
+     },
+     "A": {
+      "kind": "surface.shao_lu_factor",
+      "unit": "1",
+      "name": "Shao and Lu's factor"
+     },
+     "th": {
+      "kind": "surface.low_pressure_shields",
+      "unit": "1",
+      "name": "Andreotti et al.'s Shields number times D"
+     },
+     "Gc": {
+      "kind": "surface.galileo_cut",
+      "unit": "1",
+      "name": "the Galileo number of the handover"
+     },
+     "n": {
+      "kind": "surface.handover_power",
+      "unit": "1",
+      "name": "the handover's steepness"
+     },
+     "e": {
+      "kind": "model.least_stokes",
+      "unit": "1",
+      "name": "the least Stokes-like number"
+     },
+     "e2": {
+      "kind": "model.least_inertial_threshold",
+      "unit": "m2 s-2",
+      "name": "the least inertial threshold"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "surface.thin_threshold_ratio",
+      "unit": "1",
+      "name": "the fall of the threshold against Shao and Lu's"
+     },
+     "Ga": {
+      "kind": "surface.galileo_number",
+      "unit": "1",
+      "name": "the Galileo number"
+     }
+    },
+    "source": {
+     "text": "Andreotti, B. et al. 2021, Nature Physics 17, 81",
+     "doi": "10.1038/s41567-020-1035-5",
+     "where": "the threshold Shields number at low Galileo number"
+    },
+    "explain": {
+     "curious": "On Mars the sand moves in winds weaker than Earth-based laws predict.",
+     "science": "Andreotti et al. (2021) measured, below a Galileo number G = √((ρp/ρf − 1) g d³) / ν of about 3, a threshold Shields number Θ D ≈ 8.8, D = √(ρp (ρp − ρf) g d³) / η. The fall is applied as a ratio to Shao and Lu's inertial part, never above 1, handed over about G_c with weight 1 / (1 + (G/G_c)^n) (W10)."
+    },
+    "examples": [
+     {
+      "air": 0.02,
+      "mu": 1.1e-05,
+      "g": 3.71,
+      "d": 0.00025,
+      "rp": 3000.0,
+      "A": 0.111,
+      "th": 8.8,
+      "Gc": 3.0,
+      "n": 4.0,
+      "e": 1e-12,
+      "e2": 1e-30,
+      "R": 0.9534758842981851,
+      "Ga": 5.361403088605855
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.wall_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "friction_speed",
+     "letter": "u"
+    },
+    {
+     "port": "karman",
+     "letter": "k"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "grain_diameter",
+     "letter": "d"
+    },
+    {
+     "port": "roughness_per_diameter",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind",
+     "letter": "U"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "karman",
+     "says": "von Karman's constant"
+    },
+    {
+     "port": "grain_diameter",
+     "says": "grain diameter"
+    }
+   ],
+   "references": [
+    "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+   ],
+   "shown": "U = (u*/κ) ln(z / z₀), z₀ = D / 30",
+   "equation": {
+    "name": "The wind at a height from the friction speed at the ground",
+    "formula": "U = u / k * ln(z / (d * r))",
+    "inputs": {
+     "u": {
+      "kind": "surface.threshold_friction_speed",
+      "unit": "m s-1",
+      "name": "the friction speed"
+     },
+     "k": {
+      "kind": "air.von_karman",
+      "unit": "1",
+      "name": "von Karman's constant"
+     },
+     "z": {
+      "kind": "surface.wind_height",
+      "unit": "m",
+      "name": "the height of the wind"
+     },
+     "d": {
+      "kind": "surface.grain_diameter",
+      "unit": "m",
+      "name": "the grain's diameter"
+     },
+     "r": {
+      "kind": "surface.roughness_per_diameter",
+      "unit": "1",
+      "name": "the roughness length per grain diameter"
+     }
+    },
+    "outputs": {
+     "U": {
+      "kind": "surface.wind_speed",
+      "unit": "m s-1",
+      "name": "the wind at the height"
+     }
+    },
+    "source": {
+     "text": "Kok, J. F. et al. 2012, Reports on Progress in Physics 75, 106901",
+     "doi": "10.1088/0034-4885/75/10/106901",
+     "where": "the law of the wall"
+    },
+    "explain": {
+     "curious": "The wind slows toward the ground and stops at a height set by the bumps of the grains.",
+     "science": "The law of the wall: U = (u*/κ) ln(z/z₀), the roughness length z₀ a share of the grain's diameter (Kok et al. 2012; W9)."
+    },
+    "examples": [
+     {
+      "u": 0.8,
+      "k": 0.4,
+      "z": 2.0,
+      "d": 0.00025,
+      "r": 0.03333333333333333,
+      "U": 24.776788404648258
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.weibull_exceedance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "speed",
+     "letter": "U"
+    },
+    {
+     "port": "mean",
+     "letter": "M"
+    },
+    {
+     "port": "shape",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "P"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "mean",
+     "says": "mean wind"
+    },
+    {
+     "port": "shape",
+     "says": "shape"
+    }
+   ],
+   "references": [
+    "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502"
+   ],
+   "shown": "P(U > U_r) = exp(−[(U_r/Ū) Γ(1 + 1/k)]^k)",
+   "equation": {
+    "name": "How often a gusty wind blows above a speed",
+    "formula": "x = U / M * tgamma(1 + 1 / k)\nP = exp(-(max(x, 0) ^ k))",
+    "inputs": {
+     "U": {
+      "kind": "surface.wind_speed",
+      "unit": "m s-1",
+      "name": "the speed to pass"
+     },
+     "M": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "the mean wind"
+     },
+     "k": {
+      "kind": "surface.weibull_shape",
+      "unit": "1",
+      "name": "the Weibull shape"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "surface.time_share",
+      "unit": "1",
+      "name": "the share of the time the wind blows faster"
+     }
+    },
+    "source": {
+     "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+     "doi": "10.1103/PhysRevLett.104.074502",
+     "where": "eq. 1"
+    },
+    "explain": {
+     "curious": "Even a gentle breeze gusts now and then: often enough, over a year, to shift sand.",
+     "science": "A Weibull distribution of the wind about its mean: P(U > U_r) = exp(−[(U_r/Ū) Γ(1 + 1/k)]^k), k = 2 (Kok 2010; W9)."
+    },
+    "examples": [
+     {
+      "U": 25.0,
+      "M": 6.0,
+      "k": 2.0,
+      "P": 1.197367954711309e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.saltation_impact_threshold",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dense_threshold",
+     "letter": "u"
+    },
+    {
+     "port": "fluid_threshold",
+     "letter": "F"
+    },
+    {
+     "port": "impact_ratio",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "friction_speed",
+     "letter": "I"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502"
+   ],
+   "shown": "u*it = r u*ft(dense air), never above r u*ft",
+   "equation": {
+    "name": "The wind that keeps sand hopping once started",
+    "formula": "I = min(r * u, r * F)",
+    "inputs": {
+     "u": {
+      "kind": "surface.threshold_friction_speed",
+      "unit": "m s-1",
+      "name": "the fluid threshold in air no thinner than the reference"
+     },
+     "F": {
+      "kind": "surface.threshold_friction_speed",
+      "unit": "m s-1",
+      "name": "the fluid threshold here"
+     },
+     "r": {
+      "kind": "surface.impact_ratio",
+      "unit": "1",
+      "name": "the impact threshold over the fluid threshold"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "surface.impact_friction_speed",
+      "unit": "m s-1",
+      "name": "the friction speed that keeps sand moving"
+     }
+    },
+    "source": {
+     "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+     "doi": "10.1103/PhysRevLett.104.074502",
+     "where": "the impact threshold"
+    },
+    "explain": {
+     "curious": "Hopping grains knock others loose, so once sand is moving a much weaker wind keeps it going.",
+     "science": "The impact threshold is about 0.82 of the fluid threshold for loose sand on Earth, and comparable to Earth's on Mars (Kok 2010): the ratio of the fluid threshold in air no thinner than a reference, never above the ratio of the threshold here (W9)."
+    },
+    "examples": [
+     {
+      "u": 0.2,
+      "F": 0.9,
+      "r": 0.82,
+      "I": 0.164
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.saltation_transport_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "initiation",
+     "letter": "i"
+    },
+    {
+     "port": "sustained",
+     "letter": "s"
+    },
+    {
+     "port": "lofting",
+     "letter": "l"
+    },
+    {
+     "port": "gusts_per_year",
+     "letter": "N"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "transport_share",
+     "letter": "T"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Kok, J. F. 2010, Physical Review Letters 104, 074502: difference in the wind speeds required for initiation versus continuation of sand transport on Mars; Weibull winds. doi:10.1103/PhysRevLett.104.074502",
+    "Telfer, M. W. et al. 2018, Science 360, 992: dunes on Pluto; subliming ice lifts grains the wind then moves. doi:10.1126/science.aao2975"
+   ],
+   "shown": "share = P(>impact) × max(1 − e^(−P(>fluid) N), lofting)",
+   "equation": {
+    "name": "The share of the time sand moves",
+    "formula": "S = 1 - exp(-i * N)\nT = s * max(S, clamp(l, 0, 1))",
+    "inputs": {
+     "i": {
+      "kind": "surface.time_share",
+      "unit": "1",
+      "name": "the share of the time the wind passes the fluid threshold"
+     },
+     "s": {
+      "kind": "surface.time_share",
+      "unit": "1",
+      "name": "the share of the time it passes the impact threshold"
+     },
+     "l": {
+      "kind": "surface.lofting",
+      "unit": "1",
+      "name": "grains lifted by subliming ice, 0 to 1"
+     },
+     "N": {
+      "kind": "surface.gusts_per_year",
+      "unit": "1",
+      "name": "the year's ten-minute winds"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "surface.transport_share",
+      "unit": "1",
+      "name": "the share of the time sand moves"
+     }
+    },
+    "source": {
+     "text": "Kok, J. F. 2010, Physical Review Letters 104, 074502",
+     "doi": "10.1103/PhysRevLett.104.074502",
+     "where": "hysteresis between the thresholds"
+    },
+    "explain": {
+     "curious": "Once a gust starts the sand moving, it keeps moving in winds that could never have started it.",
+     "science": "Sand keeps moving while the wind stays above the impact threshold, so the share is P(>impact) wherever transport starts at all: from lofted grains, or from the chance that one of the year's ten-minute winds passes the fluid threshold, 1 − exp(−P(>fluid) N) (W9; one start a year is ours, docs/fudges.md)."
+    },
+    "examples": [
+     {
+      "i": 1e-05,
+      "s": 0.02,
+      "l": 0.0,
+      "N": 52560.0,
+      "T": 0.008175989247862645
+     },
+     {
+      "i": 0.0,
+      "s": 0.02,
+      "l": 0.6,
+      "N": 52560.0,
+      "T": 0.012
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.gusty_mean_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "zonal_wind",
+     "letter": "u"
+    },
+    {
+     "port": "air_density",
+     "letter": "rho"
+    },
+    {
+     "port": "reference_density",
+     "letter": "r0"
+    },
+    {
+     "port": "gust_share",
+     "letter": "gs"
+    },
+    {
+     "port": "eddy_wind",
+     "letter": "E"
+    },
+    {
+     "port": "collisional",
+     "letter": "C"
+    },
+    {
+     "port": "ten_metre_share",
+     "letter": "s10"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mean_wind",
+     "letter": "M"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Kok, J. F., Parteli, E. J. R., Michaels, T. I. and Karam, D. B. 2012, Reports on Progress in Physics 75, 106901: the physics of wind-blown sand and dust (eq. 2.8, the law of the wall). doi:10.1088/0034-4885/75/10/106901"
+   ],
+   "shown": "Ū = s √(u² + (g E (ρ₀/ρ)^⅓ C)²)",
+   "equation": {
+    "name": "The mean wind near the ground, gusts included",
+    "formula": "dn = if rho > 0 then min(cbrt(r0 / rho), 1) else 0\ng = gs * E * dn * C\nM = s10 * sqrt(u * u + g * g)",
+    "inputs": {
+     "u": {
+      "kind": "climate.wind_speed",
+      "unit": "m s-1",
+      "name": "the climate's near-ground zonal wind"
+     },
+     "rho": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "the air's density at the ground"
+     },
+     "r0": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "the dense air the gusts are counted in"
+     },
+     "gs": {
+      "kind": "surface.gust_share",
+      "unit": "1",
+      "name": "the share of the eddy wind in gusts"
+     },
+     "E": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the eddies' wind"
+     },
+     "C": {
+      "kind": "air.collisional",
+      "unit": "1",
+      "name": "how much the air behaves as a fluid"
+     },
+     "s10": {
+      "kind": "surface.ten_metre_share",
+      "unit": "1",
+      "name": "the reference height's share of the near-ground wind"
+     }
+    },
+    "outputs": {
+     "M": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "the mean wind at the reference height"
+     }
+    },
+    "source": {
+     "text": "Kok, J. F. et al. 2012, Reports on Progress in Physics 75, 106901",
+     "doi": "10.1088/0034-4885/75/10/106901",
+     "where": "the wind at the reference height"
+    },
+    "explain": {
+     "curious": "Thin air needs faster winds to carry the same push, so Mars's gusts are fierce.",
+     "science": "The mean wind at the reference height is a share of the climate's zonal wind together with the eddies' gusts, a share of the eddy wind that falls as the cube root of the air's density over the reference (the same power carries a slower wind in denser air), scaled by how well the air acts as a fluid (W9)."
+    },
+    "examples": [
+     {
+      "u": 5.0,
+      "rho": 0.02,
+      "r0": 0.5,
+      "gs": 0.6,
+      "E": 8.0,
+      "C": 1.0,
+      "s10": 0.7,
+      "M": 4.8517625663257675
+     },
+     {
+      "u": 5.0,
+      "rho": 0.0,
+      "r0": 0.5,
+      "gs": 0.6,
+      "E": 8.0,
+      "C": 1.0,
+      "s10": 0.7,
+      "M": 3.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.frost_lofting",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "condensation_temperature",
+     "letter": "Tc"
+    },
+    {
+     "port": "coldest",
+     "letter": "Tm"
+    },
+    {
+     "port": "width",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lofting",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "narrowest",
+     "letter": "e",
+     "default": 1e-06,
+     "range": [
+      1e-09,
+      1.0
+     ],
+     "description": "the narrowest the change is taken to be, K: a guard"
+    }
+   ],
+   "references": [
+    "Telfer, M. W. et al. 2018, Science 360, 992: dunes on Pluto; subliming ice lifts grains the wind then moves. doi:10.1126/science.aao2975"
+   ],
+   "shown": "L = 1 / (1 + e^(−(T_c − T_min)/(s T_c)))",
+   "equation": {
+    "name": "Whether subliming frost lifts grains without wind",
+    "formula": "w = max(s * Tc, e)\nL = 1 / (1 + exp(-(Tc - Tm) / w))",
+    "inputs": {
+     "Tc": {
+      "kind": "material.condensation_temperature",
+      "unit": "K",
+      "name": "the main gas's frost point"
+     },
+     "Tm": {
+      "kind": "climate.coldest_temperature",
+      "unit": "K",
+      "name": "the coldest season's temperature here"
+     },
+     "s": {
+      "kind": "surface.lofting_width",
+      "unit": "1",
+      "name": "the width of the change as a share of the frost point"
+     },
+     "e": {
+      "kind": "model.narrowest_lofting",
+      "unit": "K",
+      "name": "the narrowest change"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.lofting",
+      "unit": "1",
+      "name": "grains lifted by subliming ice, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Telfer, M. W. et al. 2018, Science 360, 992",
+     "doi": "10.1126/science.aao2975",
+     "where": "sublimation lifts Pluto's grains"
+    },
+    "explain": {
+     "curious": "On Pluto, frost turning straight to gas in sunlight kicks up grains that the faint wind then builds into dunes.",
+     "science": "Where the air's main gas freezes onto the ground in the coldest season, its ice sublimes in sunlight and lifts grains without wind (Telfer et al. 2018), so only the impact threshold must be met; smoothly over a share of the frost point (W9)."
+    },
+    "examples": [
+     {
+      "Tc": 37.0,
+      "Tm": 35.0,
+      "s": 0.02,
+      "e": 1e-06,
+      "L": 0.9371859360017427
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.daytime_balance_terms",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "day_frequency",
+     "letter": "om"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "absorbed",
+     "letter": "ab"
+    },
+    {
+     "port": "karman",
+     "letter": "k"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "roughness",
+     "letter": "z0"
+    },
+    {
+     "port": "air_density",
+     "letter": "rho"
+    },
+    {
+     "port": "air_heat",
+     "letter": "cp"
+    },
+    {
+     "port": "buoyancy_squared",
+     "letter": "n2"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ground_conduction",
+     "letter": "iw"
+    },
+    {
+     "port": "radiation",
+     "letter": "r"
+    },
+    {
+     "port": "sun_swing",
+     "letter": "sw"
+    },
+    {
+     "port": "heat_transfer",
+     "letter": "ch"
+    },
+    {
+     "port": "heat_per_volume_air",
+     "letter": "rcp"
+    },
+    {
+     "port": "stability",
+     "letter": "st"
+    }
+   ],
+   "params": [],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "roughness",
+     "says": "roughness"
+    }
+   ],
+   "references": [
+    "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: bulk transfer and the surface energy balance. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522"
+   ],
+   "shown": "I √(ω/2), 4σT³, (π/2) S, C_H = (κ / ln(z/z₀))², ρc_p, N² T / g",
+   "equation": {
+    "name": "How the sunlit ground shares the day's heat between rock, sky and air",
+    "formula": "iw = I * sqrt(om) / sqrt(2)\nr = 4 * sigma * T * T * T\nsw = pi / 2 * ab\nlz = ln(z / z0)\nch = if lz > 0 then (k / lz) * (k / lz) else 0\nrcp = rho * cp\nst = n2 * T / g",
+    "inputs": {
+     "I": {
+      "kind": "surface.thermal_inertia",
+      "unit": "1",
+      "name": "the ground's thermal inertia, in J m-2 K-1 s-1/2"
+     },
+     "om": {
+      "kind": "surface.day_frequency_number",
+      "unit": "1",
+      "name": "the day's angular frequency, in radians per second (0 for a locked world)"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the band's temperature"
+     },
+     "ab": {
+      "kind": "surface.absorbed_sunlight",
+      "unit": "W m-2",
+      "name": "the day's mean sunlight absorbed at the ground"
+     },
+     "k": {
+      "kind": "air.von_karman",
+      "unit": "1",
+      "name": "von Karman's constant"
+     },
+     "z": {
+      "kind": "surface.wind_height",
+      "unit": "m",
+      "name": "the height of the wind"
+     },
+     "z0": {
+      "kind": "surface.roughness_length",
+      "unit": "m",
+      "name": "the ground's roughness length"
+     },
+     "rho": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "the air's density at the ground"
+     },
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity per kilogram"
+     },
+     "n2": {
+      "kind": "air.buoyancy_frequency_squared",
+      "unit": "s-2",
+      "name": "the troposphere's buoyancy frequency squared"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "iw": {
+      "kind": "surface.ground_conduction_number",
+      "unit": "1",
+      "name": "the ground's conduction over a day, I √(ω/2), in W m-2 K-1"
+     },
+     "r": {
+      "kind": "surface.radiative_slope",
+      "unit": "W m-2 K-1",
+      "name": "the ground's radiation slope, 4σT³"
+     },
+     "sw": {
+      "kind": "surface.sun_swing",
+      "unit": "W m-2",
+      "name": "the swing of the sunlight reaching the ground"
+     },
+     "ch": {
+      "kind": "surface.heat_transfer_coefficient",
+      "unit": "1",
+      "name": "the bulk heat transfer coefficient"
+     },
+     "rcp": {
+      "kind": "air.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "the air's heat per volume"
+     },
+     "st": {
+      "kind": "air.potential_temperature_gradient",
+      "unit": "K m-1",
+      "name": "the troposphere's stability"
+     }
+    },
+    "source": {
+     "text": "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press",
+     "where": "the surface energy balance and bulk transfer",
+     "url": "https://www.cambridge.org/9780521380522"
+    },
+    "explain": {
+     "curious": "Some of the day's sunshine soaks into the rock, some glows back to the sky, and the rest warms the air.",
+     "science": "The sunlight reaching the ground swings by π/2 of its daily mean (the first harmonic of a clipped cosine day); conduction into the ground answers with I √(ω/2), radiation with 4σT³, and the air with ρc_p C_H U, C_H = (κ / ln(z/z₀))² (Garratt 1992). The troposphere's stability dθ/dz is N² T / g (W10). Units are plain SI numbers where the half power of the second appears."
+    },
+    "examples": [
+     {
+      "I": 250.0,
+      "om": 7.08e-05,
+      "T": 230.0,
+      "ab": 120.0,
+      "k": 0.4,
+      "z": 2.0,
+      "z0": 0.01,
+      "rho": 0.015,
+      "cp": 770.0,
+      "n2": 0.0001,
+      "g": 3.71,
+      "iw": 1.4874474780643516,
+      "r": 2.75965782223892,
+      "sw": 188.49555921538757,
+      "ch": 0.005699595634173114,
+      "rcp": 11.549999999999999,
+      "st": 0.0061994609164420485
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.regolith_thermal_inertia",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure_torr",
+     "letter": "p"
+    },
+    {
+     "port": "grain_um",
+     "letter": "d"
+    },
+    {
+     "port": "fit",
+     "letter": "c"
+    },
+    {
+     "port": "pivot_torr",
+     "letter": "K"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "rc"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    }
+   ],
+   "params": [
+    {
+     "param": "log_pressure_power",
+     "letter": "e",
+     "default": 0.11,
+     "range": [
+      0.0,
+      0.3
+     ],
+     "description": "Presley and Christensen's (1997) power on the log of pressure in their fit"
+    }
+   ],
+   "positive": [
+    {
+     "port": "pressure_torr",
+     "says": "pressure"
+    },
+    {
+     "port": "grain_um",
+     "says": "grain size"
+    }
+   ],
+   "references": [
+    "Presley, M. A. and Christensen, P. R. 1997, Journal of Geophysical Research 102, 6551: thermal conductivity measurements of particulate materials 2, results; k = C P^0.6 d^(-0.11 log10(P / K)). doi:10.1029/96JE03303"
+   ],
+   "shown": "k = C P^0.6 d^(−0.11 log₁₀(P/K)), I = √(k ρc)",
+   "equation": {
+    "name": "How well loose ground holds the day's heat",
+    "formula": "k = c * p ^ (3/5) * d ^ (-e * log10(p / K))\nI = sqrt(max(k, 0) * rc)",
+    "inputs": {
+     "p": {
+      "kind": "atmosphere.surface_pressure_torr",
+      "unit": "1",
+      "name": "the gas pressure in the pores, in torr, held to the measured range"
+     },
+     "d": {
+      "kind": "surface.grain_diameter_um",
+      "unit": "1",
+      "name": "the grain's diameter, in micrometres"
+     },
+     "c": {
+      "kind": "surface.conductivity_fit",
+      "unit": "1",
+      "name": "Presley and Christensen's constant, in W m-1 K-1"
+     },
+     "K": {
+      "kind": "surface.conductivity_pivot_torr",
+      "unit": "1",
+      "name": "their pressure constant, in torr"
+     },
+     "rc": {
+      "kind": "surface.heat_per_volume",
+      "unit": "1",
+      "name": "the ground's heat per volume, in J m-3 K-1"
+     },
+     "e": {
+      "kind": "model.pc97_log_pressure_power",
+      "unit": "1",
+      "name": "their power on the log of pressure"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "surface.thermal_inertia",
+      "unit": "1",
+      "name": "the ground's thermal inertia, in J m-2 K-1 s-1/2 (a half power of the second, which units here cannot hold)"
+     }
+    },
+    "source": {
+     "text": "Presley, M. A. and Christensen, P. R. 1997, Journal of Geophysical Research 102, 6551",
+     "doi": "10.1029/96JE03303",
+     "where": "the fit for particulate materials"
+    },
+    "explain": {
+     "curious": "Sand under thin air hardly conducts heat, so Mars's ground scorches by day and freezes by night.",
+     "science": "Christensen's fit for particulate materials, k = C P^0.6 d^(−0.11 log₁₀(P/K)) (P in torr, d in µm), held to the pressures measured; I = √(k ρc). Mars's 6 mbar over 250 µm sand gives about 250 (W10)."
+    },
+    "examples": [
+     {
+      "p": 4.5,
+      "d": 250.0,
+      "c": 0.0015,
+      "K": 81000.0,
+      "e": 0.11,
+      "rc": 1200000.0,
+      "I": 242.55702484253396
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.daytime_mixed_layer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind",
+     "letter": "u"
+    },
+    {
+     "port": "free_convection",
+     "letter": "bt"
+    },
+    {
+     "port": "convective_velocity",
+     "letter": "ws"
+    },
+    {
+     "port": "heat_per_volume_air",
+     "letter": "rcp"
+    },
+    {
+     "port": "heat_transfer",
+     "letter": "ch"
+    },
+    {
+     "port": "ground_conduction",
+     "letter": "iw"
+    },
+    {
+     "port": "radiation",
+     "letter": "r"
+    },
+    {
+     "port": "sun_swing",
+     "letter": "sw"
+    },
+    {
+     "port": "day",
+     "letter": "d"
+    },
+    {
+     "port": "locked",
+     "letter": "L"
+    },
+    {
+     "port": "stability",
+     "letter": "st"
+    },
+    {
+     "port": "thermal_depth",
+     "letter": "h"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "balance",
+     "letter": "z"
+    },
+    {
+     "port": "flux",
+     "letter": "F"
+    },
+    {
+     "port": "depth",
+     "letter": "zi"
+    },
+    {
+     "port": "convective_velocity",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "heat_per_volume_air",
+     "says": "air heat per volume"
+    },
+    {
+     "port": "stability",
+     "says": "stability"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Garratt, J. R. 1992, The Atmospheric Boundary Layer, Cambridge University Press: bulk transfer and the surface energy balance. ISBN 978-0-521-38052-2, https://www.cambridge.org/9780521380522",
+    "Tennekes, H. 1973, Journal of the Atmospheric Sciences 30, 558: a model for the dynamics of the inversion above a convective boundary layer; growth by encroachment. doi:10.1175/1520-0469(1973)030<0558:AMFTDO>2.0.CO;2",
+    "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211: convective velocity and temperature scales for the unstable planetary boundary layer. doi:10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+    "Beljaars, A. C. M. 1995, Quarterly Journal of the Royal Meteorological Society 121, 255: the parametrization of surface fluxes in large-scale models under free convection. doi:10.1002/qj.49712152203"
+   ],
+   "shown": "H = ρc_p C_H U, flux = H S / |I√ω + 4σT³ + H + iI√ω|, z_i = √(2E / ρc_p ∂θ/∂z), w* = (g/T · H/ρc_p · z_i)^⅓",
+   "equation": {
+    "name": "How deep and lively the sunlit ground makes the afternoon air",
+    "formula": "ue = sqrt(u * u + (bt * ws) * (bt * ws))\nH = rcp * ch * ue\nz = sqrt((iw + r + H) * (iw + r + H) + iw * iw)\nF = H * sw / z\nzi = if L > 0 then h else min(sqrt(2 * (F * d / pi) / (rcp * st)), h)\nw = cbrt(g / T * F / rcp * zi)",
+    "inputs": {
+     "u": {
+      "kind": "surface.mean_wind_speed",
+      "unit": "m s-1",
+      "name": "the 10 m wind's mean speed"
+     },
+     "bt": {
+      "kind": "surface.free_convection_beta",
+      "unit": "1",
+      "name": "Beljaars's factor on the thermals' stirring"
+     },
+     "ws": {
+      "kind": "surface.convective_velocity",
+      "unit": "m s-1",
+      "name": "the thermals' speed so far"
+     },
+     "rcp": {
+      "kind": "air.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "the air's heat per volume"
+     },
+     "ch": {
+      "kind": "surface.heat_transfer_coefficient",
+      "unit": "1",
+      "name": "the bulk heat transfer coefficient"
+     },
+     "iw": {
+      "kind": "surface.ground_conduction",
+      "unit": "W m-2 K-1",
+      "name": "the ground's conduction over a day, I √(ω/2)"
+     },
+     "r": {
+      "kind": "surface.radiative_slope",
+      "unit": "W m-2 K-1",
+      "name": "the ground's radiation slope, 4σT³"
+     },
+     "sw": {
+      "kind": "surface.sun_swing",
+      "unit": "W m-2",
+      "name": "the swing of the sunlight reaching the ground"
+     },
+     "d": {
+      "kind": "body.solar_day",
+      "unit": "s",
+      "name": "the day's length (0 for a locked world)"
+     },
+     "L": {
+      "kind": "body.star_locked",
+      "unit": "1",
+      "name": "1 for a world that keeps one face to its star"
+     },
+     "st": {
+      "kind": "air.potential_temperature_gradient",
+      "unit": "K m-1",
+      "name": "the troposphere's stability"
+     },
+     "h": {
+      "kind": "air.thermal_depth",
+      "unit": "m",
+      "name": "the deepest the thermals reach"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the band's temperature"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "surface.daily_balance",
+      "unit": "W m-2 K-1",
+      "name": "the ground's whole response to the day's swing"
+     },
+     "F": {
+      "kind": "surface.sensible_flux",
+      "unit": "W m-2",
+      "name": "the peak sensible heat flux into the air"
+     },
+     "zi": {
+      "kind": "air.mixed_layer_depth",
+      "unit": "m",
+      "name": "the afternoon mixed layer's depth"
+     },
+     "w": {
+      "kind": "surface.convective_velocity",
+      "unit": "m s-1",
+      "name": "Deardorff's convective velocity"
+     }
+    },
+    "source": {
+     "text": "Deardorff, J. W. 1970, Journal of the Atmospheric Sciences 27, 1211",
+     "doi": "10.1175/1520-0469(1970)027<1211:CVATSF>2.0.CO;2",
+     "where": "the convective velocity scale"
+    },
+    "explain": {
+     "curious": "Sun-baked ground heats the air above it into rising thermals that stir up dust devils in the afternoon.",
+     "science": "The sunlight swing is shared by a linear surface balance among conduction into the ground (I √ω, 45 degrees out of phase), radiation 4σT³ and the bulk flux ρc_p C_H U, U stirred by the thermals themselves in a calm, √(U² + (βw*)²) (Beljaars 1995). The day's sensible heat H P/π deepens a mixed layer by encroachment, z_i = √(2E / (ρc_p dθ/dz)) (Tennekes 1973), no deeper than the thermal depth, and w* = (g/T · H/(ρc_p) · z_i)^⅓ (Deardorff 1970). One step of the fixed point; the code repeats it (W10)."
+    },
+    "examples": [
+     {
+      "u": 5.0,
+      "bt": 1.2,
+      "ws": 1.0,
+      "rcp": 15.0,
+      "ch": 0.003,
+      "iw": 1.4,
+      "r": 2.0,
+      "sw": 300.0,
+      "d": 88775.0,
+      "L": 0.0,
+      "st": 0.004,
+      "h": 10000.0,
+      "g": 3.71,
+      "T": 230.0,
+      "z": 3.891913169660794,
+      "F": 17.836159669470558,
+      "zi": 4098.835156061558,
+      "w": 4.283895545501828
+     },
+     {
+      "u": 5.0,
+      "bt": 1.2,
+      "ws": 1.0,
+      "rcp": 15.0,
+      "ch": 0.003,
+      "iw": 0.0,
+      "r": 2.0,
+      "sw": 300.0,
+      "d": 0.0,
+      "L": 1.0,
+      "st": 0.004,
+      "h": 10000.0,
+      "g": 3.71,
+      "T": 230.0,
+      "z": 2.231389282379284,
+      "F": 31.10922207162683,
+      "zi": 10000.0,
+      "w": 6.941947451838084
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.thermal_gust_spread",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "day_share",
+     "letter": "c"
+    },
+    {
+     "port": "karman",
+     "letter": "k"
+    },
+    {
+     "port": "convective_velocity",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spread",
+     "letter": "S"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Panofsky, H. A., Tennekes, H., Lenschow, D. H. and Wyngaard, J. C. 1977, Boundary-Layer Meteorology 11, 355: the characteristics of turbulent velocity components in the surface layer under convective conditions. doi:10.1007/BF02186086"
+   ],
+   "shown": "σ = √(day share) (κ/2)^⅓ w*",
+   "equation": {
+    "name": "How much the afternoon thermals spread the wind",
+    "formula": "S = sqrt(clamp(c, 0, 1)) * cbrt(k / 2) * w",
+    "inputs": {
+     "c": {
+      "kind": "surface.convective_day_share",
+      "unit": "1",
+      "name": "the share of the day the thermals run"
+     },
+     "k": {
+      "kind": "air.von_karman",
+      "unit": "1",
+      "name": "von Karman's constant"
+     },
+     "w": {
+      "kind": "surface.convective_velocity",
+      "unit": "m s-1",
+      "name": "Deardorff's convective velocity"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "surface.gust_spread",
+      "unit": "m s-1",
+      "name": "the day's mean spread of each wind component"
+     }
+    },
+    "source": {
+     "text": "Panofsky, H. A. et al. 1977, Boundary-Layer Meteorology 11, 355",
+     "doi": "10.1007/BF02186086",
+     "where": "the free-convection limit"
+    },
+    "explain": {
+     "curious": "On a hot afternoon the wind comes in fits and starts as thermals rise and sink.",
+     "science": "The thermals spread each horizontal wind component by (κ/2)^⅓ w*, the free-convection limit of Panofsky et al. (1977), as a day's mean through the share of the day they run (W10)."
+    },
+    "examples": [
+     {
+      "c": 0.4,
+      "k": 0.4,
+      "w": 2.5,
+      "S": 0.924655597148662
+     }
+    ]
+   }
   }
  ]
 }

@@ -86,7 +86,7 @@ export function flowEntries(session: ViewSession, atoms: readonly AtomInfo[] = [
       `pack ${f.pack}; inputs: ${d.inputs.map((i) => `${i.name} (${i.kind})`).join(", ") || "none"}`,
       ...d.nodes.map((n) => {
         const atom = atoms.find((a) => a.id === n.atom);
-        return `node ${n.id}: atom ${n.atom}${atom?.explain.curious ? ` (${atom.explain.curious})` : ""}${n.params && Object.keys(n.params).length ? `; parameters ${Object.entries(n.params).map(([k, v]) => paramText(k, v, atom)).join(", ")}` : ""}`;
+        return `node ${n.id}: atom ${n.atom}${atom?.code ? " [code block: read-only, its working is kernel code]" : ""}${atom?.explain.curious ? ` (${atom.explain.curious})` : ""}${n.params && Object.keys(n.params).length ? `; parameters ${Object.entries(n.params).map(([k, v]) => paramText(k, v, atom)).join(", ")}` : ""}`;
       }),
       `wires: ${d.wires.map((w) => `${w.from} -> ${w.to}`).join(", ")}`,
       `publishes: ${d.publishes.map((p) => `${p.kind} (from ${p.from})`).join(", ")}`,
@@ -170,7 +170,7 @@ export function lensEntries(lenses: readonly Lens[], fields: Record<string, stri
 export function atomIssueTarget(suggest: (d: IdeaDraft) => void): OracTarget<AtomIssue> {
   return {
     kind: "atom_issue",
-    what: "A new physics block (atom) SSE does not have yet, drafted as an issue for the GM to read and send. Every reference needs a DOI or an address.",
+    what: "A new physics block (atom) SSE does not have yet, drafted as an issue for the GM to read and send. Every reference needs a DOI or an address. Set \"code\": true when it must be kernel code (a code block): it loops over map cells or time steps, or it changes a block marked [code block]; it then becomes a GitHub issue for a pull request.",
     form: ATOM_ISSUE_FORM,
     async check(doc) {
       const problems = checkAtomIssue(doc);

@@ -136,7 +136,8 @@
         const r = await ctx.session.resolvedSystem(x.system);
         if (!r.ok) continue;
         const sc = sceneFromResolved(r.result, listedTitle(x));
-        const its = sc.subjects.filter(shown).map((s) => itemFromSubject(s, sc.title, sc.subjects)).filter((v): v is CompareItem => v !== null);
+        // Each carries its own system, so the globes read its True face there (issue 1223: worlds from another system drew plain grey).
+        const its = sc.subjects.filter(shown).map((s) => itemFromSubject(s, sc.title, sc.subjects)).filter((v): v is CompareItem => v !== null).map((v) => ({ ...v, system: x.system }));
         out.push({ title: sc.title, system: x.system, items: its, without: sc.subjects.filter(shown).length - its.length });
       }
     poolLoading = false;
@@ -370,7 +371,7 @@
     {/if}
   </div>
   {#if grid && !giantLab}
-    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}> Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length} Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
+    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}>{" "}Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length}{" "}Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
   {/if}
   {#if look && !grid && !giantLab}
     <p class="note turning" data-pace={pace}>

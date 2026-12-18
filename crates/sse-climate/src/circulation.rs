@@ -70,6 +70,7 @@ fn deg(x: f64) -> f64 {
 }
 
 /// The regime and cell layout.
+// code block: sse.climate.circulation
 pub fn circulation(cs: &ClimateSettings, c: &Conditions) -> Circulation {
     let cc = &cs.circulation;
     let omega = c.spin_rate();
@@ -200,6 +201,7 @@ impl Circulation {
     /// drag holds it down: the eddy wind across each cell, peaking at its
     /// middle (the storm track, where the eddies' momentum lands, in an
     /// eddy-driven cell).
+    // code block: sse.climate.circulation
     pub fn pattern_wind(&self, lat_deg: f64) -> f64 {
         let a = lat_deg.abs();
         let e = &self.edges_deg;
@@ -228,8 +230,15 @@ impl Circulation {
     /// balances what the westerlies take out (Peixoto and Oort 1992, ch. 11):
     /// the eddy-driven westerlies carry the eddy wind, and the easterlies
     /// whatever squares the account. 1 with no westerly cell.
+    ///
+    /// The laws are blocks (RB2): `sse.climate.surface_torque_weight`, summed
+    /// over each cell here by the midpoint rule, and
+    /// `sse.climate.easterly_share`.
     pub fn easterly_share(&self) -> f64 {
         let e = &self.edges_deg;
+        let Ok(weight) = sse_physics::law("sse.climate.surface_torque_weight") else {
+            return 1.0;
+        };
         let (mut east, mut west) = (0.0, 0.0);
         for i in 0..e.len().saturating_sub(1) {
             let steps = 24;
@@ -237,8 +246,8 @@ impl Circulation {
             for k in 0..steps {
                 let f = (k as f64 + 0.5) / steps as f64;
                 let lat = (e[i] + f * (e[i + 1] - e[i])) * m::PI / 180.0;
-                let shape = m::sin(f * m::PI);
-                s += shape * shape * m::cos(lat) * m::cos(lat) * (e[i + 1] - e[i]) / steps as f64;
+                let w = weight.run1(&[f, lat]).unwrap_or(0.0);
+                s += w * (e[i + 1] - e[i]) / steps as f64;
             }
             if i % 2 == 0 {
                 east += s;
@@ -246,10 +255,9 @@ impl Circulation {
                 west += s;
             }
         }
-        if west <= 0.0 || east <= 0.0 {
-            return 1.0;
-        }
-        m::sqrt(west / east).min(1.0)
+        sse_physics::run("sse.climate.easterly_share", &[west, east])
+            .map(|v| v[0])
+            .unwrap_or(1.0)
     }
 
     /// Whether the prevailing surface wind at a latitude blows from the east.
@@ -273,16 +281,28 @@ impl Circulation {
 /// the width is the same at every latitude, so the half circumference π a
 /// holds round(½ sqrt(a |Ω| / U)) of them, U the equator's eddy speed (10 to
 /// 40 m/s on Jupiter), not the jet speed (Rhines 1975; Gastine et al. 2014).
+/// The count is block `sse.climate.giant_jet_count` (RB2b), rounded and held
+/// to 1 to 60 here; 1 where the block refuses.
 pub fn giant_jets(radius_m: f64, spin_rate: f64, eddy_m_s: f64) -> u32 {
-    m::round(0.5 * m::sqrt(radius_m * spin_rate / eddy_m_s)).clamp(1.0, 60.0) as u32
+    sse_physics::run(
+        "sse.climate.giant_jet_count",
+        &[radius_m, spin_rate, eddy_m_s],
+    )
+    .map(|v| m::round(v[0]).clamp(1.0, 60.0) as u32)
+    .unwrap_or(1)
 }
 
 /// The Rhines width of one jet at a latitude, m: π sqrt(2U/β) with
 /// β = 2Ω cos φ / a and U the equator's eddy speed (the width with the eddy
 /// speed held; [`giant_jets`] lets it fall with the winds' cos φ envelope).
+/// The width is block `sse.climate.rhines_jet_width` (RB2b); 0 where it refuses.
 pub fn rhines_width_m(radius_m: f64, spin_rate: f64, eddy_m_s: f64, lat_deg: f64) -> f64 {
-    let beta = 2.0 * spin_rate.abs() * m::cos(lat_deg * m::PI / 180.0).max(1e-6) / radius_m;
-    m::PI * m::sqrt(2.0 * eddy_m_s / beta)
+    sse_physics::run(
+        "sse.climate.rhines_jet_width",
+        &[radius_m, spin_rate, eddy_m_s, lat_deg * m::PI / 180.0],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0)
 }
 
 /// A giant's band coordinate at a latitude: bands counted from the equator,
@@ -309,7 +329,15 @@ pub fn giant_band_edges(jets: u32) -> Vec<f64> {
 
 /// A giant's circumpolar jet latitude: one polar Rhines length
 /// L = (U a² / 2|Ω|)^⅓ from the pole (Rhines arrest on the polar γ-plane).
+/// The length is block `sse.climate.polar_rhines_length` (RB2b), turned into
+/// degrees from the pole here; the equator where it refuses (no spin, no
+/// arrest).
 pub fn polar_jet_lat(radius_m: f64, spin_rate: f64, wind_m_s: f64) -> f64 {
-    let l = m::cbrt(wind_m_s * radius_m * radius_m / (2.0 * spin_rate));
+    let l = sse_physics::run(
+        "sse.climate.polar_rhines_length",
+        &[radius_m, spin_rate, wind_m_s],
+    )
+    .map(|v| v[0])
+    .unwrap_or(f64::INFINITY);
     (90.0 - l / radius_m * (180.0 / m::PI)).max(0.0)
 }

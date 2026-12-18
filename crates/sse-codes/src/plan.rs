@@ -18,7 +18,6 @@ use sse_formation::pipeline::{Block, SystemRun};
 use std::collections::BTreeMap;
 
 /// Physical constants (CODATA 2018 exact or recommended values).
-const G: f64 = sse_core::sheet::G;
 const M_EARTH: f64 = sse_core::sheet::M_EARTH;
 const R_EARTH: f64 = sse_core::sheet::R_EARTH_MEAN;
 
@@ -142,7 +141,10 @@ pub fn rocky_mass(radius_earth: f64) -> f64 {
 
 /// Escape speed, m/s.
 pub fn escape_speed(mass_kg: f64, radius_m: f64) -> f64 {
-    m::sqrt(2.0 * G * mass_kg / radius_m)
+    // BE6g: block `sse.planet.escape_velocity`.
+    sse_physics::run("sse.planet.escape_velocity", &[mass_kg, radius_m])
+        .map(|v| v[0])
+        .unwrap_or(0.0)
 }
 
 /// Exosphere temperature used for the air-retention check (docs/fudges.md).

@@ -7,9 +7,8 @@ sheet crates/sse-climate/src/ebm.rs 2
 sheet crates/sse-climate/src/exchange.rs 2
 sheet crates/sse-climate/src/forcing.rs 6
 sheet crates/sse-climate/src/settings.rs 1
-sheet crates/sse-climate/src/strengths.rs 4
 sheet crates/sse-codes/src/lib.rs 1
-sheet crates/sse-codes/src/plan.rs 3
+sheet crates/sse-codes/src/plan.rs 2
 sheet crates/sse-cosmos/src/cosmology.rs 3
 sheet crates/sse-cosmos/src/events.rs 2
 sheet crates/sse-cosmos/src/galaxy.rs 1

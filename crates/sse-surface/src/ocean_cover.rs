@@ -71,6 +71,18 @@ pub fn sea_field(
         }
     };
     let west = g.west_side > 0.0;
+    let side = if west { 1.0 } else { -1.0 };
+    // RB2: the laws are blocks, held for the loops; the grid, the fluxes'
+    // bookkeeping and the solve are plumbing.
+    let held = |id: &str| sse_physics::law(id).ok();
+    let (Some(gyre), Some(over), Some(exch), Some(eddy)) = (
+        held("sse.ocean.gyre_transport_west"),
+        held("sse.ocean.overturning_transport_west"),
+        held("sse.ocean.sea_air_exchange_flow"),
+        held("sse.ocean.eddy_exchange_flow"),
+    ) else {
+        return vec![];
+    };
     // Fluxes: north face of each cell (to the row above) and east face, m³/s.
     let mut fnorth = vec![0.0; nc];
     let mut feast = vec![0.0; nc];
@@ -104,15 +116,9 @@ pub fn sea_field(
             continue;
         }
         for run in runs(&liq[i * nlon..(i + 1) * nlon]) {
-            let cum = |xw: f64, xe: f64| {
-                // ψ, with ψ_x the northward flow per metre: the transport
-                // west of the point is ψ itself (0 on the west coast).
-                if west {
-                    -v * xe * (1.0 - m::exp(-xw / d))
-                } else {
-                    v * xw * (1.0 - m::exp(-xe / d))
-                }
-            };
+            // ψ, with ψ_x the northward flow per metre: the transport
+            // west of the point is ψ itself (0 on the west coast).
+            let cum = |xw: f64, xe: f64| gyre.run1(&[v, xw, xe, d, side]).unwrap_or(0.0);
             add_row(i, run, &cum, &mut fnorth);
         }
     }
@@ -198,17 +204,10 @@ pub fn sea_field(
                     // the boundary side; toward the pole: the far side.
                     let poleward_interior = if north { vin > 0.0 } else { vin < 0.0 };
                     let near = !poleward_interior;
+                    let branch = if near { 1.0 } else { 0.0 };
                     let cum = |xw: f64, xe: f64| {
                         let (a, b) = if west { (xw, xe) } else { (xe, xw) };
-                        let wv = if vin == 0.0 {
-                            a / (a + b).max(1.0)
-                        } else if near {
-                            1.0 - m::exp(-a / d)
-                        } else {
-                            m::exp(-b / d)
-                        };
-                        let w = if west { wv } else { 1.0 - wv };
-                        mm * w
+                        over.run1(&[mm, a, b, d, vin, branch, side]).unwrap_or(0.0)
                     };
                     if north {
                         add_row(iu, run, &cum, &mut fnorth);
@@ -273,7 +272,7 @@ pub fn sea_field(
     let floor =
         sse_climate::ebm::sea_freezing(cs, &kc.conditions).map_or(f64::NEG_INFINITY, |f| f.t_k);
     let cv = g.heat_j_m3_k;
-    let kh = oc.eddy_diffusivity_m2_s * oc.eddy_depth_m;
+    let (k_eddy, h_eddy) = (oc.eddy_diffusivity_m2_s, oc.eddy_depth_m);
     // Each sea cell's balance, worked out once (it does not change with the
     // season): its terms in the order they are summed, `usize::MAX` standing
     // for the band's water, and the sum of what leaves it.
@@ -285,8 +284,9 @@ pub fn sea_field(
         let la = lat_of(i);
         let dx = dx_of(la);
         let lam = g.at(&g.lambda_w_m2_k, la);
-        let dz = kh * dy / dx;
-        let dm = |la_e: f64| kh * dx_of(la_e) / dy;
+        let flow = |w: f64, l: f64| eddy.run1(&[k_eddy, h_eddy, w, l]).unwrap_or(0.0);
+        let dz = flow(dy, dx);
+        let dm = |la_e: f64| flow(dx_of(la_e), dy);
         for j in 0..nlon {
             let c = i * nlon + j;
             if !liq[c] {
@@ -297,7 +297,7 @@ pub fn sea_field(
             // Air: each place's own ice is read from this field
             // afterwards, so the balance stays linear: one answer,
             // however it is solved.
-            let rel = lam * dx * dy / cv;
+            let rel = exch.run1(&[lam, dx, dy, cv]).unwrap_or(0.0);
             terms.push((rel, BAND));
             den += rel;
             // Advection, upwind: from the west if positive, from the east if

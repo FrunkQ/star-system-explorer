@@ -1,4 +1,10 @@
 {
   "note": "GitHub reporters Alex has ticked as trusted: 10 reports a day instead of 3, and never parked as a new account (feedback loop FB2). Explorers users are trusted by the tick on their Explorers account instead. Add a login on Alex's word only.",
-  "github": ["FrunkQ"]
+  "github": [
+    "FrunkQ",
+    "TheRealBeef1213"
+  ],
+  "why": {
+    "TheRealBeef1213": "Moderator on the StarSystemX site; Alex 17 Dec 2026: \"trust him. One of the few users.\""
+  }
 }

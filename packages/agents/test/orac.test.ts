@@ -138,6 +138,14 @@ test("Orac is for the GM only, and the loop stops at its own limit", async () =>
   assert.deepEqual(checkAtomIssue({ title: "x", issue: "x", spec: "x", test: "x", references: [{ text: "r", url: "https://example.org/a" }] }), []);
   assert.match(atomIssueDraft({ title: "t", issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] }).expected, /- r https:\/\/x\.org/);
   assert.match(oracSystem([], [{ key: "flow:a", line: "l", full: "f" }]), /flow:a: l/);
+  // CB2 (Alex 17 Dec 2026): a code-block request lands as a GitHub issue the first pass can find, title and marker line.
+  const cb = atomIssueDraft({ title: "Tidal heating by band", code: true, issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] });
+  assert.match(cb.title, /^Code block: Tidal heating by band$/);
+  assert.match(cb.what, /^Request: code block\n/);
+  assert.match(cb.note, /Request: code block/);
+  assert.match(atomIssueDraft({ title: "t", issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] }).title, /^Atom: t$/);
+  assert.deepEqual(checkAtomIssue({ title: "x", code: "yes", issue: "x", spec: "x", test: "x", references: [{ text: "r", url: "https://example.org/a" }] }), ["code is true or false"]);
+  assert.match(oracSystem([], []), /\[code block\]/);
   // A run limit: no next call once the spend so far plus the last call would pass it.
   let n = 0;
   const r = await draftLoop({ system: "s", request: "r", cap: 0.015, ask: async () => (n++, { ok: true, text: fence({ note: "", make: [{ kind: "k", doc: {} }] }), usd: 0.01, tokens_in: 1, tokens_out: 1 }), check: async () => ({ problems: ["no"] }) });
@@ -153,6 +161,10 @@ test("the catalogue carries the kernel's parameter ranges, so Orac can draft ins
     assert.ok(atoms.length > 0);
     const full = flowEntries(s, atoms).find((e) => e.key === `flow:${CLIMATE}`)!.full;
     assert.match(full, /redistribution=0\.25 \(.*allowed 0\.25 to 0\.666/);
+    // CB2: a block worked in kernel code shows as a read-only code block; a formula block does not.
+    const star = flowEntries(s, atoms).find((e) => e.key === "flow:sse.base.star-main-sequence")!.full;
+    assert.match(star, /atom sse\.star\.ms_luminosity \[code block: read-only/);
+    assert.doesNotMatch(full, /\[code block/);
     assert.doesNotMatch(flowEntries(s).find((e) => e.key === `flow:${CLIMATE}`)!.full, /allowed/, "without atoms, values only");
   } finally {
     await k.close();

@@ -6,6 +6,7 @@
 // Solar System door on the pinned sky date; or a place link). `drive(page, command, args)` then asks the page's command
 // door (`sse.drive`, DR3b) for the rest of the start, such as the desk. A test drives only to reach its start (Alex,
 // 7 Dec 2026, question 5): the press a test is about is always pressed, and the walk's press budget is never driven.
+// `settled(page, level)` waits on the door (DR3c) where a test used to sleep; `where(page)` reads where it is.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -102,4 +103,22 @@ export async function drive(page, command, args = {}, { timeout = 20000 } = {}) 
   await page.waitForFunction(() => typeof globalThis.sse?.drive === "function", null, { timeout });
   const r = await page.evaluate(([c, a]) => globalThis.sse.drive(c, a), [command, args]);
   if (r.status !== "done") throw new Error(`sse.drive("${command}") refused: ${r.why}`);
+}
+
+/**
+ * Wait for the page's door to be settled (`sse.settled`, DR3c): the kernel has answered and the view in front has its
+ * picture at `level` ("rough", "proper", or "rest": proper with the camera still and sharpened). In place of a fixed
+ * sleep. Throws with what it was still waiting on when the time runs out, so a slow start fails in words.
+ */
+export async function settled(page, level = "proper", { timeout = 60000 } = {}) {
+  await page.waitForFunction(() => typeof globalThis.sse?.settled === "function", null, { timeout });
+  const r = await page.evaluate(([l, t]) => globalThis.sse.settled(l, { timeout_ms: t }), [level, timeout]);
+  if (!r.settled) throw new Error(`sse.settled("${level}") not after ${r.ms} ms: waiting on the ${r.waiting} (${r.why})`);
+  return r;
+}
+
+/** Where the page is now (`sse.where`, DR3c): the view record, screen, desk and the door's stamp. */
+export async function where(page) {
+  await page.waitForFunction(() => typeof globalThis.sse?.where === "function");
+  return page.evaluate(() => globalThis.sse.where());
 }

@@ -31,10 +31,6 @@
 use crate::conditions::{Conditions, R_GAS};
 use crate::settings::ClimateSettings;
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
-
-const SIGMA_SB: f64 = sse_core::sheet::SIGMA_SB;
-const K_B: f64 = sse_core::sheet::K_B;
 
 /// Every strength and the ratios behind it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -81,11 +77,6 @@ pub struct Strengths {
     pub why: Vec<String>,
 }
 
-fn sigmoid(x: f64, k: f64) -> f64 {
-    let p = m::pow(x.max(0.0), k);
-    p / (1.0 + p)
-}
-
 /// Condensation temperature of a substance at partial pressure `p_pa`, the
 /// inverse of `ebm::p_sat` (one vapour curve for frost and cloud).
 pub fn condense_k(sub: &crate::settings::Substance, p_pa: f64) -> f64 {
@@ -104,46 +95,70 @@ pub fn strengths(cs: &ClimateSettings, c: &Conditions) -> Strengths {
     let cp = 3.5 * r_s;
     let p_pa = c.pressure_bar * 1.0e5;
     let h = c.scale_height_m();
-    let two_oa = 2.0 * omega * a;
-    let forcing = r_s * t * cc.delta_h;
-    let ro_t = forcing / (two_oa * two_oa);
-    let u_t = forcing / two_oa;
-    let u_cap = m::sqrt(forcing);
-    let u = u_t.min(u_cap);
-    let eddy = st.eddy_share * u;
-    let sr = sigmoid(
-        ro_t / st.super_rotation_critical,
-        st.super_rotation_steepness,
+    // RB2b: each law is a block (W7b's papers on each); the conditions and
+    // the main gas's vapour curve are read here and handed in.
+    let run = |id: &str, x: &[f64], n: usize| -> Vec<f64> {
+        sse_physics::run(id, x).unwrap_or_else(|_| vec![0.0; n])
+    };
+    let w = run(
+        "sse.climate.thermal_wind",
+        &[r_s, t, cc.delta_h, omega, a, st.eddy_share],
+        4,
     );
-    // Buoyancy frequency of a troposphere a share of the way from neutral to
-    // isothermal: N² = (g / T)(g / c_p) × share.
-    let n = m::sqrt(g / t * g / cp * st.stable_share);
-    let f45 = m::sqrt(2.0) * omega;
+    let (ro_t, u_t, u, eddy) = (w[0], w[1], w[2], w[3]);
+    let sr = run(
+        "sse.climate.super_rotation_strength",
+        &[
+            ro_t,
+            st.super_rotation_critical,
+            st.super_rotation_steepness,
+        ],
+        1,
+    )[0];
     let h_trop = cc.tropopause_scale_heights * h;
-    let growth = st.lindzen_farrell * f45 * (u / h_trop) / n;
-    let tau_rad = cp * p_pa / (g * SIGMA_SB * t * t * t);
-    let bc = growth * tau_rad / (1.0 + growth * tau_rad);
-    let tau_wave = a / (n * h);
-    let tau_drag = tau_wave * h / (st.drag_coefficient * a);
-    let tau_eff = tau_drag.min(1.0 / f45);
-    let a_ks = 1.0 / (1.0 + tau_rad * tau_eff * st.log_pressure_span / (tau_wave * tau_wave));
-    let day_s = if c.star_locked {
-        f64::INFINITY
+    let b = run(
+        "sse.climate.baroclinic_strength",
+        &[
+            g,
+            t,
+            cp,
+            st.stable_share,
+            omega,
+            u,
+            h_trop,
+            st.lindzen_farrell,
+            p_pa,
+        ],
+        5,
+    );
+    let (n, f45, growth, tau_rad, bc) = (b[0], b[1], b[2], b[3], b[4]);
+    let locked = c.star_locked || tau_rad <= 0.0;
+    let day_s = if locked {
+        0.0
     } else {
         c.solar_day_hours() * 3600.0
     };
-    let exposure = if tau_rad <= 0.0 {
-        1.0
-    } else {
-        1.0 - m::exp(-day_s / (2.0 * tau_rad))
-    };
-    let dn = (a_ks * exposure).clamp(0.0, 1.0);
-    let thin = m::pow(
-        ((1.0 - c.albedo) * c.flux_w_m2 * st.thin_opacity_m2_kg * p_pa / (4.0 * SIGMA_SB * g))
-            .max(0.0),
-        0.25,
+    let d = run(
+        "sse.climate.day_night_contrast",
+        &[
+            a,
+            n,
+            h,
+            st.drag_coefficient,
+            f45,
+            tau_rad,
+            st.log_pressure_span,
+            day_s,
+            locked as u8 as f64,
+        ],
+        4,
     );
-    let night = (t * m::pow(1.0 - dn, 0.25)).max(thin.min(t));
+    let (tau_wave, tau_drag, dn, exposure) = (d[0], d[1], d[2], d[3]);
+    let night = run(
+        "sse.climate.night_side_temperature",
+        &[t, c.albedo, c.flux_w_m2, st.thin_opacity_m2_kg, p_pa, g, dn],
+        1,
+    )[0];
     // The main condensable gas: the largest share with a phase table.
     let main = cs
         .substances
@@ -160,30 +175,26 @@ pub fn strengths(cs: &ClimateSettings, c: &Conditions) -> Strengths {
     let (main_gas, t_cond, collapse) = match main {
         Some((s, x)) if p_pa > 0.0 => {
             let tc = condense_k(s, x * p_pa);
-            let w = st.collapse_width * tc;
-            let k = 1.0 / (1.0 + m::exp((night - tc) / w.max(1e-6)));
+            let k = run(
+                "sse.climate.collapse_share",
+                &[night, tc, st.collapse_width],
+                1,
+            )[0];
             (Some(s.name.clone()), Some(tc), k)
         }
         _ => (None, None, 0.0),
     };
-    let kn = if p_pa > 0.0 {
-        K_B * t
-            / (m::sqrt(2.0) * m::PI * st.molecule_diameter_m * st.molecule_diameter_m * p_pa)
-            / h
+    let (kn, coll) = if p_pa > 0.0 {
+        let k = run("sse.air.knudsen", &[t, st.molecule_diameter_m, p_pa, h], 2);
+        (k[0], k[1])
     } else {
-        f64::INFINITY
-    };
-    let coll = if kn.is_finite() {
-        1.0 / (1.0 + kn)
-    } else {
-        0.0
+        (f64::INFINITY, 0.0)
     };
     // Fluid processes run only as strongly as the air is a fluid.
     let sr = sr * coll;
     let bc = bc * coll;
-    let beta = 2.0 * omega / a;
-    let deformation = m::sqrt(m::sqrt(g * h) / (2.0 * beta)) / a;
-    let rhines = m::PI * m::sqrt(eddy / beta) / a;
+    let r = run("sse.climate.regime_lengths", &[g, h, omega, a, eddy], 3);
+    let (deformation, rhines) = (r[1], r[2]);
     let q = |k: &str| -> Option<f64> {
         Some(match k {
             "thermal_rossby" => ro_t,

@@ -17,7 +17,13 @@ A new function that does maths must be one of:
 - plumbing, marked with a line `// plumbing: <why>` in its doc comment or
   body: geometry, grids and their neighbours, noise, orbits by Kepler or
   n-body, a solver's stepping, unit changes. Physics laws with a citation
-  are never plumbing; a reviewer reads every new mark.
+  are never plumbing; a reviewer reads every new mark; or
+- inside a code block (CB2; Alex 17 Dec 2026: per-step laws stay kernel
+  code, shown in the chain as code blocks, changed only in a PR or a fork),
+  marked `// code block: <id>`. It counts as paid only if <id> is a
+  registered code block: a Rust atom of sse-atoms (`id: "sse...."`) or a
+  stage in a file that declares `BlockClass::Code` (`stage("sse....."`).
+  A mark naming any other id is an error.
 
 An **owed** line lets a law written before the gate merge while it waits for
 the package that moves it: `path::function owed RB2 2026-12-15`. Only the
@@ -86,6 +92,29 @@ RUNS = re.compile(
     r"|sse_physics::|\bphysics::(?:run|block|law|warmth|repeat)\b|\brun_flow\s*\(|\.run1\s*\(|\.run_into\s*\(|\bRepeat::"
 )
 PLUMBING = re.compile(r"//[/!]?\s*plumbing:\s*\S")
+CODE_MARK = re.compile(r"//[/!]?\s*code block:\s*(\S+)")
+ATOM_ID = re.compile(r'\bid:\s*"(sse\.[a-z0-9_.]+)"')
+STAGE_ID = re.compile(r'\bstage\(\s*"(sse\.[a-z0-9_.]+)"')
+# Filled by scan(): the registered code blocks, and marks naming none.
+CODE_IDS = set()
+BAD_MARKS = []
+
+
+def code_ids(root):
+    """Ids of the registered code blocks: sse-atoms' Rust atoms and the
+    stages of files that declare `BlockClass::Code`."""
+    out = set()
+    for path in sorted(glob.glob(os.path.join(root, "crates", "**", "*.rs"), recursive=True)):
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        if is_test_file(rel):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        if rel.startswith("crates/sse-atoms/"):
+            out.update(ATOM_ID.findall(text))
+        if "BlockClass::Code" in text:
+            out.update(STAGE_ID.findall(text))
+    return out
 FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)")
 
 
@@ -121,7 +150,17 @@ def laws_in(text):
                 break  # a declaration with no body
             j += 1
         code = "\n".join(x for x in body if not x.strip().startswith("//"))
+        marked = False
+        for x in doc + body:
+            cm = CODE_MARK.search(x)
+            if cm:
+                if cm.group(1) in CODE_IDS:
+                    marked = True
+                else:
+                    BAD_MARKS.append(f"{m.group(1)} (line {n}): `// code block: {cm.group(1)}` names no registered code block")
         if (
+            not marked
+            and 
             opened
             and MATH.search(code)
             and not RUNS.search(code)
@@ -135,6 +174,9 @@ def laws_in(text):
 def scan(root):
     """{key: (path, line)} for every Rust law."""
     found = {}
+    CODE_IDS.clear()
+    CODE_IDS.update(code_ids(root))
+    BAD_MARKS.clear()
     for path in sorted(glob.glob(os.path.join(root, "crates", "**", "*.rs"), recursive=True)):
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         parts = rel.split("/")
@@ -261,14 +303,15 @@ def main(argv):
         print(f"ledger shrunk: {len(now)} laws")
         return 0
 
-    bad = []
+    bad = [f"BAD MARK {x}" for x in BAD_MARKS]
     for p, keys in grown(now, led):
         for k in keys:
             bad.append(
                 f"NEW LAW {k} (line {found[k]}): physics maths in Rust that runs no block, so an edit in the "
                 "block editor never reaches it. Write the law as a formula block and run it through "
                 "sse_physics (or a held law or repeat box). If it is truly plumbing (geometry, grids, noise, "
-                "a solver's stepping), mark it `// plumbing: <why>`."
+                "a solver's stepping), mark it `// plumbing: <why>`; if it is the working of a registered code block, "
+                "mark it `// code block: <id>`."
             )
     if not bad and now != led:
         bad.append(

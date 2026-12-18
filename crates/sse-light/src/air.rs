@@ -131,7 +131,12 @@ pub fn optics(air: &Air, wavelengths_m: &[f64], table: &LightTable) -> Result<Ai
         mm += sh.fraction * g.molar_mass_g;
     }
     let m_kg = mm * a::AMU;
-    let h = a::scale_height(air.surface_temperature_k, m_kg, air.gravity_m_s2);
+    // BE6c: block `sse.air.scale_height`.
+    let h = sse_physics::run(
+        "sse.air.scale_height",
+        &[air.surface_temperature_k, m_kg, air.gravity_m_s2],
+    )
+    .map_err(|e| e.to_string())?[0];
     let n = air.surface_pressure_pa / (a::K_B * air.surface_temperature_k);
     let at_l = |l: f64| -> Result<AtWavelength, String> {
         let sigma = cross_section(air, l, table)?;

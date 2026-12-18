@@ -556,6 +556,1644 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ocean.gyre_transport_west",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "interior_transport_per_metre",
+     "letter": "V"
+    },
+    {
+     "port": "west_distance",
+     "letter": "w"
+    },
+    {
+     "port": "east_distance",
+     "letter": "e"
+    },
+    {
+     "port": "boundary_width",
+     "letter": "d"
+    },
+    {
+     "port": "boundary_side",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "transport_west",
+     "letter": "P"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "boundary_width",
+     "says": "boundary current width"
+    }
+   ],
+   "references": [
+    "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents. doi:10.1029/TR029i002p00202",
+    "Munk, W. H. 1950, Journal of Meteorology 7, 79: on the wind-driven ocean circulation. doi:10.1175/1520-0469(1950)007<0080:OTWDOC>2.0.CO;2"
+   ],
+   "shown": "ψ = −V x_e (1 − e^(−x_w/δ))  (boundary on the west; mirrored on the east)",
+   "equation": {
+    "name": "Water a gyre carries across a line west of a point",
+    "formula": "P = if s > 0 then -V * e * (1 - exp(-w / d)) else V * w * (1 - exp(-e / d))",
+    "inputs": {
+     "V": {
+      "kind": "ocean.interior_transport_per_metre",
+      "unit": "m2 s-1",
+      "name": "the gyre's Sverdrup interior transport per metre of basin, toward the pole positive"
+     },
+     "w": {
+      "kind": "ocean.west_distance",
+      "unit": "m",
+      "name": "distance from the basin's west coast"
+     },
+     "e": {
+      "kind": "ocean.east_distance",
+      "unit": "m",
+      "name": "distance to the basin's east coast"
+     },
+     "d": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "width of the gyre's boundary current"
+     },
+     "s": {
+      "kind": "ocean.boundary_side",
+      "unit": "1",
+      "name": "+1 when the boundary currents hug the west coasts (a forward spin), -1 when they hug the east"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "ocean.transport_west",
+      "unit": "m3 s-1",
+      "name": "water crossing the latitude line west of the point, toward the pole positive"
+     }
+    },
+    "source": {
+     "text": "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202",
+     "doi": "10.1029/TR029i002p00202",
+     "where": "the stream function of a closed basin with its boundary layer"
+    },
+    "explain": {
+     "curious": "A gyre's slow drift across most of an ocean is returned by a narrow, fast current along one coast: the Gulf Stream and the Kuroshio on the west, because the world spins.",
+     "science": "In a basin x_w from its boundary coast and x_e from the other, the Sverdrup interior's transport V per metre is closed by a boundary layer of width δ: the stream function is ψ = −V x_e (1 − e^(−x_w/δ)), the water crossing the latitude line west of the point. A backward spin puts the boundary on the east and mirrors it. The sea field (EW1) reads it face by face across each basin."
+    },
+    "examples": [
+     {
+      "V": 2.0,
+      "w": 2000000.0,
+      "e": 3000000.0,
+      "d": 100000.0,
+      "s": 1.0,
+      "P": -5999999.987633078
+     },
+     {
+      "V": 2.0,
+      "w": 50000.0,
+      "e": 3000000.0,
+      "d": 100000.0,
+      "s": 1.0,
+      "P": -2360816.0417241994
+     },
+     {
+      "V": 2.0,
+      "w": 2000000.0,
+      "e": 50000.0,
+      "d": 100000.0,
+      "s": -1.0,
+      "P": 1573877.3611494664
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.overturning_transport_west",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "overturning_transport",
+     "letter": "M"
+    },
+    {
+     "port": "boundary_distance",
+     "letter": "a"
+    },
+    {
+     "port": "far_distance",
+     "letter": "b"
+    },
+    {
+     "port": "boundary_width",
+     "letter": "d"
+    },
+    {
+     "port": "interior_transport_per_metre",
+     "letter": "g"
+    },
+    {
+     "port": "boundary_branch",
+     "letter": "n"
+    },
+    {
+     "port": "boundary_side",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "transport_west",
+     "letter": "P"
+    }
+   ],
+   "params": [
+    {
+     "param": "narrowest_basin",
+     "letter": "L",
+     "default": 1.0,
+     "range": [
+      0.001,
+      1000.0
+     ],
+     "description": "a guard against a basin of no width, m: the water of a gyre-less basin is spread evenly across it"
+    }
+   ],
+   "positive": [
+    {
+     "port": "boundary_width",
+     "says": "boundary current width"
+    }
+   ],
+   "references": [
+    "Toggweiler, J. R. and Samuels, B. 1995, Deep-Sea Research I 42, 477: the wind over an open ring of sea drives water north that must sink in the far hemisphere. doi:10.1016/0967-0637(95)00012-U",
+    "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents. doi:10.1029/TR029i002p00202"
+   ],
+   "shown": "P = M (1 − e^(−a/δ)) on the boundary side, M e^(−b/δ) on the far side",
+   "equation": {
+    "name": "Overturning water carried across a line west of a point",
+    "formula": "v = if g == 0 then a / max(a + b, L) else if n > 0 then 1 - exp(-a / d) else exp(-b / d)\nw = if s > 0 then v else 1 - v\nP = M * w",
+    "inputs": {
+     "M": {
+      "kind": "ocean.overturning_transport",
+      "unit": "m3 s-1",
+      "name": "water the overturning carries across the latitude"
+     },
+     "a": {
+      "kind": "ocean.boundary_distance",
+      "unit": "m",
+      "name": "distance from the boundary coast (the west coast under a forward spin)"
+     },
+     "b": {
+      "kind": "ocean.far_distance",
+      "unit": "m",
+      "name": "distance to the far coast"
+     },
+     "d": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "width of the gyre's boundary current"
+     },
+     "g": {
+      "kind": "ocean.interior_transport_per_metre",
+      "unit": "m2 s-1",
+      "name": "the gyre's interior transport per metre here (0 with no gyre)"
+     },
+     "n": {
+      "kind": "ocean.boundary_branch",
+      "unit": "1",
+      "name": "1 when the water rides the boundary current (its gyre's interior runs toward the equator), 0 for the far side"
+     },
+     "s": {
+      "kind": "ocean.boundary_side",
+      "unit": "1",
+      "name": "+1 when the boundary currents hug the west coasts, -1 when they hug the east"
+     },
+     "L": {
+      "kind": "model.narrowest_basin",
+      "unit": "m",
+      "name": "basin width below which the water is spread as if the basin were this wide"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "ocean.transport_west",
+      "unit": "m3 s-1",
+      "name": "overturning water crossing the latitude line west of the point"
+     }
+    },
+    "source": {
+     "text": "Toggweiler, J. R. and Samuels, B. 1995, Deep-Sea Research I 42, 477",
+     "doi": "10.1016/0967-0637(95)00012-U",
+     "where": "the overturning's surface water returns by the boundary currents"
+    },
+    "explain": {
+     "curious": "The warm water the overturning carries poleward rides the gyres' roads: up the Gulf Stream along the coast, then across the ocean where two gyres meet, toward Norway.",
+     "science": "Under a gyre whose interior runs toward the equator the throughflow M rides the boundary current, the share west of the point 1 − e^(−a/δ); under one whose interior runs poleward it takes the far side, e^(−b/δ); with no gyre it is spread evenly, a/(a + b). A boundary on the east mirrors the share. The sea field (EW1) follows the overturning's corridor row by row with it."
+    },
+    "examples": [
+     {
+      "M": 15000000.0,
+      "a": 50000.0,
+      "b": 3000000.0,
+      "d": 100000.0,
+      "g": -2.0,
+      "n": 1.0,
+      "s": 1.0,
+      "L": 1.0,
+      "P": 5902040.104310499
+     },
+     {
+      "M": 15000000.0,
+      "a": 2000000.0,
+      "b": 50000.0,
+      "d": 100000.0,
+      "g": 2.0,
+      "n": 0.0,
+      "s": 1.0,
+      "L": 1.0,
+      "P": 9097959.8956895
+     },
+     {
+      "M": 15000000.0,
+      "a": 1000000.0,
+      "b": 3000000.0,
+      "d": 100000.0,
+      "g": 0.0,
+      "n": 0.0,
+      "s": -1.0,
+      "L": 1.0,
+      "P": 11250000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.sea_air_exchange_flow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea_air_exchange",
+     "letter": "l"
+    },
+    {
+     "port": "cell_width",
+     "letter": "x"
+    },
+    {
+     "port": "cell_length",
+     "letter": "y"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "c"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "exchange_flow",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "heat_per_volume",
+     "says": "heat per volume"
+    }
+   ],
+   "references": [
+    "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2"
+   ],
+   "shown": "q = λ Δx Δy / c_v",
+   "equation": {
+    "name": "The air's hold on a patch of sea, as a flow of water",
+    "formula": "q = l * x * y / c",
+    "inputs": {
+     "l": {
+      "kind": "ocean.sea_air_exchange",
+      "unit": "W m-2 K-1",
+      "name": "the sea's heat exchange with the air"
+     },
+     "x": {
+      "kind": "ocean.cell_width",
+      "unit": "m",
+      "name": "the patch's width, west to east"
+     },
+     "y": {
+      "kind": "ocean.cell_length",
+      "unit": "m",
+      "name": "the patch's length, south to north"
+     },
+     "c": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "heat per cubic metre of the liquid per kelvin"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "ocean.exchange_flow",
+      "unit": "m3 s-1",
+      "name": "the flow of water that would carry as much heat per kelvin as the air takes"
+     }
+    },
+    "source": {
+     "text": "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241",
+     "doi": "10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+     "where": "the surface's heat flux as a relaxation of the sea toward the air at lambda"
+    },
+    "explain": {
+     "curious": "Wherever a current carries the sea, the air above keeps pulling it back toward the temperature the air would give it.",
+     "science": "The air takes λ ΔT per square metre from a sea ΔT off its band's water; over a patch Δx by Δy that is the heat a flow q = λ Δx Δy / c_v of water carries per kelvin, so the sea field (EW1) weighs the air against the currents and the eddies in the same units."
+    },
+    "examples": [
+     {
+      "l": 25.0,
+      "x": 200000.0,
+      "y": 220000.0,
+      "c": 4100000.0,
+      "q": 268292.68292682926
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.eddy_exchange_flow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "eddy_diffusivity",
+     "letter": "K"
+    },
+    {
+     "port": "eddy_depth",
+     "letter": "H"
+    },
+    {
+     "port": "face_width",
+     "letter": "w"
+    },
+    {
+     "port": "spacing",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "exchange_flow",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "spacing",
+     "says": "spacing"
+    }
+   ],
+   "references": [
+    "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press: Ekman transport (section 9.2), eddy diffusion and the Sverdrup interior. ISBN 978-0-12-283522-3, https://www.sciencedirect.com/bookseries/international-geophysics/vol/30"
+   ],
+   "shown": "q = K H w / L",
+   "equation": {
+    "name": "The eddies' mixing between two patches of sea, as a flow of water",
+    "formula": "q = K * H * w / L",
+    "inputs": {
+     "K": {
+      "kind": "ocean.eddy_diffusivity",
+      "unit": "m2 s-1",
+      "name": "the eddies' horizontal diffusivity"
+     },
+     "H": {
+      "kind": "ocean.eddy_depth",
+      "unit": "m",
+      "name": "depth of water the eddies stir"
+     },
+     "w": {
+      "kind": "ocean.cell_width",
+      "unit": "m",
+      "name": "width of the face the two patches share"
+     },
+     "L": {
+      "kind": "ocean.cell_length",
+      "unit": "m",
+      "name": "distance between the patches' middles"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "ocean.exchange_flow",
+      "unit": "m3 s-1",
+      "name": "the flow of water each way that mixes as much heat per kelvin as the eddies do"
+     }
+    },
+    "source": {
+     "text": "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press",
+     "url": "https://www.sciencedirect.com/bookseries/international-geophysics/vol/30",
+     "where": "eddy diffusion of heat as a down-gradient flux K dT/dx"
+    },
+    "explain": {
+     "curious": "The sea's swirling eddies mix warm water with cold, smoothing the sea's temperature from place to place.",
+     "science": "Eddies carry heat down the temperature gradient as K ∂T/∂x over the depth H they stir; across a face w wide between patches L apart that is the heat a flow K H w / L of water exchanged each way carries per kelvin (the sea field's mixing, EW1)."
+    },
+    "examples": [
+     {
+      "K": 2000.0,
+      "H": 500.0,
+      "w": 200000.0,
+      "L": 220000.0,
+      "q": 909090.9090909091
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.ekman_transport",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_stress",
+     "letter": "t"
+    },
+    {
+     "port": "water_density",
+     "letter": "r"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "W"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "sea_length",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ekman_transport",
+     "letter": "M"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "water_density",
+     "says": "water density"
+    }
+   ],
+   "references": [
+    "Ekman, V. W. 1905, Arkiv for Matematik, Astronomi och Fysik 2(11), 1: on the influence of the Earth's rotation on ocean currents; the wind-driven transport is at right angles to the stress, tau / (rho f) per metre.",
+    "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press: Ekman transport (section 9.2), eddy diffusion and the Sverdrup interior. ISBN 978-0-12-283522-3, https://www.sciencedirect.com/bookseries/international-geophysics/vol/30",
+    "Toggweiler, J. R. and Samuels, B. 1995, Deep-Sea Research I 42, 477: the wind over an open ring of sea drives water north that must sink in the far hemisphere. doi:10.1016/0967-0637(95)00012-U"
+   ],
+   "shown": "M = −τ L / (ρ f),  f = 2Ω sin φ",
+   "equation": {
+    "name": "Water the wind drives across a latitude",
+    "formula": "f = 2 * W * sin(p)\nM = -t / (r * f) * L",
+    "inputs": {
+     "t": {
+      "kind": "ocean.wind_stress",
+      "unit": "N m-2",
+      "name": "the wind's eastward stress on the sea"
+     },
+     "r": {
+      "kind": "ocean.water_density",
+      "unit": "kg m-3",
+      "name": "density of the sea's liquid"
+     },
+     "W": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "how fast the world spins"
+     },
+     "p": {
+      "kind": "ocean.latitude_angle",
+      "unit": "1",
+      "name": "latitude, radians"
+     },
+     "L": {
+      "kind": "ocean.sea_length",
+      "unit": "m",
+      "name": "open sea along the latitude circle"
+     }
+    },
+    "outputs": {
+     "M": {
+      "kind": "ocean.ekman_transport",
+      "unit": "m3 s-1",
+      "name": "water carried across the latitude, northward positive"
+     }
+    },
+    "source": {
+     "text": "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press",
+     "url": "https://www.sciencedirect.com/bookseries/international-geophysics/vol/30",
+     "where": "section 9.2, the Ekman transport tau / (rho f) at right angles to the wind"
+    },
+    "explain": {
+     "curious": "A steady wind over a spinning world pushes the top of the sea not downwind but at right angles to it: to the right in the north, to the left in the south.",
+     "science": "The stress τ of an eastward wind drives a transport τ/(ρ f) per metre at right angles to it, f = 2Ω sin φ the Coriolis parameter; over the open sea L along the latitude that is M = −τ L/(ρ f), northward positive. The overturning (OC1, EW1) is driven by it across an open ring of sea (Toggweiler and Samuels 1995)."
+    },
+    "examples": [
+     {
+      "t": 0.15,
+      "r": 1025.0,
+      "W": 7.292e-05,
+      "p": -0.96,
+      "L": 24000000.0,
+      "M": 29397913.39405495
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.branch_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea_temperature",
+     "letter": "h"
+    },
+    {
+     "port": "arriving_temperature",
+     "letter": "f"
+    },
+    {
+     "port": "step",
+     "letter": "s"
+    },
+    {
+     "port": "reach",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "branch_temperature",
+     "letter": "T"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "reach",
+     "says": "reach"
+    }
+   ],
+   "references": [
+    "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+    "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents. doi:10.1029/TR029i002p00202"
+   ],
+   "shown": "T = T_here + (T_from − T_here) e^(−s/R)",
+   "equation": {
+    "name": "A current's water as it crosses a band",
+    "formula": "T = h + (f - h) * exp(-s / R)",
+    "inputs": {
+     "h": {
+      "kind": "ocean.sea_temperature",
+      "unit": "K",
+      "name": "the sea's temperature where the current crosses"
+     },
+     "f": {
+      "kind": "ocean.sea_temperature",
+      "unit": "K",
+      "name": "the current's water as it arrives"
+     },
+     "s": {
+      "kind": "ocean.band_step",
+      "unit": "m",
+      "name": "distance from one band's middle to the next"
+     },
+     "R": {
+      "kind": "ocean.branch_reach",
+      "unit": "m",
+      "name": "how far the current carries its temperature before the air takes it"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "ocean.sea_temperature",
+      "unit": "K",
+      "name": "the current's water as it leaves"
+     }
+    },
+    "source": {
+     "text": "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241",
+     "doi": "10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+     "where": "the sea relaxing toward the air's temperature as a current carries it"
+    },
+    "explain": {
+     "curious": "A warm current keeps much of its warmth for a while as it flows into colder seas, then slowly takes on the temperature around it.",
+     "science": "Water carried a distance s through a sea at T_here relaxes toward it over the current's reach R (its speed over the air's exchange rate), so it leaves at T_here + (T_from − T_here) e^(−s/R). The gyres' northward and southward branches march band by band with it (OC1)."
+    },
+    "examples": [
+     {
+      "h": 285.0,
+      "f": 295.0,
+      "s": 2200000.0,
+      "R": 3000000.0,
+      "T": 289.803053010898
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.shelf_swing_gain",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea_air_exchange",
+     "letter": "l"
+    },
+    {
+     "port": "year_frequency",
+     "letter": "w"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "c"
+    },
+    {
+     "port": "mixed_depth",
+     "letter": "h"
+    },
+    {
+     "port": "sea_depth",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing_gain",
+     "letter": "g"
+    }
+   ],
+   "params": [
+    {
+     "param": "shallowest_sea",
+     "letter": "z1",
+     "default": 1.0,
+     "range": [
+      0.01,
+      100.0
+     ],
+     "description": "the shallowest a sea is taken to be for its seasonal heat store, m: a guard against a sea of no depth"
+    }
+   ],
+   "references": [
+    "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate; a slab relaxing to the air at lambda answers the year's forcing as 1 / |lambda + i omega C|. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2"
+   ],
+   "shown": "g = |λ + iωC_open| / |λ + iωC_here|",
+   "equation": {
+    "name": "How much more a shallow sea swings through the year",
+    "formula": "o = c * h\nq = c * clamp(z, z1, max(h, z1))\nA = sqrt(l * l + w * o * w * o)\nB = sqrt(l * l + w * q * w * q)\ng = A / B",
+    "inputs": {
+     "l": {
+      "kind": "ocean.sea_air_exchange",
+      "unit": "W m-2 K-1",
+      "name": "the sea's heat exchange with the air"
+     },
+     "w": {
+      "kind": "ocean.year_frequency",
+      "unit": "s-1",
+      "name": "the year's angular frequency, 2π over the year"
+     },
+     "c": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "heat per cubic metre of the liquid per kelvin"
+     },
+     "h": {
+      "kind": "ocean.mixed_depth",
+      "unit": "m",
+      "name": "the open sea's mixed layer"
+     },
+     "z": {
+      "kind": "ocean.sea_depth",
+      "unit": "m",
+      "name": "depth of the sea here"
+     },
+     "z1": {
+      "kind": "model.shallowest_sea",
+      "unit": "m",
+      "name": "shallowest sea that holds heat as a slab"
+     }
+    },
+    "outputs": {
+     "g": {
+      "kind": "ocean.shelf_swing_gain",
+      "unit": "1",
+      "name": "the shallow sea's seasonal swing against the open sea's"
+     }
+    },
+    "source": {
+     "text": "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189",
+     "doi": "10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+     "where": "a slab's seasonal response 1 / |lambda + i omega C|"
+    },
+    "explain": {
+     "curious": "A shallow sea holds less heat than the deep ocean, so the same seasons warm and chill it further: shelves freeze first in winter.",
+     "science": "A slab of heat capacity C relaxing to the air at λ answers the year's forcing as 1/|λ + iωC|; a sea z deep holds C = c_v z (no more than the open sea's mixed layer h), so it swings |λ + iωc_v h|/|λ + iωc_v z| times as far as the open sea (OC1, EW1)."
+    },
+    "examples": [
+     {
+      "l": 25.0,
+      "w": 1.99e-07,
+      "c": 4100000.0,
+      "h": 50.0,
+      "z": 10.0,
+      "z1": 1.0,
+      "g": 1.81939526201509
+     },
+     {
+      "l": 25.0,
+      "w": 1.99e-07,
+      "c": 4100000.0,
+      "h": 50.0,
+      "z": 4000.0,
+      "z1": 1.0,
+      "g": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.charnock_roughness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "wind_speed",
+     "letter": "U"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "charnock",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "roughness",
+     "letter": "z0"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_roughness",
+     "letter": "r",
+     "default": 1e-07,
+     "range": [
+      1e-09,
+      0.0001
+     ],
+     "description": "the smoothest a sea's roughness length is taken to be, m: a guard for a calm sea"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: wind stress on a water surface; the sea's roughness length grows as alpha u*^2 / g. doi:10.1002/qj.49708135027"
+   ],
+   "shown": "z₀ = α C_D U² / g",
+   "equation": {
+    "name": "How rough the wind makes the sea",
+    "formula": "z0 = max(a * C * U * U / g, r)",
+    "inputs": {
+     "C": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the sea's drag coefficient at the wind's height"
+     },
+     "U": {
+      "kind": "ocean.wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind speed at the wind's height"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's surface gravity"
+     },
+     "a": {
+      "kind": "ocean.charnock",
+      "unit": "1",
+      "name": "Charnock's constant, alpha"
+     },
+     "r": {
+      "kind": "model.least_sea_roughness",
+      "unit": "m",
+      "name": "smoothest a sea is taken to be"
+     }
+    },
+    "outputs": {
+     "z0": {
+      "kind": "ocean.roughness_length",
+      "unit": "m",
+      "name": "the sea's roughness length"
+     }
+    },
+    "source": {
+     "text": "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639",
+     "doi": "10.1002/qj.49708135027",
+     "where": "z0 = alpha u*^2 / g, with u*^2 = C_D U^2"
+    },
+    "explain": {
+     "curious": "The harder the wind blows, the bigger the waves it raises, and the rougher the sea grows under it.",
+     "science": "The sea's roughness length grows with the wind's friction velocity as z₀ = α u*²/g, u*² = C_D U² (Charnock 1955), no smoother than a calm sea's floor. With the neutral drag law (sse.ocean.neutral_drag) it is a fixed point the climate steps to."
+    },
+    "examples": [
+     {
+      "C": 0.0012,
+      "U": 8.0,
+      "g": 3.71,
+      "a": 0.011,
+      "r": 1e-07,
+      "z0": 0.00022770889487870615
+     },
+     {
+      "C": 0.0012,
+      "U": 0.0,
+      "g": 3.71,
+      "a": 0.011,
+      "r": 1e-07,
+      "z0": 1e-07
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.neutral_drag",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "roughness",
+     "letter": "z0"
+    },
+    {
+     "port": "karman",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "D"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "roughness",
+     "says": "roughness"
+    },
+    {
+     "port": "height",
+     "says": "height"
+    }
+   ],
+   "references": [
+    "Large, W. G. and Pond, S. 1981, Journal of Physical Oceanography 11, 324: open ocean momentum flux measurements in moderate to strong winds; the stress is rho C_D |V| V. doi:10.1175/1520-0485(1981)011<0324:OOMFMI>2.0.CO;2",
+    "Charnock, H. 1955, Quarterly Journal of the Royal Meteorological Society 81, 639: wind stress on a water surface; the sea's roughness length grows as alpha u*^2 / g. doi:10.1002/qj.49708135027"
+   ],
+   "shown": "C_D = (κ / ln(z / z₀))²",
+   "equation": {
+    "name": "The drag of a surface on a neutral wind",
+    "formula": "L = max(ln(z / z0), 1)\nD = (k / L) * (k / L)",
+    "inputs": {
+     "z": {
+      "kind": "ocean.wind_height",
+      "unit": "m",
+      "name": "height the wind is given at"
+     },
+     "z0": {
+      "kind": "ocean.roughness_length",
+      "unit": "m",
+      "name": "the surface's roughness length"
+     },
+     "k": {
+      "kind": "ocean.karman",
+      "unit": "1",
+      "name": "von Kármán's constant"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the surface's drag coefficient at that height"
+     }
+    },
+    "source": {
+     "text": "Large, W. G. and Pond, S. 1981, Journal of Physical Oceanography 11, 324",
+     "doi": "10.1175/1520-0485(1981)011<0324:OOMFMI>2.0.CO;2",
+     "where": "the neutral drag coefficient (kappa / ln(z / z0))^2 of a log wind profile"
+    },
+    "explain": {
+     "curious": "A rough surface grips the wind harder than a smooth one, slowing the air near the ground.",
+     "science": "In a neutral log wind profile the drag coefficient at height z over a surface of roughness z₀ is (κ / ln(z/z₀))², with the logarithm held to at least 1 (a roughness no taller than z/e)."
+    },
+    "examples": [
+     {
+      "z": 10.0,
+      "z0": 0.0001,
+      "k": 0.4,
+      "D": 0.0012071148608743293
+     },
+     {
+      "z": 10.0,
+      "z0": 5.0,
+      "k": 0.4,
+      "D": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.wind_stress",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "drag_coefficient",
+     "letter": "C"
+    },
+    {
+     "port": "along_wind_square",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind_stress",
+     "letter": "t"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Large, W. G. and Pond, S. 1981, Journal of Physical Oceanography 11, 324: open ocean momentum flux measurements in moderate to strong winds; the stress is rho C_D |V| V. doi:10.1175/1520-0485(1981)011<0324:OOMFMI>2.0.CO;2"
+   ],
+   "shown": "τ = ρ C_D ⟨|V| u⟩",
+   "equation": {
+    "name": "The wind's push on the sea",
+    "formula": "t = r * C * A",
+    "inputs": {
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air at the surface"
+     },
+     "C": {
+      "kind": "ocean.drag_coefficient",
+      "unit": "1",
+      "name": "the sea's drag coefficient at the wind's height"
+     },
+     "A": {
+      "kind": "ocean.along_wind_square",
+      "unit": "m2 s-2",
+      "name": "the mean of |V| times the eastward wind over the wind's spread"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "ocean.wind_stress",
+      "unit": "N m-2",
+      "name": "the wind's eastward stress on the sea"
+     }
+    },
+    "source": {
+     "text": "Large, W. G. and Pond, S. 1981, Journal of Physical Oceanography 11, 324",
+     "doi": "10.1175/1520-0485(1981)011<0324:OOMFMI>2.0.CO;2",
+     "where": "the bulk formula tau = rho C_D |V| V"
+    },
+    "explain": {
+     "curious": "The wind drags on the sea in proportion to the square of its speed: twice the wind, four times the push.",
+     "science": "The bulk formula τ = ρ C_D |V| V, averaged over the wind's spread about its mean (the eastward part ⟨|V| u⟩ is worked out by quadrature), gives the eastward stress that drives the gyres and the overturning (OC1)."
+    },
+    "examples": [
+     {
+      "r": 1.22,
+      "C": 0.0012,
+      "A": 64.0,
+      "t": 0.09369599999999999
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.beta",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin_rate",
+     "letter": "W"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "beta",
+     "letter": "b"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Sverdrup, H. U. 1947, Proceedings of the National Academy of Sciences 33, 318: wind-driven currents in a baroclinic ocean; the interior transport is the wind's curl over rho beta. doi:10.1073/pnas.33.11.318",
+    "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press: Ekman transport (section 9.2), eddy diffusion and the Sverdrup interior. ISBN 978-0-12-283522-3, https://www.sciencedirect.com/bookseries/international-geophysics/vol/30"
+   ],
+   "shown": "β = 2Ω cos φ / R",
+   "equation": {
+    "name": "How fast the spin's effect on currents changes with latitude",
+    "formula": "b = 2 * W * cos(p) / R",
+    "inputs": {
+     "W": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "how fast the world spins"
+     },
+     "p": {
+      "kind": "ocean.latitude_angle",
+      "unit": "1",
+      "name": "latitude, radians"
+     },
+     "R": {
+      "kind": "ocean.world_radius",
+      "unit": "m",
+      "name": "the world's radius"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "ocean.beta",
+      "unit": "m-1 s-1",
+      "name": "the northward gradient of the Coriolis parameter"
+     }
+    },
+    "source": {
+     "text": "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press",
+     "url": "https://www.sciencedirect.com/bookseries/international-geophysics/vol/30",
+     "where": "the beta-plane, beta = 2 Omega cos(phi) / R"
+    },
+    "explain": {
+     "curious": "Because a world is round, the spin's sideways push on moving water grows toward the poles; that change steers the great ocean gyres.",
+     "science": "The Coriolis parameter f = 2Ω sin φ changes northward at β = 2Ω cos φ / R. It sets the Sverdrup interior's transport and the boundary currents' width (OC1)."
+    },
+    "examples": [
+     {
+      "W": 7.088e-05,
+      "p": 0.6,
+      "R": 3389500.0,
+      "b": 3.4518240675496684e-11
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.sverdrup_transport",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_curl",
+     "letter": "c"
+    },
+    {
+     "port": "water_density",
+     "letter": "r"
+    },
+    {
+     "port": "beta",
+     "letter": "b"
+    },
+    {
+     "port": "sea_length",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gyre_transport",
+     "letter": "P"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "water_density",
+     "says": "water density"
+    }
+   ],
+   "references": [
+    "Sverdrup, H. U. 1947, Proceedings of the National Academy of Sciences 33, 318: wind-driven currents in a baroclinic ocean; the interior transport is the wind's curl over rho beta. doi:10.1073/pnas.33.11.318"
+   ],
+   "shown": "Ψ = curl τ L / (ρ β)",
+   "equation": {
+    "name": "Water a gyre's interior carries across a latitude",
+    "formula": "P = c / (r * b) * L",
+    "inputs": {
+     "c": {
+      "kind": "ocean.wind_curl",
+      "unit": "N m-3",
+      "name": "the curl of the wind's stress"
+     },
+     "r": {
+      "kind": "ocean.water_density",
+      "unit": "kg m-3",
+      "name": "density of the sea's liquid"
+     },
+     "b": {
+      "kind": "ocean.beta",
+      "unit": "m-1 s-1",
+      "name": "the northward gradient of the Coriolis parameter"
+     },
+     "L": {
+      "kind": "ocean.sea_length",
+      "unit": "m",
+      "name": "open sea along the latitude circle"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "ocean.gyre_transport",
+      "unit": "m3 s-1",
+      "name": "water the interior carries across the latitude, northward positive"
+     }
+    },
+    "source": {
+     "text": "Sverdrup, H. U. 1947, Proceedings of the National Academy of Sciences 33, 318",
+     "doi": "10.1073/pnas.33.11.318",
+     "where": "the Sverdrup balance, beta V = curl tau / rho"
+    },
+    "explain": {
+     "curious": "The wind's twist over an ocean drives a slow drift across its whole interior, toward the equator under the trade winds and westerlies.",
+     "science": "In the interior the wind's curl is balanced by the water crossing latitudes: β V = curl τ / ρ per metre, so across the open sea L the interior carries Ψ = curl τ L/(ρ β). Its return runs in the boundary current (OC1)."
+    },
+    "examples": [
+     {
+      "c": -1e-07,
+      "r": 1025.0,
+      "b": 1.9e-11,
+      "L": 15000000.0,
+      "P": -77021822.84980744
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.boundary_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_width",
+     "letter": "w0"
+    },
+    {
+     "port": "reference_beta",
+     "letter": "b0"
+    },
+    {
+     "port": "beta",
+     "letter": "b"
+    },
+    {
+     "port": "basin_width",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "boundary_width",
+     "letter": "d"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Munk, W. H. 1950, Journal of Meteorology 7, 79: on the wind-driven ocean circulation. doi:10.1175/1520-0469(1950)007<0080:OTWDOC>2.0.CO;2"
+   ],
+   "shown": "δ = δ₀ (β₀ / β)^(1/3)",
+   "equation": {
+    "name": "How wide a gyre's boundary current runs",
+    "formula": "d = min(w0 * cbrt(b0 / abs(b)), 1 / 2 * x)",
+    "inputs": {
+     "w0": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "the boundary current's width where it was measured"
+     },
+     "b0": {
+      "kind": "ocean.beta",
+      "unit": "m-1 s-1",
+      "name": "beta where the reference width was measured"
+     },
+     "b": {
+      "kind": "ocean.beta",
+      "unit": "m-1 s-1",
+      "name": "beta here"
+     },
+     "x": {
+      "kind": "ocean.basin_width",
+      "unit": "m",
+      "name": "the basin's width"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "the boundary current's width here, at most half the basin"
+     }
+    },
+    "source": {
+     "text": "Munk, W. H. 1950, Journal of Meteorology 7, 79",
+     "doi": "10.1175/1520-0469(1950)007<0080:OTWDOC>2.0.CO;2",
+     "where": "the frictional boundary layer's width (A_H / beta)^(1/3)"
+    },
+    "explain": {
+     "curious": "The Gulf Stream is narrow because the spin's change with latitude squeezes the return flow against the coast; a slower spin lets it spread wider.",
+     "science": "Munk's boundary layer is (A_H/β)^(1/3) wide, so from a width δ₀ seen at β₀ it is δ₀ (β₀/β)^(1/3) here, no wider than half the basin (OC1)."
+    },
+    "examples": [
+     {
+      "w0": 100000.0,
+      "b0": 1.9e-11,
+      "b": 1e-11,
+      "x": 5000000.0,
+      "d": 123856.23296301709
+     },
+     {
+      "w0": 100000.0,
+      "b0": 1.9e-11,
+      "b": 1e-14,
+      "x": 500000.0,
+      "d": 250000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.branch_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "contrast_share",
+     "letter": "s"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "c"
+    },
+    {
+     "port": "transport",
+     "letter": "P"
+    },
+    {
+     "port": "branch_width",
+     "letter": "w"
+    },
+    {
+     "port": "sea_air_exchange",
+     "letter": "l"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reach",
+     "letter": "R"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "branch_width",
+     "says": "branch width"
+    },
+    {
+     "port": "sea_air_exchange",
+     "says": "exchange"
+    }
+   ],
+   "references": [
+    "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+    "Stommel, H. 1948, Transactions, American Geophysical Union 29, 202: the westward intensification of wind-driven ocean currents. doi:10.1029/TR029i002p00202"
+   ],
+   "shown": "R = s c_v Ψ / (w λ)",
+   "equation": {
+    "name": "How far a current carries its temperature",
+    "formula": "R = s * c * P / (w * l)",
+    "inputs": {
+     "s": {
+      "kind": "ocean.contrast_share",
+      "unit": "1",
+      "name": "share of the gyre's transport that carries the surface's temperature"
+     },
+     "c": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "heat per cubic metre of the liquid per kelvin"
+     },
+     "P": {
+      "kind": "ocean.gyre_transport",
+      "unit": "m3 s-1",
+      "name": "water the branch carries, per basin"
+     },
+     "w": {
+      "kind": "ocean.boundary_width",
+      "unit": "m",
+      "name": "the branch's width"
+     },
+     "l": {
+      "kind": "ocean.sea_air_exchange",
+      "unit": "W m-2 K-1",
+      "name": "the sea's heat exchange with the air"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "ocean.branch_reach",
+      "unit": "m",
+      "name": "how far the branch carries its temperature before the air takes it"
+     }
+    },
+    "source": {
+     "text": "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241",
+     "doi": "10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+     "where": "the sea relaxing toward the air as a current carries it"
+    },
+    "explain": {
+     "curious": "A fast, narrow current like the Gulf Stream carries its warmth far before the air takes it; a slow, broad drift loses it soon.",
+     "science": "A branch w wide carrying Ψ holds c_v Ψ of heat per kelvin per metre of its run, and gives λ w to the air, so its temperature relaxes over R = s c_v Ψ/(w λ), s the share at the surface's temperature (OC1)."
+    },
+    "examples": [
+     {
+      "s": 0.06,
+      "c": 4100000.0,
+      "P": 30000000.0,
+      "w": 100000.0,
+      "l": 25.0,
+      "R": 2952000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.eddy_conductance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_per_volume",
+     "letter": "c"
+    },
+    {
+     "port": "eddy_diffusivity",
+     "letter": "K"
+    },
+    {
+     "port": "eddy_depth",
+     "letter": "H"
+    },
+    {
+     "port": "sea_length",
+     "letter": "L"
+    },
+    {
+     "port": "spacing",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "conductance",
+     "letter": "G"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "spacing",
+     "says": "spacing"
+    }
+   ],
+   "references": [
+    "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press: Ekman transport (section 9.2), eddy diffusion and the Sverdrup interior. ISBN 978-0-12-283522-3, https://www.sciencedirect.com/bookseries/international-geophysics/vol/30"
+   ],
+   "shown": "G = c_v K H L / Δy",
+   "equation": {
+    "name": "Heat the sea's eddies carry across a latitude per kelvin",
+    "formula": "G = c * K * H * L / d",
+    "inputs": {
+     "c": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "heat per cubic metre of the liquid per kelvin"
+     },
+     "K": {
+      "kind": "ocean.eddy_diffusivity",
+      "unit": "m2 s-1",
+      "name": "the eddies' horizontal diffusivity"
+     },
+     "H": {
+      "kind": "ocean.eddy_depth",
+      "unit": "m",
+      "name": "depth of water the eddies stir"
+     },
+     "L": {
+      "kind": "ocean.sea_length",
+      "unit": "m",
+      "name": "open sea along the latitude circle"
+     },
+     "d": {
+      "kind": "ocean.band_step",
+      "unit": "m",
+      "name": "distance between the bands' middles"
+     }
+    },
+    "outputs": {
+     "G": {
+      "kind": "ocean.eddy_conductance",
+      "unit": "W K-1",
+      "name": "heat carried across the latitude per kelvin between the bands"
+     }
+    },
+    "source": {
+     "text": "Gill, A. E. 1982, Atmosphere-Ocean Dynamics, Academic Press",
+     "url": "https://www.sciencedirect.com/bookseries/international-geophysics/vol/30",
+     "where": "eddy diffusion of heat, K dT/dy"
+    },
+    "explain": {
+     "curious": "The sea's eddies stir warm water poleward and cold water back, carrying heat across every latitude.",
+     "science": "Eddies carry c_v K ∂T/∂y per square metre over the depth H they stir; across the open sea L between bands Δy apart that is G = c_v K H L/Δy per kelvin (OC1)."
+    },
+    "examples": [
+     {
+      "c": 4100000.0,
+      "K": 2000.0,
+      "H": 500.0,
+      "L": 24000000.0,
+      "d": 1100000.0,
+      "G": 89454545454545.45
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ocean.sea_air_exchange_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "air_density",
+     "letter": "r"
+    },
+    {
+     "port": "exchange_speed",
+     "letter": "u"
+    },
+    {
+     "port": "air_heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "saturation_slope",
+     "letter": "q"
+    },
+    {
+     "port": "radiative_restoring",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sea_air_exchange",
+     "letter": "l"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241: surface thermal boundary condition for ocean circulation models. doi:10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+    "Fairall, C. W. et al. 1996, Journal of Geophysical Research 101, 3747: bulk parameterization of air-sea fluxes; sensible and latent heat as rho C_H U (c_p dT + L dq). doi:10.1029/95JC03205"
+   ],
+   "shown": "λ = ρ C_H U (c_p + L dq/dT) + B",
+   "equation": {
+    "name": "How strongly the air holds the sea's temperature",
+    "formula": "l = r * u * (c + L * q) + b",
+    "inputs": {
+     "r": {
+      "kind": "ocean.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air at the surface"
+     },
+     "u": {
+      "kind": "ocean.exchange_speed",
+      "unit": "m s-1",
+      "name": "the bulk exchange speed C_H U"
+     },
+     "c": {
+      "kind": "layer.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity per kilogram"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "the liquid's latent heat of evaporation"
+     },
+     "q": {
+      "kind": "ocean.saturation_slope",
+      "unit": "K-1",
+      "name": "how fast the air's saturated water share rises per kelvin of sea"
+     },
+     "b": {
+      "kind": "climate.radiative_restoring",
+      "unit": "W m-2 K-1",
+      "name": "outgoing longwave per kelvin"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "ocean.sea_air_exchange",
+      "unit": "W m-2 K-1",
+      "name": "the sea's heat exchange with the air per kelvin"
+     }
+    },
+    "source": {
+     "text": "Haney, R. L. 1971, Journal of Physical Oceanography 1, 241",
+     "doi": "10.1175/1520-0485(1971)001<0241:STBCFO>2.0.CO;2",
+     "where": "the linearised surface heat flux: sensible, latent and longwave"
+    },
+    "explain": {
+     "curious": "A warm sea loses heat to the air fast, mostly by evaporation; the warmer it is, the faster.",
+     "science": "Per kelvin of sea the air takes sensible heat ρ C_H U c_p, latent heat ρ C_H U L dq_sat/dT, and the longwave B: λ = ρ C_H U (c_p + L dq/dT) + B (Haney 1971; bulk formulae as Fairall et al. 1996)."
+    },
+    "examples": [
+     {
+      "r": 1.2,
+      "u": 0.012,
+      "c": 1010.0,
+      "L": 2450000.0,
+      "q": 0.0009,
+      "b": 2.0,
+      "l": 48.296
+     }
+    ]
+   }
   }
  ]
 }

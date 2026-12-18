@@ -502,6 +502,1936 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.sea_ice_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sea_temperature",
+     "letter": "t"
+    },
+    {
+     "port": "ice_edge",
+     "letter": "e"
+    },
+    {
+     "port": "edge_width",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ice_share",
+     "letter": "i"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Budyko, M. I. 1969, Tellus 21, 611: the effect of solar radiation variations on the climate of the Earth; an ice-albedo edge in a band model. doi:10.3402/tellusa.v21i5.10109",
+    "Thorndike, A. S., Rothrock, D. A., Maykut, G. A. and Colony, R. 1975, Journal of Geophysical Research 80, 4501: the thickness distribution of sea ice; a sea's ice cover thins from full to none over a spread of temperature at its margin. doi:10.1029/JC080i033p04501"
+   ],
+   "shown": "i = ½ (1 − tanh((T − T_edge) / ΔT))",
+   "equation": {
+    "name": "How much of a sea is under its ice",
+    "formula": "i = if W > 0 then 1 / 2 * (1 - tanh((t - e) / W)) else if t < e then 1 else 0",
+    "inputs": {
+     "t": {
+      "kind": "ocean.sea_temperature",
+      "unit": "K",
+      "name": "the sea's surface temperature"
+     },
+     "e": {
+      "kind": "climate.ice_edge_temperature",
+      "unit": "K",
+      "name": "the temperature at which half the sea is ice: the freezing point less the edge's depth below it"
+     },
+     "W": {
+      "kind": "climate.ice_edge_width",
+      "unit": "K",
+      "name": "the spread of temperature over which the cover goes from full to none"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "climate.sea_ice_share",
+      "unit": "1",
+      "name": "share of the sea under ice, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Thorndike, A. S. et al. 1975, Journal of Geophysical Research 80, 4501",
+     "doi": "10.1029/JC080i033p04501",
+     "where": "the ice cover thinning out over the marginal ice zone"
+    },
+    "explain": {
+     "curious": "Sea ice does not stop at a line: toward its edge the floes thin out with open water between them, over a spread of a few degrees of sea temperature.",
+     "science": "The share of a band's or a place's sea under ice, half at the edge temperature (the freezing point less the edge's depth, ice.edge_below_freezing_k) and smoothed over the width ice.width_k; a width of 0 is a sharp edge. The climate's ice albedo and the drawn sea (EW1) read the same rule."
+    },
+    "examples": [
+     {
+      "t": 265.0,
+      "e": 263.3,
+      "W": 2.0,
+      "i": 0.15446526508353614
+     },
+     {
+      "t": 255.0,
+      "e": 263.3,
+      "W": 0.0,
+      "i": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.surface_torque_weight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share_across",
+     "letter": "f"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "torque_weight",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: the surface torque of the easterlies balances that of the westerlies over the year. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128"
+   ],
+   "shown": "w = sin²(π f) cos² φ",
+   "equation": {
+    "name": "Where a circulation cell's surface wind pushes on the ground",
+    "formula": "S = sin(f * pi)\nC = cos(p)\nw = S * S * C * C",
+    "inputs": {
+     "f": {
+      "kind": "climate.share_across_cell",
+      "unit": "1",
+      "name": "how far across the cell, 0 at one edge, 1 at the other"
+     },
+     "p": {
+      "kind": "ocean.latitude_angle",
+      "unit": "1",
+      "name": "latitude, radians"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "climate.surface_torque_weight",
+      "unit": "1",
+      "name": "the surface wind's torque on the world here per unit wind squared, per radian of latitude"
+     }
+    },
+    "source": {
+     "text": "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics",
+     "url": "https://link.springer.com/book/9780883187128",
+     "where": "chapter 11, the angular momentum balance of the surface winds"
+    },
+    "explain": {
+     "curious": "Over a year the surface winds can neither speed up nor slow down the planet's spin, so the easterlies and the westerlies must push equally hard in opposite directions.",
+     "science": "A cell's surface wind takes the shape sin(π f) across it; its stress goes as the wind squared, its arm about the spin axis as cos φ and its area as cos φ, so the torque it puts in per unit of wind squared is weighted sin²(π f) cos² φ. Summed over each cell, the easterlies' strength squares the account with the westerlies' (EW0)."
+    },
+    "examples": [
+     {
+      "f": 0.5,
+      "p": 0.6,
+      "w": 0.6811788772383368
+     },
+     {
+      "f": 0.25,
+      "p": 0.0,
+      "w": 0.4999999999999999
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.easterly_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "westerly_torque",
+     "letter": "W"
+    },
+    {
+     "port": "easterly_torque",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "easterly_share",
+     "letter": "a"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics, chapter 11: the surface torque of the easterlies balances that of the westerlies over the year. ISBN 978-0-88318-712-8, https://link.springer.com/book/9780883187128"
+   ],
+   "shown": "a = √(T_west / T_east)",
+   "equation": {
+    "name": "How strong the easterlies are against the westerlies",
+    "formula": "a = if W <= 0 or E <= 0 then 1 else min(sqrt(W / E), 1)",
+    "inputs": {
+     "W": {
+      "kind": "climate.surface_torque_integral",
+      "unit": "1",
+      "name": "the westerly cells' summed torque weight"
+     },
+     "E": {
+      "kind": "climate.surface_torque_integral",
+      "unit": "1",
+      "name": "the easterly cells' summed torque weight"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "climate.easterly_share",
+      "unit": "1",
+      "name": "the easterlies' wind over the westerlies' eddy wind, at most 1"
+     }
+    },
+    "source": {
+     "text": "Peixoto, J. P. and Oort, A. H. 1992, Physics of Climate, American Institute of Physics",
+     "url": "https://link.springer.com/book/9780883187128",
+     "where": "chapter 11, the surface torque balance"
+    },
+    "explain": {
+     "curious": "The trade winds blow just hard enough to balance the westerlies' grip on the planet.",
+     "science": "With the westerlies carrying the eddy wind u and the easterlies a u, the torque balance a² T_east = T_west gives a = √(T_west/T_east), no stronger than the westerlies; 1 with no westerly cell (EW0)."
+    },
+    "examples": [
+     {
+      "W": 0.2,
+      "E": 0.5,
+      "a": 0.6324555320336759
+     },
+     {
+      "W": 0.0,
+      "E": 0.5,
+      "a": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.thermal_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "specific_gas_constant",
+     "letter": "R"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "contrast_share",
+     "letter": "D"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "eddy_share",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "thermal_rossby",
+     "letter": "Ro"
+    },
+    {
+     "port": "thermal_wind",
+     "letter": "Ut"
+    },
+    {
+     "port": "wind_scale",
+     "letter": "U"
+    },
+    {
+     "port": "eddy_wind",
+     "letter": "E"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "spin_rate",
+     "says": "spin rate"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008: the transition to superrotation in terrestrial atmospheres; the thermal Rossby number R T0 dH / (2 Omega a)^2. doi:10.1029/2010JE003587"
+   ],
+   "shown": "Ro_T = R T₀ Δ_H / (2Ωa)², U = min(R T₀ Δ_H / 2Ωa, √(R T₀ Δ_H))",
+   "equation": {
+    "name": "The wind a world's pole-to-equator contrast drives, against its spin",
+    "formula": "F = R * T * D\nW = 2 * O * a\nRo = F / (W * W)\nUt = F / W\nU = min(Ut, sqrt(F))\nE = s * U",
+    "inputs": {
+     "R": {
+      "kind": "air.specific_gas_constant",
+      "unit": "J kg-1 K-1",
+      "name": "the air's gas constant per kilogram"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the world's mean surface temperature"
+     },
+     "D": {
+      "kind": "climate.equator_pole_contrast_share",
+      "unit": "1",
+      "name": "the pole-to-equator contrast as a share of the mean temperature"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the world's spin rate"
+     },
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "s": {
+      "kind": "climate.eddy_wind_share",
+      "unit": "1",
+      "name": "the share of the wind scale the eddies carry"
+     }
+    },
+    "outputs": {
+     "Ro": {
+      "kind": "climate.thermal_rossby_number",
+      "unit": "1",
+      "name": "the thermal Rossby number"
+     },
+     "Ut": {
+      "kind": "climate.thermal_wind_speed",
+      "unit": "m s-1",
+      "name": "the thermal wind before the cap"
+     },
+     "U": {
+      "kind": "climate.wind_scale",
+      "unit": "m s-1",
+      "name": "the wind scale every other length reads"
+     },
+     "E": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the eddies' wind"
+     }
+    },
+    "source": {
+     "text": "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008",
+     "doi": "10.1029/2010JE003587",
+     "where": "eq. 3.3b, the thermal Rossby number"
+    },
+    "explain": {
+     "curious": "A slowly spinning world lets its warm equator's air run straight to the poles; a fast one turns it sideways into jets.",
+     "science": "The thermal wind of a contrast Δ_H on a world of radius a spinning at Ω is U = R T₀ Δ_H / (2Ωa), and the thermal Rossby number its share of the spin, Ro_T = U / (2Ωa). Where Ro_T is large (no spin to speak of) the wind is capped by what the same contrast drives with no spin, √(R T₀ Δ_H). The eddies carry a share s of it (W7b)."
+    },
+    "examples": [
+     {
+      "R": 191.0,
+      "T": 210.0,
+      "D": 0.3,
+      "O": 7.09e-05,
+      "a": 3390000.0,
+      "s": 0.4,
+      "Ro": 0.05207413427555274,
+      "Ut": 25.032140494526754,
+      "U": 25.032140494526754,
+      "E": 10.012856197810702
+     },
+     {
+      "R": 191.0,
+      "T": 735.0,
+      "D": 0.05,
+      "O": 2.99e-07,
+      "a": 6050000.0,
+      "s": 0.4,
+      "Ro": 536.2627036130773,
+      "Ut": 1940.1448354017523,
+      "U": 83.78096442510076,
+      "E": 33.512385770040304
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.super_rotation_strength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "thermal_rossby",
+     "letter": "Ro"
+    },
+    {
+     "port": "critical",
+     "letter": "c"
+    },
+    {
+     "port": "steepness",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "strength",
+     "letter": "S"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "critical",
+     "says": "critical number"
+    }
+   ],
+   "references": [
+    "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008: the transition to superrotation in terrestrial atmospheres; the thermal Rossby number R T0 dH / (2 Omega a)^2. doi:10.1029/2010JE003587"
+   ],
+   "shown": "S = x^k / (1 + x^k), x = Ro_T / Ro_c",
+   "equation": {
+    "name": "How strongly the upper air races ahead of the ground",
+    "formula": "x = Ro / c\np = max(x, 0) ^ k\nS = p / (1 + p)",
+    "inputs": {
+     "Ro": {
+      "kind": "climate.thermal_rossby_number",
+      "unit": "1",
+      "name": "the thermal Rossby number"
+     },
+     "c": {
+      "kind": "climate.super_rotation_critical",
+      "unit": "1",
+      "name": "the thermal Rossby number where super-rotation is half on"
+     },
+     "k": {
+      "kind": "climate.super_rotation_steepness",
+      "unit": "1",
+      "name": "how sharply it turns on"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "climate.super_rotation",
+      "unit": "1",
+      "name": "super-rotation's strength, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Mitchell, J. L. and Vallis, G. K. 2010, Journal of Geophysical Research 115, E12008",
+     "doi": "10.1029/2010JE003587",
+     "where": "super-rotation sets in as the thermal Rossby number passes about 1"
+    },
+    "explain": {
+     "curious": "Venus's and Titan's upper air circles the world far faster than the ground turns.",
+     "science": "Super-rotation turns on as the thermal Rossby number passes about 1 (Mitchell and Vallis 2010): strength x^k / (1 + x^k), x = Ro_T / Ro_c (W7b)."
+    },
+    "examples": [
+     {
+      "Ro": 0.05,
+      "c": 1.0,
+      "k": 2.0,
+      "S": 0.0024937655860349135
+     },
+     {
+      "Ro": 30.0,
+      "c": 1.0,
+      "k": 2.0,
+      "S": 0.9988901220865705
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.baroclinic_strength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "stable_share",
+     "letter": "s"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "wind_scale",
+     "letter": "U"
+    },
+    {
+     "port": "troposphere_depth",
+     "letter": "H"
+    },
+    {
+     "port": "growth_factor",
+     "letter": "f"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "buoyancy_frequency",
+     "letter": "N"
+    },
+    {
+     "port": "mid_latitude_coriolis",
+     "letter": "q"
+    },
+    {
+     "port": "growth_rate",
+     "letter": "G"
+    },
+    {
+     "port": "radiative_time",
+     "letter": "tr"
+    },
+    {
+     "port": "strength",
+     "letter": "B"
+    }
+   ],
+   "params": [],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "surface_temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "heat_capacity",
+     "says": "heat capacity"
+    },
+    {
+     "port": "troposphere_depth",
+     "says": "troposphere depth"
+    },
+    {
+     "port": "stable_share",
+     "says": "stable share"
+    }
+   ],
+   "references": [
+    "Lindzen, R. S. and Farrell, B. 1980, Journal of the Atmospheric Sciences 37, 1648: a simple approximate result for the maximum growth rate of baroclinic instabilities, 0.31 f (dU/dz) / N. doi:10.1175/1520-0469(1980)037<1648:ASARFT>2.0.CO;2",
+    "Koll, D. D. B. and Abbot, D. S. 2016, The Astrophysical Journal 825, 99: temperature structure and atmospheric circulation of dry tidally locked rocky exoplanets; the radiative time c_p p / (g sigma T^3) and the drag time. doi:10.3847/0004-637X/825/2/99"
+   ],
+   "shown": "σ = 0.31 f (U/H) / N, τ_rad = c_p p / (g σ_SB T³), B = σ τ / (1 + σ τ)",
+   "equation": {
+    "name": "How strongly storms grow against the air's cooling",
+    "formula": "N = sqrt(g / T * g / c * s)\nq = sqrt(2) * O\nG = f * q * (U / H) / N\ntr = c * p / (g * sigma * T * T * T)\nB = G * tr / (1 + G * tr)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the world's mean surface temperature"
+     },
+     "c": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity per kilogram"
+     },
+     "s": {
+      "kind": "climate.stable_share",
+      "unit": "1",
+      "name": "how far the troposphere sits from neutral toward isothermal"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the world's spin rate"
+     },
+     "U": {
+      "kind": "climate.wind_scale",
+      "unit": "m s-1",
+      "name": "the wind scale"
+     },
+     "H": {
+      "kind": "climate.troposphere_depth",
+      "unit": "m",
+      "name": "the troposphere's depth"
+     },
+     "f": {
+      "kind": "climate.lindzen_farrell_factor",
+      "unit": "1",
+      "name": "Lindzen and Farrell's factor"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "the surface pressure"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "the troposphere's buoyancy frequency"
+     },
+     "q": {
+      "kind": "climate.mid_latitude_coriolis",
+      "unit": "s-1",
+      "name": "the Coriolis parameter at 45 degrees"
+     },
+     "G": {
+      "kind": "climate.baroclinic_growth_rate",
+      "unit": "s-1",
+      "name": "the storms' growth rate"
+     },
+     "tr": {
+      "kind": "climate.radiative_time",
+      "unit": "s",
+      "name": "the air's radiative time"
+     },
+     "B": {
+      "kind": "climate.baroclinic",
+      "unit": "1",
+      "name": "the storms' strength, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Lindzen, R. S. and Farrell, B. 1980, Journal of the Atmospheric Sciences 37, 1648",
+     "doi": "10.1175/1520-0469(1980)037<1648:ASARFT>2.0.CO;2",
+     "where": "the maximum Eady growth rate"
+    },
+    "explain": {
+     "curious": "Storms feed on the contrast between warm and cold air, but thin air forgets that contrast quickly by radiating it away.",
+     "science": "The buoyancy frequency of a troposphere a share s from neutral to isothermal is N² = (g/T)(g/c_p) s. Storms grow at σ = 0.31 f (dU/dz) / N (Lindzen and Farrell 1980), f at 45 degrees, against radiative damping over τ_rad = c_p p / (g σ T³) (Koll and Abbot 2016); the strength is σ τ / (1 + σ τ) (W7b)."
+    },
+    "examples": [
+     {
+      "g": 3.71,
+      "T": 210.0,
+      "c": 770.0,
+      "s": 0.5,
+      "O": 7.09e-05,
+      "U": 20.0,
+      "H": 40000.0,
+      "f": 0.31,
+      "p": 610.0,
+      "N": 0.006523849021904634,
+      "q": 0.00010026774157225245,
+      "G": 2.3822592907218745e-06,
+      "tr": 241088.796914699,
+      "B": 0.364811588333258
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.day_night_contrast",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "buoyancy_frequency",
+     "letter": "N"
+    },
+    {
+     "port": "scale_height",
+     "letter": "h"
+    },
+    {
+     "port": "drag_coefficient",
+     "letter": "Cd"
+    },
+    {
+     "port": "mid_latitude_coriolis",
+     "letter": "q"
+    },
+    {
+     "port": "radiative_time",
+     "letter": "tr"
+    },
+    {
+     "port": "log_pressure_span",
+     "letter": "Lp"
+    },
+    {
+     "port": "solar_day",
+     "letter": "d"
+    },
+    {
+     "port": "locked",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wave_time",
+     "letter": "tw"
+    },
+    {
+     "port": "drag_time",
+     "letter": "td"
+    },
+    {
+     "port": "contrast",
+     "letter": "C"
+    },
+    {
+     "port": "night_exposure",
+     "letter": "X"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "buoyancy_frequency",
+     "says": "buoyancy frequency"
+    },
+    {
+     "port": "scale_height",
+     "says": "scale height"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "drag_coefficient",
+     "says": "drag coefficient"
+    },
+    {
+     "port": "mid_latitude_coriolis",
+     "says": "Coriolis parameter"
+    }
+   ],
+   "references": [
+    "Komacek, T. D. and Showman, A. P. 2016, The Astrophysical Journal 821, 16: atmospheric circulation of hot Jupiters, dayside-nightside temperature differences (eq. 31). doi:10.3847/0004-637X/821/1/16",
+    "Koll, D. D. B. and Abbot, D. S. 2016, The Astrophysical Journal 825, 99: temperature structure and atmospheric circulation of dry tidally locked rocky exoplanets; the radiative time c_p p / (g sigma T^3) and the drag time. doi:10.3847/0004-637X/825/2/99"
+   ],
+   "shown": "A = [1 + τ_rad τ_eff Δln p / τ_wave²]⁻¹ × (1 − e^(−day / 2τ_rad))",
+   "equation": {
+    "name": "How much colder the night side is than the day side",
+    "formula": "tw = a / (N * h)\ntd = tw * h / (Cd * a)\nte = min(td, 1 / q)\nA = 1 / (1 + tr * te * Lp / (tw * tw))\nX = if L > 0 then 1 else 1 - exp(-d / (2 * tr))\nC = clamp(A * X, 0, 1)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "the troposphere's buoyancy frequency"
+     },
+     "h": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the air's scale height"
+     },
+     "Cd": {
+      "kind": "climate.surface_drag_coefficient",
+      "unit": "1",
+      "name": "the ground's drag coefficient"
+     },
+     "q": {
+      "kind": "climate.mid_latitude_coriolis",
+      "unit": "s-1",
+      "name": "the Coriolis parameter at 45 degrees"
+     },
+     "tr": {
+      "kind": "climate.radiative_time",
+      "unit": "s",
+      "name": "the air's radiative time"
+     },
+     "Lp": {
+      "kind": "climate.log_pressure_span",
+      "unit": "1",
+      "name": "the span in log pressure the waves cross"
+     },
+     "d": {
+      "kind": "body.solar_day",
+      "unit": "s",
+      "name": "the length of the day (0 for a locked world)"
+     },
+     "L": {
+      "kind": "body.star_locked",
+      "unit": "1",
+      "name": "1 for a world that keeps one face to its star"
+     }
+    },
+    "outputs": {
+     "tw": {
+      "kind": "climate.wave_time",
+      "unit": "s",
+      "name": "the gravity waves' crossing time"
+     },
+     "td": {
+      "kind": "climate.drag_time",
+      "unit": "s",
+      "name": "the ground's drag time"
+     },
+     "C": {
+      "kind": "climate.day_night_contrast",
+      "unit": "1",
+      "name": "the day-night contrast as a share of the no-transport contrast"
+     },
+     "X": {
+      "kind": "climate.night_cooling_share",
+      "unit": "1",
+      "name": "how much of a night the air has to cool"
+     }
+    },
+    "source": {
+     "text": "Komacek, T. D. and Showman, A. P. 2016, The Astrophysical Journal 821, 16",
+     "doi": "10.3847/0004-637X/821/1/16",
+     "where": "eq. 31"
+    },
+    "explain": {
+     "curious": "A locked world's night side can be bitter if its air is thin; thick air carries the day's heat round.",
+     "science": "The day-night contrast A = [1 + τ_rad τ_eff Δln p / τ_wave²]⁻¹ (Komacek and Showman 2016, eq. 31), τ_wave = a / (N H), τ_eff the shorter of the drag time τ_wave H / (C_D a) (Koll and Abbot 2016) and 1/f; weighted by how much of a night the air has to cool, 1 − exp(−day / 2τ_rad), all of it on a locked world (W7b)."
+    },
+    "examples": [
+     {
+      "a": 6400000.0,
+      "N": 0.012,
+      "h": 8000.0,
+      "Cd": 0.001,
+      "q": 0.0001,
+      "tr": 2000000.0,
+      "Lp": 1.0,
+      "d": 300000.0,
+      "L": 0.0,
+      "tw": 66666.66666666667,
+      "td": 83333.33333333334,
+      "C": 0.013137547940263117,
+      "X": 0.07225651367144714
+     },
+     {
+      "a": 6400000.0,
+      "N": 0.012,
+      "h": 8000.0,
+      "Cd": 0.001,
+      "q": 1e-06,
+      "tr": 20000.0,
+      "Lp": 1.0,
+      "d": 0.0,
+      "L": 1.0,
+      "tw": 66666.66666666667,
+      "td": 83333.33333333334,
+      "C": 0.7272727272727273,
+      "X": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.night_side_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "albedo",
+     "letter": "al"
+    },
+    {
+     "port": "flux",
+     "letter": "F"
+    },
+    {
+     "port": "thin_opacity",
+     "letter": "k"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "contrast",
+     "letter": "C"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "night_temperature",
+     "letter": "Tn"
+    }
+   ],
+   "params": [],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Wordsworth, R. 2015, The Astrophysical Journal 806, 180: atmospheric heat redistribution and collapse on tidally locked rocky planets; the thin-air night side (eq. 27). doi:10.1088/0004-637X/806/2/180"
+   ],
+   "shown": "T_n = max(T (1 − A)^¼, [(1−α) F κ p / (4σg)]^¼)",
+   "equation": {
+    "name": "How cold the night side gets",
+    "formula": "thin = max((1 - al) * F * k * p / (4 * sigma * g), 0) ^ (1/4)\nTn = max(T * (1 - C) ^ (1/4), min(thin, T))",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the world's mean surface temperature"
+     },
+     "al": {
+      "kind": "planet.bond_albedo",
+      "unit": "1",
+      "name": "the world's albedo"
+     },
+     "F": {
+      "kind": "planet.insolation",
+      "unit": "W m-2",
+      "name": "the starlight arriving"
+     },
+     "k": {
+      "kind": "climate.thin_air_opacity",
+      "unit": "m2 kg-1",
+      "name": "the thin air's grey opacity"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "the surface pressure"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "C": {
+      "kind": "climate.day_night_contrast",
+      "unit": "1",
+      "name": "the day-night contrast"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "the Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "Tn": {
+      "kind": "climate.night_side_temperature",
+      "unit": "K",
+      "name": "the night side's temperature"
+     }
+    },
+    "source": {
+     "text": "Wordsworth, R. 2015, The Astrophysical Journal 806, 180",
+     "doi": "10.1088/0004-637X/806/2/180",
+     "where": "eq. 27, the thin radiator"
+    },
+    "explain": {
+     "curious": "Even with no wind to bring heat, a little air glows enough in the infrared to keep the night from falling to absolute cold.",
+     "science": "The night side keeps T_n⁴ = T⁴ (1 − A) of the day's warmth, but no colder than thin air radiating what it absorbs, [(1−α) F κ p / (4 σ g)]^¼ (Wordsworth 2015, eq. 27), never above the mean (W7b)."
+    },
+    "examples": [
+     {
+      "T": 280.0,
+      "al": 0.3,
+      "F": 900.0,
+      "k": 0.0001,
+      "p": 100000.0,
+      "g": 9.0,
+      "C": 0.6,
+      "Tn": 235.6983694006962
+     },
+     {
+      "T": 280.0,
+      "al": 0.3,
+      "F": 900.0,
+      "k": 0.0001,
+      "p": 100000.0,
+      "g": 9.0,
+      "C": 1.0,
+      "Tn": 235.6983694006962
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.collapse_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "night_temperature",
+     "letter": "Tn"
+    },
+    {
+     "port": "condensation_temperature",
+     "letter": "Tc"
+    },
+    {
+     "port": "collapse_width",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "collapse",
+     "letter": "K"
+    }
+   ],
+   "params": [
+    {
+     "param": "narrowest",
+     "letter": "e",
+     "default": 1e-06,
+     "range": [
+      1e-09,
+      1.0
+     ],
+     "description": "the narrowest the collapse's change is taken to be, K: a guard where the gas never condenses"
+    }
+   ],
+   "references": [
+    "Wordsworth, R. 2015, The Astrophysical Journal 806, 180: atmospheric heat redistribution and collapse on tidally locked rocky planets; the thin-air night side (eq. 27). doi:10.1088/0004-637X/806/2/180"
+   ],
+   "shown": "K = 1 / (1 + e^((T_n − T_c) / (s T_c)))",
+   "equation": {
+    "name": "How much of the air freezes out on the night side",
+    "formula": "w = max(s * Tc, e)\nK = 1 / (1 + exp((Tn - Tc) / w))",
+    "inputs": {
+     "Tn": {
+      "kind": "climate.night_side_temperature",
+      "unit": "K",
+      "name": "the night side's temperature"
+     },
+     "Tc": {
+      "kind": "material.condensation_temperature",
+      "unit": "K",
+      "name": "the main gas's condensation temperature at its pressure"
+     },
+     "s": {
+      "kind": "climate.collapse_width",
+      "unit": "1",
+      "name": "the width of the change as a share of the condensation temperature"
+     },
+     "e": {
+      "kind": "model.narrowest_collapse",
+      "unit": "K",
+      "name": "the narrowest change"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "climate.collapse",
+      "unit": "1",
+      "name": "the share of the air freezing out, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Wordsworth, R. 2015, The Astrophysical Journal 806, 180",
+     "doi": "10.1088/0004-637X/806/2/180",
+     "where": "collapse when the night side falls below the condensation point"
+    },
+    "explain": {
+     "curious": "If the night side gets colder than the air's freezing point, the air snows out there and the world loses its atmosphere.",
+     "science": "The air collapses where the night side falls below its main gas's condensation temperature at the surface pressure (Wordsworth 2015), smoothly over a share of that temperature (W7b)."
+    },
+    "examples": [
+     {
+      "Tn": 60.0,
+      "Tc": 75.0,
+      "s": 0.05,
+      "e": 1e-06,
+      "K": 0.9820137900379085
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.regime_lengths",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "eddy_wind",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "beta",
+     "letter": "b"
+    },
+    {
+     "port": "deformation_ratio",
+     "letter": "Ld"
+    },
+    {
+     "port": "rhines_ratio",
+     "letter": "Lr"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "spin_rate",
+     "says": "spin rate"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Haqq-Misra, J., Wolf, E. T., Joshi, M., Zhang, X. and Kopparapu, R. K. 2018, The Astrophysical Journal 852, 67: demarcating circulation regimes of synchronously rotating terrestrial planets within the habitable zone; the deformation radius and Rhines length (eqs. 8 and 9). doi:10.3847/1538-4357/aa9f1f",
+    "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+   ],
+   "shown": "λ_R² = √(gH) / 2β, L_R = π √(U / β), both over the radius",
+   "equation": {
+    "name": "How big a world's weather systems are against the world",
+    "formula": "b = 2 * O / a\nLd = sqrt(sqrt(g * H) / (2 * b)) / a\nLr = pi * sqrt(E / b) / a",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the air's scale height"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the world's spin rate"
+     },
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "E": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the eddies' wind"
+     }
+    },
+    "outputs": {
+     "b": {
+      "kind": "ocean.beta",
+      "unit": "m-1 s-1",
+      "name": "the change of the Coriolis parameter with distance at the equator"
+     },
+     "Ld": {
+      "kind": "climate.deformation_ratio",
+      "unit": "1",
+      "name": "the deformation radius over the world's radius"
+     },
+     "Lr": {
+      "kind": "climate.rhines_ratio",
+      "unit": "1",
+      "name": "the Rhines length over the world's radius"
+     }
+    },
+    "source": {
+     "text": "Haqq-Misra, J. et al. 2018, The Astrophysical Journal 852, 67",
+     "doi": "10.3847/1538-4357/aa9f1f",
+     "where": "eqs. 8 and 9"
+    },
+    "explain": {
+     "curious": "A slow world's weather spans the whole globe; a fast one's breaks into many small storms and jets.",
+     "science": "The equatorial deformation radius λ_R² = √(gH) / (2β) and the Rhines length L_R = π √(U / β), β = 2Ω / a, against the radius (Haqq-Misra et al. 2018, eqs. 8 and 9; W7b)."
+    },
+    "examples": [
+     {
+      "g": 3.71,
+      "H": 11000.0,
+      "O": 7.09e-05,
+      "a": 3390000.0,
+      "E": 8.0,
+      "b": 4.182890855457227e-11,
+      "Ld": 0.45839374868432153,
+      "Lr": 0.40528161369560434
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.giant_jet_count",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "eddy_wind",
+     "letter": "U"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "jets",
+     "letter": "J"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "eddy_wind",
+     "says": "eddy speed"
+    }
+   ],
+   "references": [
+    "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+   ],
+   "shown": "J = ½ √(a Ω / U)",
+   "equation": {
+    "name": "How many jets a giant's half holds",
+    "formula": "J = 1/2 * sqrt(a * O / U)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the giant's radius"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the giant's spin rate"
+     },
+     "U": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the equator's eddy speed"
+     }
+    },
+    "outputs": {
+     "J": {
+      "kind": "climate.jet_count",
+      "unit": "1",
+      "name": "jets in each hemisphere, before rounding"
+     }
+    },
+    "source": {
+     "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+     "doi": "10.1017/S0022112075001504",
+     "where": "jets arrest at the Rhines length"
+    },
+    "explain": {
+     "curious": "Jupiter's stripes are its jets: a fast-spinning giant packs in many, a slow one few.",
+     "science": "Jets π √(2U/β) wide with β = 2Ω cos φ / a and the eddy speed falling with the winds' cos φ envelope are the same width at every latitude, so the half circumference π a holds ½ √(a Ω / U) of them (rounded where it is used)."
+    },
+    "examples": [
+     {
+      "a": 58000000.0,
+      "O": 0.000164,
+      "U": 30.0,
+      "J": 8.903182951431845
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.rhines_jet_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "eddy_wind",
+     "letter": "U"
+    },
+    {
+     "port": "latitude",
+     "letter": "phi"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "width",
+     "letter": "W"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_cos",
+     "letter": "e",
+     "default": 1e-06,
+     "range": [
+      1e-09,
+      0.01
+     ],
+     "description": "the least cosine of latitude used: a guard at the pole"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+   ],
+   "shown": "W = π √(2U/β), β = 2Ω cos φ / a",
+   "equation": {
+    "name": "How wide one jet is at a latitude",
+    "formula": "b = 2 * abs(O) * max(cos(phi), e) / a\nW = pi * sqrt(2 * U / b)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the giant's radius"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the giant's spin rate"
+     },
+     "U": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the equator's eddy speed"
+     },
+     "phi": {
+      "kind": "place.latitude",
+      "unit": "1",
+      "name": "the latitude, in radians"
+     },
+     "e": {
+      "kind": "model.least_cosine",
+      "unit": "1",
+      "name": "the least cosine of latitude"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "climate.jet_width",
+      "unit": "m",
+      "name": "one jet's width"
+     }
+    },
+    "source": {
+     "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+     "doi": "10.1017/S0022112075001504",
+     "where": "the Rhines length"
+    },
+    "explain": {
+     "curious": "Jets grow wider toward the poles, where the spin's sideways push weakens.",
+     "science": "The Rhines width of one jet, π √(2U/β), β = 2Ω cos φ / a, with U the equator's eddy speed held."
+    },
+    "examples": [
+     {
+      "a": 58000000.0,
+      "O": 0.000164,
+      "U": 30.0,
+      "phi": 0.5,
+      "e": 1e-06,
+      "W": 10923418.691005766
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.polar_rhines_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "O"
+    },
+    {
+     "port": "wind",
+     "letter": "U"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "length",
+     "letter": "L"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "spin_rate",
+     "says": "spin rate"
+    }
+   ],
+   "references": [
+    "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417: waves and turbulence on a beta-plane; jets arrest at pi sqrt(2U / beta). doi:10.1017/S0022112075001504"
+   ],
+   "shown": "L = (U a² / 2|Ω|)^⅓",
+   "equation": {
+    "name": "How far from the pole a giant's circumpolar jet sits",
+    "formula": "L = cbrt(U * a * a / (2 * O))",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the giant's radius"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "the giant's spin rate"
+     },
+     "U": {
+      "kind": "climate.eddy_wind_speed",
+      "unit": "m s-1",
+      "name": "the wind speed"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "climate.polar_rhines_length",
+      "unit": "m",
+      "name": "the distance of the jet from the pole"
+     }
+    },
+    "source": {
+     "text": "Rhines, P. B. 1975, Journal of Fluid Mechanics 69, 417",
+     "doi": "10.1017/S0022112075001504",
+     "where": "Rhines arrest on the polar gamma-plane"
+    },
+    "explain": {
+     "curious": "Saturn's hexagon and Jupiter's polar cyclones sit inside a jet that rings each pole.",
+     "science": "On the polar γ-plane the Rhines arrest puts the circumpolar jet one polar Rhines length L = (U a² / 2|Ω|)^⅓ from the pole."
+    },
+    "examples": [
+     {
+      "a": 58000000.0,
+      "O": 0.000164,
+      "U": 30.0,
+      "L": 6750995.202722308
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.surface_sun_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "column_ratio",
+     "letter": "col"
+    },
+    {
+     "port": "reference_share",
+     "letter": "f"
+    },
+    {
+     "port": "column_power",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "F"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "column_ratio",
+     "says": "air column"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "share = min(f (column / reference)^−p, 1)",
+   "equation": {
+    "name": "How much of the absorbed sunlight reaches the ground",
+    "formula": "F = min(f * col ^ (-p), 1)",
+    "inputs": {
+     "col": {
+      "kind": "atmosphere.column_ratio",
+      "unit": "1",
+      "name": "the air column over the reference column"
+     },
+     "f": {
+      "kind": "climate.reference_ground_sun_share",
+      "unit": "1",
+      "name": "the share reaching the ground under the reference column"
+     },
+     "p": {
+      "kind": "climate.ground_sun_column_power",
+      "unit": "1",
+      "name": "how fast it falls with the column"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "climate.ground_sun_share",
+      "unit": "1",
+      "name": "the share of absorbed sunlight reaching the ground"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 5, absorption in the air"
+    },
+    "explain": {
+     "curious": "Thick air soaks up sunlight before it reaches the ground: Venus's surface sees only a few per cent.",
+     "science": "The share of the absorbed sunlight that reaches the ground falls as a power of the air column against a reference column, never above all of it."
+    },
+    "examples": [
+     {
+      "col": 90.0,
+      "f": 0.7,
+      "p": 0.9,
+      "F": 0.012197751503312664
+     },
+     {
+      "col": 0.01,
+      "f": 0.7,
+      "p": 0.9,
+      "F": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.ebm_coefficients",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "outgoing",
+     "letter": "olr"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "column_ratio",
+     "letter": "col"
+    },
+    {
+     "port": "spin_ratio",
+     "letter": "sp"
+    },
+    {
+     "port": "b_hat",
+     "letter": "bh"
+    },
+    {
+     "port": "reference_diffusion",
+     "letter": "D0"
+    },
+    {
+     "port": "column_power",
+     "letter": "cp"
+    },
+    {
+     "port": "spin_power",
+     "letter": "ss"
+    },
+    {
+     "port": "most_over_b",
+     "letter": "mx"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "diffusion",
+     "letter": "Dm"
+    },
+    {
+     "port": "slope",
+     "letter": "B"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "surface_temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+    "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254: habitable planets with high obliquities; an energy balance model whose diffusion scales with the air column and the spin. doi:10.1006/icar.1997.5759",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "B = b̂ 4 OLR / T, D = D₀ (column)^a (Ω₀/Ω)^b, D ≤ m B",
+   "equation": {
+    "name": "How fast a world's air spreads heat poleward and sheds it to space",
+    "formula": "B = bh * 4 * olr / T\nD = D0 * col ^ cp * sp ^ ss\nDm = min(D, mx * B)",
+    "inputs": {
+     "olr": {
+      "kind": "planet.outgoing_longwave",
+      "unit": "W m-2",
+      "name": "the heat the world sheds (absorbed plus its own)"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the world's mean surface temperature"
+     },
+     "col": {
+      "kind": "atmosphere.column_ratio",
+      "unit": "1",
+      "name": "the air column over the reference column"
+     },
+     "sp": {
+      "kind": "body.spin_period_ratio",
+      "unit": "1",
+      "name": "the reference spin rate over the world's"
+     },
+     "bh": {
+      "kind": "climate.olr_slope_share",
+      "unit": "1",
+      "name": "the share of the grey-body slope the air keeps"
+     },
+     "D0": {
+      "kind": "climate.reference_diffusion",
+      "unit": "W m-2 K-1",
+      "name": "the diffusion under the reference column and spin"
+     },
+     "cp": {
+      "kind": "climate.diffusion_column_power",
+      "unit": "1",
+      "name": "the diffusion's power on the column"
+     },
+     "ss": {
+      "kind": "climate.diffusion_spin_power",
+      "unit": "1",
+      "name": "the diffusion's power on the spin"
+     },
+     "mx": {
+      "kind": "climate.diffusion_max_over_b",
+      "unit": "1",
+      "name": "the most diffusion against the slope"
+     }
+    },
+    "outputs": {
+     "Dm": {
+      "kind": "climate.diffusion",
+      "unit": "W m-2 K-1",
+      "name": "the poleward diffusion"
+     },
+     "B": {
+      "kind": "climate.longwave_slope",
+      "unit": "W m-2 K-1",
+      "name": "the outgoing longwave's slope with temperature"
+     }
+    },
+    "source": {
+     "text": "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254",
+     "doi": "10.1006/icar.1997.5759",
+     "where": "diffusion scaled with the column and the spin"
+    },
+    "explain": {
+     "curious": "Thick air on a slow world carries heat to the poles easily, so its poles and equator end up almost the same.",
+     "science": "The outgoing longwave's slope is B = b̂ 4 OLR / T (a grey body's 4σT³, a share kept by the air), and the poleward diffusion D = D₀ (column)^a (Ω₀/Ω)^b (Williams and Kasting 1997), never more than m B."
+    },
+    "examples": [
+     {
+      "olr": 120.0,
+      "T": 210.0,
+      "col": 0.015,
+      "sp": 0.97,
+      "bh": 0.6,
+      "D0": 0.6,
+      "cp": 1.0,
+      "ss": 2.0,
+      "mx": 2.0,
+      "Dm": 0.0084681,
+      "B": 1.3714285714285714
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.seasonal_skin_capacity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "year",
+     "letter": "yr"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "capacity",
+     "letter": "S"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "year",
+     "says": "year"
+    }
+   ],
+   "references": [
+    "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "C_skin = I √(year / π)",
+   "equation": {
+    "name": "How much heat the ground's skin stores through the year",
+    "formula": "S = I * sqrt(yr / pi)",
+    "inputs": {
+     "I": {
+      "kind": "surface.thermal_inertia",
+      "unit": "1",
+      "name": "the ground's seasonal thermal inertia, in J m-2 K-1 s-1/2"
+     },
+     "yr": {
+      "kind": "orbit.period_seconds",
+      "unit": "1",
+      "name": "the year's length, in seconds"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "climate.skin_capacity",
+      "unit": "1",
+      "name": "the skin's heat capacity, in J m-2 K-1"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "chapter 7, the depth a periodic heat wave reaches"
+    },
+    "explain": {
+     "curious": "Only the top metre or so of rock feels the seasons; below that the ground keeps a steady temperature.",
+     "science": "A periodic heating reaches a skin √(κ P / π) deep into the ground, so the heat a square metre of it stores per kelvin is its thermal inertia times √(year / π). Units are plain SI numbers here because the half power of the second cannot be written."
+    },
+    "examples": [
+     {
+      "I": 250.0,
+      "yr": 59400000.0,
+      "S": 1087071.9628696728
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.seasonal_heat_capacity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "skin_capacity",
+     "letter": "sk"
+    },
+    {
+     "port": "air_capacity",
+     "letter": "ca"
+    },
+    {
+     "port": "water_heat",
+     "letter": "cw"
+    },
+    {
+     "port": "mixed_depth",
+     "letter": "h"
+    },
+    {
+     "port": "sea_share",
+     "letter": "sea"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "land",
+     "letter": "Cl"
+    },
+    {
+     "port": "sea",
+     "letter": "Cs"
+    },
+    {
+     "port": "mean",
+     "letter": "C"
+    }
+   ],
+   "params": [],
+   "references": [
+    "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "C = f c_w h + (1 − f) C_skin + c_p column",
+   "equation": {
+    "name": "How much heat a square metre stores through the year",
+    "formula": "Cl = sk + ca\nCs = cw * h + ca\nC = sea * cw * h + (1 - sea) * sk + ca",
+    "inputs": {
+     "sk": {
+      "kind": "climate.land_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "the ground's seasonal skin capacity"
+     },
+     "ca": {
+      "kind": "air.column_heat_capacity",
+      "unit": "J m-2 K-1",
+      "name": "the air column's heat capacity"
+     },
+     "cw": {
+      "kind": "ocean.heat_per_volume",
+      "unit": "J m-3 K-1",
+      "name": "the sea's heat per volume"
+     },
+     "h": {
+      "kind": "ocean.mixed_depth",
+      "unit": "m",
+      "name": "the sea's mixed layer depth"
+     },
+     "sea": {
+      "kind": "planet.ocean_fraction",
+      "unit": "1",
+      "name": "the share of the surface under sea"
+     }
+    },
+    "outputs": {
+     "Cl": {
+      "kind": "climate.land_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "a land column's heat capacity"
+     },
+     "Cs": {
+      "kind": "climate.sea_column_capacity",
+      "unit": "J m-2 K-1",
+      "name": "a sea column's heat capacity"
+     },
+     "C": {
+      "kind": "climate.heat_capacity",
+      "unit": "J m-2 K-1",
+      "name": "the world's mean heat capacity"
+     }
+    },
+    "source": {
+     "text": "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189",
+     "doi": "10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
+     "where": "the seasonal heat capacity of land and sea"
+    },
+    "explain": {
+     "curious": "The sea's deep heat store makes seaside seasons mild; a continent's interior swings hot and cold.",
+     "science": "The sea's mixed layer c_w h, the ground's seasonal skin and the air column above, mixed by the sea's share for the world's mean."
+    },
+    "examples": [
+     {
+      "sk": 1080000.0,
+      "ca": 123200.0,
+      "cw": 4000000.0,
+      "h": 50.0,
+      "sea": 0.3,
+      "Cl": 1203200.0,
+      "Cs": 200123200.0,
+      "C": 60879200.0
+     }
+    ]
+   }
   }
  ]
 }

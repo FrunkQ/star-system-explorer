@@ -140,6 +140,8 @@ try {
         continue;
       }
       assert.match(await cmp2.locator("[data-pace]").innerText(), /turns once every 40 seconds, its own way round/);
+      // True (issue 1223): Sol's Earth, added from another system of the campaign, wears its own surface read in Sol, not plain grey.
+      if (look === "true") await gm.waitForFunction(() => Number(document.querySelector('canvas[data-lineup-3d="true"]')?.getAttribute("data-surfaces-away")) > 0, null, { timeout: 30000 });
       await gm.waitForTimeout(look === "true" ? 4000 : 800);
       await shot(gm, `globes-${look}-${name}`);
     }
@@ -172,6 +174,9 @@ try {
       const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
       assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
       assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
+      // The count reads as its own sentence once a world is read (the spaces were once trimmed: "its card.Surfaces").
+      await cmp2.locator("[data-surfaces-read]").waitFor({ timeout: 30000 });
+      assert.doesNotMatch(await cmp2.locator('[data-hint="portraits"]').innerText(), /\.(Surfaces|Drawn)/);
       assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
       await gm.waitForTimeout(4000);
       await shot(gm, `portraits-true-${name}`);

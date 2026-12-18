@@ -158,6 +158,10 @@ export interface AtomInfo {
   params: { name: string; default: number; range: [number, number] | null; dim: string; description: string }[];
   references: { text: string; doi?: string; url?: string }[];
   explain: { curious?: string; science?: string; formula?: string };
+  /** A code block (CB2): its working is kernel code, read-only here; a PR or a fork changes it. */
+  code?: boolean;
+  /** Logic, engine or code; absent for a physics block on numbers. */
+  class?: "logic" | "engine" | "code";
 }
 
 /** RW16a: what the small-body designer pins (kernel `make_small_body`); everything left out the field decides. */
@@ -219,8 +223,15 @@ export interface ViewSession {
    * `touches`). With `scopes`, only when the write touched one of them. Returns a function that stops watching.
    */
   watch?(listener: (stamp: string, touched: readonly Scope[]) => void, scopes?: readonly Scope[]): () => void;
-  /** How many asks are queued or running at the door now (drive API `settled`). */
+  /** How many asks are queued or running at the door now (drive API `settled`), background reads not counted. */
   readonly asking?: number;
+  /** How many background reads (world pictures ahead of need, the sky behind everything) are queued or running. */
+  readonly behind?: number;
+  /**
+   * Resolves once every ask queued before this call has its answer (background reads not counted). Unlike `asking`
+   * reaching nought, this ends while a running clock keeps asking: the door's `settled` waits on it (DR3c).
+   */
+  drained?(): Promise<void>;
   /** Called whenever `asking` changes. Returns a function that stops watching. */
   watchAsking?(listener: (asking: number) => void): () => void;
   /**
@@ -839,6 +850,11 @@ export class Session implements ViewSession {
   readonly #touched = new Set<Scope>();
   readonly #watchers: { listener: (stamp: string, touched: readonly Scope[]) => void; scopes?: readonly Scope[] }[] = [];
   #asking = 0;
+  #behind = 0;
+  // Every foreground ask is numbered; those not yet answered are open (`drained`).
+  #asked = 0;
+  readonly #open = new Set<number>();
+  #drainers: { upTo: number; res: () => void }[] = [];
   readonly #askWatchers: ((asking: number) => void)[] = [];
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
   readonly #groundStages = new Map<string, "waiting" | "half">();
@@ -910,6 +926,29 @@ export class Session implements ViewSession {
     return this.#asking;
   }
 
+  get behind(): number {
+    return this.#behind;
+  }
+
+  drained(): Promise<void> {
+    const upTo = this.#asked;
+    if (!this.#openUpTo(upTo)) return Promise.resolve();
+    return new Promise((res) => this.#drainers.push({ upTo, res }));
+  }
+
+  /** Whether any ask numbered up to `upTo` is still open (the set holds them oldest first). */
+  #openUpTo(upTo: number): boolean {
+    for (const id of this.#open) return id <= upTo;
+    return false;
+  }
+
+  #drain(): void {
+    if (!this.#drainers.length) return;
+    const keep: { upTo: number; res: () => void }[] = [];
+    for (const d of this.#drainers) (this.#openUpTo(d.upTo) ? keep.push(d) : d.res());
+    this.#drainers = keep;
+  }
+
   watchHash(listener: (stateHash: string) => void): () => void {
     return this[APPLIED]((_, r) => listener(r.state_hash));
   }
@@ -929,13 +968,28 @@ export class Session implements ViewSession {
     for (const w of [...this.#watchers]) if (!w.scopes || w.scopes.some((x) => touched.includes(x))) w.listener(s, touched);
   }
 
-  /** Count an ask from when it is queued until its answer is in (`asking`). */
-  #track<T>(p: () => Promise<T>): Promise<T> {
+  /**
+   * Count an ask from when it is queued until its answer is in (`asking`). Background reads (`behind`: world pictures
+   * drawn ahead of need, the sky behind everything) are counted apart (`behind`): they run on long after the view in
+   * front is done, and a view that waits on its own pictures says so through its port (DR3c).
+   */
+  #track<T>(p: () => Promise<T>, behind = false): Promise<T> {
+    if (behind) {
+      this.#behind++;
+      const r = p();
+      const out = () => void this.#behind--;
+      r.then(out, out);
+      return r;
+    }
+    const id = ++this.#asked;
+    this.#open.add(id);
     this.#asking++;
     for (const l of [...this.#askWatchers]) l(this.#asking);
     const done = () => {
+      this.#open.delete(id);
       this.#asking--;
       for (const l of [...this.#askWatchers]) l(this.#asking);
+      this.#drain();
     };
     const r = p();
     r.then(done, done);
@@ -1082,7 +1136,7 @@ export class Session implements ViewSession {
 
   /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
   #read(request: Json, behind: boolean): Promise<Raw> {
-    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request))) : this.#call(request);
+    return behind ? this.#track(() => this.#backdrop(() => call(this.#client, request)), true) : this.#call(request);
   }
 
   flows(): readonly string[] {
@@ -1496,7 +1550,7 @@ export class Session implements ViewSession {
   async coarseGround(system: string, body: string, samples = 32): Promise<SurfaceAnswer> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0, samples });
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)));
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
     // No ground to show (a giant's decks are read whole; a world with no atlas): no record read either.
@@ -1539,7 +1593,7 @@ export class Session implements ViewSession {
     // full answer's tiles byte for byte, kernel test `tiles_alone_are_the_full_answers_tiles`). Halves, not single
     // faces: each ask carries a system resolve of its own (about 0.1 s natively).
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0 });
-    const first = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), packed: true, ...on }, true)));
+    const first = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), packed: true, ...on }, true)), true);
     if (first.type !== "system_resolved") return { ok: false, code: String(first.code ?? "unexpected"), message: String(first.message ?? JSON.stringify(first)) };
     const x = first as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
     // Tiles come packed (KR5, about a quarter less text and kernel time), their channels as raw bytes on the binary lane
@@ -1547,7 +1601,7 @@ export class Session implements ViewSession {
     const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
     const refused = [...(x.refused ?? [])];
     halfway?.();
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), packed: true, ...on }, true)));
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), packed: true, ...on }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const y = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
     tiles.push(...(y.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)));
@@ -1569,7 +1623,7 @@ export class Session implements ViewSession {
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)));
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
     return { ok: true, tiles: (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)), refused: x.refused ?? [] };

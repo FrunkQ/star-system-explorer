@@ -166,7 +166,7 @@ impl T {
 fn every_block_is_logic_and_explained() {
     let r = crate::registry();
     let ids: Vec<&str> = r.decls().map(|d| d.id.as_str()).collect();
-    assert_eq!(ids.len(), 59, "{ids:?}");
+    assert_eq!(ids.len(), 62, "{ids:?}");
     // The Look up block (MP17a) is an engine block: the Reference screen is
     // its editor. So are the Equation, the Model number (ND3) and the Table
     // (BE1), which carry their own sources.
@@ -553,6 +553,9 @@ fn truth_tables() {
         ("math.sin", 0.3, m::sin(0.3)),
         ("math.cos", 0.3, m::cos(0.3)),
         ("math.tan", 0.3, m::tan(0.3)),
+        ("math.tanh", 0.3, m::tanh(0.3)),
+        ("math.erfc", 0.3, m::erfc(0.3)),
+        ("math.gamma", 1.5, m::tgamma(1.5)),
     ] {
         let got = t.value(id, None, vec![n(x)]).num().unwrap();
         assert_eq!(got.to_bits(), want.to_bits(), "{id}");

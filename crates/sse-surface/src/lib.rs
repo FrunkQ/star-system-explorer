@@ -1498,6 +1498,11 @@ mod ocean_cover_tests;
 #[cfg(test)]
 mod plates_tests;
 #[cfg(test)]
+#[cfg(test)]
+mod rb2_tests;
+#[cfg(test)]
+mod rb2b_tests;
+#[cfg(test)]
 mod regimes_tests;
 #[cfg(test)]
 mod solids_tests;

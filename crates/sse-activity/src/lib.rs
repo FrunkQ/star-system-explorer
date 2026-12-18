@@ -403,7 +403,13 @@ pub fn surface_convection(s: &Star, set: &Settings) -> Option<Convection> {
         return None;
     }
     let g = sse_core::quantity::consts::G * s.mass_kg / (s.radius_m * s.radius_m);
-    let h = sse_atoms::air::scale_height(s.teff_k, set.photosphere_mu * sse_atoms::air::AMU, g);
+    // BE6c: block `sse.air.scale_height`.
+    let h = sse_physics::run(
+        "sse.air.scale_height",
+        &[s.teff_k, set.photosphere_mu * sse_atoms::air::AMU, g],
+    )
+    .map(|v| v[0])
+    .unwrap_or(0.0);
     let d = cv::granule_size(h, set.granule_factor);
     let v = cv::convective_speed(s.teff_k, g, set.convective_v_sun, set.photosphere_mu);
     let big = d * set.supergranule_ratio;

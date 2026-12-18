@@ -7,8 +7,13 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 |---|---|---|
 | RB0 | `scripts/audit-rust-laws.py` and `packages/rust-laws.txt` (1,073 laws, may only shrink; check.sh and CI); held laws `sse_physics::law` | built (`packages/RB0-RB1-repeat-box.md`) |
 | RB1 | The repeat box `sse_physics::repeat` (key `repeats`): each, whole, carried, neighbours, gather, seed; cells, march, settle | built (same log) |
-| RB2 | Climate: sea temperature field, rain downwind, gyre and overturning bookkeeping, Charnock, ice edge, 10 m wind, shelf swing | next, after the east-west climate PR merges (that thread owns `sse-climate` until then) |
-| RB3 | Headline relations BE6b to BE6i (greenhouse, scale height, star brightness, radius, tides, escape, Roche and Hill, habitable zone) | after RB2; `status/headline-blocks.md` is that track's file |
+| RB2 | Climate: sea temperature field, rain downwind, gyre and overturning bookkeeping, Charnock, ice edge, shelf swing (22 blocks, no answer moved; ledger 1,083 to 1,074) | merged PR 1225 (`packages/RB2-climate-laws.md`) |
+| RB2b | Climate's cold laws: storm strengths, giant jets, saltation, the day's ground, heat capacity (28 blocks, no answer moved; ledger 1,074 to 1,054) | merged PR 1230 (`packages/RB2b-climate-cold-laws.md`) |
+| RB2c | Climate's per-step band laws (`wind.rs` pattern and drag balance, circulation pattern, `ebm.rs` insolation, moisture, coupling) if cold enough; per-place water stays code | parked: per-step laws are Alex's call (his yes covered cold laws only) |
+| RB3 | Headline relations BE6b to BE6i (greenhouse, scale height, star brightness, radius, tides, escape, Roche and Hill, habitable zone) | RB3a built (`packages/RB3a-same-law-headlines.md`): Roche lobe, Hill radius, escape speed, scale height where the Rust was the block's own law. The rest needs a choice between laws (see the log) |
+| CB1 | Code blocks keep their working (locked; changed in a PR or a fork) | merged PR 1232 |
+| CB2 | The climate's stages as code blocks, the world-climate flow held to the kernel, Orac's code-block requests | merged PR 1234 |
+| CB3 | Side-by-side runner (Alex's pick, 17 Dec 15:09) | built (`packages/CB3-side-by-side.md`) |
 | RB4 | The 88 ledgered block copies (`packages/block-copies.txt`) | after RB3 |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |
 | RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |

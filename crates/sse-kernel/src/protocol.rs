@@ -391,7 +391,7 @@ pub enum JobSpec {
     },
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, TS, OpTable)]
+#[derive(Clone, Debug, Serialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
 #[op_table(handler = crate::Kernel, answer = Result<Response, Response>)]

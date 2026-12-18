@@ -60,6 +60,8 @@ pub struct Blocks {
     by_id: BTreeMap<String, Arc<dyn Atom>>,
     edits: Vec<SettingEdit>,
     workings: Vec<WorkingEdit>,
+    /// CB1: the blocks worked in kernel code (their working is locked).
+    code: std::collections::BTreeSet<String>,
     hash: ContentHash,
 }
 
@@ -222,6 +224,8 @@ impl Blocks {
                 id
             })
             .collect();
+        // CB1: every block worked in Rust is a code block (locked working).
+        let code: std::collections::BTreeSet<String> = shipped.keys().cloned().collect();
         let (formulas, sources) = formula_blocks(packs)?;
         let mut by_pack: BTreeMap<String, String> = BTreeMap::new();
         for (pack, a) in formulas {
@@ -241,11 +245,30 @@ impl Blocks {
         }
         let mut wanted: Vec<(String, String, String)> = vec![];
         let mut seen: BTreeMap<&str, Version> = BTreeMap::new();
+        let extra_code = std::cell::OnceCell::new();
         for p in packs {
             for e in &p.provides.blocks {
                 let mut bad = |m: String| issues.push((p.id.clone(), m));
                 let Some(a) = shipped.get(&e.id) else {
-                    bad(format!("edits block {}, but no block has that id", e.id));
+                    // CB2: a code block from a crate above the physics
+                    // (added by `extra`) keeps its working too.
+                    let code_above = extra_code.get_or_init(|| {
+                        let mut probe = AtomRegistry::default();
+                        extra(&mut probe);
+                        probe
+                            .decls()
+                            .filter(|d| d.class == Some(sse_flow::BlockClass::Code))
+                            .map(|d| d.id.clone())
+                            .collect::<std::collections::BTreeSet<String>>()
+                    });
+                    if code_above.contains(&e.id) {
+                        bad(format!(
+                            "block {}'s working is kernel code: change it in a PR or a fork",
+                            e.id
+                        ));
+                    } else {
+                        bad(format!("edits block {}, but no block has that id", e.id));
+                    }
                     continue;
                 };
                 let now_from = owner.get(&e.id).map_or(SHIPPED_BY, String::as_str);
@@ -366,6 +389,17 @@ impl Blocks {
             let kinds = Arc::new(kinds.clone());
             let units = Arc::new(units.clone());
             for (block, box_id, pack) in wanted {
+                // CB1: a code block's working is kernel code; the kernel
+                // calls that code directly, so a new working would not reach.
+                if code.contains(&block) {
+                    issues.push((
+                        pack,
+                        format!(
+                            "block {block}'s working is kernel code: change it in a PR or a fork"
+                        ),
+                    ));
+                    continue;
+                }
                 let contract = by_id[&block].decl().clone();
                 match Working::new(&contract, &box_id, boxes, &reg, &kinds, &units) {
                     Ok(w) => {
@@ -398,6 +432,7 @@ impl Blocks {
             by_id,
             edits,
             workings,
+            code,
             hash,
         })
     }
@@ -445,6 +480,12 @@ impl Blocks {
                 problems.push(format!("there is no block {block} to give a new working"));
                 continue;
             };
+            if self.code.contains(block) {
+                problems.push(format!(
+                    "block {block}'s working is kernel code: change it in a PR or a fork"
+                ));
+                continue;
+            }
             match Working::new(a.decl(), box_id, boxes, &reg, &kinds, &units) {
                 Ok(w) => {
                     by_id.insert(block.clone(), Arc::new(w));
@@ -475,8 +516,15 @@ impl Blocks {
             by_id,
             edits: self.edits.clone(),
             workings,
+            code: self.code.clone(),
             hash,
         })
+    }
+
+    /// CB1: whether a block is worked in kernel code (its working is
+    /// locked: changed only in a PR or a fork).
+    pub fn is_code(&self, id: &str) -> bool {
+        self.code.contains(id)
     }
 
     /// One block in force by id.

@@ -248,7 +248,7 @@ fn bad_block_edits_are_refused_with_the_reason() {
 
 /// ER3c: every block's contract in one table, the published list of what a
 /// pack can give a new working at 4.0: its inputs and outputs by name, kind
-/// and dimension, whether its working is a formula or Rust, and whether a
+/// and dimension, whether its working is a formula or kernel code, and whether a
 /// new working can replace it (only blocks of plain numbers can). Written
 /// from the library; set SSE_BLESS=1 to rewrite it.
 #[test]
@@ -271,7 +271,8 @@ fn every_block_contract_is_in_the_table() {
          # every_block_contract_is_in_the_table in crates/sse-physics; SSE_BLESS=1 rewrites it.\n\
          # A pack may give a block a new working (provides.blocks, working: a box) only if the box\n\
          # takes these inputs and gives these outputs, by name, in these dimensions. Blocks with a\n\
-         # port that is not a plain number keep their working.\n\
+         # port that is not a plain number keep their working, and so do code blocks (CB1: worked\n\
+         # in kernel code, changed only in a PR or a fork).\n\
          # id | working | replaceable | inputs | outputs\n",
     );
     for (id, a) in blocks.iter() {
@@ -282,9 +283,13 @@ fn every_block_contract_is_in_the_table() {
             if formulas.contains(id) {
                 "formula"
             } else {
-                "rust"
+                "code"
             },
-            if plain { "yes" } else { "no" },
+            if plain && formulas.contains(id) {
+                "yes"
+            } else {
+                "no"
+            },
             d.inputs.iter().map(port).collect::<Vec<_>>().join(", "),
             d.outputs.iter().map(port).collect::<Vec<_>>().join(", "),
         );

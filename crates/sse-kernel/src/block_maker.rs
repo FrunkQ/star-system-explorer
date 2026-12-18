@@ -1912,9 +1912,13 @@ impl Kernel {
             .unwrap_or_else(|| self.physics.blocks().clone());
         let wanted: Vec<(String, String)> =
             fills.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let b = below.with_workings(&wanted, &stack.kinds, &stack.units, boxes, &|r| {
-            sse_logic::register(r)
-        })?;
+        let b = below.with_workings(
+            &wanted,
+            &stack.kinds,
+            &stack.units,
+            boxes,
+            &crate::kernel_blocks,
+        )?;
         Ok(Some(crate::kernel_atoms_in_force(&b)))
     }
 
