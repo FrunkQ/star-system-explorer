@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { announcePlace, cubeShares, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, cubeShares, exposureScale, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -37,6 +37,8 @@
     if (!turned) untrack(() => onport?.(null));
   });
   const CUBE_N = 48;
+  // The camera's meter on the web's light in True (Web3D): auto's shutter and the eye's over it.
+  let metered = $state<CameraMetered | null>(null);
   let cube = $state<WebCube | null>(null);
   const keptCubes = new Map<string, WebCube>();
   async function cubeAt(e: string, s: number): Promise<WebCube | string> {
@@ -268,7 +270,7 @@
     <div class="map">
       {#if turned}
         {#if cube}
-          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} />
+          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} />
         {:else}
           <p class="lede">Growing the cube…</p>
         {/if}

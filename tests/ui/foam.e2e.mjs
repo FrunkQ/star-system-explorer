@@ -65,6 +65,14 @@ try {
     await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-galaxies") ?? 0) > 1000, null, { timeout: 90000 });
     await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
     assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /galaxies, the haloes above/);
+    // V9w4: on the GPU the web glows by its own light in real units, and the camera meters it: absurdly dim (the
+    // darkest night sky on Earth is about 1.7e-4 cd/m²), so the note gives the shutter it would take.
+    if ((await gm.locator("[data-web-3d]").getAttribute("data-tier")) === "gpu") {
+      await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-meter-cd") ?? 0) > 0, null, { timeout: 30000 });
+      const cd = Number(await gm.locator("[data-web-3d]").getAttribute("data-meter-cd"));
+      assert.ok(cd > 1e-13 && cd < 1e-6, `the web's light is far under the night sky (${cd} cd/m²)`);
+      assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /would need a shutter of [\d.,]+ (years|million years|days)/);
+    }
     await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
     await gm.waitForTimeout(500);
     await shot(gm, "v9w-web-true");
