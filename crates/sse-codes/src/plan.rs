@@ -207,18 +207,17 @@ fn num(f: &BTreeMap<String, Value>, k: &str) -> Option<f64> {
     }
 }
 
-/// Infrared optical depth assumed for a coded air when placing the world:
-/// Earth's 0.83 (the base-physics climate flow's own test value) scaled by
-/// surface pressure in bar (docs/fudges.md).
+/// Infrared optical depth of a coded air of `p_bar` when placing the world
+/// (BE6b: the block `sse.climate.infrared_optical_depth` in force).
 pub fn optical_depth(p_bar: f64) -> f64 {
-    0.83 * p_bar.max(0.0)
+    sse_physics::warmth::optical_depth(p_bar.max(0.0) * 1e5)
 }
 
 /// Equilibrium temperature that gives surface temperature `ts` under the
-/// grey atmosphere of atom `sse.climate.grey_surface_temperature`
-/// (T_s = T_eq (1 + 3/4 tau)^(1/4)), solved for T_eq.
+/// grey atmosphere of block `sse.climate.grey_surface_temperature`, asked
+/// for its factor (BE6b: no inverted copy).
 pub fn teq_for(ts: f64, tau: f64) -> f64 {
-    ts / m::pow(1.0 + 0.75 * tau, 0.25)
+    ts / sse_physics::warmth::grey_factor(tau)
 }
 
 /// Orbit (AU) where a world of albedo 0.3 has this equilibrium temperature

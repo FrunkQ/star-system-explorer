@@ -50,10 +50,6 @@ sse.feed.hot_spot crates/sse-atoms/src/binary.rs
 sse.feed.hot_spot crates/sse-time/src/flow.rs
 sse.gravity.weak_bend crates/sse-gravity/src/bend.rs
 sse.heat.lid_growth crates/sse-surface/src/core.rs
-sse.interior.inertia_giant crates/sse-atoms/src/inertia.rs
-sse.interior.inertia_giant crates/sse-kernel/src/adopt.rs
-sse.interior.inertia_two_layer crates/sse-atoms/src/inertia.rs
-sse.interior.inertia_two_layer crates/sse-kernel/src/adopt.rs
 sse.light.auroral_radio_power crates/sse-field/src/lib.rs
 sse.light.cyclotron_frequency crates/sse-field/src/lib.rs
 sse.light.magnetopause_radius crates/sse-atoms/src/field.rs

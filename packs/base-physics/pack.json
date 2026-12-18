@@ -515,6 +515,10 @@
             "name": "host_mass"
           },
           {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
             "kind": "body.radius",
             "name": "radius"
           },
@@ -525,15 +529,16 @@
           {
             "kind": "orbit.eccentricity",
             "name": "eccentricity"
+          },
+          {
+            "kind": "interior.tidal_k2_over_q",
+            "name": "k2_over_q"
           }
         ],
         "nodes": [
           {
             "atom": "sse.tides.eccentricity_heating",
-            "id": "heat",
-            "params": {
-              "k2_over_q": 0.015
-            }
+            "id": "heat"
           }
         ],
         "publishes": [
@@ -560,6 +565,14 @@
                 "unit": "m_jupiter",
                 "value": 1.0
               },
+              "k2_over_q": {
+                "unit": "one",
+                "value": 0.015
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 8.93e+22
+              },
               "radius": {
                 "unit": "km",
                 "value": 1821.6
@@ -572,11 +585,15 @@
             "name": "Io (Lainey et al. 2009: observed (0.93 ± 0.19) × 10¹⁴ W with k2/Q 0.015)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.host_mass",
             "to": "heat.host_mass"
+          },
+          {
+            "from": "in.mass",
+            "to": "heat.mass"
           },
           {
             "from": "in.radius",
@@ -589,6 +606,10 @@
           {
             "from": "in.eccentricity",
             "to": "heat.eccentricity"
+          },
+          {
+            "from": "in.k2_over_q",
+            "to": "heat.k2_over_q"
           }
         ]
       },
@@ -7770,17 +7791,19 @@
               "examples": [
                 {
                   "M": 2e+27,
-                  "P": 106357942339463.36,
+                  "P": 106360316754022.0,
                   "R": 1821600.0,
                   "a": 421700000.0,
-                  "e": 0.0041
+                  "e": 0.0041,
+                  "kq": 0.015,
+                  "m": 8.93e+22
                 }
               ],
               "explain": {
                 "curious": "A moon on a slightly oval orbit is squeezed and relaxed every lap, and the flexing heats it. It makes Io the most volcanic place known.",
-                "science": "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything."
+                "science": "Heating of a synchronously rotating satellite by its eccentricity tide, for small e. Power scales as the fifth power of the satellite's radius and falls as distance to the power -7.5, so it is sensitive to everything. The orbit's rate n counts both masses (Kepler's third law), and k2/Q is the world's own: from its make-up, or measured (Io 0.015, Lainey et al. 2009)."
               },
-              "formula": "n = sqrt(G * M / (a * a * a))\nr5 = R * R * R * R * R\na6 = a * a * a * a * a * a\nP = 21/2 * kq * G * M * M * r5 * n * e * e / a6",
+              "formula": "n = sqrt(G * (M + m) / (a * a * a))\nr5 = R * R * R * R * R\na6 = a * a * a * a * a * a\nP = 21/2 * kq * G * M * M * r5 * n * e * e / a6",
               "inputs": {
                 "G": {
                   "kind": "constant.G",
@@ -7812,9 +7835,14 @@
                   ]
                 },
                 "kq": {
-                  "kind": "model.k2_over_q",
-                  "name": "how strongly the world flexes and loses heat (k2/Q)",
+                  "kind": "interior.tidal_k2_over_q",
+                  "name": "how strongly the world flexes and loses heat (its own k2/Q)",
                   "unit": "1"
+                },
+                "m": {
+                  "kind": "body.mass",
+                  "name": "mass of the world",
+                  "unit": "kg"
                 }
               },
               "name": "Heat squeezed out of a world by its stretched orbit",
@@ -7838,6 +7866,10 @@
                 "port": "host_mass"
               },
               {
+                "letter": "m",
+                "port": "mass"
+              },
+              {
                 "letter": "R",
                 "port": "radius"
               },
@@ -7848,6 +7880,10 @@
               {
                 "letter": "e",
                 "port": "eccentricity"
+              },
+              {
+                "letter": "kq",
+                "port": "k2_over_q"
               }
             ],
             "outputs": [
@@ -7856,22 +7892,14 @@
                 "port": "power"
               }
             ],
-            "params": [
-              {
-                "default": 0.015,
-                "description": "tidal response: Love number k2 over quality factor Q (Io 0.015, Lainey et al. 2009)",
-                "letter": "kq",
-                "param": "k2_over_q",
-                "range": [
-                  1e-6,
-                  0.1
-                ]
-              }
-            ],
             "positive": [
               {
                 "port": "host_mass",
                 "says": "host mass"
+              },
+              {
+                "port": "mass",
+                "says": "mass"
               },
               {
                 "port": "radius",
@@ -7887,8 +7915,8 @@
               "Segatz, M., Spohn, T., Ross, M. N. and Schubert, G. 1988, Icarus 75, 187: tidal dissipation in Io https://ui.adsabs.harvard.edu/abs/1988Icar...75..187S",
               "Lainey, V. et al. 2009, Nature 459, 957 (Io's k2/Q). doi:10.1038/nature08108"
             ],
-            "shown": "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G M / a³)",
-            "version": "1.0.0"
+            "shown": "Ė = (21/2) (k2/Q) G M² R⁵ n e² / a⁶, n = √(G (M + m) / a³)",
+            "version": "2.0.0"
           },
           {
             "constants": {},
@@ -8044,16 +8072,18 @@
                   "M": 2.1e+30,
                   "R": 6800000.0,
                   "a": 160000000000.0,
+                  "cI": 0.4,
+                  "kq": 0.003,
                   "m": 6.4e+24,
-                  "t": 3.74870021767237e+18,
+                  "t": 3.748700217672368e+18,
                   "w": 0.0000727
                 }
               ],
               "explain": {
                 "curious": "Tides slowly brake a spinning world until one face always points at its partner, as the Moon does. Close in, it takes a few million years; far out, longer than the universe has existed.",
-                "science": "Despinning time for a body whose tidal response is a constant Q, from an initial spin to synchronous. Order-of-magnitude only: Q and k2 are uncertain by factors of several, and Q depends on frequency."
+                "science": "Despinning time for a body whose tidal response is a constant k2/Q, from an initial spin to synchronous. Each world brings its own moment of inertia factor (from its core) and its own k2/Q (from its rock's rigidity and creep at the tide's frequency); both are uncertain by factors of a few, and k2/Q depends on frequency."
               },
-              "formula": "I = cI * m * R * R\na6 = a * a * a * a * a * a\nr5 = R * R * R * R * R\nt = w * a6 * I * Q / (3 * G * M * M * k2 * r5)",
+              "formula": "I = cI * m * R * R\na6 = a * a * a * a * a * a\nr5 = R * R * R * R * R\nt = w * a6 * I / (3 * G * M * M * kq * r5)",
               "inputs": {
                 "G": {
                   "kind": "constant.G",
@@ -8064,11 +8094,6 @@
                   "kind": "orbit.host_mass",
                   "name": "mass of what it circles",
                   "unit": "kg"
-                },
-                "Q": {
-                  "kind": "model.tidal_quality",
-                  "name": "tidal quality factor Q",
-                  "unit": "1"
                 },
                 "R": {
                   "kind": "body.radius",
@@ -8081,13 +8106,17 @@
                   "unit": "m"
                 },
                 "cI": {
-                  "kind": "model.moment_of_inertia_factor",
-                  "name": "moment of inertia factor",
-                  "unit": "1"
+                  "kind": "body.moment_of_inertia_factor",
+                  "name": "how much of its mass sits near the middle, I/(m R²) (0.4 uniform)",
+                  "unit": "1",
+                  "valid": [
+                    0.05,
+                    0.4
+                  ]
                 },
-                "k2": {
-                  "kind": "model.love_number_k2",
-                  "name": "Love number k2",
+                "kq": {
+                  "kind": "interior.tidal_k2_over_q",
+                  "name": "how strongly the world flexes and loses spin (its own k2/Q)",
                   "unit": "1"
                 },
                 "m": {
@@ -8136,44 +8165,20 @@
               {
                 "letter": "M",
                 "port": "host_mass"
+              },
+              {
+                "letter": "cI",
+                "port": "moment_factor"
+              },
+              {
+                "letter": "kq",
+                "port": "k2_over_q"
               }
             ],
             "outputs": [
               {
                 "letter": "t",
                 "port": "time"
-              }
-            ],
-            "params": [
-              {
-                "default": 100.0,
-                "description": "tidal quality factor Q",
-                "letter": "Q",
-                "param": "q",
-                "range": [
-                  10.0,
-                  1000000.0
-                ]
-              },
-              {
-                "default": 0.3,
-                "description": "Love number k2",
-                "letter": "k2",
-                "param": "k2",
-                "range": [
-                  0.001,
-                  1.5
-                ]
-              },
-              {
-                "default": 0.4,
-                "description": "moment of inertia factor I/(m R²); 0.4 for a uniform sphere",
-                "letter": "cI",
-                "param": "moment_factor",
-                "range": [
-                  0.05,
-                  0.4
-                ]
               }
             ],
             "positive": [
@@ -8196,13 +8201,21 @@
               {
                 "port": "host_mass",
                 "says": "host mass"
+              },
+              {
+                "port": "moment_factor",
+                "says": "moment of inertia factor"
+              },
+              {
+                "port": "k2_over_q",
+                "says": "tidal response k2/Q"
               }
             ],
             "references": [
               "Gladman, B. et al. 1996, Icarus 122, 166: synchronous locking of tidally evolving satellites, eq. 9 https://ui.adsabs.harvard.edu/abs/1996Icar..122..166G"
             ],
-            "shown": "t = ω a⁶ I Q / (3 G M² k2 R⁵), I = α m R²",
-            "version": "1.0.0"
+            "shown": "t = ω a⁶ I / (3 G M² (k2/Q) R⁵), I = C m R²",
+            "version": "2.0.0"
           },
           {
             "cost": "trivial",
@@ -58748,6 +58761,20 @@
           0
         ],
         "id": "interior.thermal_diffusivity",
+        "range": null
+      },
+      {
+        "description": "how strongly a world flexes under a tide and turns it to heat: its Love number k2 over its quality factor Q",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.tidal_k2_over_q",
         "range": null
       },
       {

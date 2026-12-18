@@ -141,7 +141,7 @@
     },
     {
       "body": "55 Cancri e",
-      "envelope": "ba7babd7e50407313ad7049add4b0a66b36dad99938414b15685d838ede15797",
+      "envelope": "d1a5d41a9b1a3fe2cace507a3d8c6b6cc3f10db514a3a0728c4c7323337bfc01",
       "events": [],
       "kind": "lava",
       "regime": "lava",
@@ -189,7 +189,7 @@
       "system": "u:g0/patch:9:solar/cohort:0/sys:0"
     },
     {
-      "digest": "aa67442db351a7699114b6ad745081e68844599e8aa21409812f8cd0865f484f",
+      "digest": "564b0371659a584865f0e11c2da1abcc65bc02515c107312c1a47477fe9e5410",
       "regimes": [
         "stagnant-lid",
         "cold-ice-lid",
@@ -199,7 +199,7 @@
       "system": "u:g0/patch:9:solar/cohort:1/sys:0"
     },
     {
-      "digest": "ac4f8b521f6009f34a764bb9f0f8e968c213a034ecd4b37ac65d94e8f8fe0424",
+      "digest": "750c61ee0abcdd3ac3275475de8d3d50cd85ac7be049be0ae8c0dcf412843615",
       "regimes": [
         "stagnant-lid",
         "stagnant-lid",

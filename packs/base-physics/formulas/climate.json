@@ -185,6 +185,96 @@
    }
   },
   {
+   "id": "sse.climate.infrared_optical_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [
+    {
+     "param": "tau_at_one_bar",
+     "letter": "k",
+     "default": 0.836,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "infrared optical depth of a 1 bar air (Earth's, 0.84 against its 288 K over 255 K)"
+    },
+    {
+     "param": "pressure_exponent",
+     "letter": "n",
+     "default": 1.13,
+     "range": [
+      0.5,
+      2.0
+     ],
+     "description": "how fast the optical depth grows with the air's pressure (pressure broadening pushes it above 1)"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 4.4 and 4.5 (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
+    "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause, with infrared optical depths of the Solar System's thick airs. doi:10.1038/ngeo2020"
+   ],
+   "shown": "τ = k (p / 1 bar)ⁿ",
+   "equation": {
+    "name": "How opaque a world's air is to heat",
+    "formula": "tau = if p <= 0 then 0 else k * (p / 100000) ^ n",
+    "inputs": {
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air at the ground"
+     },
+     "k": {
+      "kind": "model.tau_at_one_bar",
+      "unit": "1",
+      "name": "optical depth of a 1 bar air"
+     },
+     "n": {
+      "kind": "model.pressure_exponent",
+      "unit": "1",
+      "name": "how fast it grows with pressure"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "atmosphere.infrared_optical_depth",
+      "unit": "1",
+      "name": "how opaque the air is to heat (infrared optical depth)"
+     }
+    },
+    "source": {
+     "text": "A fitted power law through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), for the grey greenhouse of sse.climate.grey_surface_temperature (fudge register: one law for every air until the air's own gases give its opacity)",
+     "where": "fitted here; the grey greenhouse after Pierrehumbert 2010 section 8.7"
+    },
+    "explain": {
+     "curious": "Thicker air holds back more of the heat a world tries to shed. Earth's one bar keeps it about 33 degrees warmer than bare rock; Venus's 92 bar make it hotter than Mercury.",
+     "science": "A grey infrared optical depth from surface pressure alone, a power law fitted through Earth and Venus that also gives Mars and Titan within a few kelvin. It ignores what the air is made of: a nitrogen air of 1 bar warms as much here as one of carbon dioxide. Airless worlds have none."
+    },
+    "examples": [
+     {
+      "p": 101325.0,
+      "tau": 0.8485277491063122
+     },
+     {
+      "p": 0.0,
+      "tau": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.climate.grey_surface_temperature",
    "version": "1.0.0",
    "cost": "trivial",

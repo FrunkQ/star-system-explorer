@@ -49,6 +49,45 @@ pub fn glow_over_k(bare_k: f64, internal_w_m2: f64) -> f64 {
     .unwrap_or(bare_k)
 }
 
+/// BE6b: the infrared optical depth of an air of `pressure_pa` at the
+/// ground (block `sse.climate.infrared_optical_depth`); 0 for no air.
+pub fn optical_depth(pressure_pa: f64) -> f64 {
+    if pressure_pa.is_nan() || pressure_pa <= 0.0 {
+        return 0.0;
+    }
+    first(crate::run("sse.climate.infrared_optical_depth", &[pressure_pa]))
+        .unwrap_or(0.0)
+        .max(0.0)
+}
+
+/// BE6b: how warm the ground is, K, under an air of infrared optical depth
+/// `tau` over a bare temperature `bare_k` (block
+/// `sse.climate.grey_surface_temperature`); the bare temperature when the
+/// block cannot say.
+pub fn grey_k(bare_k: f64, tau: f64) -> f64 {
+    if bare_k.is_nan() || bare_k <= 0.0 {
+        return 0.0;
+    }
+    first(crate::run(
+        "sse.climate.grey_surface_temperature",
+        &[bare_k, tau.max(0.0)],
+    ))
+    .unwrap_or(bare_k)
+}
+
+/// BE6b: how warm the ground is, K, under an air of `pressure_pa` over a
+/// bare temperature `bare_k`: the two blocks above.
+pub fn under_air_k(bare_k: f64, pressure_pa: f64) -> f64 {
+    grey_k(bare_k, optical_depth(pressure_pa))
+}
+
+/// BE6b: how much warmer than bare the ground is under an air of optical
+/// depth `tau`, T_s / T_eq (the grey block run on 1 K), for asking it
+/// backwards.
+pub fn grey_factor(tau: f64) -> f64 {
+    grey_k(1.0, tau)
+}
+
 /// The spreading law in force: the block `sse.climate.insolation`
 /// (S = L / 4πd²), handed to the light door. None when it cannot say.
 pub fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {

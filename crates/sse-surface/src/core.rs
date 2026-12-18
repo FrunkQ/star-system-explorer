@@ -660,6 +660,49 @@ pub const TIDE_LOAD_FLOOR_W_M2: f64 = 1e-6 / 1.5;
 /// The thinnest a lid is kept, m: below it the lid has melted through.
 const LID_FLOOR: f64 = 1.0;
 
+/// A world's iron core as its weight squeezes it: radius m, density kg/m³
+/// and the pressure at its top, Pa.
+pub struct CoreSize {
+    pub rc: f64,
+    pub rho_c: f64,
+    pub p_cmb: f64,
+}
+
+/// The core's size from iron squeezed by its own and the mantle's weight:
+/// guess a density, find the radius and the mean pressure, read iron's
+/// density there, repeat. None where the core would not fit inside the world.
+pub fn core_size(s: &CoreSettings, b: &Body) -> Option<CoreSize> {
+    let g_n = sse_core::constants::g();
+    let mass = b.mass_earth * M_EARTH;
+    let r = b.radius_earth * R_EARTH;
+    let cmf = b.core_mass_fraction.clamp(0.0, 0.95);
+    let mc = mass * cmf;
+    let mm = mass - mc;
+    let light = b.core_light_fraction.unwrap_or(s.light_fraction);
+    let rho_alloy0 = s.iron_rho0 * (1.0 - s.density_deficit_per_light * light).max(0.3);
+    let rock = Rock::in_force();
+    let mut rho_c = rho_alloy0;
+    let mut rc = 0.0;
+    let mut p_cmb = 0.0;
+    for _ in 0..30 {
+        rc = m::cbrt(3.0 * mc / (4.0 * m::PI * rho_c));
+        if rc >= r {
+            return None;
+        }
+        let vm = 4.0 / 3.0 * m::PI * (r * r * r - rc * rc * rc);
+        let rho_m = mm / vm.max(1.0);
+        p_cmb = mantle_weight(r, rc, mc, rho_m, rock.density);
+        let p_mean = p_cmb + 0.4 * (2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * rc * rc);
+        let next = rho_alloy0 * vinet_compression(p_mean / 1e9, s.iron_k0_gpa, s.iron_k0_prime);
+        if (next - rho_c).abs() < 0.1 {
+            rho_c = next;
+            break;
+        }
+        rho_c = next;
+    }
+    Some(CoreSize { rc, rho_c, p_cmb })
+}
+
 /// The history, or None for a world with no iron core to speak of (or no
 /// solid interior). `heat_w_m2(t)` is the heat made at `t` Gyr, W/m² of
 /// surface: radiogenic, and tidal heat given (a measured heat, past spans).
@@ -697,30 +740,8 @@ pub fn core_history(
     let mc = mass * cmf;
     let mm = mass - mc;
     let light = b.core_light_fraction.unwrap_or(s.light_fraction);
-    let rho_alloy0 = s.iron_rho0 * (1.0 - s.density_deficit_per_light * light).max(0.3);
-    // The core's size from iron squeezed by its own and the mantle's weight:
-    // guess a density, find the radius and the mean pressure, read iron's
-    // density there, repeat.
     let rock = Rock::in_force();
-    let mut rho_c = rho_alloy0;
-    let mut rc = 0.0;
-    let mut p_cmb = 0.0;
-    for _ in 0..30 {
-        rc = m::cbrt(3.0 * mc / (4.0 * m::PI * rho_c));
-        if rc >= r {
-            return None;
-        }
-        let vm = 4.0 / 3.0 * m::PI * (r * r * r - rc * rc * rc);
-        let rho_m = mm / vm.max(1.0);
-        p_cmb = mantle_weight(r, rc, mc, rho_m, rock.density);
-        let p_mean = p_cmb + 0.4 * (2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * rc * rc);
-        let next = rho_alloy0 * vinet_compression(p_mean / 1e9, s.iron_k0_gpa, s.iron_k0_prime);
-        if (next - rho_c).abs() < 0.1 {
-            rho_c = next;
-            break;
-        }
-        rho_c = next;
-    }
+    let CoreSize { rc, rho_c, p_cmb } = core_size(s, b)?;
     let vm = 4.0 / 3.0 * m::PI * (r * r * r - rc * rc * rc);
     let rho_m = mm / vm.max(1.0);
     let d = r - rc;

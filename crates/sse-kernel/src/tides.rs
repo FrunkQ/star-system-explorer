@@ -6,7 +6,7 @@
 //!   its orbit (block `sse.tides.host_torque`) with the host's own response:
 //!   a catalogued k2/Q (Jupiter and Saturn measured from their moons'
 //!   motion), else resonance locking for a giant
-//!   (`sse.tides.resonance_locking_torque`), else the pack's shared response.
+//!   (`sse.tides.resonance_locking_torque`), else the host's own make-up (`sse_surface::own_tide`, BE6f).
 //! - **Moons held in step** (period ratios near a whole-number ratio) share
 //!   the heat their host's spin pays for (`sse.tides.locked_set_heat`), each
 //!   by its own heating against its partners'.
@@ -53,7 +53,7 @@ struct Moon {
     fixed: bool,
     /// Its own tidal heat now, W (measured where known).
     heat: f64,
-    /// Its tidal heat by the model, W (the shared response at its orbit).
+    /// Its tidal heat by the model, W (its own response at its orbit).
     model: f64,
 }
 
@@ -131,6 +131,10 @@ pub(crate) fn tide_budgets(
             .filter(|x| *x > 0.0)
             .unwrap_or(s.tide.spin_hours * 3600.0);
         let spin = 2.0 * m::PI / spin_s;
+        // BE6f: a host with no measured response answers with its own make-up
+        // (a giant with none takes resonance locking below).
+        let host_body = bodies.iter().find(|b| &b.address == host).cloned();
+        let es = s.envelope_settings();
         let mut ms: Vec<Moon> = idx
             .into_iter()
             .filter_map(|i| {
@@ -143,7 +147,7 @@ pub(crate) fn tide_budgets(
                     .and_then(as_f64)
                     .filter(|x| *x > 0.0)?;
                 let radius = b.radius_earth * r_earth;
-                let model = sse_surface::tidal_flux(b, o, &s.tide);
+                let model = sse_surface::tidal_flux(&es, b, o);
                 let w_m2 = b.tidal_w_m2.unwrap_or(model);
                 let e_fact = r.get("orbit.eccentricity");
                 let measured_e = e_fact.is_some()
@@ -191,7 +195,14 @@ pub(crate) fn tide_budgets(
         let mut push = vec![];
         for mo in &ms {
             let w = if mo.retrograde { -spin } else { spin };
-            let kq = measured.unwrap_or(s.tide.k2 / s.tide.q);
+            // The tide the moon raises on its host flexes it at twice the
+            // gap between its spin and the moon's orbit.
+            let n_moon = m::sqrt(g * (mh + mo.mass) / (mo.a * mo.a * mo.a));
+            let kq = measured.unwrap_or_else(|| {
+                host_body.as_ref().map_or(s.tide.giant_k2_over_q, |hb| {
+                    sse_surface::own_tide(&es, hb, 2.0 * (spin - n_moon).abs()).1
+                })
+            });
             let Ok(o) = sse_physics::run("sse.tides.host_torque", &[kq, mo.mass, rh, mh, mo.a, w])
             else {
                 push.push(None);
@@ -201,7 +212,7 @@ pub(crate) fn tide_budgets(
             let mut response = if measured.is_some() {
                 "measured"
             } else {
-                "shared"
+                "own make-up"
             };
             if measured.is_none() && giant && !mo.retrograde && age_s > 0.0 {
                 if let Ok(lk) = sse_physics::run(

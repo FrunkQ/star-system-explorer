@@ -468,7 +468,7 @@ fn io_tidal_heating() {
     // and observed heat flow (0.93 ± 0.19) × 10¹⁴ W.
     let p = run(
         "sse.tides.eccentricity_heating",
-        &[M_JUP, 1.8216e6, 4.217e8, 0.0041],
+        &[M_JUP, 8.93e22, 1.8216e6, 4.217e8, 0.0041, 0.015],
     )[0];
     close(p, 0.93e14, 0.2, "Io heating");
 }
@@ -578,11 +578,15 @@ fn locking_time_formula() {
         1.7374e6,
         M_EARTH,
     );
-    let t = run("sse.tides.locking_time", &[w, a, mb, r, mh])[0];
+    // BE6f: the Moon's own moment factor 0.393 and k2/Q 0.024 / 38
+    // (Williams et al. 2014, GRAIL and lunar laser ranging).
+    let (c, kq) = (0.393, 0.024 / 38.0);
+    let t = run("sse.tides.locking_time", &[w, a, mb, r, mh, c, kq])[0];
     let (a6, r5) = (a * a * a * a * a * a, r * r * r * r * r);
-    let want = w * a6 * 0.4 * mb * r * r * 100.0 / (3.0 * G * mh * mh * 0.3 * r5);
+    let want = w * a6 * c * mb * r * r / (3.0 * G * mh * mh * kq * r5);
     close(t, want, 1e-12, "Gladman eq. 9");
-    // The Moon at today's distance locks in tens of millions of years.
+    // The Moon at today's distance locks in tens to hundreds of millions of
+    // years.
     let yr = t / JULIAN_YEAR;
     assert!(yr > 1e6 && yr < 1e9, "Moon locking time {yr} yr");
 }
@@ -1723,35 +1727,22 @@ fn the_dipole_ratio_constant_is_the_blocks_default() {
     assert_eq!(k, crate::magnetic::DIPOLE_RATIO);
 }
 
-/// The inertia blocks give the same C as `inertia`'s sums; Earth's comes
-/// out a few per cent over its measured 0.3307 (no self-compression), the
-/// coreless Moon near a uniform ball's 0.4, a giant at the polytrope's 0.261.
+/// The inertia blocks (the only writing since BE6f): Earth's comes out a
+/// few per cent over its measured 0.3307 (no self-compression), the coreless
+/// Moon at a uniform ball's 0.4, a giant at the polytrope's 0.261, a core
+/// too big for its world as a uniform ball.
 #[test]
-fn inertia_blocks_match_their_sums() {
-    use crate::inertia as ia;
-    for (q, rc, r) in [
-        (0.325, 3.48e6, 6.371e6),
-        (0.24, 1.83e6, 3.39e6),
-        (0.0, 0.0, 1.7374e6),
-        (0.5, 7.0e6, 6.0e6),
-    ] {
-        let got = run("sse.interior.inertia_two_layer", &[q, rc, r])[0];
-        assert!(
-            (got - ia::two_layer(q, rc, r)).abs() < 1e-12,
-            "{q} {rc} {r}: {got}"
-        );
-    }
-    let earth = ia::two_layer(0.325, 3.48e6, 6.4e6);
+fn inertia_blocks_give_known_worlds() {
+    let two = |q: f64, rc: f64, r: f64| run("sse.interior.inertia_two_layer", &[q, rc, r])[0];
+    let earth = two(0.325, 3.48e6, 6.4e6);
     assert!(earth > 0.3307 && earth < 0.36, "{earth}");
-    assert!((ia::two_layer(0.0, 0.0, 1.7e6) - 0.4).abs() < 1e-12);
-    for z in [0.0, 0.1, 0.25] {
-        let got = run("sse.interior.inertia_giant", &[z])[0];
-        assert!(
-            (got - ia::giant(z, ia::CORE_SHARE)).abs() < 1e-12,
-            "{z}: {got}"
-        );
-    }
-    assert!((ia::giant(0.0, 0.5) - 0.2614).abs() < 1e-4);
+    assert!((two(0.0, 0.0, 1.7e6) - 0.4).abs() < 1e-12);
+    assert!((two(0.5, 7.0e6, 6.0e6) - 0.4).abs() < 1e-12);
+    let mars = two(0.24, 1.83e6, 3.39e6);
+    assert!(mars > 0.34 && mars < 0.4, "{mars}");
+    let giant = run("sse.interior.inertia_giant", &[0.0])[0];
+    assert!((giant - 0.2614).abs() < 1e-4, "{giant}");
+    assert!(run("sse.interior.inertia_giant", &[0.25])[0] < giant);
 }
 
 #[test]

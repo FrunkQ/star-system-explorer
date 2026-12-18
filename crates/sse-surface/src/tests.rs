@@ -224,12 +224,12 @@ fn tides_lock_close_worlds() {
         host_msun: 1.0,
         angles: None,
     };
-    assert!(lock_time_gyr(&b, &o, &s.tide) > 100.0);
+    assert!(lock_time_gyr(&s.envelope_settings(), &b, &o) > 100.0);
     let close = Orbit {
         a_au: 0.05,
         ..o.clone()
     };
-    assert!(lock_time_gyr(&b, &close, &s.tide) < 1.0);
+    assert!(lock_time_gyr(&s.envelope_settings(), &b, &close) < 1.0);
     b.orbit = Some(Orbit { e: 0.1, ..close });
     let e = envelope(&s, &b);
     assert!(e.locked);
@@ -270,7 +270,6 @@ fn companion_light_warms_a_world() {
         z: 0.0142,
         a_au: 1.0,
         albedo: 0.3,
-        greenhouse_k: 0.0,
         formed_myr: 50.0,
         others: vec![],
     };
