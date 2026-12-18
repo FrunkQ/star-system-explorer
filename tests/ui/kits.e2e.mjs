@@ -64,11 +64,7 @@ try {
     if (k.palette) await rc.locator(`[data-role-palette="${k.palette}"]`).click();
     for (const [n, p] of [["desktop", desktop], ["phone", phone]]) {
       const atlas = p.locator(`[data-player-atlas="${k.edition}"][data-kit-set="${k.set}"]`);
-      await atlas.waitFor({ timeout: 20000 }).catch(async (e) => {
-        await p.screenshot({ path: "/tmp/claude-0/-home-user/83c287c4-ef13-5a38-ac6a-c6cd379f7903/scratchpad/fail.png" });
-        console.log(await p.evaluate(() => ({ theme: document.documentElement.dataset.theme, views: [...document.querySelectorAll("[data-view]")].map((x) => x.getAttribute("data-view")), atlas: document.querySelector("[data-player-atlas]")?.outerHTML.slice(0, 400), text: "" })));
-        throw e;
-      });
+      await atlas.waitFor({ timeout: 20000 });
       assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), k.look, `${k.id} ${n}: the kit's look`);
       const print = atlas.locator('[data-kit-control="button"]').last();
       assert.equal(await print.getAttribute("data-frame"), k.frame, `${k.id} ${n}: Print in the kit's frame`);
