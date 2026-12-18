@@ -26,9 +26,20 @@ export interface KeptReport {
   /** Why, in a line: Tars's latest comment, first sentence or two. */
   why?: string;
   bin?: string | null;
+  /**
+   * Sent through Explorers (FB4, Alex 18 Dec 2026: "If the users never feel they leave SSE"): its state, Tars's replies
+   * and the person's answers are read from Explorers with this device's key, never from GitHub.
+   */
+  via?: "explorers";
+  notes?: { from: "you" | "tars"; body: string; at: string; carried: boolean }[];
+  /** How many of Tars's replies the person has seen: a new one is a move too, whatever the state. */
+  heard?: number;
 }
 
-export type ReportState = "sent" | "received" | "needs-info" | "confirmed" | "waiting" | "planned" | "being-fixed" | "fixed-in-beta" | "released" | "answered" | "duplicate" | "not-planned" | "closed";
+/** Tars's replies under a report sent through Explorers. */
+export const tarsReplies = (r: KeptReport): number => (r.notes ?? []).filter((n) => n.from === "tars").length;
+
+export type ReportState = "sent" | "queued" | "received" | "needs-info" | "confirmed" | "waiting" | "planned" | "being-fixed" | "fixed-in-beta" | "released" | "answered" | "duplicate" | "not-planned" | "closed";
 
 /** States after which the person may say the fix did not work (Alex, 17 Dec 2026: "allow users to reopen"). */
 export const REOPENABLE: ReadonlySet<ReportState> = new Set(["fixed-in-beta", "released", "answered", "closed"]);
@@ -43,6 +54,7 @@ export const stillBrokenTitle = (r: KeptReport): string => `Still broken: ${r.ti
 
 export const STATE_WORDS: Record<ReportState, string> = {
   sent: "Sent; not found on GitHub yet",
+  queued: "Sent; Tars picks it up within a few hours",
   received: "Received; Tars reads it within a few hours",
   "needs-info": "Needs more from you",
   confirmed: "Confirmed",
@@ -98,26 +110,31 @@ export function stateOf(i: IssueData): ReportState {
   return "received";
 }
 
+/** The first sentence or two of one of Tars's comments, without its signature: the reason beside a report's state. */
+export function firstWords(body: string): string {
+  const text = body
+    .split("\n")
+    .filter((l) => !/^\s*>?\s*—\s*Tars/.test(l))
+    .join(" ")
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const two = text.match(/^(.+?[.!?])(\s+.+?[.!?])?(\s|$)/);
+  return (two ? two[1]! + (two[2] ?? "") : text).slice(0, 280);
+}
+
 /** The first sentence or two of Tars's latest comment, without its signature, as the reason beside the state. */
 export function reasonOf(comments: readonly { body?: string | null }[]): string | undefined {
   for (let k = comments.length - 1; k >= 0; k--) {
     const body = comments[k]!.body ?? "";
-    if (!/Tars/.test(body)) continue;
-    const text = body
-      .split("\n")
-      .filter((l) => !/^\s*>?\s*—\s*Tars/.test(l))
-      .join(" ")
-      .replace(/[*_`#>]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    const two = text.match(/^(.+?[.!?])(\s+.+?[.!?])?(\s|$)/);
-    return (two ? two[1]! + (two[2] ?? "") : text).slice(0, 280);
+    if (/Tars/.test(body)) return firstWords(body);
   }
   return undefined;
 }
 
 /** Reports whose state moved since the person last looked: the dot on Help. */
-export const moved = (rs: readonly KeptReport[]) => rs.filter((r) => r.state && r.state !== "sent" && r.state !== r.seen);
+export const moved = (rs: readonly KeptReport[]) =>
+  rs.filter((r) => (r.state && r.state !== "sent" && r.state !== "queued" && r.state !== r.seen) || tarsReplies(r) > (r.heard ?? 0));
 
 /** The GitHub search for codes not yet found: one query per five codes, so a busy device stays inside the no-key limit. */
 export function searchUrls(codes: readonly string[], repo = REPORT_REPO): string[] {
@@ -146,7 +163,8 @@ export async function checkReports(kept: readonly KeptReport[], now: Date, get: 
   };
   const fresh = (r: KeptReport) => now.getTime() - Date.parse(r.sent) < FOLLOW_DAYS * 86_400_000;
   const out = kept.map((r) => ({ ...r }));
-  const lost = out.filter((r) => r.number === undefined && fresh(r));
+  // Reports sent through Explorers are read there (through-explorers.ts), never searched for here.
+  const lost = out.filter((r) => r.number === undefined && fresh(r) && r.via !== "explorers");
   for (const url of searchUrls(lost.map((r) => r.code), repo)) {
     const found = (await json(url).catch(() => null)) as { items?: IssueData[] } | null;
     for (const item of found?.items ?? []) {
@@ -156,7 +174,7 @@ export async function checkReports(kept: readonly KeptReport[], now: Date, get: 
     }
   }
   for (const r of out) {
-    if (r.number === undefined) continue;
+    if (r.number === undefined || r.via === "explorers") continue;
     if (r.state && ENDED.has(r.state) && r.seen === r.state) continue;
     const issue = (await json(`https://api.github.com/repos/${repo}/issues/${r.number}`).catch(() => null)) as IssueData | null;
     if (!issue) continue;
@@ -189,24 +207,33 @@ export function saveReports(rs: readonly KeptReport[]): void {
   }
 }
 /** Keep a report as its form opens (pressing the link is as far as the app can see). */
-export function keepReport(code: string, title: string, now = new Date()): void {
+export function keepReport(code: string, title: string, now = new Date(), via?: "explorers"): void {
   const rs = loadReports();
-  if (!rs.some((r) => r.code === code)) saveReports([...rs, { code, title, sent: now.toISOString(), state: "sent", seen: "sent" }]);
+  const state: ReportState = via ? "queued" : "sent";
+  if (!rs.some((r) => r.code === code)) saveReports([...rs, { code, title, sent: now.toISOString(), state, seen: state, ...(via ? { via } : {}) }]);
 }
 /** The person has looked: every state as read is now seen. */
 export function markReportsSeen(): void {
-  saveReports(loadReports().map((r) => ({ ...r, seen: r.state })));
+  saveReports(loadReports().map((r) => ({ ...r, seen: r.state, ...(r.via ? { heard: tarsReplies(r) } : {}) })));
 }
-/** Check GitHub if it is time (at most every CHECK_EVERY_MS); gives the list, read or as kept. */
-export async function refreshReports(now = new Date(), get: typeof fetch = fetch, force = false): Promise<KeptReport[]> {
-  const rs = loadReports();
+/**
+ * Check GitHub if it is time (at most every CHECK_EVERY_MS); gives the list, read or as kept. With `explorers` (this
+ * device's connection), the reports sent through Explorers are read there each time: one small call to our own site,
+ * which also brings reports this account sent from another device or the site.
+ */
+export async function refreshReports(now = new Date(), get: typeof fetch = fetch, force = false, explorers?: (kept: KeptReport[]) => Promise<KeptReport[]>): Promise<KeptReport[]> {
+  let rs = loadReports();
+  if (explorers) {
+    rs = await explorers(rs).catch(() => rs);
+    saveReports(rs);
+  }
   let last = 0;
   try {
     last = Number(localStorage.getItem(CHECKED) ?? 0);
   } catch {
     /* blocked storage */
   }
-  if (!rs.length || (!force && now.getTime() - last < CHECK_EVERY_MS)) return rs;
+  if (!rs.some((r) => r.via !== "explorers") || (!force && now.getTime() - last < CHECK_EVERY_MS)) return rs;
   const next = await checkReports(rs, now, get).catch(() => rs);
   // Merge with what was kept meanwhile (a report sent while reading).
   const merged = [...next, ...loadReports().filter((r) => !next.some((x) => x.code === r.code))];

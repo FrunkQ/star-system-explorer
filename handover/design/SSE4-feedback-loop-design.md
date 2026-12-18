@@ -30,7 +30,7 @@ One Report sheet, opened from Help, from "?" anywhere, and from any error messag
 
 Privacy rule: the repositories are public, so every issue is public. Names, notes and campaign text are never attached by default. A save never goes into a public issue: it goes to a private store that only Alex and the fixing agents can open, and the issue carries only a reference to it (section 4 of the build order). Until that store exists, the sheet says plainly that a file added on GitHub is public, and leaves the choice to the user.
 
-Sending, step one: the sheet opens GitHub's own issue form with the text already filled in. GitHub supports this through the link itself, so nothing is hosted. The user needs a GitHub account and presses Submit there. Sending, step two (later): a signed-in Explorers user sends without leaving the app.
+Sending, step one: the sheet opens GitHub's own issue form with the text already filled in. GitHub supports this through the link itself, so nothing is hosted. The user needs a GitHub account and presses Submit there. Sending, step two (built 18 Dec 2026, FB4): a signed-in Explorers user sends without leaving the app. Once the device is connected to Explorers, the sheet's button is "Send the report": Explorers keeps it, Tars files it on GitHub under his own name with the person's handle, and his replies and their answers stay in the app (first-pass.md section 9). Alex, 18 Dec: "If the users never feel they leave SSE - that is even better - use the mechanisms we have"; the push came forward after GitHub hid a reporter's account and both their reports went 404.
 
 ## 2. Where reports live
 
