@@ -761,6 +761,19 @@ export function createStage(o: StageOptions): Stage {
       return () => poseListeners.delete(cb);
     },
     where: (a) => cam?.where?.(a) ?? null,
+    widths() {
+      // The camera at its nearest and its furthest, looking at what it is about, as picture widths (GZB1).
+      if (!cam) return null;
+      const lim = cam.limits();
+      const now = cam.get();
+      const across = (dist: number) => {
+        const p = cam.toPose({ ...now, dist, pan: [0, 0], held: null });
+        return p && p.eye_m > 0 ? 2 * p.eye_m * Math.tan((p.fov_deg * Math.PI) / 360) : null;
+      };
+      const narrowest_m = across(lim.near);
+      const widest_m = across(lim.far);
+      return narrowest_m && widest_m ? { narrowest_m, widest_m } : null;
+    },
   };
 
   return {

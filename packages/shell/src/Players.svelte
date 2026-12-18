@@ -349,7 +349,9 @@
           if (was !== now && session) return void useScreen(session).then(refresh).catch((e) => (sceneErrors = [String(e)]));
         }
         const key = layoutNow();
-        if (key !== layoutKey && session && screenDoc) {
+        // Not gated on the first screen having arrived: a kit or layout chosen while that load is still in flight would
+        // otherwise be dropped (the load read the old kit), and nothing later asks again. The last load asked wins.
+        if (key !== layoutKey && session) {
           layoutKey = key;
           return void useScreen(session).then(refresh).catch((e) => (sceneErrors = [String(e)]));
         }

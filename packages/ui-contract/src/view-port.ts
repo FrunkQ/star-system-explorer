@@ -55,6 +55,10 @@ export interface ViewPort {
    * where it is not drawn here. Lets a journey aim at a world from anywhere in its system (GZ3). Absent: the view does
    * not say. */
   where?(address: string): Vec3 | null;
+  /** The narrowest and widest picture the camera can show of what it is about, metres across (its nearest and
+   * furthest distance through its field): a journey crosses widths outside them by a cross-fade (GZB1). Absent or null:
+   * the view does not say. */
+  widths?(): { narrowest_m: number; widest_m: number } | null;
   /** Whether the view has a camera now: true, false (it shows none now: a chart turned flat), or null while one is still
    * coming (a stage being made). The drive door's `settled` waits on a camera only where there is or will be one.
    * Absent: the view always has one. */
@@ -105,6 +109,7 @@ export function portHost(): { port: ViewPort; attach(inner: ViewPort | null): vo
       return () => listeners.delete(cb);
     },
     where: (a) => inner?.where?.(a) ?? null,
+    widths: () => inner?.widths?.() ?? null,
     hasCamera: () => (inner ? (inner.hasCamera?.() ?? true) : none ? false : null),
   };
   return {
