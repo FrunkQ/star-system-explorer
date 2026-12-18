@@ -6,8 +6,9 @@
 // the origin (gpu.ts), so the ray's direction is the pixel's own position, and the march starts at the pixel.
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, Loop, clamp, dot, exp, float, length, max, min, normalize, positionWorld, select, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { hazeExt, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { Fn, Loop, clamp, dot, exp, float, length, max, normalize, positionWorld, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { hazeExt, MS_N, shellSpan, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { TSL } from "./ladder-node.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
 function lutTexture(data: Float32Array, w: number, h: number): DataTexture {
@@ -61,18 +62,14 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uvOf = (mu: any, h: any, w: number, hh: number) =>
     vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(top - 1), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
   material.outputNode = Fn(() => {
-    // In the globe's own units, starting where the view ray enters the shell (this fragment of its front face), so
-    // the numbers stay near 1 however far the camera is.
+    // In the globe's own units, measured from this fragment of the shell's front face, so the numbers stay near 1
+    // however far the camera is. The march runs where the ray is in the shell's true sphere (air-luts.ts `shellSpan`),
+    // not from the fragment: the mesh's flat facets dip inside that sphere, below the ground on a giant (issue 1236).
     const d = normalize(positionWorld);
     const o = positionWorld.sub(uC).div(uR);
     const b = dot(o, d);
     const oo = dot(o, o);
-    const discG = b.mul(b).sub(oo.sub(1));
-    const tG = select(discG.greaterThan(0), b.negate().sub(sqrt(max(discG, 0))), float(1e9));
-    const discT = b.mul(b).sub(oo.sub(top * top));
-    const tIn = float(0);
-    const tOut = b.negate().add(sqrt(max(discT, 0)));
-    const tEnd = min(select(tG.greaterThan(0), tG, float(1e9)), tOut);
+    const { tIn, tEnd } = shellSpan(TSL, b, oo, length(positionWorld).div(uR), top);
     const ds = max(tEnd.sub(tIn), 0).div(N);
     const tau = vec3(0, 0, 0).toVar();
     const sum = vec3(0, 0, 0).toVar();
