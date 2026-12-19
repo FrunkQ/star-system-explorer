@@ -17,6 +17,8 @@ export const galaxyChart: ViewModule = {
   version: "0.1.0",
   tiers: ["text", "canvas", "gpu-basic", "gpu-high"],
   controls: GALAXY_CONTROLS,
+  // The one frame (UF1): the disc fills the stage, the card is the info panel, time is the frame's time bar.
+  frame: true,
   inputs: [{ event_kinds: [] }],
   params: [
     { name: "halo", type: "enum", default: "home", options: ["home", "dwarf", "milky-way-like", "group"], meaning: "Which galaxy to chart first: our own (the universe's home galaxy, one of the cosmic web's), or a reference galaxy, the median halo of 1e11, 1e12 or 1e13 solar masses grown from the universe's seed.", promoted: true, group: "content" },

@@ -5,7 +5,10 @@
 // curves with epochs, and the ring at the Sun's distance picked with its
 // ledger (what died here, conditions, the green verdict). Another ring, a
 // layer, an earlier time and the dwarf galaxy all redraw. Night chart and
-// phone (no sideways scroll) too.
+// phone (no sideways scroll) too. The one frame (UF1): the disc fills the
+// picture, the card is the info panel that tucks to a tab, the tool rail and
+// the scale bar sit on the picture, and time is the frame's time bar (typed
+// date, jog to a mark).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
@@ -38,6 +41,20 @@ try {
     const gal = gm.locator(".gal");
     // GZ12: home is one of the web's own catalogued haloes, never the median stand-in.
     assert.match(await gal.getAttribute("data-galaxy"), /\/cell:-?\d+\.-?\d+\.-?\d+\/halo:\d+$/);
+    // The one frame (UF1): the rail's fixed group, the scale bar in kiloparsecs, the card, the words line, the time bar.
+    await gm.locator("[data-framed] [data-frame-rail]").waitFor();
+    assert.deepEqual(await gm.locator("[data-rail-fixed] button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")?.split(":")[0])), ["Measure", "Home", "Postcards"], "the fixed group, in its order");
+    assert.equal(await gm.locator("[data-scale-bar]").getAttribute("data-scale-bar"), "kpc", "the scale bar picks kiloparsecs at the galaxy");
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /billion years after the Big Bang: a (barred spiral|spiral disc)/);
+    assert.ok((await gm.locator("[data-frame-time] [data-mark-at]").count()) >= 3, "the line of marks");
+    assert.equal(await gm.locator("[data-frame-time] [data-jog='on']").isDisabled(), true, "nothing after now");
+    // The card tucks to a tab and comes back; the rail tucks to a tab and stays tucked until brought back.
+    await gm.getByRole("button", { name: "Close the card" }).click();
+    await gm.locator("[data-panel-tab]").click();
+    await gm.locator("[data-info-panel]").waitFor();
+    await gm.getByRole("button", { name: "Tuck the tools away" }).click();
+    await gm.locator("[data-rail-tab]").click();
+    await gm.locator("[data-frame-rail]").waitFor();
     assert.equal(await gal.locator("circle.ring").count(), 24, "24 rings");
     assert.ok((await gal.locator("path.arm").count()) >= 2, "arms");
     assert.equal(await gal.locator("circle.green").count(), 1, "a green band now");
@@ -72,8 +89,8 @@ try {
     // GH8: at now the line shows only if an arm is still seen; scrubbed to just after a seen one, it winds against the spin.
     const seen = (await gal.getAttribute("data-leading-seen")).split(" ").filter(Boolean).map(Number);
     if (seen.length) {
-      await gal.locator("[data-time]").fill(String(Math.ceil((seen.at(-1) + 0.05) * 10) / 10));
-      await gal.locator("[data-time]").dispatchEvent("change");
+      await gm.locator("[data-frame-date]").fill(String(Math.ceil((seen.at(-1) + 0.05) * 10) / 10));
+      await gm.locator("[data-frame-date]").dispatchEvent("change");
       await gal.locator("[data-leading-arm='showing']").waitFor({ timeout: 30000 });
       assert.match(await gal.locator("[data-leading-arm]").innerText(), /^A leading arm, from a backwards (pass|merger) .* ago: it still winds against the spin\./);
       if (screens) await gal.locator("[data-assembly]").screenshot({ path: `${screens}/gh8-leading-arm.png` });
@@ -82,9 +99,15 @@ try {
     const seenArmsNote = seen.length ? `leading arm at ${seen.at(-1)} Gyr, ` : "no seen leading arm, ";
     // A layer and an earlier time.
     await gal.locator("[data-layer=supernovae]").click();
-    await gal.locator("[data-time]").fill("6");
-    await gal.locator("[data-time]").dispatchEvent("change");
+    await gm.locator("[data-frame-date]").fill("6");
+    await gm.locator("[data-frame-date]").dispatchEvent("change");
     await gm.waitForFunction(() => /At 6\.0 Gyr after the Big Bang/.test(document.querySelector(".gal .lede")?.textContent ?? ""), null, { timeout: 30000 });
+    // Jog: on to the next mark, never a stride.
+    await gm.locator("[data-frame-time] [data-jog='on']").click();
+    await gm.waitForFunction(() => Number(document.querySelector("[data-frame-time]")?.getAttribute("data-at")) > 6.001, null, { timeout: 30000 });
+    const jogged = Number(await gm.locator("[data-frame-time]").getAttribute("data-at"));
+    const markTimes = await gm.locator("[data-frame-time] [data-mark-at]").evaluateAll((bs) => bs.map((b) => Number(b.getAttribute("data-mark-at"))));
+    assert.ok(markTimes.some((t) => Math.abs(Math.round(t * 100) / 100 - jogged) < 0.011), `jog landed on a mark (${jogged})`);
     await shot(gm, "gh9-galaxy-6gyr");
     // The dwarf.
     await gal.locator("[data-halo]").selectOption("dwarf");
