@@ -74,8 +74,9 @@ test("a disturbed history makes the outer disc ragged but keeps its light", () =
   const marks = [{ kind: "lopsided", began_gyr: 13, fades_gyr: 0, strength: 0.8, caused_by: "sat", shape: {} }];
   const hit = galaxyLightCloud(chartOf(marks), light().light);
   assert.ok(Math.abs(sum(hit.lum) / sum(calm.lum) - 1) < 1e-9);
-  // The outer disc's light, summed in sectors as wide as the rag's own size, varies more round the disc.
-  const spread = (c: ReturnType<typeof galaxyLightCloud>) => {
+  // The outer disc's light, summed in sectors as wide as the rag's own size, moves round the disc against the calm
+  // disc's own sectors (taken as the ratio, so the arms' own pattern, which both share, cancels).
+  const sectors = (c: ReturnType<typeof galaxyLightCloud>) => {
     const v = new Array<number>(12).fill(0);
     for (let i = 0; i < c.lum.length; i++) {
       const x = c.at[3 * i]!;
@@ -83,10 +84,16 @@ test("a disturbed history makes the outer disc ragged but keeps its light", () =
       const r = Math.hypot(x, y);
       if (r > 10 && r < 16) v[Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 12) % 12]! += c.lum[i]!;
     }
-    const m = v.reduce((s, x) => s + x, 0) / v.length;
-    return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m;
+    return v;
   };
-  assert.ok(spread(hit) > 1.5 * spread(calm), `${spread(hit)} vs ${spread(calm)}`);
+  const spread = (a: number[], b: number[]) => {
+    const q = a.map((x, i) => x / b[i]!);
+    const m = q.reduce((s, x) => s + x, 0) / q.length;
+    return Math.sqrt(q.reduce((s, x) => s + (x - m) ** 2, 0) / q.length) / m;
+  };
+  const still = sectors(calm);
+  assert.ok(spread(sectors(hit), still) > 0.15, `${spread(sectors(hit), still)}`);
+  assert.ok(spread(sectors(galaxyLightCloud(chartOf([]), light().light)), still) < 1e-9);
 });
 
 test("the face picture is brightest at the middle and black far out", () => {
