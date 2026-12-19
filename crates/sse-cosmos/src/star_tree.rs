@@ -118,6 +118,42 @@ pub(crate) struct Corners {
 }
 
 impl Corners {
+    /// `Corners::of`, kept for the session: every walk at one time (each
+    /// cell a system screen opens makes its own walk) shares one grid. The
+    /// grid depends only on the settings and the time, so those are the
+    /// key; the last few are kept.
+    // plumbing: a cache keyed by the settings and the time
+    pub(crate) fn kept(
+        p: &crate::stars::StarParams,
+        age_s: f64,
+        classes: usize,
+    ) -> std::rc::Rc<Corners> {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        type Key = (String, u64, usize);
+        const KEEP: usize = 4;
+        thread_local! {
+            static KEPT: RefCell<Vec<(Key, Rc<Corners>)>> = const { RefCell::new(Vec::new()) };
+        }
+        let key: Key = (
+            serde_json::to_string(p).unwrap_or_default(),
+            age_s.to_bits(),
+            classes,
+        );
+        KEPT.with(|k| {
+            if let Some((_, c)) = k.borrow().iter().find(|(kk, _)| *kk == key) {
+                return c.clone();
+            }
+            let c = Rc::new(Corners::of(p, age_s, classes));
+            let mut k = k.borrow_mut();
+            if k.len() >= KEEP {
+                k.remove(0);
+            }
+            k.push((key, c.clone()));
+            c
+        })
+    }
+
     pub(crate) fn of(p: &crate::stars::StarParams, age_s: f64, classes: usize) -> Corners {
         let grid = p.class_cells(age_s, CORNER_AGES, CORNER_SPLIT);
         let nu = grid.u_edges.len() - 1;
@@ -715,7 +751,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let classes = p.class_edges_lsun.len() + 1;
         let corners = self
             .corners
-            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now * crate::patch::GYR_S, classes)))
+            .get_or_init(|| Corners::kept(p, t_now * crate::patch::GYR_S, classes))
             .clone();
         let ring = st.ring_of(cell);
         let held = self.births.borrow().get(&ring).cloned();

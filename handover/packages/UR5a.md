@@ -53,3 +53,11 @@ its own. Stars as tree depths in the renderer (the rest of UR5) are not here.
 - Tried and dropped: a per-star faint bound before the system is complete (pruned almost nothing and lost 18 stars,
   white dwarfs with bright companions), as Y5p found.
 - Fudge rows F34 and F35 updated.
+
+## Single-cell reads (CI's WebKit harness timed out)
+
+Every `Stars::cell` read makes its own walk, and each walk built the corner grid again (0.5 s native): 20 cells
+took 10.2 s against 0.34 s on main. The grid is now kept per session by settings and time (`Corners::kept`, last
+four): 20 cells 0.8 s, the first read after loading 0.5 s once (main: 38 ms). The cosmos test suite went from 294 s
+to 58 s. A coarser grid (half the IMF cells) only saved a third of that and failed the corners gate, so it was not
+taken.
