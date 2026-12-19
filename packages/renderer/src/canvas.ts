@@ -24,6 +24,21 @@ export function columnVeil(tau: number, amV: number, amS: number): number {
   return (amV / m) * -Math.expm1(-tau * m);
 }
 
+/**
+ * The share of the light an air column sends back to the eye in one colour, when its gas both scatters (`scatter`,
+ * vertical optical depth) and absorbs (`absorb`): the single-scattering albedo, scatter over the two together, times
+ * the veil of the whole extinction (columnVeil). With no absorption it is columnVeil, as before. A giant's thick air
+ * saturates the veil in every colour alike, so what absorbs is what colours it: methane eating the red is what makes a
+ * cold giant teal (Karkoschka 1994), the same gas absorption True's shell and deep air count (true-air.ts
+ * `readGasAbsorb`). Without it the 2D canvas veiled such a giant plain grey (issue 1236, a reporter's fourth list).
+ */
+export function columnLight(scatter: number, absorb: number, amV: number, amS: number): number {
+  const a = absorb > 0 ? absorb : 0;
+  const e = scatter + a;
+  if (!(e > 0)) return 0;
+  return (scatter / e) * columnVeil(e, amV, amS);
+}
+
 const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
 
 /** A small body's lump (renderer small-body.ts `smallBodyShape`): its radius along a unit direction, at most 1. */
@@ -211,12 +226,16 @@ export function drawCanvas(out: HTMLCanvasElement, p: Prepared, plan: Plan, lon:
         const amS = airMass(cs);
         const lightUp = Math.max(0, Math.min(1, cs * 1.2 + 0.1));
         const H = air.scale_height;
-        const tv0 = Math.exp(-air.beta[0] * H * amV);
-        const tv1 = Math.exp(-air.beta[1] * H * amV);
-        const tv2 = Math.exp(-air.beta[2] * H * amV);
-        r = r * Math.exp(-air.beta[0] * H * Math.max(0, amS - 1)) * tv0 + 255 * lightUp * columnVeil(air.beta[0] * H, amV, amS);
-        gg = gg * Math.exp(-air.beta[1] * H * Math.max(0, amS - 1)) * tv1 + 255 * lightUp * columnVeil(air.beta[1] * H, amV, amS);
-        b = b * Math.exp(-air.beta[2] * H * Math.max(0, amS - 1)) * tv2 + 255 * lightUp * columnVeil(air.beta[2] * H, amV, amS);
+        // Each colour dimmed by its whole extinction (scattering and the gas's absorption) along the sun's and the
+        // view's paths, then veiled by what the column scatters back (columnLight).
+        const ab = air.absorb;
+        const e0 = (air.beta[0] + (ab?.[0] ?? 0)) * H;
+        const e1 = (air.beta[1] + (ab?.[1] ?? 0)) * H;
+        const e2 = (air.beta[2] + (ab?.[2] ?? 0)) * H;
+        const sun = Math.max(0, amS - 1);
+        r = r * Math.exp(-e0 * (sun + amV)) + 255 * lightUp * columnLight(air.beta[0] * H, (ab?.[0] ?? 0) * H, amV, amS);
+        gg = gg * Math.exp(-e1 * (sun + amV)) + 255 * lightUp * columnLight(air.beta[1] * H, (ab?.[1] ?? 0) * H, amV, amS);
+        b = b * Math.exp(-e2 * (sun + amV)) + 255 * lightUp * columnLight(air.beta[2] * H, (ab?.[2] ?? 0) * H, amV, amS);
       }
       data[o] = r * gain;
       data[o + 1] = gg * gain;

@@ -53,6 +53,39 @@ test("with a lump it draws the lump: an ellipsoid twice as long as it is wide, s
   assert.ok(s.count < 0.6 * ((Math.PI * n * n) / 4), `fewer pixels than the disc: ${s.count}`);
 });
 
+test("the canvas air takes the gas's absorption: a thick methane giant veils teal, not grey (issue 1236)", async () => {
+  const { columnLight, columnVeil } = await import("../src/canvas.ts");
+  // No absorption: exactly the plain veil, in every colour.
+  for (const t of [1e-4, 0.3, 800]) assert.equal(columnLight(t, 0, 1.4, 2), columnVeil(t, 1.4, 2));
+  // A cold giant's deep air: Rayleigh a little stronger in blue, methane eating the red (absorption per scattering
+  // about 3 in red, a hundredth in green and blue). Thousands of optical depths saturate every colour's veil alike,
+  // so only the absorption can colour it.
+  const H = 4000;
+  const red = columnLight(0.6 * H, 3 * 0.6 * H, 1, 1);
+  const green = columnLight(1.0 * H, 0.01 * H, 1, 1);
+  const blue = columnLight(1.4 * H, 0.01 * 1.4 * H, 1, 1);
+  assert.ok(green > 0.45 && blue > 0.45, `green and blue still veil brightly: ${green}, ${blue}`);
+  assert.ok(red < 0.15, `red is eaten by the methane: ${red}`);
+  assert.ok(red < 0.3 * green, `teal, not grey: red ${red} against green ${green}`);
+  // The painter itself: the disc's middle, lit, through that air, is teal (red under half of green and blue);
+  // drawn without the absorption it is grey (the channels within a few percent of each other).
+  const centre = (air: Parameters<typeof drawCanvas>[7]) => {
+    const f = fakeCanvas(n);
+    // Six level-0 tiles of plain grey deck, as a giant's tiles read.
+    const m = 16 * 16;
+    const deck = [0, 1, 2, 3, 4, 5].map((face) => ({ address: "giant", key: { face, level: 0, x: 0, y: 0 }, samples: 16, spacing_m: 4_000_000, epoch_myr: 0, elevation_dm: Array(m).fill(0), material: Array(m).fill(0), cover: Array(m).fill(0), albedo: Array(m).fill(500), slope_ddeg: Array(m).fill(0), surface_age_myr: Array(m).fill(0), pending: [], hash: `h${face}` }));
+    drawCanvas(f.c, prepare(deck, "survey", 1), plan, 0, 0, n, {}, air);
+    const img = f.image();
+    const o = ((n >> 1) * n + (n >> 1)) * 4;
+    return [img.data[o]!, img.data[o + 1]!, img.data[o + 2]!];
+  };
+  const beta: [number, number, number] = [0.6, 1.0, 1.4];
+  const grey = centre({ beta, scale_height: H, top: 1 + 10 * H });
+  const teal = centre({ beta, absorb: [1.8, 0.01, 0.014], scale_height: H, top: 1 + 10 * H });
+  assert.ok(Math.max(...grey) - Math.min(...grey) < 0.1 * Math.max(...grey), `no absorption: grey ${grey}`);
+  assert.ok(teal[0]! < 0.5 * teal[1]! && teal[0]! < 0.5 * teal[2]!, `with methane's absorption: teal ${teal}`);
+});
+
 test("the canvas air veils a thick giant brightly and a thin air as before (issue 1236: a lava giant drawn black)", async () => {
   const { columnVeil } = await import("../src/canvas.ts");
   // Thin air: the veil is the view path's depth, tau times its air mass.
