@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "kind": [
     "universe"
   ],
@@ -50,10 +50,21 @@
           ],
           "steps": [
             {
+              "id": "list",
+              "caption": "Every level has a list of what is in it and the ways of looking at it. Postcards is one of them.",
+              "target": {
+                "css": "nav.place [data-level-open]"
+              },
+              "turn": "Your turn: press the name of the level you are at.",
+              "done": {
+                "shows": "[data-level-list]"
+              }
+            },
+            {
               "id": "postcards",
               "caption": "This pack starts on its postcards: one for each showcase mission, from Apollo 11 to the James Webb Space Telescope.",
               "target": {
-                "css": ".rail [data-go=\"postcards\"]"
+                "css": "[data-level-list] [data-go=\"postcards\"]"
               },
               "turn": "Your turn: open Postcards.",
               "done": {
@@ -94,10 +105,21 @@
               }
             },
             {
+              "id": "list-again",
+              "caption": "Roll call is in the same list.",
+              "target": {
+                "css": "nav.place [data-level-open]"
+              },
+              "turn": "Your turn: press the name of the level you are at.",
+              "done": {
+                "shows": "[data-level-list]"
+              }
+            },
+            {
               "id": "rollcall",
               "caption": "Roll call is where this pack lives: who was in space on any day, and aboard what.",
               "target": {
-                "css": ".rail [data-go=\"rollcall\"]"
+                "css": "[data-level-list] [data-go=\"rollcall\"]"
               },
               "turn": "Your turn: open Roll call.",
               "done": {

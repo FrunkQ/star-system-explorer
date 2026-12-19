@@ -23,11 +23,11 @@
     },
     {
       "id": "open",
-      "caption": "Open it to look at it closely.",
+      "caption": "The level line now names Earth under World. Press it to look at Earth closely.",
       "target": {
-        "css": ".rail [data-go=\"world\"]"
+        "css": "nav.place [data-level-go=\"world\"]"
       },
-      "turn": "Your turn: press Open Earth.",
+      "turn": "Your turn: press World.",
       "done": {
         "scale": "world"
       }
@@ -36,7 +36,7 @@
       "id": "globe",
       "caption": "The globe draws the world from its own air and ground.",
       "target": {
-        "css": ".rail [data-go=\"body\"]"
+        "css": "nav.place [data-level-open=\"world\"]"
       },
       "turn": "Your turn: press Globe.",
       "done": {
@@ -69,10 +69,21 @@
       }
     },
     {
+      "id": "list",
+      "caption": "Every level has a list of what is in it and the ways of looking at it. Postcards is one of them.",
+      "target": {
+        "css": "nav.place [data-level-open]"
+      },
+      "turn": "Your turn: press the name of the level you are at.",
+      "done": {
+        "shows": "[data-level-list]"
+      }
+    },
+    {
       "id": "wall",
       "caption": "Postcards keeps them all, like a wall of cards.",
       "target": {
-        "css": ".rail [data-go=\"postcards\"]"
+        "css": "[data-level-list] [data-go=\"postcards\"]"
       },
       "turn": "Your turn: open Postcards.",
       "done": {

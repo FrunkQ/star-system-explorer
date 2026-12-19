@@ -6,6 +6,7 @@
 // Sky from here from the moon itself, looking at its planet.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { way } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -28,7 +29,7 @@ try {
     assert.deepEqual(await gm.evaluate((m) => window.sse.drive("world", { address: m }), MOON), { status: "done" });
     await gm.waitForFunction(() => /~body$|\/[^/~]*$/.test(decodeURIComponent(location.hash)), null, { timeout: 10000 });
     // In space, pressed on the world rail.
-    await gm.locator(".rail").getByRole("button", { name: "In space" }).click();
+    await way(gm, "In space");
     const view = gm.locator(S3D);
     await gm.waitForFunction(([s, m]) => document.querySelector(s)?.getAttribute("data-frame") === m, [S3D, MOON], { timeout: 30000 });
     assert.match(decodeURIComponent(await gm.evaluate(() => location.hash)), new RegExp(`^#chart/world/.*/${MOON}~system$`), "the place is the moon's In space");
@@ -48,7 +49,7 @@ try {
     await shot(gm, "erise3-look-at-tarn");
     // Sky from here, from the moon itself, looks at its planet.
     await gm.evaluate((m) => window.sse.drive("select", { address: m }), MOON);
-    await gm.locator(".rail").getByRole("button", { name: "Sky from here" }).click();
+    await way(gm, "Sky from here");
     await gm.waitForSelector(`.win[data-window='eye:${MOON}']`, { timeout: 30000 });
     assert.equal(await gm.locator("[data-target]").inputValue(), TARN, "from a moon the Window looks at its planet");
     await shot(gm, "erise3-sky-from-moon");

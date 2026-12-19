@@ -18,6 +18,7 @@
   "rail": [
     {
       "scale": "galaxy",
+      "level": "local",
       "group": "look",
       "label": "Your systems",
       "order": 2,

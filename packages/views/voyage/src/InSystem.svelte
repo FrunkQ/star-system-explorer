@@ -563,7 +563,7 @@
       <g class="place" class:here={p.address === from} class:dest={v && p.address === v.to} class:seen={visited.includes(p.address)}>
         {#if p.fuel.length}<circle class="fuel" cx={px} cy={AXIS_Y} r="8" />{/if}
         <circle class="dot" cx={px} cy={AXIS_Y} r={p.address === from || (v && p.address === v.to) ? 5 : 3} />
-        {#if lanes[i] !== null && lanes[i] !== undefined}<text x={px} y={AXIS_Y + 22 + lanes[i]! * 13} text-anchor="middle" data-label-lane={lanes[i]}>{p.name}</text>{/if}
+        {#if lanes[i] !== null && lanes[i] !== undefined}<text x={px} y={AXIS_Y + 22 + lanes[i]! * 14} text-anchor="middle" data-label-lane={lanes[i]}>{p.name}</text>{/if}
         <title>{p.name}</title>
         <circle class="hit" role="button" tabindex="-1" aria-label={p.name} data-place={p.address} cx={px} cy={AXIS_Y} r="12" onclick={() => pick(p.address)} onkeydown={(e) => e.key === "Enter" && pick(p.address)} />
       </g>

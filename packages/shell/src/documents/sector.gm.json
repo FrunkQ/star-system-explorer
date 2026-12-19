@@ -21,6 +21,7 @@
   "rail": [
     {
       "scale": "galaxy",
+      "level": "local",
       "group": "look",
       "label": "Sector map",
       "order": 2,

@@ -1,65 +1,92 @@
-// Getting around the GM shell in browser tests (top-level design: the place line, the instrument rail, the Workshop,
-// More). `go(page, id)` opens a screen by its id from the rail, going up, down or into the Workshop as needed;
-// `more(page, name)` presses an entry of the More menu.
+// Getting around the GM shell in browser tests (one render engine design 17: the level line, each level's list, the
+// Workshop, More). `go(page, id)` opens a screen by its id from the list of the level that has it, going to that level
+// first or into the Workshop as needed; `level(page, l)` goes to a level by its cell; `levelList(page)` opens the list of
+// the level in view; `more(page, name)` presses an entry of the More menu.
+
+/** The level a scale's screen id names on the level line. */
+const SCALE_LEVEL = { web: "filament", cluster: "nearby", galaxy: "galaxy" };
+
+/**
+ * Go to a level of the level line ("filament", "nearby", "galaxy", "local", "system", "world", "ground") by pressing its
+ * cell, and wait until it is the level in view.
+ */
+export async function level(page, l) {
+  const here = page.locator(`nav.place .lv[data-level="${l}"][data-current]`);
+  if (await here.count()) return;
+  await page.locator(`nav.place [data-level-go="${l}"]`).click();
+  await here.waitFor({ timeout: 30000 });
+}
+
+/** Open the list of the level in view (what is in it, the ways of looking) and give it back. */
+export async function levelList(page) {
+  const b = page.locator("nav.place [data-level-open]").first();
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+  const list = page.locator("[data-level-list]");
+  await list.waitFor({ timeout: 15000 });
+  return list;
+}
+
+/** Press a way of looking at the level in view by its words ("In space", "Sky from here"), from the level's list. */
+export async function way(page, name) {
+  await (await levelList(page)).getByRole("button", { name, exact: true }).click();
+}
+
+/**
+ * Choose a world from the level line when none is chosen yet: the World cell opens the system's list, and a press on a
+ * world there (by its name, or the first) chooses it. Already chosen: nothing happens.
+ */
+export async function chooseWorld(page, name) {
+  // Only while World asks for a choice: its cell opens the system's list instead of going.
+  const cell = page.locator('nav.place [data-level-go="world"][aria-expanded]');
+  if (!(await cell.count())) return;
+  if ((await cell.getAttribute("aria-expanded")) !== "true") await cell.click();
+  const rows = page.locator("[data-level-list] [data-level-thing]:not([data-level-thing='@system'])");
+  await (name ? rows.filter({ hasText: name }) : rows).first().click();
+  await cell.waitFor({ state: "detached", timeout: 15000 });
+}
 
 /** Open the screen `id` (system, body, cutaway, compare, life, route, voyages, window, stories, galaxy, cluster, web, physics, packs, screens, data, symbols, styles). */
 export async function go(page, id) {
-  // The scales above a system are steps on the place line (U24): web, cluster (galaxies nearby), galaxy. Press the
-  // step when it shows, else climb by the parent step ("‹", which is all a phone shows).
-  if (["web", "cluster", "galaxy"].includes(id)) {
-    for (let i = 0; i < 8; i++) {
-      // The Local galaxy (the stars round home) is titled at the galaxy scale too; "galaxy" means the whole galaxy, so a
-      // phone climbing by "‹" goes on past the Local galaxy instead of stopping there.
-      if (await page.locator(`.place [data-place="${id}"]:not([data-local-galaxy])`).count()) return;
-      const step = page.locator(`.place [data-place-step="${id}"]`).first();
-      const up = page.locator(".place .step.up").first();
-      const back = page.locator('.rail [data-go="back"]').first();
-      if (await step.isVisible()) await step.click();
-      else if (await up.isVisible()) await up.click();
-      else if (await back.isVisible()) await back.click();
-      else break;
+  // The scales above a system are levels of their own.
+  if (SCALE_LEVEL[id]) return level(page, SCALE_LEVEL[id]);
+  // "system" is the system's own chart: a world's list has In space, the same screen framed on the world, in True.
+  if (id === "system") await level(page, "system");
+  const here = async () => {
+    const list = await levelList(page);
+    const b = list.locator(`[data-go="${id}"]`).first();
+    if (await b.count()) {
+      if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+      else await page.keyboard.press("Escape");
+      return true;
     }
-    throw new Error(`no way up to ${id}`);
-  }
-  // On the Play desk the rail is folded to one button at the head of the view controls (three desks design 3.1): open it
-  // before each press. Its Workshop door is in More.
-  const unfold = async () => {
-    const fold = page.locator("[data-rail-fold]").first();
-    if ((await fold.count()) && (await fold.isVisible()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+    await page.keyboard.press("Escape");
+    await list.waitFor({ state: "detached" });
+    return false;
   };
-  // "system" is the system's own chart: from a world, go up by the back door first, since the world rail's In space
-  // (ERISE3) is the same screen framed on the world, in True.
-  if (id === "system") {
-    await unfold();
-    const inSpace = page.locator('.rail [data-go="system"]:visible', { hasText: "In space" }).first();
-    if (await inSpace.count()) {
-      const up = page.locator('.rail [data-go="back"]:visible, .place [data-go="system"]').first();
-      if (await up.isVisible()) await up.click();
+  if (await here()) return;
+  // Another level's list, nearest first, with the Workshop before the levels whose pictures are heavy to draw.
+  for (const l of ["system", "world", "workshop", "local", "galaxy", "ground", "filament", "nearby"]) {
+    if (l === "workshop") {
+      if (!(await page.locator('nav.place [data-level-open="workshop"]').count())) {
+        await more(page, "Workshop");
+        await page.locator('nav.place [data-level-open="workshop"]').waitFor({ timeout: 15000 });
+      }
+      if (await here()) return;
+      continue;
     }
+    const cell = page.locator(`nav.place [data-level-go="${l}"]`);
+    if (!(await cell.count()) || (await cell.getAttribute("aria-disabled")) === "true" || (await cell.getAttribute("aria-expanded")) !== null) continue;
+    await level(page, l);
+    if (await here()) return;
   }
-  const target = page.locator(`.rail [data-go="${id}"]:visible`).first();
-  const open = async () => {
-    await unfold();
-    if (!(await target.isVisible())) return false;
-    if ((await target.getAttribute("aria-pressed")) !== "true") await target.click();
-    return true;
-  };
-  if (await open()) return;
-  const up = page.locator('.rail [data-go="back"]:visible, .place [data-go="system"]').first();
-  await unfold();
-  if (await up.isVisible()) await up.click();
-  if (await open()) return;
-  for (const door of ['.rail [data-go="world"]', '.rail [data-go="workshop"]']) {
-    await unfold();
-    const d = page.locator(`${door}:visible`).first();
-    if (await d.isVisible()) await d.click();
-    else if (door.includes("workshop")) await more(page, "Workshop");
-    else continue;
-    if (await open()) return;
-    await unfold();
-    await up.click();
+  // A world's screen with no world chosen: choose the first world from the system's list, as "Open a world" did.
+  const world = page.locator('nav.place [data-level-go="world"][aria-expanded]');
+  if (await world.count()) {
+    await chooseWorld(page);
+    await level(page, "world");
+    if (await here()) return;
   }
-  throw new Error(`no rail entry for screen ${id}`);
+  throw new Error(`no level lists the screen ${id}`);
 }
 
 /** Press an entry of the More menu by its accessible name ("Campaign…", "Make a system", "Night chart", "Workshop"). */

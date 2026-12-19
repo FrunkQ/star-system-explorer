@@ -1,10 +1,11 @@
-// The place line at every scale (U24, top-level design 2.1), in a real browser against the built shell
-// (scripts/build-shell.sh first). Usage: node tests/ui/place.e2e.mjs [--screens <dir>]
-// The line runs Cosmic web › Galaxies nearby › Galaxy › Kestrel › a world. Going down a body list opens a world;
-// going up to the galaxy keeps the way back (the system and the world stay on the line, quietly) and the rail offers
-// "Back to <world>". The picker beside the name at the galaxy offers the campaign's systems and recent places. Esc climbs one
-// scale. Each place is the address bar's hash: Back and Forward move through places, and a link opens straight on its
-// place with no start sheet. On a phone the line is "‹ name ▾". Moving about writes nothing.
+// The level line at every level (track UF1b, one render engine design 14.7, 17.1, 17.3), in a real browser against the
+// built shell (scripts/build-shell.sh first). Usage: node tests/ui/place.e2e.mjs [--screens <dir>]
+// Eight levels, Web to Ground, each naming the thing on the chain at that level; the level in view is the camera. A
+// pick in a list or Find makes a world the target; World goes to it; up at the galaxy the system and the world stay
+// named as the way back. The level in view's list holds what is in it and the ways of looking at it. Find holds the
+// campaign's systems and recent places. Esc climbs a level. Each place is the address bar's hash: the line's Back and
+// Forward (and the browser's) move through places, and a link opens straight on its place with no start sheet. On a
+// phone the line is its own row and scrolls sideways. Moving about writes nothing.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -16,7 +17,9 @@ const root = server.base;
 const shot = shooter(screens, { settle: 400 });
 const at = (page) => page.locator(".place h1.title").getAttribute("data-place");
 const until = (page, scale) => page.waitForFunction((s) => document.querySelector(".place h1.title")?.getAttribute("data-place") === s, scale, { timeout: 20000 });
-// The picker beside the name: open it (once), then the row for an id.
+const atLevel = (page, l) => page.waitForFunction((l) => document.querySelector("nav.place")?.getAttribute("data-level") === l, l, { timeout: 20000 });
+const cell = (page, l) => page.locator(`nav.place [data-level-go="${l}"]`);
+// Find: open it (once), then the row for an id.
 const pop = async (page) => {
   const chip = page.locator(".place [data-picker-chip]");
   if ((await chip.getAttribute("aria-expanded")) !== "true") await chip.click();
@@ -37,94 +40,123 @@ try {
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const line = gm.locator(".place");
   assert.equal(await at(gm), "system");
-  assert.deepEqual(await line.locator("[data-place-step]").evaluateAll((b) => b.map((x) => x.title)), ["Up to Cosmic web", "Up to Galaxies nearby", "Up to Whole galaxy", "Up to Local galaxy (Esc)"]);
-  assert.equal(await line.locator("h1").innerText(), "Kestrel");
+  assert.deepEqual(await line.locator(".lv").evaluateAll((b) => b.map((x) => x.getAttribute("data-level"))), ["web", "filament", "nearby", "galaxy", "local", "system", "world", "ground"]);
+  assert.equal((await line.locator("h1").innerText()).trim(), "Kestrel");
+  assert.equal(await line.locator("[data-camera-level]").getAttribute("data-camera-level"), "system", "the camera marker sits under the level in view");
+  assert.equal(await cell(gm, "web").getAttribute("aria-disabled"), "true", "the whole web waits for its one picture");
+  assert.match(await cell(gm, "world").innerText(), /none chosen/);
+  assert.ok(await gm.locator("[data-nav-back]").isDisabled(), "nowhere to go back to yet");
 
-  // Find a world: the pick selects it and frames it where the GM is (FC1, design 4.8), and the trail on the line goes
-  // down to it; the rail's world door then goes to the world itself.
-  const below = (await pop(gm)).locator(".tree [data-pick]").nth(2);
-  const tarn = await below.getAttribute("data-pick");
-  const tarnName = (await below.locator(".name").innerText()).trim();
+  // World with nothing chosen opens the system's list, to choose one there; the list also holds the system's ways of
+  // looking (the old rail, folded in: 17.1).
+  await cell(gm, "world").click();
+  const sysList = gm.locator('[data-level-list="system"]');
+  await sysList.waitFor({ timeout: 15000 });
+  assert.ok(await sysList.locator('[data-go="system"]').count(), "the system's ways of looking are in its list");
+  await shot(gm, "uf1b-system-list");
+  const below = sysList.locator("[data-level-thing]").nth(3);
+  const tarn = await below.getAttribute("data-level-thing");
+  const tarnName = (await below.innerText()).trim();
+  // A pick selects it and frames it where the GM is (FC1, design 4.8), and the World level names it.
   await below.click();
+  await sysList.waitFor({ state: "detached" });
   await line.locator(`[data-crumb="${tarn}"]`).waitFor({ timeout: 20000 });
   assert.equal(await at(gm), "system", "a pick frames where the GM is");
-  await gm.locator('.rail [data-go="world"]').click();
+  await cell(gm, "world").click();
   await until(gm, "world");
   assert.equal((await line.locator("h1").innerText()).trim(), tarnName);
   assert.equal(new URL(gm.url()).hash, `#chart/world//${encodeURIComponent(tarn)}`);
+  // The world's list: what goes round it, and its ways of looking.
+  await line.locator("[data-level-open]").click();
+  const worldList = gm.locator('[data-level-list="world"]');
+  assert.ok(await worldList.locator('[data-go="cutaway"]').count(), "the cutaway is one of the world's ways of looking");
+  assert.equal(await worldList.locator('[data-go="surface"]').count(), 0, "Land is the Ground level's");
+  await gm.keyboard.press("Escape");
+  await worldList.waitFor({ state: "detached" });
+  assert.equal(await at(gm), "world", "Esc closes the list and goes nowhere");
 
-  // Up to the galaxy: the system and the world stay on the line as the way back.
-  await line.locator('[data-place-step="galaxy"]').click();
+  // Up to the galaxy: the system and the world stay named on the line as the way back.
+  await cell(gm, "galaxy").click();
   await until(gm, "galaxy");
   await gm.locator(".gal").waitFor({ timeout: 30000 });
   // The galaxy chart says which galaxy is in view: its name is the place, and its key is in the link.
   await gm.waitForFunction(() => location.hash === "#chart/galaxy//home", null, { timeout: 20000 });
   assert.equal((await line.locator("h1").innerText()).trim(), "Our galaxy");
-  assert.deepEqual((await line.locator("[data-place-step].below").allInnerTexts()).map((s) => s.trim()), ["Local galaxy", "Kestrel", tarnName]);
-  assert.match(await gm.locator('.rail [data-go="back"]').innerText(), new RegExp(`Back to ${tarnName}`));
-  // The galaxy's picker holds the campaign's systems, the levels above, and recent places.
+  assert.match(await cell(gm, "system").innerText(), /Kestrel/);
+  assert.match(await cell(gm, "world").innerText(), new RegExp(tarnName));
+  // Find holds the campaign's systems, the levels above, and recent places.
   const down = await pop(gm);
   assert.deepEqual((await down.locator('.tree [data-pick^="sys:"] .name').allInnerTexts()).map((t) => t.trim()), ["Kestrel"]);
   assert.deepEqual(await down.locator('.above [data-pick]').evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:cluster", "up:web"], "the level above comes first");
   assert.ok((await down.locator('[data-pick^="recent:"]').allInnerTexts()).some((t) => t.trim().startsWith(`${tarnName} · Kestrel`)), "the world is a recent place");
-  await shot(gm, "u24-galaxy-trail");
+  await shot(gm, "uf1b-galaxy-trail");
   await gm.keyboard.press("Escape");
 
-  // The Local galaxy (Alex, 1 Dec): a step between the whole galaxy and the system, on the galaxy's Your systems screen
-  // until the Local stars rung lands; the whole galaxy's step goes back to its chart.
-  await line.locator('[data-place-step="local"]').click();
+  // Local stars (Alex, 1 Dec; 17.3): a level between the galaxy and the system, on the galaxy's Your systems screen
+  // until the Local stars rung lands; its list holds Your systems, and the galaxy's does not.
+  await cell(gm, "local").click();
   await gm.waitForFunction(() => location.hash === "#chart/galaxy//home~systems", null, { timeout: 20000 });
   await gm.locator(".ys").waitFor({ timeout: 30000 });
-  assert.equal((await line.locator("h1[data-local-galaxy]").innerText()).trim(), "Local galaxy");
-  await line.locator('[data-place-step="galaxy"]').click();
+  await atLevel(gm, "local");
+  assert.match((await line.locator("h1").innerText()).trim(), /^Round Kestrel/);
+  await line.locator("[data-level-open]").click();
+  assert.ok(await gm.locator('[data-level-list="local"] [data-go="systems"]').count());
+  await gm.keyboard.press("Escape");
+  await cell(gm, "galaxy").click();
   await gm.waitForFunction(() => location.hash === "#chart/galaxy//home", null, { timeout: 20000 });
   await gm.locator(".gal").waitFor({ timeout: 30000 });
   await gm.keyboard.press("Escape");
   await down.waitFor({ state: "detached" });
 
   // One press back to where the GM was.
-  await line.locator('[data-place-step="world"]').click();
+  await cell(gm, "world").click();
   await until(gm, "world");
   assert.equal((await line.locator("h1").innerText()).trim(), tarnName);
 
-  // The browser's Back and Forward move through places.
-  await gm.goBack();
+  // The line's Back and Forward, and the browser's, move through places.
+  await gm.locator("[data-nav-back]").click();
   await until(gm, "galaxy");
   await gm.goBack();
-  await until(gm, "world");
+  await until(gm, "galaxy");
+  await atLevel(gm, "local");
+  await gm.locator("[data-nav-forward]").click();
+  await until(gm, "galaxy");
   await gm.goForward();
+  await until(gm, "world");
+  await gm.goBack();
   await until(gm, "galaxy");
 
-  // Esc climbs a scale at a time; the list below goes back down.
+  // Esc climbs a level at a time; the list below goes back down.
   await gm.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await gm.keyboard.press("Escape");
   if ((await at(gm)) === "galaxy") await gm.keyboard.press("Escape"); // the first may clear a picked galaxy
   await until(gm, "cluster");
   await gm.keyboard.press("Escape");
   await until(gm, "web");
-  assert.deepEqual(await line.locator("[data-place-step]:not(.below)").count(), 0);
+  await atLevel(gm, "filament");
   await pick(gm, "scale:cluster");
   await until(gm, "cluster");
-  // The galaxies nearby name their cell and list its galaxies below; picking one charts it.
-  await gm.waitForFunction(() => /\d below/.test(document.querySelector(".place [data-picker-chip] .sum")?.textContent?.trim() ?? ""), null, { timeout: 30000 });
-  const cell = await pop(gm);
-  const kids = cell.locator('[data-pick^="child:"]');
+  // The galaxies nearby name their cell and list its galaxies in their list; picking one charts it.
+  await gm.waitForFunction(() => /\S/.test(document.querySelector("nav.place h1.title")?.textContent ?? "") && document.querySelector("nav.place h1.title")?.textContent?.trim() !== "Galaxies nearby", null, { timeout: 30000 });
+  await line.locator("[data-level-open]").click();
+  const nearby = gm.locator('[data-level-list="nearby"]');
+  const kids = nearby.locator('[data-level-thing^="child:"]');
   await kids.first().waitFor({ timeout: 30000 });
-  assert.match(await cell.locator("[data-picker-head]").textContent(), /^In Milky Way neighbourhood/);
+  assert.match(await nearby.locator("h2").first().textContent(), /^In Milky Way neighbourhood/);
   const kid = (await kids.first().innerText()).trim();
   assert.match(kid, /^Halo /);
-  await shot(gm, "picker-cluster");
+  await shot(gm, "uf1b-nearby-list");
   await kids.first().click();
   await until(gm, "galaxy");
   await gm.waitForFunction(() => /^#chart\/galaxy\/\/.*cell%3A.*halo%3A/.test(location.hash), null, { timeout: 30000 });
   await gm.waitForFunction(() => /^Halo /.test(document.querySelector(".place h1.title")?.textContent?.trim() ?? ""), null, { timeout: 30000 });
-  assert.match(await line.locator('[data-place-step="cluster"]').innerText(), /Milky Way neighbourhood/, "the step above is the cell by name");
-  await shot(gm, "u24-galaxy-named");
-  await line.locator('[data-place-step="cluster"]').click();
+  assert.match(await cell(gm, "nearby").innerText(), /Milky Way neighbourhood/, "the level above is the cell by name");
+  await shot(gm, "uf1b-galaxy-named");
+  await cell(gm, "nearby").click();
   await until(gm, "cluster");
   await pick(gm, "sys:");
   await until(gm, "system");
-  assert.equal(await line.locator("h1").innerText(), "Kestrel");
+  assert.equal((await line.locator("h1").innerText()).trim(), "Kestrel");
 
   // A link opens straight on its place, with no start sheet.
   const linked = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
@@ -148,25 +180,24 @@ try {
   await go(gm, "galaxy");
   await shot(gm, "u24-galaxy-night");
 
-  // Phone: "‹ name ▾".
+  // Phone: the level line is its own row and scrolls sideways; nothing else runs off the side.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
   collectErrors(phone, errors, "phone");
   await phone.goto(root + `#chart/world//${encodeURIComponent(tarn)}`);
   await ready(phone);
   await until(phone, "world");
-  const pl = phone.locator(".place");
-  assert.equal(await pl.locator("[data-place-step].far").first().isVisible(), false);
-  assert.ok(await pl.locator(".step.up").isVisible(), "the up arrow shows");
-  assert.ok(await pl.locator("[data-picker-chip] .caret").isVisible(), "the down mark shows");
-  await shot(phone, "u24-phone-world");
+  const pl = phone.locator("nav.place");
+  const [plBox, deskBox] = [await pl.boundingBox(), await phone.locator(".bar .seg").first().boundingBox()];
+  assert.ok(plBox.y >= deskBox.y + deskBox.height - 1, "the level line is a row of its own under the bar");
+  assert.ok(await pl.locator("[data-picker-chip]").isVisible() || (await pl.locator("[data-picker-chip]").count()) === 1, "Find is on the line");
+  await shot(phone, "uf1b-phone-world");
   await go(phone, "galaxy");
   assert.equal(await at(phone), "galaxy");
-  assert.ok(await pl.locator("[data-picker-chip] .caret").isVisible());
-  await pick(phone, "sys:");
+  await cell(phone, "system").click();
   await until(phone, "system");
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `nothing runs off the side (${overflow}px)`);
-  await shot(phone, "u24-phone-system");
+  await shot(phone, "uf1b-phone-system");
 
   assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "moving about writes nothing");
   assert.deepEqual(errors, []);

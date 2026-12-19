@@ -58,6 +58,7 @@ export { showReference } from "./reference.ts";
 export { escapeHtml, safeHref, wordsText, type Words, type WordPart } from "./safe-text.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
+export * from "./levels.ts";
 export * from "./scout.ts";
 export * from "./view-controls.ts";
 export * from "./camera.ts";

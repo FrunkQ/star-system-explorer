@@ -30,7 +30,7 @@ try {
     await stepIs(gm, "out-local");
     const cap = gm.locator("[data-walk-caption]");
     assert.match(await cap.textContent(), /1 of 5/);
-    assert.match(await cap.textContent(), /the level above, the Local galaxy/);
+    assert.match(await cap.textContent(), /The level before it is Local stars/);
     // The layer blocks nothing: the page under it still takes the press.
     assert.equal(await gm.locator(".guide-walk").evaluate((e) => getComputedStyle(e).pointerEvents), "none");
     if (motion === "reduce") {
@@ -39,7 +39,7 @@ try {
     } else {
       // The pointer shows the press, then it is the person's turn.
       await gm.waitForSelector('[data-walk-phase="turn"]:not([data-walk-shown="0"])', { timeout: 8000 });
-      assert.match(await cap.textContent(), /Your turn: press it to go out to the Local galaxy/);
+      assert.match(await cap.textContent(), /Your turn: press Local stars/);
       assert.equal(await gm.locator(".guide-walk path.arrow").count(), 1, "an inked arrow joins the caption to the control");
     }
     // The caption sits beside the control and stays on the screen.
@@ -53,9 +53,9 @@ try {
     await shot(gm, `walk-1-${vp}`);
 
     // Doing the real thing moves the walk on: out to the Local galaxy, then the whole galaxy.
-    await gm.locator(".place .step.up").first().click();
+    await gm.locator('nav.place [data-level-go="local"]').click();
     await stepIs(gm, "out-galaxy");
-    await gm.locator(".place .step.up").first().click();
+    await gm.locator('nav.place [data-level-go="galaxy"]').click();
     await stepIs(gm, "out-nearby");
     assert.match(await gm.locator(".place").getAttribute("data-scale"), /galaxy/);
     await shot(gm, `walk-2-${vp}`);
@@ -66,12 +66,12 @@ try {
     assert.match(await gm.locator("[data-walk-done]").textContent(), /Done already/);
     await gm.locator("[data-walk-next]").click();
     await stepIs(gm, "out-nearby");
-    await gm.locator(".place .step.up").first().click();
+    await gm.locator('nav.place [data-level-go="nearby"]').click();
     await stepIs(gm, "out-web");
-    await gm.locator(".place .step.up").first().click();
+    await gm.locator('nav.place [data-level-go="filament"]').click();
     await stepIs(gm, "back-system");
     await shot(gm, `walk-4-${vp}`);
-    await gm.locator('.rail [data-go="back"]:visible').first().click();
+    await gm.locator('nav.place [data-level-go="system"]').click();
     await stepIs(gm, "end");
     assert.match(await gm.locator("[data-walk-end]").textContent(), /Page Up and Page Down/);
     await shot(gm, `walk-end-${vp}`);

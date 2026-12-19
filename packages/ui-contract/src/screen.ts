@@ -91,6 +91,11 @@ export interface RailEntry {
   needs?: string[];
   /** The desks the entry is listed on (three desks design section 5); left out: all three. */
   desks?: Desk[];
+  /**
+   * Where two levels of the level line share a scale (levels.ts: Galaxy and Local stars at "galaxy", World and Ground at
+   * "world"), the lower level whose list the entry belongs in (17.1). Left out: the upper level's.
+   */
+  level?: "local" | "ground";
 }
 
 /** One rail line: the screen it opens and how it is shown. */
@@ -114,6 +119,7 @@ function checkRail(rail: unknown): string[] {
     if (typeof r.order !== "number" || !Number.isFinite(r.order)) errors.push("rail: an entry needs a numeric order");
     if (r.needs !== undefined && !(Array.isArray(r.needs) && r.needs.every((n) => typeof n === "string" && n))) errors.push("rail: needs must be a list of pack keys");
     errors.push(...checkDesks(r.desks, `rail ${String(r.scale)}`));
+    if (r.level !== undefined && !((r.level === "local" && r.scale === "galaxy") || (r.level === "ground" && r.scale === "world"))) errors.push(`rail: level ${String(r.level)} is not a level of scale ${String(r.scale)}`);
     if (seen.has(r.scale)) errors.push(`rail: scale ${r.scale} is listed twice`);
     seen.add(r.scale);
   }

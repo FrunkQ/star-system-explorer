@@ -16,7 +16,8 @@ test("History of spaceflight introduces itself: well formed, with a walk that ca
   assert.equal(p!.walk?.id, "history-of-spaceflight");
   assert.deepEqual(p!.opens, { screen: "postcards" }, "a pack with postcards starts on them");
   assert.ok(p!.postcards >= 10);
-  assert.equal(p!.walk?.steps[0]?.id, "postcards");
+  // It opens the level's list first (the level line, UF1b), then Postcards in it.
+  assert.deepEqual(p!.walk?.steps.slice(0, 2).map((s) => s.id), ["list", "postcards"]);
 });
 
 test("introduction is a neutral key of the pack contents table: never physics, read by screens", () => {
