@@ -27,20 +27,7 @@ impl Stars<'_> {
         let p = &self.params;
         let t_now = t_myr / 1000.0;
         let (cdf, acc) = self.birth_cdf_at(r_kpc, t_now);
-        let born_by = |t: f64| -> f64 {
-            if acc <= 0.0 {
-                return 0.0;
-            }
-            let v = match cdf.windows(2).find(|w| w[1].0 >= t) {
-                None => acc,
-                Some(w) if t <= w[0].0 => w[0].1,
-                Some(w) => {
-                    let f = (t - w[0].0) / (w[1].0 - w[0].0).max(1e-300);
-                    w[0].1 + f * (w[1].1 - w[0].1)
-                }
-            };
-            (v / acc).clamp(0.0, 1.0)
-        };
+        let born_by = |t: f64| crate::stars::birth_share(&cdf, acc, t);
         let oldest = (t_now - self.env.disc.t_start_gyr).max(1e-3);
         let na = 48;
         let edges: Vec<f64> = (0..=na)

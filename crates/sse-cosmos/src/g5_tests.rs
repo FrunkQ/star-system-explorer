@@ -344,9 +344,10 @@ fn a_pin_survives_a_change_to_the_fill_rules() {
         serde_json::to_string(&v2.at(found[0], now_myr + 50.0)).unwrap(),
         serde_json::to_string(&st.at(&pin, now_myr + 50.0)).unwrap()
     );
-    // Version 2 is Y1's count tree (the stars golden holds it); version 1,
-    // G5's per-cell draw, stays available for saves keyed to it.
-    assert_eq!(StarParams::default().key_version, 2);
+    // Version 3 is Y1's count tree with half-magnitude bands (the stars
+    // golden holds it); version 1, G5's per-cell draw, stays available for
+    // saves keyed to it.
+    assert_eq!(StarParams::default().key_version, 3);
     assert!(st.draw_one(&"u:g5/sys:1".parse().unwrap()).is_err());
 }
 

@@ -7,7 +7,7 @@
       "about": "Star systems in a galaxy's star cells: counted by the luminosity-class tree under each cell's expected number, each with its whole orbit and life in closed form.",
       "parent": "galaxy-ring",
       "child_kind": "sys",
-      "key": { "family": "keyed64", "salt": "cosmos.stars", "version": 2 },
+      "key": { "family": "keyed64", "salt": "cosmos.stars", "version": 3 },
       "stock": {
         "type": "expected",
         "ids": ["mass"],

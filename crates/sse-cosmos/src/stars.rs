@@ -86,7 +86,8 @@ pub struct StarParams {
     /// from the record and never move (night sky design, Y7a).
     #[serde(skip_serializing_if = "is_first_key")]
     pub key_version: u32,
-    /// Y1, the count tree (`key_version` 2): luminosity class edges, L☉;
+    /// Y1, the count tree (`key_version` 2): luminosity class edges, L☉
+    /// (`key_version` 3: half a magnitude apart, `half_magnitude_edges`);
     /// levels from a root block to a cell (6: 640 pc blocks of 10 pc cells);
     /// and the keyed attempts a leaf draw makes to find a star of its class.
     pub class_edges_lsun: Vec<f64>,
@@ -96,6 +97,39 @@ pub struct StarParams {
 
 fn is_first_key(v: &u32) -> bool {
     *v == 1
+}
+
+/// Luminosity edges half a magnitude apart (a factor of 10^0.2), from `lo`
+/// up to below `hi`, L☉; each decade's first edge is the decade itself, so
+/// 1, 10, 1,000 L☉ are edges exactly.
+///
+/// Half a magnitude is the width that makes a sky walk cheap (one render
+/// engine design, section 6, "The sky star read"): a class is walked out to
+/// where its brightest member reaches the limit, and with classes this
+/// narrow the volume walked for stars too faint to show is at most about
+/// twice the volume that holds the shown ones (10^(0.2 x 1.5)), against
+/// about 25 times with the old classes a factor of three to ten wide.
+pub fn half_magnitude_edges(lo: f64, hi: f64) -> Vec<f64> {
+    // 10^(k/5) for k = 0..5, written out so the decades stay exact.
+    const STEPS: [f64; 5] = [
+        1.0,
+        1.584_893_192_461_113_5,
+        2.511_886_431_509_58,
+        3.981_071_705_534_972_5,
+        6.309_573_444_801_933,
+    ];
+    let mut out = vec![];
+    let mut decade = lo;
+    while decade < hi {
+        for f in STEPS {
+            let e = decade * f;
+            if e < hi {
+                out.push(e);
+            }
+        }
+        decade *= 10.0;
+    }
+    out
 }
 
 impl Default for StarParams {
@@ -124,10 +158,8 @@ impl Default for StarParams {
             cluster_min: 50.0,
             cluster_max: 1.0e5,
             cell_rotation_kms_kpc: 26.83,
-            key_version: 2,
-            class_edges_lsun: vec![
-                0.1, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1.0e3, 3.0e3, 1.0e4, 3.0e4, 1.0e5, 3.0e5,
-            ],
+            key_version: 3,
+            class_edges_lsun: half_magnitude_edges(0.1, 1.0e6),
             tree_depth: 6,
             class_attempts: 65536,
         }
@@ -297,12 +329,18 @@ const G_PC3: f64 = sse_core::sheet::GM_SUN
     * (1e6 * sse_core::sheet::YR_JULIAN)
     / (sse_core::sheet::PC * sse_core::sheet::PC * sse_core::sheet::PC);
 
-/// Share of a cumulative history's births by `t`.
-fn birth_share(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
+/// Share of a cumulative history's births by `t` (the one rule: the count
+/// tree, the glow mix and the draws all read it).
+pub(crate) fn birth_share(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
     if acc <= 0.0 {
         return 0.0;
     }
-    let v = match cdf.windows(2).find(|w| w[1].0 >= t) {
+    // The first step whose end is at or past t (times rise, so a halving
+    // search finds the same step a scan would).
+    let k = cdf
+        .get(1..)
+        .map_or(0, |rest| rest.partition_point(|e| e.0 < t));
+    let v = match cdf.get(k..k + 2) {
         None => acc,
         Some(w) if t <= w[0].0 => w[0].1,
         Some(w) => {
@@ -316,16 +354,19 @@ fn birth_share(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
 /// A birth time from the cumulative star formation and a unit draw.
 pub(crate) fn birth_from(cdf: &[(f64, f64)], acc: f64, u: f64, t_now_gyr: f64) -> f64 {
     let target = u * acc;
-    cdf.windows(2)
-        .find(|w| w[1].1 >= target)
-        .map_or(t_now_gyr, |w| {
-            let f = if w[1].1 > w[0].1 {
-                (target - w[0].1) / (w[1].1 - w[0].1)
-            } else {
-                0.0
-            };
-            w[0].0 + f * (w[1].0 - w[0].0)
-        })
+    // The first step whose end has `target` births (the sums never fall, so
+    // a halving search finds the same step a scan would).
+    let k = cdf
+        .get(1..)
+        .map_or(0, |rest| rest.partition_point(|e| e.1 < target));
+    cdf.get(k..k + 2).map_or(t_now_gyr, |w| {
+        let f = if w[1].1 > w[0].1 {
+            (target - w[0].1) / (w[1].1 - w[0].1)
+        } else {
+            0.0
+        };
+        w[0].0 + f * (w[1].0 - w[0].0)
+    })
 }
 
 pub fn imf_quantile(p: &StarParams, u: f64) -> f64 {
@@ -849,9 +890,22 @@ impl<'a> Stars<'a> {
     /// The ring's cumulative star formation at a cell's radius up to
     /// `t_now_gyr`, for birth times.
     pub(crate) fn birth_cdf(&self, cell: [i64; 3], t_now_gyr: f64) -> (Vec<(f64, f64)>, f64) {
+        self.birth_cdf_at(self.ring_kpc(self.ring_of(cell)), t_now_gyr)
+    }
+
+    /// The ring a cell's births are read at: its centre's radius to the
+    /// nearest cell width (`key_version` 3), so the cells of one ring share
+    /// one birth history and a walk works it out once (it is 200 reads of
+    /// the disc's star formation). Star formation changes over
+    /// kiloparsecs, so half a cell's radius makes no difference.
+    pub(crate) fn ring_of(&self, cell: [i64; 3]) -> i64 {
         let c = self.params.cell_pc;
-        let rc = m::hypot((cell[0] as f64 + 0.5) * c, (cell[1] as f64 + 0.5) * c) / 1000.0;
-        self.birth_cdf_at(rc, t_now_gyr)
+        m::round(m::hypot((cell[0] as f64 + 0.5) * c, (cell[1] as f64 + 0.5) * c) / c) as i64
+    }
+
+    /// A ring's radius, kpc.
+    pub(crate) fn ring_kpc(&self, ring: i64) -> f64 {
+        ring as f64 * self.params.cell_pc / 1000.0
     }
 
     pub(crate) fn birth_cdf_at(&self, rc: f64, t_now_gyr: f64) -> (Vec<(f64, f64)>, f64) {

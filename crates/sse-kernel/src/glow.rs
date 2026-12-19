@@ -61,7 +61,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         sky,
         &set,
         obs,
-        ask.t_myr,
+        ask.t_myr * sse_sky::glow::MILLION_YEARS,
         ask.limit_mag,
         limit,
         &bands,

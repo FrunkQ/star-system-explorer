@@ -106,42 +106,82 @@ pub fn pixel_of_lb(g: &Grid, l_deg: f64, b_deg: f64) -> u64 {
     g.pixel_vec([m::cos(b) * m::cos(l), m::cos(b) * m::sin(l), m::sin(b)])
 }
 
-/// Each class's walk radius for a limit, exactly as the draw (Y2) finds it:
-/// the dust-free distance at which a blackbody of the class's top
-/// luminosity, at whichever temperature is brightest in the limit band,
-/// reaches the limit plus the margin, capped.
+/// Seconds in a million Julian years (the one time axis's unit).
+pub const MILLION_YEARS: f64 = sse_cosmos::patch::GYR_S / 1000.0;
+
+/// Each class's brightest absolute magnitude in `band` for one L☉: a
+/// blackbody at whichever of its members' temperatures
+/// (`StarParams::class_teff_spans` at `age_s`) puts the most light in the
+/// band. Infinite for a class no shining star can be in. A star of the
+/// class with luminosity L is never brighter than this less 2.5 log₁₀ L.
+pub fn class_brightest(st: &Stars, band: &Passband, pc_m: f64, age_s: f64) -> Vec<f64> {
+    // Absolute magnitude in the band of a 1 L☉ blackbody at `tk`.
+    let probe = |tk: f64| -> f64 {
+        let t2 = tk * tk;
+        let r = m::sqrt(L_SUN / (4.0 * m::PI * SIGMA * t2 * t2));
+        let dil = (r / (10.0 * pc_m)) * (r / (10.0 * pc_m));
+        photometry_of(
+            |lam| m::PI * planck(lam, tk) * dil,
+            &Sight {
+                distance_m: 10.0 * pc_m,
+                a_v: 0.0,
+                r_v: 3.1,
+            },
+            &[band],
+        )
+        .magnitudes[0]
+            .m_vega
+    };
+    let grid: Vec<f64> = (0..24)
+        .map(|i| 2000.0 * m::pow(25.0, i as f64 / 23.0))
+        .collect();
+    st.params
+        .class_teff_spans(age_s)
+        .iter()
+        .map(|spans| {
+            // The span ends and the grid's temperatures inside a span.
+            spans
+                .iter()
+                .flat_map(|(a, b)| [*a, *b])
+                .chain(
+                    grid.iter()
+                        .copied()
+                        .filter(|t| spans.iter().any(|(a, b)| a <= t && t <= b)),
+                )
+                .map(probe)
+                .fold(f64::INFINITY, f64::min)
+        })
+        .collect()
+}
+
+/// Each class's walk radius for a limit, the one rule the draw (Y2), the
+/// glow and the nebulae all use: the dust-free distance at which the
+/// class's top luminosity at its brightest temperature (`class_brightest`)
+/// reaches the limit plus the margin, capped. A class no star can be in is
+/// not walked (radius 0).
 pub fn class_radii(
     st: &Stars,
     sky: &SkyParams,
     limit_mag: f64,
     band: &Passband,
     pc_m: f64,
+    age_s: f64,
 ) -> Vec<f64> {
-    let probe = |l_lsun: f64| -> f64 {
-        let mut best = f64::INFINITY;
-        for i in 0..24 {
-            let tk = 2000.0 * m::pow(25.0, i as f64 / 23.0);
-            let t2 = tk * tk;
-            let r = m::sqrt(l_lsun * L_SUN / (4.0 * m::PI * SIGMA * t2 * t2));
-            let dil = (r / (10.0 * pc_m)) * (r / (10.0 * pc_m));
-            let p = photometry_of(
-                |lam| m::PI * planck(lam, tk) * dil,
-                &Sight {
-                    distance_m: 10.0 * pc_m,
-                    a_v: 0.0,
-                    r_v: 3.1,
-                },
-                &[band],
-            );
-            best = best.min(p.magnitudes[0].m_vega);
-        }
-        best
-    };
-    let classes = st.params.class_edges_lsun.len() + 1;
-    (0..classes)
-        .map(|c| st.class_top_lsun(c, sky))
-        .map(|top| {
-            (10.0 * m::pow(10.0, (limit_mag + sky.radius_margin_mag - probe(top)) / 5.0))
+    radii_from(st, sky, limit_mag, &class_brightest(st, band, pc_m, age_s))
+}
+
+/// `class_radii` from each class's brightest magnitude for one L☉.
+// plumbing: the walk's search radius, the distance modulus turned round (a unit change)
+pub fn radii_from(st: &Stars, sky: &SkyParams, limit_mag: f64, brightest: &[f64]) -> Vec<f64> {
+    brightest
+        .iter()
+        .enumerate()
+        .map(|(c, abs1)| {
+            if !abs1.is_finite() {
+                return 0.0;
+            }
+            let best = abs1 - 2.5 * m::log10(st.class_top_lsun(c, sky));
+            (10.0 * m::pow(10.0, (limit_mag + sky.radius_margin_mag - best) / 5.0))
                 .min(sky.max_radius_pc)
         })
         .collect()
@@ -205,7 +245,7 @@ fn mix_of(
     Mix { classes }
 }
 
-/// The glow map seen from `observer_pc` (galactic, pc) at `t_myr`, for a
+/// The glow map seen from `observer_pc` (galactic, pc) at the universe's age `age_s` (seconds), for a
 /// draw to `limit_mag` in band `limit`. `bands` are the bands kept.
 #[allow(clippy::too_many_arguments)]
 pub fn glow(
@@ -213,7 +253,7 @@ pub fn glow(
     sky: &SkyParams,
     set: &GlowSettings,
     observer_pc: [f64; 3],
-    t_myr: f64,
+    age_s: f64,
     limit_mag: f64,
     limit: &Passband,
     bands: &[&Passband],
@@ -223,7 +263,7 @@ pub fn glow(
     if set.steps < 4 || set.far_pc <= set.near_pc || set.far_pc.is_nan() || set.near_pc <= 0.0 {
         return Err("glow needs at least 4 steps and far beyond near".into());
     }
-    let radii = class_radii(st, sky, limit_mag, limit, pc_m);
+    let radii = class_radii(st, sky, limit_mag, limit, pc_m, age_s);
     let classes = radii.len();
     let ax = sky_axes(observer_pc);
     let mixes: RefCell<BTreeMap<i64, Mix>> = RefCell::new(BTreeMap::new());
@@ -255,7 +295,7 @@ pub fn glow(
                 observer_pc[1] + s * d[1],
                 observer_pc[2] + s * d[2],
             ];
-            let place = st.place(pos, t_myr);
+            let place = st.place(pos, age_s / MILLION_YEARS);
             let (gas, feh) = st.env.gas_pc3(place);
             let da = gas * m::pow(10.0, feh) * ds / sky.gas_per_av_msun_pc2;
             let a_mid = a_v + 0.5 * da;
@@ -270,7 +310,7 @@ pub fn glow(
             let bin = m::round(place.r_kpc / set.mix_bin_kpc) as i64;
             let mut cache = mixes.borrow_mut();
             let mix = cache.entry(bin).or_insert_with(|| {
-                let pts = st.light_points(bin as f64 * set.mix_bin_kpc, t_myr);
+                let pts = st.light_points(bin as f64 * set.mix_bin_kpc, age_s / MILLION_YEARS);
                 mix_of(&pts, classes, bands, limit, pc_m)
             });
             // Faintest absolute magnitude still drawn at this distance.

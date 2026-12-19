@@ -212,10 +212,10 @@ crates/sse-cosmos/src/origin.rs::disc_origin
 crates/sse-cosmos/src/origin.rs::disc_weight
 crates/sse-cosmos/src/origin.rs::from_remains
 crates/sse-cosmos/src/pairs.rs::a_from_period
-crates/sse-cosmos/src/pairs.rs::at
 crates/sse-cosmos/src/pairs.rs::draw
 crates/sse-cosmos/src/pairs.rs::log_period
 crates/sse-cosmos/src/pairs.rs::mass_ratio
+crates/sse-cosmos/src/pairs.rs::mass_row
 crates/sse-cosmos/src/pairs.rs::period_from_a
 crates/sse-cosmos/src/pairs.rs::shares
 crates/sse-cosmos/src/patch.rs::alpha_fe_ism
@@ -242,7 +242,6 @@ crates/sse-cosmos/src/star_tree.rs::class_miss
 crates/sse-cosmos/src/star_tree.rs::class_mix
 crates/sse-cosmos/src/stars.rs::at
 crates/sse-cosmos/src/stars.rs::birth
-crates/sse-cosmos/src/stars.rs::birth_cdf
 crates/sse-cosmos/src/stars.rs::cell_at
 crates/sse-cosmos/src/stars.rs::complete
 crates/sse-cosmos/src/stars.rs::complete_remains
@@ -251,6 +250,7 @@ crates/sse-cosmos/src/stars.rs::from_grid
 crates/sse-cosmos/src/stars.rs::imf_quantile
 crates/sse-cosmos/src/stars.rs::lifetime_gyr
 crates/sse-cosmos/src/stars.rs::remains_weights_at
+crates/sse-cosmos/src/stars.rs::ring_of
 crates/sse-cosmos/src/stars.rs::velocity
 crates/sse-cosmos/src/stars.rs::xyz
 crates/sse-cosmos/src/structure.rs::curve_table
@@ -627,7 +627,7 @@ crates/sse-sense/src/lib.rs::snr_photon
 crates/sse-sense/src/reach.rs::furthest
 crates/sse-sift/src/classify.rs::axis_pos
 crates/sse-sift/src/sifter.rs::score
-crates/sse-sky/src/glow.rs::class_radii
+crates/sse-sky/src/glow.rs::class_brightest
 crates/sse-sky/src/glow.rs::from_lb
 crates/sse-sky/src/glow.rs::glow
 crates/sse-sky/src/glow.rs::mag_per_arcsec2_ab

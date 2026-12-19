@@ -163,8 +163,19 @@ impl PairStarts {
     /// A table value at a primary mass and log period (log-mass and linear
     /// in log period between the points).
     fn at(&self, t: &[Vec<f64>], cols: &[f64], m1: f64, log_p: f64) -> f64 {
+        self.at_row(t, cols, self.mass_row(m1), log_p)
+    }
+
+    /// Where a primary mass falls among the table's masses (row and share
+    /// of the way to the next, in log mass), for `at_row`.
+    fn mass_row(&self, m1: f64) -> (usize, f64) {
         let lm: Vec<f64> = self.masses.iter().map(|x| m::log10(*x)).collect();
-        let (i, fi) = locate(&lm, m::log10(m1));
+        locate(&lm, m::log10(m1))
+    }
+
+    /// `at` with the primary's row already found (`mass_row`), so a loop
+    /// over periods at one mass finds it once.
+    fn at_row(&self, t: &[Vec<f64>], cols: &[f64], (i, fi): (usize, f64), log_p: f64) -> f64 {
         let (j, fj) = locate(cols, log_p);
         let row = |r: &Vec<f64>| {
             if cols.len() < 2 {
@@ -173,7 +184,7 @@ impl PairStarts {
                 lerp(r[j], r[j + 1], fj)
             }
         };
-        if lm.len() < 2 {
+        if self.masses.len() < 2 {
             return row(&t[0]);
         }
         lerp(row(&t[i]), row(&t[i + 1]), fi)
@@ -221,7 +232,8 @@ impl PairStarts {
         // Fine steps; the shape is linear between the table's columns.
         const N: usize = 160;
         let step = (hi - lo) / N as f64;
-        let f = |x: f64| self.at(&self.per_decade, &self.log_p, m1, x).max(0.0);
+        let row = self.mass_row(m1);
+        let f = |x: f64| self.at_row(&self.per_decade, &self.log_p, row, x).max(0.0);
         let mut cum = [0.0_f64; N + 1];
         for k in 0..N {
             let (a, b) = (lo + k as f64 * step, lo + (k + 1) as f64 * step);
