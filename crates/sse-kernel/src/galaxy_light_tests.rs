@@ -34,7 +34,7 @@ fn the_summary_is_its_parts_and_the_parts_close_on_the_history() {
     assert_eq!(n["kind"], "galaxy");
     let sum = f(&n["summary"]["seen_w"]);
     let mut parts = 0.0;
-    let (mut rings, mut remains) = (0, 0);
+    let (mut rings, mut remains, mut sats) = (0, 0, 0);
     for c in n["children"].as_array().unwrap() {
         match c["part"].as_str().unwrap() {
             "ring" => {
@@ -45,6 +45,14 @@ fn the_summary_is_its_parts_and_the_parts_close_on_the_history() {
             "remains" => {
                 remains += 1;
                 parts += f(&c["per_msun"]["seen_w"]) * f(&c["stars_msun"]);
+            }
+            "satellite" => {
+                sats += 1;
+                parts += f(&c["light"]["seen_w"]);
+                // A whole dwarf sits round its host, inside a few hundred kpc.
+                let at = c["at_kpc"].as_array().unwrap();
+                let r = at.iter().map(|x| f(x) * f(x)).sum::<f64>().sqrt();
+                assert!(r < 1000.0 && f(&c["half_kpc"]) > 0.0, "{c}");
             }
             p => panic!("unknown part {p}"),
         }
@@ -72,7 +80,12 @@ fn the_summary_is_its_parts_and_the_parts_close_on_the_history() {
         (3.0e9..2.0e11).contains(&l),
         "{l:e} L☉ seen, after dust; remains {remains}"
     );
-    eprintln!("home: {l:e} L☉ seen, closure {share}, {rings} rings, {remains} remains");
+    eprintln!(
+        "home: {l:e} L☉ seen, closure {share}, {rings} rings, {remains} remains, {sats} satellites"
+    );
+    // A Milky-Way-sized host keeps some whole dwarfs round it (the Milky Way
+    // has dozens; Drlica-Wagner et al. 2020).
+    assert!(sats >= 1, "no satellites");
 }
 
 #[test]

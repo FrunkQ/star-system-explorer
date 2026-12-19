@@ -36,7 +36,8 @@ const stream: GalaxyLightPart = {
     [22, 5, 3, 1, 1, 1, 0, 0, 0, 2e8],
   ],
 };
-const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
+const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, light: part(3e33, [1, 0.85, 0.7]) };
+const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream, sat], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
 const spiral = (off: number) => Array.from({ length: 80 }, (_, i) => [1.5 * Math.exp(0.035 * i), off + 0.12 * i] as [number, number]);
 const chartOf = (marks: unknown[]) =>
   ({ key: "test", halo: "test", arms: [spiral(0), spiral(Math.PI)], arm_contrast: 0.6, disc_kpc: 3, barred: false, at_gyr: 13.8, assembly: { marks } }) as unknown as GalaxyChart;
@@ -47,17 +48,18 @@ const partsIn = (band: "visible" | "infrared") => {
   const ringSum = rings.reduce((s, r) => (r.part === "ring" ? s + (band === "visible" ? r.old.seen_w + r.young.seen_w : r.old.bands.infrared + r.young.bands.infrared) : s), 0);
   const b = band === "visible" ? 5e35 : 1e36;
   const st = (band === "visible" ? 1e26 : 2e26) * 3e8;
-  return { disc: k * ringSum, bulge: k * b, remains: k * st };
+  return { disc: k * ringSum, bulge: k * b, remains: k * st, satellites: k * (band === "visible" ? 3e33 : 6e33) };
 };
 
 test("the emitters carry exactly the light of the kernel's parts, in each band", () => {
   for (const band of ["visible", "infrared"] as const) {
     const c = galaxyLightCloud(chartOf([]), light().light, band);
     const want = partsIn(band);
-    const total = want.disc + want.bulge + want.remains;
+    const total = want.disc + want.bulge + want.remains + want.satellites;
     assert.ok(Math.abs(sum(c.lum) / total - 1) < 1e-9, `${band}: ${sum(c.lum)} vs ${total}`);
     assert.ok(Math.abs(c.shares.bulge - want.bulge / total) < 1e-9);
     assert.ok(Math.abs(c.shares.remains - want.remains / total) < 1e-9);
+    assert.ok(Math.abs(c.shares.satellites - want.satellites / total) < 1e-9);
     assert.ok(c.reach_kpc > 22, "the stream reaches past the disc");
   }
 });

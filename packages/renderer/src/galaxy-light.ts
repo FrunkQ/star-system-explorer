@@ -188,7 +188,7 @@ export interface GalaxyLightCloud {
   lum: Float64Array;
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
-  shares: { disc: number; bulge: number; remains: number };
+  shares: { disc: number; bulge: number; remains: number; satellites: number };
   band: GalaxyBand;
   /** Furthest light from the centre, kpc (the remains reach past the disc). */
   reach_kpc: number;
@@ -250,6 +250,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   let disc = 0;
   let bulge = 0;
   let remains = 0;
+  let satellites = 0;
   const children = light.children ?? [];
   // Each population's surface brightness at its rings' middles, so a ring's light falls across it as its neighbours
   // say (log-linear between middles) instead of lying flat in steps: it moves light inside a ring, never between rings.
@@ -373,6 +374,18 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const s = S.bulge_sigmas[i]! * Math.max(0.05, ch.half_kpc);
         out.push({ x: 0, y: 0, z: 0, c: [s * s, s * s, (s * S.bulge_flat) ** 2, 0, 0, 0], out: S.bulge_shares[i]! * total, rgb });
       }
+    } else if (ch.part === "satellite") {
+      // A whole dwarf: two round Gaussians holding its light, a core and a wider skirt, together with about half the
+      // light inside its half-light radius (a two-Gaussian stand-in for an exponential profile; fudge row "True galaxy
+      // shapes"), flattened a little as dwarfs are.
+      const { out: total, rgb } = partIn(ch.light, band);
+      if (!(total > 0)) continue;
+      satellites += total;
+      const [x, y, z] = ch.at_kpc;
+      for (const [k, share] of [[0.45, 0.5], [1.1, 0.5]] as const) {
+        const s = k * Math.max(0.02, ch.half_kpc);
+        out.push({ x, y, z, c: [s * s, s * s, (0.7 * s) ** 2, 0, 0, 0], out: share * total, rgb });
+      }
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);
       if (!(per > 0)) continue;
@@ -407,8 +420,9 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     lum[i] = e.out;
     reach = Math.max(reach, Math.hypot(e.x, e.y, e.z) + 2 * s);
   }
-  const total = disc + bulge + remains;
-  return { at, sigma, rgb, shape, lum, total, shares: { disc: disc / (total || 1), bulge: bulge / (total || 1), remains: remains / (total || 1) }, band, reach_kpc: reach };
+  const total = disc + bulge + remains + satellites;
+  const of = (x: number) => x / (total || 1);
+  return { at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites) }, band, reach_kpc: reach };
 }
 
 /**
@@ -497,7 +511,7 @@ export function lightFacePicture(cloud: GalaxyLightCloud, width: number, outer_k
 /** Words for the band: what is drawn, from what. */
 export function galaxyLightWords(cloud: GalaxyLightCloud): string {
   const pc = (x: number) => `${Math.round(100 * x)}%`;
-  const parts = `the disc ${pc(cloud.shares.disc)}, the bulge ${pc(cloud.shares.bulge)}${cloud.shares.remains > 0.0005 ? `, the streams and shells of torn satellites ${pc(cloud.shares.remains)}` : ""}`;
+  const parts = `the disc ${pc(cloud.shares.disc)}, the bulge ${pc(cloud.shares.bulge)}${cloud.shares.remains > 0.0005 ? `, the streams and shells of torn satellites ${pc(cloud.shares.remains)}` : ""}${cloud.shares.satellites > 0.0005 ? `, the dwarf galaxies still round it ${pc(cloud.shares.satellites)}` : ""}`;
   switch (cloud.band) {
     case "visible":
       return `Visible light in true colour, metered by the camera: every ring's stars by its own history of star formation (young stars blue, gathering in the arms' clouds; old stars warm), dimmed by the dust in its own gas; ${parts}.`;

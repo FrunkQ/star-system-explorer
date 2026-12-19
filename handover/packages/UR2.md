@@ -68,6 +68,20 @@ measured near the Sun), from its inner gas and metals (metal ratio 6 at the midd
 reddened and the inner disc flat. Kernel physics, not tuned here. The Infrared lens chip names the band "Thermal
 infrared" while the galaxy's note says near infrared (2.2 µm): the lens list is the frame's.
 
+## UR2b part 1: the dwarfs still whole (19 Dec)
+
+Alex, 19 Dec 12:44: "Will this have galaxy remnants showing like dwarf galaxies and streams. We did have them once."
+The satellites were drawn only in Galaxies nearby (`satellites_seen`). Now the host's own light holds them: the feed
+keeps every member that was a satellite for some of its life (`remains::Satellite`: its orbit's record, its own births,
+its half-light radius; not sent with the chart), `Fate::bound_at(t)` says where it was and the share of its stars still
+bound, and `scene_node` lists each whole one as a child `satellite` with its address (a place), place, size and light
+(its own births through the sky's population, no dust). The summary is still the sum of the children. The sample
+universe's galaxy has 28 now, the brightest about 6×10⁶ L☉ at 137 kpc; g3's has 30. At the disc's exposure they are
+honestly faint (surface brightness thousands of times under the disc's); a longer exposure shows them.
+
+Goldens moved on purpose: area `tests/golden/areas/scene.jsonl` (the summary gains the dwarfs' light, about 0.2%).
+`infall.rs` binds an orbit's start once (`x0`, `v0`), so the years-names ledger shrinks by 4.
+
 ## Found on the way
 
 - `scripts/audit-old-shapes.py` reads a Rust file only up to its first `#[cfg(test)]`. `crates/sse-kernel/src/cosmos.rs` has

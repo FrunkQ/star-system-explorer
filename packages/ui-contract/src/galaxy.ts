@@ -161,7 +161,10 @@ export type GalaxyLightPart =
   | { part: "ring"; index: number; inner_kpc: number; outer_kpc: number; tau_v: number; metal_ratio: number; young: LightPart; old: LightPart }
   | { part: "bulge"; half_kpc: number; light: LightPart }
   /** What a torn satellite lost: its light per M☉, and blobs `[x, y, z, cxx, cyy, czz, cxy, cxz, cyz, stars]` (kpc, kpc², M☉). */
-  | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] };
+  | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] }
+  /** UR2b: a dwarf galaxy still whole round its host, where it was then (kpc, the host's frame), its stars' half-light
+   * radius and its light; its address is its own place. */
+  | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart };
 
 /** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
 export interface GalaxyLight {

@@ -323,6 +323,39 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             }
         }
     }
+    // Satellites (UR2b): each whole dwarf where it was at this time, its own
+    // galaxy's stars still bound, as their own light (no dust: a dwarf's
+    // gas is thin). Each is a place: its address is its progenitor's.
+    let mut sats_json = vec![];
+    if let Some(asm) = &g.assembled {
+        for s in &asm.satellites {
+            let Some((pos, kept)) = s.at(at) else {
+                continue;
+            };
+            let born: Vec<(f64, f64)> = s
+                .births
+                .iter()
+                .filter(|b| b.born() < at)
+                .map(|b| (at - b.born(), b.stars * kept))
+                .collect();
+            let stars = keep * born.iter().map(|b| b.1).sum::<f64>();
+            if stars <= 0.0 {
+                continue;
+            }
+            let p = Part {
+                spec: light(&ssp, &grid, &born, 0.0)?,
+                sfr: young_rate(&born),
+                stars,
+                gas: 0.0,
+            };
+            total.add(&p, 1.0);
+            sats_json.push(serde_json::json!({
+                "part": "satellite", "address": s.from,
+                "at_kpc": pos, "half_kpc": s.half_kpc,
+                "light": p.json(&grid, eye)?,
+            }));
+        }
+    }
     // Closure (section 6): the parts' starlight before dust against the
     // galaxy's own history, the light the sky reads it by from afar.
     let undimmed = |born: &[(f64, f64)]| light(&ssp, &grid, born, 0.0);
@@ -358,6 +391,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
         let mut children = rings_json;
         children.push(serde_json::json!({ "part": "bulge", "half_kpc": a.bulge_half_kpc, "light": bp.json(&grid, eye)? }));
         children.extend(remains_json);
+        children.extend(sats_json);
         out["children"] = serde_json::Value::Array(children);
     }
     Ok(out)

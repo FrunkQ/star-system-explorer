@@ -458,6 +458,10 @@ pub struct Assembled {
     /// The settings the components' shapes are read with (not sent).
     #[serde(skip)]
     pub shapes_with: Option<(OrbitParams, crate::remains::RemainsParams)>,
+    /// UR2b: every member that was a satellite for some of its life (not
+    /// sent; the scene node's light reads it).
+    #[serde(skip)]
+    pub satellites: Vec<crate::remains::Satellite>,
 }
 
 /// The host's running state the feed acts on (galaxy.rs steps it).
@@ -765,8 +769,10 @@ pub fn with_remains(
     seed: sse_core::Seed,
 ) {
     let comps = crate::remains::components(&fed.members, &fed.arrivals, gp, rings, rp, seed);
+    let sats = crate::remains::satellites(&fed.members, gp, rings, rp, seed);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.components = comps;
+        a.satellites = sats;
         a.shapes_with = Some((op.clone(), rp.clone()));
     }
 }

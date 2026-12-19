@@ -287,8 +287,7 @@ pub fn components(
         if w <= 0.0 {
             continue;
         }
-        let stop = f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr);
-        let births = births_of(mb, gp, rings, rp, seed, stop);
+        let births = births_of(mb, gp, rings, rp, seed, stop_of(f));
         out.push(Component {
             from: from.clone(),
             fell_gyr: mb.progenitor.t_infall_gyr,
@@ -304,6 +303,64 @@ pub fn components(
             lost,
             path: f.path.clone(),
             births,
+        });
+    }
+    out
+}
+
+/// When a member stopped forming stars: quenched, or the end of its follow.
+fn stop_of(f: &crate::infall::Fate) -> f64 {
+    f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr)
+}
+
+/// A satellite still whole for some of its life (UR2b): its orbit's record,
+/// its own galaxy's births and its stars' half-light radius, so the host's
+/// light can show it where it was at any time while it was bound.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Satellite {
+    /// The progenitor's address.
+    pub from: String,
+    pub fate: crate::infall::Fate,
+    pub births: Vec<Birth>,
+    /// Half its stars' light lies inside this, kpc (1.68 disc scale lengths,
+    /// an exponential disc's half-light radius).
+    pub half_kpc: f64,
+}
+
+impl Satellite {
+    /// Where it was and its stars still bound (M☉ formed, scaled by the
+    /// share kept), at `t` on the galaxy's clock; none once it is gone.
+    pub fn at(&self, t: f64) -> Option<([f64; 3], f64)> {
+        self.fate.bound_at(t)
+    }
+}
+
+/// Every member that was a satellite for some of its life, with what the
+/// light needs to draw it then.
+pub fn satellites(
+    members: &[Member],
+    gp: &GalaxyParams,
+    rings: &RingParams,
+    rp: &RemainsParams,
+    seed: Seed,
+) -> Vec<Satellite> {
+    let mut out = vec![];
+    for mb in members {
+        let f = &mb.fate;
+        if f.track.is_empty() {
+            continue;
+        }
+        let stop = stop_of(f);
+        let births = births_of(mb, gp, rings, rp, seed, stop);
+        if births.iter().map(|b| b.stars).sum::<f64>() < rp.min_stars_msun {
+            continue;
+        }
+        let half_kpc = 1.68 * crate::feed::state_at(&mb.galaxy, stop).disc_kpc.max(0.01);
+        out.push(Satellite {
+            from: mb.progenitor.address.clone(),
+            fate: f.clone(),
+            births,
+            half_kpc,
         });
     }
     out
