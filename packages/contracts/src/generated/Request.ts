@@ -238,7 +238,23 @@ edits?: unknown[],
  * A halo cell's index (from `halo_cell`): `halo` is then one of its
  * catalogued haloes (`halo:3` or its full address), with its own history.
  */
-cell?: [bigint, bigint, bigint], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, 
+cell?: [bigint, bigint, bigint], } | { "op": "scene_node", 
+/**
+ * The node's address: `home`, or a galaxy's halo address.
+ */
+address: string, 
+/**
+ * 0: the summary alone; 1: its parts as well.
+ */
+detail?: number, 
+/**
+ * When, in whole seconds from the origin on the one time axis (default now).
+ */
+at_s?: number, 
+/**
+ * History edits to preview, as `galaxy_chart` takes them.
+ */
+edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, 
 /**
  * With `haloes`: the smallest halo drawn, solar masses (never below
  * the pack's floor), so a bigger cube can keep to the brighter ones.

@@ -90,6 +90,9 @@ mod from_star_tests;
 mod galaxies;
 #[cfg(test)]
 mod galaxy_ink_tests;
+mod galaxy_light;
+#[cfg(test)]
+mod galaxy_light_tests;
 mod giant_colour;
 mod glow;
 mod ground;

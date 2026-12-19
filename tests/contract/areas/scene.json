@@ -1,0 +1,8 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "gz", "seed": "gz"},
+ {"op": "scene_node", "address": "home"},
+ {"op": "scene_node", "address": "u:gz/cell:0.0.0/halo:0", "at_s": 284018400000000000},
+ {"op": "scene_node", "address": "sys:sol"},
+ {"op": "scene_node", "address": "home", "detail": 2}
+]

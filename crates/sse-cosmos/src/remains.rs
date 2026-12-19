@@ -48,6 +48,13 @@ pub struct Birth {
     pub k40_fe: f64,
 }
 
+impl Birth {
+    /// When the bin's stars formed, in the galaxy's time unit (as `Disc::time`).
+    pub fn born(&self) -> f64 {
+        self.t_gyr
+    }
+}
+
 /// A torn satellite's stars in the host.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Component {
@@ -321,7 +328,7 @@ fn births_of(
     };
     let d = crate::rings::evolve(&mb.galaxy, gp, &p, seed, &addr);
     let steps = d.states.first().map_or(0, |s| s.len());
-    let t_first = d.t_start_gyr;
+    let t_first = d.time(0);
     let span = (stop - t_first).max(1.0e-3);
     let nb = rp.birth_bins.max(1) as usize;
     let mut bins = vec![Birth::default(); nb];
@@ -517,6 +524,135 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
         ));
     }
     Shapes { t_gyr: t, pieces }
+}
+
+/// One soft blob of a component's stars at a time, for the picture (UR2,
+/// one render engine design section 5): a centre (kpc, the host's frame,
+/// +z along the disc's spin), a covariance (kpc², xx yy zz xy xz yz) and its
+/// stars (M☉). The blobs of a piece hold the piece's whole mass.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Blob {
+    /// The component's index in the galaxy's list.
+    pub component: usize,
+    /// `stream`, `shell` or `mixed remains`.
+    pub kind: &'static str,
+    pub at: [f64; 3],
+    pub cov: [f64; 6],
+    pub stars: f64,
+}
+
+/// Every component's shapes at `t` as blobs of light.
+// plumbing: geometry; each piece's own density (above) read as a few
+// Gaussians holding the same mass.
+pub fn blobs(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> Vec<Blob> {
+    let mut out = vec![];
+    for (i, p) in shapes(comps, op, rp, t).pieces {
+        match p {
+            Piece::Stream {
+                mass, sigma, blobs, ..
+            } => {
+                let s2 = sigma * sigma;
+                let each = mass / blobs.len().max(1) as f64;
+                for c in blobs {
+                    out.push(Blob {
+                        component: i,
+                        kind: "stream",
+                        at: c,
+                        cov: [s2, s2, s2, 0.0, 0.0, 0.0],
+                        stars: each,
+                    });
+                }
+            }
+            Piece::Shell {
+                mass,
+                b,
+                w,
+                dir,
+                cap,
+                ..
+            } => {
+                // The cap's mass falls as e^((cos θ − 1)/cap): rings of equal
+                // steps in 1 − cos θ out to four e-folds, six blobs each, and
+                // one on the axis; each blob as wide as its ring step across
+                // and the shell's width through it.
+                let e1 = if dir[2].abs() < 0.9 {
+                    [0.0, 0.0, 1.0]
+                } else {
+                    [1.0, 0.0, 0.0]
+                };
+                let mut u = [
+                    dir[1] * e1[2] - dir[2] * e1[1],
+                    dir[2] * e1[0] - dir[0] * e1[2],
+                    dir[0] * e1[1] - dir[1] * e1[0],
+                ];
+                let nu = m::sqrt(dot(u, u)).max(1.0e-12);
+                u = [u[0] / nu, u[1] / nu, u[2] / nu];
+                let v = [
+                    dir[1] * u[2] - dir[2] * u[1],
+                    dir[2] * u[0] - dir[0] * u[2],
+                    dir[0] * u[1] - dir[1] * u[0],
+                ];
+                let rings = 4;
+                let step = (4.0 * cap).min(2.0) / rings as f64;
+                let mut parts: Vec<([f64; 3], f64, f64)> = vec![];
+                for k in 0..rings {
+                    let q = (k as f64 + 0.5) * step;
+                    let ct = 1.0 - q;
+                    let st = m::sqrt((1.0 - ct * ct).max(0.0));
+                    let wgt = m::exp(-q / cap) * step;
+                    let n = if k == 0 { 1 } else { 6 };
+                    let across = b
+                        * (if k == 0 {
+                            m::sqrt(2.0 * step)
+                        } else {
+                            step / st.max(1.0e-3)
+                        });
+                    for j in 0..n {
+                        let a = 2.0 * m::PI * (j as f64 + 0.5 * (k % 2) as f64) / n as f64;
+                        let (ca, sa) = (m::cos(a), m::sin(a));
+                        let d = [
+                            ct * dir[0] + st * (ca * u[0] + sa * v[0]),
+                            ct * dir[1] + st * (ca * u[1] + sa * v[1]),
+                            ct * dir[2] + st * (ca * u[2] + sa * v[2]),
+                        ];
+                        parts.push((
+                            [b * d[0], b * d[1], b * d[2]],
+                            wgt / n as f64,
+                            (0.5 * across).max(w),
+                        ));
+                    }
+                }
+                let total: f64 = parts.iter().map(|p| p.1).sum::<f64>().max(1.0e-300);
+                for (at, wgt, s) in parts {
+                    let s2 = s * s;
+                    out.push(Blob {
+                        component: i,
+                        kind: "shell",
+                        at,
+                        cov: [s2, s2, s2, 0.0, 0.0, 0.0],
+                        stars: mass * wgt / total,
+                    });
+                }
+            }
+            Piece::Mixed { mass, a, b, .. } => {
+                // Density as 1/r² between a and b holds equal mass in equal
+                // steps of radius: four nested round blobs, each with its
+                // step's middle radius as its rms (√3 σ).
+                for k in 0..4 {
+                    let r = a + (b - a) * (k as f64 + 0.5) / 4.0;
+                    let s2 = r * r / 3.0;
+                    out.push(Blob {
+                        component: i,
+                        kind: "mixed remains",
+                        at: [0.0; 3],
+                        cov: [s2, s2, s2, 0.0, 0.0, 0.0],
+                        stars: mass / 4.0,
+                    });
+                }
+            }
+        }
+    }
+    out
 }
 
 impl Piece {

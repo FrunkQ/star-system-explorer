@@ -1650,7 +1650,7 @@ pub(crate) fn read_neutron_star(
 
 /// The light table the pair reads draw with: one place it is taken (the
 /// shipped table, until the light door gives this file the one in force).
-fn light_table() -> sse_light::LightTable {
+pub(crate) fn light_table() -> sse_light::LightTable {
     sse_light::LightTable::base()
 }
 

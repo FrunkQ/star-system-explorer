@@ -61,6 +61,8 @@ pub const FAMILIES: &[&str] = &[
     "station",
     // Reactant mixes: the most a mix can give (YD17a).
     "mix",
+    // A galaxy's light past its stars' own (UR2).
+    "galaxy",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries
