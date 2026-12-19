@@ -1,6 +1,6 @@
 // U7 in a real browser, against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/biosphere.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// The Life screen opens on the example Earth: ten named epochs on the
+// The Life screen opens on the example Earth (a chart world, Tarn, chosen first has none yet): ten named epochs on the
 // timeline, a food web, a confident scan. Picking an epoch tells its story in
 // the chosen lens. Europa's scan is blind to the ice and its hook says hidden
 // life; the red-dwarf desert is a false alarm. Selecting Tarn asks the kernel
@@ -8,7 +8,7 @@
 // example. On a phone the screen menu reaches it and nothing overflows.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { chooseWorld, go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -24,6 +24,8 @@ try {
     collectErrors(gm, errors);
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+    // The Life screen is a world's: choose Tarn on the level line, which has no biosphere yet, so the example shows.
+    await chooseWorld(gm, "Tarn");
     await go(gm, "life");
     await gm.waitForSelector("[data-biosphere='fixture:earth']", { timeout: 15000 });
     const bio = gm.locator(".bio");
@@ -111,6 +113,7 @@ try {
     collectErrors(phone, errors, "phone");
     await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+    await chooseWorld(phone, "Tarn");
     await go(phone, "life");
     await phone.waitForSelector("[data-biosphere='fixture:earth']", { timeout: 15000 });
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

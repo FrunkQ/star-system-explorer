@@ -52929,6 +52929,584 @@
         ],
         "family": "sse.mix",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "NH": 1.9e+25,
+                  "S": 0.0021,
+                  "X": 0.7438,
+                  "mH": 1.6735575e-27,
+                  "tau": 0.045243574507156034,
+                  "tolerance": 1e-9,
+                  "z": 1.0
+                },
+                {
+                  "NH": 1.9e+25,
+                  "S": 0.0105,
+                  "X": 0.7438,
+                  "mH": 1.6735575e-27,
+                  "tau": 0.3393268088036703,
+                  "tolerance": 1e-9,
+                  "z": 1.5
+                },
+                {
+                  "NH": 1.9e+25,
+                  "S": 0.0002,
+                  "X": 0.7438,
+                  "mH": 1.6735575e-27,
+                  "tau": 0.00043089118578243846,
+                  "tolerance": 1e-9,
+                  "z": 0.1
+                }
+              ],
+              "explain": {
+                "curious": "Dust is a little of every gas cloud: about one grain per hundred thousand million atoms of hydrogen, more where the gas is rich in metals. Looking through a galaxy's disc, the more gas, the more the starlight behind it is dimmed.",
+                "science": "The dust per hydrogen atom is measured along sight lines in our galaxy (Bohlin et al. 1978) and scales with the metals; one magnitude is an optical depth of 2.5/ln 10. A face-on disc's column is its surface density."
+              },
+              "formula": "tau = S * X / mH / NH * z * ln(10) * 2 / 5",
+              "inputs": {
+                "NH": {
+                  "kind": "model.columns_per_av",
+                  "name": "hydrogen atoms per square metre for one magnitude in V",
+                  "unit": "m-2"
+                },
+                "S": {
+                  "kind": "galaxy.gas_surface_density",
+                  "name": "gas on each square metre of the disc",
+                  "unit": "kg m-2"
+                },
+                "X": {
+                  "kind": "model.hydrogen_share",
+                  "name": "hydrogen's share of the gas by mass",
+                  "unit": "1"
+                },
+                "mH": {
+                  "kind": "model.hydrogen_atom",
+                  "name": "a hydrogen atom's mass",
+                  "unit": "kg"
+                },
+                "z": {
+                  "kind": "galaxy.metal_ratio",
+                  "name": "gas's metals over the Sun's",
+                  "unit": "1"
+                }
+              },
+              "name": "How much a galaxy disc's dust dims visible light, looking straight through",
+              "outputs": {
+                "tau": {
+                  "kind": "galaxy.dust_depth_v",
+                  "name": "optical depth in V straight through the disc",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1086/156357",
+                "text": "Bohlin, Savage and Drake 1978, ApJ 224, 132",
+                "where": "N_H/E(B−V) with R_V = 3.1"
+              }
+            },
+            "id": "sse.galaxy.dust_depth",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "galaxy.gas_surface_density"
+              },
+              {
+                "letter": "z",
+                "port": "galaxy.metal_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "tau",
+                "port": "galaxy.dust_depth_v"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.7438,
+                "description": "hydrogen's share of the gas by mass (Asplund et al. 2009)",
+                "letter": "X",
+                "param": "hydrogen_share",
+                "range": [
+                  0.7,
+                  0.76
+                ]
+              },
+              {
+                "default": 1.6735575e-27,
+                "description": "a hydrogen atom's mass, kg",
+                "letter": "mH",
+                "param": "hydrogen_atom",
+                "range": [
+                  1.6735575e-27,
+                  1.6735575e-27
+                ]
+              },
+              {
+                "default": 1.9e+25,
+                "description": "hydrogen atoms per square metre for one magnitude of dimming in V at the Sun's metals (Bohlin et al. 1978)",
+                "letter": "NH",
+                "param": "columns_per_av",
+                "range": [
+                  1.5e+25,
+                  2.5e+25
+                ]
+              }
+            ],
+            "references": [
+              "Bohlin, R. C., Savage, B. D. and Drake, J. F. 1978, ApJ 224, 132: a survey of interstellar H I from L-alpha absorption measurements; N(H I + H2)/E(B−V) = 5.8e21 cm⁻² mag⁻¹, so N_H/A_V = 1.9e21 cm⁻² mag⁻¹ at R_V = 3.1. doi:10.1086/156357",
+              "Asplund, M., Grevesse, N., Sauval, A. J. and Scott, P. 2009, ARA&A 47, 481: the chemical composition of the Sun; X = 0.7438 at the start. doi:10.1146/annurev.astro.46.060407.145222"
+            ],
+            "shown": "τ_V = (Σ X / m_H) / (N_H/A_V) × Z/Z☉ × ln10 / 2.5",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 1.0,
+                  "b": 0.0,
+                  "t": 0.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "a": 0.6321205588285577,
+                  "b": 0.0,
+                  "t": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "a": 0.289498562046025,
+                  "b": 1.0,
+                  "t": 0.5,
+                  "tolerance": 1e-9
+                },
+                {
+                  "a": 0.25932284969987185,
+                  "b": 0.2,
+                  "t": 3.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "A galaxy's stars sit among its dust, not behind it, so some light starts near the front and gets out easily and some starts at the back. The youngest stars are still wrapped in the clouds they were born from, so they are dimmed more.",
+                "science": "For emitters and absorbers mixed evenly in a slab of optical depth τ, the light out is (1 − e^−τ)/τ of the light made (Disney et al. 1989). Stars younger than about 10 Myr see their birth cloud as a screen in front (Charlot and Fall 2000)."
+              },
+              "formula": "a = exp(-b) * (if t <= 0 then 1 else -expm1(-t) / t)",
+              "inputs": {
+                "b": {
+                  "kind": "galaxy.birth_cloud_depth",
+                  "name": "optical depth of the cloud the stars were born in, at this wavelength",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "galaxy.dust_depth",
+                  "name": "optical depth of the disc's dust at this wavelength, straight through",
+                  "unit": "1"
+                }
+              },
+              "name": "Share of a disc's starlight that gets out past its dust",
+              "outputs": {
+                "a": {
+                  "kind": "galaxy.light_out_share",
+                  "name": "share of the light that gets out",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/239.3.939",
+                "text": "Disney, Davies and Phillipps 1989, MNRAS 239, 939; Charlot and Fall 2000, ApJ 539, 718",
+                "where": "the uniform slab; the birth clouds"
+              }
+            },
+            "id": "sse.galaxy.dust_attenuation",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "galaxy.dust_depth"
+              },
+              {
+                "letter": "b",
+                "port": "galaxy.birth_cloud_depth"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "galaxy.light_out_share"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Disney, M., Davies, J. and Phillipps, S. 1989, MNRAS 239, 939: are galaxy discs optically thick?; stars and dust mixed in a uniform slab let out (1 − e^−τ)/τ of the light. doi:10.1093/mnras/239.3.939",
+              "Charlot, S. and Fall, S. M. 2000, ApJ 539, 718: a simple model for the absorption of starlight by dust in galaxies; stars younger than about 10 Myr stay in their birth clouds, with an extra optical depth near 1 in V. doi:10.1086/309250"
+            ],
+            "shown": "a = e^−τ_BC (1 − e^−τ) / τ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "age": 31557600000000.0,
+                  "b": 1.0,
+                  "tb": 1.0,
+                  "tl": 315576000000000.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "age": 1.57788e+16,
+                  "b": 0.0,
+                  "tb": 1.0,
+                  "tl": 315576000000000.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "New stars are born inside dark clouds of gas and dust. For the first few million years the cloud hides them, until their light and winds blow it away.",
+                "science": "Charlot and Fall's two-component model: a birth-cloud optical depth that applies only to stars younger than about 10 Myr, on top of the galaxy's own diffuse dust."
+              },
+              "formula": "b = if age < tl then tb else 0",
+              "inputs": {
+                "age": {
+                  "kind": "galaxy.population_age",
+                  "name": "age of the stars",
+                  "unit": "s"
+                },
+                "tb": {
+                  "kind": "model.birth_cloud_depth",
+                  "name": "birth cloud's optical depth in V",
+                  "unit": "1"
+                },
+                "tl": {
+                  "kind": "model.birth_cloud_life",
+                  "name": "how long the cloud lasts",
+                  "unit": "s"
+                }
+              },
+              "name": "How thick a young cluster's birth cloud still is",
+              "outputs": {
+                "b": {
+                  "kind": "galaxy.birth_cloud_depth_v",
+                  "name": "birth cloud's optical depth in V now",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1086/309250",
+                "text": "Charlot and Fall 2000, ApJ 539, 718",
+                "where": "section 4, τ̂_V^BC ≈ 1.0 for t ≤ 10⁷ yr"
+              }
+            },
+            "id": "sse.galaxy.birth_cloud_depth",
+            "inputs": [
+              {
+                "letter": "age",
+                "port": "galaxy.population_age"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "b",
+                "port": "galaxy.birth_cloud_depth_v"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "extra optical depth in V of a young population's birth cloud (Charlot and Fall 2000)",
+                "letter": "tb",
+                "param": "birth_cloud_depth",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              },
+              {
+                "default": 315576000000000.0,
+                "description": "how long stars stay in their birth cloud, s (about 10 Myr)",
+                "letter": "tl",
+                "param": "birth_cloud_life",
+                "range": [
+                  94672800000000.0,
+                  946728000000000.0
+                ]
+              }
+            ],
+            "references": [
+              "Charlot, S. and Fall, S. M. 2000, ApJ 539, 718: a simple model for the absorption of starlight by dust in galaxies; stars younger than about 10 Myr stay in their birth clouds, with an extra optical depth near 1 in V. doi:10.1086/309250"
+            ],
+            "shown": "τ_BC = τ_V,BC if age < t_BC, else 0",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 7.6e+32,
+                  "M": 9.94204935e+40,
+                  "a": 4126400760.623865,
+                  "bb": 5.029144217635572e-9,
+                  "sfr": 6.300890657084189e+22,
+                  "tolerance": 1e-9
+                },
+                {
+                  "L": 1e+33,
+                  "M": 1.98840987e+41,
+                  "a": 4126400760.623865,
+                  "bb": 5.029144217635572e-9,
+                  "sfr": 0.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "L": 2.61e+33,
+                  "M": 1.98840987e+39,
+                  "a": 4126400760.623865,
+                  "bb": 5.029144217635572e-9,
+                  "sfr": 6.300890657084189e+23,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Where a star orbits a black hole or a neutron star, gas pulled off it heats up until it shines in X-rays. Young heavy pairs come and go with star formation; old light pairs build up with the mass in stars.",
+                "science": "High-mass X-ray binaries scale with the star formation rate (Mineo et al. 2012), low-mass ones with the stellar mass (Gilfanov 2004); the two add."
+              },
+              "formula": "L = a * sfr + bb * M",
+              "inputs": {
+                "M": {
+                  "kind": "galaxy.stellar_mass",
+                  "name": "mass in stars",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "model.hmxb_per_sfr",
+                  "name": "X-rays of young binaries per unit of star formation",
+                  "unit": "J kg-1"
+                },
+                "bb": {
+                  "kind": "model.lmxb_per_mass",
+                  "name": "X-rays of old binaries per kilogram of stars",
+                  "unit": "W kg-1"
+                },
+                "sfr": {
+                  "kind": "galaxy.star_formation_rate",
+                  "name": "stars formed each second",
+                  "unit": "kg s-1"
+                }
+              },
+              "name": "X-rays from a galaxy's binary stars",
+              "outputs": {
+                "L": {
+                  "kind": "galaxy.xray_power",
+                  "name": "X-ray power, 0.5 to 8 keV",
+                  "unit": "W"
+                }
+              },
+              "source": {
+                "doi": "10.1111/j.1365-2966.2011.19862.x",
+                "text": "Mineo, Gilfanov and Sunyaev 2012, MNRAS 419, 2095; Gilfanov 2004, MNRAS 349, 146",
+                "where": "the L_X–SFR relation; the L_X–M★ relation"
+              }
+            },
+            "id": "sse.galaxy.xray_binaries",
+            "inputs": [
+              {
+                "letter": "sfr",
+                "port": "galaxy.star_formation_rate"
+              },
+              {
+                "letter": "M",
+                "port": "galaxy.stellar_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "galaxy.xray_power"
+              }
+            ],
+            "params": [
+              {
+                "default": 4126400760.623865,
+                "description": "X-rays of high-mass binaries per unit of star formation, W per kg/s (Mineo et al. 2012: 2.6e39 erg/s per M☉/yr)",
+                "letter": "a",
+                "param": "hmxb_per_sfr",
+                "range": [
+                  2063200380.3119326,
+                  8252801521.24773
+                ]
+              },
+              {
+                "default": 5.029144217635572e-9,
+                "description": "X-rays of low-mass binaries per kilogram of stars, W/kg (Gilfanov 2004: about 1e29 erg/s per M☉)",
+                "letter": "bb",
+                "param": "lmxb_per_mass",
+                "range": [
+                  2.514572108817786e-9,
+                  1.0058288435271144e-8
+                ]
+              }
+            ],
+            "references": [
+              "Mineo, S., Gilfanov, M. and Sunyaev, R. 2012, MNRAS 419, 2095: X-ray emission from star-forming galaxies I, high-mass X-ray binaries; L(0.5–8 keV) ≈ 2.6e39 erg/s per M☉/yr. doi:10.1111/j.1365-2966.2011.19862.x",
+              "Gilfanov, M. 2004, MNRAS 349, 146: low-mass X-ray binaries as a stellar mass indicator for the host galaxy; L(2–10 keV) ≈ 8.0e28 erg/s per M☉ (about 1e29 over 0.5–8 keV). doi:10.1111/j.1468-4004.2004.45229.x"
+            ],
+            "shown": "L_X = a SFR + b M★",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "h": "sheet/h"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 2.8843e-15,
+                  "Mg": 5.96522961e+30,
+                  "P": 5.397750988071752e+18,
+                  "X": 0.7438,
+                  "mH": 1.6735575e-27,
+                  "nu": 1420405751.768,
+                  "tolerance": 1e-9
+                },
+                {
+                  "A": 2.8843e-15,
+                  "Mg": 9.94204935e+39,
+                  "P": 8.996251646786253e+27,
+                  "X": 0.7438,
+                  "mH": 1.6735575e-27,
+                  "nu": 1420405751.768,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Every hydrogen atom can flip the spin of its electron, about once in ten million years, and give off a radio wave 21 cm long. A galaxy has so many atoms that its gas glows steadily in radio, reaching far past its stars.",
+                "science": "In the optically thin limit with a spin temperature far above hν/k (0.07 K), three quarters of the atoms are in the upper hyperfine level, each emitting hν A₁₀. Molecular gas is counted as atomic here (a fudge row)."
+              },
+              "formula": "P = 3 / 4 * h * nu * A * Mg * X / mH",
+              "inputs": {
+                "A": {
+                  "kind": "model.line_rate",
+                  "name": "21 cm line's spontaneous rate",
+                  "unit": "s-1"
+                },
+                "Mg": {
+                  "kind": "galaxy.gas_mass",
+                  "name": "gas mass",
+                  "unit": "kg"
+                },
+                "X": {
+                  "kind": "model.hydrogen_share",
+                  "name": "hydrogen's share of the gas",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "mH": {
+                  "kind": "model.hydrogen_atom",
+                  "name": "a hydrogen atom's mass",
+                  "unit": "kg"
+                },
+                "nu": {
+                  "kind": "model.line_frequency",
+                  "name": "21 cm line's frequency",
+                  "unit": "s-1"
+                }
+              },
+              "name": "Radio glow of a galaxy's hydrogen at 21 cm",
+              "outputs": {
+                "P": {
+                  "kind": "galaxy.hydrogen_line_power",
+                  "name": "power in the 21 cm line",
+                  "unit": "W"
+                }
+              },
+              "source": {
+                "doi": "10.1109/JRPROC.1958.286741",
+                "text": "Field 1958, Proc. IRE 46, 240",
+                "where": "three quarters of the atoms in the upper level when T_s ≫ 0.07 K"
+              }
+            },
+            "id": "sse.galaxy.hydrogen_line_power",
+            "inputs": [
+              {
+                "letter": "Mg",
+                "port": "galaxy.gas_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "P",
+                "port": "galaxy.hydrogen_line_power"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.7438,
+                "description": "hydrogen's share of the gas by mass (Asplund et al. 2009); all of it counted as atoms",
+                "letter": "X",
+                "param": "hydrogen_share",
+                "range": [
+                  0.7,
+                  0.76
+                ]
+              },
+              {
+                "default": 1.6735575e-27,
+                "description": "a hydrogen atom's mass, kg",
+                "letter": "mH",
+                "param": "hydrogen_atom",
+                "range": [
+                  1.6735575e-27,
+                  1.6735575e-27
+                ]
+              },
+              {
+                "default": 2.8843e-15,
+                "description": "the 21 cm line's spontaneous rate, s⁻¹",
+                "letter": "A",
+                "param": "line_rate",
+                "range": [
+                  2.8843e-15,
+                  2.8843e-15
+                ]
+              },
+              {
+                "default": 1420405751.768,
+                "description": "the 21 cm line's frequency, Hz",
+                "letter": "nu",
+                "param": "line_frequency",
+                "range": [
+                  1420405751.768,
+                  1420405751.768
+                ]
+              }
+            ],
+            "references": [
+              "Field, G. B. 1958, Proceedings of the IRE 46, 240: excitation of the hydrogen 21-cm line; in a cloud whose spin temperature is far above 0.07 K three quarters of the atoms sit in the upper level. doi:10.1109/JRPROC.1958.286741",
+              "Wiese, W. L., Smith, M. W. and Glennon, B. M. 1966, Atomic Transition Probabilities I, NSRDS-NBS 4: A10 = 2.8843e-15 s⁻¹ for the 21 cm line. https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds4.pdf",
+              "Asplund, M., Grevesse, N., Sauval, A. J. and Scott, P. 2009, ARA&A 47, 481: the chemical composition of the Sun; X = 0.7438 at the start. doi:10.1146/annurev.astro.46.060407.145222"
+            ],
+            "shown": "P = ¾ h ν A₁₀ × M X / m_H",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.galaxy",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -57298,6 +57876,188 @@
           0
         ],
         "id": "formation.long_lived_share",
+        "range": null
+      },
+      {
+        "description": "optical depth of a young population's birth cloud at one wavelength",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.birth_cloud_depth",
+        "range": null
+      },
+      {
+        "description": "optical depth in V of a young population's birth cloud",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.birth_cloud_depth_v",
+        "range": null
+      },
+      {
+        "description": "optical depth of a galaxy disc's dust at one wavelength, straight through",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.dust_depth",
+        "range": null
+      },
+      {
+        "description": "optical depth in V of a galaxy disc's dust, straight through",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.dust_depth_v",
+        "range": null
+      },
+      {
+        "description": "mass of a galaxy's (or a part's) gas",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.gas_mass",
+        "range": null
+      },
+      {
+        "description": "gas mass on each square metre of a galaxy's disc",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.gas_surface_density",
+        "range": null
+      },
+      {
+        "description": "radio power in hydrogen's 21 cm line",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.hydrogen_line_power",
+        "range": null
+      },
+      {
+        "description": "share of a galaxy disc's starlight that gets out past its dust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.light_out_share",
+        "range": null
+      },
+      {
+        "description": "a galaxy's gas metals over the Sun's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.metal_ratio",
+        "range": null
+      },
+      {
+        "description": "age of a population of stars",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.population_age",
+        "range": null
+      },
+      {
+        "description": "mass of new stars a galaxy or part of one makes each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.star_formation_rate",
+        "range": null
+      },
+      {
+        "description": "mass in a galaxy's (or a part's) stars",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.stellar_mass",
+        "range": null
+      },
+      {
+        "description": "X-ray power of a galaxy's binary stars, 0.5 to 8 keV",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.xray_power",
         "range": null
       },
       {

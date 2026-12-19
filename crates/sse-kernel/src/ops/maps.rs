@@ -39,8 +39,62 @@ impl Kernel {
             at_gyr,
             place_kpc,
             place_phi,
+            light_detail: None,
         })?;
         Ok(Response::GalaxyCharted { chart })
+    }
+
+    pub(crate) fn scene_node(
+        &mut self,
+        args::SceneNode {
+            address,
+            detail,
+            at_s,
+            edits,
+        }: args::SceneNode,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
+            .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
+        // A halo's address names its cell when it was drawn in one.
+        let (cell, halo) = if address == "home" {
+            (None, None)
+        } else if let Some((front, _)) = address.rsplit_once("/halo:") {
+            let cell = front.rsplit_once("/cell:").and_then(|(_, c)| {
+                let v: Vec<i64> = c.split('.').filter_map(|x| x.parse().ok()).collect();
+                (v.len() == 3).then(|| [v[0], v[1], v[2]])
+            });
+            let named = cell
+                .is_none()
+                .then(|| address.rsplit_once("/halo:").map_or("", |x| x.1));
+            (cell, Some(named.unwrap_or(address.as_str()).to_string()))
+        } else {
+            return Err(err(
+                "bad_address",
+                format!("{address} is not a galaxy's address: give home or a halo address"),
+            ));
+        };
+        if detail.is_some_and(|d| d > 1) {
+            return Err(err("bad_request", "detail is 0 or 1"));
+        }
+        let home = u.home();
+        let node = cosmos::galaxy_scene_node(cosmos::SceneAsk {
+            seed: &u.seed,
+            root: &u.root,
+            home: &home,
+            cell,
+            halo: halo.as_deref(),
+            at_s,
+            edits: edits.as_deref(),
+            detail: detail.unwrap_or(0),
+        })?;
+        Ok(Response::SceneNoded { node })
     }
 
     pub(crate) fn window_view(

@@ -5,7 +5,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go } from "./nav.mjs";
+import { go, way } from "./nav.mjs";
 import { chromium, collectErrors, serve } from "./harness.mjs";
 
 const server = await serve();
@@ -27,7 +27,7 @@ try {
   await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
   await go(page, "system");
-  await page.locator(".rail button", { hasText: "Ships and stations" }).first().click();
+  await way(page, "Ships and stations");
   const desk = page.locator("[role=region][aria-label='Ships and stations']");
   await desk.waitFor();
   await desk.locator("[data-add-here]").click();

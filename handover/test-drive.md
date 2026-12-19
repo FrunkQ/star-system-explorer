@@ -16,13 +16,13 @@ Open https://v4.starsystemx.com/ and try these steps in order. The check `tests/
 | Change a world | Pick Mars. Choose the Build desk, then type a new orbit (1 AU) and press Enter. | 2, plus typing |
 | See what followed | Mars's surface, which the physics works out, warms from about 206 K to about 255 K. Press its "why?". | 1 |
 | Add a world | Pick the Sun, press "Add here" (the + in the Build tools, or A), then "Add this" on one of what forms there. Undo takes it back. | 3 (4 on a phone) |
-| Open the globe | Pick Earth, then press "Open Earth ›". | 1 |
+| Open the globe | Pick Earth, then press World on the level line (it names Earth). | 1 |
 | Its magnetic field | Press "Mag" over the globe. | 1 |
-| Cut it open | Choose "Cutaway" on the rail: crust, mantle, core and Movile Cave. | 1 |
+| Cut it open | Press Earth on the level line for its list, then "Cutaway": crust, mantle, core and Movile Cave. | 2 |
 | Run time | Press Play on the ruler. The ruler closes in so the days visibly pass. | 1 |
-| Out to the cosmic web | Press "Web" at the left of the place line. | 1 (2 on a phone) |
-| Straight back down | Press "‹ Back to Earth" on the rail, or Earth at the end of the place line. | 1 |
-| Look up an element | Choose "Look up" on the rail, type its name (iron) and press Enter. A phone presses the Find box first. | 1 (2 on a phone) |
+| Out to the cosmic web | Press "Filament" on the level line (a phone's line scrolls to it). | 1 |
+| Straight back down | Press World on the level line: it still names Earth. | 1 |
+| Look up an element | Press Earth on the level line for its list, choose "Look up", type its name (iron) and press Enter. A phone presses the Find box first. | 2 (3 on a phone) |
 
 Undo (Ctrl+Z, or the arrow on the Build tools) takes the edit back. Nothing in the walk needs a key or an account.
 
@@ -38,7 +38,7 @@ Physics:
 Presses:
 4. **Find in Look up covers elements, constants and units.** Substances join it with their page (MP10 part 3), and it does not yet search names on the chart (chart room, Find in stage 2).
 5. **Adding a world takes three presses** (pick the star, Add here, one of what forms there), and a fourth on a phone, where Add here is in More. With nothing selected it goes round the primary in two. Moons are not sampled from formation yet: "Something else" adds one, marked impossible (chart room; kernel for moon formation).
-6. **On a phone, the cosmic web takes two presses.** The place line shows only the step above, so the way out is the list beside the name, under "Further out".
+6. **A level's screens (Cutaway, Look up, Voyages and the rest) take two presses:** the level's name on the level line opens its list, then the screen. The old rail beside the picture folded into each level's list so the picture has the width (Alex 18 Dec 2026, one render engine design 17.1; track UF1b). The web on a phone is one press now: every level is on the line.
 6a. **A world's magnetic field takes two presses:** the Show chip, then Mag. Band is folded with HUD because it is changed far less than View style, Seen from and Scale (chart room, 23 Nov).
 
 Layout:

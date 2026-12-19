@@ -138,14 +138,14 @@ export interface ShellPart extends OnDesks {
 
 /**
  * The shell's parts and the desks each shows on, as the shell draws them now. TM2a gave the rail entries their desks;
- * TM2b took the depth dial, the Workshop door, Select, Keyboard shortcuts, the seat and the engine line off Play; TM2c folded the rail on Play; TM3a put the clock in the ruler's place on Play and took Light with it; TM7 made the place line the stepper on Play. The rest
+ * TM2b took the depth dial, the Workshop door, Select, Keyboard shortcuts, the seat and the engine line off Play; TM2c folded the rail on Play (UF1b then folded it into the level line on every desk); TM3a put the clock in the ruler's place on Play and took Light with it; TM7 made the place line the stepper on Play. The rest
  * are on every desk until their package says otherwise. A form that changes on one desk is a part of its own (the rail
  * open, the stepper), so the shell asks `partShows` and never tests the desk.
  */
 export const SHELL_PARTS: readonly ShellPart[] = [
   { id: "place-line", words: "The place line: where you are, step by step" },
   // On Run the place line is the main way to move (design 3.2, TM7): every level drawn, Out and In at its end.
-  { id: "stepper", words: "The stepper: the place line with every level drawn, and Out and In (Page Up, Page Down)", desks: ["run"] },
+  { id: "stepper", words: "The stepper: Out and In at the end of the level line (Page Up, Page Down)", desks: ["run"] },
   { id: "subtitle", words: "The line under the name: the place's subtitle and the date" },
   { id: "desk-switch", words: "The desk switch: Explore, Edit, Play" },
   // On Play, three kinds only: Game master, The table, each role (design section 3.1); the rest and Make your own are
@@ -162,12 +162,9 @@ export const SHELL_PARTS: readonly ShellPart[] = [
   { id: "depth", words: "Depth: how much every card, number and Why? says (on Play, in More)", desks: ["explore", "build"] },
   { id: "ask", words: "Ask: Orac and Minerva" },
   { id: "more", words: "More: campaign, Workshop, help and the rest" },
-  { id: "rail", words: "The instrument rail" },
-  // On Run the rail folds to one button at the head of the view controls that names the instrument in view, and opens
-  // the rail as a list in words (design 3.1, question 6); the picture gets the width. A phone folds it too (TM9b).
-  { id: "rail-open", words: "The rail open beside the picture (on Play, folded to one button at the head of the view controls)", desks: ["explore", "build"] },
-  // The Workshop changes the tool, not the universe: on Play its door is in More only (design section 5).
-  { id: "workshop-door", words: "The Workshop door at the foot of the rail (on Play, in More)", desks: ["explore", "build"] },
+  // The old instrument rail folded into the level line (UF1b, one render engine design 17.1): each level's list holds
+  // the ways of looking at it on every desk, so the picture has the width everywhere. The Workshop is in More.
+  { id: "rail", words: "Each level's list on the level line: what is in it, and the ways of looking at it" },
   { id: "view-controls", words: "View style, Seen from, Scale, HUD and Band" },
   {
     id: "tools",

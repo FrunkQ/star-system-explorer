@@ -261,6 +261,9 @@ pub(crate) struct GalaxyAsk<'a> {
     pub edits: Option<&'a [sse_cosmos::galaxy::Edit]>,
     /// The GM's stored home halo and every galaxy's inked edits.
     pub home: &'a Galaxies,
+    /// UR2: answer the galaxy's light as a scene node at this detail (0 the
+    /// summary, 1 with its parts) instead of its chart.
+    pub light_detail: Option<u32>,
 }
 
 /// One galaxy: its history curves, its rings now (abundances, deaths, rates),
@@ -300,6 +303,12 @@ pub(crate) fn galaxy_chart(a: GalaxyAsk) -> Result<serde_json::Value, Response> 
         (None, _, _) => named_halo(&hs, a.halo, a.mass_msun)?,
     };
     let is_home = h.address == home.halo.address;
+    if let Some(detail) = a.light_detail {
+        let mut node = galaxy_light_of(&c, &cp, &hs, a, &h, detail)?;
+        node["address"] = serde_json::json!(h.address);
+        node["home"] = serde_json::json!(is_home);
+        return Ok(node);
+    }
     let mut chart = galaxy_chart_of(&c, &cp, &hs, a, h)?;
     chart["home"] = if is_home {
         home_json(
@@ -604,6 +613,85 @@ fn named_halo(
         _ => return Err(err("bad_request", "give a halo name or a mass, not both")),
     };
     Ok(hs.median(mass, &key))
+}
+
+/// What `scene_node` asks of a galaxy (UR2, one render engine design section 3).
+pub(crate) struct SceneAsk<'a> {
+    pub seed: &'a Seed,
+    pub root: &'a Address,
+    pub home: &'a Galaxies,
+    pub cell: Option<[i64; 3]>,
+    pub halo: Option<&'a str>,
+    /// Whole seconds from the origin; `None` is now.
+    pub at_s: Option<i64>,
+    pub edits: Option<&'a [sse_cosmos::galaxy::Edit]>,
+    pub detail: u32,
+}
+
+/// A galaxy as a scene node: the date comes in seconds on the one time axis
+/// and goes to the galaxy's chart, which still counts in Gyr, here at the edge.
+pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Response> {
+    let at = match a.at_s {
+        // plumbing: seconds to the chart's own unit, the present mapped onto now.
+        Some(s) => Some(now_gyr()? * (s as f64 / present_s() as f64)),
+        None => None,
+    };
+    galaxy_chart(GalaxyAsk {
+        seed: a.seed,
+        root: a.root,
+        halo: a.halo,
+        mass_msun: None,
+        at_gyr: at,
+        place_kpc: None,
+        place_phi: None,
+        cell: a.cell,
+        edits: a.edits,
+        home: a.home,
+        light_detail: Some(a.detail),
+    })
+}
+
+/// UR2: one galaxy's light as a scene node (`galaxy_light.rs`), grown as its
+/// chart is, with the same edits, at the date asked (default now).
+fn galaxy_light_of(
+    c: &Cosmology,
+    cp: &CosmologyPack,
+    hs: &Haloes,
+    a: GalaxyAsk,
+    h: &sse_cosmos::haloes::Halo,
+    detail: u32,
+) -> Result<serde_json::Value, Response> {
+    let edits = a.edits.unwrap_or_else(|| a.home.inks(&h.address));
+    sse_cosmos::galaxy::check_edits(h, edits).map_err(|e| err("bad_edit", e))?;
+    let g = fed_galaxy(c, cp, hs, h, edits)?;
+    let g = &*g;
+    let addr: Address = h
+        .address
+        .parse()
+        .map_err(|e| err("bad_address", format!("{e:?}")))?;
+    let d = rings::evolve(g, &cp.galaxy, &cp.rings, *a.seed, &addr);
+    let now = g.now.t_gyr;
+    let at = a.at_gyr.unwrap_or(now).clamp(g.t_start_gyr, now);
+    let at_a = c.scale_of_time(g.now.t_gyr).min(1.0);
+    let s = sse_cosmos::structure::Structure::new(
+        c,
+        &cp.galaxy.structure,
+        &|z| h.mass_at(z),
+        &g.now,
+        at_a,
+    );
+    crate::galaxy_light::galaxy_node(crate::galaxy_light::LightAsk {
+        g,
+        d: &d,
+        at,
+        // plumbing: the chart's Gyr back to whole seconds, now mapped onto the present.
+        at_s: (present_s() as f64 * (at / now_gyr()?)).round() as i64,
+        stars: &cp.stars,
+        return_fraction: cp.rings.return_fraction,
+        // Shen et al. 2003's half-light size, as the structure sized it.
+        bulge_half_kpc: s.bulge_a_kpc / cp.galaxy.structure.hernquist_scale.max(1.0e-9),
+        detail,
+    })
 }
 
 fn galaxy_chart_of(

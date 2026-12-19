@@ -1,11 +1,11 @@
-// The picker beside the place's name (24 Nov), on the Solar System, in a real browser against the built shell
+// Find on the level line (the picker of 24 Nov; UF1b), on the Solar System, in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/picker.e2e.mjs [--screens <dir>]
 // Browsing is the real hierarchy with the levels above first and moons folded behind a count that opens in place;
 // typing searches a flat list that says where each match is; kind chips add together and keep the path to a match;
 // Escape clears the search, then closes and gives the chip the keyboard; arrows and Enter pick. Typing also finds
 // things elsewhere in the campaign, and picking one goes there. Moving about writes nothing.
 import "./chart-first.mjs";
-import { pinClock } from "./nav.mjs";
+import { levelList, pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
@@ -76,19 +76,19 @@ try {
   // FC1 (design 4.8): the pick frames Mars where the GM is, and the trail on the line runs down to it.
   await gm.waitForFunction(() => [...document.querySelectorAll(".place [data-crumb]")].some((c) => c.textContent?.trim() === "Mars"), null, { timeout: 20000 });
   assert.equal(await gm.locator(".place h1.title").getAttribute("data-place"), "system");
-  // Each step of the trail lists only its own level: Mars's lists the Sun and the planets, not their moons.
-  await gm.locator(".place .crumb-at").filter({ hasText: "Mars" }).locator("[data-level-open]").click();
-  const level = (await gm.locator("[data-level-pop] [data-level-row] .name").allInnerTexts()).map((t) => t.trim());
+  // Each level's list holds only its own level: the system's lists the Sun and the planets, not their moons.
+  const sysList = await levelList(gm);
+  const level = (await sysList.locator("[data-level-thing]").allInnerTexts()).map((t) => t.trim());
   assert.ok(level.includes("Earth") && level.includes("Sun") && !level.includes("Moon"), level.join(", "));
-  await gm.locator("[data-level-pop] [data-level-row]").filter({ hasText: /^Earth/ }).click();
+  await sysList.locator("[data-level-thing]").filter({ hasText: /^Earth$/ }).click();
   await gm.waitForFunction(() => [...document.querySelectorAll(".place [data-crumb]")].some((c) => c.textContent?.trim() === "Earth"), null, { timeout: 20000 });
-  // The system's name frames the whole system and clears the trail.
-  await gm.locator('.place [data-crumb="@system"]').click();
-  await gm.waitForFunction(() => !document.querySelector(".place .crumb-at"), null, { timeout: 20000 });
+  // The whole system, at the head of the list, frames it and clears the target below.
+  await (await levelList(gm)).locator('[data-level-thing="@system"]').click();
+  await gm.waitForSelector('nav.place [data-level-go="world"][data-unvisited]', { timeout: 20000 });
 
   // Search covers the campaign (V3 gap 37): from the galaxy, typing finds a body of a system already read, saying
   // where it is, and picking it goes straight there.
-  await gm.locator('.place [data-place-step="galaxy"]').click();
+  await gm.locator('nav.place [data-level-go="galaxy"]').click();
   await gm.waitForFunction(() => document.querySelector(".place h1.title")?.getAttribute("data-place") === "galaxy", null, { timeout: 20000 });
   await chip.click();
   await pop.locator("[data-picker-find]").fill("earth");
@@ -99,7 +99,7 @@ try {
   await gm.waitForFunction(() => document.querySelector(".place h1.title")?.getAttribute("data-place") === "world", null, { timeout: 20000 });
   assert.equal((await gm.locator(".place h1.title").innerText()).trim(), "Earth");
 
-  // A phone: a small ▾ beside the name opens the list across the screen.
+  // A phone: Find opens the list across the screen.
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })).newPage();
   collectErrors(phone, errors, "phone");
   await phone.goto(root);

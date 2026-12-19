@@ -1,0 +1,69 @@
+# UR2a: the galaxy in True on Light, with its history (one render engine design, track UR)
+
+Alex accepted the one render engine design on 18 Dec 2026. UR2 in the design: "Galaxy drawn from kernel emitters in
+physical units; nebulae, comas and belt haze moved; `sheets` and `glows` removed; kernel step E1's galaxy part". It is
+built in two pull requests. This one (UR2a) is the galaxy. UR2b is the "line glow" block (design section 15) with the
+nebulae, comas, belt haze and star halos moved onto Light, and then `sheets` and `glows` deleted from `GpuDraw`.
+
+Alex, 19 Dec 2026 09:23: the galaxy in True looked "very unruffled and perfect"; it should show its "raggedy timeline
+and battle bruising". This package draws the history that the kernel already records into the light itself.
+
+## What it does
+
+- **Kernel step E1, galaxy part: `scene_node {address, detail, at_s, edits}`** (new op, `ops/maps.rs`, answered by
+  `scene_noded`). Address `home`, a named halo or `…/cell:i.j.k/halo:n`. Detail 0 gives the node's summary (light by
+  band, colour, size); detail 1 adds its children: each ring's young (under 0.1 Gyr) and old stars, the bulge, and each
+  torn satellite's remains (streams, shells, mixed remains) as blobs with their stars. All in SI watts, with the
+  eye-weighted light (`seen_w`, × 683 for lumens). Dated in whole seconds on the one time axis (`at_s`); the chart
+  it reads still counts in Gyr, converted at the edge (`cosmos::galaxy_scene_node`). The summary is the sum of the children by construction.
+  New op, so no core golden line moves; its own area golden `tests/golden/areas/scene.jsonl`.
+- **Where the light comes from** (`galaxy_light.rs`): each ring's stars by the ring's own history of star formation
+  through the kernel's single-population spectra (`galaxies::Ssp`, now cached per star parameters), dimmed by dust in
+  the ring's own gas. Five new blocks in `packs/base-physics/formulas/galaxy.json` (written by
+  `scripts/build-galaxy-light-blocks.py`): dust depth from gas and metals (Bohlin et al. 1978, Asplund et al. 2009),
+  attenuation of a slab with birth clouds (Disney et al. 1989, Charlot and Fall 2000), birth-cloud depth for stars
+  under 10 Myr, X-ray binaries (Mineo et al. 2012, Gilfanov 2004), the 21 cm line's power (Field 1958).
+  Wavelength dependence by `sse_atoms::extinction::ccm_ratio` (Cardelli et al. 1989). Remains (`sse_cosmos::remains::blobs`):
+  a stream's pieces as blobs, a shell as rings out to four times its opening, mixed remains as four nested blobs.
+- **Closure** (design section 6): the parts' undimmed visible light over the galaxy's own history's light. 1.14 for
+  the home galaxy of universe gz, 1.05 and 1.15 for halo 0 now and at 9 Gyr; the test holds it in 0.8 to 1.25. The gap is
+  the bulge, given the ages of the whole history (fudge row "True galaxy shapes").
+- **Drawn by Light** (`renderer/src/galaxy-light.ts`, `galaxyLightCloud`): each part's light spread over shaped
+  emitters whose sum is that part's light exactly. Arms, dust lanes, bar, clouds and the history's marks
+  (`galaxy-marks.ts`: lopsidedness, rings, warp heights, thick disc, burst knots) set only how a ring's light is shared
+  out. A disturbed history breaks the outer disc into holes and heaps, mean kept. The streams and shells of torn
+  satellites shine in their own light past the disc. Galaxy 3D's True is now one light cloud under the camera bar:
+  metered (visible band reports to the bar), exposure from the camera, the shared finish. The old CPU-painted sheet
+  stack and bulge glow (`galaxy-true.ts`) are deleted; Canvas 2D draws a face-on picture of the same emitters
+  (`lightFacePicture`).
+- **Galaxies nearby**: our galaxy's and the biggest neighbours' faces are now pictures of their own light node (bulge
+  and streams included), not the old painter's.
+- The quick rates that type pictures and the web's dots use (`GALAXY_LIGHT`) moved to `galaxy-types.ts` until UR4
+  gives those galaxies kernel rows.
+
+## Not done here (placed)
+
+- Line glow, nebulae, comas, belt haze, star halos onto Light; `sheets` and `glows` removed: UR2b.
+- Galaxies nearby full of galaxies by quick type, wider reach and a deep-field exposure (design 18.6): UR4.
+- The galaxy to local stars step: UR4 (one stage) and UR5 (stars as tree depths).
+- Chart and Wireframe are unchanged; the page flip between charts by level: UR4 and track UF.
+- Absorbing emitters (dust as its own emitter seen against the light behind) and light by cell as a deeper detail: UR3.
+
+## Found on the way
+
+- `scripts/audit-old-shapes.py` reads a Rust file only up to its first `#[cfg(test)]`. `crates/sse-kernel/src/cosmos.rs` has
+  one on an item at line 352, so the rest of that file (including this package's Gyr-to-seconds edge in
+  `galaxy_scene_node` and `galaxy_light_of`) is not counted. Not changed here: fixing it would add the file's later
+  sites to the ledger at once; its owner (kernel trim, KS1) should decide.
+
+## Checks
+
+- Kernel: `galaxy_light_tests.rs` (parts sum to the summary, ring count, closure window, the home galaxy's light in
+  3×10⁹ to 2×10¹¹ L☉; detail 0 the same summary with no children; earlier time fewer stars; refusals); area golden
+  `scene` (new). Goldens moved on purpose: `tests/golden/areas/time.jsonl` and `tests/golden/time.json` (manifest
+  only), because `scene_node` takes a date and is declared under the base-time process `cosmos.expansion` beside
+  `web_slice`; five new reach files `tests/golden/reach/G/sse.galaxy.*` for the new blocks;
+  `handover/packages/block-contracts.txt` lists them. No core golden line moves.
+- Renderer: `galaxy-light.test.ts` (emitters carry the parts' light exactly in two bands; deterministic; a disturbed
+  history doubles the outer disc's spread round the disc with the light kept; face picture).
+- Screens: project files `sse4/handover-screens/UR2-screens/`.

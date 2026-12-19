@@ -58,6 +58,7 @@ export { showReference } from "./reference.ts";
 export { escapeHtml, safeHref, wordsText, type Words, type WordPart } from "./safe-text.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
+export * from "./levels.ts";
 export * from "./scout.ts";
 export * from "./view-controls.ts";
 export * from "./camera.ts";
@@ -188,7 +189,7 @@ export type { ShipAtWorldAsk, ShipAtWorldReport, ShipAtWorld, WorldCheck, Danger
 export { VOYAGE_SHIPS, IN_SYSTEM_SHIPS, MINIMISE_WORDS, systemShort, speedWords, agesWords, voyageFrame, orbitAxis, labelLanes } from "./voyage.ts";
 export type { Minimise, VoyageAsk, VoyageLeg, Voyage, VoyageSystem, VoyagePlan, StarCell, StarCellSystem, MapFrame, SystemPlace, SystemVoyagePlan } from "./voyage.ts";
 export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, MORPHOLOGY_WORDS, GROUP_WORDS, LAYER_WORDS, discFrame, armPath, ringAt, ringShades, greenAt, cosmicAxis, logCurve, sci, timesSun, dex, epochTicks, foamCells, cubeShares, editWords, toggleRemoval, GALAXY_EDITS, cellHalo, projectHalo, haloRadius, overdensityWords, HOME_CELL, placeholderGalaxyName, cellName } from "./galaxy.ts";
-export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy } from "./galaxy.ts";
+export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy, GalaxyLight, GalaxyLightPart, LightPart } from "./galaxy.ts";
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
 export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";

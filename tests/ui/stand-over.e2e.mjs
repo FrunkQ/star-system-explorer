@@ -4,7 +4,7 @@
 // Earth is the choice and the camera stands still.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { view } from "./nav.mjs";
+import { view, way } from "./nav.mjs";
 import { chromium, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -26,7 +26,7 @@ try {
   assert.deepEqual(await gm.evaluate((m) => window.sse.drive("world", { address: m }), MOON0), { status: "done" });
   // The Moon's page is in (the door's settled, DR3c; was a fixed one-second sleep).
   await settled(gm, "proper");
-  await gm.locator(".rail").getByRole("button", { name: "In space" }).click();
+  await way(gm, "In space");
   const view3d = gm.locator(S3D);
   await view3d.waitFor({ timeout: 30000 });
   await view(gm, "Scale", "Real");

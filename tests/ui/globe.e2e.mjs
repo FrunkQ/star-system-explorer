@@ -8,7 +8,7 @@
 // reaches the Body screen.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more, view } from "./nav.mjs";
+import { go, more, view, chooseWorld } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -129,8 +129,14 @@ try {
     assert.equal(await pm.locator("[data-zone-key]").count(), 0);
     const plain = (await pixelsOf(gm, globe)).middle.join(",");
     await gm.locator("[data-zones-globe]").check();
-    await gm.waitForTimeout(600);
-    assert.notEqual((await pixelsOf(gm, globe)).middle.join(","), plain, "the zones colour the globe's land");
+    // The zones are laid on at the globe's next frame, which on a loaded runner can come later than any fixed pause
+    // (a 600 ms sleep here was red on main now and then from 17 Dec 2026), so look until they show, with a deadline.
+    let zoned = plain;
+    for (const t = Date.now(); Date.now() - t < 15000 && zoned === plain; ) {
+      await gm.waitForTimeout(250);
+      zoned = (await pixelsOf(gm, globe)).middle.join(",");
+    }
+    assert.notEqual(zoned, plain, "the zones colour the globe's land");
     await gm.locator("[data-zones-globe]").uncheck();
     await gm.locator("[data-map-toggle]").click();
     assert.equal(await pm.count(), 0);
@@ -278,7 +284,9 @@ try {
     collectErrors(phone, errors);
     await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    assert.ok(await phone.locator(".rail").isVisible(), "the instruments show on a phone");
+    assert.ok(await phone.locator("nav.place").isVisible(), "the level line, with each level's ways of looking, shows on a phone");
+    // No world is chosen yet: the World cell opens the system's list to choose one, then its list has the Globe.
+    await chooseWorld(phone);
     await go(phone, "body");
     await phone.waitForSelector("[data-body]");
     await go(phone, "symbols");

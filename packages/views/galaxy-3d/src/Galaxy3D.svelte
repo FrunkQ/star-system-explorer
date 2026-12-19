@@ -1,16 +1,18 @@
 <!--
   A galaxy in 3D (V9t), for the galaxy chart's 3D and True view styles. The disc is the kernel's: its rings' stars
   and gas, its arm crests, its bulge and bar, bent by the warp and ripples its collisions left (galaxy-marks.ts).
-  True draws it in light (galaxy-true.ts) in the chosen band against black space, as layers through the disc's
-  thickness with the bulge as a glow; 3D draws the same disc as a diagram on the chart's ground: arm crests, the
-  rings' edges and the Sun's orbit. HUD on adds the Sun's orbit and the disc's edge over True. Drawn on the one world
-  stage; a device without a GPU draws the face-on picture tilted on a canvas.
+  True draws it on the one Light mechanism (UR2, galaxy-light.ts): the kernel's own light for each ring, the bulge and
+  the streams and shells of what it tore apart, as soft emitters in physical units through the camera's meter and
+  exposure, in the chosen band against black space; 3D draws the same disc as a diagram on the chart's ground: arm
+  crests, the rings' edges and the Sun's orbit. HUD on adds the Sun's orbit and the disc's edge over True. Drawn on
+  the one world stage; a device without a GPU draws the same emitters face on, tilted on a canvas.
 -->
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { constant, SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, cloudMeter, createStage, galaxyLightCloud, galaxyLightWords, heightAt, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
+  import { adaptedKey, constant, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -26,6 +28,8 @@
     place = null,
     near_kpc = null,
     journey = false,
+    exposure = 1,
+    onmetered,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -49,6 +53,10 @@
     /** Carried by a journey (the grand zoom): the picture alone, filling its box, with no zoom buttons or notes (the
      * journey's place line and width line say where it is). */
     journey?: boolean;
+    /** True: the camera's brightness over auto's own (ui-contract camera.ts `exposureScale`), in the shared finish. */
+    exposure?: number;
+    /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
+    onmetered?: (read: CameraMetered | null) => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -57,14 +65,13 @@
   const outer = $derived((chart.rings.at(-1)?.outer_kpc ?? 10) * 1.15);
   const scars = $derived(scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, chart.disc_kpc));
 
-  // The picture, made once per chart, time and band (a few hundred ms), never per frame.
-  const PICTURE_PX = 384;
-  let pictureVersion = 0;
-  const picture = $derived.by(() => {
-    if (!isTrue) return null;
-    const p = galaxyFace(chart, chart.at_gyr, shownBand, PICTURE_PX);
-    pictureVersion++;
-    return { p, version: pictureVersion, bulge: p.bulge.level > 0 ? glowPicture(64, p.bulge.rgb, p.bulge.level) : null };
+  // The galaxy's light as emitters, made once per chart, time and band, never per frame (galaxy-light.ts).
+  let cloudVersion = 0;
+  const cloud = $derived.by(() => {
+    if (!isTrue || !chart.light) return null;
+    const c = galaxyLightCloud(chart, chart.light, shownBand);
+    cloudVersion++;
+    return { c, key: `galaxy:${chart.halo}:${chart.at_gyr}:${shownBand}:${cloudVersion}` };
   });
   // The disc's bend from the collisions' marks: heights on a grid over the picture, rebuilt with the marks.
   const GRID = 48;
@@ -103,7 +110,6 @@
     return { positions, index: new Uint32Array(idx), lines, version: discVersion };
   });
   const warped = $derived(scars.warp.rise > 0.005 || scars.ripples.length > 0 || scars.tilt_deg > 0.5);
-  const LAYERS = sheetWeights(7);
 
   // Camera orbiting the galaxy's centre, distances in kpc.
   let yaw = $state(-0.5);
@@ -143,6 +149,8 @@
   let canvas2d: HTMLCanvasElement | undefined = $state();
   let stage = $state.raw<Stage | null>(null);
   let using = $state<"gpu" | "canvas" | "">("");
+  // The same emitters face on, for a device with no GPU.
+  const face = $derived(isTrue && cloud && using === "canvas" ? lightFacePicture(cloud.c, 256, outer) : null);
   let reason = $state("");
   // The one world stage (renderer stage/stage.ts): its GPU or, with none (or the canvas tier chosen), the face-on
   // picture tilted on the 2D canvas below.
@@ -206,7 +214,7 @@
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
   // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, w, h, isTrue, picture, heights, hud, chart, shownBand, wire];
+    void [stage, w, h, isTrue, cloud, hud, chart, shownBand, wire, exposure];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
@@ -215,7 +223,7 @@
   });
 
   /** The scene for one frame: True's layers of light and bulge glow against black space, or the chart's diagram. */
-  function frame(): { scene: StageScene; camera: StageCamera } | null {
+  function frame(fr: StageFrame): { scene: StageScene; camera: StageCamera } | null {
     if (w === 0 || h === 0) return null;
     const ink = token("--sse-ink");
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
@@ -224,20 +232,9 @@
     const { f, u } = basis(eye, [pan[0], pan[1], 0]);
     const camera: StageCamera = { forward: f, up: u, fovY: FOV };
     const sun = chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
-    if (isTrue && picture) {
-      const pic = picture;
-      const sheets: GpuSheet[] = LAYERS.map((l, i) => ({
-        key: `galaxy:${shownBand}`,
-        version: pic.version,
-        texture: { width: pic.p.width, data: pic.p.data },
-        rel: rel([0, 0, l.z_kpc]),
-        half: outer,
-        // The layers' light adds up to the face-on picture's.
-        weight: Math.min(1, l.weight * 1.2),
-        heights: { n: GRID, z: heights.z, version: heights.version * 16 + i },
-      }));
-      const glows: GpuGlow[] = pic.bulge ? [{ key: `bulge:${shownBand}`, version: pic.version, texture: { width: 64, data: pic.bulge }, rel: rel([0, 0, 0]), radius: 4 * pic.p.bulge.scale_kpc }] : [];
-      return { scene: { look: "true", items: [], rings: hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [], sheets, glows, space: true, ground }, camera };
+    if (isTrue && cloud) {
+      const rings = hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [];
+      return { scene: { look: "true", items: [], rings, lightClouds: lights(f, u, fr), finish: finishOf(fr), space: true, ground }, camera };
     }
     if (wire) {
       // Wireframe: the disc as one bent shape (faces for Flat and Flat lit), its rings, spokes and arms as its lines.
@@ -264,10 +261,10 @@
     g.translate(w / 2, h / 2);
     g.scale(1, Math.max(0.02, Math.sin(pitch)));
     g.rotate(-yaw - Math.PI / 2);
-    if (isTrue && picture) {
+    if (isTrue && face) {
       const off = document.createElement("canvas");
-      off.width = off.height = picture.p.width;
-      off.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(picture.p.data), picture.p.width, picture.p.width), 0, 0);
+      off.width = off.height = 256;
+      off.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(face), 256, 256), 0, 0);
       g.globalCompositeOperation = "lighter";
       g.drawImage(off, -outer * k, -outer * k, 2 * outer * k, 2 * outer * k);
     } else {
@@ -300,8 +297,55 @@
       ? ""
       : band === "mag"
         ? "The galaxy's magnetic field is not drawn yet: this is Visible light."
-        : (picture?.p.words ?? ""),
+        : cloud
+          ? galaxyLightWords(cloud.c)
+          : "Reading the galaxy's light…",
   );
+
+  /**
+   * The finish for this frame: the camera's exposure, and the quality controller's glare and drawing size (the
+   * system-true recipe, as System True and the web are).
+   */
+  function finishOf(f: StageFrame): NonNullable<StageScene["finish"]> {
+    const q = f.quality;
+    const fin = q?.params["finish"] ?? {};
+    return {
+      exposure,
+      ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
+      ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
+      ...(q ? { render_scale: q.render_scale } : {}),
+    };
+  }
+  // True's light runs under the quality controller (VP4): on a slow device it draws smaller and enlarges.
+  $effect(() => {
+    const on = isTrue && !wire;
+    untrack(() => stage?.setQuality(on ? { recipe: SYSTEM_TRUE, source: "render.galaxy" } : null));
+  });
+
+  // What the meter last read (cd/m², or the band's power per steradian): told upward when it moves a tenth of a stop.
+  let La = $state(0);
+  let toldLa = 0;
+  /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
+  function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
+    const c = cloud!;
+    const read = cloudMeter(c.c, KPC_M, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) });
+    if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
+      toldLa = read;
+      La = read;
+      if (shownBand === "visible") untrack(() => onmetered?.(meteredAt(read, (FOV * 180) / Math.PI)));
+    }
+    // Auto's grey for a dim scene (as the web and the ground do): the adapted key lowers it so dark reads dark.
+    const key = read > 0 && shownBand === "visible" ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : 1;
+    const scale = read > 0 ? (0.18 * key) / read : 1;
+    const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
+    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }];
+  }
+  // Off True (or in a band the camera does not see) the meter has nothing to read.
+  $effect(() => {
+    if (!cloud || shownBand !== "visible") untrack(() => ((toldLa = 0), (La = 0), onmetered?.(null)));
+  });
+  $effect(() => () => untrack(() => onmetered?.(null)));
+  const autoShutter = $derived(La > 0 ? meteredAt(La).auto_s : 0);
   const marksWords = $derived(warped ? "The disc is bent by the marks its collisions left (warp, ripples and tilt), drawn to the kernel's record." : "");
 </script>
 
@@ -337,7 +381,7 @@
       <PictureNotes id="g3d-notes">
         <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
         {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
-        {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
+        {#if isTrue && cloud}<span>Its light ring by ring, the bulge and what it tore apart from the kernel at {chart.at_gyr.toFixed(1)} Gyr; where in each ring the light sits (arm widths, clouds, the bar's shape, the ragged edge) is a stand-in that moves light and never makes it (fudge register).{shownBand === "visible" && La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m²: a camera at f/8 and ISO 100 would need ${longTimeWords(autoShutter)}.` : ""}</span>{/if}
         {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
         {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
       </PictureNotes>

@@ -138,7 +138,7 @@ try {
   assert.ok(await seen.getByRole("button", { name: "Free" }).isDisabled());
   assert.match(await seen.getByRole("button", { name: "Free" }).getAttribute("title"), /flat, seen from above/);
   // Back at the system, the 3D choice is still there.
-  await gm.locator('.place [data-place-step="system"]').click();
+  await gm.locator('nav.place [data-level-go="system"]').click();
   await gm.locator(".s3d").waitFor();
   await style.getByRole("button", { name: "Chart" }).click();
   await gm.locator(".s3d").waitFor({ state: "detached" });

@@ -74,7 +74,7 @@ import { parseLane, type KernelClient, type LaneArray } from "../../kernel-clien
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
-import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut } from "./present.ts";
+import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut, PRESENT_S } from "./present.ts";
 import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
@@ -1994,7 +1994,14 @@ export class Session implements ViewSession {
   async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
     const r = await this.#call({ op: "galaxy_chart", ...ask });
-    return r.type === "galaxy_charted" ? { ok: true, chart: (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    if (r.type !== "galaxy_charted") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const chart = (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart;
+    // UR2: its light as a scene node, at the same time and with the same edits, for True (galaxy-light.ts).
+    // The node takes its date in whole seconds on the one time axis; the chart's now is the present itself.
+    const at_s = chart.at_gyr < chart.now_gyr ? { at_s: Math.round(Number(PRESENT_S) * (chart.at_gyr / chart.now_gyr)) } : {};
+    const l = await this.#call({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(ask.edits ? { edits: ask.edits } : {}) } as Json);
+    chart.light = l.type === "scene_noded" ? (l as unknown as { node: import("./galaxy.ts").GalaxyLight }).node : null;
+    return { ok: true, chart };
   }
 
   async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {

@@ -140,6 +140,45 @@ export interface GalaxyChart {
   /** What other galaxies brought (GH3): present when the galaxy is fed by its own assembly tree. */
   assembly?: GalaxyAssembly | null;
   model: string[];
+  /** UR2: the galaxy's light as a scene node with its parts (kernel `scene_node`, detail 1), read with the chart. */
+  light?: GalaxyLight | null;
+}
+
+/** One part's light (kernel galaxy_light.rs): W as the eye weighs it (× 683 for lumens), colour, and each band. */
+export interface LightPart {
+  seen_w: number;
+  /** Linear sRGB, brightest channel 1. */
+  linear_srgb: [number, number, number];
+  /** visible: W as the eye weighs it; infrared, ultraviolet: λL_λ at Ks and U, W; xray: W; radio: W in the 21 cm line. */
+  bands: { visible: number; infrared: number; ultraviolet: number; xray: number; radio: number };
+  /** Stars formed each second now (the young population's rate), kg/s. */
+  star_formation_kg_s: number;
+  stars_msun: number;
+  gas_msun: number;
+}
+
+export type GalaxyLightPart =
+  | { part: "ring"; index: number; inner_kpc: number; outer_kpc: number; tau_v: number; metal_ratio: number; young: LightPart; old: LightPart }
+  | { part: "bulge"; half_kpc: number; light: LightPart }
+  /** What a torn satellite lost: its light per M☉, and blobs `[x, y, z, cxx, cyy, czz, cxy, cxz, cyz, stars]` (kpc, kpc², M☉). */
+  | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] };
+
+/** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
+export interface GalaxyLight {
+  address: string;
+  kind: "galaxy";
+  home: boolean;
+  /** When, whole seconds from the origin on the one time axis. */
+  at_s: number;
+  extent_kpc: number;
+  /** The sum of the parts. */
+  summary: LightPart;
+  shape_kpc: { disc_scale: number; outer: number; bulge_half: number };
+  /** The parts' starlight before dust over the galaxy's own history's (section 6's closure). */
+  closure: { parts_v: number; galaxy_v: number; share: number; says: string };
+  units: string;
+  references: string[];
+  children?: GalaxyLightPart[];
 }
 
 /** One scar on a galaxy (GH3, galaxy histories design 9.4): the renderer draws these and nothing else. */

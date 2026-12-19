@@ -25,7 +25,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { galaxyFace, glowPicture, SPACE_CSS } from "../../../renderer/src/index.ts";
+  import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
   import { pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type ViewSession } from "../../../ui-contract/src/index.ts";
@@ -309,18 +309,21 @@
   }
   // Brightness on the page by the galaxy's own absolute magnitude (fudge GZ-F14): a giant at full light, a faint dwarf dimmer, never gone.
   const lightOf = (g: NearGalaxy) => (g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
-  // A real face from a galaxy's own chart (the same picture Galaxy 3D's True draws), with its bulge as a glow.
-  type Face = { url: string; outer_kpc: number; bulge: { url: string; scale_kpc: number } | null };
-  const faceOf = (c: GalaxyChart): Face => {
-    const f = galaxyFace(c, c.at_gyr, "visible", 160);
-    return { url: toUrl(f.data, f.width), outer_kpc: f.outer_kpc, bulge: f.bulge.level > 0 ? { url: toUrl(glowPicture(64, f.bulge.rgb, f.bulge.level), 64), scale_kpc: f.bulge.scale_kpc } : null };
+  // A real face from a galaxy's own light (the kernel's scene node, the same emitters Galaxy 3D's True draws), bulge
+  // and torn satellites' streams included. A chart whose light could not be read has no face and stays a type picture.
+  type Face = { url: string; outer_kpc: number };
+  const faceOf = (c: GalaxyChart): Face | "failed" => {
+    if (!c.light) return "failed";
+    const outer = 1.3 * c.light.shape_kpc.outer;
+    return { url: toUrl(lightFacePicture(galaxyLightCloud(c, c.light, "visible"), 160, outer), 160), outer_kpc: outer };
   };
   let homeFace = $state<Face | null>(null);
   $effect(() => {
     if (!isTrue || homeFace) return;
     const s = session;
     void s.galaxyChart({}).then((r) => {
-      if (r.ok) homeFace = faceOf(r.chart);
+      const f = r.ok ? faceOf(r.chart) : "failed";
+      if (f !== "failed") homeFace = f;
     });
   });
   const kpcPx = $derived((pxPerMpc / 1000) * (scale === "readable" ? factor : 1));
@@ -448,7 +451,7 @@
             <!-- Our galaxy is drawn by the level below (the journey's galaxy level). -->
           {:else if isTrue && homeFace && homeW > 4}
             <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" style="mix-blend-mode: screen" data-home-galaxy data-home-face />
-            {#if homeFace.bulge}{@const bw = 8 * homeFace.bulge.scale_kpc * kpcPx}<image href={homeFace.bulge.url} x={centre.x - bw / 2} y={centre.y - bw / 2} width={bw} height={bw} style="mix-blend-mode: screen" />{/if}
+            
           {:else}
             <ellipse class="us" class:glow={isTrue} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
           {/if}
@@ -469,7 +472,7 @@
                 {@const f = faceFor(m.g.address)!}
                 {@const fw = 2 * f.outer_kpc * kpcPx}
                 <image href={f.url} x={-fw / 2} y={-fw / 2} width={fw} height={fw} transform="translate({m.x} {m.y}) rotate({-m.g.position_angle_deg}) scale({Math.max(0.06, m.g.axis_ratio)} 1)" style="mix-blend-mode: screen" data-real-face={m.g.address} />
-                {#if f.bulge}{@const bw = 8 * f.bulge.scale_kpc * kpcPx}<image href={f.bulge.url} x={m.x - bw / 2} y={m.y - bw / 2} width={bw} height={bw} style="mix-blend-mode: screen" />{/if}
+                
               {:else if isTrue && m.r > 2}
                 <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture />
               {:else if isTrue}

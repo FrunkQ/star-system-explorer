@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, levelOfPlace, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN, safeHref } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewContext, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -81,9 +81,7 @@
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
   import { CampaignClock, Segmented, TimeBar, ToolButton, ViewControls, dateWords, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar, pictureNotes, readDate, setNotesAlways } from "../../chart-grammar/src/index.ts";
-  import PlaceLine from "./nav/PlaceLine.svelte";
-  import Rail from "./nav/Rail.svelte";
-  import RailMenu from "./nav/RailMenu.svelte";
+  import LevelLine from "./nav/LevelLine.svelte";
   import Stage from "./chart/Stage.svelte";
   import { develop, expose, photograph } from "./run/photograph.ts";
   import workspaceDoc from "./documents/workspace.gm.json";
@@ -1395,9 +1393,8 @@
   // The rail at the scale in view, for this desk (TM2, three desks design section 5): an entry not listed on the desk
   // in front is left off; Find and the desk switch still reach it.
   const rail = $derived(railOf(SCREENS, railScale, stackHas, desk));
-  // On Run the rail folds to one button naming the instrument in view (design 3.1, question 6).
-  const railFolded = $derived(!partShows("rail-open", desk));
-  const railLabel = $derived(rail.flatMap((g) => g.lines).find((l) => l.screen === ws.screen)?.label ?? SCREENS[ws.screen]?.label ?? "Instruments");
+  /** A scale's rail for this desk: the level line's lists draw each level's ways of looking from it (UF1b, 17.1). */
+  const railFor = (scale: RailScale) => railOf(SCREENS, scale, stackHas, desk);
   $effect(() => {
     ws.players_online = share?.state.players ?? 0;
     ws.sendLanding = (show) => {
@@ -1977,8 +1974,13 @@
       const was = parsePlaceHash(location.hash);
       // The view naming its place (an id arriving for the same scale) refines this step rather than making a new one.
       const refined = was && was.scale === p.scale && was.system === p.system && !was.id && !!p.id;
-      if (was && (samePlace(was, p) || refined)) history.replaceState(history.state, "", h);
-      else history.pushState(history.state, "", h);
+      // A new level (Galaxy and Local stars, World and Ground share a place) is a step too (UF1b).
+      if (was && ((samePlace(was, p) && levelOfPlace(was) === levelOfPlace(p)) || refined)) history.replaceState(history.state, "", h);
+      else {
+        navAt++;
+        navTop = navAt;
+        history.pushState({ ...(history.state ?? {}), sseNav: navAt }, "", h);
+      }
     });
   });
   /** Go to a place: the record a link writes, through the one `go`. */
@@ -2036,8 +2038,17 @@
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   });
+  // Back and Forward on the level line (17.9): the places this visit has been, as the browser's history keeps them. Each
+  // new place is one step (its index rides on the history entry); the line's arrows walk the browser's own history.
+  let navAt = $state(0);
+  let navTop = $state(0);
+  if (typeof history !== "undefined") history.replaceState({ ...(history.state ?? {}), sseNav: 0 }, "");
+  const navBack = () => navAt > 0 && history.back();
+  const navForward = () => navAt < navTop && history.forward();
   // The address bar's Back and Forward, and a pasted link, move through places.
   function fromHash() {
+    const at = (history.state as { sseNav?: unknown } | null)?.sseNav;
+    if (typeof at === "number") navAt = at;
     const p = parsePlaceHash(location.hash);
     // A link with a landing site always goes (a bookmarked landing fired while the Land screen is already open).
     if (p && session && !(place && samePlace(place, p) && (!p.screen || p.screen === ws.screen) && !p.site)) goPlace(p);
@@ -3055,8 +3066,9 @@
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (the pointer leaving the bar only hides it again in Fill the screen) -->
   <header class="bar" bind:this={barEl} onpointerleave={() => (peek = false)}>
-    <!-- Where (top-level design 2.1): the place line is the title, from the largest scale shown to the one in view. -->
-    <PlaceLine
+    <!-- Where (17.3): the level line, eight levels with the target's names and the camera's marker; each level's list
+         holds what is in it and the ways of looking at it (17.1). -->
+    <LevelLine
       {railScale}
       {place}
       {steps}
@@ -3066,25 +3078,30 @@
       systemAddress={scene.system}
       subjects={scene.subjects}
       selection={ws.selection}
-      {selName}
       {adoptedSystems}
       {viewing}
       {notes}
       {recentElsewhere}
       goPlace={(p) => void drive("place", { place: p })}
       goTo={(a) => void drive("go_to", { address: a })}
-      toScale={(scale) => void drive("scale", { scale })}
       switchSystem={(sys) => void drive("switch_system", { system: sys })}
+      {railFor}
+      screen={ws.screen}
+      goScreen={(id) => void drive("screen", { screen: id })}
+      toSystem={() => void drive("system")}
       stepper={partShows("stepper", desk)}
       framing={ws.framing ?? null}
       onframe={(step) => ws.framing && void drive("frame", { address: ws.framing.subject, step })}
       pickBody={(a) => void drive("pick", { address: a })}
       postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
       onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) void drive("go", { to: b }); }}
+      canBack={navAt > 0}
+      canForward={navAt < navTop}
+      back={navBack}
+      forward={navForward}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
-    <div class="spacer"></div>
     <!-- What (2.3): the desk. Explore looks, Build changes, Run is the table. -->
     <Segmented label="Desk" value={desk} options={DESKS} onchange={(d) => void drive("desk", { desk: d })} slide />
     {#if share && desk === "run"}<OnAir {share} onswitchboard={() => void drive("screen", { screen: "switchboard" })} bar />{/if}
@@ -3111,7 +3128,7 @@
         <div class="menu" id="more-menu" role="group" aria-label="More">
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), void drive("fresh"))} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
           <button type="button" class="ask-more" onclick={() => ((moreOpen = false), void drive("agents"))}>Ask Tars, Orac or Minerva</button>
-          <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
+          <div class="depth-more"><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={(d) => void drive("depth", { depth: d })} /></div>
           {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
             <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
             <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void drive("undo"))}>Undo <kbd>Ctrl+Z</kbd></button>
@@ -3124,7 +3141,7 @@
             <button type="button" data-more-paste onclick={() => void drive("paste")}>{moreWords("paste")} <kbd>{moreKey("paste")}</kbd></button>
             <button type="button" data-more-add onclick={() => ((moreOpen = false), void drive("add"))}>{moreWords("add")} <kbd>{moreKey("add")}</kbd></button>
           {/if}
-          <button type="button" onclick={() => ((moreOpen = false), void drive("workshop"))}>Workshop</button>
+          <button type="button" data-more-workshop onclick={() => ((moreOpen = false), void drive("workshop"))}>Workshop</button>
           <button type="button" data-more-open onclick={() => ((moreOpen = false), void drive("campaign", { pick: true }))}>Open a file… <kbd>Ctrl+O</kbd></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("campaign"))}>Campaign… <small>save, open, your data</small></button>
           <button type="button" onclick={() => ((moreOpen = false), void drive("make", { tab: "import" }))} title="Import a V3 save or grow a new system, and add it to the campaign">Make a system…</button>
@@ -3153,29 +3170,7 @@
   {:else if !session}
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
-    <!-- How (2.2): every way of looking at the place in view, in words, built from the screens' own rail entries. On the
-         Play desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
-    {#snippet railNav(inMenu: boolean)}
-      <Rail
-        {railScale}
-        {rail}
-        screen={ws.screen}
-        title={scene.title}
-        {selName}
-        backWords={trail?.scale === "world" && placeName(trail.world) ? placeName(trail.world)! : scene.title}
-        back={() => void drive("rail_back")}
-        go={(id) => void drive("screen", { screen: id })}
-        toWorld={() => void drive("world")}
-        toSystem={() => void drive("system")}
-        toGalaxy={() => void drive("scale", { scale: "galaxy" })}
-        toWorkshop={() => void drive("workshop")}
-        workshopDoor={partShows("workshop-door", desk)}
-        folded={railFolded && !inMenu}
-        {inMenu}
-      />
-    {/snippet}
-    <div class="middle" data-rail-folded={railFolded ? "" : undefined}>
-      {@render railNav(false)}
+    <div class="middle">
       {#key ws.screen}
       <Stage
         {ws}
@@ -3207,7 +3202,6 @@
         {tuckRail}
         goPostcards={() => void drive("screen", { screen: "postcards" })}
       >
-        {#snippet viewLead()}{#if railFolded}<RailMenu label={railLabel}>{#snippet children()}{@render railNav(true)}{/snippet}</RailMenu>{/if}{/snippet}
         {#snippet extraTools()}<Bookmarks list={ws.bookmarks ?? []} scope={scene.system} mark={markHere} where={whereabouts} go={(b) => void drive("go", { to: b })} onchange={(next) => (ws.bookmarks = next)} postcard={async (b) => { const r = await drive("postcard", { id: b.id }); return r.status === "refused" ? r.why : null; }} />{/snippet}
       </Stage>
       {/key}
@@ -3605,8 +3599,8 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 20px;
-    padding: 0 24px;
+    gap: 12px;
+    padding: 0 14px;
     border-bottom: var(--sse-line) solid var(--sse-ink);
     background: var(--sse-ground);
     min-width: 0;
@@ -3638,7 +3632,7 @@
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    z-index: 20;
+    z-index: 40; /* over the readouts and panels (the performance card is 30): an open menu is always on top */
     display: flex;
     flex-direction: column;
     min-width: 200px;
@@ -3687,20 +3681,17 @@
     font-size: 11px;
     color: var(--sse-ink-muted);
   }
+  /* The picture takes the width: the ways of looking live in each level's list on the level line (UF1b, 17.1). */
   .middle {
     display: grid;
-    grid-template-columns: 172px minmax(0, 1fr);
-    min-height: 0;
-  }
-  /* The Play desk's rail is folded into the view controls: the picture gets the width. */
-  .middle[data-rail-folded] {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
   }
   /* When the bar is full the kicker gives way first, then the place's name ends in "…"; nothing overlaps. */
   .kicker {
     min-width: 0;
-    /* Only the room the place line leaves. */
-    flex: 1 1 0;
+    /* A little room beside the level line, which takes the rest. */
+    flex: 0 1 200px;
     font-size: 12px;
     color: var(--sse-ink-muted);
     letter-spacing: 0.08em;
@@ -3711,9 +3702,6 @@
   }
   .kicker.gone {
     visibility: hidden;
-  }
-  .spacer {
-    flex: 1;
   }
   .whatif {
     display: inline-flex;
@@ -3773,17 +3761,14 @@
     padding: 0 10px;
     font-size: 12px;
   }
+  /* More carries the dial at every width (UF1b: the level line takes the bar, so the bar's dial shows only when very wide). */
   .depth-more {
-    display: none;
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 8px 16px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
-  }
-  /* On Run the dial is not in the bar, so More carries it at every width (three desks design 3.1). */
-  .depth-more[data-always] {
-    display: flex;
   }
   .depth-more .depth-k {
     font-size: 12px;
@@ -3797,12 +3782,17 @@
     padding: 0 10px;
     font-size: 12px;
   }
-  @media (max-width: 1279px) {
+  /* The level line takes the bar's width (UF1b): the dial sits there only on a very wide screen. */
+  @media (max-width: 1799px) {
     .depth-bar {
       display: none;
     }
-    .depth-more {
-      display: flex;
+    .lens-k,
+    .kicker {
+      display: none;
+    }
+    .lens select {
+      max-width: 128px;
     }
   }
   .lens {
@@ -3991,7 +3981,7 @@
        back the moment the content came, moving everything below them under a finger mid-tap (the walk on CI, 6 Dec
        2026: "look up an element" took 3 presses as the search box jumped 44 px up). */
     .app {
-      grid-template-rows: 56px auto auto auto auto;
+      grid-template-rows: auto auto auto auto auto;
       align-content: start;
       height: auto;
       min-height: 100dvh;
@@ -4040,7 +4030,6 @@
     .kicker {
       display: none;
     }
-    /* The rail becomes one row of chips that scrolls sideways (design 4). */
     .middle {
       display: contents;
     }
@@ -4073,20 +4062,21 @@
       gap: 4px 12px;
       padding: 6px 12px;
     }
-    /* The phone's Run frame (three desks design section 8, TM9b): the place line is its own row under the bar, the
-       stepper. */
-    .app[data-desk="run"] {
+    /* On a phone the level line is its own row under the bar, scrolling sideways (17.9; on Play, with Out and In: the
+       stepper, three desks design section 8). */
+    .app[data-framed]:not([data-filled]) {
       grid-template-rows: auto auto auto auto auto;
     }
-    .app[data-desk="run"] > .bar {
+    .app > .bar {
       flex-wrap: wrap;
       row-gap: 0;
       padding-top: 6px;
       min-height: 56px;
     }
-    .app[data-desk="run"] > .bar :global(.place.stepper) {
+    .app > .bar :global(.place) {
       order: 10;
       flex: 1 0 100%;
+      padding-top: 4px;
       border-top: 1px solid var(--sse-rule);
     }
   }

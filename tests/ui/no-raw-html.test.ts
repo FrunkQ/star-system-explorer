@@ -25,7 +25,7 @@ const SINKS: [string, RegExp][] = [
 /** Each allowed sink: file, the sink, and why its markup is built only from constants or escaped values. */
 const ALLOWED: { file: string; sink: string; why: string }[] = [
   { file: "packages/views/atlas/src/AtlasPrint.svelte", sink: "{@html}", why: "a <style> for the print sheet size, from two constant choices" },
-  { file: "packages/shell/src/nav/PlaceLine.svelte", sink: "{@html}", why: "a <style> lighting tagged addresses, each passed through CSS.escape" },
+  { file: "packages/shell/src/nav/LevelLine.svelte", sink: "{@html}", why: "a <style> lighting tagged addresses, each passed through CSS.escape" },
   { file: "packages/chart-grammar/src/page-turn.ts", sink: "innerHTML", why: "the page curl's SVG: constants, a counter id and a computed colour" },
 ];
 

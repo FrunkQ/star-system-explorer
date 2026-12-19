@@ -21,6 +21,7 @@
   "rail": [
     {
       "scale": "world",
+      "level": "ground",
       "group": "travel",
       "label": "Land",
       "order": 2,
