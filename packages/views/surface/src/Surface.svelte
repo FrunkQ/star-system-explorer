@@ -404,6 +404,8 @@
   let groundChar: GroundChar | null = null;
   let builtChar: GroundChar | null = null;
   let groundCharAsk = 0;
+  // Counts the landings begun, so the baked ground's late tiles are taken only by the landing that asked for them.
+  let landRun = 0;
   /**
    * A ground character read is on its way. Until it comes the baked ground draws no fine bumps: the landing check's
    * `roughness_m` measures the whole site's unevenness (31 m in Utah's canyons), and drawn as the first bump at the
@@ -529,25 +531,29 @@
       return { openings: cv && cv.ok ? caveOpenings(cv.caves) : [], survey: cv && cv.ok ? (cv.caves as unknown) : null };
     };
     feet = Number.NaN;
-    // DN5: arriving over the site, the eye stands on the near and far ground at once; the baked ground's tiles and the
-    // cave survey follow, and the meshes are built again when they come (no blank page while they are read).
-    if (arrive) {
+    // DN5: the eye stands on the near and far ground at once, arriving over the site or flying down to it; the baked
+    // ground's tiles and the cave survey follow, and the meshes are built again when they come (no blank page while
+    // they are read). The flight down no longer waits for them either: they took about 5 s of the 12 s between Land and
+    // the lander in the air, and the flight itself lasts 24 s (run-through red on main from 16 Dec 2026).
+    {
+      // Still this landing: no later landing began and the ground was not dropped. (Not `near !== n2`: `near` is
+      // state, so it holds a proxy of n2, never n2 itself, and the late tiles were never taken.)
       const ask = groundCharAsk;
+      const run = ++landRun;
       void finish().then((o) => {
-        if (near !== n2 || ask !== groundCharAsk) return;
+        if (run !== landRun || ask !== groundCharAsk) return;
         openings = o.openings;
         caveSurvey = o.survey;
         built = false;
         void readCharacter();
       });
-    } else ({ openings, survey: caveSurvey } = await finish());
+    }
     near = n2;
     far = b;
     // The middle ground only where it is finer than the far (a world whose floor stops it reads the far's level).
     mid = typeof m2 !== "string" && m2.step_m < b.step_m / 2 ? m2 : null;
     built = false;
     groundChar = null;
-    if (!arrive) void readCharacter();
     walk = { x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 };
     t0 = 0;
     if (arrive) {

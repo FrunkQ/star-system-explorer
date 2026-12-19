@@ -347,10 +347,12 @@
     background: var(--sse-ink);
     color: var(--sse-ground);
   }
+  /* A height of its own: with only a flex share of a page that scrolls, the canvas kept the shape it first had and grew
+     with the width, so on a wide stage the picture ran past the foot of the view. */
   .frame {
     position: relative;
-    flex: 1 1 60%;
-    min-height: 260px;
+    flex: 0 0 auto;
+    height: clamp(260px, min(62vh, 90vw), 720px);
     background: var(--sse-chart-ground);
     border-radius: 4px;
     overflow: hidden;

@@ -6,7 +6,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk } from "./nav.mjs";
+import { desk, go } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
@@ -27,9 +27,7 @@ try {
     await gm.waitForTimeout(1500);
     await desk(gm, "Edit");
     await gm.waitForTimeout(600);
-    const go = gm.locator('.rail [data-go="system-edit"]').first();
-    if (!(await go.isVisible())) await gm.locator(".rail button").first().click();
-    await go.click();
+    await go(gm, "system-edit");
     await gm.waitForSelector("[data-system-edit] [data-tick]", { timeout: 30000 });
 
     // The strip: the Sun at the top, its worlds in order, the frost line between Mars and Jupiter.

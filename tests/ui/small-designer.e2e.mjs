@@ -6,6 +6,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { go } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
@@ -28,9 +29,7 @@ try {
     // time, or a slow runner opens the Workshop first and the door then closes it.
     await gm.getByText("The Solar System, as measured.", { exact: true }).first().waitFor({ timeout: 60000 });
     await gm.waitForTimeout(500);
-    await gm.locator('.rail [data-go="workshop"]').first().click();
-    await gm.waitForTimeout(800);
-    await gm.locator('.rail [data-go="small-designer"]').first().click();
+    await go(gm, "small-designer");
     await gm.waitForSelector("[data-small-read]", { timeout: 30000 });
     const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     const turned = async () => {

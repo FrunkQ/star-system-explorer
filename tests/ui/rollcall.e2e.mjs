@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pinClock } from "./nav.mjs";
+import { pinClock, levelList } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { go, more } from "./nav.mjs";
@@ -58,7 +58,8 @@ try {
     // Roll call is on the rail under Travel as well.
     const panel = page.locator("[data-rollcall]");
     await panel.waitFor({ timeout: 60000 });
-    await page.locator('.rail [data-go="rollcall"]').first().waitFor();
+    assert.ok(await (await levelList(page)).locator('[data-go="rollcall"]').count(), "Roll call is in the system's list");
+    await page.keyboard.press("Escape");
     await page.getByText("The Solar System").first().waitFor({ timeout: 60000 });
 
     // It opens on the pack's latest day, which has people up.
