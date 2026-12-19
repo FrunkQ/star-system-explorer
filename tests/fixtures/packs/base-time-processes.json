@@ -176,9 +176,10 @@
       ],
       "marks": [],
       "ops": [
-       "web_slice"
+       "web_slice",
+       "scene_node"
       ],
-      "how": "The cosmic web read at a cosmic time (sse-cosmos), from the universe's origin."
+      "how": "The cosmic web, and a galaxy's light as a scene node, read at a cosmic time (sse-cosmos), from the universe's origin."
      },
      {
       "id": "campaign.record",

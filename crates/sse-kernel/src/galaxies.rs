@@ -78,9 +78,28 @@ impl Ssp {
         Ssp { ln_lam, ln_age, l }
     }
 
+    /// The population for these stars, made once per set of star settings
+    /// on this thread (it is about 4 million Planck sums).
+    pub(crate) fn cached(p: &StarParams) -> std::rc::Rc<Ssp> {
+        thread_local! {
+            static KEPT: std::cell::RefCell<Option<(String, std::rc::Rc<Ssp>)>> = const { std::cell::RefCell::new(None) };
+        }
+        let key = serde_json::to_string(p).unwrap_or_default();
+        KEPT.with(|k| {
+            if let Some((kk, s)) = &*k.borrow() {
+                if *kk == key {
+                    return s.clone();
+                }
+            }
+            let s = std::rc::Rc::new(Ssp::of(p));
+            *k.borrow_mut() = Some((key, s.clone()));
+            s
+        })
+    }
+
     /// L_λ per solar mass formed at an age (Gyr) and wavelength (m), by
     /// linear interpolation in ln age and ln λ.
-    fn at(&self, age_gyr: f64, lam_m: f64) -> f64 {
+    pub(crate) fn at(&self, age_gyr: f64, lam_m: f64) -> f64 {
         let find = |g: &[f64], x: f64| -> (usize, f64) {
             if x <= g[0] {
                 return (0, 0.0);
@@ -103,7 +122,7 @@ impl Ssp {
 /// Mass formed per age: (age at emission in Gyr, solar masses), from the
 /// galaxy's history up to the time `t_gyr`, each history interval split in
 /// four.
-fn births(g: &Galaxy, t_gyr: f64) -> Vec<(f64, f64)> {
+pub(crate) fn births(g: &Galaxy, t_gyr: f64) -> Vec<(f64, f64)> {
     let h = &g.history;
     let mut out = vec![];
     for w in h.windows(2) {
@@ -125,7 +144,7 @@ fn births(g: &Galaxy, t_gyr: f64) -> Vec<(f64, f64)> {
 }
 
 /// The galaxy's state at a time (the history point at or before it).
-fn state_at(g: &Galaxy, t_gyr: f64) -> &GalaxyState {
+pub(crate) fn state_at(g: &Galaxy, t_gyr: f64) -> &GalaxyState {
     g.history
         .iter()
         .take_while(|s| s.t_gyr <= t_gyr)
@@ -177,7 +196,7 @@ pub(crate) fn galaxies_seen(
     host: &Halo,
     ask: GalaxyAsk,
 ) -> Result<(Vec<(f64, serde_json::Value)>, serde_json::Value), Response> {
-    let ssp = Ssp::of(&st.params);
+    let ssp = Ssp::cached(&st.params);
     // GZ12: home is our own halo's place in the web; GZ15: every halo at
     // its one place at the observer's time, the web's own Zel'dovich step
     // (as the web cube), with the drift that step gives.

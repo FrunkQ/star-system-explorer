@@ -9,10 +9,23 @@
 // I(r) = I_e exp(-b_n ((r / R_e)^(1/n) - 1)), b_n from Ciotti and Bertin 1999 (A&A 352, 447, arXiv:astro-ph/9911078):
 // n = 4 for a bulge or an elliptical (de Vaucouleurs), n = 1 for a disc (exponential). The shares of
 // light between bulge and disc, the bar, the arm pitch and contrast are stand-ins (fudge GZ-F14); the young stars'
-// share of the light is the True galaxy's own (`GALAXY_LIGHT`), so a type picture and a charted galaxy agree on how
-// blue a galaxy of a given star formation looks.
-import { cloudNoise, GALAXY_LIGHT } from "./galaxy-true.ts";
+// share of the light comes from the same rates (`GALAXY_LIGHT` below), so a type picture and a dot in the web agree on
+// how blue a galaxy of a given star formation looks. The galaxy being looked at is drawn from the kernel's own light
+// (galaxy-light.ts); these rates serve only galaxies whose chart has not been read (UR4 moves them onto kernel rows).
+import { cloudNoise } from "./galaxy-light.ts";
 import { starRgb, tempFromBV } from "./sky.ts";
+
+/** Quick light rates for galaxies without a read chart. Old stars: L☉ per M☉ in V (a mass-to-light ratio of about
+ * 2.5 for an old disc, Bell and de Jong 2001). Young stars: L☉ per M☉/yr (a population forming steadily for
+ * 100 Myr, Starburst99, Leitherer et al. 1999). Colours of the two populations as stars of these temperatures. The
+ * bar's width is a share of its half-length (stand-in, fudge GZ-F14). */
+export const GALAXY_LIGHT = {
+  old_l_per_m: 0.4,
+  young_l_per_sfr: 2e9,
+  old_k: 4800,
+  young_k: 15000,
+  bar_width: 0.3,
+} as const;
 
 /** What a type picture is drawn from: the kernel's `galaxies_seen` facts, cut to what is needed. */
 export interface GalaxyTypeFacts {

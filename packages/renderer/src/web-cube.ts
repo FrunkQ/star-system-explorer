@@ -3,7 +3,7 @@
 // sheet, filament, knot) and inked by how dense they are today (one over their room); in True the galaxies are the
 // light (V9w2). Presentation only: positions, kinds and rooms are the kernel's.
 import type { Vec3 } from "./frames.ts";
-import { GALAXY_LIGHT } from "./galaxy-true.ts";
+import { GALAXY_LIGHT } from "./galaxy-types.ts";
 
 export type WebKind = "void" | "sheet" | "filament" | "knot";
 export const WEB_KINDS: readonly WebKind[] = ["void", "sheet", "filament", "knot"];
@@ -239,7 +239,7 @@ export interface WebLightGroup {
 }
 
 /**
- * A galaxy's visible light and colour, from the same laws the True galaxy uses (`GALAXY_LIGHT`): old stars by their
+ * A galaxy's visible light and colour, from the same quick rates the galaxy type pictures use (`GALAXY_LIGHT`): old stars by their
  * mass (Bell and de Jong 2001), young stars by the star formation (Starburst99), and its colour the light-weighted
  * mix of the old (about 4,800 K) and young (about 15,000 K) populations, mixed in temperature (fudge register "web
  * light: colour by mixing temperatures").

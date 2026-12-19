@@ -2533,6 +2533,37 @@ pub enum Request {
         #[ts(optional)]
         cell: Option<[i64; 3]>,
     },
+    /// UR2 (one render engine design, section 6): one node of the one scene,
+    /// for the picture. Today a galaxy (`home`, or a halo address from
+    /// `halo_cell` or a named halo): its light in physical units as the sum
+    /// of its parts, each part its own stars' history through the sky's
+    /// simple stellar population, behind its own dust; at `detail` 1 the
+    /// parts too (rings young and old, the bulge, the streams, shells and
+    /// mixed remains of what it tore apart), with the check that the parts
+    /// close on the galaxy's own history. At `at_s` (default now), with
+    /// `edits` previewed as the chart does. Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "scene_noded",
+        edge = "the galaxy's growth as its chart has it plus a spectrum per part (about 50 parts at about 95 wavelengths)"
+    )]
+    SceneNode {
+        /// The node's address: `home`, or a galaxy's halo address.
+        address: String,
+        /// 0: the summary alone; 1: its parts as well.
+        #[serde(default)]
+        #[ts(optional)]
+        detail: Option<u32>,
+        /// When, in whole seconds from the origin on the one time axis (default now).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// History edits to preview, as `galaxy_chart` takes them.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        edits: Option<Vec<serde_json::Value>>,
+    },
     /// G1 for the foam and cluster maps (V9): a square slice of the cosmic
     /// web from the open universe's seed, `n` samples a side over
     /// `extent_mpc` around `centre` (Mpc, default the origin), at redshift
@@ -6417,6 +6448,12 @@ pub enum Response {
     GalaxyCharted {
         #[ts(type = "unknown")]
         chart: serde_json::Value,
+    },
+    /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
+    /// shape_kpc, closure, units, references, children?}` (galaxy_light.rs).
+    SceneNoded {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
     },
     /// `web_slice`: `{t_gyr, z, now_gyr, slice, model}` (`slice` is sse-cosmos's
     /// `Slice`), or with `cube` `{t_gyr, z, now_gyr, volume, model}` (`volume`
