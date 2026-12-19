@@ -92,8 +92,40 @@ try {
   for (const film of [false, true]) {
     const p2 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     collectErrors(p2, errors);
+    // The galaxies nearby are made late on purpose: from the moment the web is in, the kernel's answers to the galaxies
+    // nearby's read (the sky from here, galaxies without stars) wait until the journey says it is holding at the seam; every other
+    // answer, the web's own included, goes through as it comes. Left to the clock, a quick machine had the galaxies
+    // nearby in before the journey reached the seam, so it never held (red on main from 18 Dec 2026).
+    await p2.addInitScript(() => {
+      const w = window;
+      const late = new Set();
+      w.__late = { on: false, held: [] };
+      w.__release = () => {
+        w.__late.on = false;
+        for (const f of w.__late.held.splice(0)) f();
+      };
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (m, t) {
+        if (m?.kind === "call") {
+          try {
+            const r = JSON.parse(m.request);
+            if (r.op === "sky_from_here" && r.galaxies === true && r.stars === false) late.add(m.id);
+          } catch {}
+        }
+        return post.call(this, m, t);
+      };
+      const add = Worker.prototype.addEventListener;
+      Worker.prototype.addEventListener = function (type, cb, opts) {
+        if (type !== "message" || typeof cb !== "function") return add.call(this, type, cb, opts);
+        return add.call(this, type, function (e) {
+          if (w.__late.on && e.data?.kind === "response" && late.has(e.data.id)) w.__late.held.push(() => cb.call(this, e));
+          else cb.call(this, e);
+        }, opts);
+      };
+    });
     await p2.goto(base + `#chart/cluster?from=web${film ? "&film=1" : ""}`);
     await p2.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 120000, state: "attached" });
+    await p2.evaluate(() => (window.__late.on = true));
     assert.equal(await p2.locator("[data-journey-layer=cluster][data-ready]").count(), 0, "the galaxies nearby still reading");
     // Every picture any layer shows from here on, as it changes.
     await p2.evaluate(() => {
@@ -106,6 +138,7 @@ try {
     assert.equal(await pl.getAttribute("data-journey-early"), film ? null : "", film ? "film never goes early" : "went early");
     await p2.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-waiting") === "1", null, { timeout: 60000 });
     assert.equal(await p2.locator("[data-journey-layer=cluster][data-picture]").count(), 0, "held before the seam: the galaxies nearby not shown");
+    await p2.evaluate(() => window.__release());
     await p2.waitForSelector("[data-journey-done]", { timeout: 180000 });
     if (!film) {
       if (!(await p2.locator("[data-journey-layer=cluster][data-ready]").count())) {

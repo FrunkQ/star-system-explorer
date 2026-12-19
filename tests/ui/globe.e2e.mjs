@@ -129,8 +129,14 @@ try {
     assert.equal(await pm.locator("[data-zone-key]").count(), 0);
     const plain = (await pixelsOf(gm, globe)).middle.join(",");
     await gm.locator("[data-zones-globe]").check();
-    await gm.waitForTimeout(600);
-    assert.notEqual((await pixelsOf(gm, globe)).middle.join(","), plain, "the zones colour the globe's land");
+    // The zones are laid on at the globe's next frame, which on a loaded runner can come later than any fixed pause
+    // (a 600 ms sleep here was red on main now and then from 17 Dec 2026), so look until they show, with a deadline.
+    let zoned = plain;
+    for (const t = Date.now(); Date.now() - t < 15000 && zoned === plain; ) {
+      await gm.waitForTimeout(250);
+      zoned = (await pixelsOf(gm, globe)).middle.join(",");
+    }
+    assert.notEqual(zoned, plain, "the zones colour the globe's land");
     await gm.locator("[data-zones-globe]").uncheck();
     await gm.locator("[data-map-toggle]").click();
     assert.equal(await pm.count(), 0);
