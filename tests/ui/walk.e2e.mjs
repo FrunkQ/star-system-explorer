@@ -27,11 +27,11 @@ const BUDGET = {
   "add a world": { desktop: 4, phone: 5 }, // pick the star, Add here (in More on a phone), press where on the chart (the ghost, ED4), then one of what forms there
   "open the globe": 1,
   "its magnetic field": 2, // the camera bar's HUD box (CB1), then Field On
-  "cut it open": 1,
+  "cut it open": 2, // the world's list on the level line, then Cutaway (UF1b: the rail folded into each level's list, 17.1)
   "run time": 1,
-  "out to the cosmic web": { desktop: 1, phone: 2 }, // a phone's line shows one step up: the list beside the name, then the web
+  "out to the cosmic web": 1, // the Filament level on the level line (a phone's line scrolls to it)
   "straight back down": 1,
-  "look up an element": { desktop: 1, phone: 2 }, // Look up, then type its name and Enter (a phone presses the box first)
+  "look up an element": { desktop: 2, phone: 3 }, // the level's list, Look up, then type its name and Enter (a phone presses the box first)
 };
 
 async function walk(browser, vp) {
@@ -95,7 +95,15 @@ async function walk(browser, vp) {
     }
   };
   const tap = async (loc) => (await still(loc), phone ? loc.tap() : loc.click());
-  const rail = (id) => page.locator(`.rail [data-go="${id}"]`).first();
+  // A way of looking at the level in view: its list on the level line, then the way (17.1).
+  const way = async (id) => {
+    await tap(page.locator("nav.place [data-level-open]").first());
+    const b = page.locator(`[data-level-list] [data-go="${id}"]`).first();
+    await b.waitFor({ timeout: 15000 });
+    // The list grows out of the level; a person's second tap lands once it has settled.
+    await page.waitForFunction(() => document.querySelector("[data-level-list]")?.getAnimations().length === 0, null, { timeout: 5000 });
+    await tap(b);
+  };
   const card = (name) => page.locator(`section[aria-label='${name}']`);
   const field = (name, label) => card(name).locator(".field").filter({ hasText: new RegExp(`^${label}`, "i") });
 
@@ -184,7 +192,7 @@ async function walk(browser, vp) {
     return telling(e);
   });
   await step("open the globe", async () => {
-    await tap(page.getByRole("button", { name: "Open Earth ›" }));
+    await tap(page.locator('nav.place [data-level-go="world"]'));
     await page.locator("[data-body] [data-tier]").first().waitFor({ timeout: 30000 });
     await page.waitForFunction(() => Number(document.querySelector("[data-body] [data-tier]")?.getAttribute("data-frames") ?? 0) > 0, null, { timeout: 30000 });
   });
@@ -193,7 +201,7 @@ async function walk(browser, vp) {
     await page.getByText(/Field \d+(\.\d+)? µT at the equator/).waitFor({ timeout: 20000 });
   });
   await step("cut it open", async () => {
-    await tap(rail("cutaway"));
+    await way("cutaway");
     await page.getByText("Earth: cutaway").waitFor({ timeout: 20000 });
     // The deepest line names the core: a liquid core, or (once it has frozen one) the solid inner core, which
     // carries the outer core's "dynamo on" (the kernel's ladder, sse-world).
@@ -209,26 +217,18 @@ async function walk(browser, vp) {
   await tap(page.locator(".area-ruler").getByRole("button", { name: "Pause" }));
 
   await step("out to the cosmic web", async () => {
-    // A desktop has the step on the line. A phone shows only the step above, so it opens the picker beside the name and
-    // picks the web from the levels above at its top: a press to open it, and a press on the row.
-    const web = page.locator('.place [data-place-step="web"]');
-    if (await web.isVisible()) await tap(web);
-    else {
-      await tap(page.locator(".place [data-picker-chip]").first());
-      // The list grows out of the chip; a person's second tap lands once it has settled.
-      await page.waitForFunction(() => document.querySelector("[data-picker-pop]")?.getAnimations().length === 0, null, { timeout: 5000 });
-      await tap(page.locator('[data-picker-pop] [data-pick="up:web"]'));
-    }
+    // Every level is on the line, the cosmic web's Filament too; a phone's line scrolls sideways to it.
+    await tap(page.locator('nav.place [data-level-go="filament"]'));
     await page.waitForFunction(() => document.querySelector(".place h1.title")?.getAttribute("data-place") === "web", null, { timeout: 30000 });
   });
   await step("straight back down", async () => {
-    await tap(page.locator('.rail [data-go="back"]'));
+    await tap(page.locator('nav.place [data-level-go="world"]'));
     await page.waitForFunction(() => document.querySelector(".place h1.title")?.getAttribute("data-place") === "world", null, { timeout: 30000 });
     assert.equal((await page.locator(".place h1.title").innerText()).trim(), "Earth");
   });
 
   await step("look up an element", async () => {
-    await tap(rail("reference"));
+    await way("reference");
     const find = page.locator("[data-ref-find]");
     // The screen slides in; a person's tap on the box lands once it has settled (mid-slide it hit the page tabs).
     if (phone) {

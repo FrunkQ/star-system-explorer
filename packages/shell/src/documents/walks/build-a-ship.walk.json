@@ -11,10 +11,21 @@
   ],
   "steps": [
     {
-      "id": "workshop",
-      "caption": "Ships are built in the Workshop, where the tools that make things for your campaign live.",
+      "id": "more",
+      "caption": "Ships are built in the Workshop, where the tools that make things for your campaign live. It is in More.",
       "target": {
-        "css": ".rail [data-go=\"workshop\"]"
+        "css": "header .more > button"
+      },
+      "turn": "Your turn: press More.",
+      "done": {
+        "shows": "#more-menu"
+      }
+    },
+    {
+      "id": "workshop",
+      "caption": "The Workshop.",
+      "target": {
+        "css": "[data-more-workshop]"
       },
       "turn": "Your turn: open the Workshop.",
       "done": {
@@ -22,10 +33,21 @@
       }
     },
     {
+      "id": "list",
+      "caption": "The Workshop sits on the level line, after the eight levels. Its list holds its tools.",
+      "target": {
+        "css": "nav.place [data-level-open=\"workshop\"]"
+      },
+      "turn": "Your turn: press Workshop on the level line.",
+      "done": {
+        "shows": "[data-level-list]"
+      }
+    },
+    {
       "id": "builder",
       "caption": "The ship builder puts a ship together from real parts, each dated by the year it first flew.",
       "target": {
-        "css": ".rail [data-go=\"ship-builder\"]"
+        "css": "[data-level-list] [data-go=\"ship-builder\"]"
       },
       "turn": "Your turn: open the Ship builder.",
       "done": {

@@ -1,12 +1,12 @@
 // A description and GM notes for each system and the whole campaign (V3 gap 42), in a real browser against the built
 // shell (scripts/build-shell.sh first). Usage: node tests/ui/place-notes.e2e.mjs [--screens <dir>]
-// Notes beside the place's name opens a card from it. At a system it holds that system's description (for everyone)
+// Notes, in the list of the level in view (UF1b), opens a card from the level's name. At a system it holds that system's description (for everyone)
 // and GM notes (for the GM alone); above the system, the whole campaign's. A change is kept when the box loses focus,
-// and is there when the card opens again. Notes never change the universe's state hash. On a phone Notes is a row of
-// the picker (the line keeps its room for the name), the card sits along the bottom and nothing runs off the side.
+// and is there when the card opens again. Notes never change the universe's state hash. On a phone the card sits along
+// the bottom and nothing runs off the side.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, levelList, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -24,7 +24,7 @@ try {
   await gm.goto(root + "#chart");
   await ready(gm);
   const hash0 = await hashOf(gm);
-  const open = gm.locator(".place [data-place-notes-open]");
+  const open = { click: async () => (await levelList(gm)).locator("[data-place-notes-open]").click() };
   const card = gm.locator("[data-place-notes]");
 
   // The system's notes.
@@ -73,10 +73,9 @@ try {
   collectErrors(phone, errors, "phone");
   await phone.goto(root + "#chart");
   await ready(phone);
-  // The line has no room beside the name on a phone: Notes is a row of the picker.
-  assert.equal(await phone.locator(".place [data-place-notes-open]").isVisible(), false);
-  await phone.locator(".place [data-picker-chip]").tap();
-  await phone.locator('[data-picker-pop] [data-pick="notes:"]').tap();
+  // The same on a phone: the level's list, then Notes.
+  await phone.locator("nav.place [data-level-open]").tap();
+  await phone.locator("[data-level-list] [data-place-notes-open]").tap();
   const pc = phone.locator("[data-place-notes]");
   await pc.waitFor();
   await phone.waitForTimeout(400); // the card settles from where it opened

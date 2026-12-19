@@ -11,10 +11,21 @@
   ],
   "steps": [
     {
-      "id": "voyages",
-      "caption": "Voyages plots courses between worlds from their real orbits.",
+      "id": "list",
+      "caption": "Voyages plots courses between worlds from their real orbits. It is one of the ways of looking at the system, in its list.",
       "target": {
-        "css": ".rail [data-go=\"voyages\"]"
+        "css": "nav.place [data-level-open]"
+      },
+      "turn": "Your turn: press the name of the level you are at.",
+      "done": {
+        "shows": "[data-level-list]"
+      }
+    },
+    {
+      "id": "voyages",
+      "caption": "Voyages, in the system's list.",
+      "target": {
+        "css": "[data-level-list] [data-go=\"voyages\"]"
       },
       "turn": "Your turn: open Voyages.",
       "done": {

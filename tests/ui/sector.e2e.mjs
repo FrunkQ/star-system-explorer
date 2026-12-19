@@ -28,8 +28,7 @@ try {
   await packs.getByRole("button", { name: "Add the Traveller pack" }).click();
   await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
-  await go(page, "galaxy");
-  await page.locator(".rail button", { hasText: "Sector map" }).first().click();
+  await go(page, "sector");
   const desk = page.locator("[role=region][aria-label=Sector]");
   await desk.waitFor();
   await desk.locator("[data-import]").click();

@@ -1,10 +1,11 @@
 // The stepper on the Play desk (TM7, three desks design 3.2), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/stepper.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// On Run the place line draws every level; a level not visited reads as its word. Out and In sit at its end, with Page Up
-// and Page Down: In goes onto the body selected, Out up a level, and a world the trail remembers stays pencilled with
-// its name. On Explore the place line is as it was, without Out and In.
+// The level line draws every level on every desk; a level with nothing chosen reads "none chosen". On Play, Out and In
+// sit at its end, with Page Up and Page Down: In goes onto the body selected, Out up a level, and a world the trail
+// remembers stays named. On Explore the line has no Out and In.
 // Fill the screen (F) on Play: the picture alone, the bar back at the top edge, Esc brings everything back.
-// The phone's Run frame: the stepper as its own row, the rail folded, the clock one row, the card a sheet on a press.
+// The phone's Run frame: the level line as its own row with Out and In at its ends, the clock one row, the card a sheet
+// on a press.
 // See as on Play: Game master, the table and each role only.
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
@@ -47,18 +48,18 @@ try {
     await lensSel.selectOption("running");
     await page.waitForFunction(() => document.querySelector("main.stage")?.getAttribute("data-lens") === "running");
 
-    // Explore: the place line as it was.
+    // Explore: the level line, without Out and In.
     await desk(page, "Explore");
     assert.equal(await nav.getAttribute("data-stepper"), null);
     assert.equal(await page.locator("[data-step-in]").count(), 0);
 
-    // Run: every level drawn, the world not visited yet; In waits for something to go into.
+    // Run: every level drawn, no world chosen yet; In waits for something to go into.
     await desk(page, "Play");
     await page.waitForSelector("nav.place[data-stepper]");
     assert.equal(await scale(), "system");
-    const levels = await nav.evaluate((n) => [...n.querySelectorAll("[data-place-step], h1[data-place]")].map((e) => e.getAttribute("data-place-step") ?? e.getAttribute("data-place")));
-    assert.deepEqual(levels, ["web", "cluster", "galaxy", "local", "system", "world"]);
-    assert.equal(await nav.locator('[data-place-step="world"]').getAttribute("data-unvisited"), "");
+    const levels = await nav.locator(".lv").evaluateAll((ls) => ls.map((e) => e.getAttribute("data-level")));
+    assert.deepEqual(levels, ["web", "filament", "nearby", "galaxy", "local", "system", "world", "ground"]);
+    assert.equal(await nav.locator('[data-level-go="world"]').getAttribute("data-unvisited"), "");
     assert.ok(await page.locator("[data-step-in]").isDisabled(), "nothing selected: nothing to go into");
     await shot("1-run");
 
@@ -70,8 +71,8 @@ try {
     await shot("2-world");
     await page.locator("body").press("PageUp");
     await atScale("system");
-    const below = nav.locator('[data-place-step="world"]');
-    assert.equal(await below.getAttribute("data-unvisited"), null, "the trail's world is pencilled, not a level word");
+    const below = nav.locator('[data-level-go="world"]');
+    assert.equal(await below.getAttribute("data-unvisited"), null, "the trail's world is named");
     assert.match(await below.innerText(), /Tarn/);
 
     // Out goes up a level; In comes back down to the system.
@@ -124,8 +125,8 @@ try {
     await page.waitForTimeout(300);
     assert.equal(await app.getAttribute("data-filled"), null, "F does nothing on Explore");
 
-    // The phone's Run frame (TM9b, design section 8): the stepper is its own row with thumb-sized Out and In at its
-    // ends; the rail folds to its one button; the clock is one row; the card is a sheet only on a press.
+    // The phone's Run frame (TM9b, design section 8): the level line is its own row with thumb-sized Out and In at its
+    // ends; the clock is one row; the card is a sheet only on a press.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
     collectErrors(phone, errors);
     const pshot = async (n) => {
@@ -133,7 +134,7 @@ try {
     };
     await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    assert.ok(await phone.locator("nav.rail").isVisible(), "Explore keeps the row of chips");
+    assert.ok(await phone.locator("nav.place").isVisible(), "Explore has the level line");
     await desk(phone, "Play");
     await phone.waitForSelector("nav.place[data-stepper]");
     const box = (sel) => phone.locator(sel).first().boundingBox();
@@ -141,8 +142,7 @@ try {
     assert.ok(placeBox.y >= deskBox.y + deskBox.height - 1, "the stepper is a row of its own under the bar");
     assert.ok(outBox.x < placeBox.x + 4 && inBox.x + inBox.width > placeBox.x + placeBox.width - 4, "Out and In at the row's two ends");
     assert.ok(outBox.height >= 44 && inBox.height >= 44, "Out and In are thumb-sized");
-    assert.ok(!(await phone.locator("nav.rail").first().isVisible()), "no row of chips on Play");
-    assert.ok(await phone.locator("[data-rail-fold]").isVisible(), "the one instrument button");
+    assert.ok(await phone.locator("nav.place [data-level-open]").isVisible(), "the level in view is in sight, its list a press away");
     const pclock = phone.locator("[data-campaign-clock]");
     assert.equal(await pclock.locator("[data-clock-step]").evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).length), 1, "the clock: one step");
     assert.ok(await pclock.locator("[data-clock-more]").isVisible(), "the rest under …");
