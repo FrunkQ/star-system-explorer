@@ -39,15 +39,18 @@ import { luxOfStar } from "./lights.ts";
 /** The air in render units for the canvas painter (canvas.ts): coefficients and scale height per globe radius, its top. */
 export interface AirRender {
   beta: [number, number, number];
+  /** What the gas absorbs, per globe radius (the air's `absorb_m` × radius), when read: it colours a thick air. */
+  absorb?: [number, number, number];
   scale_height: number;
   top: number;
 }
 
-/** The air in render units (globe radius 1): coefficients × radius, scale height ÷ radius, shell to 10 scale heights. */
+/** The air in render units (globe radius 1): coefficients × radius (scattering and, when read, the gas's absorption), scale height ÷ radius, shell to 10 scale heights. */
 export function airRender(a: { air: Air; radius_m: number }, thickness = 1): AirRender {
   const k = Math.max(1, thickness);
   const H = (a.air.scale_height_m / a.radius_m) * k;
-  return { beta: a.air.rayleigh_m.map((b) => (b * a.radius_m) / k) as [number, number, number], scale_height: H, top: 1 + 10 * H };
+  const absorb = a.air.absorb_m?.some((x) => x > 0) ? (a.air.absorb_m.map((x) => (x * a.radius_m) / k) as [number, number, number]) : null;
+  return { beta: a.air.rayleigh_m.map((b) => (b * a.radius_m) / k) as [number, number, number], ...(absorb ? { absorb } : {}), scale_height: H, top: 1 + 10 * H };
 }
 
 export interface GlobeRunOptions {

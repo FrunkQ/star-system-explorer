@@ -12,7 +12,7 @@
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
-  import { cameraFrom } from "./true-globe-camera.ts";
+  import { cameraFrom, globeAxes } from "./true-globe-camera.ts";
 
   let {
     ctx,
@@ -56,15 +56,10 @@
     return { surface: trueRough.get(key) ?? null, air: null };
   });
 
-  // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`; the star at the origin).
+  // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`, else its tilt as the main
+  // view leans it: true-globe-camera.ts `globeAxes`; the star at the origin).
   const sub = $derived(scene.subjects.find((s) => s.address === address));
-  const axes = $derived.by((): [Vec3, Vec3, Vec3] => {
-    const a = sub?.orbit?.axes;
-    const e0: Vec3 = a ? [a[0][0], a[0][1], a[0][2]] : [1, 0, 0];
-    const z: Vec3 = a ? [a[1][0], a[1][1], a[1][2]] : [0, 0, 1];
-    const e1: Vec3 = [z[1] * e0[2] - z[2] * e0[1], z[2] * e0[0] - z[0] * e0[2], z[0] * e0[1] - z[1] * e0[0]];
-    return [e0, e1, z];
-  });
+  const axes = $derived(globeAxes(sub?.orbit?.axes ?? null, sub?.tilt_rad));
   // Where it and its star (and a locked moon's host) are, from the scene's own placing (the star at the origin).
   const placed = $derived(placedBodies(untrack(() => fromSystemScene(scene, () => null as never))));
   const body = $derived(untrack(() => fromSystemScene(scene, () => null as never)).find((b) => b.id === address));
@@ -175,8 +170,9 @@
 <canvas class="true-globe" bind:this={canvas} data-true-globe={look.surface ? "drawn" : "waiting"} style:width="{size}px" style:height="{size}px"></canvas>
 
 <style>
+  /* A square of black space with its sky's stars, as the Body screen draws it (Alex, 2 Dec): cut round, the space a
+     little wider than the globe read as a black ring round it, and a ringed world as a small planet in a black disc. */
   .true-globe {
     display: block;
-    border-radius: 50%;
   }
 </style>
