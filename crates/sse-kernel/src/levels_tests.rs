@@ -75,7 +75,7 @@ fn a_look_keeps_a_star_as_one_engine_record() {
     assert_eq!(t.level, "star");
     assert_eq!(t.how, sse_resolve::How::Drawn);
     assert_eq!(t.kept_by, vec![sse_resolve::Keep::Look]);
-    assert_eq!(t.key_version, 2);
+    assert_eq!(t.key_version, 3);
     assert!(t.facts.contains_key(crate::cosmos::STAR_DESCRIPTION));
     assert_eq!(sse_resolve::kept_of(&st, "star").len(), 1);
     // The description read back is the one returned.

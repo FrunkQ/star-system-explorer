@@ -79,12 +79,7 @@ fn cell_counts_are_poisson_about_the_envelope() {
 fn a_bright_star_found_from_afar_is_the_cell_draws_star() {
     setup!(st, now, sun, now_myr);
     // The class from 1,000 L☉ up to the next edge.
-    let bright = 1 + st
-        .params
-        .class_edges_lsun
-        .iter()
-        .position(|e| *e == 1000.0)
-        .unwrap();
+    let bright = st.params.class_of(1000.0);
     let walk = TreeWalk::new(&st, now);
     let found = walk.cells_within(bright, sun, 1000.0).unwrap();
     assert!(!found.is_empty(), "no stars of 1,000 L☉ class within 1 kpc");
@@ -95,7 +90,14 @@ fn a_bright_star_found_from_afar_is_the_cell_draws_star() {
         let all = st.cell(*cell, now, &[]).unwrap();
         for s in &only {
             assert!(all.contains(s), "the sky's star is the cell's star");
-            let l = st.at(s, t0).state.luminosity_lsun;
+            // A class is by the star's state at the Sun's metals (the class
+            // draws pick a mass before its metals), so check by that state:
+            // its own metals move it a few per cent, across a narrow band's
+            // edge now and then.
+            let l = st
+                .params
+                .state(s.mass_msun, t0 / 1000.0 - s.birth_gyr)
+                .luminosity_lsun;
             assert_eq!(st.params.class_of(l), bright, "L {l}");
         }
     }
@@ -107,12 +109,7 @@ fn a_bright_star_found_from_afar_is_the_cell_draws_star() {
 #[test]
 fn a_sky_walk_costs_what_it_finds() {
     setup!(st, now, sun, now_myr);
-    let bright = 1 + st
-        .params
-        .class_edges_lsun
-        .iter()
-        .position(|e| *e == 1000.0)
-        .unwrap();
+    let bright = st.params.class_of(1000.0);
     let mut rows = vec![];
     for r in [250.0, 500.0] {
         let walk = TreeWalk::new(&st, now);
@@ -146,19 +143,18 @@ fn a_sky_walk_costs_what_it_finds() {
 #[test]
 fn a_rare_bright_class_is_drawn_in_its_class() {
     setup!(st, now, sun, now_myr);
-    let rare = 1 + st
-        .params
-        .class_edges_lsun
-        .iter()
-        .position(|e| *e == 3.0e4)
-        .unwrap();
+    // The band holding 30,000 L☉.
+    let rare = st.params.class_of(3.0e4);
     let walk = TreeWalk::new(&st, now);
     let found = walk.cells_within(rare, sun, 1500.0).unwrap();
     assert!(!found.is_empty(), "no star over 30,000 L☉ within 1.5 kpc");
     let t0 = now_myr;
     for (cell, _) in found.iter().take(8) {
         for s in walk.draw(*cell, Some(rare)).unwrap() {
-            let l = st.at(&s, t0).state.luminosity_lsun;
+            let l = st
+                .params
+                .state(s.mass_msun, t0 / 1000.0 - s.birth_gyr)
+                .luminosity_lsun;
             assert_eq!(st.params.class_of(l), rare, "L {l}");
         }
     }
@@ -264,4 +260,73 @@ fn the_dust_sits_in_clouds() {
         }
     }
     assert!(checked > 0);
+}
+
+/// Half-magnitude bands: each edge a factor 10^0.2 above the last, the
+/// decades exact, from 0.1 L☉ to under 10^6 L☉.
+#[test]
+fn the_bands_are_half_a_magnitude_wide() {
+    let e = half_magnitude_edges(0.1, 1.0e6);
+    assert_eq!(e.len(), 35);
+    assert_eq!(e[0], 0.1);
+    assert_eq!(e[5], 1.0);
+    assert_eq!(e[20], 1000.0);
+    for w in e.windows(2) {
+        let mag = 2.5 * sse_core::math::log10(w[1] / w[0]);
+        assert!((mag - 0.5).abs() < 1e-9, "{w:?}");
+    }
+    assert_eq!(StarParams::default().class_edges_lsun, e);
+}
+
+/// A leaf draw searches a class only in its corners of mass and age, so a
+/// star of the class outside them could never be drawn and the draw would
+/// no longer be on condition of its class. Every point of a grid far finer
+/// than the corners' (in the IMF's unit, finest in the bright tail, and in
+/// log age) lies in the corners of its own class, but for newborn white
+/// dwarfs, which cool through a band in under a million years.
+#[test]
+fn every_star_of_a_class_lies_in_its_corners() {
+    use crate::star_tree::Corners;
+    let p = StarParams::default();
+    let t = 13.0;
+    let classes = p.class_edges_lsun.len() + 1;
+    let corners = Corners::of(&p, t, classes);
+    let m = sse_core::math::pow;
+    let mut us: Vec<f64> = (0..400).map(|i| (i as f64 + 0.5) / 400.0).collect();
+    us.extend((0..400).map(|i| 1.0 - m(10.0, -2.0 - 4.0 * (i as f64 + 0.5) / 400.0)));
+    let ages: Vec<f64> = (0..700)
+        .map(|k| 1.0e-4 * m(t / 1.0e-4, (k as f64 + 0.5) / 700.0))
+        .collect();
+    let mut outside = vec![];
+    for u in &us {
+        let mass = imf_quantile(&p, *u);
+        for age in &ages {
+            let c = p.class_of(p.state(mass, *age).luminosity_lsun);
+            let k = corners.age_edges.partition_point(|e| e <= age) - 1;
+            let inside = corners.runs[c]
+                .iter()
+                .any(|(u0, u1, kk)| *kk == k && u0 <= u && u <= u1);
+            if !inside {
+                outside.push((*u, *age, c, mass));
+            }
+        }
+    }
+    // The one place allowed: a white dwarf in the first few million years
+    // of its cooling, when it falls through a band in under a million years
+    // (fudge F34; the class shares' own grid misses it the same way).
+    let strays: Vec<_> = outside
+        .iter()
+        .filter(|(_, age, _, mass)| {
+            let dead = p.lifetime_gyr(*mass) * (1.0 + p.giant_share);
+            p.state(*mass, *age).phase != "white dwarf" || *age - dead > 0.01
+        })
+        .collect();
+    assert!(
+        strays.is_empty() && outside.len() * 100_000 <= us.len() * ages.len(),
+        "{} of {} points outside their class's corners ({} not newborn white dwarfs), first {:?}",
+        outside.len(),
+        us.len() * ages.len(),
+        strays.len(),
+        strays.first().copied().or(outside.first())
+    );
 }

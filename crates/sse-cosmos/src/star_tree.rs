@@ -1,6 +1,12 @@
 //! Y1: the count tree (night sky design section 4.2).
 //!
 //! Stars fall into classes by luminosity (`StarParams::class_edges_lsun`).
+//! Since `key_version` 3 the classes are brightness bands half a magnitude
+//! wide (`half_magnitude_edges`), so brightness is a depth of the tree: a
+//! sky walk opens a band only out to where that band's brightest member
+//! reaches the limit, and draws few stars too faint to show (one render
+//! engine design, section 6; the 18 Dec measurement drew 516,000 stars to
+//! keep 21,000 with the old classes, a factor of three to ten wide).
 //! For each class:
 //! - a **root block** (`2^tree_depth` cells on a side, 640 pc by default)
 //!   gets a Poisson count from its expected number;
@@ -35,7 +41,7 @@ use crate::stars::{birth_from, imf_quantile, StarSystem, Stars};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Stream};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A tree node: level (0 is the root block) and its index at that level.
 type Node = (u32, [i64; 3]);
@@ -64,6 +70,143 @@ pub struct TreeWalk<'s, 'a> {
     splits: RefCell<BTreeMap<(Node, usize), Split>>,
     /// Each IMF point's class at each age bin (`class_mix`).
     class_grid: std::cell::OnceCell<std::rc::Rc<crate::remains::ClassGrid>>,
+    /// Where each class lives on the grid (`Corners`), for the leaf draws.
+    corners: std::cell::OnceCell<std::rc::Rc<Corners>>,
+    /// Each ring's birth history and its share born by each of the corners'
+    /// age edges (`Stars::ring_of`), worked out once a walk.
+    births: RefCell<BTreeMap<i64, std::rc::Rc<RingBirths>>>,
+}
+
+/// A ring's birth history (`Stars::birth_cdf`) and the share of its systems
+/// born by each age edge of the corners' grid.
+struct RingBirths {
+    cdf: Vec<(f64, f64)>,
+    acc: f64,
+    born: Vec<f64>,
+}
+
+/// The count tree's grid of mass and age: cells of the IMF's unit (three
+/// grids: the bulk, the brightest per cent and per mille) by 48 age bins
+/// spaced in log (48 for the class shares, `CORNER_AGES` for the corners),
+/// each with the class and state of the star at its middle.
+#[derive(Clone, Debug)]
+pub struct ClassCells {
+    /// Edges of the IMF unit's cells, 0 to 1.
+    pub u_edges: Vec<f64>,
+    /// Edges of the age bins, Gyr, 0 first.
+    pub age_edges: Vec<f64>,
+    /// Each cell's class and state, cell (i, k) at `i * ages + k`.
+    pub cells: Vec<(usize, crate::stars::StarState)>,
+}
+
+/// Where each class can live on the grid: runs of IMF unit (lowest,
+/// highest) in one age bin, the cells that can hold the class (`of`) and
+/// every cell next to them. A leaf draws a star of a class from its prior kept to these
+/// cells and keeps it if it is of the class (keyed rejection), so the draw
+/// is still exactly on condition of the class while most tries land.
+/// Age bins of the corners' grid.
+pub(crate) const CORNER_AGES: usize = 96;
+
+/// Cells of the IMF's unit in the corners' grid for each of the count
+/// tree's: a half-magnitude band of main sequence stars is a thin slice of
+/// mass, so the corners are finer in mass than in age.
+pub(crate) const CORNER_SPLIT: usize = 4;
+
+pub(crate) struct Corners {
+    pub(crate) age_edges: Vec<f64>,
+    pub(crate) runs: Vec<Vec<(f64, f64, usize)>>,
+}
+
+impl Corners {
+    pub(crate) fn of(p: &crate::stars::StarParams, t_gyr: f64, classes: usize) -> Corners {
+        let grid = p.class_cells(t_gyr, CORNER_AGES, CORNER_SPLIT);
+        let nu = grid.u_edges.len() - 1;
+        let na = grid.age_edges.len() - 1;
+        // The class at every corner of every cell, as well as at its middle.
+        let masses: Vec<f64> = grid.u_edges.iter().map(|u| imf_quantile(p, *u)).collect();
+        let corner: Vec<usize> = masses
+            .iter()
+            .flat_map(|mass| {
+                grid.age_edges
+                    .iter()
+                    .map(move |age| p.class_of(p.state(*mass, *age).luminosity_lsun))
+            })
+            .collect();
+        let at = |i: usize, k: usize| corner[i * (na + 1) + k];
+        // The bands either side of each class found in a busy cell.
+        const WIDEN: usize = 1;
+        // Points a side of a cell whose five points differ.
+        const FINE: usize = 8;
+        let mut near = vec![vec![false; nu * na]; classes];
+        for i in 0..nu {
+            for k in 0..na {
+                let seen = [
+                    grid.cells[i * na + k].0,
+                    at(i, k),
+                    at(i + 1, k),
+                    at(i, k + 1),
+                    at(i + 1, k + 1),
+                ];
+                // Where the five agree the light is smooth across the cell:
+                // it holds that class. Where they differ (a band's edge, a
+                // phase's start or end) the cell is looked at on a finer
+                // grid of points, and holds the classes found there.
+                let mut found = BTreeSet::new();
+                let calm = seen.iter().all(|c| *c == seen[0]);
+                if calm {
+                    found.insert(seen[0]);
+                } else {
+                    found.extend(seen);
+                    let (u0, u1) = (grid.u_edges[i], grid.u_edges[i + 1]);
+                    let (a0, a1) = (grid.age_edges[k], grid.age_edges[k + 1]);
+                    for a in 0..FINE {
+                        let mass = imf_quantile(p, u0 + (u1 - u0) * (a as f64 + 0.5) / FINE as f64);
+                        for b in 0..FINE {
+                            let age = a0 + (a1 - a0) * (b as f64 + 0.5) / FINE as f64;
+                            found.insert(p.class_of(p.state(mass, age).luminosity_lsun));
+                        }
+                    }
+                }
+                // Each class found, and in a busy cell the bands either side
+                // of it too: a star's light can pass between the fine points
+                // by under half a magnitude. The test
+                // `every_star_of_a_class_lies_in_its_corners` checks this
+                // holds every star (bar newborn white dwarfs, a few Myr).
+                let widen = if calm { 0 } else { WIDEN };
+                for c in found
+                    .iter()
+                    .flat_map(|c| c.saturating_sub(widen)..=(c + widen).min(classes - 1))
+                {
+                    near[c][i * na + k] = true;
+                }
+            }
+        }
+        let runs = near
+            .iter()
+            .map(|on| {
+                let mut out = vec![];
+                for k in 0..na {
+                    let mut start: Option<usize> = None;
+                    for i in 0..=nu {
+                        let here = i < nu && on[i * na + k];
+                        match (here, start) {
+                            (true, None) => start = Some(i),
+                            (false, Some(a)) => {
+                                out.push((grid.u_edges[a], grid.u_edges[i], k));
+                                start = None;
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                out
+            })
+            .collect();
+        Corners {
+            age_edges: grid.age_edges.clone(),
+            runs,
+        }
+    }
 }
 
 /// A root block's mix of classes: each class's share of its systems, and
@@ -80,18 +223,7 @@ pub struct ClassMix {
 
 /// Share of a birth history's stars born by `t` (Gyr).
 fn born_by(cdf: &[(f64, f64)], acc: f64, t: f64) -> f64 {
-    if acc <= 0.0 {
-        return 0.0;
-    }
-    let v = match cdf.windows(2).find(|w| w[1].0 >= t) {
-        None => acc,
-        Some(w) if t <= w[0].0 => w[0].1,
-        Some(w) => {
-            let f = (t - w[0].0) / (w[1].0 - w[0].0).max(1e-300);
-            w[0].1 + f * (w[1].1 - w[0].1)
-        }
-    };
-    (v / acc).clamp(0.0, 1.0)
+    crate::stars::birth_share(cdf, acc, t)
 }
 
 impl TreeWalk<'_, '_> {
@@ -151,6 +283,8 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
             shares: RefCell::new(BTreeMap::new()),
             splits: RefCell::new(BTreeMap::new()),
             class_grid: std::cell::OnceCell::new(),
+            corners: std::cell::OnceCell::new(),
+            births: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -578,9 +712,29 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let addr = st.cell_address(cell)?;
         let t0 = frame as f64 * p.frame_myr;
         let t_now = t0 / 1000.0;
-        let (cdf, acc) = st.birth_cdf(cell, t_now);
         let classes = p.class_edges_lsun.len() + 1;
-        let mix = self.class_mix(self.node_of(cell, 0).1);
+        let corners = self
+            .corners
+            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now, classes)))
+            .clone();
+        let ring = st.ring_of(cell);
+        let held = self.births.borrow().get(&ring).cloned();
+        let births = match held {
+            Some(b) => b,
+            None => {
+                let (cdf, acc) = st.birth_cdf(cell, t_now);
+                // The share of the ring's systems born by each age edge's time.
+                let born = corners
+                    .age_edges
+                    .iter()
+                    .map(|a| born_by(&cdf, acc, t_now - a))
+                    .collect();
+                let b = std::rc::Rc::new(RingBirths { cdf, acc, born });
+                self.births.borrow_mut().insert(ring, b.clone());
+                b
+            }
+        };
+        let (cdf, acc, born) = (&births.cdf, births.acc, &births.born);
         let mut out = vec![];
         // Slots interleave the classes (the j-th star of class c is slot
         // j x classes + c), so one class is drawn without counting the
@@ -590,32 +744,54 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
                 continue;
             }
             let n = self.cell_count(cell, c)?;
+            if n == 0 {
+                continue;
+            }
             let d = Draws::new(
                 st.seed,
                 addr.clone(),
                 Stream::new(&format!("cosmos.stars.c{c}.v{}", p.key_version))
                     .map_err(|e| e.to_string())?,
             );
-            // Search only the corner of mass and age where the class lives.
-            let fu = if mix.u_floor[c] < 1.0 {
-                mix.u_floor[c]
-            } else {
-                0.0
-            };
-            let fb = born_by(&cdf, acc, t_now - mix.age_ceiling_gyr[c]);
+            // The prior's weight of each run where the class lives: its
+            // width in the IMF's unit times the births in its age bin
+            // (bin k runs from age edge k to k + 1, so from born[k + 1] to
+            // born[k]).
+            let runs = &corners.runs[c];
+            let mut upto = Vec::with_capacity(runs.len());
+            let mut total = 0.0;
+            for (u0, u1, k) in runs {
+                total += (u1 - u0) * (born[*k] - born[*k + 1]).max(0.0);
+                upto.push(total);
+            }
             for j in 0..n {
                 let i = |f: u64| {
                     (frame as u64)
                         .wrapping_mul(1 << 44)
                         .wrapping_add((j << 28).wrapping_add(f))
                 };
-                // Mass and birth on condition of the class: keyed rejection.
+                // Mass and birth on condition of the class: keyed rejection
+                // from the prior kept to the class's runs (or the whole
+                // prior where its runs hold no births here).
                 let mut best: Option<(f64, f64, f64)> = None;
                 let mut found = None;
                 for a in 0..p.class_attempts {
                     let ia = |f: u64| i((1 + a) * 64 + f);
-                    let birth = birth_from(&cdf, acc, fb + (1.0 - fb) * d.unit(ia(3)), t_now);
-                    let mass = imf_quantile(p, fu + (1.0 - fu) * d.unit(ia(4)));
+                    let (mass, birth) = if total > 0.0 {
+                        let r = (upto.partition_point(|v| *v <= d.unit(ia(5)) * total))
+                            .min(runs.len() - 1);
+                        let (u0, u1, k) = runs[r];
+                        let f = born[k + 1] + (born[k] - born[k + 1]) * d.unit(ia(3));
+                        (
+                            imf_quantile(p, u0 + (u1 - u0) * d.unit(ia(4))),
+                            birth_from(cdf, acc, f, t_now),
+                        )
+                    } else {
+                        (
+                            imf_quantile(p, d.unit(ia(4))),
+                            birth_from(cdf, acc, d.unit(ia(3)), t_now),
+                        )
+                    };
                     let l = p.state(mass, t_now - birth).luminosity_lsun;
                     if p.class_of(l) == c {
                         found = Some((mass, birth));
@@ -755,6 +931,81 @@ impl<'a> Stars<'a> {
 }
 
 impl crate::stars::StarParams {
+    /// The count tree's grid of mass and age by `t_gyr` (`ClassCells`), with
+    /// `na` age bins and `split` cells of the IMF's unit to each of the
+    /// count tree's.
+    pub fn class_cells(&self, t_gyr: f64, na: usize, split: usize) -> ClassCells {
+        let mut u_edges = vec![0.0];
+        for (lo, hi, nm) in [
+            (0.0, 0.99, 256 * split),
+            (0.99, 0.999, 128 * split),
+            (0.999, 1.0, 128 * split),
+        ] {
+            let du = (hi - lo) / nm as f64;
+            u_edges.extend((1..=nm).map(|i| if i == nm { hi } else { lo + i as f64 * du }));
+        }
+        let oldest = t_gyr.max(1.0e-3);
+        let age_edges: Vec<f64> = (0..=na)
+            .map(|k| {
+                if k == 0 {
+                    0.0
+                } else {
+                    1.0e-4 * m::pow(oldest / 1.0e-4, (k - 1) as f64 / (na - 1) as f64)
+                }
+            })
+            .collect();
+        let mut cells = vec![];
+        for u in u_edges.windows(2) {
+            let mass = imf_quantile(self, 0.5 * (u[0] + u[1]));
+            for a in age_edges.windows(2) {
+                let age = if a[0] > 0.0 {
+                    m::sqrt(a[0] * a[1])
+                } else {
+                    0.5 * a[1]
+                };
+                let s = self.state(mass, age);
+                cells.push((self.class_of(s.luminosity_lsun), s));
+            }
+        }
+        ClassCells {
+            u_edges,
+            age_edges,
+            cells,
+        }
+    }
+
+    /// The temperatures each class's members can have by age `t_gyr`: for
+    /// every class, one span (lowest, highest K) for each phase found in it
+    /// on the count tree's grid (`class_cells`), every age allowed whatever
+    /// a place's births, so it bounds every place. Each span is widened by
+    /// a tenth either side for what falls between grid points. A class no
+    /// shining star can be in has no spans.
+    ///
+    /// A sky walk opens a class out to where its brightest member reaches
+    /// the limit; the brightest is its top luminosity at whichever of these
+    /// temperatures puts the most light in the limit band, not at any
+    /// temperature at all (hot bright stars put most of their light in the
+    /// ultraviolet).
+    pub fn class_teff_spans(&self, t_gyr: f64) -> Vec<Vec<(f64, f64)>> {
+        let classes = self.class_edges_lsun.len() + 1;
+        let mut spans: Vec<BTreeMap<&str, (f64, f64)>> = vec![BTreeMap::new(); classes];
+        let grid = self.class_cells(t_gyr, 48, 1);
+        for (c, s) in &grid.cells {
+            if s.luminosity_lsun <= 0.0 || s.teff_k <= 0.0 {
+                continue;
+            }
+            let span = spans[*c]
+                .entry(s.phase.as_str())
+                .or_insert((s.teff_k, s.teff_k));
+            span.0 = span.0.min(s.teff_k);
+            span.1 = span.1.max(s.teff_k);
+        }
+        spans
+            .into_iter()
+            .map(|c| c.into_values().map(|(a, b)| (a / 1.1, b * 1.1)).collect())
+            .collect()
+    }
+
     /// The luminosity class of a star (index into the class edges).
     pub fn class_of(&self, l_lsun: f64) -> usize {
         self.class_edges_lsun

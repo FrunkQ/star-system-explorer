@@ -248,54 +248,19 @@ pub(crate) fn sky_from_here(
         )
     });
 
-    // The visibility radius of a class: the dust-free distance at which a
-    // blackbody of its top luminosity, at whichever temperature is
-    // brightest in the limit band, reaches the limit (plus a margin).
-    let probe = |l_lsun: f64| -> f64 {
-        let mut best = f64::INFINITY;
-        for i in 0..24 {
-            let tk = 2000.0 * m::pow(25.0, i as f64 / 23.0);
-            let t2 = tk * tk;
-            let r = m::sqrt(l_lsun * L_SUN / (4.0 * m::PI * sse_light::SIGMA * t2 * t2));
-            let dil = (r / (10.0 * pc_m)) * (r / (10.0 * pc_m));
-            let p = photometry_of(
-                |lam| m::PI * sse_light::planck(lam, tk) * dil,
-                &Sight {
-                    distance_m: 10.0 * pc_m,
-                    a_v: 0.0,
-                    r_v: 3.1,
-                },
-                &[limit_band],
-            );
-            best = best.min(p.magnitudes[0].m_vega);
-        }
-        best
-    };
+    // The visibility radius of each class (one rule with the glow:
+    // `sse_sky::glow::class_radii`).
     let classes = st.params.class_edges_lsun.len() + 1;
     let tops: Vec<f64> = (0..classes).map(|c| st.class_top_lsun(c, sky)).collect();
-    let radii: Vec<f64> = tops
-        .iter()
-        .map(|top| {
-            (10.0
-                * m::pow(
-                    10.0,
-                    (ask.limit_mag + sky.radius_margin_mag - probe(*top)) / 5.0,
-                ))
-            .min(sky.max_radius_pc)
-        })
-        .collect();
+    let brightest = sse_sky::glow::class_brightest(st, limit_band, pc_m, t);
+    let radii = sse_sky::glow::radii_from(st, sky, ask.limit_mag, &brightest);
     // Y5n1: a region is taken to be no brighter to the eye than the stars
     // that light it (see `sky_nebulae`), and one fainter than
     // NEBULA_LIMIT_MAG in all is lost in the band,
     // so the nebula walk takes each class's radius at that limit.
     let nebula_radii: Vec<f64> = if ask.nebulae {
         let lim = ask.limit_mag.min(crate::sky_nebulae::NEBULA_LIMIT_MAG);
-        tops.iter()
-            .map(|top| {
-                (10.0 * m::pow(10.0, (lim + sky.radius_margin_mag - probe(*top)) / 5.0))
-                    .min(sky.max_radius_pc)
-            })
-            .collect()
+        sse_sky::glow::radii_from(st, sky, lim, &brightest)
     } else {
         vec![]
     };
