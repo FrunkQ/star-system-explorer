@@ -24,6 +24,8 @@
   import FlightHud from "./FlightHud.svelte";
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
+  import PairPage from "./PairPage.svelte";
+  import { pairPage, scenePair } from "./pair-page.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
@@ -121,6 +123,17 @@
     zoom = Number(params.zoom);
     if (back) ctx.workspace.select(back);
   }
+  // A double world (pair-page.ts): the pair of the page's planet or the chosen world, and its own true-scale page once
+  // opened. The page flips (Alex, 19 Dec 2026); choosing a world outside the pair flips back.
+  const pairHere = $derived(scenePair(scene, framed?.address ?? ctx.workspace.selection ?? ""));
+  let pairOpen = $state<string | null>(null);
+  const pairShown = $derived(pairOpen ? scenePair(scene, pairOpen) : null);
+  const pairPg = $derived(pairShown && w > 0 && h > 0 ? pairPage(scene, pairShown, w, h, 0.7) : null);
+  $effect(() => {
+    const sel = ctx.workspace.selection;
+    const p = untrack(() => pairShown);
+    if (pairOpen && (!p || (sel && sel !== p.primary && sel !== p.secondary))) pairOpen = null;
+  });
   const bands = $derived(frame ? [] : scene.subjects.filter((s) => s.band_au));
   // A system read from a V3 save is authored there: its names (even "Earth") and values are the save's, not the physics'.
   const authoredImport = $derived(!scene.fixture && scene.subjects.some((s) => s.stamps.includes("imported")));
@@ -1427,7 +1440,9 @@
     {/if}
   {:else}
   <ChartGround>
-    {#if w > 0 && h > 0}
+    {#if pairPg}
+      <PairPage page={pairPg} {w} {h} selection={ctx.workspace.selection} onselect={(a) => ctx.workspace.select(a)} onback={() => (pairOpen = null)} />
+    {:else if w > 0 && h > 0}
       <svg
         bind:this={svgEl}
         width={w}
@@ -1616,12 +1631,17 @@
         <div class="frame" role="group" aria-label="Chart frame" data-chart-overlay>
           <button type="button" onclick={closeFrame}>‹ {scene.title}</button>
           <span>Moons of <b>{framed.label}</b>, distances from its centre</span>
+          {#if pairHere}{@render pairButton(pairHere.primary, pairHere.secondary)}{/if}
         </div>
-      {:else if canOpen}
+      {:else if canOpen || pairHere}
         <div class="frame" data-chart-overlay>
-          <button type="button" onclick={() => openFrame(canOpen)}>Moons of {canOpen.label} ›</button>
+          {#if canOpen}<button type="button" onclick={() => openFrame(canOpen)}>Moons of {canOpen.label} ›</button>{/if}
+          {#if pairHere}{@render pairButton(pairHere.primary, pairHere.secondary)}{/if}
         </div>
       {/if}
+      {#snippet pairButton(a: string, b: string)}
+        <button type="button" data-open-pair={a} onclick={() => (pairOpen = a)}>{scene.subjects.find((x) => x.address === a)?.label} and {scene.subjects.find((x) => x.address === b)?.label} at true scale ›</button>
+      {/snippet}
       <p id="chart-drag-hint" class="sr">Drag along the radius, or press Page Up or Page Down, to move the orbit. Further from the line it moves more slowly, Shift slower still; it catches at round figures and at resonances with its neighbours, and Alt lets it run free.</p>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       <div class="legend" class:short={narrow} data-chart-overlay>
