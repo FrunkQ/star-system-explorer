@@ -1334,6 +1334,21 @@ G1 to G4 for the galaxy chart (U6): one galaxy grown from the open universe's se
 | `edits` | list of any JSON | optional | History edits to preview (galaxy design 11, G6): `{kind: "merger", t_gyr, ratio}`, `{kind: "remove_merger", index}`, `{kind: "starburst", t_gyr, gas_fraction}`, `{kind: "quiet_nucleus", from_gyr, to_gyr}`. |
 | `cell` | list of integer | optional | A halo cell's index (from `halo_cell`): `halo` is then one of its catalogued haloes (`halo:3` or its full address), with its own history. |
 
+## `scene_node`
+
+UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. At `at_s` (default now), with `edits` previewed as the chart does. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `scene_noded`
+- Edge: the galaxy's growth as its chart has it plus a spectrum per part (about 50 parts at about 95 wavelengths)
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | The node's address: `home`, or a galaxy's halo address. |
+| `detail` | integer | optional | 0: the summary alone; 1: its parts as well. |
+| `at_s` | date (universe seconds) | optional | When, in whole seconds from the origin on the one time axis (default now). |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
+
 ## `web_slice`
 
 G1 for the foam and cluster maps (V9): a square slice of the cosmic web from the open universe's seed, `n` samples a side over `extent_mpc` around `centre` (Mpc, default the origin), at redshift `z` or cosmic time `t_gyr` (default now). With `cube: true` it is a cube for the 3D view instead: n^3 parcels (n 4 to 48) moved by the truncated Zel'dovich approximation, each with its environment, its starting density and the room it takes today. With `haloes: true` as well it gives the same cube's `galaxies` instead (V9w): G2's haloes from the pack's web light floor up that started inside it, moved by the same step, each with its G3 galaxy's stars and star formation then; ask for the parcels and the galaxies apart so the parcels show first. Read only.

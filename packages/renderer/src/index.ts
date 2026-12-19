@@ -5,8 +5,8 @@ export { tree, pathTo, relative, basis, project, projectExact, projectFlattened,
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
 export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, GpuSheet, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
-export { armField, cloudNoise, GALAXY_BANDS, GALAXY_LIGHT, GALAXY_LIGHT_REFS, galaxyFace, glowPicture, sheetWeights, surfaceAt } from "./galaxy-true.ts";
-export type { GalaxyBand, GalaxyPicture } from "./galaxy-true.ts";
+export { cloudMeter, cloudNoise, GALAXY_BANDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture } from "./galaxy-light.ts";
+export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
