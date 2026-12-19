@@ -37,7 +37,7 @@ years crates/sse-cosmos/src/rings.rs 29
 years crates/sse-cosmos/src/scenario.rs 22
 years crates/sse-cosmos/src/sky.rs 15
 years crates/sse-cosmos/src/slot.rs 18
-years crates/sse-cosmos/src/star_tree.rs 11
+years crates/sse-cosmos/src/star_tree.rs 10
 years crates/sse-cosmos/src/stars.rs 14
 years crates/sse-cosmos/src/web_light.rs 7
 years crates/sse-field/src/lib.rs 22
@@ -117,7 +117,6 @@ years crates/sse-record/src/facts.rs 3
 years crates/sse-reference/src/laws.rs 21
 years crates/sse-reference/src/lib.rs 4
 years crates/sse-sift/src/scenario.rs 2
-years crates/sse-sky/src/glow.rs 3
 years crates/sse-small/src/dust.rs 1
 years crates/sse-small/src/member.rs 21
 years crates/sse-small/src/settings.rs 2

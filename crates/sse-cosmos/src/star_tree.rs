@@ -105,6 +105,8 @@ pub struct ClassCells {
 /// cells and keeps it if it is of the class (keyed rejection), so the draw
 /// is still exactly on condition of the class while most tries land.
 /// Age bins of the corners' grid.
+/// Seconds in a billion Julian years (the one time axis's unit).
+pub const GYR_S: f64 = 1.0e9 * sse_core::time::YEAR_S as f64;
 pub(crate) const CORNER_AGES: usize = 96;
 
 /// Cells of the IMF's unit in the corners' grid for each of the count
@@ -118,8 +120,8 @@ pub(crate) struct Corners {
 }
 
 impl Corners {
-    pub(crate) fn of(p: &crate::stars::StarParams, t_gyr: f64, classes: usize) -> Corners {
-        let grid = p.class_cells(t_gyr, CORNER_AGES, CORNER_SPLIT);
+    pub(crate) fn of(p: &crate::stars::StarParams, t_s: f64, classes: usize) -> Corners {
+        let grid = p.class_cells(t_s, CORNER_AGES, CORNER_SPLIT);
         let nu = grid.u_edges.len() - 1;
         let na = grid.age_edges.len() - 1;
         // The class at every corner of every cell, as well as at its middle.
@@ -715,7 +717,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let classes = p.class_edges_lsun.len() + 1;
         let corners = self
             .corners
-            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now, classes)))
+            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now * GYR_S, classes)))
             .clone();
         let ring = st.ring_of(cell);
         let held = self.births.borrow().get(&ring).cloned();
@@ -934,7 +936,8 @@ impl crate::stars::StarParams {
     /// The count tree's grid of mass and age by `t_gyr` (`ClassCells`), with
     /// `na` age bins and `split` cells of the IMF's unit to each of the
     /// count tree's.
-    pub fn class_cells(&self, t_gyr: f64, na: usize, split: usize) -> ClassCells {
+    // plumbing: a grid of IMF place by log age, and each cell's state read through the star block
+    pub fn class_cells(&self, t_s: f64, na: usize, split: usize) -> ClassCells {
         let mut u_edges = vec![0.0];
         for (lo, hi, nm) in [
             (0.0, 0.99, 256 * split),
@@ -944,7 +947,7 @@ impl crate::stars::StarParams {
             let du = (hi - lo) / nm as f64;
             u_edges.extend((1..=nm).map(|i| if i == nm { hi } else { lo + i as f64 * du }));
         }
-        let oldest = t_gyr.max(1.0e-3);
+        let oldest = (t_s / GYR_S).max(1.0e-3);
         let age_edges: Vec<f64> = (0..=na)
             .map(|k| {
                 if k == 0 {
@@ -974,7 +977,7 @@ impl crate::stars::StarParams {
         }
     }
 
-    /// The temperatures each class's members can have by age `t_gyr`: for
+    /// The temperatures each class's members can have by time `t_s`: for
     /// every class, one span (lowest, highest K) for each phase found in it
     /// on the count tree's grid (`class_cells`), every age allowed whatever
     /// a place's births, so it bounds every place. Each span is widened by
@@ -986,10 +989,10 @@ impl crate::stars::StarParams {
     /// temperatures puts the most light in the limit band, not at any
     /// temperature at all (hot bright stars put most of their light in the
     /// ultraviolet).
-    pub fn class_teff_spans(&self, t_gyr: f64) -> Vec<Vec<(f64, f64)>> {
+    pub fn class_teff_spans(&self, t_s: f64) -> Vec<Vec<(f64, f64)>> {
         let classes = self.class_edges_lsun.len() + 1;
         let mut spans: Vec<BTreeMap<&str, (f64, f64)>> = vec![BTreeMap::new(); classes];
-        let grid = self.class_cells(t_gyr, 48, 1);
+        let grid = self.class_cells(t_s, 48, 1);
         for (c, s) in &grid.cells {
             if s.luminosity_lsun <= 0.0 || s.teff_k <= 0.0 {
                 continue;

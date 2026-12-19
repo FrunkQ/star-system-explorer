@@ -290,7 +290,7 @@ fn every_star_of_a_class_lies_in_its_corners() {
     let p = StarParams::default();
     let t = 13.0;
     let classes = p.class_edges_lsun.len() + 1;
-    let corners = Corners::of(&p, t, classes);
+    let corners = Corners::of(&p, t * crate::star_tree::GYR_S, classes);
     let m = sse_core::math::pow;
     let mut us: Vec<f64> = (0..400).map(|i| (i as f64 + 0.5) / 400.0).collect();
     us.extend((0..400).map(|i| 1.0 - m(10.0, -2.0 - 4.0 * (i as f64 + 0.5) / 400.0)));
