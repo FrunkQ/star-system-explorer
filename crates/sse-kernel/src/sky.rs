@@ -252,7 +252,8 @@ pub(crate) fn sky_from_here(
     // `sse_sky::glow::class_radii`).
     let classes = st.params.class_edges_lsun.len() + 1;
     let tops: Vec<f64> = (0..classes).map(|c| st.class_top_lsun(c, sky)).collect();
-    let brightest = sse_sky::glow::class_brightest(st, limit_band, pc_m, t * sse_sky::glow::MYR_S);
+    let brightest =
+        sse_sky::glow::class_brightest(st, limit_band, pc_m, t * sse_sky::glow::MILLION_YEARS);
     let radii = sse_sky::glow::radii_from(st, sky, ask.limit_mag, &brightest);
     // Y5n1: a region is taken to be no brighter to the eye than the stars
     // that light it (see `sky_nebulae`), and one fainter than

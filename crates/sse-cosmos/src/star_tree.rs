@@ -105,8 +105,6 @@ pub struct ClassCells {
 /// cells and keeps it if it is of the class (keyed rejection), so the draw
 /// is still exactly on condition of the class while most tries land.
 /// Age bins of the corners' grid.
-/// Seconds in a billion Julian years (the one time axis's unit).
-pub const GYR_S: f64 = 1.0e9 * sse_core::time::YEAR_S as f64;
 pub(crate) const CORNER_AGES: usize = 96;
 
 /// Cells of the IMF's unit in the corners' grid for each of the count
@@ -717,7 +715,7 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let classes = p.class_edges_lsun.len() + 1;
         let corners = self
             .corners
-            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now * GYR_S, classes)))
+            .get_or_init(|| std::rc::Rc::new(Corners::of(p, t_now * crate::patch::GYR_S, classes)))
             .clone();
         let ring = st.ring_of(cell);
         let held = self.births.borrow().get(&ring).cloned();
@@ -947,7 +945,7 @@ impl crate::stars::StarParams {
             let du = (hi - lo) / nm as f64;
             u_edges.extend((1..=nm).map(|i| if i == nm { hi } else { lo + i as f64 * du }));
         }
-        let oldest = (t_s / GYR_S).max(1.0e-3);
+        let oldest = (t_s / crate::patch::GYR_S).max(1.0e-3);
         let age_edges: Vec<f64> = (0..=na)
             .map(|k| {
                 if k == 0 {

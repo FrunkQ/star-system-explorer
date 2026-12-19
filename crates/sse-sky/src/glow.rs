@@ -107,7 +107,7 @@ pub fn pixel_of_lb(g: &Grid, l_deg: f64, b_deg: f64) -> u64 {
 }
 
 /// Seconds in a million Julian years (the one time axis's unit).
-pub const MYR_S: f64 = 1.0e6 * sse_core::time::YEAR_S as f64;
+pub const MILLION_YEARS: f64 = sse_cosmos::patch::GYR_S / 1000.0;
 
 /// Each class's brightest absolute magnitude in `band` for one L☉: a
 /// blackbody at whichever of its members' temperatures
@@ -295,7 +295,7 @@ pub fn glow(
                 observer_pc[1] + s * d[1],
                 observer_pc[2] + s * d[2],
             ];
-            let place = st.place(pos, t_s / MYR_S);
+            let place = st.place(pos, t_s / MILLION_YEARS);
             let (gas, feh) = st.env.gas_pc3(place);
             let da = gas * m::pow(10.0, feh) * ds / sky.gas_per_av_msun_pc2;
             let a_mid = a_v + 0.5 * da;
@@ -310,7 +310,7 @@ pub fn glow(
             let bin = m::round(place.r_kpc / set.mix_bin_kpc) as i64;
             let mut cache = mixes.borrow_mut();
             let mix = cache.entry(bin).or_insert_with(|| {
-                let pts = st.light_points(bin as f64 * set.mix_bin_kpc, t_s / MYR_S);
+                let pts = st.light_points(bin as f64 * set.mix_bin_kpc, t_s / MILLION_YEARS);
                 mix_of(&pts, classes, bands, limit, pc_m)
             });
             // Faintest absolute magnitude still drawn at this distance.

@@ -1,0 +1,1 @@
+UR5a: the star field is redrawn once. The count tree splits stars into 36 half-magnitude brightness bands (star row key 2 to 3) and each leaf searches only its band's corners of mass and age, so every star address and drawn value in every universe moves.
