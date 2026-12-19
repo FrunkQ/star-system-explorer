@@ -38,16 +38,8 @@ pub const CAMPAIGN_NOW_FIELD: &str = "campaign.now";
 pub const CAMPAIGN_CALENDARS: &str = "time.campaign_calendars";
 pub const CAMPAIGN_CALENDARS_FIELD: &str = "campaign.calendars";
 
-type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+use sse_core::body::{num, Facts};
 type Points = BTreeMap<Address, [f64; 3]>;
-
-fn num(v: &Value) -> Option<f64> {
-    match v {
-        Value::Float(f) => Some(*f),
-        Value::Int(i) => Some(*i as f64),
-        _ => None,
-    }
-}
 
 /// One body at one time.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -925,14 +917,7 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
             continue;
         };
         let mut missing = vec![];
-        let host: Option<Address> = row
-            .get("orbit.host")
-            .or_else(|| row.get("parent"))
-            .and_then(|v| match v {
-                Value::Text(t) => t.parse().ok(),
-                _ => None,
-            })
-            .or_else(|| a.parent());
+        let host = sse_core::body::host_of(a, Some(row));
         let mh = host
             .as_ref()
             .and_then(|h| facts.get(h))
@@ -948,7 +933,9 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
                 None => "orbit.host".into(),
             });
         }
-        if host.as_ref() == Some(a) {
+        // The one host rule reads a row naming itself as naming nothing; say so.
+        let named = row.get("orbit.host").or_else(|| row.get("parent"));
+        if named.and_then(sse_core::body::text) == Some(a.to_string().as_str()) {
             missing.push("orbit.host other than itself".into());
         }
         let e = row.get("orbit.eccentricity").and_then(num).unwrap_or(0.0);

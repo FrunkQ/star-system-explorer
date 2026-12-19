@@ -15,9 +15,10 @@ use std::collections::BTreeMap;
 pub const WITHDRAWN: &str = "withdrawn";
 
 /// Whether an address, or what it belongs to, is withdrawn in these facts.
-/// A body that orbits something belongs to its `orbit.host` (a V3 moon sits
-/// beside its planet, and a moon handed to another body keeps its address);
-/// anything else belongs to the address above it. A ring stops after 64 steps.
+/// A body belongs to what it goes round, by the one host rule
+/// ([`sse_core::body::host_of`]: a V3 moon sits beside its planet, and a moon
+/// handed to another body keeps its address); anything else belongs to the
+/// address above it. A ring stops after 64 steps.
 pub fn is_withdrawn(facts: &BTreeMap<Address, BTreeMap<String, Value>>, a: &Address) -> bool {
     let mut at = Some(a.clone());
     let mut steps = 0;
@@ -30,11 +31,7 @@ pub fn is_withdrawn(facts: &BTreeMap<Address, BTreeMap<String, Value>>, a: &Addr
         if steps > 64 {
             return false;
         }
-        at = match row.and_then(|f| f.get("orbit.host")) {
-            Some(Value::Text(h)) => h.parse::<Address>().ok().filter(|h| *h != x),
-            _ => None,
-        }
-        .or_else(|| x.parent());
+        at = sse_core::body::host_of(&x, row);
     }
     false
 }

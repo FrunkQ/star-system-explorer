@@ -3,6 +3,7 @@
 
 pub mod access;
 pub mod address;
+pub mod body;
 pub mod cbor;
 pub mod constants;
 pub mod draw;

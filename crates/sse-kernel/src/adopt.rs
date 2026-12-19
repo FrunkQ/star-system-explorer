@@ -1034,9 +1034,6 @@ fn shade_of(
             .map(str::to_string)
             .unwrap_or_else(|| x.to_string())
     };
-    let host_of = |r: &BTreeMap<String, Value>| -> Option<Address> {
-        r.get("orbit.host").and_then(as_text)?.parse().ok()
-    };
     let is_ring =
         |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
     let mut out = Shade::default();
@@ -1058,7 +1055,7 @@ fn shade_of(
     // Its own moons and rings.
     for (x, r) in facts
         .iter()
-        .filter(|(x, r)| *x != a && host_of(r).as_ref() == Some(a))
+        .filter(|(x, r)| *x != a && sse_core::body::host_of(x, Some(r)).as_ref() == Some(a))
     {
         if is_ring(r) {
             if let (Some(i), Some(o), Some(tau)) = (
@@ -1077,9 +1074,7 @@ fn shade_of(
             }
             continue;
         }
-        if r.contains_key("star.effective_temperature")
-            || r.get("body.engulfed") == Some(&Value::Bool(true))
-        {
+        if sse_core::body::is_star(r) || r.get("body.engulfed") == Some(&Value::Bool(true)) {
             continue;
         }
         if let (Some(rm), Some(d)) = (
@@ -1114,9 +1109,6 @@ fn bodies_from_facts(
         .and_then(as_f64)
         .unwrap_or(sse_core::sheet::T_SUN);
     let r_star = srow.get("body.radius").and_then(as_f64).unwrap_or(R_SUN);
-    let host_of = |r: &BTreeMap<String, Value>| -> Option<Address> {
-        r.get("orbit.host").and_then(as_text)?.parse().ok()
-    };
     // Today's temperatures are anchored to the host star's life line, so a
     // world's history follows the star's light (the faint young Sun).
     let fits = sse_formation::hurley::Fits::new(spec.z);
@@ -1143,14 +1135,17 @@ fn bodies_from_facts(
     // HF6.1: each moon's index in `out` and its host, for the tide budgets.
     let mut moons: Vec<(usize, Address)> = vec![];
     let system: Address = spec.system.parse().expect("spec system address");
-    for (a, r) in facts.iter().filter(|(a, _)| system.contains(a)) {
-        if *a == star || r.contains_key("star.effective_temperature") {
+    // The one body view: one host rule, one star rule, walks at any depth.
+    let views = sse_core::body::Bodies::of(facts, &system);
+    for v in views.iter() {
+        let (a, r) = (&v.address, v.row);
+        if *a == star || v.star || v.engulfed {
             continue;
         }
-        if r.get("body.engulfed") == Some(&Value::Bool(true)) {
-            continue;
-        }
-        let (Some(mass), Some(host)) = (r.get("body.mass").and_then(as_f64), host_of(r)) else {
+        // A body goes round a star or another body, never the system itself.
+        let (Some(mass), Some(host)) =
+            (v.num("body.mass"), v.host.clone().filter(|h| *h != system))
+        else {
             continue;
         };
         // K3: a hand-made world with no radius takes the one its mass and
@@ -1164,20 +1159,15 @@ fn bodies_from_facts(
         };
         // BX6: a world round a companion star is lit by that star, and a moon
         // by its planet's star (the primary's facts are the fallback).
-        let is_star = |x: &Address| {
-            *x == star
-                || facts
-                    .get(x)
-                    .is_some_and(|hr| hr.contains_key("star.effective_temperature"))
-        };
+        let is_star = |x: &Address| *x == star || views.get(x).is_some_and(|h| h.star);
         let around_star = is_star(&host);
+        // At any depth: a moon of a moon is lit by the star its planet goes round.
         let sun = if around_star {
             host.clone()
         } else {
-            facts
-                .get(&host)
-                .and_then(host_of)
-                .filter(|x| is_star(x))
+            views
+                .star_of(a)
+                .map(|x| x.address.clone())
                 .unwrap_or_else(|| star.clone())
         };
         let (teff, r_star, anchor) = if sun == star {
@@ -1226,14 +1216,17 @@ fn bodies_from_facts(
                 Some(x) => x,
                 None => continue,
             };
+            // The body whose orbit round the star makes the year: the planet
+            // for a moon, at any depth (the host itself when no star is found).
+            let yr = views.year_of(a).map_or(hr, |y| y.row);
             (
-                hr.get("orbit.semi_major_axis")
+                yr.get("orbit.semi_major_axis")
                     .and_then(as_f64)
                     .unwrap_or(AU),
                 r.get("orbit.eccentricity").and_then(as_f64).unwrap_or(0.0),
                 hr.get("body.mass").and_then(as_f64).unwrap_or(0.0) / M_SUN_KG,
                 // CS1: the planet's own orbit carries the moon round the star.
-                Some(hr.get("orbit.eccentricity").and_then(as_f64).unwrap_or(0.0)),
+                Some(yr.get("orbit.eccentricity").and_then(as_f64).unwrap_or(0.0)),
             )
         };
         let mass_earth = mass / M_EARTH_KG;
