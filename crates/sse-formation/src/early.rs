@@ -18,7 +18,6 @@ use sse_core::Address;
 
 pub const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
 pub const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
-const MSUN_IN_EARTH: f64 = sse_core::sheet::GM_SUN / sse_core::sheet::GM_EARTH;
 const G: f64 = sse_core::sheet::G;
 const AU_M: f64 = sse_core::sheet::AU;
 const L_SUN_W: f64 = sse_core::sheet::L_SUN;
@@ -458,9 +457,4 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         outgas,
         facts,
     }
-}
-
-/// Earth masses per solar mass (for callers converting disc budgets).
-pub fn earth_masses(msun: f64) -> f64 {
-    msun * MSUN_IN_EARTH
 }

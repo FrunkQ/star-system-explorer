@@ -34,7 +34,6 @@ use std::collections::BTreeMap;
 
 pub const IMPACTS_VERSION: &str = "surface-impacts-v1";
 
-const R_EARTH_KM: f64 = sse_core::sheet::R_EARTH_MEAN / 1e3;
 const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
 
 pub const CHRONOLOGIES: [&str; 1] = ["neukum-2001"];
@@ -187,52 +186,6 @@ impl ImpactHistory {
             source: "lunar-type chronology, no chronicle spikes".into(),
         }
     }
-}
-
-/// One impact history per world of a formation run: the background flux plus
-/// each F4 bombardment spike on that world.
-pub fn impact_histories(run: &sse_formation::pipeline::SystemRun) -> Vec<ImpactHistory> {
-    use sse_formation::violent::UpheavalEvent;
-    let ids: Vec<String> = match &run.leftovers {
-        Some(l) => l.worlds.iter().map(|w| w.id.clone()).collect(),
-        None => vec![],
-    };
-    run.protoplanets
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            let mut h = ImpactHistory::lunar();
-            h.source = "lunar-type chronology".into();
-            if let (Some(u), Some(id)) = (&run.upheaval, ids.get(i)) {
-                for (k, e) in u.events.iter().enumerate() {
-                    if let UpheavalEvent::Bombardment {
-                        t_myr,
-                        world,
-                        earth,
-                        efold_myr,
-                        ..
-                    } = e
-                    {
-                        if world == id && *t_myr >= p.formed_myr {
-                            h.spikes.push(Spike {
-                                t_myr: t_myr - p.formed_myr,
-                                earth: *earth,
-                                efold_myr: *efold_myr,
-                                event: format!("upheaval event {k} (a stirred belt)"),
-                            });
-                        }
-                    }
-                }
-                if !h.spikes.is_empty() {
-                    h.source = format!(
-                        "lunar-type chronology plus {} chronicle bombardment spike(s)",
-                        h.spikes.len()
-                    );
-                }
-            }
-            h
-        })
-        .collect()
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -1571,9 +1524,4 @@ impl Features {
         }
         0.5 * (lo + hi)
     }
-}
-
-/// Earth radii to km, for callers.
-pub fn radius_km_of(radius_earth: f64) -> f64 {
-    radius_earth * R_EARTH_KM
 }

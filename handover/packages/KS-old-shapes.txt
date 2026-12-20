@@ -97,7 +97,7 @@ years crates/sse-kernel/src/world_stack.rs 6
 years crates/sse-life/src/biosphere.rs 29
 years crates/sse-life/src/budget.rs 33
 years crates/sse-life/src/chemistry.rs 2
-years crates/sse-life/src/cover.rs 31
+years crates/sse-life/src/cover.rs 23
 years crates/sse-life/src/feedback.rs 88
 years crates/sse-life/src/gradients.rs 37
 years crates/sse-life/src/habitat.rs 5
@@ -130,7 +130,7 @@ years crates/sse-surface/src/frames.rs 57
 years crates/sse-surface/src/giant_field.rs 12
 years crates/sse-surface/src/ground.rs 20
 years crates/sse-surface/src/ice_ground.rs 1
-years crates/sse-surface/src/impacts.rs 79
+years crates/sse-surface/src/impacts.rs 70
 years crates/sse-surface/src/kept.rs 19
 years crates/sse-surface/src/landforms.rs 9
 years crates/sse-surface/src/lib.rs 92
@@ -151,7 +151,7 @@ years crates/sse-surface/src/weathering.rs 6
 years crates/sse-time/src/aged_pairs.rs 10
 years crates/sse-time/src/binary.rs 5
 years crates/sse-time/src/branch.rs 18
-years crates/sse-time/src/epoch.rs 33
+years crates/sse-time/src/epoch.rs 30
 years crates/sse-time/src/flow.rs 31
 years crates/sse-time/src/generated.rs 18
 years crates/sse-time/src/neutron_star.rs 38

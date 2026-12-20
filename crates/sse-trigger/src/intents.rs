@@ -1205,7 +1205,7 @@ pub fn seats(reg: &IntentRegistry, record: &Chronicle) -> Vec<Seat> {
         .rev()
         .find(|e| e.body.kind == kinds::SEATS)
         .and_then(|e| data_text(e, "seats"))
-        .and_then(|t| serde_json::from_str(t).ok())
+        .and_then(|t| sse_core::json::from_text(t).ok())
         .unwrap_or_else(|| vec![Seat::table()]);
     if !s.iter().any(|x| x.id == "gm") {
         s.insert(0, Seat::gm(reg));
@@ -1255,7 +1255,7 @@ pub fn pending(record: &Chronicle) -> Vec<Pending> {
             Some(Pending {
                 id: e.id.hex(),
                 seat: data_text(e, "seat")?.to_string(),
-                intent: serde_json::from_str(data_text(e, "intent")?).ok()?,
+                intent: sse_core::json::from_text(data_text(e, "intent")?).ok()?,
                 at_s: e.body.occurred_at.s,
             })
         })

@@ -113,7 +113,7 @@ struct Table {
 pub fn table() -> &'static [Key] {
     static T: OnceLock<Vec<Key>> = OnceLock::new();
     T.get_or_init(|| {
-        let t: Table = serde_json::from_str(crate::label::CONTENTS_TABLE)
+        let t: Table = sse_core::json::from_text(crate::label::CONTENTS_TABLE)
             .expect("pack-contents.json keys read");
         t.keys
     })

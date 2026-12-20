@@ -153,7 +153,7 @@ pub(crate) fn slot_of(state: &State, system: &Address) -> Option<(Address, Strin
 /// The slot's star as stored (the pin).
 pub(crate) fn pinned(state: &State, star: &Address) -> Option<StarSystem> {
     match state.get(star, STAR_DESCRIPTION) {
-        Some(Value::Text(t)) => serde_json::from_str(t).ok(),
+        Some(Value::Text(t)) => sse_core::json::from_text(t).ok(),
         _ => None,
     }
 }

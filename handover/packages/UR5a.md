@@ -31,7 +31,10 @@ its own. Stars as tree depths in the renderer (the rest of UR5) are not here.
 
 - Whole read **12.1 s** (two runs, 12.12 and 12.11 s). 25,145 stars to mag 7 bins (24,700 before), 20,000 kept,
   counts per magnitude as before within noise.
-- PC numbers (page and native, before and after) go in the PR once measured on AC-ProArt.
+- Alex's PC (AC-ProArt, native release `sse ask`, wall clock, 19 Dec evening): one read 38.4 / 37.6 s before
+  (1c447691), 10.2 / 9.9 s after (d0901fa3); two reads in one process 75.0 / 74.4 s before, 18.6 / 18.6 s after (the
+  second read costs about 8.5 s: nothing is kept between reads yet, that waits on KR2). Kept to mag 6.270 (was 6.307).
+  Page timings not taken.
 - Not yet 5 s. What is left: the walk (search, companions, descent, about 9 s) and the kernel's photometry and dust
   (about 2 s). The big waste is dust: far bright stars are drawn and then hidden, and no exact bound exists because
   the clouds are clumpy (F17). Next levers: far stars from node summaries (UR5 proper), and results kept per cell and
@@ -61,3 +64,9 @@ took 10.2 s against 0.34 s on main. The grid is now kept per session by settings
 four): 20 cells 0.8 s, the first read after loading 0.5 s once (main: 38 ms). The cosmos test suite went from 294 s
 to 58 s. A coarser grid (half the IMF cells) only saved a third of that and failed the corners gate, so it was not
 taken.
+
+## Follow-up: three sky steps
+
+`SKY_STEPS` 4, 5.5, 6.5 (was 4, 6.5): Alex 19 Dec, "fading in over time is fine as long as it is a background task. It
+should look like your eyes adjusting". Most of the naked-eye sky shows after the 5.5 step (about a third of the 6.5
+read), the faintest stars follow; each step fades up from its arrival (`eyeAdapts`).

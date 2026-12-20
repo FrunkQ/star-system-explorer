@@ -10,7 +10,7 @@ pub fn settings() -> TimeSettings {
     TimeSettings::from_packs(&[base_time_pack()]).expect("time settings")
 }
 pub fn solar_system() -> SystemSpec {
-    serde_json::from_str(sse_builtin::text("tests/fixtures/time/solar-system.json"))
+    sse_core::json::from_text(sse_builtin::text("tests/fixtures/time/solar-system.json"))
         .expect("solar fixture")
 }
 

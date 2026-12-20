@@ -186,7 +186,7 @@ impl<'a> Names<'a> {
     fn fixed(&self, a: &Address, layer: &str) -> Option<Named> {
         self.fact(a, &format!("{FIXED}{layer}"))
             .and_then(text_of)
-            .and_then(|t| serde_json::from_str(t).ok())
+            .and_then(|t| sse_core::json::from_text(t).ok())
     }
 
     fn words(&self, a: &Address) -> BTreeMap<String, String> {
@@ -722,7 +722,7 @@ impl crate::Kernel {
                 let Some(old) = facts
                     .get(&fixed_field)
                     .and_then(text_of)
-                    .and_then(|t| serde_json::from_str::<Named>(t).ok())
+                    .and_then(|t| sse_core::json::from_text::<Named>(t).ok())
                 else {
                     continue;
                 };

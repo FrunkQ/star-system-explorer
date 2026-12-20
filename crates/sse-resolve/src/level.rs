@@ -273,7 +273,7 @@ impl Levels {
     pub fn load(texts: &[&str], known: &dyn Fn(&str) -> bool) -> Result<Levels, String> {
         let mut rows = BTreeMap::new();
         for t in texts {
-            let f: File = serde_json::from_str(t).map_err(|e| format!("levels file: {e}"))?;
+            let f: File = sse_core::json::from_text(t).map_err(|e| format!("levels file: {e}"))?;
             if f.format != FORMAT {
                 return Err(format!("levels file format {:?}, want {FORMAT}", f.format));
             }
@@ -290,14 +290,5 @@ impl Levels {
 
     pub fn get(&self, id: &str) -> Option<&Level> {
         self.rows.get(id)
-    }
-
-    /// The level whose children have this address segment kind under
-    /// `parent_kind`, if exactly one does.
-    pub fn by_child_kind(&self, child_kind: &str) -> Vec<&Level> {
-        self.rows
-            .values()
-            .filter(|l| l.child_kind == child_kind)
-            .collect()
     }
 }

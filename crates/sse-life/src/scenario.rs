@@ -569,7 +569,7 @@ pub fn signatures_golden() -> serde_json::Value {
 /// `tests/fixtures/life/earth-heat.json` (Myr, ratio).
 pub fn earth_heat_rel() -> Vec<(f64, f64)> {
     let v: serde_json::Value =
-        serde_json::from_str(sse_builtin::text("tests/fixtures/life/earth-heat.json"))
+        sse_core::json::from_text(sse_builtin::text("tests/fixtures/life/earth-heat.json"))
             .expect("earth heat fixture");
     v["heat_rel"]
         .as_array()

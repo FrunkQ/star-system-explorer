@@ -204,14 +204,6 @@ pub const STAGES: &[(&str, Option<Reach>)] = &[
     ("sse.cosmos.ring_yields", None),
 ];
 
-/// A stage's reach: `None` is "cannot follow".
-pub fn of_stage(stage: &str) -> Option<Reach> {
-    STAGES
-        .iter()
-        .find(|(s, _)| *s == stage)
-        .and_then(|(_, r)| *r)
-}
-
 /// A block's reach: `None` is "cannot follow".
 pub fn of(atom: &str) -> Option<Reach> {
     DECLARED.iter().find(|(a, _)| *a == atom).map(|(_, r)| *r)

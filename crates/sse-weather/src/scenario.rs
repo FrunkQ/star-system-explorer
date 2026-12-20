@@ -34,8 +34,9 @@ struct Fixtures {
 }
 
 pub fn fixtures() -> Vec<Fixture> {
-    let f: Fixtures = serde_json::from_str(sse_builtin::text("tests/fixtures/weather/worlds.json"))
-        .expect("weather fixtures");
+    let f: Fixtures =
+        sse_core::json::from_text(sse_builtin::text("tests/fixtures/weather/worlds.json"))
+            .expect("weather fixtures");
     f.worlds
 }
 
@@ -241,7 +242,7 @@ pub fn aerosols_golden(fixture_text: &str) -> serde_json::Value {
     let a = AerosolSettings::from_packs(&[base_weather_pack()]).expect("aerosol settings");
     let w = settings();
     let e = fixture("Earth");
-    let f: AerosolFixture = serde_json::from_str(fixture_text).expect("aerosol fixture");
+    let f: AerosolFixture = sse_core::json::from_text(fixture_text).expect("aerosol fixture");
     let d = Date { day: 101.0 };
     let earth = plumes(&a, &w, &e, d, &f.earth_sources);
     let io = plumes(&a, &w, &f.io, Date { day: 15.0 }, &f.io_sources);

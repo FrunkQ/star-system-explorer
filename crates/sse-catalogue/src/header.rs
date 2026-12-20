@@ -436,13 +436,6 @@ impl Header {
         self.columns.iter().map(|c| c.ty.width()).sum()
     }
 
-    /// Whether anything in it was downloaded from an outside catalogue.
-    pub fn holds_downloaded(&self) -> bool {
-        self.sources
-            .iter()
-            .any(|s| s.kind == SourceKind::Downloaded)
-    }
-
     /// The store's "may this carry a price" rule (Alex, 26 Nov 18:00: "you
     /// can give it away but you cannot 'sell it'"): `Err` with the reason in
     /// words when any value was downloaded.

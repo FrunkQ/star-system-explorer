@@ -60,12 +60,12 @@ pub(crate) fn assemble(
     for e in &es {
         match e.entry {
             Entry::Piece => {
-                if let Ok(p) = serde_json::from_str::<Piece>(&e.body) {
+                if let Ok(p) = sse_core::json::from_text::<Piece>(&e.body) {
                     log.pieces.push(p);
                 }
             }
             Entry::Event => {
-                if let Ok(v) = serde_json::from_str::<LogEvent>(&e.body) {
+                if let Ok(v) = sse_core::json::from_text::<LogEvent>(&e.body) {
                     log.events.push(v);
                 }
             }
@@ -1357,9 +1357,9 @@ fn plan_ahead(record: &Chronicle, c: &Address, from_s: i64) -> Vec<String> {
     let (_, es) = assemble(record, c, UniverseTime::seconds(i64::MAX));
     es.iter()
         .filter(|e| match e.entry {
-            Entry::Piece => serde_json::from_str::<Piece>(&e.body)
+            Entry::Piece => sse_core::json::from_text::<Piece>(&e.body)
                 .is_ok_and(|p| p.mark == Mark::Planned && p.from_s >= from_s),
-            Entry::Event => serde_json::from_str::<LogEvent>(&e.body)
+            Entry::Event => sse_core::json::from_text::<LogEvent>(&e.body)
                 .is_ok_and(|v| v.mark == Mark::Planned && v.at_s > from_s),
             _ => false,
         })
@@ -2013,8 +2013,8 @@ pub(crate) fn change(
             let ids: Vec<String> = es
                 .iter()
                 .filter(|e| {
-                    let p = serde_json::from_str::<Piece>(&e.body).ok().filter(|_| e.entry == Entry::Piece);
-                    let v = serde_json::from_str::<LogEvent>(&e.body).ok().filter(|_| e.entry == Entry::Event);
+                    let p = sse_core::json::from_text::<Piece>(&e.body).ok().filter(|_| e.entry == Entry::Piece);
+                    let v = sse_core::json::from_text::<LogEvent>(&e.body).ok().filter(|_| e.entry == Entry::Event);
                     let mine = p.as_ref().and_then(flight_of) == Some(flight.as_str())
                         || v.as_ref().and_then(|v| v.src.as_deref()) == Some(flight.as_str());
                     if mine {

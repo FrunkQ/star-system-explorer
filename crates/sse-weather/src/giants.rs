@@ -2854,7 +2854,7 @@ pub fn fixtures() -> Vec<GiantFixture> {
     struct F {
         worlds: Vec<GiantFixture>,
     }
-    let f: F = serde_json::from_str(sse_builtin::text("tests/fixtures/weather/giants.json"))
+    let f: F = sse_core::json::from_text(sse_builtin::text("tests/fixtures/weather/giants.json"))
         .expect("giant fixtures");
     f.worlds
 }

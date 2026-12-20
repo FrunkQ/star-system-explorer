@@ -496,6 +496,6 @@ pub struct Fixture {
 }
 
 pub fn solar_system() -> Fixture {
-    serde_json::from_str(sse_builtin::text("tests/fixtures/light/solar-system.json"))
+    sse_core::json::from_text(sse_builtin::text("tests/fixtures/light/solar-system.json"))
         .expect("light fixture parses")
 }

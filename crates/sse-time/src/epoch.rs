@@ -333,12 +333,6 @@ impl<'a> Ageing<'a> {
             .expect("an uncancelled run finishes")
     }
 
-    /// Epoch steps the run will take (for progress: each step is one work
-    /// unit, each window step one more).
-    pub fn planned_steps(&self, target_myr: f64) -> u64 {
-        self.schedule(self.spec.age_myr, target_myr).len() as u64 - 1
-    }
-
     /// As `run`, reporting the work done so far (deterministic work units,
     /// never wall clock) after every epoch step; `go` returning false
     /// cancels the run, which then returns `None` and leaves nothing behind.

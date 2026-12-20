@@ -100,7 +100,7 @@ engines! {
 
 fn parse_inputs(inputs: Option<String>) -> Inputs {
     inputs
-        .and_then(|t| serde_json::from_str(&t).ok())
+        .and_then(|t| sse_core::json::from_text(&t).ok())
         .unwrap_or_default()
 }
 

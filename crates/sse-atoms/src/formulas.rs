@@ -74,7 +74,7 @@ pub fn files() -> Vec<(&'static str, &'static serde_json::Value)> {
     static DOCS: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
     let docs = DOCS.get_or_init(|| {
         let pack: serde_json::Value =
-            serde_json::from_str(sse_builtin::text("packs/base-physics/pack.json"))
+            sse_core::json::from_text(sse_builtin::text("packs/base-physics/pack.json"))
                 .expect("the base pack reads");
         pack["provides"]["formulas"]
             .as_array()

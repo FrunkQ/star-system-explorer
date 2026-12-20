@@ -12,7 +12,7 @@ pub fn patch_json() -> &'static str {
 }
 
 pub fn patch() -> Envelope {
-    serde_json::from_str(patch_json()).expect("fixture patch is valid")
+    sse_core::json::from_text(patch_json()).expect("fixture patch is valid")
 }
 
 fn refs(seed: &Seed, env: &Envelope) -> Vec<ChildRef> {

@@ -204,11 +204,6 @@ impl Door {
         self
     }
 
-    /// Whether nothing is in the way and nothing is added.
-    pub fn is_open(&self) -> bool {
-        self.between.is_empty() && self.added.is_empty()
-    }
-
     /// One source's light at the place, W/m², after what is in the way.
     fn through(
         &self,
