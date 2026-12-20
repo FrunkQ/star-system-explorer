@@ -110,8 +110,8 @@ fn star_au(l: &Leftovers, c: &Cloud) -> Option<f64> {
 }
 
 /// The member as JSON, with its activity when it holds ice (SB4): at
-/// `r_au` from the star, or at perihelion (a planet-bound body at its
-/// planet's distance). `cloud` gives the shares of its ices.
+/// `r_au` from the star, or where its orbit puts it (BV5b, `Member::place`;
+/// a planet-bound body at its planet's distance). `cloud` gives the shares of its ices.
 fn member_json(
     m: &Member,
     cloud: &Cloud,
@@ -122,7 +122,7 @@ fn member_json(
 ) -> serde_json::Value {
     let mut j = serde_json::to_value(m).expect("plain");
     if m.makeup.ice > 0.0 {
-        let r = r_au.or(star).unwrap_or(m.orbit.a_au * (1.0 - m.orbit.e));
+        let r = r_au.or(star).unwrap_or(m.place.r_au);
         let shares = sse_small::ice_shares(cloud, &s.comet);
         let a = sse_small::activity(m, &shares, r, host, s);
         j["activity"] = serde_json::to_value(a).expect("plain");

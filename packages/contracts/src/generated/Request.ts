@@ -147,7 +147,7 @@ at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "re
 system?: string, at_s?: bigint, } | { "op": "read_composition", system: string, body?: string, level?: string, at_s?: bigint, } | { "op": "small_body", system: string, member?: string, cloud?: string, rank?: bigint, 
 /**
  * SB4: distance from the star for an icy body's activity, AU
- * (perihelion when left out).
+ * (where its orbit puts it, the answer's `place`, when left out).
  */
 r_au?: number, } | { "op": "ring_structure", system?: string, cloud?: string, ask?: unknown, variant?: bigint, samples?: number, window?: [number, number], } | { "op": "make_small_body", system: string, address: string, kind: string, diameter_km?: number, mass_kg?: number, a_au: number, e?: number, 
 /**

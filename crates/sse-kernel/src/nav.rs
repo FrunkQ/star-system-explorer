@@ -278,7 +278,8 @@ fn one_ephemeris(
 /// pressure and temperature (the same gas the descent and the cover use).
 fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<sse_nav::entry::Air> {
     let env = sse_surface::envelope(ss, b);
-    let giant = env.kind == "cloud-deck";
+    // BV6: a giant by its computed envelope depth, not the surface's label.
+    let giant = b.deep_envelope;
     if b.pressure_bar <= 0.0 && !giant {
         // Known to be airless.
         return Some(sse_nav::entry::Air {
@@ -287,7 +288,7 @@ fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<ss
             molar_kg: 0.0,
             scale_height_m: None,
             gas: String::new(),
-            ground: !b.deep_envelope,
+            ground: !giant,
         });
     }
     let a = sse_surface::cover::Air::guess(&ss.cover, &env, b.pressure_bar, b.oceans > 0.0);
@@ -297,7 +298,7 @@ fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<ss
         molar_kg: a.molar_kg,
         scale_height_m: None,
         gas: a.gas,
-        ground: !giant && !b.deep_envelope,
+        ground: !giant,
     })
 }
 

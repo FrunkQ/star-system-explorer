@@ -949,7 +949,7 @@ A body's elements (MP6): every element's kilograms, worked out on a click from t
 
 ## `small_body`
 
-SB2: one member of a system's belt, ring or cloud resolved into a definite body (makeup, type, rubble pile or monolith, single, contact or separated pair, spin, figure, weathering, history, and facts for the resource books). Give `member` (`<cloud>/obj:<k>`), or `cloud` and `rank`; give neither for the bodies formation made before anyone looked (a shattered world's bared core). Nothing is stored.
+SB2: one member of a system's belt, ring or cloud resolved into a definite body (makeup, type, rubble pile or monolith, single, contact or separated pair, spin, figure, weathering, history, and facts for the resource books, and its `place` on its orbit). Give `member` (`<cloud>/obj:<k>`), or `cloud` and `rank`; give neither for the bodies formation made before anyone looked (a shattered world's bared core). Nothing is stored.
 
 - trivial, reads; needs seat; settling
 - Answers: `small_body_is`
@@ -961,7 +961,7 @@ SB2: one member of a system's belt, ring or cloud resolved into a definite body 
 | `member` | text | optional |  |
 | `cloud` | text | optional |  |
 | `rank` | integer | optional |  |
-| `r_au` | number (AU) | optional | SB4: distance from the star for an icy body's activity, AU (perihelion when left out). |
+| `r_au` | number (AU) | optional | SB4: distance from the star for an icy body's activity, AU (where its orbit puts it, the answer's `place`, when left out). |
 
 ## `ring_structure`
 

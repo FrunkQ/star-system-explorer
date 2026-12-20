@@ -151,7 +151,7 @@ pub(crate) fn weather(a: Ask) -> Out {
                 "core": to_json(core),
             });
             // A giant's jets by latitude, for the curls and drift (K-a).
-            if core.circulation.regime == "banded-giant" {
+            if sse_weather::giants::is_giant(&c) {
                 let gs = &block.giants;
                 let l = sse_weather::giants::layout(gs, &c);
                 out["jets"] = to_json(&sse_weather::giants::jet_profile(gs, &c, &l));

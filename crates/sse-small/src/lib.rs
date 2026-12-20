@@ -102,6 +102,43 @@ pub struct Orbit {
     pub swarm: Option<String>,
 }
 
+/// Where a member's orbit puts it (BV5b): the kernel places a small body on
+/// its orbit as it does a world, so no screen solves Kepler's equation for
+/// itself. Read from the drawn mean anomaly through the block in force
+/// (`sse.orbit.kepler_position`).
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Place {
+    /// Distance from what it goes round (the star, or `around`), AU.
+    pub r_au: f64,
+    /// Its angle from perihelion along the orbit, degrees.
+    pub true_anomaly_deg: f64,
+    /// Node plus perihelion argument plus true anomaly, degrees in 0 to 360:
+    /// its longitude in its orbit's plane, as a flat system map lays it.
+    pub longitude_deg: f64,
+}
+
+impl Orbit {
+    /// Where this orbit puts its body at its mean anomaly; on perihelion when
+    /// the block cannot say (an orbit that is not an ellipse).
+    pub fn place(&self) -> Place {
+        let deg = 180.0 / sse_core::math::PI;
+        let e = self.e.clamp(0.0, 0.99);
+        let out = sse_physics::run(
+            "sse.orbit.kepler_position",
+            &[self.mean_anomaly_deg / deg, e],
+        )
+        .ok()
+        .filter(|o| o.len() == 3 && o.iter().all(|x| x.is_finite()));
+        let (nu, frac) = out.map_or((0.0, 1.0 - e), |o| (o[1], o[2]));
+        let lon = self.node_deg + self.peri_deg + nu * deg;
+        Place {
+            r_au: self.a_au * frac,
+            true_anomaly_deg: nu * deg,
+            longitude_deg: lon - 360.0 * sse_core::math::floor(lon / 360.0),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Structure {
     /// "monolith", "rubble-pile", "relaxed" (round under its own gravity),
@@ -171,12 +208,16 @@ pub struct Member {
     pub kind: String,
     pub rank: u64,
     pub orbit: Orbit,
+    /// Where that orbit puts it ([`Orbit::place`]).
+    #[serde(default)]
+    pub place: Place,
     pub mass_kg: f64,
     /// Volume-equivalent diameter at the member's own bulk density, km.
     pub diameter_km: f64,
     pub bulk_density_kg_m3: f64,
     pub makeup: Makeup,
-    /// Blackbody temperature at its distance from the star, K.
+    /// How warm its bare surface is at its distance from the star, K: the
+    /// world door (`sse_physics::warmth::bare_at_k`) with its own Bond albedo.
     pub temperature_k: f64,
     /// Type label read off the result: S, Q, C, M, V, P, D, comet or ring.
     pub type_label: String,

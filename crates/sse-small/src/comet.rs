@@ -146,7 +146,7 @@ pub fn onset_au(
 }
 
 /// Whether a member still has ice at its surface: it formed (or has sat
-/// for the system's age) where its blackbody temperature, read at the
+/// for the system's age) where its temperature (with its own albedo), read at the
 /// distance it spends its time at, is below `ice.survives_below_k`; or it
 /// is a GM-made comet nucleus, a fresh arrival.
 pub fn keeps_surface_ice(member: &Member, s: &Settings) -> bool {
