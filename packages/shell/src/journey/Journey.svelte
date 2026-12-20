@@ -37,7 +37,7 @@
   import JourneyWeb from "./JourneyWeb.svelte";
   import JourneyGalaxy from "./JourneyGalaxy.svelte";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, RUNG_INFO, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, RUNG_INFO, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -148,16 +148,17 @@
   let turn = $state(0);
   let clock = $state(0);
   function tick(now: number) {
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    // The page's time since the last frame: the journey goes on at its real pace on a slow device (`journeyStep`).
+    const dt = last ? (now - last) / 1000 : 0;
     // A players' screen (TL5) never leaves its start before the GM's Play, whatever its stops say.
     if (plan && playing && !(onready && play === undefined)) {
-      const want = journeyHold(plan, t + dt, released);
+      const want = journeyHold(plan, journeyStep(plan, t, dt), released);
       const held = readyHold(plan, want, ready, how);
       waiting = held.waiting;
       t = held.t;
     }
     const resting = t === 0 && !reduced && !film && released === 0;
-    if (resting || turn !== 0) turn = startTurn(turn, dt, resting);
+    if (resting || turn !== 0) turn = startTurn(turn, Math.min(0.1, dt), resting);
     if (now - clock > 250) clock = now;
     last = now;
     raf = pictureFrame(tick);
