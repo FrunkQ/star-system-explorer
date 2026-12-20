@@ -391,14 +391,14 @@ pub(crate) fn kind_of(state: &State, a: &Address) -> String {
         .or_else(|| f.and_then(|f| f.get("kind")))
         .and_then(text_of)
         .map(str::to_string)
-        .or_else(|| f.and_then(|f| kind_read_off(state, f)))
+        .or_else(|| f.and_then(|f| kind_read_off(state, a, f)))
         .unwrap_or_else(|| a.last().kind().to_string())
 }
 
 /// A body with no kind fact (a V3 adoption): V3's role hint when it names a
 /// catalogue kind, else read off the facts: a star has a temperature; a body
 /// round a star is a planet and one round a planet a moon.
-fn kind_read_off(state: &State, f: &BTreeMap<String, Value>) -> Option<String> {
+fn kind_read_off(state: &State, a: &Address, f: &BTreeMap<String, Value>) -> Option<String> {
     let role = f.get("v3.roleHint").and_then(text_of).unwrap_or("");
     let word = match role {
         "star" => Some("star"),
@@ -409,21 +409,19 @@ fn kind_read_off(state: &State, f: &BTreeMap<String, Value>) -> Option<String> {
     if let Some(w) = word {
         return Some(w.into());
     }
-    if f.contains_key("star.effective_temperature") {
+    // The one body view's rules: what is a star, and what a body goes round.
+    use sse_core::body::{host_of, is_star};
+    if is_star(f) {
         return Some("star".into());
     }
-    let host: Address = f
-        .get("orbit.host")
-        .or_else(|| f.get("parent"))
-        .and_then(text_of)?
-        .parse()
-        .ok()?;
-    let h = state.facts.get(&host)?;
-    if h.contains_key("star.effective_temperature")
-        || h.get("body.kind").and_then(text_of) == Some("star")
-    {
+    let h = state.facts.get(&host_of(a, Some(f))?)?;
+    if is_star(h) {
         Some("planet".into())
-    } else if h.contains_key("body.mass") && h.contains_key("orbit.host") {
+    } else if h.contains_key("body.mass")
+        && (h.contains_key("orbit.host") || h.contains_key("parent"))
+    {
+        // A moon's host goes round something itself (a heavy body that names
+        // no host may be a star known only by its mass).
         Some("moon".into())
     } else {
         None

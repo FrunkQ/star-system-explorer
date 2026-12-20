@@ -28,11 +28,10 @@
 //! A body missing what a check needs is listed under `unchecked` with the
 //! missing facts named, never guessed.
 
-use sse_core::cbor::Value;
 use sse_core::Address;
 use std::collections::BTreeMap;
 
-type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+use sse_core::body::Facts;
 /// A block's inputs and outputs, by port.
 type Ports = BTreeMap<String, f64>;
 
@@ -77,14 +76,6 @@ pub fn verdict_word(level: u8) -> &'static str {
     }
 }
 
-fn num(v: &Value) -> Option<f64> {
-    match v {
-        Value::Float(f) => Some(*f),
-        Value::Int(i) => Some(*i as f64),
-        _ => None,
-    }
-}
-
 /// Run one block in force by id (ER2: with its settings in force): its outputs by port, or why it refused.
 fn run(id: &str, inputs: &[f64]) -> Result<(Ports, Ports), String> {
     let a = sse_physics::block(id).ok_or_else(|| format!("{id} is not loaded"))?;
@@ -119,31 +110,24 @@ struct Body {
 }
 
 fn bodies(facts: &Facts, system: &Address) -> Vec<Body> {
-    facts
+    // The one body view: its host and star rules, its orbit in SI.
+    sse_core::body::Bodies::of(facts, system)
         .iter()
-        .filter(|(a, _)| system.contains(a))
-        .map(|(a, row)| {
-            let host = row
-                .get("orbit.host")
-                .or_else(|| row.get("parent"))
-                .and_then(|v| match v {
-                    Value::Text(t) => t.parse().ok(),
-                    _ => None,
-                })
-                .or_else(|| a.parent());
-            let f = |k: &str| row.get(k).and_then(num);
+        .map(|v| {
+            let o = v.orbit;
             Body {
-                address: a.clone(),
-                // A star by its kind, its temperature or a V3 save's role.
-                star: matches!(row.get("body.kind"), Some(Value::Text(t)) if t == "star")
-                    || row.contains_key("star.effective_temperature")
-                    || matches!(row.get("v3.roleHint"), Some(Value::Text(t)) if t == "star"),
-                host,
-                mass: f("body.mass").filter(|m| *m > 0.0),
-                a: f("orbit.semi_major_axis").filter(|x| *x > 0.0),
-                e: f("orbit.eccentricity").unwrap_or(0.0),
-                i: f("orbit.inclination").unwrap_or(0.0),
-                node: f("orbit.ascending_node").unwrap_or(0.0),
+                address: v.address.clone(),
+                star: v.star,
+                host: v.host.clone(),
+                mass: v.mass_kg(),
+                a: o.map(|o| o.a_m),
+                // A missing orbit still has its stated shape (no check reads it).
+                e: o.map_or_else(|| v.num("orbit.eccentricity").unwrap_or(0.0), |o| o.e),
+                i: o.map_or_else(|| v.num("orbit.inclination").unwrap_or(0.0), |o| o.i_rad),
+                node: o.map_or_else(
+                    || v.num("orbit.ascending_node").unwrap_or(0.0),
+                    |o| o.node_rad,
+                ),
             }
         })
         .collect()
