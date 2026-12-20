@@ -172,54 +172,5 @@
       "sketch": "45afad53000eba8cb9e3933bf5bd69598cc1f7bc0bc4c877ade76886c46f8dca"
     }
   ],
-  "generated": [
-    {
-      "digest": "43fc7cdfaacf3d970eb94a93d8cec12bc38ef8a3a9dbf28979241dc692ebc2aa",
-      "regimes": [
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:0/sys:0"
-    },
-    {
-      "digest": "a54d9be5b8951202d515af85941e3294568d7ae049f47bcc11aa62df1e5e2af2",
-      "regimes": [
-        "stagnant-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:1/sys:0"
-    },
-    {
-      "digest": "d6b6077dfeccf6ae812c64b25dc2e91bb0fd8fd25f4454aee9be2ac9861565da",
-      "regimes": [
-        "stagnant-lid",
-        "stagnant-lid",
-        "cold-ice-lid",
-        "cold-ice-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:1/sys:1"
-    },
-    {
-      "digest": "98295fe4876683f8d97d803b6fee57e83d734d89079aa03b6bb60394d439a1b0",
-      "regimes": [
-        "stagnant-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid",
-        "cold-ice-lid"
-      ],
-      "system": "u:g0/patch:9:solar/cohort:1/sys:2"
-    }
-  ],
   "version": "surface-envelope-v1"
 }

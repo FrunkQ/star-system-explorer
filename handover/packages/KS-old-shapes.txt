@@ -57,7 +57,7 @@ years crates/sse-formation/src/scenario.rs 8
 years crates/sse-formation/src/spectral.rs 2
 years crates/sse-formation/src/violent.rs 72
 years crates/sse-import-v3/src/reconstruct.rs 5
-years crates/sse-kernel/src/adopt.rs 102
+years crates/sse-kernel/src/adopt.rs 101
 years crates/sse-kernel/src/caves.rs 1
 years crates/sse-kernel/src/clock.rs 8
 years crates/sse-kernel/src/composition.rs 3
@@ -133,7 +133,7 @@ years crates/sse-surface/src/ice_ground.rs 1
 years crates/sse-surface/src/impacts.rs 70
 years crates/sse-surface/src/kept.rs 19
 years crates/sse-surface/src/landforms.rs 9
-years crates/sse-surface/src/lib.rs 92
+years crates/sse-surface/src/lib.rs 81
 years crates/sse-surface/src/measured.rs 2
 years crates/sse-surface/src/named.rs 32
 years crates/sse-surface/src/plates.rs 111

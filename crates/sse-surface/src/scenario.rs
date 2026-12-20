@@ -1,6 +1,6 @@
 //! S0 scenarios: the base-surface pack, the fixture bodies and the golden.
 
-use crate::{envelope, envelopes_of, sketch, Body, SurfaceSettings, SurveyState};
+use crate::{envelope, sketch, Body, SurfaceSettings, SurveyState};
 use serde::Deserialize;
 use sse_core::draw::Seed;
 use sse_pack::PackManifest;
@@ -42,8 +42,8 @@ fn digest<T: serde::Serialize>(t: &T) -> String {
     sse_core::ContentHash::of(&text).expect("hash").hex()
 }
 
-/// Golden: every fixture's envelope and scanned sketch, and the envelopes of
-/// four G0 systems through the formation pipeline.
+/// Golden: every fixture's envelope and scanned sketch. Grown worlds are
+/// built by the kernel's one builder, and their envelopes are checked there.
 pub fn golden() -> serde_json::Value {
     let s = settings();
     let seed = Seed::from_text("sse4-surface-fixtures");
@@ -59,21 +59,7 @@ pub fn golden() -> serde_json::Value {
             })
         })
         .collect();
-    let gen: Vec<_> = sse_formation::scenario::solar_patch()
-        .into_iter()
-        .flatten()
-        .take(4)
-        .map(|h| {
-            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
-            let es = envelopes_of(&run, &s);
-            serde_json::json!({
-                "system": run.history.manifest.system.to_string(),
-                "regimes": es.iter().map(|e| e.regime_now.clone()).collect::<Vec<_>>(),
-                "digest": digest(&es),
-            })
-        })
-        .collect();
-    serde_json::json!({ "version": crate::SURFACE_VERSION, "fixtures": fx, "generated": gen })
+    serde_json::json!({ "version": crate::SURFACE_VERSION, "fixtures": fx })
 }
 
 /// Golden for S1: tile hashes for several fixture worlds, built alone, at 32

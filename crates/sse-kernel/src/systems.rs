@@ -82,9 +82,9 @@ impl From<crate::protocol::FormationRequest> for FormArgs {
 pub(crate) fn run_formation(a: FormArgs) -> Out {
     let (system, run, pinned) = form(a)?;
     let s = surface::settings();
-    let surfaces = sse_surface::envelopes_of(&run, &s)
+    let surfaces = crate::adopt::run_bodies(&run, &s)
         .iter()
-        .map(to_json)
+        .map(|b| to_json(&sse_surface::envelope(&s, b)))
         .collect();
     Ok(Response::FormationRan {
         system: system.to_string(),

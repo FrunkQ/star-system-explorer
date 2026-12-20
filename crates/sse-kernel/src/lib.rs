@@ -144,6 +144,8 @@ mod nav;
 #[cfg(test)]
 mod nav_ephemeris_tests;
 #[cfg(test)]
+mod one_builder_tests;
+#[cfg(test)]
 mod op_table_tests;
 mod ops;
 mod orbits;

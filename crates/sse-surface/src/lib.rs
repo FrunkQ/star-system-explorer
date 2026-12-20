@@ -57,7 +57,7 @@ use sse_core::math as m;
 use sse_core::Address;
 use sse_formation::early::{Envelope, WorldStart};
 use sse_formation::hurley::Fits;
-use sse_formation::pipeline::{self, SystemRun};
+use sse_formation::pipeline;
 use sse_formation::LifeLine;
 use std::collections::BTreeMap;
 
@@ -342,8 +342,9 @@ pub struct Orbit {
     pub angles: Option<[f64; 3]>,
 }
 
-/// One world, as the surface envelope sees it. Generated worlds come from the
-/// formation pipeline ([`bodies_of`]); fixtures and imports fill it directly.
+/// One world, as the surface envelope sees it. Every world in a universe,
+/// grown or catalogued, is built from its facts by the kernel's one builder
+/// (`adopt::bodies_from_facts`, BV3); fixtures fill it directly.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Body {
     pub address: Address,
@@ -1459,122 +1460,6 @@ fn fmt_num(v: f64) -> String {
     } else {
         format!("{v:.2}")
     }
-}
-
-// ---------------------------------------------------------------- pipeline
-
-/// The bodies of a formation run, in orbit order, for the surface envelope.
-pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
-    let h = &run.history;
-    let inh = &h.inheritance;
-    let now_myr = inh.age_gyr * 1000.0;
-    // A star's distance out from the centre of what it circles, AU (0 for the primary).
-    let out_au = |k: usize| {
-        h.stars[k]
-            .orbit
-            .as_ref()
-            .map_or(0.0, |o| o.semi_major_axis_au)
-    };
-    run.worlds
-        .iter()
-        .zip(&run.protoplanets)
-        .map(|(w, p)| {
-            // BX6: each world under its own star's light, the others' added.
-            let own = run.host_index(&w.address);
-            let star = &h.stars[own];
-            // Settled spins and tilts from the violent phase of the disc it
-            // came from (F4, Kokubo and Genda
-            // 2010); Classic runs have none.
-            let spin = run
-                .leftovers_of(&w.address)
-                .and_then(|(l, i)| l.worlds.get(i))
-                .filter(|x| x.spin_hours > 0.0);
-            Body {
-                sea_liquid: None,
-                sea_dissolved: Default::default(),
-                address: w.address.clone(),
-                label: w.address.to_string(),
-                mass_earth: w.mass_earth,
-                radius_earth: w.solid_radius,
-                core_mass_fraction: w.core_mass_fraction,
-                water_fraction: w.water_fraction,
-                oceans: w.surface_water_oceans,
-                // Stripped and envelope-less worlds carry a share of 0.
-                deep_envelope: deep_envelope(
-                    Some(w.envelope_fraction),
-                    w.mass_earth,
-                    f64::INFINITY,
-                ),
-                // Outgassed CO2 is not yet an atmosphere (it freezes out on cold
-                // worlds, is drawn down on wet ones); 0 until an atmosphere stage.
-                pressure_bar: 0.0,
-                c_o: inh.c_o,
-                k40_rel: inh.k40_rel,
-                r_process_rel: inh.r_process_rel,
-                age_gyr: ((now_myr - p.formed_myr) / 1000.0).max(0.0),
-                magma_end_myr: (w.magma_ocean_end_myr - p.formed_myr).max(0.0),
-                mantle_water_kg: Some(w.mantle_water_kg),
-                giant_impact_share: Some(w.giant_impact_share),
-                climate: Climate::Star {
-                    life: Box::new(star.life.clone()),
-                    z: inh.z,
-                    a_au: p.a_au,
-                    albedo: s.albedo_default,
-                    formed_myr: p.formed_myr,
-                    others: h
-                        .stars
-                        .iter()
-                        .enumerate()
-                        .filter(|(k, _)| *k != own)
-                        .map(|(k, c)| {
-                            // Pairs nest, so two stars are as far apart as
-                            // the wider of their own orbits.
-                            let a_c = out_au(k).max(out_au(own));
-                            OtherLight {
-                                life: Box::new(c.life.clone()),
-                                d_au: m::sqrt(a_c * a_c + p.a_au * p.a_au),
-                            }
-                        })
-                        .collect(),
-                },
-                tidal_w_m2: None,
-                tidal_rounding_gyr: None,
-                tidal_rock_share: None,
-                orbit: Some(Orbit {
-                    a_au: p.a_au,
-                    e: p.e,
-                    host_msun: star.mass,
-                    angles: p.angles,
-                }),
-                locked: None,
-                tide_orbit: None,
-                tidal_history: vec![],
-                spin_hours: spin.map(|x| x.spin_hours),
-                obliquity_deg: spin.map(|x| x.obliquity_deg),
-                spin_source: spin.map(|_| "formation".to_string()),
-                core_light_fraction: None,
-                makeup: None,
-                water_from_density: false,
-                star_au: None,
-                star_e: None,
-                perihelion_ls_deg: None,
-                shade: Default::default(),
-                bond_albedo: None,
-                // TC1: what it collected that is not gas, over everything it collected.
-                heavy_share: {
-                    let solid: f64 = p.by_group.iter().sum();
-                    (solid + p.gas > 0.0).then(|| solid / (solid + p.gas.max(0.0)))
-                },
-                star_z: Some(inh.z),
-                own_heat_w_m2: None,
-            }
-        })
-        .collect()
-}
-
-/// Surface envelopes for every world of a run.
-pub fn envelopes_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<SurfaceEnvelope> {
-    bodies_of(run, s).iter().map(|b| envelope(s, b)).collect()
 }
 
 #[cfg(test)]
