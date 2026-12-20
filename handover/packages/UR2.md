@@ -100,3 +100,65 @@ Goldens moved on purpose: area `tests/golden/areas/scene.jsonl` (the summary gai
 - Renderer: `galaxy-light.test.ts` (emitters carry the parts' light exactly in two bands; deterministic; a disturbed
   history moves the outer disc's light round the disc against the calm disc's own sectors, light kept; face picture).
 - Screens: project files `sse4/handover-screens/UR2-screens/`.
+
+## Carried from part 1's branch: the galaxy chart skips True's light read (20 Dec)
+
+Commit ddc084b3 (made on the part 1 thread, merged here): `session.galaxyChart(ask, {light})` and an optional
+`galaxyLight()`, so Galaxy 3D's chart answers without waiting for `scene_node`; the light node is read only when True
+shows. `scripts/trailer/grand-zoom.mjs` now presses the one frame's style chip (`[data-frame-chip="View style"]`): the
+whole 19 Dec timing run had never pressed True. Re-timed on the PC (project files
+`sse4/handover-screens/UR2-screens/grand-zoom-2/`): galaxy in True 2.4 s cold, Chart 3.7 s.
+
+## UR2b part 2: one line glow, the galaxy's knots, small glows on Light (20 Dec)
+
+Design section 15 (one glowing-gas rule): thin gas excited by something gives its energy back in a few lines; what
+excites it is the caller's, and one block turns the lines into light.
+
+- **The line glow block** (`crates/sse-light/src/line_glow.rs`): lines given as (light table id, power) become each
+  line's colour (linear sRGB of unit luminance, clipped), its power as the eye weighs it (CIE ȳ, × 683 lumens) and the
+  colour of the mix (`colour_of_lines`). The nebulae's `line_colours` go through it (same numbers; the descriptor gains
+  no field, because `read_nebulae` is in the core golden). The aurora's lines already used the kernel's sum.
+- **A galaxy's star-forming knots glow** (`galaxy_light.rs` `knot_glow`): each ring's young stars' ionising light (the
+  sky's population from 50 nm to the Lyman edge, the young rate held steady over the last 30 Myr in 0.5 Myr slices,
+  because the rings' 0.1 Gyr steps are far longer than an ionising star lives) is caught by the ring's gas: case B Hα
+  and Hβ (Osterbrock and Ferland 2006), each dimmed by the ring's dust at its own wavelength. The sample galaxy (g3)
+  gives 3.0×10³⁴ W of Hα per M☉/yr before dust, against Kennicutt's measured 1.26×10³⁴ (Salpeter; about 2.3×10³⁴ for a
+  Kroupa-like IMF); dust leaves 37%. Each ring carries `glow`, the node a summed `glow` (the summary's `seen_w` stays
+  starlight). Galaxy 3D's True lays a ring's glow where its young light lies, mixed by lumens, so the arms' knots turn
+  pink; the words say what share of the light it is. Fudge row "Galaxy knots glow" (no escape, no metal lines yet).
+- **One line colour in the renderer** (`renderer/src/line-colour.ts`): the kernel's sum, mirrored once (the same Wyman
+  fit and matrix as the light table's `eye`, clipped, brightest channel 1) for lines that arrive with only a wavelength
+  (a prominence's hydrogen, a comet's ions). Bruton's piecewise colours and `star-shells.ts` (its 160-step march was
+  drawn by no view) are deleted. Fault found and mended: the aurora read the kernel's line colour as an object, but
+  `sse-field` sends an array, so every aurora was drawn in the renderer's own (add-white) colours.
+- **Small glows on Light** (`renderer/src/glow-spots.ts`): a comet's coma (nested Gaussians falling as 1/ρ), where a
+  pair's stream strikes, and a fed disc's wind are round emitters in a light cloud built once per shape; the cloud's new
+  `size` follows the drawing's scale, so zooming never rebuilds it. Their brightness is the system view's own units, as
+  the sprites' were: System 3D is not in physical light until systems join the one stage (UR6).
+- **`GpuDraw.glows` removed.** A star's halo (its corona and the eye's glare, drawn with its face) is part of the star,
+  so it moved onto the star's own body item (`GpuItem.halo`), as design section 5 puts a star's disc in the Body
+  mechanism; it moves to the finish's glare when stars are drawn at their real brightness.
+
+### Left, and where
+
+- Belt haze stays dots: the system scene carries no belt dust (the kernel's system dust, `sse_small::dust`, is a flux by
+  distance on worlds' facts). Moving it onto Light honestly needs that dust per belt; at true brightness a belt like the
+  Sun's would not show. Comet tails also stay light-carrying dots.
+- A star's own nebula (jet, dust shell, planetary nebula) is not drawn in System 3D; it never was. When it is, it is a
+  light cloud from the descriptor's shells, its line light from `line_colours` plus each line's seen power (that field
+  moves the core golden, so it waits for the lane).
+- The Hydrogen glow lens (web and galaxy, design section 15) waits for the frame's lens list and the web's exciting
+  light (a cited UV background rule).
+- From the PC pictures, not touched here: the infrared core still bright and the bar not reading (fudge "True galaxy
+  shapes"), no edge-on dust lane (absorbing emitters, UR3), the inner disc's dust depth (kernel gas and metals), the
+  Infrared lens chip naming the band "Thermal infrared" at the galaxy (the frame's spectrum regions), and a warm second
+  Grand Zoom walk being slow (System 74 s, zoom down 205 s: something not released; needs its own look).
+
+### Checks (part 2)
+
+- Kernel: `line_glow_tests.rs` (Hα red, unit luminance, ȳ in range; repeats add; unseen lines carry no light; refusals);
+  `galaxy_light_tests.rs` `rings_glow_in_hydrogen_by_their_young_stars` (lines sum, totals, red mix, dust only dims,
+  Hα per star formation within a factor four of Kennicutt's). Area golden `scene` moved on purpose (epoch file
+  `2026-12-20-galaxy-knots-glow.md`); core golden unmoved.
+- Renderer: `galaxy-light.test.ts` (the glow adds exactly its lumens, visible only, redder); `comet.test.ts` (the coma's
+  emitters add to its strength and fall near 1/ρ); `feed-look.test.ts` (the wind's size).

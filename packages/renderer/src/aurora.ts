@@ -41,8 +41,9 @@ export interface AuroraEmissionJson {
   peak_height_m: number;
   /** Full height range where it is above half its peak, m. */
   thickness_m?: number;
-  /** Chromaticity, max channel 1 (sse_light::colour); brightness is in power_w. */
-  colour?: { hex?: string; linear_srgb: [number, number, number] };
+  /** The line's colour, linear sRGB with the brightest channel 1 (sse-field `Emission.colour`, the kernel's one line
+   * colour sum); brightness is in power_w. Older answers carried it as a colour object. */
+  colour?: [number, number, number] | { hex?: string; linear_srgb: [number, number, number] };
 }
 
 export interface AuroraOvalJson {
@@ -167,34 +168,15 @@ export function oxygenShare(comp: Record<string, number> | undefined): number {
   return ((comp.O2 ?? 0) + (comp.O ?? 0)) / tot;
 }
 
-/**
- * CIE 1931 2° colour matching functions, multi-lobe fit of Wyman, Sloan and Shirley 2013 (JCGT 2(2), 1-11),
- * wavelength in nm.
- */
-export function cieXyz(nm: number): [number, number, number] {
-  const g = (x: number, mu: number, s1: number, s2: number) => {
-    const t = (x - mu) / (x < mu ? s1 : s2);
-    return Math.exp(-0.5 * t * t);
-  };
-  const x = 1.056 * g(nm, 599.8, 37.9, 31.0) + 0.362 * g(nm, 442.0, 16.0, 26.7) - 0.065 * g(nm, 501.1, 20.4, 26.2);
-  const y = 0.821 * g(nm, 568.8, 46.9, 40.5) + 0.286 * g(nm, 530.9, 16.3, 31.1);
-  const z = 1.217 * g(nm, 437.0, 11.8, 36.0) + 0.681 * g(nm, 459.0, 26.0, 13.8);
-  return [x, y, z];
-}
+// One line colour for the whole renderer, the kernel's (line-colour.ts, UR2b part 2).
+import { cieXyz, lineRgb } from "./line-colour.ts";
+export { cieXyz, lineRgb };
 
-/**
- * A single line's colour as linear sRGB chromaticity, max channel 1. Pure spectral colours lie outside sRGB; the
- * colour is brought inside by adding white until no channel is negative (the hue kept, saturation lost).
- */
-export function lineRgb(lambda_m: number): [number, number, number] {
-  const [X, Y, Z] = cieXyz(lambda_m * 1e9);
-  let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z;
-  let g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
-  let b = 0.0557 * X - 0.204 * Y + 1.057 * Z;
-  const lo = Math.min(r, g, b);
-  if (lo < 0) (r -= lo), (g -= lo), (b -= lo);
-  const hi = Math.max(r, g, b) || 1;
-  return [r / hi, g / hi, b / hi];
+/** The kernel's own colour for an emission: `sse-field` sends each line's as linear sRGB, brightest channel 1. */
+function kernelRgb(em: AuroraEmissionJson): [number, number, number] | null {
+  const c = em.colour;
+  const rgb = Array.isArray(c) ? c : c?.linear_srgb;
+  return rgb && rgb.length === 3 && rgb.some((v) => v > 0) ? [rgb[0]!, rgb[1]!, rgb[2]!] : null;
 }
 
 /** Area of a band of colatitudes [c − w/2, c + w/2] on a sphere of radius r, m² (one hemisphere). */
@@ -231,7 +213,7 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   let stand = false;
   let waiting = 0;
   const fromKernel = (kind: AuroraLayer["kind"], driver: string, colat: number, width: number, area: number, em: AuroraEmissionJson, night?: Pick<AuroraLayer, "night_shift_rad" | "midnight_bias">) => {
-    const rgb = em.colour?.linear_srgb ?? lineRgb(em.wavelength_m);
+    const rgb = kernelRgb(em) ?? lineRgb(em.wavelength_m);
     // Power spread over the glowing area, sent equally into every direction: radiance looking straight down.
     const L = area > 0 ? em.power_w / (4 * Math.PI * area) : 0;
     layers.push({ kind, driver, line: lineName(em), wavelength_m: em.wavelength_m, colatitude_rad: colat, width_rad: width, height_m: em.peak_height_m, thickness_m: em.thickness_m ?? (H ? 2 * H : em.peak_height_m * 0.2), rgb: [rgb[0], rgb[1], rgb[2]], radiance_w_m2_sr: L, grade: "kernel", ...night });

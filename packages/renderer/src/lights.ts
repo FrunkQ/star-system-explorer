@@ -33,7 +33,7 @@
 // no shadows").
 import type { AirShape } from "./air-luts.ts";
 import { constant, planck } from "../../ui-contract/src/index.ts";
-import { cieXyz } from "./aurora.ts";
+import { cieXyz } from "./line-colour.ts";
 import { starRgb } from "./sky.ts";
 
 type V3 = readonly [number, number, number];

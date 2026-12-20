@@ -401,7 +401,10 @@ export interface ViewSession {
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
   holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
   /** One galaxy grown from the universe's seed (U6, kernel `galaxy_chart`, G1 to G4). Read only; GM only. */
-  galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
+  galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
+  /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
+   * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
+  galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null>;
   /**
    * Which body lands in which class of `scheme` under a candidate stack (kernel `classify_preview`), without loading it.
    * Read only; GM only. Used to preview a drafted game table.
@@ -1991,17 +1994,22 @@ export class Session implements ViewSession {
     return r.type === "window_viewed" ? { ok: true, view: (r as unknown as { view: import("./window.ts").WindowView }).view } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
+  async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o: { light?: boolean } = {}): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
     const r = await this.#call({ op: "galaxy_chart", ...ask });
     if (r.type !== "galaxy_charted") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const chart = (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart;
-    // UR2: its light as a scene node, at the same time and with the same edits, for True (galaxy-light.ts).
+    // UR2: its light for True, unless the caller draws only the chart for now (it asks `galaxyLight` when True shows).
+    chart.light = o.light === false ? null : await this.galaxyLight(chart, ask.edits);
+    return { ok: true, chart };
+  }
+
+  async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null> {
+    if (!this.#mayChart()) return null;
     // The node takes its date in whole seconds on the one time axis; the chart's now is the present itself.
     const at_s = chart.at_gyr < chart.now_gyr ? { at_s: Math.round(Number(PRESENT_S) * (chart.at_gyr / chart.now_gyr)) } : {};
-    const l = await this.#call({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(ask.edits ? { edits: ask.edits } : {}) } as Json);
-    chart.light = l.type === "scene_noded" ? (l as unknown as { node: import("./galaxy.ts").GalaxyLight }).node : null;
-    return { ok: true, chart };
+    const l = await this.#call({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(edits ? { edits } : {}) } as Json);
+    return l.type === "scene_noded" ? (l as unknown as { node: import("./galaxy.ts").GalaxyLight }).node : null;
   }
 
   async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {

@@ -157,8 +157,21 @@ export interface LightPart {
   gas_msun: number;
 }
 
+/**
+ * Glowing gas through the one line glow block (sse_light line_glow, UR2b part 2): each line's power, its power as the
+ * eye weighs it (× 683 lumens) and its colour (linear sRGB of unit luminance, so seen_w × rgb is its light), the totals
+ * and the mix (brightest channel 1). A galaxy's rings: hydrogen from their young stars' ionising light, after dust.
+ */
+export interface GasGlow {
+  ionising_per_s: number;
+  power_w: number;
+  seen_w: number;
+  linear_srgb: [number, number, number];
+  lines: { line: string; power_w: number; seen_w: number; rgb_linear: [number, number, number] }[];
+}
+
 export type GalaxyLightPart =
-  | { part: "ring"; index: number; inner_kpc: number; outer_kpc: number; tau_v: number; metal_ratio: number; young: LightPart; old: LightPart }
+  | { part: "ring"; index: number; inner_kpc: number; outer_kpc: number; tau_v: number; metal_ratio: number; young: LightPart; old: LightPart; glow?: GasGlow }
   | { part: "bulge"; half_kpc: number; light: LightPart }
   /** What a torn satellite lost: its light per M☉, and blobs `[x, y, z, cxx, cyy, czz, cxy, cxz, cyz, stars]` (kpc, kpc², M☉). */
   | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] }
@@ -174,8 +187,10 @@ export interface GalaxyLight {
   /** When, whole seconds from the origin on the one time axis. */
   at_s: number;
   extent_kpc: number;
-  /** The sum of the parts. */
+  /** The sum of the parts' starlight. */
   summary: LightPart;
+  /** The rings' gas glow, summed (UR2b part 2). */
+  glow?: GasGlow;
   shape_kpc: { disc_scale: number; outer: number; bulge_half: number };
   /** The parts' starlight before dust over the galaxy's own history's (section 6's closure). */
   closure: { parts_v: number; galaxy_v: number; share: number; says: string };

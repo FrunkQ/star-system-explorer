@@ -140,6 +140,80 @@ fn light(ssp: &Ssp, g: &Grid, born: &[(f64, f64)], tau_v: f64) -> Result<Vec<f64
     Ok(out)
 }
 
+/// Steps across the Lyman continuum the population is summed over.
+const LYMAN_STEPS: usize = 24;
+/// The shortest wavelength the sky's population is worked to, m (`Ssp::of`):
+/// hotter photons are left out (fudge row "Galaxy knots glow").
+const LYMAN_FROM_M: f64 = 5.0e-8;
+/// How far back ionising stars are summed, Gyr, and in how many slices.
+const IONISING_GYR: f64 = 0.03;
+const IONISING_SLICES: usize = 60;
+
+/// The glow of a ring's star-forming knots (one render engine design
+/// section 15): the young stars' ionising photons (the population's light
+/// from 50 nm to the Lyman edge, each photon hc/λ) all caught by the ring's
+/// gas, so each is one recombination (case B), giving Hα and Hβ
+/// (Osterbrock and Ferland 2006), each dimmed by the ring's dust at its own
+/// wavelength as the births' starlight is. The lines become light through
+/// the one line glow block. Metal lines wait, as the nebulae's do (F64).
+fn knot_glow(
+    table: &sse_light::table::LightTable,
+    ssp: &Ssp,
+    born: &[(f64, f64)],
+    tau_v: f64,
+) -> Result<(f64, sse_light::line_glow::LineGlow), Response> {
+    let h = sse_physics::constant_or_base("h").unwrap_or(f64::NAN);
+    let c = sse_physics::constant_or_base("c").unwrap_or(f64::NAN);
+    let edge = h * c / sse_atoms::nebula::E_ION_H;
+    let (l0, l1) = (m::ln(LYMAN_FROM_M), m::ln(edge));
+    let ha_m = 6.563e-7;
+    let hb_m = 4.861e-7;
+    // The ring's births are steps far longer than an ionising star lives
+    // (under 30 Myr), so the young stars' rate is held steady over the last
+    // 30 Myr and summed in half-million-year slices.
+    let rate = young_rate(born);
+    let (mut q, mut ha, mut hb) = (0.0, 0.0, 0.0);
+    for j in 0..IONISING_SLICES {
+        let age = IONISING_GYR * (j as f64 + 0.5) / IONISING_SLICES as f64;
+        let mass = rate * IONISING_GYR * 1.0e9 / IONISING_SLICES as f64;
+        if mass <= 0.0 {
+            continue;
+        }
+        // ∫ L_λ λ / (hc) dλ on a log grid: dλ = λ d ln λ.
+        let mut n = 0.0;
+        for i in 0..LYMAN_STEPS {
+            let lam = m::exp(l0 + (l1 - l0) * (i as f64 + 0.5) / LYMAN_STEPS as f64);
+            n += ssp.at(age, lam) * lam * lam / (h * c);
+        }
+        let qi = mass * n * (l1 - l0) / LYMAN_STEPS as f64;
+        let bc = run(BIRTH_CLOUD, &[age * 1.0e9 * YR_S])?;
+        let dim = |lam: f64| -> Result<f64, Response> {
+            let k = ccm_ratio(lam, R_V);
+            run(ATTENUATION, &[tau_v * k, bc * k])
+        };
+        let a = sse_atoms::nebula::H_ALPHA_PER_RECOMBINATION * sse_atoms::nebula::H_ALPHA_J * qi;
+        q += qi;
+        ha += a * dim(ha_m)?;
+        hb += a / sse_nebula::HA_OVER_HB * dim(hb_m)?;
+    }
+    let glow = sse_light::line_glow::line_glow(table, &[("ha", ha), ("hb", hb)])
+        .map_err(|e| err("eval", e))?;
+    Ok((q, glow))
+}
+
+/// A glow on the wire: its lines (power, seen power, colour), totals and mix.
+fn glow_json(q: f64, g: &sse_light::line_glow::LineGlow) -> serde_json::Value {
+    serde_json::json!({
+        "ionising_per_s": q,
+        "power_w": g.power_w,
+        "seen_w": g.seen_w,
+        "linear_srgb": g.colour.as_ref().map_or([0.0; 3], |c| c.linear_srgb),
+        "lines": g.lines.iter().map(|l| serde_json::json!({
+            "line": l.line, "power_w": l.power_w, "seen_w": l.seen_w, "rgb_linear": l.rgb_linear,
+        })).collect::<Vec<_>>(),
+    })
+}
+
 /// A ring's births up to `at` (Gyr): each step's stars at the step's middle
 /// age; the step now is split in four so the youngest light is not smeared.
 // plumbing: bookkeeping of the ring's steps.
@@ -221,6 +295,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     let k = step_at(d, at);
     let mut total = Part::default();
     let mut rings_json = vec![];
+    let (mut glow_q, mut glow_lines): (f64, Vec<(String, f64)>) = (0.0, vec![]);
     for (i, r) in d.rings.iter().enumerate() {
         let st = &d.states[i][k];
         let area_m2 =
@@ -244,11 +319,21 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
         };
         total.add(&yp, 1.0);
         total.add(&op, 1.0);
+        let (q, glow) = knot_glow(&table, &ssp, &young, tau_v)?;
+        glow_q += q;
+        for l in &glow.lines {
+            if let Some(t) = glow_lines.iter_mut().find(|t| t.0 == l.line) {
+                t.1 += l.power_w;
+            } else {
+                glow_lines.push((l.line.clone(), l.power_w));
+            }
+        }
         rings_json.push(serde_json::json!({
             "part": "ring", "index": i,
             "inner_kpc": r.inner_kpc, "outer_kpc": r.outer_kpc,
             "tau_v": tau_v, "metal_ratio": z,
             "young": yp.json(&grid, eye)?, "old": op.json(&grid, eye)?,
+            "glow": glow_json(q, &glow),
         }));
     }
     // The galaxy's own history, lit as the sky lights it (fudge F37): stars
@@ -372,6 +457,10 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
         "at_s": a.at_s,
         "extent_kpc": outer,
         "summary": total.json(&grid, eye)?,
+        "glow": glow_json(glow_q, &sse_light::line_glow::line_glow(
+            &table,
+            &glow_lines.iter().map(|(l, p)| (l.as_str(), *p)).collect::<Vec<_>>(),
+        ).map_err(|e| err("eval", e))?),
         "shape_kpc": { "disc_scale": g.now.disc_kpc, "outer": outer, "bulge_half": a.bulge_half_kpc },
         "closure": {
             "parts_v": parts_bare,
@@ -379,12 +468,13 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             "share": if whole > 0.0 { parts_bare / whole } else { 0.0 },
             "says": "the rings' and the bulge's starlight in V before dust over the galaxy's own history's as the sky lights it (scaled to its stars, fudge F37)",
         },
-        "units": "seen_w and bands.visible: W as the eye weighs it (× 683 for lumens); infrared, ultraviolet: λL_λ at Ks and U, W; xray: W (0.5–8 keV); radio: W in the 21 cm line; places kpc, the disc's spin +z",
+        "units": "seen_w and bands.visible: W as the eye weighs it (× 683 for lumens), starlight only: the rings' gas glow (Hα, Hβ) is `glow`, the sum of the rings' own; infrared, ultraviolet: λL_λ at Ks and U, W; xray: W (0.5–8 keV); radio: W in the 21 cm line; places kpc, the disc's spin +z",
         "references": [
             "Kennicutt 1998 and the G3 rings: each ring's stars formed step by step",
             "the sky's simple stellar population (fill-star IMF and states as blackbodies)",
             "Cardelli, Clayton and Mathis 1989: dust by wavelength",
             DUST_DEPTH, ATTENUATION, BIRTH_CLOUD, XRAY, HI_LINE,
+            "Osterbrock and Ferland 2006: case B recombination, Hα per recombination and Hα/Hβ 2.86; every ionising photon caught (fudge row Galaxy knots glow)",
         ],
     });
     if a.detail >= 1 {

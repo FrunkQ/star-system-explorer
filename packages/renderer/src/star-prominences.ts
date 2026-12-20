@@ -8,11 +8,11 @@
 // brightness, so the eye never sees them beside the bare star (only in an eclipse or through a hydrogen-alpha filter).
 // They are drawn as such a filter shows them, on a stated log scale, and only where they stand off the disc: on the
 // disc they are dark threads in hydrogen light and invisible in white light.
-import { sayNumber } from "../../ui-contract/src/index.ts";
+import { LINES, sayNumber } from "../../ui-contract/src/index.ts";
 import { srgb255, linear255 } from "./srgb.ts";
 import { rateShare, turnAt, type LiveStar } from "./live-star.ts";
 import { rateShareOf } from "./star-regions.ts";
-import { nebulaColour, type NebulaShape } from "./star-shells.ts";
+import { linesRgb } from "./line-colour.ts";
 
 export interface Prominence {
   kind: "active" | "quiescent" | "slingshot" | string;
@@ -112,7 +112,11 @@ export const prominenceColour = (p: Prominence): [number, number, number] => {
   let rgb = coloursKept.get(key);
   if (!rgb) {
     if (coloursKept.size >= 512) coloursKept.clear();
-    rgb = nebulaColour({ shells: [], light: { lines } } as unknown as NebulaShape, "visible");
+    rgb = linesRgb(lines.flatMap((l) => {
+      const at = LINES.find((x) => x.id === l.line)?.at_m;
+      return at ? [{ at_m: at, power_w: l.power_w }] : [];
+    }));
+    if (!(rgb[0] + rgb[1] + rgb[2] > 0)) rgb = [1, 1, 1];
     coloursKept.set(key, rgb);
   }
   return rgb;

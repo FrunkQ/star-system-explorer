@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuGlow, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
@@ -1379,7 +1379,7 @@
    * Any star's face and halo (GP5: the same for the main star and every companion), drawn into `slot` at star time `t`.
    * Returns the face for its GPU item and the halo to add as light (null in X-rays).
    */
-  function paintStar(slot: StarSlot, b: Body3D, s: LiveStar, radius: number, t: number, camera: { forward: Vec3; up: Vec3 }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean; roll: number }; halo: GpuGlow | null } {
+  function paintStar(slot: StarSlot, b: Body3D, s: LiveStar, radius: number, t: number, camera: { forward: Vec3; up: Vec3 }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean; roll: number }; halo: GpuHalo | null } {
     const r = relOf(b.id);
     const d = Math.hypot(r[0], r[1], r[2]);
     // Drawn as seen from where the camera is (star-view.ts): orbit the star and its far side comes round.
@@ -1425,7 +1425,7 @@
     const version = slot.version;
     return {
       face: { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: slot.face.data, disc, round: !!slot.now?.round, roll: seen.roll_rad },
-      halo: xray ? null : { key: `star-glow:${b.id}`, version, texture: slot.halo, rel: r, radius: haloSpan, roll: seen.roll_rad },
+      halo: xray ? null : { key: `star-glow:${b.id}`, version, texture: slot.halo, radius: haloSpan, roll: seen.roll_rad },
     };
   }
   function faceFor(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
@@ -1460,7 +1460,7 @@
   // star's, its spin held by tides to a close partner's orbit), else bare from its scene facts (readingStar) while that
   // read comes; its own face and halo (GP5).
   const companions = new Map<string, LiveStar | null>();
-  let companionHalos: GpuGlow[] = [];
+  let companionHalos = new Map<string, GpuHalo>();
   function companionFace(b: Body3D, radius: number, camera: { forward: Vec3; up: Vec3 }) {
     let s: LiveStar | null | undefined = companionStars.get(b.id);
     if (!s) {
@@ -1475,16 +1475,16 @@
     if (!slot) companionSlots.set(b.id, (slot = newSlot()));
     // The companion's own time on the same clock as the main star's.
     const got = paintStar(slot, b, s, radius, s.age_s + starClockT, camera);
-    if (got.halo) companionHalos.push(got.halo);
+    if (got.halo) companionHalos.set(b.id, got.halo);
     return got.face;
   }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
   let starCount = 0;
   const starId = (x: object) => starIds.get(x) ?? (starIds.set(x, ++starCount), starCount);
-  // The halo: the eye's glare round the star and any mass ejection leaving it, added to the scene as light.
+  // The halo: the eye's glare round the star and any mass ejection leaving it, drawn with the star's own body item.
   const HALO_STEPS = [160, 320, 640];
-  let halo: GpuGlow | null = null;
+  let halo: GpuHalo | null = null;
 
   // Mag lines in camera-relative points: each world's field drawn to its drawn size, x toward the star. Readable
   // enlarges the worlds, so a field there is stopped short of the nearest other body drawn (fudge register); Real
@@ -1553,11 +1553,10 @@
   // that far from the star: s along the line from the star (tails point away from it), w as the angle it makes there,
   // so a tail bends the same way the orbits do on the log scale. Bodies are drawn larger than their scale in Readable,
   // so the coma is drawn at least three of the nucleus's drawn radii round it (fudge register, COMET-coma).
-  const COMA_PICTURE = 64;
   const cometLooks = $derived.by(() => {
     if (!isTrue || !lay || centreId !== root) return [];
     const starRgb = hexLinear(thermalColour(starK));
-    const out: { name: string; act: CometActivity; coma: { key: string; version: number; texture: { width: number; data: Uint8ClampedArray }; radius: number; at: [number, number, number] }; dots: { points: [number, number, number][]; colour: string; glow: number; size: number }[] }[] = [];
+    const out: { name: string; act: CometActivity; coma: { key: string; strength: number; rgb: [number, number, number]; radius: number; at: [number, number, number] }; dots: { points: [number, number, number][]; colour: string; glow: number; size: number }[] }[] = [];
     for (const b of lay.placed) {
       const act = b.small?.activity;
       if (!isActive(act) || !(b.a_m && b.a_m > 0)) continue;
@@ -1582,7 +1581,7 @@
       out.push({
         name: b.name,
         act,
-        coma: { key: `coma|${b.id}|${Math.round(strength * 1000)}`, version: 1, texture: comaPicture(starRgb, strength, COMA_PICTURE), radius, at: [n.local[0], n.local[1], n.local[2]] },
+        coma: { key: `coma|${b.id}|${Math.round(strength * 1000)}`, strength, rgb: starRgb, radius, at: [n.local[0], n.local[1], n.local[2]] },
         dots: [
           ...(tails.dust.length ? [{ points: toPts(tails.dust), colour: linearCss(starRgb), glow: 0.5 * tails.dustShows, size: 1.5 }] : []),
           ...(tails.ion.length ? [{ points: toPts(tails.ion), colour: linearCss(ionColour(act)), glow: 0.5 * tails.ionShows, size: 1.5 }] : []),
@@ -1624,7 +1623,7 @@
       // True: worlds in their own surfaces, a world not read yet plain and faint; only the selected orbit drawn.
       const tex = (b: Body3D) => surfaces.get(b.id);
       halo = null;
-      companionHalos = [];
+      companionHalos = new Map();
       // Shadows and eclipses (renderer eclipse.ts): every body where it really is, each world's casters turned onto
       // the way the drawing lights it. Visible light only; a star casts none on itself.
       const placed = trueBand === "visible" && !mag ? placedBodies(bodies) : null;
@@ -1674,11 +1673,14 @@
           // GP5: a star drawn out by its partner is drawn as its shape, to the pair's own scale (its size against the
           // drawn separation is its true size against the real one), wearing its face.
           const drawnOut = face && trueBand === "visible" && !far ? rocheOf(b) : null;
-          if (drawnOut) return { id: b.id, rel: relOf(b.id), radius: drawnOut.radius, selected: b.id === selection, ...look, roche: drawnOut.roche, frame: drawnOut.frame };
-          return { id: b.id, rel: relOf(b.id), radius, ring: !far && (b.mark?.ring ?? false), selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
+          // The star's halo goes with its own body item (gpu.ts GpuHalo).
+          const starHalo = face ? (b.parent === null ? halo : companionHalos.get(b.id)) : null;
+          const withHalo = starHalo ? { halo: starHalo } : {};
+          if (drawnOut) return { id: b.id, rel: relOf(b.id), radius: drawnOut.radius, selected: b.id === selection, ...look, ...withHalo, roche: drawnOut.roche, frame: drawnOut.frame };
+          return { id: b.id, rel: relOf(b.id), radius, ring: !far && (b.mark?.ring ?? false), selected: b.id === selection, ...look, ...withHalo, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
         };
       // GP5: the stream and disc of each pair passing gas, in the visible band, both stars in the frame.
-      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[]; hot: GpuGlow[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], hot: [], discs: [] };
+      const pairLooks: { flows: { points: Vec3[]; colour: [number, number, number]; width: number; normal: Vec3 }[]; hot: GlowSpot[]; discs: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[] } = { flows: [], hot: [], discs: [] };
       if (trueBand === "visible" && !mag) {
         const inFrame = new Set(shown.map((x) => x.id));
         for (const p of pairs) {
@@ -1722,7 +1724,8 @@
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
           ...(pairLooks.discs.length ? { discs: pairLooks.discs } : {}),
-          glows: [...(halo ? [halo] : []), ...companionHalos, ...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
+          // Small glows on the Light mechanism (glow-spots.ts): where a pair's stream strikes, a fed disc's wind, comas.
+          lightClouds: [...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, (cam.fovY / Math.max(1, h * (typeof devicePixelRatio === "number" ? devicePixelRatio : 1))) ** 2)),
           ground,
           light: lightFor(),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so

@@ -106,3 +106,29 @@ test("the face picture is brightest at the middle and black far out", () => {
   assert.ok(at(32, 32) > at(32 + 20, 32));
   assert.equal(at(0, 0), 0);
 });
+
+test("each ring's gas glow adds exactly its light where the young stars lie, in visible only, and turns them pink", () => {
+  const glow = (w: number) => ({ ionising_per_s: 1e52, power_w: 12 * w, seen_w: w, linear_srgb: [1, 0, 0.03] as [number, number, number], lines: [] });
+  const glowing = rings.map((r) => (r.part === "ring" ? { ...r, glow: glow(0.1 * r.young.seen_w) } : r));
+  const lit = { ...light().light, children: [...glowing, bulge, stream, sat] } as GalaxyLight;
+  const plain = galaxyLightCloud(chartOf([]), light().light);
+  const pink = galaxyLightCloud(chartOf([]), lit);
+  const added = 683 * rings.reduce((s, r) => (r.part === "ring" ? s + 0.1 * r.young.seen_w : s), 0);
+  assert.ok(Math.abs(sum(pink.lum) - sum(plain.lum) - added) < 1e-9 * sum(pink.lum), "the glow's lumens, exactly");
+  assert.ok(Math.abs(pink.shares.glow - added / sum(pink.lum)) < 1e-9);
+  assert.equal(plain.shares.glow, 0);
+  // Redder: the whole cloud's red over green, by lumens, rises.
+  const redness = (c: typeof pink) => {
+    let r = 0;
+    let g = 0;
+    for (let i = 0; i < c.lum.length; i++) {
+      const y = 0.2126 * c.rgb[3 * i]! + 0.7152 * c.rgb[3 * i + 1]! + 0.0722 * c.rgb[3 * i + 2]! || 1;
+      r += (c.lum[i]! * c.rgb[3 * i]!) / y;
+      g += (c.lum[i]! * c.rgb[3 * i + 1]!) / y;
+    }
+    return r / g;
+  };
+  assert.ok(redness(pink) > redness(plain) * 1.01, `${redness(pink)} vs ${redness(plain)}`);
+  // Infrared ignores it.
+  assert.ok(Math.abs(sum(galaxyLightCloud(chartOf([]), lit, "infrared").lum) / sum(galaxyLightCloud(chartOf([]), light().light, "infrared").lum) - 1) < 1e-12);
+});
