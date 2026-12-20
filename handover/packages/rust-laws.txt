@@ -764,7 +764,6 @@ crates/sse-surface/src/landforms.rs::profile
 crates/sse-surface/src/landforms.rs::relief_at
 crates/sse-surface/src/landforms.rs::size_in
 crates/sse-surface/src/landforms.rs::to_dir
-crates/sse-surface/src/lib.rs::bodies_of
 crates/sse-surface/src/lib.rs::ice_shell_m
 crates/sse-surface/src/lib.rs::mean_motion
 crates/sse-surface/src/lib.rs::round_ratio

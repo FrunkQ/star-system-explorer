@@ -539,6 +539,17 @@ pub(crate) fn rehome_barycentres(facts: &mut V3Facts) -> Vec<String> {
     said
 }
 
+/// Formation's hand-off kinds a grown world's adoption writes as they are
+/// handed over (BV3); the rest of the hand-off is formation's working.
+const HANDED_OVER: [&str; 6] = [
+    "interior.core_mass_fraction",
+    "interior.water_mass_fraction",
+    "atmosphere.h2_envelope_fraction",
+    "early.magma_ocean_end",
+    "interior.mantle_water",
+    "early.giant_impact_share",
+];
+
 /// Facts of a formation run, in the importer's field names. Orbit angles are
 /// the ones `sse-time` draws for the run (`spec_from_run`), so a look-ahead of
 /// the adopted system starts from exactly these orbits.
@@ -557,6 +568,14 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         Value::Int(i128::from(spec.birth_s)),
     );
     row.insert("star.metallicity_z".to_string(), f(h.inheritance.z));
+    // BV3: what the system inherited from its birth cloud, which every
+    // world's interior reads (its carbon, its heating isotopes).
+    row.insert("star.c_o".to_string(), f(h.inheritance.c_o));
+    row.insert("system.k40_relative".to_string(), f(h.inheritance.k40_rel));
+    row.insert(
+        "system.r_process_relative".to_string(),
+        f(h.inheritance.r_process_rel),
+    );
     row.insert("system.pipeline".to_string(), t(&run.pipeline));
     out.insert(sys.clone(), row);
     let fits = sse_formation::hurley::Fits::new(h.inheritance.z);
@@ -616,6 +635,12 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
                 }
             }
             None => {
+                // BV3: the mass it was born with sets its life line, which
+                // its worlds' climates follow from the day each formed.
+                row.insert(
+                    "star.initial_mass".to_string(),
+                    f(star.life.initial_mass * M_SUN_KG),
+                );
                 row.insert("body.mass".to_string(), f(s.mass * M_SUN_KG));
                 row.insert("body.radius".to_string(), f(s.radius * R_SUN));
                 row.insert("star.effective_temperature".to_string(), f(s.teff));
@@ -679,6 +704,45 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
             f(deg(ps.mean_longitude_deg - ps.varpi_deg)),
         );
         row.insert("body.oceans".to_string(), Value::Bool(ps.oceans));
+        // BV3: what only formation knows, handed over as facts so every
+        // world, grown or catalogued, is built from its facts alone:
+        // formation's own SI hand-off (`sse_formation::early::HAND_OFF_KINDS`)
+        // for what makes up the world, its water and its first years; its
+        // mass, radii and orbit come from the time suite's spec above.
+        for h in w
+            .facts
+            .iter()
+            .filter(|h| HANDED_OVER.contains(&h.kind.as_str()))
+        {
+            row.insert(h.kind.clone(), f(h.value));
+        }
+        // Its seas: the water left at the surface once its air settled, kg.
+        if let Some(h) = w.facts.iter().find(|h| h.kind == "early.surface_water") {
+            row.insert("hydrosphere.water_mass".to_string(), f(h.value));
+        }
+        // When it finished forming, after the system's birth.
+        row.insert(
+            "early.formed".to_string(),
+            f(p.formed_myr * 1.0e6 * JULIAN_YEAR),
+        );
+        // TC1: what it collected that is not gas, over everything it collected.
+        let solid: f64 = p.by_group.iter().sum();
+        if solid + p.gas > 0.0 {
+            row.insert(
+                "early.heavy_share".to_string(),
+                f(solid / (solid + p.gas.max(0.0))),
+            );
+        }
+        // Settled spin and tilt from the violent phase of the disc it came
+        // from (F4, Kokubo and Genda 2010); Classic runs have none.
+        if let Some(x) = run
+            .leftovers_of(&w.address)
+            .and_then(|(l, i)| l.worlds.get(i))
+            .filter(|x| x.spin_hours > 0.0)
+        {
+            row.insert("body.rotation_period".to_string(), f(x.spin_hours * 3600.0));
+            row.insert("body.obliquity".to_string(), f(deg(x.obliquity_deg)));
+        }
         // B1: the same light rule as the stars, on one mass axis. Giant
         // planets glow with the heat of their formation; rocky worlds do not.
         let own = sse_formation::body::self_light(
@@ -1093,9 +1157,33 @@ fn shade_of(
     out
 }
 
-fn bodies_from_facts(
+/// A formation run's worlds before anything is adopted, through the one
+/// builder: the facts adoption would write, read as any system's facts are.
+pub(crate) fn run_bodies(
+    run: &SystemRun,
+    s: &sse_surface::SurfaceSettings,
+) -> Vec<sse_surface::Body> {
+    let facts = run_facts(run);
+    let spec = sse_time::generated::spec_from_run(run);
+    let mut bodies = bodies_from_facts(&facts, &Facts::new(), &facts, &spec, s);
+    // In the run's own order, as formation grew them.
+    let order = |b: &sse_surface::Body| run.worlds.iter().position(|w| w.address == b.address);
+    bodies.sort_by_key(order);
+    bodies
+}
+
+/// BV3, the one builder: every world's surface record, grown or catalogued,
+/// from the system's facts. `catalogued` is the facts as their catalogued
+/// events left them (a measured temperature answers to new sunlight against
+/// it); `grown` as formation's adoption left them (a spin formation settled
+/// says so). A world formation handed over carries when it formed
+/// (`early.formed`), and its climate follows its star's life line from that
+/// day; a world with none, or with a typed temperature, holds the temperature
+/// it has.
+pub(crate) fn bodies_from_facts(
     facts: &Facts,
     catalogued: &Facts,
+    grown: &Facts,
     spec: &SystemSpec,
     s: &sse_surface::SurfaceSettings,
 ) -> Vec<sse_surface::Body> {
@@ -1112,29 +1200,50 @@ fn bodies_from_facts(
     // Today's temperatures are anchored to the host star's life line, so a
     // world's history follows the star's light (the faint young Sun).
     let fits = sse_formation::hurley::Fits::new(spec.z);
-    let anchor = sse_formation::lifeline::LifeLine::new(&fits, spec.star_mass)
-        .ok()
-        .map(|life| sse_surface::Anchor {
-            life: Box::new(life),
-            z: spec.z,
-            formed_myr: 0.0,
-            measured_myr: spec.age_myr,
-            // CS1: how bright the star is, from its own catalogued radius and
-            // temperature; without both, the life line's model star.
-            luminosity_lsun: match (
-                srow.get("star.effective_temperature").and_then(as_f64),
-                srow.get("body.radius").and_then(as_f64),
-            ) {
-                (Some(t), Some(r)) if t > 0.0 && r > 0.0 => {
-                    star_luminosity_w(r, t).map(|l| l / L_SUN)
-                }
-                _ => None,
-            },
-        });
+    // The star a measured temperature was measured under, of `mass_msun`.
+    let anchor_of = |mass_msun: f64, luminosity_lsun: Option<f64>| {
+        sse_formation::lifeline::LifeLine::new(&fits, mass_msun)
+            .ok()
+            .map(|life| sse_surface::Anchor {
+                life: Box::new(life),
+                z: spec.z,
+                formed_myr: 0.0,
+                measured_myr: spec.age_myr,
+                luminosity_lsun,
+            })
+    };
+    let anchor = anchor_of(
+        spec.star_mass,
+        // CS1: how bright the star is, from its own catalogued radius and
+        // temperature; without both, the life line's model star.
+        match (
+            srow.get("star.effective_temperature").and_then(as_f64),
+            srow.get("body.radius").and_then(as_f64),
+        ) {
+            (Some(t), Some(r)) if t > 0.0 && r > 0.0 => star_luminosity_w(r, t).map(|l| l / L_SUN),
+            _ => None,
+        },
+    );
     let mut out = vec![];
     // HF6.1: each moon's index in `out` and its host, for the tide budgets.
     let mut moons: Vec<(usize, Address)> = vec![];
     let system: Address = spec.system.parse().expect("spec system address");
+    // What the system inherited from its birth cloud (formation writes it;
+    // the Sun's when nothing says).
+    let sys_num = |k: &str, or: f64| {
+        facts
+            .get(&system)
+            .and_then(|r| r.get(k))
+            .and_then(as_f64)
+            .filter(|x| x.is_finite() && *x > 0.0)
+            .unwrap_or(or)
+    };
+    let (c_o, k40_rel, r_process_rel) = (
+        sys_num("star.c_o", 0.55),
+        sys_num("system.k40_relative", 1.0),
+        sys_num("system.r_process_relative", 1.0),
+    );
+    let myr = |x: f64| x / (1.0e6 * JULIAN_YEAR);
     // The one body view: one host rule, one star rule, walks at any depth.
     let views = sse_core::body::Bodies::of(facts, &system);
     for v in views.iter() {
@@ -1148,11 +1257,14 @@ fn bodies_from_facts(
         else {
             continue;
         };
-        // K3: a hand-made world with no radius takes the one its mass and
-        // makeup give (`radius_from_makeup`), so it still has ground.
+        // The ground's radius: under any deep air where that is known, else
+        // the body's. K3: a hand-made world with no radius takes the one its
+        // mass and makeup give (`radius_from_makeup`), so it still has ground.
         let Some(radius) = r
-            .get("body.radius")
+            .get("body.solid_radius")
             .and_then(as_f64)
+            .filter(|x| x.is_finite() && *x > 0.0)
+            .or_else(|| r.get("body.radius").and_then(as_f64))
             .or_else(|| radius_from_makeup(mass, r))
         else {
             continue;
@@ -1180,15 +1292,7 @@ fn bodies_from_facts(
                     .and_then(as_f64)
                     .unwrap_or(teff),
                 sr.get("body.radius").and_then(as_f64).unwrap_or(r_star),
-                sse_formation::lifeline::LifeLine::new(&fits, mass)
-                    .ok()
-                    .map(|life| sse_surface::Anchor {
-                        life: Box::new(life),
-                        z: spec.z,
-                        formed_myr: 0.0,
-                        measured_myr: spec.age_myr,
-                        luminosity_lsun: None,
-                    }),
+                anchor_of(mass, None),
             )
         };
         // Distance from the star: own orbit, or the host planet's for a moon.
@@ -1288,6 +1392,73 @@ fn bodies_from_facts(
             .get("interior.core_mass_fraction")
             .and_then(as_f64)
             .filter(|x| (0.0..=1.0).contains(x));
+        // When formation finished it, Myr after the system's birth.
+        let formed = r
+            .get("early.formed")
+            .and_then(as_f64)
+            .filter(|x| x.is_finite() && *x >= 0.0)
+            .map(myr);
+        // Its bulk water: a typed makeup's, else formation's.
+        let water = makeup_shares(r).map(|m| m.1).or_else(|| {
+            r.get("interior.water_mass_fraction")
+                .and_then(as_f64)
+                .filter(|x| (0.0..=1.0).contains(x))
+        });
+        let climate = match (formed, measured) {
+            // A grown world under its ageing star from the day it formed, lit
+            // by every other star of the system too (BX6, B1b).
+            (Some(formed), None) => {
+                let initial = |x: &BTreeMap<String, Value>| {
+                    x.get("star.initial_mass")
+                        .or_else(|| x.get("body.mass"))
+                        .and_then(as_f64)
+                        .unwrap_or(0.0)
+                        / M_SUN_KG
+                };
+                let line = |x: &BTreeMap<String, Value>| {
+                    sse_formation::lifeline::LifeLine::new(&fits, initial(x)).ok()
+                };
+                // A star's distance out from the centre of what it circles, AU
+                // (0 for the primary).
+                let out_au = |x: &BTreeMap<String, Value>| {
+                    x.get("orbit.semi_major_axis")
+                        .and_then(as_f64)
+                        .map_or(0.0, |a| a / AU)
+                };
+                let sr = &facts[&sun];
+                match line(sr) {
+                    Some(life) => sse_surface::Climate::Star {
+                        life: Box::new(life),
+                        z: spec.z,
+                        a_au: a_star / AU,
+                        albedo,
+                        formed_myr: formed,
+                        others: views
+                            .iter()
+                            .filter(|o| o.star && o.address != sun)
+                            .filter_map(|o| {
+                                // Pairs nest, so two stars are as far apart as
+                                // the wider of their own orbits.
+                                let a_c = out_au(o.row).max(out_au(sr));
+                                let a = a_star / AU;
+                                Some(sse_surface::OtherLight {
+                                    life: Box::new(line(o.row)?),
+                                    d_au: m::sqrt(a_c * a_c + a * a),
+                                })
+                            })
+                            .collect(),
+                    },
+                    None => sse_surface::Climate::Fixed {
+                        t_surface_k,
+                        then: anchor.clone(),
+                    },
+                }
+            }
+            _ => sse_surface::Climate::Fixed {
+                t_surface_k,
+                then: anchor.clone(),
+            },
+        };
         let mut body = sse_surface::Body {
             address: a.clone(),
             label: r
@@ -1302,8 +1473,8 @@ fn bodies_from_facts(
             // makeup sets it, as the metal's share of the whole; else Earth's
             // share of the rock (an icy moon's ice is taken off below).
             core_mass_fraction: measured_core.unwrap_or_else(|| core_of_makeup(r).unwrap_or(0.32)),
-            water_fraction: makeup_shares(r).map_or(0.0, |m| m.1),
-            water_from_density: makeup_shares(r).is_none(),
+            water_fraction: water.unwrap_or(0.0),
+            water_from_density: water.is_none(),
             // A moon's sunlight is its planet's distance from the star (HV2c).
             star_au: (!around_star).then_some(a_star / AU),
             star_e: e_star,
@@ -1320,7 +1491,13 @@ fn bodies_from_facts(
                         .unwrap_or(0.0)
                 };
                 let total: f64 = MAKEUP.iter().map(|k| share(k)).sum();
-                (total > 0.0).then(|| 1.0 - share("makeup.gas") / total)
+                (total > 0.0)
+                    .then(|| 1.0 - share("makeup.gas") / total)
+                    .or_else(|| {
+                        r.get("early.heavy_share")
+                            .and_then(as_f64)
+                            .filter(|x| (0.0..=1.0).contains(x))
+                    })
             },
             star_z: Some(spec.z),
             // GH1: a giant's measured own heat; else its cooling's.
@@ -1351,11 +1528,17 @@ fn bodies_from_facts(
                 density,
             ),
             pressure_bar: pressure_pa / 1e5,
-            c_o: 0.55,
-            k40_rel: 1.0,
-            r_process_rel: 1.0,
-            age_gyr: spec.age_myr / 1000.0,
-            magma_end_myr: 0.0,
+            c_o,
+            k40_rel,
+            r_process_rel,
+            // Its own age, from the day it formed where that is known.
+            age_gyr: ((spec.age_myr - formed.unwrap_or(0.0)) / 1000.0).max(0.0),
+            // When its magma ocean froze, Myr after it formed.
+            magma_end_myr: r
+                .get("early.magma_ocean_end")
+                .and_then(as_f64)
+                .filter(|x| x.is_finite())
+                .map_or(0.0, |x| (myr(x) - formed.unwrap_or(0.0)).max(0.0)),
             // Formation's hand-off when the world came through it (HF7.0b);
             // else the thermal history works it out (HF7.1).
             mantle_water_kg: r
@@ -1367,10 +1550,7 @@ fn bodies_from_facts(
                 .get("early.giant_impact_share")
                 .and_then(as_f64)
                 .filter(|x| *x >= 0.0),
-            climate: sse_surface::Climate::Fixed {
-                t_surface_k,
-                then: anchor,
-            },
+            climate,
             // A measured heat flow sets the moon's heat (Alex, 26 Nov 2026; melt
             // design 4.4): Io's and Enceladus's are catalogued. The model's own
             // figure stays beside it in the tide budget.
@@ -1382,7 +1562,20 @@ fn bodies_from_facts(
                 a_au: a_own / AU,
                 e,
                 host_msun,
-                angles: None,
+                // Longitude of pericentre, node and inclination, degrees,
+                // where the facts place the orbit in space.
+                angles: match (
+                    r.get("orbit.argument_of_periapsis").and_then(as_f64),
+                    r.get("orbit.ascending_node").and_then(as_f64),
+                    r.get("orbit.inclination").and_then(as_f64),
+                ) {
+                    (Some(w), Some(node), Some(i)) => Some([
+                        (w + node) * 180.0 / m::PI,
+                        node * 180.0 / m::PI,
+                        i * 180.0 / m::PI,
+                    ]),
+                    _ => None,
+                },
             }),
             locked: None,
             tidal_history: vec![],
@@ -1406,10 +1599,16 @@ fn bodies_from_facts(
                 .keys()
                 .any(|k| k.starts_with("body.rotation_period") || k.starts_with("body.obliquity"))
                 .then(|| {
+                    let same = |k: &str| {
+                        r.get(k).is_some() && grown.get(a).and_then(|g| g.get(k)) == r.get(k)
+                    };
                     if r.keys()
                         .any(|k| k.starts_with("v3.") || k.starts_with("import.v3."))
                     {
                         "authored (V3)".to_string()
+                    } else if same("body.rotation_period") {
+                        // As formation settled it, never since typed.
+                        "formation".to_string()
                     } else {
                         "authored".to_string()
                     }
@@ -1445,7 +1644,7 @@ fn bodies_from_facts(
         // off its density carries its core in the rock under the ice, so the
         // core is that share of the rock alone (an icy moon half ice has half
         // the core a rocky world of its mass would).
-        if measured_core.is_none() && makeup_shares(r).is_none() {
+        if measured_core.is_none() && body.water_from_density {
             body.core_mass_fraction *= 1.0 - sse_surface::ice_ground::water_share(&body);
         }
         // GH1: an estimated temperature (no measured one) warmed by a
@@ -1541,14 +1740,11 @@ fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 
     sse_physics::warmth::bare_k(s, albedo)
 }
 
-/// The facts as their catalogued events left them: only events with
-/// catalogued evidence, in fold order, the last value of each field kept.
-fn catalogued_facts(ch: &Chronicle, system: &Address) -> Facts {
-    let mut sel: Vec<&Event> = ch
-        .events()
-        .iter()
-        .filter(|e| e.body.evidence == Evidence::Catalogued)
-        .collect();
+/// The facts as some events left them: only the events `keep` picks (those
+/// with catalogued evidence; formation's adoption), in fold order, the last
+/// value of each field kept.
+fn facts_left_by(ch: &Chronicle, system: &Address, keep: impl Fn(&Event) -> bool) -> Facts {
+    let mut sel: Vec<&Event> = ch.events().iter().filter(|e| keep(e)).collect();
     sel.sort_by_key(|e| e.order_key());
     let mut out: Facts = BTreeMap::new();
     for e in sel {
@@ -1687,35 +1883,31 @@ pub(crate) fn worlds_at(
             format!("{system} has no facts in this universe"),
         ));
     }
-    let (source, spec, bodies) = match run {
-        Some(run) => {
-            let spec = sse_time::generated::spec_from_run(run);
-            let gone: Vec<&Address> = facts
-                .iter()
-                .filter(|(_, r)| r.get("body.engulfed") == Some(&Value::Bool(true)))
-                .map(|(a, _)| a)
-                .collect();
-            let mut bodies: Vec<sse_surface::Body> = sse_surface::bodies_of(run, s)
-                .into_iter()
-                .filter(|b| !gone.contains(&&b.address))
-                .collect();
-            facts_win(&mut bodies, &facts, &run_facts(run));
-            ("formation", Some(spec), bodies)
-        }
+    // BV3: one builder for every world, from the facts; a grown system's
+    // run only dates it (its spec) and names where it came from.
+    let (source, spec) = match run {
+        Some(run) => ("formation", Some(sse_time::generated::spec_from_run(run))),
         None => {
-            let spec = spec_from_facts(&facts, system);
-            let bodies = spec
-                .as_ref()
-                .map(|sp| bodies_from_facts(&facts, &catalogued_facts(ch, system), sp, s))
-                .unwrap_or_default();
             let source = if adopted_v3(ch, system) {
                 "v3"
             } else {
                 "facts"
             };
-            (source, spec, bodies)
+            (source, spec_from_facts(&facts, system))
         }
     };
+    let bodies = spec
+        .as_ref()
+        .map(|sp| {
+            bodies_from_facts(
+                &facts,
+                &facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued),
+                &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
+                sp,
+                s,
+            )
+        })
+        .unwrap_or_default();
     let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
             a.saturating_sub(present_of(sp)) as f64 / sse_core::sheet::YR_JULIAN / 1.0e9
@@ -1770,49 +1962,6 @@ pub(crate) fn worlds_at(
         shift_gyr,
         measured_myr,
     })
-}
-
-/// BV2, the one body view: a grown world's stored facts are the truth. The run
-/// still hands over what only formation knows (its makeup, when it formed,
-/// its mantle water), but where a stored fact now differs from what the run
-/// wrote at adoption (`handed`), it was edited by hand, and the edit wins:
-/// mass, solid radius (or radius), and the orbit's size and stretch. An
-/// unedited world is read exactly as the run gave it, to the bit.
-fn facts_win(bodies: &mut [sse_surface::Body], facts: &Facts, handed: &Facts) {
-    for b in bodies.iter_mut() {
-        let (Some(now), Some(then)) = (facts.get(&b.address), handed.get(&b.address)) else {
-            continue;
-        };
-        let edited = |k: &str| {
-            now.get(k)
-                .filter(|v| then.get(k) != Some(*v))
-                .and_then(as_f64)
-                .filter(|x| x.is_finite())
-        };
-        if let Some(m) = edited("body.mass").filter(|m| *m > 0.0) {
-            b.mass_earth = m / M_EARTH_KG;
-        }
-        if let Some(r) = edited("body.solid_radius")
-            .or_else(|| edited("body.radius"))
-            .filter(|r| *r > 0.0)
-        {
-            b.radius_earth = r / R_EARTH;
-        }
-        if let Some(a) = edited("orbit.semi_major_axis").filter(|a| *a > 0.0) {
-            let a_au = a / AU;
-            if let Some(o) = b.orbit.as_mut() {
-                o.a_au = a_au;
-            }
-            if let sse_surface::Climate::Star { a_au: at, .. } = &mut b.climate {
-                *at = a_au;
-            }
-        }
-        if let Some(e) = edited("orbit.eccentricity").filter(|e| (0.0..1.0).contains(e)) {
-            if let Some(o) = b.orbit.as_mut() {
-                o.e = e;
-            }
-        }
-    }
 }
 
 /// The calendar second a world's ground atlas is filed under: the date at

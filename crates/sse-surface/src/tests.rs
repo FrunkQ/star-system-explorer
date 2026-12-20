@@ -168,49 +168,6 @@ fn disclosure_sharpens_the_sketch() {
 }
 
 #[test]
-fn generated_worlds_get_envelopes() {
-    let s = settings();
-    let mut seen = std::collections::BTreeMap::<String, usize>::new();
-    let mut n = 0;
-    for h in sse_formation::scenario::solar_patch()
-        .into_iter()
-        .flatten()
-        .take(12)
-    {
-        let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
-        let bodies = bodies_of(&run, &s);
-        for (b, e) in bodies.iter().zip(envelopes_of(&run, &s)) {
-            n += 1;
-            *seen.entry(e.regime_now.clone()).or_default() += 1;
-            assert!(!e.timeline.is_empty());
-            assert!(e
-                .events
-                .iter()
-                .all(|x| !x.cause.is_empty() && x.t_gyr >= 0.0 && x.t_gyr <= b.age_gyr));
-            if b.deep_envelope {
-                assert_eq!(e.regime_now, "cloud-deck");
-            }
-            if !b.deep_envelope
-                && b.mass_earth < 0.3
-                && b.water_fraction < 0.05
-                && e.t_surface_now_k < 1400.0
-            {
-                assert!(
-                    ["stagnant-lid", "small-body", "heat-pipe", "carbon-rich"]
-                        .contains(&e.regime_now.as_str()),
-                    "{} {} M {}",
-                    b.label,
-                    e.regime_now,
-                    b.mass_earth
-                );
-            }
-        }
-    }
-    assert!(n > 20, "{n} worlds");
-    assert!(seen.len() >= 3, "{seen:?}");
-}
-
-#[test]
 fn tides_lock_close_worlds() {
     let s = settings();
     let mut b = fixtures()
@@ -315,6 +272,32 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
     );
 }
 
+/// A world of three Earth masses keeping a thin envelope, under an ageing
+/// Sun from the day it formed, as the kernel's one builder hands a grown world
+/// over (Earth's fixture with a star's climate).
+fn thin_envelope_world() -> Body {
+    use sse_formation::hurley::Fits;
+    use sse_formation::lifeline::LifeLine;
+    let fits = Fits::new(0.0142);
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    b.climate = Climate::Star {
+        life: Box::new(LifeLine::new(&fits, 1.0).unwrap()),
+        z: 0.0142,
+        a_au: 1.0,
+        albedo: 0.3,
+        formed_myr: 30.0,
+        others: vec![],
+    };
+    b.deep_envelope = true;
+    b.mass_earth = 3.0;
+    b.radius_earth = 1.4;
+    b
+}
+
 /// GH1: a giant grown by formation carries the heat left from its birth: its
 /// weather reads it, and it is warmer young than old (before, every grown
 /// giant read no heat of its own and the same equilibrium temperature). A
@@ -329,23 +312,14 @@ fn grown_giants_carry_their_own_heat() {
 
 fn grown_giant_heat() {
     let s = settings();
-    let bodies: Vec<Body> = sse_formation::scenario::solar_patch()
-        .into_iter()
-        .flatten()
-        .take(12)
-        .flat_map(|h| {
-            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
-            bodies_of(&run, &s)
-        })
-        .collect();
+    let small = thin_envelope_world();
     // A small world keeping a thin envelope has no giant's heat.
-    let small = bodies
-        .iter()
-        .find(|b| b.deep_envelope && b.mass_earth < 5.0)
-        .expect("a small world with a thin envelope");
-    assert_eq!(crate::giant_field::own_heat_w_m2(small, small.age_gyr), 0.0);
-    // A grown world, grown on into Jupiter's mass and radius.
-    let mut b = bodies.last().expect("a world").clone();
+    assert_eq!(
+        crate::giant_field::own_heat_w_m2(&small, small.age_gyr),
+        0.0
+    );
+    // A world under its ageing star, grown on into Jupiter's mass and radius.
+    let mut b = small.clone();
     b.deep_envelope = true;
     b.mass_earth = 317.8;
     b.radius_earth = 11.21;
@@ -377,17 +351,7 @@ fn grown_giant_heat() {
 /// instead of the glow falling back to the warmer of the two.
 #[test]
 fn starlight_is_known_outside_a_physics_call() {
-    let s = settings();
-    let mut b = sse_formation::scenario::solar_patch()
-        .into_iter()
-        .flatten()
-        .take(12)
-        .flat_map(|h| {
-            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
-            bodies_of(&run, &s)
-        })
-        .last()
-        .expect("a world");
+    let mut b = thin_envelope_world();
     assert!(
         sse_physics::now().is_none(),
         "this test runs outside a call"

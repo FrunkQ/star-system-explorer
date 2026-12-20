@@ -64,11 +64,17 @@ pub fn host_of(a: &Address, row: Option<&Row>) -> Option<Address> {
         .or_else(|| a.parent())
 }
 
-/// Whether a row is a star: by its kind, its temperature or a V3 save's role.
+/// Whether a row is a star: by its kind where it says one, else by its
+/// temperature or a V3 save's role. A grown giant glowing with the heat of
+/// its formation carries a temperature but is written as a planet (BV3).
 pub fn is_star(row: &Row) -> bool {
-    row.get("body.kind").and_then(text) == Some("star")
-        || row.contains_key("star.effective_temperature")
-        || row.get("v3.roleHint").and_then(text) == Some("star")
+    match row.get("body.kind").and_then(text) {
+        Some(kind) => kind == "star",
+        None => {
+            row.contains_key("star.effective_temperature")
+                || row.get("v3.roleHint").and_then(text) == Some("star")
+        }
+    }
 }
 
 /// An orbit as stored: SI lengths, radians.
@@ -310,6 +316,15 @@ mod tests {
         assert!(is_star(&row(&[("body.kind", t("star"))])));
         assert!(is_star(&row(&[("v3.roleHint", t("star"))])));
         assert!(!is_star(&row(&[("body.kind", t("planet"))])));
+        // A grown giant glowing with its formation's heat is still a planet.
+        assert!(!is_star(&row(&[
+            ("body.kind", t("planet")),
+            ("star.effective_temperature", Value::Float(400.0)),
+        ])));
+        assert!(is_star(&row(&[(
+            "star.effective_temperature",
+            Value::Float(5772.0)
+        )])));
     }
 
     #[test]
