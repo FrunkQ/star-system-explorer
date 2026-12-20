@@ -36,7 +36,8 @@ const stream: GalaxyLightPart = {
     [22, 5, 3, 1, 1, 1, 0, 0, 0, 2e8],
   ],
 };
-const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
+const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, light: part(3e33, [1, 0.85, 0.7]) };
+const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream, sat], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
 const spiral = (off: number) => Array.from({ length: 80 }, (_, i) => [1.5 * Math.exp(0.035 * i), off + 0.12 * i] as [number, number]);
 const chartOf = (marks: unknown[]) =>
   ({ key: "test", halo: "test", arms: [spiral(0), spiral(Math.PI)], arm_contrast: 0.6, disc_kpc: 3, barred: false, at_gyr: 13.8, assembly: { marks } }) as unknown as GalaxyChart;
@@ -47,17 +48,18 @@ const partsIn = (band: "visible" | "infrared") => {
   const ringSum = rings.reduce((s, r) => (r.part === "ring" ? s + (band === "visible" ? r.old.seen_w + r.young.seen_w : r.old.bands.infrared + r.young.bands.infrared) : s), 0);
   const b = band === "visible" ? 5e35 : 1e36;
   const st = (band === "visible" ? 1e26 : 2e26) * 3e8;
-  return { disc: k * ringSum, bulge: k * b, remains: k * st };
+  return { disc: k * ringSum, bulge: k * b, remains: k * st, satellites: k * (band === "visible" ? 3e33 : 6e33) };
 };
 
 test("the emitters carry exactly the light of the kernel's parts, in each band", () => {
   for (const band of ["visible", "infrared"] as const) {
     const c = galaxyLightCloud(chartOf([]), light().light, band);
     const want = partsIn(band);
-    const total = want.disc + want.bulge + want.remains;
+    const total = want.disc + want.bulge + want.remains + want.satellites;
     assert.ok(Math.abs(sum(c.lum) / total - 1) < 1e-9, `${band}: ${sum(c.lum)} vs ${total}`);
     assert.ok(Math.abs(c.shares.bulge - want.bulge / total) < 1e-9);
     assert.ok(Math.abs(c.shares.remains - want.remains / total) < 1e-9);
+    assert.ok(Math.abs(c.shares.satellites - want.satellites / total) < 1e-9);
     assert.ok(c.reach_kpc > 22, "the stream reaches past the disc");
   }
 });
@@ -74,8 +76,9 @@ test("a disturbed history makes the outer disc ragged but keeps its light", () =
   const marks = [{ kind: "lopsided", began_gyr: 13, fades_gyr: 0, strength: 0.8, caused_by: "sat", shape: {} }];
   const hit = galaxyLightCloud(chartOf(marks), light().light);
   assert.ok(Math.abs(sum(hit.lum) / sum(calm.lum) - 1) < 1e-9);
-  // The outer disc's light, summed in sectors as wide as the rag's own size, varies more round the disc.
-  const spread = (c: ReturnType<typeof galaxyLightCloud>) => {
+  // The outer disc's light, summed in sectors as wide as the rag's own size, moves round the disc against the calm
+  // disc's own sectors (taken as the ratio, so the arms' own pattern, which both share, cancels).
+  const sectors = (c: ReturnType<typeof galaxyLightCloud>) => {
     const v = new Array<number>(12).fill(0);
     for (let i = 0; i < c.lum.length; i++) {
       const x = c.at[3 * i]!;
@@ -83,10 +86,16 @@ test("a disturbed history makes the outer disc ragged but keeps its light", () =
       const r = Math.hypot(x, y);
       if (r > 10 && r < 16) v[Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * 12) % 12]! += c.lum[i]!;
     }
-    const m = v.reduce((s, x) => s + x, 0) / v.length;
-    return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / v.length) / m;
+    return v;
   };
-  assert.ok(spread(hit) > 1.5 * spread(calm), `${spread(hit)} vs ${spread(calm)}`);
+  const spread = (a: number[], b: number[]) => {
+    const q = a.map((x, i) => x / b[i]!);
+    const m = q.reduce((s, x) => s + x, 0) / q.length;
+    return Math.sqrt(q.reduce((s, x) => s + (x - m) ** 2, 0) / q.length) / m;
+  };
+  const still = sectors(calm);
+  assert.ok(spread(sectors(hit), still) > 0.15, `${spread(sectors(hit), still)}`);
+  assert.ok(spread(sectors(galaxyLightCloud(chartOf([]), light().light)), still) < 1e-9);
 });
 
 test("the face picture is brightest at the middle and black far out", () => {

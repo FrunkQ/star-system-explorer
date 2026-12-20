@@ -3,7 +3,7 @@
 // only when a view asks for it, so pages without 3D never fetch it.
 export { tree, pathTo, relative, basis, project, projectExact, projectFlattened, rebase, frameFor } from "./frames.ts";
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
-export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, GpuSheet, WireDraw, WireShape } from "./gpu.ts";
+export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
 export { cloudMeter, cloudNoise, GALAXY_BANDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";

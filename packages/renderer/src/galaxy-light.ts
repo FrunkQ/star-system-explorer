@@ -39,12 +39,18 @@ const KPC_M = 1e3 * constant("pc");
 export const GALAXY_SHAPES = {
   /** An arm crest's half-width. */
   arm_halfwidth_rd: 0.18,
-  /** How much more young light (and gas) sits on a crest than between arms, at the chart's arm contrast; old light
-   * follows by `old_arm`. */
-  arm_gain: 3,
+  /** The share of a ring's light that sits on the arm crests, per unit of the chart's arm contrast: young light (blue
+   * stars and their clouds, which trace the arms in blue light) and old light, whose density wave is weaker but real
+   * (K-band arm amplitudes of 15 to 60 per cent, Rix and Zaritsky 1995). Laid along the crests as their own emitters, so
+   * the arms stay as sharp as the crest and are never blurred by the disc's grid. */
+  young_arm: 1,
   old_arm: 0.3,
-  /** The bar's width as a share of its half-length (where the arms start). */
+  /** Young light on a crest is narrower than the crest (the clouds lie along the shock). */
+  young_arm_width: 0.7,
+  /** The bar's width as a share of its half-length (where the arms start), and the share of the old light inside the
+   * bar's reach that it holds (bars carry a few tens of per cent of the inner light; Aguerri et al. 2005). */
   bar_width: 0.3,
+  bar_share: 0.5,
   /** Clouds: star-forming clumps a few hundred parsecs across, three octaves of noise at these sizes, this deep (0
    * smooth, 1 fully broken), raised to `young_power` for young light so the knots stand out. */
   clump_rd: [0.5, 0.25, 0.12],
@@ -136,6 +142,32 @@ function denseArms(arms: readonly (readonly [number, number][])[], half: number)
   });
 }
 
+/** The crest points lying between two radii, each with the crest's direction there and the gap to the next point. */
+function crestIn(dense: [number, number][][], r0: number, r1: number): { x: number; y: number; r: number; phi: number; tx: number; ty: number; step: number }[] {
+  const out: { x: number; y: number; r: number; phi: number; tx: number; ty: number; step: number }[] = [];
+  for (const arm of dense) {
+    for (let n = 0; n < arm.length; n++) {
+      const [x, y] = arm[n]!;
+      const r = Math.hypot(x, y);
+      if (r < r0 || r >= r1) continue;
+      const a = arm[Math.max(0, n - 1)]!;
+      const b = arm[Math.min(arm.length - 1, n + 1)]!;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      out.push({ x, y, r, phi: Math.atan2(y, x), tx: dx / len, ty: dy / len, step: len / 2 });
+    }
+  }
+  return out;
+}
+
+/** A flat Gaussian on the disc drawn out along a direction (tx, ty): widths along it, across it and a height. */
+function alongCov(tx: number, ty: number, sa: number, sc: number, sz: number): Emit["c"] {
+  const a = sa * sa;
+  const b = sc * sc;
+  return [a * tx * tx + b * ty * ty, a * ty * ty + b * tx * tx, sz * sz, (a - b) * tx * ty, 0, 0];
+}
+
 /** A part's light in a band: its whole output (lumens in visible light, W otherwise) and its colour at Y = 1. */
 function partIn(p: LightPart, band: GalaxyBand): { out: number; rgb: [number, number, number] } {
   if (band === "visible") {
@@ -156,7 +188,7 @@ export interface GalaxyLightCloud {
   lum: Float64Array;
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
-  shares: { disc: number; bulge: number; remains: number };
+  shares: { disc: number; bulge: number; remains: number; satellites: number };
   band: GalaxyBand;
   /** Furthest light from the centre, kpc (the remains reach past the disc). */
   reach_kpc: number;
@@ -206,11 +238,41 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   // How disturbed the history leaves the disc now: the live marks' union.
   const disturbed = 1 - sc.live.reduce((a, l) => a * (1 - Math.min(1, l.strength)), 1);
   const thick = Math.min(1, sc.thick);
+  /** Past `ragged_from_rd` a disturbed disc is broken up, arms and all: mean-keeping, holes where the noise is low and
+   * the light heaped where it is high. */
+  const ragged = (x: number, y: number, r: number) => {
+    if (!(r > S.ragged_from_rd * rd && disturbed > 0)) return 1;
+    const rag = cloudNoise(seed + 11, x, y, 1.5 * rd) * 0.6 + cloudNoise(seed + 12, x, y, 0.6 * rd) * 0.4;
+    const k2 = Math.min(1, (r - S.ragged_from_rd * rd) / (2 * rd));
+    return Math.max(0.05, 1 - S.ragged_depth * disturbed * k2 * (1 - 2 * rag));
+  };
   const out: Emit[] = [];
   let disc = 0;
   let bulge = 0;
   let remains = 0;
+  let satellites = 0;
   const children = light.children ?? [];
+  // Each population's surface brightness at its rings' middles, so a ring's light falls across it as its neighbours
+  // say (log-linear between middles) instead of lying flat in steps: it moves light inside a ring, never between rings.
+  const profile = (young: boolean) => {
+    const pts: [number, number][] = [];
+    for (const ch of children) {
+      if (ch.part !== "ring") continue;
+      const o = partIn(young ? ch.young : ch.old, band).out;
+      const area = Math.PI * (ch.outer_kpc ** 2 - ch.inner_kpc ** 2);
+      if (o > 0 && area > 0) pts.push([0.5 * (ch.inner_kpc + ch.outer_kpc), Math.log(o / area)]);
+    }
+    return (r: number) => {
+      if (pts.length === 0) return 1;
+      let k = 0;
+      while (k < pts.length - 2 && pts[k + 1]![0] < r) k++;
+      const [ra, la] = pts[k]!;
+      const [rb, lb] = pts[Math.min(k + 1, pts.length - 1)]!;
+      const t = rb > ra ? (r - ra) / (rb - ra) : 0;
+      return Math.exp(la + (lb - la) * Math.max(-1, Math.min(2, t)));
+    };
+  };
+  const slope = { young: profile(true), old: profile(false) };
   for (const ch of children) {
     if (ch.part !== "ring") continue;
     const r0 = ch.inner_kpc;
@@ -238,22 +300,18 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
           const f = 1 + (S.lane_rd * rd) / r;
           const lane = Math.max(0, armNear(x * f, y * f, half, dense) - arm);
           const cl = 1 - S.clump_depth + S.clump_depth * 2 * cloud(x, y);
-          let w = young ? (1 + c * S.arm_gain * arm) * Math.pow(Math.max(0, cl), S.young_power) : (1 + S.old_arm * c * S.arm_gain * (arm - 0.3)) * (0.8 + 0.4 * cl);
+          // The grid holds the light between the crests (the crests' own share is laid along them below), so the arm
+          // only thins it here: a crest's grid cell gives way to the crest's emitters.
+          let w = (young ? Math.pow(Math.max(0, cl), S.young_power) : 0.8 + 0.4 * cl) * (1 - 0.8 * arm) * (young ? slope.young : slope.old)(r);
           if (DUSTY.has(band)) w *= 1 - S.lane_dim * c * lane;
-          if (bar && r < bar.half * 1.2 && !young) {
+          if (bar && r < bar.half * 1.2 && r >= bar.half && !young) {
             const t = phi - bar.angle;
             const along = r * Math.cos(t);
             const across = r * Math.sin(t);
             const inBar = Math.exp(-0.5 * (across / (S.bar_width * bar.half)) ** 2) * (Math.abs(along) < bar.half ? 1 : Math.exp(-((Math.abs(along) - bar.half) / (0.1 * bar.half))));
             w *= 0.5 + 1.5 * inBar;
           }
-          w *= brightnessAt(sc, r, phi);
-          if (r > S.ragged_from_rd * rd && disturbed > 0) {
-            const rag = cloudNoise(seed + 11, x, y, 1.5 * rd) * 0.6 + cloudNoise(seed + 12, x, y, 0.6 * rd) * 0.4;
-            const k2 = Math.min(1, (r - S.ragged_from_rd * rd) / (2 * rd));
-            // Mean-keeping: holes where the noise is low, the light heaped where it is high.
-            w *= Math.max(0.05, 1 - S.ragged_depth * disturbed * k2 * (1 - 2 * rag));
-          }
+          w *= brightnessAt(sc, r, phi) * ragged(x, y, r);
           cells.push({ x, y, r, phi, dr: rb - ra, dphi: (2 * Math.PI) / nphi, w });
         }
       }
@@ -274,11 +332,34 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
           knotShare = 0.6;
         }
       }
-      const w = normalise(cells.map((q) => q.w));
       const hz = young ? S.young_kpc : S.thin_kpc * (1 - thick) + S.thick_kpc * thick;
+      // The crests: each crest point in this ring takes an even part of the ring's arm share (young light broken into
+      // knots by the clouds), as an emitter drawn out along the crest and as wide as it across.
+      let laid = knotShare;
+      const crest = crestIn(dense, r0, r1);
+      if (crest.length > 0 && c > 0) {
+        const share = Math.min(0.8, (young ? S.young_arm : S.old_arm) * c) * (1 - laid);
+        const across = half * (young ? S.young_arm_width : 1);
+        const cw = normalise(crest.map((p) => (young ? Math.pow(Math.max(0, 1 - S.clump_depth + S.clump_depth * 2 * cloud(p.x, p.y)), S.young_power) : 1) * brightnessAt(sc, p.r, p.phi) * ragged(p.x, p.y, p.r)));
+        for (let i = 0; i < crest.length; i++) {
+          const p = crest[i]!;
+          out.push({ x: p.x, y: p.y, z: heightAt(sc, p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, hz), out: share * cw[i]! * total, rgb });
+        }
+        laid += share;
+      }
+      // The bar: inside its reach half the old light lies along it, an oval as wide as `bar_width` of its length.
+      const rm = 0.5 * (r0 + r1);
+      if (bar && !young && rm < bar.half) {
+        const share = S.bar_share * (1 - laid);
+        const tx = Math.cos(bar.angle);
+        const ty = Math.sin(bar.angle);
+        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, hz), out: 0.5 * share * total, rgb });
+        laid += share;
+      }
+      const w = normalise(cells.map((q) => q.w));
       for (let i = 0; i < cells.length; i++) {
         const q = cells[i]!;
-        const share = w[i]! * (1 - knotShare);
+        const share = w[i]! * (1 - laid);
         if (!(share > 0)) continue;
         out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, hz), out: share * total, rgb });
       }
@@ -292,6 +373,18 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       for (let i = 0; i < S.bulge_sigmas.length; i++) {
         const s = S.bulge_sigmas[i]! * Math.max(0.05, ch.half_kpc);
         out.push({ x: 0, y: 0, z: 0, c: [s * s, s * s, (s * S.bulge_flat) ** 2, 0, 0, 0], out: S.bulge_shares[i]! * total, rgb });
+      }
+    } else if (ch.part === "satellite") {
+      // A whole dwarf: two round Gaussians holding its light, a core and a wider skirt, together with about half the
+      // light inside its half-light radius (a two-Gaussian stand-in for an exponential profile; fudge row "True galaxy
+      // shapes"), flattened a little as dwarfs are.
+      const { out: total, rgb } = partIn(ch.light, band);
+      if (!(total > 0)) continue;
+      satellites += total;
+      const [x, y, z] = ch.at_kpc;
+      for (const [k, share] of [[0.45, 0.5], [1.1, 0.5]] as const) {
+        const s = k * Math.max(0.02, ch.half_kpc);
+        out.push({ x, y, z, c: [s * s, s * s, (0.7 * s) ** 2, 0, 0, 0], out: share * total, rgb });
       }
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);
@@ -327,8 +420,9 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     lum[i] = e.out;
     reach = Math.max(reach, Math.hypot(e.x, e.y, e.z) + 2 * s);
   }
-  const total = disc + bulge + remains;
-  return { at, sigma, rgb, shape, lum, total, shares: { disc: disc / (total || 1), bulge: bulge / (total || 1), remains: remains / (total || 1) }, band, reach_kpc: reach };
+  const total = disc + bulge + remains + satellites;
+  const of = (x: number) => x / (total || 1);
+  return { at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites) }, band, reach_kpc: reach };
 }
 
 /**
@@ -417,7 +511,7 @@ export function lightFacePicture(cloud: GalaxyLightCloud, width: number, outer_k
 /** Words for the band: what is drawn, from what. */
 export function galaxyLightWords(cloud: GalaxyLightCloud): string {
   const pc = (x: number) => `${Math.round(100 * x)}%`;
-  const parts = `the disc ${pc(cloud.shares.disc)}, the bulge ${pc(cloud.shares.bulge)}${cloud.shares.remains > 0.0005 ? `, the streams and shells of torn satellites ${pc(cloud.shares.remains)}` : ""}`;
+  const parts = `the disc ${pc(cloud.shares.disc)}, the bulge ${pc(cloud.shares.bulge)}${cloud.shares.remains > 0.0005 ? `, the streams and shells of torn satellites ${pc(cloud.shares.remains)}` : ""}${cloud.shares.satellites > 0.0005 ? `, the dwarf galaxies still round it ${pc(cloud.shares.satellites)}` : ""}`;
   switch (cloud.band) {
     case "visible":
       return `Visible light in true colour, metered by the camera: every ring's stars by its own history of star formation (young stars blue, gathering in the arms' clouds; old stars warm), dimmed by the dust in its own gas; ${parts}.`;

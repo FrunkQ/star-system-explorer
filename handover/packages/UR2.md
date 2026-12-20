@@ -49,6 +49,39 @@ and battle bruising". This package draws the history that the kernel already rec
 - Chart and Wireframe are unchanged; the page flip between charts by level: UR4 and track UF.
 - Absorbing emitters (dust as its own emitter seen against the light behind) and light by cell as a deeper detail: UR3.
 
+## After the merge: the pictures on the RTX 4070 (19 Dec)
+
+The first real-GPU pictures (project files `sse4/handover-screens/UR2-screens/pc/`) showed three faults, mended on this
+branch and checked on a face picture of the sample universe's own node (the same splat as `lightFacePicture`):
+
+- Arms and bar barely showed: a soft ringed haze. The disc's grid cells (0.35 scale lengths, Gaussians 0.6 of a cell
+  wide) were wider than an arm crest, and each ring's light lay flat across it, so rings showed as steps. Now each
+  ring's arm share is laid along the crests as its own long emitters, the bar holds half the old light inside its
+  reach, and the grid's light falls across a ring as its neighbours say. Fudge row "True galaxy shapes" rewritten.
+- Infrared blew the middle out: a band the eye does not see was metered at full grey; visible at auto's dim floor
+  (a quarter). Every band now takes the dim floor.
+- No streams: honest. The sample galaxy's (kestrel) satellites all fell in 6 to 9 Gyr ago and their stars have mixed
+  into a smooth halo by now (0.36% of the light); at 5 Gyr two streams show. Surviving dwarfs come in UR2b.
+
+Seen and left: the inner disc's face-on dust depth is high (τ_V 18 at 0.2 kpc, 2 to 3 at 2 to 4 kpc, against about 1
+measured near the Sun), from its inner gas and metals (metal ratio 6 at the middle), so young light inside 4 kpc reads
+reddened and the inner disc flat. Kernel physics, not tuned here. The Infrared lens chip names the band "Thermal
+infrared" while the galaxy's note says near infrared (2.2 µm): the lens list is the frame's.
+
+## UR2b part 1: the dwarfs still whole (19 Dec)
+
+Alex, 19 Dec 12:44: "Will this have galaxy remnants showing like dwarf galaxies and streams. We did have them once."
+The satellites were drawn only in Galaxies nearby (`satellites_seen`). Now the host's own light holds them: the feed
+keeps every member that was a satellite for some of its life (`remains::Satellite`: its orbit's record, its own births,
+its half-light radius; not sent with the chart), `Fate::bound_at(t)` says where it was and the share of its stars still
+bound, and `scene_node` lists each whole one as a child `satellite` with its address (a place), place, size and light
+(its own births through the sky's population, no dust). The summary is still the sum of the children. The sample
+universe's galaxy has 28 now, the brightest about 6×10⁶ L☉ at 137 kpc; g3's has 30. At the disc's exposure they are
+honestly faint (surface brightness thousands of times under the disc's); a longer exposure shows them.
+
+Goldens moved on purpose: area `tests/golden/areas/scene.jsonl` (the summary gains the dwarfs' light, about 0.2%).
+`infall.rs` binds an orbit's start once (`x0`, `v0`), so the years-names ledger shrinks by 4.
+
 ## Found on the way
 
 - `scripts/audit-old-shapes.py` reads a Rust file only up to its first `#[cfg(test)]`. `crates/sse-kernel/src/cosmos.rs` has
@@ -65,5 +98,5 @@ and battle bruising". This package draws the history that the kernel already rec
   `web_slice`; five new reach files `tests/golden/reach/G/sse.galaxy.*` for the new blocks;
   `handover/packages/block-contracts.txt` lists them. No core golden line moves.
 - Renderer: `galaxy-light.test.ts` (emitters carry the parts' light exactly in two bands; deterministic; a disturbed
-  history doubles the outer disc's spread round the disc with the light kept; face picture).
+  history moves the outer disc's light round the disc against the calm disc's own sectors, light kept; face picture).
 - Screens: project files `sse4/handover-screens/UR2-screens/`.

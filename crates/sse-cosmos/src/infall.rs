@@ -519,6 +519,45 @@ pub struct Fate {
     pub passes: Vec<Pass>,
 }
 
+impl Fate {
+    /// Where it was (kpc, the host's frame) and the share of its stars at
+    /// infall still bound, at `t` on the galaxy's clock, while it was a
+    /// satellite: from infall until it merged, was torn apart or the follow
+    /// ended. Places between path points are linear (UR2b: the satellites
+    /// in a galaxy's light).
+    pub fn bound_at(&self, t: f64) -> Option<([f64; 3], f64)> {
+        let first = self.track.first()?;
+        let gone = self.merged_gyr.or(self.disrupted_gyr);
+        if t < first.0 || t > self.t_gyr || gone.is_some_and(|g| t >= g) {
+            return None;
+        }
+        let lerp = |a: (f64, [f64; 3]), b: (f64, [f64; 3])| {
+            let w = if b.0 > a.0 {
+                (t - a.0) / (b.0 - a.0)
+            } else {
+                0.0
+            };
+            [
+                a.1[0] + w * (b.1[0] - a.1[0]),
+                a.1[1] + w * (b.1[1] - a.1[1]),
+                a.1[2] + w * (b.1[2] - a.1[2]),
+            ]
+        };
+        let along = |p: &[(f64, [f64; 3])]| {
+            let i = p.partition_point(|q| q.0 <= t);
+            match i {
+                0 => p.first().map(|q| q.1),
+                n if n >= p.len() => p.last().map(|q| q.1),
+                n => Some(lerp(p[n - 1], p[n])),
+            }
+        };
+        let at = along(&self.path).or_else(|| along(&self.track))?;
+        let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
+        let kept = self.kept.get(i).copied().unwrap_or(self.stars_kept);
+        (kept > 0.0).then_some((at, kept))
+    }
+}
+
 /// One close moment of an orbit: a closest approach or a pass through the
 /// host's disc plane inside the disc's reach.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -549,11 +588,12 @@ pub struct Pass {
 pub fn step_for(host: &Host, b: &Body, op: &OrbitParams) -> f64 {
     let t = b.t_infall_gyr;
     let r0 = m::sqrt(dot(b.pos_kpc, b.pos_kpc));
-    let v2 = dot(b.vel_kpc_gyr, b.vel_kpc_gyr);
+    let (x0, v0) = (b.pos_kpc, b.vel_kpc_gyr);
+    let v2 = dot(v0, v0);
     let e = 0.5 * v2 + host.at(t, r0).phi;
-    let lx = b.pos_kpc[1] * b.vel_kpc_gyr[2] - b.pos_kpc[2] * b.vel_kpc_gyr[1];
-    let ly = b.pos_kpc[2] * b.vel_kpc_gyr[0] - b.pos_kpc[0] * b.vel_kpc_gyr[2];
-    let lz = b.pos_kpc[0] * b.vel_kpc_gyr[1] - b.pos_kpc[1] * b.vel_kpc_gyr[0];
+    let lx = x0[1] * v0[2] - x0[2] * v0[1];
+    let ly = x0[2] * v0[0] - x0[0] * v0[2];
+    let lz = x0[0] * v0[1] - x0[1] * v0[0];
     let l2 = lx * lx + ly * ly + lz * lz;
     // Closest approach: 2(E − Φ(r)) r² = L², bisected in ln r below r0.
     let f = |r: f64| 2.0 * (e - host.at(t, r).phi) * r * r - l2;
