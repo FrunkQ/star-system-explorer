@@ -55,6 +55,7 @@ edit to it reached nothing, and BV2 had to patch four facts back over the run's 
   grown world's climate, ground and interior, as an edit to a catalogued world always did.
 - A committed look-ahead's aged facts (`time.aged`: star mass, orbits) are read for a grown system like any other
   facts, rather than being shadowed by the run.
+- A grown world's seasons are placed for its own settled tilt (before, for no tilt while its climate used the tilt).
 - A grown world with a typed `planet.surface_temperature` holds it (before, the run's climate ignored it).
 - Grown worlds without formation's own angles (Classic runs) take the angles the time suite drew for them
   (`spec_from_run`) rather than a second draw in the ice-age track; catalogued worlds' ice-age tracks use their
@@ -66,11 +67,15 @@ edit to it reached nothing, and BV2 had to patch four facts back over the run's 
   state hashes, the export's head and every later state hash in those sequences); the two `run_formation` lines'
   surfaces move by unit round-off only (16 and 4,567 numbers, every one within 1e-9 relative; checked number by
   number).
-- `tests/golden/areas/small-bodies.jsonl`, `world-stack.jsonl`: the adoption events again; one Kestrel world's
-  stack moves its radius by round-off and its temperature extremes by up to 0.18 K (light by 2e-10). Not the orbit
-  angles (checked by switching them off) nor a companion's orbit (that system has none); most likely the round-off
-  in its age crossing the thousand-year grain its atlas and orbit track are filed under (`atlas_date`), which moves
-  where its perihelion falls in its seasons. Not proven.
+- `tests/golden/areas/small-bodies.jsonl`, `world-stack.jsonl`: the adoption events again. One Kestrel world's
+  stack (`u:kestrel/sys:40/body:0`) moves its temperature extremes by up to 0.18 K. Cause found and proven: where
+  its perihelion falls in its seasons (`perihelion_ls_deg`, `orbits::perihelion_seasons`) is worked out from the
+  facts, and reads the spin axis from `body.obliquity`, defaulting to no tilt. Before BV3 a grown world had no such
+  fact, so its seasons were placed for an untilted axis while its climate used formation's tilt (166 degrees,
+  spinning backwards): 132.0 degrees. With the settled tilt written as a fact, both read the same axis: 117.7
+  degrees. Every other input to the world was compared field by field against main (same atlas date, age, orbit,
+  makeup; radius and angles by round-off only), and with `body.obliquity` alone taken back out of the adoption the
+  value returns to main's 132.0441139366045 exactly. A fix, not drift.
 - `tests/golden/surface.json`: the "generated" part removed (above); every fixture unchanged.
 
 ## Checks
