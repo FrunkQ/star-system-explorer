@@ -195,11 +195,6 @@ pub fn viscosity_with(
     .unwrap_or(0.0)
 }
 
-/// Wind at the reference height for a friction speed (law of the wall).
-pub fn wind_for(ss: &SaltationSettings, u_star: f64, gr: &Grain) -> f64 {
-    wind_with(&Laws::take(), ss, u_star, gr)
-}
-
 fn wind_with(l: &Laws, ss: &SaltationSettings, u_star: f64, gr: &Grain) -> f64 {
     // RB2b: the law of the wall is block `sse.surface.wall_wind`.
     run1(

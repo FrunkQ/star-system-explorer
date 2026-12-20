@@ -65,7 +65,7 @@ fn build_floor() -> Vec<PackManifest> {
             }
         };
         let value: Value = if row.floor_is_file() {
-            serde_json::from_str(sse_builtin::text(&file))
+            sse_core::json::from_text(sse_builtin::text(&file))
                 .unwrap_or_else(|e| panic!("built-in floor file {file} reads: {e}"))
         } else {
             packs[i]

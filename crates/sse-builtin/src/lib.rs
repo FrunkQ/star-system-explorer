@@ -104,11 +104,6 @@ pub fn bytes(path: &str) -> Option<&'static [u8]> {
     held
 }
 
-/// Every on-demand path, in order.
-pub fn on_demand_paths() -> impl Iterator<Item = &'static str> {
-    ON_DEMAND.iter().map(|(p, _)| *p)
-}
-
 /// Hand the kernel one on-demand file, kept for the kernel's life (a second copy is ignored).
 ///
 /// # Errors

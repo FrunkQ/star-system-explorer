@@ -724,7 +724,7 @@ pub fn names(id: &str) -> Result<std::sync::Arc<Vec<RealName>>, Need> {
         Some(p) => {
             let b = sse_builtin::bytes(p).ok_or_else(|| Need::Missing(vec![p.clone()]))?;
             let doc: serde_json::Value =
-                serde_json::from_slice(b).map_err(|e| Need::Bad(format!("{p}: {e}")))?;
+                sse_core::json::from_bytes(b).map_err(|e| Need::Bad(format!("{p}: {e}")))?;
             doc["rows"]
                 .as_array()
                 .ok_or_else(|| Need::Bad(format!("{p}: no rows")))?
@@ -780,7 +780,7 @@ impl sse_physics::Settings for GroundTable {
             .find_map(|p| p.provides.other.get("real_ground"))
             .ok_or("no pack provides a measured-ground table")?;
         let text = serde_json::to_string(v).map_err(|e| format!("measured-ground table: {e}"))?;
-        serde_json::from_str(&text).map_err(|e| format!("measured-ground table: {e}"))
+        sse_core::json::from_text(&text).map_err(|e| format!("measured-ground table: {e}"))
     }
 }
 

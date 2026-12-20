@@ -715,7 +715,7 @@ impl Rules {
             .iter()
             .rev()
             .filter(|e| e.body.kind == kinds::POLICY && data_text(e, "rule") == Some(rule))
-            .find_map(|e| data_text(e, "approval").and_then(|t| serde_json::from_str(t).ok()))
+            .find_map(|e| data_text(e, "approval").and_then(|t| sse_core::json::from_text(t).ok()))
     }
 
     /// The last boundary stepped, if any.
@@ -1087,7 +1087,7 @@ impl Rules {
                 .iter()
                 .find(|e| e.id == c && e.body.kind.starts_with(kinds::INTENT_PREFIX))
                 .and_then(|e| data_text(e, "payload"))
-                .and_then(|t| serde_json::from_str(t).ok()),
+                .and_then(|t| sse_core::json::from_text(t).ok()),
             _ => None,
         };
         // The observer's facts, for `{observer.<field>}` grant audiences.
@@ -1489,7 +1489,7 @@ impl Rules {
                 observer: data_text(e, "observer").map(String::from),
                 at_s: e.body.occurred_at.s,
                 effects: data_text(e, "effects")
-                    .and_then(|t| serde_json::from_str(t).ok())
+                    .and_then(|t| sse_core::json::from_text(t).ok())
                     .unwrap_or_default(),
                 explain: data_text(e, "explain").unwrap_or_default().into(),
             })

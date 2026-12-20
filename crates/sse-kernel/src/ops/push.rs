@@ -139,7 +139,7 @@ impl Kernel {
                 sse_chronicle::UniverseTime::seconds(i64::MAX),
             )
             .into_iter()
-            .filter_map(|r| serde_json::from_str(&r.design).ok())
+            .filter_map(|r| sse_core::json::from_text(&r.design).ok())
             .collect();
             if !designs.is_empty() {
                 sources.push(Source {

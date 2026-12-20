@@ -343,7 +343,7 @@ fn pack_refs(s: &ResolvedStack) -> Vec<sse_chronicle::PackRef> {
 
 /// The kernel's own fact names (`crates/sse-record/fact-table.json`).
 fn builtin_fact_rows() -> Result<serde_json::Value, Vec<String>> {
-    serde_json::from_str(sse_builtin::text("crates/sse-record/fact-table.json"))
+    sse_core::json::from_text(sse_builtin::text("crates/sse-record/fact-table.json"))
         .map_err(|e| vec![format!("the built-in fact table: {e}")])
 }
 
@@ -701,7 +701,8 @@ fn campaign_tags(u: &Universe, stack: &tags::TagSet) -> Result<tags::TagSet, Res
         if let (Some(id), Value::Text(t)) = (f.strip_prefix(tags::CAMPAIGN_FIELD), v) {
             if !set.declared(id) {
                 block.tags.push(
-                    serde_json::from_str(t).map_err(|e| err("bad_record", format!("{f}: {e}")))?,
+                    sse_core::json::from_text(t)
+                        .map_err(|e| err("bad_record", format!("{f}: {e}")))?,
                 );
             }
         }
@@ -2553,7 +2554,7 @@ impl Kernel {
             },
         )?;
         let drawn: Option<serde_json::Value> = match state.get(&star, slot::DRAWN) {
-            Some(Value::Text(t)) => serde_json::from_str(t).ok(),
+            Some(Value::Text(t)) => sse_core::json::from_text(t).ok(),
             _ => None,
         };
         let over: Vec<String> = match state.get(&star, slot::AUTHORED_OVER) {
@@ -2945,7 +2946,7 @@ impl Kernel {
             .and_then(|f| f.get(cosmos::STAR_DESCRIPTION))
         {
             let description: serde_json::Value =
-                serde_json::from_str(t).map_err(|e| err("bad_record", format!("{e}")))?;
+                sse_core::json::from_text(t).map_err(|e| err("bad_record", format!("{e}")))?;
             let mut id = None;
             if !look_is_enough {
                 let thing = sse_resolve::kept(&state, &a).unwrap_or_else(|| {

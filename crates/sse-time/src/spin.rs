@@ -104,7 +104,7 @@ pub struct SpinTable {
 
 impl SpinTable {
     pub fn from_json(text: &str) -> Result<Self, String> {
-        let d: Doc = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let d: Doc = sse_core::json::from_text(text).map_err(|e| e.to_string())?;
         if d.format != "sse.spin-elements/1" {
             return Err(format!("not a spin elements table: {}", d.format));
         }

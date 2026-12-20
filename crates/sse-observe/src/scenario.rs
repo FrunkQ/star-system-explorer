@@ -40,7 +40,7 @@ pub fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
         "tarn-after.json" => after_json(),
         other => panic!("no fixture {other}"),
     };
-    serde_json::from_str(text).expect("fixture is valid")
+    sse_core::json::from_text(text).expect("fixture is valid")
 }
 
 pub fn gm() -> Publisher {

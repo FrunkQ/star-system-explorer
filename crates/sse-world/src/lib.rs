@@ -208,7 +208,7 @@ pub fn format_km(alt_m: f64) -> String {
 
 impl WorldStack {
     pub fn from_json(s: &str) -> Result<Self, String> {
-        serde_json::from_str(s).map_err(|e| format!("world stack: {e}"))
+        sse_core::json::from_text(s).map_err(|e| format!("world stack: {e}"))
     }
 
     pub fn body_address(&self) -> Result<Address, String> {

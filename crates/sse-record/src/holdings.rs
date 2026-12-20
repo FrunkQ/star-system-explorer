@@ -317,7 +317,7 @@ fn holding_of(e: &Event) -> Option<(Holding, bool)> {
             Some(Value::Float(f)) => Some(*f),
             _ => None,
         },
-        extent: field(m, "extent").and_then(|j| serde_json::from_str(j).ok()),
+        extent: field(m, "extent").and_then(|j| sse_core::json::from_text(j).ok()),
         by: field(m, "by").map(str::to_string),
         since_s: e.body.occurred_at.s,
         until_s: None,

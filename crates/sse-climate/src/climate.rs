@@ -478,11 +478,6 @@ impl Climate {
         self.column(lat_deg, |s| &s.t_land_k).0
     }
 
-    /// W7c: annual mean over the sea at a latitude, K.
-    pub fn t_sea_at(&self, lat_deg: f64) -> f64 {
-        self.column(lat_deg, |s| &s.t_sea_k).0
-    }
-
     /// W7c: the land's coldest and warmest season at a latitude, K.
     pub fn land_range_at(&self, lat_deg: f64) -> (f64, f64) {
         let c = self.column(lat_deg, |s| &s.t_land_k);

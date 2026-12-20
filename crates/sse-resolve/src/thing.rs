@@ -159,10 +159,6 @@ impl Thing {
         }
     }
 
-    pub fn is_stub(&self) -> bool {
-        self.kept_by.is_empty()
-    }
-
     /// The stored form: the Thing's own facts plus the `thing.*`, `claim.*`
     /// and `life.*` lines.
     pub fn to_facts(&self) -> BTreeMap<String, Value> {

@@ -31,8 +31,9 @@ struct Fixtures {
 
 /// Solar System and reference worlds with the regime each should get.
 pub fn fixtures() -> Vec<Fixture> {
-    let f: Fixtures = serde_json::from_str(sse_builtin::text("tests/fixtures/surface/bodies.json"))
-        .expect("surface fixtures");
+    let f: Fixtures =
+        sse_core::json::from_text(sse_builtin::text("tests/fixtures/surface/bodies.json"))
+            .expect("surface fixtures");
     f.bodies
 }
 

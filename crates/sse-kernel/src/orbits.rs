@@ -1356,7 +1356,7 @@ pub fn campaign_calendars(ch: &Chronicle, root: &Address) -> Option<CampaignCale
     else {
         return None;
     };
-    let c: CampaignCalendars = serde_json::from_str(t).ok()?;
+    let c: CampaignCalendars = sse_core::json::from_text(t).ok()?;
     (!c.calendars.is_empty()).then_some(c)
 }
 

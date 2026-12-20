@@ -162,8 +162,8 @@ struct Sensing {
 
 /// The default fits base-light carries.
 pub fn base_fits() -> Result<Vec<Fit>, String> {
-    let v: serde_json::Value =
-        serde_json::from_str(sse_light::table::base_light_json()).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = sse_core::json::from_text(sse_light::table::base_light_json())
+        .map_err(|e| e.to_string())?;
     let s = v
         .pointer("/provides/other/sensing")
         .ok_or("base-light has no sensing table")?;
