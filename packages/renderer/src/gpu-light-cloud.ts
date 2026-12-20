@@ -47,6 +47,8 @@ export interface LightCloud {
   points_rgb?: Float32Array;
   /** Where the eye is, in the cloud's units (the scene's origin is the eye). */
   origin: Vec3;
+  /** Display units per cloud unit (1 by default): a small glow built once at unit size follows a zooming view's scale. */
+  size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
   scale: number;
   /** One pixel's solid angle, steradians (point sources' light is spread over it). */
@@ -71,6 +73,7 @@ interface Built {
   uFadeAt: { value: Vector3 };
   uFadeR: { value: number };
   uFadeIn: { value: number };
+  uSize: { value: number };
 }
 
 export interface LightClouds {
@@ -91,6 +94,9 @@ export function makeLightClouds(): LightClouds {
     const uFadeAt = uniform(new Vector3());
     const uFadeR = uniform(0);
     const uFadeIn = uniform(1);
+    // The cloud's size (display units per cloud unit): the pixel floor is a pixel in display units, so in the
+    // cloud's own units it is that over the size.
+    const uSize = uniform(1);
 
     let glow: Sprite | null = null;
     const n = c.sigma.length;
@@ -108,7 +114,7 @@ export function makeLightClouds(): LightClouds {
       const sig = attribute("cloudSigma", "float");
       const depth = max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9));
       // A pixel's width at this depth: narrower axes are drawn this wide, their light kept.
-      const pix = depth.mul(uPix).mul(0.7);
+      const pix = depth.mul(uPix).mul(0.7).div(uSize);
       const fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float"));
       m.positionNode = at;
       if (c.shape && c.shape.length === 6 * n) {
@@ -159,7 +165,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn };
+    return { key: c.key, glow, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow, b.stars]) {
@@ -183,9 +189,11 @@ export function makeLightClouds(): LightClouds {
         b.uFadeAt.value.set(c.fade?.centre[0] ?? 0, c.fade?.centre[1] ?? 0, c.fade?.centre[2] ?? 0);
         b.uFadeR.value = c.fade ? c.fade.radius : 0;
         b.uFadeIn.value = c.fade ? Math.max(0, Math.min(1, c.fade.inside)) : 1;
+        b.uSize.value = Math.max(1e-30, c.size ?? 1);
         for (const o of [b.glow, b.stars]) {
           if (!o) continue;
           o.position.set(-c.origin[0], -c.origin[1], -c.origin[2]);
+          o.scale.setScalar(c.size ?? 1);
           o.userData.lightCloud = true;
           out.push(o);
         }

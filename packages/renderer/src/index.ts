@@ -3,7 +3,7 @@
 // only when a view asks for it, so pages without 3D never fetch it.
 export { tree, pathTo, relative, basis, project, projectExact, projectFlattened, rebase, frameFor } from "./frames.ts";
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
-export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
+export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
 export { cloudMeter, cloudNoise, GALAXY_BANDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
@@ -12,6 +12,7 @@ export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-c
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
 export { lifeSafety, r200Mpc, unitColour, webLensLight, WEB_LENS, WEB_LENS_REFS, type WebLens, type WebLensLight } from "./web-lenses.ts";
 export type { LightCloud } from "./gpu-light-cloud.ts";
+export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
@@ -188,8 +189,7 @@ export async function surfaceLayer(d: StageDevice) {
 // The size comparison's turning globes (3D, True, Wireframe).
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";
-export { byDensitySquared, density as shellDensity, drawShells, dustGlow10um, narrateShells, nebulaColour, SHELL_DECADES, SHELL_REFERENCES, wavelengthRgb } from "./star-shells.ts";
-export type { NebulaShape, ShellView } from "./star-shells.ts";
+export { linesRgb } from "./line-colour.ts";
 export { baumbach, CORONA_DECADES, CORONA_REFERENCES, coronaShape, cycleActivity, drawCorona, narrateCorona } from "./star-corona.ts";
 export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 // A body's face in True, one door for every view (true-body.ts).
@@ -215,7 +215,7 @@ export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles,
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
 export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
-export { COMET_REFERENCES, comaPicture, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
+export { COMET_REFERENCES, comaSpot, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
 export type { CometActivity } from "./comet.ts";
 export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";

@@ -5,6 +5,7 @@
 import { constant, thermalColour } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 import { hexLinear } from "./comet.ts";
+import type { GlowSpot } from "./glow-spots.ts";
 
 /** A star's surface in its pair (sse-time flow.rs `RocheShape`): rows from the pole, `lon` radii each, starting toward
  * the partner (+x) and turning the way the orbit turns (+y), in units of the separation. */
@@ -217,37 +218,25 @@ export function streamLine(s: StreamRead, f: PairFrame, separation_au: number, d
   return { points, colour: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6], width: (s.width_au ?? 0) * k, normal: f.z, ...(s.hot_spot ? { hot: at(s.hot_spot.at_au) } : {}) };
 }
 
-/** Texels across the hot spot's picture. */
-export const HOT_SPOT_TEXELS = 32;
-
 /**
- * Where the stream strikes, as a camera-facing glow the stream's width across, at the kernel's temperature for it: its
- * colour that temperature's and its brightness its visible surface brightness over the donor's face, as the disc's
- * rings are drawn (fudge register F-GP5: its shape a soft round spot, not the shock's own). Null without a temperature
- * (no width read) or where the stream ends in a ring.
+ * Where the stream strikes, as a soft round glow the stream's width across (a Gaussian a quarter of that wide), at the
+ * kernel's temperature for it: its colour that temperature's and its brightness its visible surface brightness over the
+ * donor's face, as the disc's rings are drawn (fudge register F-GP5: its shape a soft round spot, not the shock's own),
+ * no channel past the face's own white. Drawn by Light (glow-spots.ts). Null without a temperature (no width read) or
+ * where the stream ends in a ring.
  */
-export function hotSpotGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { key: string; version: number; texture: { width: number; data: Uint8ClampedArray }; rel: Vec3; radius: number } | null {
+export function hotSpotGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): GlowSpot | null {
   const h = s.hot_spot;
   const t = h?.temperature_k;
   if (!h || !(t && t > 0) || !(s.width_au && s.width_au > 0)) return null;
   const y = cross(f.z, f.x);
   const k = f.scale / separation_au;
   const [u, v] = h.at_au;
-  const rel: Vec3 = [f.at[0] + (f.x[0] * u + y[0] * v) * k, f.at[1] + (f.x[1] * u + y[1] * v) * k, f.at[2] + (f.x[2] * u + y[2] * v) * k];
+  const at: Vec3 = [f.at[0] + (f.x[0] * u + y[0] * v) * k, f.at[1] + (f.x[1] * u + y[1] * v) * k, f.at[2] + (f.x[2] * u + y[2] * v) * k];
   const c = hexLinear(thermalColour(t));
   const bright = visibleOver(t, donor_k);
-  const n = HOT_SPOT_TEXELS;
-  const data = new Uint8ClampedArray(n * n * 4);
-  const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n - 0.5) * 2, z = ((j + 0.5) / n - 0.5) * 2;
-    // A spot the stream's width across (radius half of it inside the picture's half-width of one width), soft-edged.
-    const fall = Math.exp(-((x * x + z * z) / 0.25) * 2);
-    const q = 4 * (j * n + i);
-    for (let ch = 0; ch < 3; ch++) data[q + ch] = 255 * enc(Math.min(1, c[ch]! * bright * fall));
-    data[q + 3] = 255 * enc(Math.min(1, fall));
-  }
-  return { key: `hot:${s.donor}>${s.fed}`, version: Math.round(t) * 1000 + Math.round(Math.min(999, bright * 100)), texture: { width: n, data }, rel, radius: s.width_au * k };
+  const peak = c.map((x) => Math.min(1, x * bright)) as [number, number, number];
+  return { key: `hot:${s.donor}>${s.fed}:${Math.round(t)}:${Math.round(Math.min(999, bright * 100))}`, at, radius: s.width_au * k, parts: [{ sigma: 0.25, rgb: peak }] };
 }
 
 /** Rings drawn across a disc. */
@@ -341,31 +330,20 @@ export function jetBeams(j: JetRead, f: PairFrame, separation_au: number, level:
   return out;
 }
 
-/** Texels across a thick disc's wind picture. */
-export const WIND_TEXELS = 64;
-
 /**
  * GP6: a disc fed past its limit seen in visible light: its wind, opaque out to its photosphere, as a soft round glow
- * that wide round the fed star, its colour the photosphere's temperature and its brightness that temperature's visible
- * surface brightness over the donor's face (as the disc's rings are drawn). Null below the limit.
+ * that wide round the fed star (two nested Gaussians, half and one photosphere wide: full at the middle, about a third
+ * at the photosphere, thinning past it), its colour the photosphere's temperature and its brightness that temperature's
+ * visible surface brightness over the donor's face (as the disc's rings are drawn), no channel past the face's white.
+ * Drawn by Light (glow-spots.ts); `radius` is twice the photosphere. Null below the limit.
  */
-export function windGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): { key: string; version: number; texture: { width: number; data: Uint8ClampedArray }; rel: Vec3; radius: number } | null {
+export function windGlow(s: StreamRead, f: PairFrame, separation_au: number, donor_k: number): GlowSpot | null {
   const t = s.disc?.thick;
   if (!t || !(t.photosphere_m > 0) || !(t.photosphere_k > 0)) return null;
   const c = hexLinear(thermalColour(t.photosphere_k));
   const bright = visibleOver(t.photosphere_k, donor_k);
-  const n = WIND_TEXELS;
-  const data = new Uint8ClampedArray(n * n * 4);
-  const enc = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n - 0.5) * 2, z = ((j + 0.5) / n - 0.5) * 2;
-    const r2 = x * x + z * z;
-    // Opaque inside the photosphere (half the picture's width), thinning to nothing past it.
-    const fall = r2 <= 0.25 ? 1 : Math.exp(-(Math.sqrt(r2) - 0.5) * 8);
-    const q = 4 * (j * n + i);
-    for (let ch = 0; ch < 3; ch++) data[q + ch] = 255 * enc(Math.min(1, c[ch]! * bright * fall));
-    data[q + 3] = 255 * enc(Math.min(1, fall));
-  }
+  const peak = c.map((x) => Math.min(1, x * bright));
   const k = f.scale / (separation_au * constant("au"));
-  return { key: `wind:${s.donor}>${s.fed}`, version: Math.round(t.photosphere_k) * 1000 + Math.round(Math.min(999, bright * 100)), texture: { width: n, data }, rel: f.at, radius: 2 * t.photosphere_m * k };
+  const part = (sigma: number, w: number) => ({ sigma, rgb: [peak[0]! * w, peak[1]! * w, peak[2]! * w] as [number, number, number] });
+  return { key: `wind:${s.donor}>${s.fed}:${Math.round(t.photosphere_k)}:${Math.round(Math.min(999, bright * 100))}`, at: f.at, radius: 2 * t.photosphere_m * k, parts: [part(0.25, 0.6), part(0.5, 0.45)] };
 }

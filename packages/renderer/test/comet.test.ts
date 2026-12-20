@@ -1,7 +1,7 @@
 // SB4 part 2: comets in True from the kernel's activity (comet.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comaPicture, cometNote, cometTails, ionColour, isActive, showing, tailGrains, type CometActivity } from "../src/comet.ts";
+import { comaSpot, cometNote, cometTails, ionColour, isActive, showing, tailGrains, type CometActivity } from "../src/comet.ts";
 
 // A CO2-driven member at 11.8 AU, as the kernel's small-bodies contract case answers (tests/golden/areas/small-bodies.jsonl).
 const co2: CometActivity = { r_au: 11.77, active: true, dominant: "co2", gas_kg_s: 69623, dust_kg_s: 69623, coma_km: 17159908, dust_tail_km: 7990, ion_tail_km: 2.77e10 };
@@ -51,9 +51,13 @@ test("the ion tail is blue for a CO or CO2 comet and warmer for a water one", ()
 });
 
 test("the coma falls off from its centre and is dark at its edge", () => {
-  const p = comaPicture([1, 1, 1], 1, 64);
-  const at = (x: number, y: number) => p.data[(y * 64 + x) * 4 + 3]!;
-  assert.ok(at(32, 32) > at(40, 32) && at(40, 32) > at(56, 32));
-  assert.equal(at(0, 0), 0);
+  // The coma's light falls as one over the distance: nested emitters, each octave of radius holding light in
+  // proportion to its size; their middles add to the strength.
+  const p = comaSpot("c", [0, 0, 0], 2, [1, 1, 1], 0.8);
+  const at = (r: number) => p.parts.reduce((s, q) => s + q.rgb[0] * Math.exp(-(r * r) / (2 * q.sigma * q.sigma)), 0);
+  assert.ok(Math.abs(at(0) - 0.8) < 1e-12);
+  assert.ok(at(0.02) > at(0.05) && at(0.05) > at(0.2));
+  // Between the inner and outer widths the fall is near 1/ρ: twice as far, about half as bright.
+  assert.ok(Math.abs(at(0.1) / at(0.05) - 0.5) < 0.15, `${at(0.1) / at(0.05)}`);
   assert.match(cometNote("Belt, 10th largest", co2), /carbon dioxide/);
 });

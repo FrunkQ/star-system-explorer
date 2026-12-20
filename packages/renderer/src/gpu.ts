@@ -40,6 +40,8 @@ export interface GpuItem {
   radius: number;
   colour: string;
   ring?: boolean;
+  /** True: a star's halo picture round its disc (GpuHalo). */
+  halo?: GpuHalo;
   selected?: boolean;
   /**
    * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads its
@@ -179,11 +181,16 @@ export interface GpuDots {
 }
 
 /** A camera-facing glow added as light (a galaxy's bulge): a square picture `radius` from centre to edge. */
-export interface GpuGlow {
+/**
+ * A star's halo (SG1, star-glow.ts): the picture of its corona and the eye's glare round its disc, drawn with its face
+ * as part of the star's own Body item (one render engine design section 5: a star's disc is the Body item shining by
+ * its own light), centred on the item. It goes to the finish's glare once stars are drawn at their real brightness.
+ */
+export interface GpuHalo {
   key: string;
   version: number;
   texture: { width: number; data: Uint8ClampedArray };
-  rel: Vec3;
+  /** Half-width of the picture, display units. */
   radius: number;
   /** Turned on the screen, radians counter-clockwise (a star's halo turns with its face: star-view.ts `roll_rad`). */
   roll?: number;
@@ -243,7 +250,7 @@ export interface WireShape {
   colour: string;
 }
 /** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
-export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number]; /** Its width, display units: drawn as one band facing the eye, its light across it as the depth through a round column (`normal`, its orbit's pole, used only when the eye looks straight along it); 0 draws a line. */ width?: number; normal?: Vec3 }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[]; /** Light clouds (gpu-light-cloud.ts): many soft emitters and point sources added as light in real units, built once per key (the cosmic web's light first). */ lightClouds?: LightCloud[] };
+export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** Where the line of sight meets the picture, shares of width and height from the top left (stage/project.ts `centre`); absent, the middle. */ centre?: readonly [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw; /** The one light system (lights.ts): lamps and stars the world stage carries; the ground draws lamps today (gpu-surface.ts), the world layer's city lights wait for LT3. */ lights?: StageLight[]; /** GP5 (pair-look.ts): gas streaming between the stars of a pair, linear colour added as light. */ flows?: { points: Vec3[]; colour: [number, number, number]; /** Its width, display units: drawn as one band facing the eye, its light across it as the depth through a round column (`normal`, its orbit's pole, used only when the eye looks straight along it); 0 draws a line. */ width?: number; normal?: Vec3 }[]; /** GP5: discs fed by a partner, rings of linear colour from the inner edge out, added as light. */ discs?: { rel: Vec3; normal: Vec3; inner: number; outer: number; colours: Float32Array }[]; /** Light clouds (gpu-light-cloud.ts): many soft emitters and point sources added as light in real units, built once per key (the cosmic web's light first). */ lightClouds?: LightCloud[] };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -635,7 +642,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const k = Math.round(Math.max(0, Math.min(1, v)) * 64);
     return greys.get(k) ?? (greys.set(k, new MeshBasicMaterial({ color: new Color().setScalar(k / 64) })), greys.get(k)!);
   };
-  // Pictures added as light (glows): a texture per key, remade when its version changes; rows turned over.
+  // Pictures added as light (a star's halo): a texture per key, remade when its version changes; rows turned over.
   const pics = new Map<string, { tex: DataTexture; version: number; width: number }>();
   const picture = (key: string, version: number, t: { width: number; data: Uint8ClampedArray }) => {
     let e = pics.get(key);
@@ -794,18 +801,6 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     for (const ring of o.rings) scene.add(wireLines([ring.points], w.look, ring.colour, ground));
     for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground, false, set.spots));
-    // A glow (a galaxy's bulge): a circle facing the viewer at half its picture's reach.
-    const fw = new Vector3(...o.forward).normalize();
-    const right = new Vector3().crossVectors(fw, new Vector3(...o.up)).normalize();
-    const upv = new Vector3().crossVectors(right, fw);
-    for (const gl of o.glows ?? []) {
-      const r = gl.radius * 0.5;
-      const pts: Vec3[] = Array.from({ length: 48 }, (_, i) => {
-        const a = (i / 48) * 2 * Math.PI;
-        return [gl.rel[0] + (right.x * Math.cos(a) + upv.x * Math.sin(a)) * r, gl.rel[1] + (right.y * Math.cos(a) + upv.y * Math.sin(a)) * r, gl.rel[2] + (right.z * Math.cos(a) + upv.z * Math.sin(a)) * r];
-      });
-      scene.add(wireLines([pts], w.look, w.line, ground, true));
-    }
     for (const d of o.dots ?? []) scene.add(wireDots(d.points, w.look, d.colour, d.size ?? 1));
   };
   return {
@@ -1008,14 +1003,16 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         if (ring.over) line.renderOrder = 1;
         scene.add(line);
       }
-      for (const g of o.glows ?? []) {
+      for (const it of o.items) {
+        const g = it.halo;
+        if (!g) continue;
         const tex = picture(g.key, g.version, g.texture);
         let m = glowMats.get(g.key);
         if (!m) glowMats.set(g.key, (m = new SpriteMaterial({ map: tex, transparent: true, blending: AdditiveBlending, depthWrite: false })));
         m.map = tex;
         m.rotation = g.roll ?? 0;
         const sp = new Sprite(m);
-        sp.position.set(g.rel[0], g.rel[1], g.rel[2]);
+        sp.position.set(it.rel[0], it.rel[1], it.rel[2]);
         sp.scale.setScalar(2 * g.radius);
         scene.add(sp);
       }

@@ -10,7 +10,9 @@
 //   there is no grain size or ion density yet), the tails' widths, and the dust tail drawn straight (its curve needs
 //   the grains' sizes, which the kernel does not give).
 import { constant, say, sheetLine } from "../../ui-contract/src/index.ts";
-import { wavelengthRgb } from "./star-shells.ts";
+import { lineRgb } from "./line-colour.ts";
+import { inverseRadius, type GlowSpot } from "./glow-spots.ts";
+import type { Vec3 } from "./frames.ts";
 
 export const COMET_REFERENCES = [
   { text: "Haser, L. (1957). Distribution d'intensité dans la tête d'une comète. Bulletin de la Société Royale des Sciences de Liège 43, 740 (a steady outflow from the nucleus: the coma's column density falls as one over the distance from it).", url: "https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H" },
@@ -53,9 +55,7 @@ export const isActive = (a: CometActivity | undefined | null): a is CometActivit
  */
 export function ionColour(a: CometActivity): [number, number, number] {
   const w = sheetLine(a.dominant === "h2o" ? "h2o+" : "co+").at_m;
-  const c = wavelengthRgb(w);
-  const m = Math.max(c[0], c[1], c[2]) || 1;
-  return [c[0] / m, c[1] / m, c[2] / m];
+  return lineRgb(w);
 }
 
 /** Deterministic unit hash, so a tail looks the same every picture. */
@@ -102,26 +102,12 @@ export function cometTails(a: CometActivity): { dust: Float64Array; ion: Float64
 }
 
 /**
- * The coma as a camera-facing glow picture, `n` pixels square, the coma's edge at the square's edge: light falling as
- * one over the distance from the nucleus (Haser 1957), in the colour of the starlight its dust reflects (`rgb`,
- * linear), at `strength` 0..1. sRGB bytes, alpha the light.
+ * The coma as a glow on the Light mechanism (glow-spots.ts): light falling as one over the distance from the middle (a
+ * steady outflow, Haser 1957), nested Gaussians from 0.4 of its radius inward, in the star's colour, its middle as
+ * bright as `strength` (how strongly its dust production shows, fudge COMET-glow), as the sprite it replaces was.
  */
-export function comaPicture(rgb: readonly [number, number, number], strength: number, n = 64): { width: number; data: Uint8ClampedArray } {
-  const data = new Uint8ClampedArray(n * n * 4);
-  const enc = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-  // The core is unresolved inside a twentieth of the coma; past it the light goes as 1/ρ, fading to nothing at the edge.
-  const core = 0.05;
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const r = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2;
-      const v = r >= 1 ? 0 : (core / Math.max(core, r)) * (1 - r) * strength;
-      const o = (y * n + x) * 4;
-      data[o] = 255 * enc(rgb[0] * v);
-      data[o + 1] = 255 * enc(rgb[1] * v);
-      data[o + 2] = 255 * enc(rgb[2] * v);
-      data[o + 3] = 255 * enc(v);
-    }
-  return { width: n, data };
+export function comaSpot(key: string, at: Vec3, radius: number, rgb: readonly [number, number, number], strength: number): GlowSpot {
+  return { key, at, radius, parts: inverseRadius([rgb[0] * strength, rgb[1] * strength, rgb[2] * strength]) };
 }
 
 /** A CSS hex colour as linear 0..1. */
