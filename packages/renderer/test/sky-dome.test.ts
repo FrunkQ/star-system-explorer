@@ -213,16 +213,16 @@ test("the store reads the dome once, after the stars: the glow at the same place
   const store = new SkyStore();
   const [a, b] = await Promise.all([store.untilDome(reader, "sys"), store.untilDome(reader, "sys")]);
   assert.equal(a, b);
-  assert.deepEqual(asks, ["stars 4", "stars 6.5", "glow 6.5 at [1,2,3]", "galaxies 10 stars:false"]);
+  assert.deepEqual(asks, ["stars 4", "stars 5.5", "stars 6.5", "glow 6.5 at [1,2,3]", "galaxies 10 stars:false"]);
   const eighths = Array.from({ length: SKY_PARTS }, (_, i) => i);
-  assert.deepEqual(parts, [...eighths, ...eighths], "each star step asked in its parts, in order");
+  assert.deepEqual(parts, [...eighths, ...eighths, ...eighths], "each star step asked in its parts, in order");
   assert.equal(a.galaxies!.n, 1);
   assert.ok(a.bytes > 0);
   // A view that draws only the stars never asks for the dome.
   const quiet = new SkyStore();
   asks.length = 0;
   await quiet.until(reader, "other");
-  assert.deepEqual(asks, ["stars 4", "stars 6.5"]);
+  assert.deepEqual(asks, ["stars 4", "stars 5.5", "stars 6.5"]);
 });
 
 test("a long exposure lifts the band's core to its share of white, never below the stars' gain", () => {
@@ -289,6 +289,6 @@ test("a place nobody listens for any more reads no further step and no dome (a c
   assert.deepEqual(asks, ["stars 4 behind:true"], "the first step, asked behind clicks; nothing after the view left");
   // A view that asks again picks up from what is kept.
   const k = await store.untilDome(reader, "sys");
-  assert.deepEqual(asks, ["stars 4 behind:true", "stars 6.5 behind:true", "glow", "galaxies 10 behind:true"]);
+  assert.deepEqual(asks, ["stars 4 behind:true", "stars 5.5 behind:true", "stars 6.5 behind:true", "glow", "galaxies 10 behind:true"]);
   assert.ok(k.galaxies);
 });

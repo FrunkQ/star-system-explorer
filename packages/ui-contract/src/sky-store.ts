@@ -16,8 +16,12 @@ export const SKY_EYE = "V";
 export const SKY_BLUE = "B";
 /** The bands every kept sky carries: B and V for the stars' colour and light, Ks for the Window's infrared. */
 export const SKY_BANDS = [SKY_BLUE, SKY_EYE, "Ks"] as const;
-/** The steps a sky fills in, faintest limit last (Vega V magnitudes). 6.5 is the naked eye's limit (5,059 stars in g3). */
-export const SKY_STEPS = [4, 6.5] as const;
+/**
+ * The steps a sky fills in, faintest limit last (Vega V magnitudes). 6.5 is the naked eye's limit (5,059 stars in g3).
+ * 5.5 sits between so the sky deepens as the eye adjusts, not in one jump (Alex 19 Dec: "fading in over time is fine as
+ * long as it is a background task. It should look like your eyes adjusting"); it is about a third of the 6.5 read.
+ */
+export const SKY_STEPS = [4, 5.5, 6.5] as const;
 /** The deepest sky the store reads: everything fainter is the glow's (`sky_glow` at the same limit). */
 export const SKY_LIMIT = SKY_STEPS[SKY_STEPS.length - 1]!;
 /**

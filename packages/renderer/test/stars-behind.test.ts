@@ -104,13 +104,13 @@ test("the store reads each place once, brightest step first, for every view that
   };
   const store = new SkyStore();
   const heard: number[] = [];
-  const [a, b] = await Promise.all([store.until(reader, "sys", 6.5), store.until(reader, "sys", 5)]);
+  const [a, b] = await Promise.all([store.until(reader, "sys", 6.5), store.until(reader, "sys", 6)]);
   store.read(reader, "sys", (k) => heard.push(k.points.n));
   assert.equal(a, b);
-  assert.deepEqual(asks.map((x) => x.limit_mag), [4, 6.5], "two reads in all, the brightest first");
+  assert.deepEqual(asks.map((x) => x.limit_mag), [4, 5.5, 6.5], "three reads in all, the brightest first");
   assert.ok(asks.every((x) => x.galaxies === false && x.points === true));
   assert.deepEqual(heard, [4], "a kept place is heard at once, whole");
-  assert.deepEqual(a.steps.map((s) => s.n), [2, 4]);
+  assert.deepEqual(a.steps.map((s) => s.n), [2, 3, 4]);
 });
 
 test("systems with no place in the galaxy share one read of the Sun's sky", async () => {
@@ -130,7 +130,7 @@ test("systems with no place in the galaxy share one read of the Sun's sky", asyn
   const b = await store.until(reader, "two", 6.5);
   assert.equal(a.from, "sun");
   assert.equal(b.points, a.points, "the same stars, kept once");
-  assert.deepEqual(asks.filter((x) => !x.observer).map((x) => x.limit_mag), [4, 6.5], "the Sun's sky read once, brightest step first");
+  assert.deepEqual(asks.filter((x) => !x.observer).map((x) => x.limit_mag), [4, 5.5, 6.5], "the Sun's sky read once, brightest step first");
 });
 
 test("a star step's parts merge into one list, brightest first, ties by address, with every column kept in step", () => {
