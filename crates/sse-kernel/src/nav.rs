@@ -8,7 +8,6 @@ use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
 use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
-use sse_core::sheet::M_EARTH;
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -129,6 +128,8 @@ fn from_system(
         }
         _ => m::pow(spec.star_mass, 0.8),
     };
+    // The physics in force's Earth mass: NAV's bodies are in Earth masses.
+    let earth_kg = sse_physics::constant_or_base("M_earth");
     let bodies = spec
         .planets
         .iter()
@@ -142,7 +143,8 @@ fn from_system(
             let air = surface.filter(|_| with_air).and_then(|b| air_of(&ss, b));
             let mass_earth = me
                 .and_then(|v| v.mass_kg())
-                .map_or(p.mass_me, |kg| kg / M_EARTH);
+                .zip(earth_kg)
+                .map_or(p.mass_me, |(kg, e)| kg / e);
             // The built world's radius (solid where it has ground), else the
             // row's, else mass-radius (Chen and Kipping 2017, rocky branch).
             let rad = surface
@@ -433,7 +435,7 @@ pub(crate) fn fill_belts(
 /// through the light door (LD1).
 fn flux_at(sys: &NavSystem, place: &serde_json::Value) -> Option<f64> {
     let b = sys.body(place.as_str()?)?;
-    let r = b.a_au * sse_core::sheet::AU;
+    let r = b.a_au * sse_core::quantity::consts::AU;
     (r > 0.0).then(|| sys.starlight_w_m2(r))
 }
 
