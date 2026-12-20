@@ -70,10 +70,12 @@ pub struct Shell {
     pub n_e_m3: Option<f64>,
 }
 
-/// One line's colour to the eye (VP-L1): linear-light sRGB at unit
-/// luminance (Y = 1), negative channels clipped to zero and the luminance
-/// put back to one. Every pure line lies outside a screen's colours, so most
-/// are clipped.
+/// One line's colour to the eye (VP-L1), from the one line glow block
+/// (`sse_light::line_glow`, UR2b): linear-light sRGB at unit luminance
+/// (Y = 1), negative channels clipped and the luminance put back to one.
+/// Every pure line lies outside a screen's colours, so most are clipped.
+/// (Each line's seen power waits for a view that draws a star's own nebula:
+/// adding it here moves the core golden's nebula answer.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LineColour {
     pub line: String,
@@ -83,67 +85,27 @@ pub struct LineColour {
     pub clipped: bool,
 }
 
-/// The middle row of a 3×3 matrix's inverse: the weights that give
-/// luminance Y from linear sRGB, for the XYZ-to-sRGB matrix `a`.
-fn luminance_row(a: &[[f64; 3]; 3]) -> [f64; 3] {
-    let det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
-        - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
-        + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
-    [
-        (a[1][2] * a[2][0] - a[1][0] * a[2][2]) / det,
-        (a[0][0] * a[2][2] - a[0][2] * a[2][0]) / det,
-        (a[0][2] * a[1][0] - a[0][0] * a[1][2]) / det,
-    ]
-}
-
-/// The eye colour of every line in a light description that the eye sees,
-/// from the base light table's CIE observer.
+/// The eye colour of every line in a light description that
+/// the eye sees, through the one line glow block.
 pub fn line_colours(light: &LightDescription) -> Result<Vec<LineColour>, String> {
     let table = forbidden::light_table();
-    let eye = table.eye.as_ref().ok_or("the light table has no eye")?;
-    let mut out: Vec<LineColour> = Vec::new();
-    for l in &light.lines {
-        if out.iter().any(|c| c.line == l.line) {
-            continue;
-        }
-        let Some(def) = table.line(&l.line) else {
-            continue;
-        };
-        let nm = def.at_m * 1e9;
-        if nm < eye.from_nm || nm > eye.to_nm {
-            continue;
-        }
-        let xyz = sse_light::colour::response(eye, def.at_m)?;
-        if xyz[1] <= 0.0 || xyz[1].is_nan() {
-            continue;
-        }
-        let mut rgb = [0.0; 3];
-        for (k, row) in eye.xyz_to_linear_srgb.iter().enumerate() {
-            rgb[k] = (row[0] * xyz[0] + row[1] * xyz[1] + row[2] * xyz[2]) / xyz[1];
-        }
-        let clipped = rgb.iter().any(|v| *v < 0.0);
-        for v in &mut rgb {
-            *v = v.max(0.0);
-        }
-        // Back to unit luminance after clipping: Y of the clipped colour,
-        // through the inverse of the eye's own XYZ-to-sRGB matrix.
-        let y = luminance_row(&eye.xyz_to_linear_srgb)
-            .iter()
-            .zip(&rgb)
-            .map(|(a, b)| a * b)
-            .sum::<f64>();
-        if y > 0.0 {
-            for v in &mut rgb {
-                *v /= y;
-            }
-        }
-        out.push(LineColour {
-            line: l.line.clone(),
-            rgb_linear: rgb,
-            clipped,
-        });
-    }
-    Ok(out)
+    let known: Vec<(&str, f64)> = light
+        .lines
+        .iter()
+        .filter(|l| table.line(&l.line).is_some())
+        .map(|l| (l.line.as_str(), l.power_w.max(0.0)))
+        .collect();
+    let glow = sse_light::line_glow::line_glow(table, &known)?;
+    Ok(glow
+        .lines
+        .into_iter()
+        .filter(|g| g.seen_w > 0.0 || g.rgb_linear != [0.0; 3])
+        .map(|g| LineColour {
+            line: g.line,
+            rgb_linear: g.rgb_linear,
+            clipped: g.clipped,
+        })
+        .collect())
 }
 
 /// Two lobes along an axis (a unit vector in the system frame).

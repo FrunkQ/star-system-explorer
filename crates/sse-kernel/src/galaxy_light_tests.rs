@@ -116,3 +116,56 @@ fn a_named_galaxy_and_a_summary_alone_agree_and_bad_asks_are_refused() {
     );
     assert_eq!(deep["code"], "bad_request", "{deep}");
 }
+
+/// UR2b part 2: the rings' star-forming knots glow in hydrogen through the
+/// one line glow block. Checked, not tuned, against the measured ratio of
+/// Hα to star formation, about 1.26×10³⁴ W per M☉/yr before dust
+/// (Kennicutt 1998, Salpeter IMF; a lighter-ended IMF gives up to ~1.8 times
+/// more): the knots' unattenuated Hα, summed, sits within a factor of a few.
+#[test]
+fn rings_glow_in_hydrogen_by_their_young_stars() {
+    let mut k = open("g3");
+    let r = send(
+        &mut k,
+        json!({"op":"scene_node","address":"home","detail":1}),
+    );
+    let n = &r["node"];
+    let (mut q, mut sfr, mut ha) = (0.0, 0.0, 0.0);
+    for c in n["children"].as_array().unwrap() {
+        if c["part"] != "ring" {
+            continue;
+        }
+        let g = &c["glow"];
+        q += f(&g["ionising_per_s"]);
+        sfr += f(&c["young"]["star_formation_kg_s"]);
+        let lines = g["lines"].as_array().unwrap();
+        let s: f64 = lines.iter().map(|l| f(&l["seen_w"])).sum();
+        assert!(
+            (s - f(&g["seen_w"])).abs() <= 1e-9 * s.abs().max(1.0),
+            "{g}"
+        );
+        ha += lines
+            .iter()
+            .filter(|l| l["line"] == "ha")
+            .map(|l| f(&l["power_w"]))
+            .sum::<f64>();
+    }
+    assert!(
+        q > 0.0 && sfr > 0.0,
+        "a star-forming galaxy ionises its gas"
+    );
+    let g = &n["glow"];
+    assert!((f(&g["ionising_per_s"]) - q).abs() <= 1e-9 * q);
+    // Red: the mix is Hα's.
+    let rgb = g["linear_srgb"].as_array().unwrap();
+    assert_eq!(f(&rgb[0]), 1.0, "{g}");
+    // Case B before dust: 0.45 Hα photons a recombination at 3.03e-19 J.
+    let ha_bare = 0.450 * 3.026e-19 * q;
+    assert!(ha <= ha_bare * 1.0001, "dust only dims");
+    let msun_yr = sfr * 3.15576e7 / 1.989e30;
+    let per = ha_bare / msun_yr;
+    assert!(
+        per > 1.26e34 / 4.0 && per < 1.26e34 * 4.0,
+        "Hα per M☉/yr {per:e}"
+    );
+}

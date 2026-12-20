@@ -14,7 +14,7 @@
 //
 // Units: kpc for places and widths; luminance cd/m² in visible light, and in the other bands the band's power over the
 // same geometry (W/m²/sr), which the meter maps to grey.
-import type { GalaxyChart, GalaxyLight, LightPart } from "../../ui-contract/src/index.ts";
+import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
 import { brightnessAt, heightAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
@@ -178,6 +178,15 @@ function partIn(p: LightPart, band: GalaxyBand): { out: number; rgb: [number, nu
   return { out: Math.max(0, p.bands[band]), rgb: [1, 1, 1] };
 }
 
+/** A gas glow's light in visible, lumens, and its colour at unit luminance; null when it gives the eye nothing. */
+function glowIn(g: GasGlow | undefined): { out: number; rgb: [number, number, number] } | null {
+  if (!g || !(g.seen_w > 0)) return null;
+  const [r, gr, b] = g.linear_srgb;
+  const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+  if (!(y > 0)) return null;
+  return { out: g.seen_w * KM, rgb: [r / y, gr / y, b / y] };
+}
+
 /** The galaxy's light, ready for the GPU (gpu-light-cloud.ts) and the meter. Places in kpc. */
 export interface GalaxyLightCloud {
   at: Float32Array;
@@ -188,7 +197,8 @@ export interface GalaxyLightCloud {
   lum: Float64Array;
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
-  shares: { disc: number; bulge: number; remains: number; satellites: number };
+  /** `glow`: the rings' gas glow, inside `disc`. */
+  shares: { disc: number; bulge: number; remains: number; satellites: number; glow: number };
   band: GalaxyBand;
   /** Furthest light from the centre, kpc (the remains reach past the disc). */
   reach_kpc: number;
@@ -251,6 +261,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   let bulge = 0;
   let remains = 0;
   let satellites = 0;
+  let glowed = 0;
   const children = light.children ?? [];
   // Each population's surface brightness at its rings' middles, so a ring's light falls across it as its neighbours
   // say (log-linear between middles) instead of lying flat in steps: it moves light inside a ring, never between rings.
@@ -281,6 +292,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       const { out: total, rgb } = partIn(pop, band);
       if (!(total > 0)) continue;
       disc += total;
+      const firstPop = out.length;
       const cell = (young ? S.young_cell_rd : S.cell_rd) * rd;
       const nr = Math.max(1, Math.round((r1 - r0) / cell));
       const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; w: number }[] = [];
@@ -363,6 +375,22 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         if (!(share > 0)) continue;
         out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, hz), out: share * total, rgb });
       }
+      // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
+      // lies where its young light lies: each young emitter gains the same share of the glow, its colour the two
+      // lights mixed by lumens. Hα is the eye's only strong line here, so the arms' knots turn pink.
+      const g = young && band === "visible" ? glowIn(ch.glow) : null;
+      if (g) {
+        disc += g.out;
+        glowed += g.out;
+        const k = g.out / total;
+        for (let i = firstPop; i < out.length; i++) {
+          const e = out[i]!;
+          const add = e.out * k;
+          const sum = e.out + add;
+          e.rgb = [(e.out * e.rgb[0] + add * g.rgb[0]) / sum, (e.out * e.rgb[1] + add * g.rgb[1]) / sum, (e.out * e.rgb[2] + add * g.rgb[2]) / sum];
+          e.out = sum;
+        }
+      }
     }
   }
   for (const ch of children) {
@@ -422,7 +450,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   }
   const total = disc + bulge + remains + satellites;
   const of = (x: number) => x / (total || 1);
-  return { at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites) }, band, reach_kpc: reach };
+  return { at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, reach_kpc: reach };
 }
 
 /**
@@ -514,7 +542,7 @@ export function galaxyLightWords(cloud: GalaxyLightCloud): string {
   const parts = `the disc ${pc(cloud.shares.disc)}, the bulge ${pc(cloud.shares.bulge)}${cloud.shares.remains > 0.0005 ? `, the streams and shells of torn satellites ${pc(cloud.shares.remains)}` : ""}${cloud.shares.satellites > 0.0005 ? `, the dwarf galaxies still round it ${pc(cloud.shares.satellites)}` : ""}`;
   switch (cloud.band) {
     case "visible":
-      return `Visible light in true colour, metered by the camera: every ring's stars by its own history of star formation (young stars blue, gathering in the arms' clouds; old stars warm), dimmed by the dust in its own gas; ${parts}.`;
+      return `Visible light in true colour, metered by the camera: every ring's stars by its own history of star formation (young stars blue, gathering in the arms' clouds; old stars warm), dimmed by the dust in its own gas; the gas round the young stars glowing pink in hydrogen as their ultraviolet lights it${cloud.shares.glow > 0 ? ` (${pc(cloud.shares.glow)} of the light)` : ""}; ${parts}.`;
     case "infrared":
       return `Near infrared (2.2 µm), mapped grey and metered: the old stars' mass, seen through the dust; ${parts}.`;
     case "ultraviolet":

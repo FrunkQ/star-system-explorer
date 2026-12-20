@@ -29,6 +29,7 @@ pub mod feed;
 pub mod gas;
 pub mod haze;
 pub mod limb;
+pub mod line_glow;
 pub mod observe;
 pub mod paths;
 pub mod photometry;
@@ -52,6 +53,8 @@ mod gas_tests;
 mod haze_tests;
 #[cfg(test)]
 mod limb_tests;
+#[cfg(test)]
+mod line_glow_tests;
 #[cfg(test)]
 mod tests;
 

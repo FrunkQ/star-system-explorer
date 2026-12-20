@@ -12,6 +12,7 @@
 use super::*;
 use sse_atoms::extinction::ccm_ratio;
 use sse_light::colour::response;
+use sse_light::line_glow::luminance_row;
 
 /// Magnitudes of extinction per unit optical depth, 2.5 log₁₀ e.
 const MAG_PER_TAU: f64 = 2.5 / core::f64::consts::LN_10;
