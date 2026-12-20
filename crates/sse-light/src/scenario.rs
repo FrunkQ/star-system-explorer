@@ -2,7 +2,7 @@
 //! of exotic objects design 3.4 (XO2 and XO3), read by the kernel's
 //! `read_light_paths` as fixture `black-holes`.
 
-use crate::feed::FeedSource;
+use crate::feed::{Compact, FeedSource};
 use crate::paths::{PathsAsk, Viewer};
 use crate::{C, G, K_B};
 use sse_core::math as m;
@@ -19,10 +19,12 @@ pub fn fixtures() -> Vec<PathsAsk> {
         PathsAsk {
             address: "fixture/stellar-hole".into(),
             name: Some("Stellar black hole, 10 Suns, well fed".into()),
-            mass_kg: 10.0 * msun,
-            radius_m: 0.0,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: 10.0 * msun,
+                radius_m: 0.0,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             // 2.4e15 kg/s is 3.8e-8 Suns a year, about a tenth of its
             // Eddington rate; a Sun-like donor 4e9 m away (an orbit of about
             // half a day, its lobe about 1.2 Sun radii), like the low-mass
@@ -43,10 +45,12 @@ pub fn fixtures() -> Vec<PathsAsk> {
         PathsAsk {
             address: "fixture/quasar".into(),
             name: Some("Supermassive black hole, 100 million Suns, well fed".into()),
-            mass_kg: 1e8 * msun,
-            radius_m: 0.0,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: 1e8 * msun,
+                radius_m: 0.0,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             // 7.3e22 kg/s is about 1.2 Suns a year, a third of its
             // Eddington rate.
             feed: Some(FeedSource::Given {
@@ -63,10 +67,12 @@ pub fn fixtures() -> Vec<PathsAsk> {
         PathsAsk {
             address: "fixture/starved-nucleus".into(),
             name: Some("Starved galactic centre, 4.15 million Suns".into()),
-            mass_kg: 4.15e6 * msun,
-            radius_m: 0.0,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: 4.15e6 * msun,
+                radius_m: 0.0,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             // Hot gas round the Milky Way's centre: 130 particles per cm³
             // (mean mass 0.6 proton masses) at 1.3e7 K, γ = 5/3 (Baganoff
             // et al. 2003, unverified).

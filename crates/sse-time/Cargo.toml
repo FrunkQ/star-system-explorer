@@ -16,6 +16,8 @@ sse-cosmos = { path = "../sse-cosmos" }
 sse-atoms.workspace = true
 sse-physics.workspace = true
 sse-flow.workspace = true
+# BV5: a pair's disc is asked in the feed's own shape (`sse_light::feed::FeedAsk`).
+sse-light = { path = "../sse-light" }
 serde.workspace = true
 serde_json.workspace = true
 # BV4: the snapshot shapes are the protocol's own (`FateSnapshot`, `FateStar`,

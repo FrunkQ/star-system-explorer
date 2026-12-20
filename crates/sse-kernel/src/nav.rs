@@ -7,8 +7,8 @@ use crate::adopt::worlds_at;
 use crate::err;
 use crate::protocol::Response;
 use sse_chronicle::Chronicle;
-use sse_core::cbor::Value;
 use sse_core::quantity::consts::{L_SUN, R_EARTH, R_SUN, STEFAN_BOLTZMANN};
+use sse_core::sheet::M_EARTH;
 use sse_core::{math as m, Address};
 use sse_formation::pipeline::SystemRun;
 use sse_nav::{Belt, NavBody, NavSettings, NavSystem, RouteRequest, Ship};
@@ -92,14 +92,6 @@ pub(crate) fn made(
     Ok((ship.map(ship_arg).transpose()?, build))
 }
 
-fn num(v: Option<&Value>) -> Option<f64> {
-    match v? {
-        Value::Float(x) => Some(*x),
-        Value::Int(i) => Some(*i as f64),
-        _ => None,
-    }
-}
-
 /// An adopted system as NAV reads it.
 fn from_system(
     ch: &Chronicle,
@@ -118,11 +110,16 @@ fn from_system(
             format!("{system} has no star mass and age, so no orbits to fly"),
         )
     })?;
-    let star = w
-        .facts
-        .get(&spec.star_address.parse::<Address>().map_err(bad)?);
-    let lum_w = star.and_then(|r| num(r.get("star.luminosity")));
-    let teff = star.and_then(|r| num(r.get("star.effective_temperature")));
+    // BV5: each body's own numbers from the one body view (its row, in SI);
+    // the spec gives only the list and the elements `one_ephemeris` starts from.
+    let view = sse_core::body::Bodies::of(&w.facts, system);
+    let star = spec
+        .star_address
+        .parse::<Address>()
+        .ok()
+        .and_then(|a| view.get(&a));
+    let lum_w = star.and_then(|v| v.num("star.luminosity"));
+    let teff = star.and_then(|v| v.num("star.effective_temperature"));
     let lum = lum_w
         .map(|l| l / L_SUN)
         .unwrap_or(m::pow(spec.star_mass, 4.0));
@@ -135,20 +132,27 @@ fn from_system(
     let bodies = spec
         .planets
         .iter()
-        .map(|p| {
+        .filter_map(|p| {
+            let me = p.address.parse::<Address>().ok().and_then(|a| view.get(&a));
+            // Swallowed or set loose: no longer anywhere to fly to.
+            if me.is_some_and(|v| !v.here()) {
+                return None;
+            }
             let surface = w.bodies.iter().find(|b| b.address.to_string() == p.address);
             let air = surface.filter(|_| with_air).and_then(|b| air_of(&ss, b));
-            let rad = w
-                .bodies
-                .iter()
-                .find(|b| b.address.to_string() == p.address)
+            let mass_earth = me
+                .and_then(|v| v.mass_kg())
+                .map_or(p.mass_me, |kg| kg / M_EARTH);
+            // The built world's radius (solid where it has ground), else the
+            // row's, else mass-radius (Chen and Kipping 2017, rocky branch).
+            let rad = surface
                 .map(|b| b.radius_earth * R_EARTH)
-                // Mass-radius (Chen and Kipping 2017, rocky branch) when there is no surface body.
-                .unwrap_or(R_EARTH * m::pow(p.mass_me.max(1e-6), 0.28));
-            NavBody {
+                .or_else(|| me.and_then(|v| v.radius_m()))
+                .unwrap_or(R_EARTH * m::pow(mass_earth.max(1e-6), 0.28));
+            Some(NavBody {
                 address: p.address.clone(),
                 name: p.name.clone(),
-                mass_earth: p.mass_me,
+                mass_earth,
                 radius_m: rad,
                 a_au: p.a_au,
                 e: p.e,
@@ -158,20 +162,18 @@ fn from_system(
                 mean_longitude_deg: p.mean_longitude_deg,
                 port: ports.contains(&p.address),
                 stock: vec![],
-                magnetic_moment_a_m2: None,
+                magnetic_moment_a_m2: me
+                    .and_then(|v| v.num("body.magnetic_moment"))
+                    .filter(|x| x.is_finite() && *x > 0.0),
                 belts: None,
                 air,
                 // The record's day; its sign (a backwards turn) is not kept there.
-                day_s: p
-                    .address
-                    .parse::<Address>()
-                    .ok()
-                    .and_then(|a| w.facts.get(&a))
-                    .and_then(|r| num(r.get("body.rotation_period")))
+                day_s: me
+                    .and_then(|v| v.num("body.rotation_period"))
                     .filter(|d| d.is_finite() && *d != 0.0),
                 // Set with its elements below, from where the chart places it.
                 motion: None,
-            }
+            })
         })
         .collect();
     let now_s = crate::adopt::present_of(&spec) as f64;
@@ -179,12 +181,9 @@ fn from_system(
     let mut sys = NavSystem {
         name: spec.name.clone(),
         star_name: star
-            .and_then(|r| r.get("name").or_else(|| r.get("v3.name")))
-            .and_then(|v| match v {
-                Value::Text(t) => Some(t.clone()),
-                _ => None,
-            })
-            .filter(|n| *n != spec.name),
+            .and_then(|v| v.text("name").or_else(|| v.text("v3.name")))
+            .filter(|n| *n != spec.name)
+            .map(str::to_string),
         star_mass_msun: spec.star_mass,
         star_luminosity_lsun: lum,
         star_radius_rsun: radius,

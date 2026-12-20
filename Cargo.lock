@@ -1099,6 +1099,7 @@ dependencies = [
  "sse-cosmos",
  "sse-flow",
  "sse-formation",
+ "sse-light",
  "sse-pack",
  "sse-physics",
  "ts-rs",

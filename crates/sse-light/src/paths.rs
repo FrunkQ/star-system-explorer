@@ -16,7 +16,7 @@
 //! `sse.light.disc_shift`. Given those, its picture and these numbers agree.
 
 use crate::disc_image::{self, DiscImage};
-use crate::feed::{self, run_block, Feed, FeedAsk, FeedSource};
+use crate::feed::{self, run_block, Compact, Feed, FeedAsk, FeedSource};
 use crate::*;
 use serde::{Deserialize, Serialize};
 use sse_gravity::bend;
@@ -36,14 +36,9 @@ pub struct PathsAsk {
     pub address: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    pub mass_kg: f64,
-    /// Its surface; 0 for a black hole.
-    #[serde(default)]
-    pub radius_m: f64,
-    #[serde(default)]
-    pub spin: f64,
-    #[serde(default)]
-    pub magnetic_moment_a_m2: f64,
+    /// The body itself (mass, surface, spin, field), as the feed reads it.
+    #[serde(flatten)]
+    pub body: Compact,
     /// Where matter comes from; none for a bare body.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feed: Option<FeedSource>,
@@ -143,9 +138,9 @@ pub struct LightPaths {
 
 /// Read one body.
 pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
-    let s = feed::sizes(ask.mass_kg, ask.spin)?;
+    let s = feed::sizes(ask.body.mass_kg, ask.body.spin)?;
     let rg = s.gravitational_radius_m;
-    let photon = run_block("sse.gravity.photon_orbit", &[rg, ask.spin])?[0];
+    let photon = run_block("sse.gravity.photon_orbit", &[rg, ask.body.spin])?[0];
     let d = ask.viewer.distance_m;
     if d <= 0.0 {
         return Err("the viewer needs a distance above zero".into());
@@ -154,9 +149,9 @@ pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
     // A background far behind: D_s much larger than D_l.
     let einstein = run_block("sse.gravity.einstein_angle", &[rg, d, d * 1e12])?[0];
     let clocks = run_block("sse.gravity.clock_rate", &[rg, d])?;
-    let tide = run_block("sse.gravity.tide", &[ask.mass_kg, d])?[0];
-    let surface = if ask.radius_m > 0.0 {
-        ask.radius_m
+    let tide = run_block("sse.gravity.tide", &[ask.body.mass_kg, d])?[0];
+    let surface = if ask.body.radius_m > 0.0 {
+        ask.body.radius_m
     } else {
         s.horizon_m
     };
@@ -179,10 +174,10 @@ pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
     let mut marks = vec![];
     let mut why = vec![format!(
         "{:.3e} kg: gravitational radius {rg:.4e} m; a viewer {d:.3e} m away sees its shadow {:.4e} rad across (radius {shadow:.4e} rad).",
-        ask.mass_kg,
+        ask.body.mass_kg,
         2.0 * shadow,
     )];
-    if ask.spin != 0.0 {
+    if ask.body.spin != 0.0 {
         marks.push("a spinning hole's light paths are drawn with the no-spin table until XO7 (fudge register: exotic objects)".into());
     }
     let (fed, image, seen) = match &ask.feed {
@@ -192,10 +187,7 @@ pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
         }
         Some(src) => {
             let f = feed::describe(&FeedAsk {
-                mass_kg: ask.mass_kg,
-                radius_m: ask.radius_m,
-                spin: ask.spin,
-                magnetic_moment_a_m2: ask.magnetic_moment_a_m2,
+                body: ask.body.clone(),
                 source: src.clone(),
             })?;
             for b in &f.blocks {
@@ -208,7 +200,7 @@ pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
             let disc_rate = f.disc_rate_kg_s();
             if disc_rate > 0.0 && f.disc.outer_m > f.disc.inner_m {
                 let img = disc_image::trace(
-                    ask.mass_kg,
+                    ask.body.mass_kg,
                     disc_rate,
                     f.disc.inner_m,
                     f.disc.outer_m,
@@ -275,7 +267,7 @@ pub fn read(ask: &PathsAsk, light: &LightTable) -> Result<LightPaths, String> {
         bender,
         gravitational_radius_m: rg,
         spin: Spin {
-            a: ask.spin,
+            a: ask.body.spin,
             axis: "the body's spin axis; the disc lies in its equator".into(),
         },
         horizon_m: s.horizon_m,

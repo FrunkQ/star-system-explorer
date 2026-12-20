@@ -176,7 +176,6 @@ bodies crates/sse-formation/src/early.rs 1
 bodies crates/sse-formation/src/lifeline.rs 1
 bodies crates/sse-light/src/emit.rs 1
 bodies crates/sse-light/src/feed.rs 1
-bodies crates/sse-light/src/paths.rs 1
 bodies crates/sse-nav/src/lib.rs 1
 bodies crates/sse-nav/src/voyage.rs 1
 bodies crates/sse-nebula/src/outflow.rs 2
@@ -185,6 +184,6 @@ bodies crates/sse-small/src/ring.rs 1
 bodies crates/sse-surface/src/composition.rs 1
 bodies crates/sse-surface/src/lib.rs 1
 bodies crates/sse-time/src/epoch.rs 1
-bodies crates/sse-time/src/flow.rs 2
+bodies crates/sse-time/src/flow.rs 1
 bodies crates/sse-time/src/neutron_star.rs 1
 bodies crates/sse-time/src/pair.rs 3

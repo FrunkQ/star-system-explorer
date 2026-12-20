@@ -1,7 +1,7 @@
 //! XO2 and XO3 checks (exotic objects design 3.4, 3.5 and section 11).
 
 use crate::disc_image::{self, landing};
-use crate::feed::{self, run_block, FeedAsk, FeedSource, FlowKind, InnerSetBy};
+use crate::feed::{self, run_block, Compact, FeedAsk, FeedSource, FlowKind, InnerSetBy};
 use crate::paths::{self, Bender};
 use crate::*;
 
@@ -84,10 +84,12 @@ fn the_inner_edge_is_whichever_is_largest() {
             why: "test".into(),
         };
         let hole = feed::describe(&FeedAsk {
-            mass_kg: 10.0 * MSUN,
-            radius_m: 0.0,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: 10.0 * MSUN,
+                radius_m: 0.0,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             source: given(1e15),
         })
         .unwrap();
@@ -95,10 +97,12 @@ fn the_inner_edge_is_whichever_is_largest() {
         let rg = 10.0 * 1476.6;
         assert!(rel(hole.disc.inner_m / rg, 6.0) < 1e-3);
         let dwarf = feed::describe(&FeedAsk {
-            mass_kg: 0.6 * MSUN,
-            radius_m: 8.7e6,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: 0.6 * MSUN,
+                radius_m: 8.7e6,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             source: given(1e14),
         })
         .unwrap();
@@ -107,10 +111,12 @@ fn the_inner_edge_is_whichever_is_largest() {
         // An X-ray pulsar: 1e30 G cm³ = 1e27 A m², fed 1e14 kg/s: the disc
         // stops near 1,500 km (Frank, King and Raine's r_M of order 10⁸ cm).
         let pulsar = feed::describe(&FeedAsk {
-            mass_kg: 1.4 * MSUN,
-            radius_m: 1.2e4,
-            spin: 0.0,
-            magnetic_moment_a_m2: 1e27,
+            body: Compact {
+                mass_kg: 1.4 * MSUN,
+                radius_m: 1.2e4,
+                spin: 0.0,
+                magnetic_moment_a_m2: 1e27,
+            },
             source: given(1e14),
         })
         .unwrap();

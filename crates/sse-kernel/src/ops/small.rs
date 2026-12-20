@@ -126,6 +126,16 @@ impl Kernel {
                 if window.is_some() {
                     a.window = window;
                 }
+                small::host_from_facts(&u.chronicle, &mut a);
+                if !(a.host.mass_kg > 0.0 && a.host.radius_m > 0.0) {
+                    return Err(err(
+                        "bad_request",
+                        format!(
+                            "the ring's world {} has no mass and radius, given or on record",
+                            a.key
+                        ),
+                    ));
+                }
                 a
             }
             (None, Some(system), Some(cloud)) => {

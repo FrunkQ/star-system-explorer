@@ -251,8 +251,8 @@ struct ShowcasePair {
     #[serde(default)]
     about: Option<String>,
     /// The fed star (a black hole) and its partner.
-    hole: sse_time::flow::StarNow,
-    donor: sse_time::flow::StarNow,
+    hole: sse_time::flow::PairStar,
+    donor: sse_time::flow::PairStar,
     period_days: f64,
     #[serde(default)]
     eccentricity: f64,
@@ -271,7 +271,7 @@ struct ShowcaseViewer {
 /// light crate's own stellar column stays only as its tests' reference.
 fn black_hole_fixtures() -> Result<Vec<sse_light::paths::PathsAsk>, String> {
     use sse_core::quantity::consts::{AU, DAY, G};
-    use sse_light::feed::FeedSource;
+    use sse_light::feed::{Compact, FeedSource};
     let cosmology = sse_physics::settings("cosmology")
         .ok_or("no pack in the stack provides cosmology settings")?;
     let rows = serde_json::to_value(&cosmology)
@@ -318,10 +318,12 @@ fn black_hole_fixtures() -> Result<Vec<sse_light::paths::PathsAsk>, String> {
         out.push(sse_light::paths::PathsAsk {
             address: r.address,
             name: Some(r.name),
-            mass_kg: r.hole.mass_msun * msun,
-            radius_m: 0.0,
-            spin: 0.0,
-            magnetic_moment_a_m2: 0.0,
+            body: Compact {
+                mass_kg: r.hole.mass_msun * msun,
+                radius_m: 0.0,
+                spin: 0.0,
+                magnetic_moment_a_m2: 0.0,
+            },
             feed,
             viewer: sse_light::paths::Viewer {
                 distance_m: r.viewer.distance_pc * pc,
@@ -1384,24 +1386,13 @@ pub(crate) fn pair_flow(
 fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     use sse_light::feed::*;
     use sse_time::flow::Disc;
-    let feed = describe(&FeedAsk {
-        mass_kg: ask.mass_kg,
-        radius_m: ask.radius_m,
-        spin: 0.0,
-        magnetic_moment_a_m2: 0.0,
-        source: FeedSource::Companion {
-            rate_kg_s: ask.rate_kg_s,
-            separation_m: ask.separation_m,
-            donor_mass_kg: ask.donor_mass_kg,
-            donor: Some(ask.donor.clone()),
-        },
-    })
-    .ok()?;
+    let feed = describe(&ask.feed).ok()?;
+    let mass_kg = ask.feed.body.mass_kg;
     let (r_in, r_out) = (feed.disc.inner_m, feed.disc.outer_m);
     if r_out <= r_in {
         return None;
     }
-    let t = |r: f64| sse_light::disc_temperature(ask.mass_kg, ask.rate_kg_s, r_in, r);
+    let t = |r: f64| sse_light::disc_temperature(mass_kg, feed.rate_kg_s, r_in, r);
     let au = sse_core::quantity::consts::AU;
     let strength = |k: FlowKind| {
         feed.flows
@@ -1412,7 +1403,7 @@ fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     // Light leaving evenly (the hot flow's and the thick disc's) and the thin
     // disc's own, which leaves from its faces.
     let thin_w =
-        strength(FlowKind::Thin) * ask.rate_kg_s * feed.efficiency * sse_light::C * sse_light::C;
+        strength(FlowKind::Thin) * feed.rate_kg_s * feed.efficiency * sse_light::C * sse_light::C;
     let round_w = (feed.luminosity_w - thin_w).max(0.0);
     // The rim's own heat, then warmed: the inner disc's light strikes the
     // rim's flared face at about 2/7 of its height over its radius (Chiang
@@ -1420,7 +1411,7 @@ fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     // orbital speed there.
     let rim_own = t(r_out);
     let cs = sse_core::math::sqrt(constant("k_B")? * rim_own.max(1.0) / (0.6 * constant("m_p")?));
-    let vk = sse_core::math::sqrt(sse_core::quantity::consts::G * ask.mass_kg / r_out);
+    let vk = sse_core::math::sqrt(sse_core::quantity::consts::G * mass_kg / r_out);
     let h = cs / vk;
     let rim = sse_physics::run(
         "sse.light.neighbour_heating",
@@ -1430,7 +1421,7 @@ fn feed_disc(ask: &sse_time::flow::DiscAsk) -> Option<sse_time::flow::Disc> {
     let table = light_table();
     let jet = jet(
         &feed,
-        ask.mass_kg,
+        mass_kg,
         Surroundings {
             density_kg_m3: ask.around.density_kg_m3,
             sound_m_s: ask.around.sound_m_s,

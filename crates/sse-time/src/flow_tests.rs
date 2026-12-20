@@ -108,7 +108,7 @@ fn a_roche_surface_is_the_lobe_when_full_and_round_when_small() {
 #[test]
 fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
     let pair = |sep: f64| PairNow {
-        a: StarNow {
+        a: PairStar {
             address: "hole".into(),
             mass_msun: 10.0,
             radius_rsun: 0.0,
@@ -116,7 +116,7 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
             teff_k: None,
             transfer_msun_yr: None,
         },
-        b: StarNow {
+        b: PairStar {
             address: "sun".into(),
             mass_msun: 1.0,
             radius_rsun: 1.0,
@@ -194,7 +194,7 @@ fn a_star_slid_close_to_a_big_one_starts_to_feed_it() {
 /// timescale, near SS 433's 1e-4.
 #[test]
 fn a_pair_read_now_gives_at_the_rate_its_orbit_or_heat_drives() {
-    let st = |a: &str, m: f64, r: f64, ph: &str, t: Option<f64>| StarNow {
+    let st = |a: &str, m: f64, r: f64, ph: &str, t: Option<f64>| PairStar {
         address: a.into(),
         mass_msun: m,
         radius_rsun: r,
@@ -204,7 +204,7 @@ fn a_pair_read_now_gives_at_the_rate_its_orbit_or_heat_drives() {
     };
     let set = crate::pair::PairSettings::default();
     let no_disc = |_: &DiscAsk| None;
-    let read = |a: StarNow, b: StarNow, sep: f64| {
+    let read = |a: PairStar, b: PairStar, sep: f64| {
         let r = flows_now(
             &[PairNow {
                 a,
