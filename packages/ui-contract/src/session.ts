@@ -401,7 +401,9 @@ export interface ViewSession {
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
   holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
   /** One galaxy grown from the universe's seed (U6, kernel `galaxy_chart`, G1 to G4). Read only; GM only. */
-  galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
+  /** `background`: a read nobody is waiting on (a neighbour's face, read ahead), asked in the picture lane behind every
+   * click, view and edit, so it never holds up a screen being opened. */
+  galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean; background?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -1994,21 +1996,34 @@ export class Session implements ViewSession {
     return r.type === "window_viewed" ? { ok: true, view: (r as unknown as { view: import("./window.ts").WindowView }).view } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o: { light?: boolean } = {}): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
+  async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o: { light?: boolean; background?: boolean } = {}): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
-    const r = await this.#call({ op: "galaxy_chart", ...ask });
+    const r = await this.#galaxyRead({ op: "galaxy_chart", ...ask }, !!o.background);
     if (r.type !== "galaxy_charted") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const chart = (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart;
     // UR2: its light for True, unless the caller draws only the chart for now (it asks `galaxyLight` when True shows).
-    chart.light = o.light === false ? null : await this.galaxyLight(chart, ask.edits);
+    chart.light = o.light === false ? null : await this.#lightOf(chart, ask.edits, !!o.background);
     return { ok: true, chart };
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null> {
+    return this.#lightOf(chart, edits, false);
+  }
+
+  /**
+   * A galaxy read in its turn, or in the picture lane when nobody is waiting on it. Read ahead in the normal lane, the
+   * neighbours' faces (a chart and its light each, about a second apiece on the software GPU machines) queued in front
+   * of the Grand Zoom opened again, and the galaxies nearby were not back within a minute (red on main from 19 Dec 2026).
+   */
+  #galaxyRead(request: Json, background: boolean): Promise<Raw> {
+    return background ? this.#track(() => this.#picture(() => call(this.#client, request)), true) : this.#call(request);
+  }
+
+  async #lightOf(chart: import("./galaxy.ts").GalaxyChart, edits: import("./galaxy.ts").GalaxyAsk["edits"] | undefined, background: boolean): Promise<import("./galaxy.ts").GalaxyLight | null> {
     if (!this.#mayChart()) return null;
     // The node takes its date in whole seconds on the one time axis; the chart's now is the present itself.
     const at_s = chart.at_gyr < chart.now_gyr ? { at_s: Math.round(Number(PRESENT_S) * (chart.at_gyr / chart.now_gyr)) } : {};
-    const l = await this.#call({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(edits ? { edits } : {}) } as Json);
+    const l = await this.#galaxyRead({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(edits ? { edits } : {}) } as Json, background);
     return l.type === "scene_noded" ? (l as unknown as { node: import("./galaxy.ts").GalaxyLight }).node : null;
   }
 

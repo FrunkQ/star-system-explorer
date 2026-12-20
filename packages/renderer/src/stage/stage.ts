@@ -529,9 +529,12 @@ export function createStage(o: StageOptions): Stage {
       // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
       // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
       // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
-      // an idle wait of two of their periods.
+      // an idle wait of two of their periods. The wait has no ceiling: the second frame is still being drawn and read
+      // back during the first of those periods, so a wait held to 1.5 s left the page no time at all once a frame took
+      // longer than that (Earth's sea in True behind the ground map, 2 to 5 s a frame on CI's software GPU: a press on the
+      // map waited 30 s, surface-map e2e, red on main 20 Dec 2026).
       // Never while held: a stepped picture draws on each step, and a wait would miss one.
-      const wait = drew && !afterRest && period > 0 && run?.floorSlow && !pictureTime.held() ? Math.min(1500, 2 * period) : 0;
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow && !pictureTime.held() ? 2 * period : 0;
       if (wait > 0) {
         rested = wait;
         if (slowTimer) clearTimeout(slowTimer);

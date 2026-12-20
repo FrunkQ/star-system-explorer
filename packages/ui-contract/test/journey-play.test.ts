@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { homeInCube, journeyPose, journeySteps, nearbyAim, readyHold, webEye, widthLine, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -191,4 +191,28 @@ test("FL5: the start level's slow turn eases back to the journey's line of sight
   a = 3; // nearly half a turn round
   for (let i = 0; i < 30; i++) a = startTurn(a, 1 / 60, false);
   assert.equal(a, 0);
+});
+
+test("the journey keeps its real pace on slow frames, and every seam still blends over three frames", () => {
+  const p = webToCluster();
+  const [lo, hi] = p.seams[0]!.fade;
+  // A fast device: the clock follows the page.
+  assert.ok(Math.abs(journeyStep(p, 0, 1 / 60) - 1 / 60) < 1e-12);
+  // A slow device (a frame of 0.75 s, as the web's True draws on a software GPU): a whole 0.75 s on, not 0.1.
+  assert.ok(Math.abs(journeyStep(p, 0, 0.75) - 0.75) < 1e-12, `slow frames keep the pace (seam at ${lo})`);
+  // A stall (a tab left for a minute) does not jump the journey on.
+  assert.ok(journeyStep(p, 0, 60) <= JOURNEY_STEP_MAX_S);
+  // Frames of 5 s from the start: one frame at the fade's very edge (the web alone, at its closest), then at least two
+  // strictly inside the fade, so it is seen blending.
+  let t = 0;
+  let inside = 0;
+  let edge = false;
+  for (let k = 0; k < 50 && t < hi; k++) {
+    t = journeyStep(p, t, 5);
+    if (Math.abs(t - (lo - SEAM_HOLD_S)) < 1e-12) edge = true;
+    if (t > lo && t < hi) inside++;
+  }
+  assert.ok(edge, "a frame at the fade's edge");
+  assert.equal(journeyAt(p, lo - SEAM_HOLD_S).views.length, 1, "at the edge the level above is still alone");
+  assert.ok(inside >= 2, `frames inside the fade [${lo}, ${hi}]: ${inside}`);
 });

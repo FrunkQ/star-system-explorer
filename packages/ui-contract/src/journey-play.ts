@@ -61,6 +61,35 @@ export function levelShows(a: boolean | LevelAnswer | undefined, how: PlayHow, w
 }
 
 /**
+ * The longest step the journey's clock takes in one frame, s. Past it a frame is a stall (a tab left and come back to),
+ * not a slow device, and the journey does not jump on.
+ */
+export const JOURNEY_STEP_MAX_S = 1;
+
+/**
+ * Where the journey's clock goes in one frame that took `dt_s` of the page's time: on at the page's pace, so a slow
+ * device plays the journey at its real length rather than in slow motion. Never past a seam unseen: the last frame
+ * before a fade lands at its very edge (the level above at its closest, alone), and the fade is crossed in thirds, so
+ * every level blends into the next on every device (the fade is the journey's picture, never a cut).
+ * Before, each frame moved the clock at most 0.1 s: on a software GPU the web's glowing True (V9w4) drew a frame in
+ * about 0.75 s, seconds on CI, and the journey played seven or more times slower than it is (journey e2e's seam waits,
+ * red on main from 18 Dec 2026).
+ */
+export function journeyStep(plan: JourneyPlan, t: number, dt_s: number): number {
+  let next = t + Math.max(0, Math.min(JOURNEY_STEP_MAX_S, dt_s));
+  for (const s of plan.seams) {
+    const [lo, hi] = s.fade;
+    const third = (hi - lo) / 3;
+    if (!(third > 0)) continue;
+    const edge = lo - SEAM_HOLD_S;
+    // Arriving at a fade: a frame at its edge first, then into it a third at a time.
+    if (t < edge && next > edge) next = edge;
+    else if (t >= edge && t < hi) next = Math.min(next, Math.max(t, lo) + third);
+  }
+  return next;
+}
+
+/**
  * How far the player may go while views are still reading (design 5.4): never into the fade of a rung whose view
  * cannot be shown. The first rung that does not pass holds the journey just before its seam; when it is the first
  * rung of all, the journey holds at its start. `ready[i]` is the port's answer for `plan.path[i]` (true for proper).
