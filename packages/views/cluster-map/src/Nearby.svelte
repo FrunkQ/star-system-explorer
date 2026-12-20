@@ -223,7 +223,8 @@
     // The slider snaps to 0.01 Gyr steps from the first infall, so its last step may fall just short of the date.
     playT = read && v > read.t_gyr - 0.0101 ? null : v;
   };
-  onDestroy(() => raf());
+  // Closed: the faces still to read are let go (a closed map's reads queued in front of the next one's).
+  onDestroy(() => (raf(), fgen++));
   const shownPaths = $derived(read && R <= 2 ? read.paths : []);
   // While playing (or held at a past time) the satellites are drawn from their paths; at the sky's date they are the
   // sky's own galaxies, and the paths give only streams and the picked one's orbit.
@@ -339,7 +340,7 @@
     void (async () => {
       for (const g of todo) {
         const c = cellHalo(g.address)!;
-        const r = await session.galaxyChart({ cell: c.cell, halo: c.halo });
+        const r = await session.galaxyChart({ cell: c.cell, halo: c.halo }, { background: true });
         if (gen !== fgen) return;
         faces = { ...faces, [g.address]: r.ok ? faceOf(r.chart) : "failed" };
       }
