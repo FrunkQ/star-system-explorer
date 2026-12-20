@@ -157,3 +157,36 @@ test("a world's quick ground goes ahead of queued sky reads, and comes coarse", 
     await k.close();
   }
 });
+
+test("a neighbour's face read ahead waits behind a screen's own ask", async () => {
+  // The galaxies nearby read their neighbours' faces ahead (a chart, then its light, each about a second on CI). Asked
+  // in the normal lane, the Grand Zoom opened again waited behind every one of them for its first answer and was not
+  // back within a minute (journey e2e, red on main from 19 Dec 2026). Read in the background, they go after it.
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const sent: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
+    const raw = k.client.callRaw.bind(k.client);
+    k.client.callRaw = async (req: string) => {
+      const q = JSON.parse(req) as { op: string };
+      sent.push(q.op);
+      if (q.op === "galaxy_chart" && holding) ((holding = false), await held);
+      return raw(req);
+    };
+    const faces = ["milky-way-like", "home"].map((halo) => s.galaxyChart({ halo }, { background: true }));
+    await new Promise((r) => setTimeout(r, 30));
+    const hash = s.stateHash();
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    const [h, ...charts] = await Promise.all([hash, ...faces]);
+    assert.ok(h.length > 0);
+    for (const c of charts) assert.ok(c.ok, JSON.stringify(c).slice(0, 300));
+    assert.equal(sent.indexOf("state_hash"), 1, `the screen's ask goes straight after the read already running: ${sent.join(", ")}`);
+    assert.equal(sent.filter((o) => o === "scene_node").length, 2, `each face reads its light: ${sent.join(", ")}`);
+  } finally {
+    await k.close();
+  }
+});
