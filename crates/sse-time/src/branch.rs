@@ -11,7 +11,7 @@
 //! Replay: the request is in the chronicle, so `replay` rebuilds every
 //! derived event from the authored ones and must arrive at the same head.
 
-use crate::epoch::{Ageing, AgeingRun, SystemSpec, TimeEvent, TimeSettings};
+use crate::epoch::{Ageing, AgeingRun, Snapshot, SystemSpec, TimeEvent, TimeSettings};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     kinds, Chronicle, Event, EventBody, Evidence, Payload, Publisher, SessionStamp, UniverseTime,
@@ -80,68 +80,10 @@ fn derived(
     first: u64,
 ) -> Result<Vec<Event>, String> {
     let sp = &req.system;
-    let star = addr(&sp.star_address)?;
-    let planets: Vec<Address> = sp
-        .planets
-        .iter()
-        .map(|p| addr(&p.address))
-        .collect::<Result<_, _>>()?;
     let mut out: Vec<(UniverseTime, u8, EventBody)> = Vec::new();
     for snap in &run.snapshots {
         let at = universe_time(sp, snap.age_myr);
-        let mut set = BTreeMap::new();
-        let s = &snap.star;
-        // The same names and SI units as adoption writes (kernel
-        // `adopt::aged_event`): the snapshot's solar units and au converted
-        // here. Before the fact table these wrote star.luminosity in L_sun
-        // (the name adoption holds in W), star.mass and star.radius in solar
-        // units, and orbit.a/e/i (au, degrees) beside the orbit.* facts.
-        let sf: BTreeMap<String, Value> = [
-            ("star.phase", Value::Text(s.phase.clone())),
-            (
-                "star.luminosity",
-                Value::Float(
-                    s.luminosity * sse_physics::constant_or_base("L_sun").expect("sheet row L_sun"),
-                ),
-            ),
-            (
-                "body.radius",
-                Value::Float(
-                    s.radius_rsun
-                        * sse_physics::constant_or_base("R_sun").expect("sheet row R_sun"),
-                ),
-            ),
-            ("star.effective_temperature", Value::Float(s.teff)),
-            (
-                "body.mass",
-                Value::Float(
-                    s.mass * sse_physics::constant_or_base("M_sun").expect("sheet row M_sun"),
-                ),
-            ),
-            ("star.colour", Value::Text(s.colour.clone())),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect();
-        set.insert(star.clone(), sf);
-        for (p, a) in snap.planets.iter().zip(&planets) {
-            let mut f = BTreeMap::new();
-            f.insert("body.engulfed".to_string(), Value::Bool(p.engulfed));
-            if !p.engulfed {
-                f.insert(
-                    "orbit.semi_major_axis".to_string(),
-                    Value::Float(p.a_au * AU),
-                );
-                f.insert("orbit.eccentricity".to_string(), Value::Float(p.e));
-                f.insert(
-                    "orbit.inclination".to_string(),
-                    Value::Float(p.i_deg * m::PI / 180.0),
-                );
-            }
-            set.insert(a.clone(), f);
-        }
-        let mut subject = vec![star.clone()];
-        subject.extend(planets.iter().cloned());
+        let (set, subject) = snapshot_facts(sp, snap)?;
         out.push((
             at,
             1,
@@ -176,6 +118,84 @@ fn derived(
         .collect()
 }
 
+/// BV4: one step of an ageing run as facts, the one writer both a
+/// look-ahead's snapshots and a kept look-ahead's write-back use: the star's
+/// state in SI (the snapshot's solar units converted by the data sheet in
+/// force, the same names adoption writes), each planet's orbit, a swallowed
+/// planet only `body.engulfed`, a planet set loose only `body.unbound` (its
+/// last orbit no longer describes anything). A planet's moons step with it:
+/// swallowed with it, set loose with it. Returns the facts and the subjects,
+/// star first, then each planet and the moons that moved with it.
+pub fn snapshot_facts(
+    sp: &SystemSpec,
+    snap: &Snapshot,
+) -> Result<(sse_core::body::Facts, Vec<Address>), String> {
+    let sheet =
+        |id: &str| sse_physics::constant_or_base(id).ok_or_else(|| format!("no sheet row {id}"));
+    let star = addr(&sp.star_address)?;
+    let s = &snap.star;
+    let mut set = BTreeMap::new();
+    let sf: BTreeMap<String, Value> = [
+        ("star.phase", Value::Text(s.phase.clone())),
+        (
+            "star.luminosity",
+            Value::Float(s.luminosity * sheet("L_sun")?),
+        ),
+        ("body.radius", Value::Float(s.radius_rsun * sheet("R_sun")?)),
+        ("star.effective_temperature", Value::Float(s.teff)),
+        ("body.mass", Value::Float(s.mass * sheet("M_sun")?)),
+        ("star.colour", Value::Text(s.colour.clone())),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+    set.insert(star.clone(), sf);
+    let mut subject = vec![star];
+    for p in &snap.planets {
+        let a = addr(&p.address)?;
+        let mut f = BTreeMap::new();
+        f.insert("body.engulfed".to_string(), Value::Bool(p.engulfed));
+        if p.unbound {
+            f.insert("body.unbound".to_string(), Value::Bool(true));
+        } else if !p.engulfed {
+            f.insert(
+                "orbit.semi_major_axis".to_string(),
+                Value::Float(p.a_au * AU),
+            );
+            f.insert("orbit.eccentricity".to_string(), Value::Float(p.e));
+            f.insert(
+                "orbit.inclination".to_string(),
+                Value::Float(p.i_deg * m::PI / 180.0),
+            );
+        }
+        set.insert(a.clone(), f);
+        subject.push(a);
+        if p.engulfed || p.unbound {
+            let key = if p.engulfed {
+                "body.engulfed"
+            } else {
+                "body.unbound"
+            };
+            for moon in moons_of(sp, &p.address) {
+                let ma = addr(moon)?;
+                let mut f = BTreeMap::new();
+                f.insert(key.to_string(), Value::Bool(true));
+                set.insert(ma.clone(), f);
+                subject.push(ma);
+            }
+        }
+    }
+    Ok((set, subject))
+}
+
+/// The moons a planet's spec carries (BV4), by address.
+fn moons_of<'s>(sp: &'s SystemSpec, planet: &'s str) -> impl Iterator<Item = &'s String> {
+    sp.planets
+        .iter()
+        .filter(move |p| p.address == planet)
+        .flat_map(|p| p.moons.iter())
+}
+
 impl TimeEvent {
     fn age_myr_time(&self, sp: &SystemSpec) -> UniverseTime {
         universe_time(sp, self.age_myr)
@@ -193,7 +213,12 @@ fn named(e: &TimeEvent, sp: &SystemSpec, request_id: ContentHash) -> Result<Even
     if e.kind == "engulfed" {
         let mut f = BTreeMap::new();
         f.insert("body.engulfed".to_string(), Value::Bool(true));
-        set.insert(addr(&e.subjects[0])?, f);
+        let swallowed = addr(&e.subjects[0])?;
+        // Its moons go down with it (BV4: moons step with their planet).
+        for moon in moons_of(sp, &e.subjects[0]) {
+            set.insert(addr(moon)?, f.clone());
+        }
+        set.insert(swallowed, f);
     }
     Ok(EventBody {
         kind: format!("time.{}", e.kind),

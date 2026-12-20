@@ -1101,6 +1101,7 @@ dependencies = [
  "sse-formation",
  "sse-pack",
  "sse-physics",
+ "ts-rs",
 ]
 
 [[package]]

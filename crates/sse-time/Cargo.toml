@@ -18,3 +18,9 @@ sse-physics.workspace = true
 sse-flow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# BV4: the snapshot shapes are the protocol's own (`FateSnapshot`, `FateStar`,
+# `FatePlanet`); the kernel turns this on to write their TypeScript.
+ts-rs = { version = "=12.0.1", features = ["serde-json-impl"], optional = true }
+
+[features]
+ts = ["dep:ts-rs"]

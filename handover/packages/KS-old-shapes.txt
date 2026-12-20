@@ -73,7 +73,7 @@ years crates/sse-kernel/src/lab_giant.rs 8
 years crates/sse-kernel/src/levels.rs 2
 years crates/sse-kernel/src/life.rs 33
 years crates/sse-kernel/src/local_stars.rs 6
-years crates/sse-kernel/src/ops/chronicle.rs 33
+years crates/sse-kernel/src/ops/chronicle.rs 30
 years crates/sse-kernel/src/ops/flight.rs 1
 years crates/sse-kernel/src/ops/ground.rs 3
 years crates/sse-kernel/src/ops/maps.rs 31
@@ -81,7 +81,7 @@ years crates/sse-kernel/src/ops/stars.rs 12
 years crates/sse-kernel/src/ops/systems.rs 10
 years crates/sse-kernel/src/ops/things.rs 2
 years crates/sse-kernel/src/place_chain.rs 8
-years crates/sse-kernel/src/protocol.rs 34
+years crates/sse-kernel/src/protocol.rs 33
 years crates/sse-kernel/src/reference.rs 1
 years crates/sse-kernel/src/sky.rs 16
 years crates/sse-kernel/src/sky_deaths.rs 44
@@ -174,7 +174,6 @@ bodies crates/sse-cosmos/src/birth.rs 1
 bodies crates/sse-formation/src/describe.rs 1
 bodies crates/sse-formation/src/early.rs 1
 bodies crates/sse-formation/src/lifeline.rs 1
-bodies crates/sse-kernel/src/protocol.rs 1
 bodies crates/sse-light/src/emit.rs 1
 bodies crates/sse-light/src/feed.rs 1
 bodies crates/sse-light/src/paths.rs 1

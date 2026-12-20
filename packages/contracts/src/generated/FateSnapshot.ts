@@ -3,10 +3,12 @@ import type { FatePlanet } from "./FatePlanet";
 import type { FateStar } from "./FateStar";
 
 /**
- * The system at one step of a look-ahead.
+ * The system at one step (the protocol's `FateSnapshot` is this type).
  */
 export type FateSnapshot = { age_myr: number, 
 /**
- * When, whole universe seconds from the origin.
+ * When, whole universe seconds from the origin: the star's birth
+ * second plus its age (`branch::universe_time`). Past 2^53: read it
+ * from the digits.
  */
 at_s: bigint, star: FateStar, planets: Array<FatePlanet>, };

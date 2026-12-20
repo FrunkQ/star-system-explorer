@@ -27,6 +27,8 @@ mod aged_pairs_tests;
 #[cfg(test)]
 mod binary_tests;
 #[cfg(test)]
+mod body_step_tests;
+#[cfg(test)]
 mod flow_tests;
 #[cfg(test)]
 mod gaia_scoreboard_tests;

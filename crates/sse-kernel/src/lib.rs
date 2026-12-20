@@ -27,6 +27,8 @@ mod block_maker_tests;
 #[cfg(test)]
 mod body_result_tests;
 #[cfg(test)]
+mod body_step_tests;
+#[cfg(test)]
 mod body_view_tests;
 #[cfg(test)]
 mod budget_tests;

@@ -95,6 +95,12 @@ pub struct PlanetSpec {
     /// Has surface oceans that a runaway greenhouse would boil away.
     #[serde(default)]
     pub oceans: bool,
+    /// BV4: the bodies that go round this planet, at any depth (its moons,
+    /// their moons), by address. They step with it: swallowed when it is
+    /// swallowed, carried where it is carried. The kernel fills them from the
+    /// one body view (`sse_core::body::Bodies::year_of`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moons: Vec<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -132,9 +138,15 @@ pub struct SystemSpec {
     pub seed: Option<String>,
 }
 
+/// BV4: one planet at one step: the one shape the ageing run, the
+/// chronicle's snapshots, the write-back and the screens all read (the
+/// protocol's `FatePlanet` is this type).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "FatePlanet"))]
 pub struct PlanetNow {
     pub name: String,
+    /// Its address, as its spec gives it: what a screen matches it by.
+    pub address: String,
     pub a_au: f64,
     pub e: f64,
     pub i_deg: f64,
@@ -142,12 +154,17 @@ pub struct PlanetNow {
     pub engulfed: bool,
     /// BX2: set loose by the star's collapse (its orbit no longer bound).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub unbound: bool,
 }
 
+/// BV4: the star at one step, in solar units (the protocol's `FateStar` is
+/// this type).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "FateStar"))]
 pub struct StarNow {
     pub phase: String,
+    /// Solar units.
     pub luminosity: f64,
     pub radius_rsun: f64,
     pub teff: f64,
@@ -156,10 +173,16 @@ pub struct StarNow {
     pub rgb: [u8; 3],
 }
 
-/// The system at one step.
+/// The system at one step (the protocol's `FateSnapshot` is this type).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "FateSnapshot"))]
 pub struct Snapshot {
     pub age_myr: f64,
+    /// When, whole universe seconds from the origin: the star's birth
+    /// second plus its age (`branch::universe_time`). Past 2^53: read it
+    /// from the digits.
+    #[cfg_attr(feature = "ts", ts(type = "bigint"))]
+    pub at_s: i64,
     pub star: StarNow,
     pub planets: Vec<PlanetNow>,
 }
@@ -893,11 +916,13 @@ impl<'a> Ageing<'a> {
     fn snapshot(&self, t: f64, live: &[Live]) -> Snapshot {
         Snapshot {
             age_myr: t,
+            at_s: crate::branch::universe_time(self.spec, t).s,
             star: self.star_now(t),
             planets: live
                 .iter()
                 .map(|x| PlanetNow {
                     name: x.spec.name.clone(),
+                    address: x.spec.address.clone(),
                     a_au: x.p.a,
                     e: x.p.e,
                     i_deg: x.p.i / DEG,

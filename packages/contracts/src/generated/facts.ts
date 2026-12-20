@@ -51,6 +51,7 @@ export const FACTS = {
   "body.surface_field": { shape: "number", unit: "T", stability: "settled", describes: "magnetic field strength at the surface (equator)" },
   "body.surface_gravity": { shape: "number", unit: "m s-2", stability: "settled", describes: "gravity at the surface" },
   "body.thermal_inflation": { shape: "number", unit: "1", stability: "settling", describes: "a giant's radius inflation from its own heat, as a factor" },
+  "body.unbound": { shape: "flag", stability: "settled", describes: "set loose from its star: its orbit no longer bound (it has left the system)" },
   "campaign.calendars": { shape: "text", stability: "settling", describes: "the campaign's calendars (JSON text)" },
   "campaign.now": { shape: "number", unit: "s", stability: "settled", describes: "the campaign clock" },
   "class": { shape: "any", stability: "settling", describes: "a class the GM gave it, a word or a list of words; a label, never a physics input" },

@@ -369,9 +369,14 @@ impl Kernel {
                 )
             })?,
         };
-        let spec: sse_time::epoch::SystemSpec = serde_json::from_value(system)
+        let mut spec: sse_time::epoch::SystemSpec = serde_json::from_value(system)
             .map_err(|e| err("bad_system", format!("system: {e}")))?;
+        // BV4: moons step with their planets, named from the open universe's
+        // facts before the request is stored, so a replay ages the same.
         let u = self.universe()?;
+        let mut now = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        crate::withdraw::drop_withdrawn(&mut now.facts);
+        crate::adopt::with_moons(&mut spec, &now.facts);
         let a: Address = spec
             .system
             .parse()
@@ -413,35 +418,7 @@ impl Kernel {
                 numbers: e.numbers.clone(),
             })
             .collect();
-        let snapshots = look
-            .run
-            .snapshots
-            .iter()
-            .map(|s| FateSnapshot {
-                age_myr: s.age_myr,
-                at_s: date(s.age_myr),
-                star: FateStar {
-                    phase: s.star.phase.clone(),
-                    luminosity: s.star.luminosity,
-                    radius_rsun: s.star.radius_rsun,
-                    teff: s.star.teff,
-                    mass: s.star.mass,
-                    colour: s.star.colour.clone(),
-                    rgb: s.star.rgb,
-                },
-                planets: s
-                    .planets
-                    .iter()
-                    .map(|p| FatePlanet {
-                        name: p.name.clone(),
-                        a_au: p.a_au,
-                        e: p.e,
-                        i_deg: p.i_deg,
-                        engulfed: p.engulfed,
-                    })
-                    .collect(),
-            })
-            .collect();
+        let snapshots = look.run.snapshots.clone();
         let id = look.branch.hex();
         let label = u
             .chronicle
