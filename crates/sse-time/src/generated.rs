@@ -119,6 +119,9 @@ pub fn planet_spec(
         varpi_deg,
         mean_longitude_deg: 360.0 * u(3),
         oceans: w.envelope != Envelope::Giant && !w.desiccated && w.surface_water_oceans > 0.01,
+        // Formation grows no moons; the kernel names a world's moons from
+        // the facts when it ages the system (BV4).
+        moons: vec![],
     }
 }
 

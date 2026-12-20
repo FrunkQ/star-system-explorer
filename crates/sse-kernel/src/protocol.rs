@@ -7660,40 +7660,9 @@ pub struct FateEvent {
     pub numbers: BTreeMap<String, f64>,
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct FateStar {
-    pub phase: String,
-    /// Solar units.
-    pub luminosity: f64,
-    pub radius_rsun: f64,
-    pub teff: f64,
-    pub mass: f64,
-    pub colour: String,
-    pub rgb: [u8; 3],
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct FatePlanet {
-    pub name: String,
-    pub a_au: f64,
-    pub e: f64,
-    pub i_deg: f64,
-    pub engulfed: bool,
-}
-
-/// The system at one step of a look-ahead.
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct FateSnapshot {
-    pub age_myr: f64,
-    /// When, whole universe seconds from the origin.
-    #[ts(type = "bigint")]
-    pub at_s: i64,
-    pub star: FateStar,
-    pub planets: Vec<FatePlanet>,
-}
+/// BV4: a look-ahead's star, planets and steps are the time crate's own
+/// shapes, one type from the ageing run to the screen.
+pub use sse_time::epoch::{PlanetNow as FatePlanet, Snapshot as FateSnapshot, StarNow as FateStar};
 
 /// A pack stack change recorded in the open universe.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]

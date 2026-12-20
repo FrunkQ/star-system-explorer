@@ -1,0 +1,1 @@
+BV4: an ageing run's snapshots now carry their date and each planet's address (one snapshot shape from the time crate to the screen), so the time goldens' run digests move; a kept look-ahead's write-back now writes the star's colour, a planet set loose is written body.unbound with no orbit, and a swallowed or loosed planet's moons go with it.

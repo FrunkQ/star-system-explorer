@@ -45,6 +45,7 @@
     {"id": "body.surface_field", "shape": "number", "unit": "T", "on": ["body"], "stability": "settled", "describes": "magnetic field strength at the surface (equator)"},
     {"id": "body.surface_gravity", "shape": "number", "unit": "m s-2", "on": ["body"], "stability": "settled", "describes": "gravity at the surface"},
     {"id": "body.thermal_inflation", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "a giant's radius inflation from its own heat, as a factor"},
+    {"id": "body.unbound", "shape": "flag", "on": ["body"], "stability": "settled", "describes": "set loose from its star: its orbit no longer bound (it has left the system)"},
     {"id": "budget.*", "shape": "number", "unit": "1", "stability": "internal", "describes": "a budget count left (collapse)", "owner": "collapse engine"},
     {"id": "campaign.calendars", "shape": "text", "on": ["u"], "stability": "settling", "describes": "the campaign's calendars (JSON text)", "owner": "time pipeline"},
     {"id": "campaign.now", "shape": "number", "unit": "s", "on": ["u"], "stability": "settled", "describes": "the campaign clock"},

@@ -100,6 +100,8 @@ pub struct BodyView<'f> {
     pub orbit: Option<Orbit>,
     /// Swallowed by its star (`body.engulfed`).
     pub engulfed: bool,
+    /// Set loose from its star (`body.unbound`): it has left the system.
+    pub unbound: bool,
 }
 
 impl<'f> BodyView<'f> {
@@ -120,7 +122,14 @@ impl<'f> BodyView<'f> {
                     peri_rad: f("orbit.argument_of_periapsis").unwrap_or(0.0),
                 }),
             engulfed: row.get("body.engulfed") == Some(&Value::Bool(true)),
+            unbound: row.get("body.unbound") == Some(&Value::Bool(true)),
         }
+    }
+
+    /// Still in the system: neither swallowed by its star nor set loose
+    /// (BV4: a look-ahead writes either, and moons go with their planet).
+    pub fn here(&self) -> bool {
+        !self.engulfed && !self.unbound
     }
 
     /// kg, when stated and above 0. Read from the row each time: the view

@@ -570,8 +570,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   const system = r.system;
   const role = (a: string) => str(a, "v3.roleHint") ?? (str(a, "body.kind") ? str(a, "body.kind")! : /\/star:/.test(a) ? "star" : a.includes("/craft:") ? "construct" : a.includes("/cloud:") ? "belt" : "planet");
   const inside = starsFirst(Object.keys(facts).filter((a) => a.startsWith(system + "/")), role);
-  const engulfed = (a: string) => val(a, "body.engulfed") === true;
-  const bodies = inside.filter((a) => !engulfed(a) && (num(a, "body.mass") !== undefined || role(a) !== "planet"));
+  // Swallowed by its star, or set loose by its collapse (BV4): gone from the system.
+  const gone = (a: string) => val(a, "body.engulfed") === true || val(a, "body.unbound") === true;
+  const bodies = inside.filter((a) => !gone(a) && (num(a, "body.mass") !== undefined || role(a) !== "planet"));
   const stars = bodies.filter((a) => role(a) === "star");
   // The primary goes round nothing. A catalogued companion (a door's sheet) has no record parent either, only its
   // orbit host, so a star without a parent is not enough: in Alpha Centauri, B's address sorts before A's.

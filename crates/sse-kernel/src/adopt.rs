@@ -831,8 +831,10 @@ fn adopt_formation(
 // ------------------------------------------------------------- write-back
 
 /// The aged state of a committed look-ahead as facts, at the snapshot at or
-/// before `move_now_myr` (else the last snapshot). Engulfed worlds get only
-/// `body.engulfed`.
+/// before `move_now_myr` (else the last snapshot), written by the one
+/// snapshot writer (`sse_time::branch::snapshot_facts`): engulfed worlds get
+/// only `body.engulfed`, worlds set loose only `body.unbound`, and their
+/// moons go with them.
 pub(crate) fn aged_event(
     ch: &Chronicle,
     look: &sse_time::branch::LookAhead,
@@ -848,32 +850,9 @@ pub(crate) fn aged_event(
     let Some(snap) = snap else {
         return Ok(None);
     };
-    let addr = |s: &str| -> Result<Address, Response> {
-        s.parse().map_err(|e| err("bad_address", format!("{e}")))
-    };
-    let mut set: Facts = BTreeMap::new();
-    let s = &snap.star;
-    let star = addr(&sp.star_address)?;
-    let mut row = BTreeMap::new();
-    row.insert("body.mass".to_string(), f(s.mass * M_SUN_KG));
-    row.insert("body.radius".to_string(), f(s.radius_rsun * R_SUN));
-    row.insert("star.effective_temperature".to_string(), f(s.teff));
-    row.insert("star.luminosity".to_string(), f(s.luminosity * L_SUN));
-    row.insert("star.phase".to_string(), t(&s.phase));
-    set.insert(star.clone(), row);
-    let mut subject = vec![star];
-    for (p, spec) in snap.planets.iter().zip(&sp.planets) {
-        let a = addr(&spec.address)?;
-        let mut row = BTreeMap::new();
-        row.insert("body.engulfed".to_string(), Value::Bool(p.engulfed));
-        if !p.engulfed {
-            row.insert("orbit.semi_major_axis".to_string(), f(p.a_au * AU));
-            row.insert("orbit.eccentricity".to_string(), f(p.e));
-            row.insert("orbit.inclination".to_string(), f(deg(p.i_deg)));
-        }
-        set.insert(a.clone(), row);
-        subject.push(a);
-    }
+    // BV4: the one writer a look-ahead's own snapshots use too.
+    let (set, subject) =
+        sse_time::branch::snapshot_facts(sp, snap).map_err(|e| err("bad_address", e))?;
     let at = sse_time::branch::universe_time(sp, snap.age_myr);
     let data = json_value(&serde_json::json!({"age_myr": snap.age_myr}))?;
     let e = event(
@@ -943,59 +922,55 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
     let row = facts.get(system)?;
     let age_s = row.get("system.age").and_then(as_f64)?;
     let age_myr = age_s / JULIAN_YEAR / 1.0e6;
-    let (star, star_row) = facts.iter().find(|(a, r)| {
-        system.contains(a)
-            && r.contains_key("star.effective_temperature")
-            && r.contains_key("body.mass")
-            && !r.contains_key("orbit.host")
+    // BV4: the one body view's rules: the primary is the star (`is_star`)
+    // with a mass that goes round no other body under the system; its planets
+    // are the bodies whose host (`host_of`) it is.
+    let view = sse_core::body::Bodies::of(facts, system);
+    let star_view = view.iter().find(|v| {
+        v.star
+            && v.mass_kg().is_some()
+            && view.host(&v.address).is_none_or(|h| h.address == *system)
     })?;
+    let star_row = star_view.row;
     let present = anchor_s(star_row).unwrap_or_else(crate::clock::present_s);
     let birth_s = match row.get(BIRTH_FIELD) {
         Some(Value::Int(i)) => i64::try_from(*i).ok(),
         _ => None,
     }
     .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
-    let star_mass = as_f64(&star_row["body.mass"])? / M_SUN_KG;
+    let star_mass = star_view.mass_kg()? / M_SUN_KG;
     let z = row
         .get("star.metallicity_z")
         .and_then(as_f64)
         .unwrap_or(DEFAULT_Z);
-    let host = star.to_string();
-    let rad = |r: &BTreeMap<String, Value>, k: &str| {
-        r.get(k).and_then(as_f64).unwrap_or(0.0) * (180.0 / m::PI)
-    };
-    let mut planets: Vec<PlanetSpec> = facts
+    let host = star_view.address.to_string();
+    let mut planets: Vec<PlanetSpec> = view
         .iter()
-        .filter(|(a, r)| {
-            system.contains(a)
-                && r.get("orbit.host").and_then(as_text) == Some(host.as_str())
-                && r.get("body.engulfed") != Some(&Value::Bool(true))
-        })
-        .filter_map(|(a, r)| {
-            let a_m = r.get("orbit.semi_major_axis").and_then(as_f64)?;
-            let mass = r.get("body.mass").and_then(as_f64)?;
-            let node = rad(r, "orbit.ascending_node");
-            let varpi = node + rad(r, "orbit.argument_of_periapsis");
+        .filter(|v| v.host.as_ref() == Some(&star_view.address) && !v.star && v.here())
+        .filter_map(|v| {
+            let o = v.orbit?;
+            let mass = v.mass_kg()?;
+            let r = v.row;
+            let deg = |x: f64| x * (180.0 / m::PI);
+            let node = deg(o.node_rad);
+            let varpi = node + deg(o.peri_rad);
             Some(PlanetSpec {
-                name: crate::names::typed_common(r).unwrap_or_else(|| a.to_string()),
-                address: a.to_string(),
+                name: crate::names::typed_common(r).unwrap_or_else(|| v.address.to_string()),
+                address: v.address.to_string(),
                 mass_me: mass / M_EARTH_KG,
-                a_au: a_m / AU,
-                e: r.get("orbit.eccentricity")
-                    .and_then(as_f64)
-                    .unwrap_or(0.0)
-                    .clamp(0.0, 0.9),
-                i_deg: rad(r, "orbit.inclination"),
+                a_au: o.a_m / AU,
+                e: o.e.clamp(0.0, 0.9),
+                i_deg: deg(o.i_rad),
                 node_deg: node,
                 varpi_deg: varpi,
-                mean_longitude_deg: varpi + rad(r, "orbit.mean_anomaly_at_epoch"),
+                mean_longitude_deg: varpi
+                    + deg(v.num("orbit.mean_anomaly_at_epoch").unwrap_or(0.0)),
                 // Formation adoption writes whether there are oceans; imports
                 // and the catalogue (base-sol's Earth) write how much surface
                 // water in Earth oceans. Either one means seas the star can boil.
                 oceans: r.get("body.oceans") == Some(&Value::Bool(true))
-                    || r.get("hydrosphere.water_mass")
-                        .and_then(as_f64)
-                        .is_some_and(|x| x > 0.0),
+                    || v.num("hydrosphere.water_mass").is_some_and(|x| x > 0.0),
+                moons: moons_in(&view, &v.address),
             })
         })
         .collect();
@@ -1013,6 +988,35 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         sources: "facts of the open universe".into(),
         seed: None,
     })
+}
+
+/// BV4: the bodies whose year is `planet`'s (its moons and theirs, at any
+/// depth), by address, in address order: they step with it in a look-ahead.
+pub(crate) fn moons_in(view: &sse_core::body::Bodies, planet: &Address) -> Vec<String> {
+    view.iter()
+        .filter(|v| v.address != *planet && v.here())
+        .filter(|v| {
+            view.year_of(&v.address)
+                .is_some_and(|y| y.address == *planet)
+        })
+        .map(|v| v.address.to_string())
+        .collect()
+}
+
+/// BV4: a spec's planets carry their moons from the open universe's facts,
+/// whoever wrote the spec (a screen's spec names planets only).
+pub(crate) fn with_moons(spec: &mut SystemSpec, facts: &Facts) {
+    let Ok(system) = spec.system.parse::<Address>() else {
+        return;
+    };
+    let view = sse_core::body::Bodies::of(facts, &system);
+    for p in &mut spec.planets {
+        if p.moons.is_empty() {
+            if let Ok(a) = p.address.parse::<Address>() {
+                p.moons = moons_in(&view, &a);
+            }
+        }
+    }
 }
 
 /// Surface bodies from facts (imported or authored systems): planets and
@@ -1138,7 +1142,7 @@ fn shade_of(
             }
             continue;
         }
-        if sse_core::body::is_star(r) || r.get("body.engulfed") == Some(&Value::Bool(true)) {
+        if sse_core::body::is_star(r) || !sse_core::body::BodyView::read(x, r).here() {
             continue;
         }
         if let (Some(rm), Some(d)) = (
@@ -1248,7 +1252,7 @@ pub(crate) fn bodies_from_facts(
     let views = sse_core::body::Bodies::of(facts, &system);
     for v in views.iter() {
         let (a, r) = (&v.address, v.row);
-        if *a == star || v.star || v.engulfed {
+        if *a == star || v.star || !v.here() {
             continue;
         }
         // A body goes round a star or another body, never the system itself.

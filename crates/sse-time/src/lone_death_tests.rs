@@ -3,7 +3,7 @@ use crate::epoch::{Ageing, SystemSpec};
 use crate::scenario;
 
 /// The Sun's system round a heavier star, with only the planets given.
-fn round(star_mass: f64, keep: &[&str]) -> SystemSpec {
+pub(crate) fn round(star_mass: f64, keep: &[&str]) -> SystemSpec {
     let mut sp = scenario::solar_system();
     sp.star_mass = star_mass;
     sp.age_myr = 1.0;

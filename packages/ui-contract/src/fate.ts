@@ -18,6 +18,8 @@ export interface PlanetSpec {
   varpi_deg: number;
   mean_longitude_deg: number;
   oceans?: boolean;
+  /** BV4: its moons' addresses; the kernel fills them from the facts when left out. */
+  moons?: string[];
 }
 export interface SystemSpec {
   name: string;
@@ -53,10 +55,14 @@ export interface FateStar {
 }
 export interface FatePlanet {
   name: string;
+  /** Its address: what a snapshot's planet is matched by (two worlds may share a name). */
+  address: string;
   a_au: number;
   e: number;
   i_deg: number;
   engulfed: boolean;
+  /** Set loose by its star's collapse: it has left the system. */
+  unbound?: boolean;
 }
 export interface FateSnapshot {
   age_myr: number;
@@ -156,7 +162,7 @@ export const PHASE_WORDS: Record<string, string> = { "main sequence": "main-sequ
  */
 export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot): SystemScene {
   const star = primaryOf(scene);
-  const byName = new Map(snap.planets.map((p) => [p.name, p]));
+  const byAddress = new Map(snap.planets.map((p) => [p.address, p]));
   const beyond = snap.age_myr > r.now_myr + r.horizon_myr;
   const subjects = scene.subjects
     .map((s) => {
@@ -173,14 +179,15 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
           tags: s.tags.filter((t) => !t.startsWith("spectral:")),
         };
       }
-      const p = byName.get(s.label);
+      const p = byAddress.get(s.address);
       if (!p || !s.orbit) return s;
-      if (p.engulfed) return null;
+      // Swallowed by the star or set loose by its collapse: gone from the chart.
+      if (p.engulfed || p.unbound) return null;
       const facts = s.facts.map((f) => (f.field === "a_au" ? { ...f, value: sig(p.a_au), display: `${sig(p.a_au)} AU`, editable: false, source: "derived" as const } : f.field === "eccentricity" ? { ...f, value: sig(p.e, 2), display: String(sig(p.e, 2)), editable: false, source: "derived" as const } : { ...f, editable: false }));
       return { ...s, orbit: { ...s.orbit, a_au: p.a_au }, facts, stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
     })
     .filter((s): s is NonNullable<typeof s> => s !== null);
-  // Moons go with their planet: a moon of an engulfed planet goes too.
+  // Moons go with their planet: a moon of an engulfed or loosed planet goes too.
   const kept = new Set(subjects.map((s) => s.address));
   // Nothing in a look-ahead can be edited: it is a view of a branch.
   const live = subjects.filter((s) => !s.parent || s.parent === star?.address || kept.has(s.parent)).map((s) => ({ ...s, facts: s.facts.map((f) => (f.editable ? { ...f, editable: false } : f)) }));
