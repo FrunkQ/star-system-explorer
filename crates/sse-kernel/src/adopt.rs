@@ -1695,10 +1695,11 @@ pub(crate) fn worlds_at(
                 .filter(|(_, r)| r.get("body.engulfed") == Some(&Value::Bool(true)))
                 .map(|(a, _)| a)
                 .collect();
-            let bodies: Vec<sse_surface::Body> = sse_surface::bodies_of(run, s)
+            let mut bodies: Vec<sse_surface::Body> = sse_surface::bodies_of(run, s)
                 .into_iter()
                 .filter(|b| !gone.contains(&&b.address))
                 .collect();
+            facts_win(&mut bodies, &facts, &run_facts(run));
             ("formation", Some(spec), bodies)
         }
         None => {
@@ -1769,6 +1770,49 @@ pub(crate) fn worlds_at(
         shift_gyr,
         measured_myr,
     })
+}
+
+/// BV2, the one body view: a grown world's stored facts are the truth. The run
+/// still hands over what only formation knows (its makeup, when it formed,
+/// its mantle water), but where a stored fact now differs from what the run
+/// wrote at adoption (`handed`), it was edited by hand, and the edit wins:
+/// mass, solid radius (or radius), and the orbit's size and stretch. An
+/// unedited world is read exactly as the run gave it, to the bit.
+fn facts_win(bodies: &mut [sse_surface::Body], facts: &Facts, handed: &Facts) {
+    for b in bodies.iter_mut() {
+        let (Some(now), Some(then)) = (facts.get(&b.address), handed.get(&b.address)) else {
+            continue;
+        };
+        let edited = |k: &str| {
+            now.get(k)
+                .filter(|v| then.get(k) != Some(*v))
+                .and_then(as_f64)
+                .filter(|x| x.is_finite())
+        };
+        if let Some(m) = edited("body.mass").filter(|m| *m > 0.0) {
+            b.mass_earth = m / M_EARTH_KG;
+        }
+        if let Some(r) = edited("body.solid_radius")
+            .or_else(|| edited("body.radius"))
+            .filter(|r| *r > 0.0)
+        {
+            b.radius_earth = r / R_EARTH;
+        }
+        if let Some(a) = edited("orbit.semi_major_axis").filter(|a| *a > 0.0) {
+            let a_au = a / AU;
+            if let Some(o) = b.orbit.as_mut() {
+                o.a_au = a_au;
+            }
+            if let sse_surface::Climate::Star { a_au: at, .. } = &mut b.climate {
+                *at = a_au;
+            }
+        }
+        if let Some(e) = edited("orbit.eccentricity").filter(|e| (0.0..1.0).contains(e)) {
+            if let Some(o) = b.orbit.as_mut() {
+                o.e = e;
+            }
+        }
+    }
 }
 
 /// The calendar second a world's ground atlas is filed under: the date at
