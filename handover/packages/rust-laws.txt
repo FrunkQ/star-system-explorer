@@ -402,7 +402,6 @@ crates/sse-kernel/src/lib.rs::galaxy_events
 crates/sse-kernel/src/lib.rs::place_systems
 crates/sse-kernel/src/local_stars.rs::local_stars
 crates/sse-kernel/src/local_stars.rs::lsr
-crates/sse-kernel/src/nav.rs::from_system
 crates/sse-kernel/src/orbits.rs::axes_at
 crates/sse-kernel/src/orbits.rs::eccentric_anomaly
 crates/sse-kernel/src/orbits.rs::elements_from_state

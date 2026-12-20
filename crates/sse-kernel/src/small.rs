@@ -552,6 +552,40 @@ pub(crate) fn ring_ask_from_run(
     })
 }
 
+/// BV5: a ring's world read from its own facts on the one body view, when
+/// the ask's `key` names a world in the open universe with a mass and a
+/// radius: its host and, with them, the bodies that go round it as sculptors
+/// (a sculptor that is no body of the system stays as asked). Anything else
+/// is left as asked. A ring formation made is read from its run
+/// ([`ring_ask_from_run`]): the cloud is formation's alone.
+pub(crate) fn host_from_facts(ch: &sse_chronicle::Chronicle, ask: &mut sse_small::ring::RingAsk) {
+    let Ok(world) = ask.key.parse::<Address>() else {
+        return;
+    };
+    let Some(system) = crate::system_of(&world) else {
+        return;
+    };
+    let st = ch.state_at(sse_chronicle::UniverseTime::seconds(i64::MAX));
+    let mut facts = st.facts;
+    crate::withdraw::drop_withdrawn(&mut facts);
+    let view = sse_core::body::Bodies::of(&facts, &system);
+    let Some((host, mut sculptors)) = sse_small::ring::host_and_sculptors(&view, &world) else {
+        return;
+    };
+    sculptors.extend(
+        ask.sculptors
+            .iter()
+            .filter(|s| {
+                !s.id
+                    .parse::<Address>()
+                    .is_ok_and(|a| view.get(&a).is_some())
+            })
+            .cloned(),
+    );
+    ask.host = host;
+    ask.sculptors = sculptors;
+}
+
 /// `ring_structure`: one ring, whole (sse-small ring.rs).
 pub(crate) fn ring_structure(
     ask: &sse_small::ring::RingAsk,

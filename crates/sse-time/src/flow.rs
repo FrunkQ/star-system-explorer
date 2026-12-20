@@ -349,16 +349,12 @@ pub fn stream(q: f64, star: f64, rim: f64) -> StreamPath {
     }
 }
 
-/// What the disc builder is asked: a body fed by its companion (SI units).
+/// What the disc builder is asked: a body fed by its companion, in the
+/// feed's own shape (the fed star as `Compact`, its donor as
+/// `FeedSource::Companion`; BV5), with what only a pair knows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DiscAsk {
-    pub mass_kg: f64,
-    /// 0 for a black hole.
-    pub radius_m: f64,
-    pub rate_kg_s: f64,
-    pub separation_m: f64,
-    pub donor_mass_kg: f64,
-    pub donor: String,
+    pub feed: sse_light::feed::FeedAsk,
     /// GP6: the gas round the pair its jets push into, and how long it has
     /// been feeding, s (0 when not known).
     pub around: Around,
@@ -614,12 +610,19 @@ fn walk(
                     // A disc forms when the ring lies outside the fed star.
                     let built = if rc > star {
                         disc(&DiscAsk {
-                            mass_kg: fd.mass_msun * msun,
-                            radius_m: star,
-                            rate_kg_s: rate,
-                            separation_m: sep_m,
-                            donor_mass_kg: dn.mass_msun * msun,
-                            donor: dn.address.clone(),
+                            feed: sse_light::feed::FeedAsk {
+                                body: sse_light::feed::Compact {
+                                    mass_kg: fd.mass_msun * msun,
+                                    radius_m: star,
+                                    ..Default::default()
+                                },
+                                source: sse_light::feed::FeedSource::Companion {
+                                    rate_kg_s: rate,
+                                    separation_m: sep_m,
+                                    donor_mass_kg: dn.mass_msun * msun,
+                                    donor: Some(dn.address.clone()),
+                                },
+                            },
                             around,
                             feeding_s: fed_for,
                         })
@@ -756,9 +759,11 @@ pub fn heat_shape(shape: &mut RocheShape, teff_k: f64, round_w: f64, thin_w: f64
 /// GP6: what a pair read as it is now cannot know.
 pub const GIVING_STAND_IN: &str = "a pair read as it is now has no history: a main-sequence giver is taken as held at its lobe by the orbit's loss, a giant at the overflow fit no faster than its thermal timescale (its swelling, the real driver, is not known), and its thermal timescale is its whole mass's (its core is not in its facts)";
 
-/// GP5: one star of a pair as it is now (its facts), for [`flows_now`].
+/// GP5: one star of a pair as it is now (its facts), for [`flows_now`]. Not
+/// a step of an ageing run (that is [`crate::epoch::StarNow`]); named apart
+/// from it in BV5.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct StarNow {
+pub struct PairStar {
     pub address: String,
     pub mass_msun: f64,
     pub radius_rsun: f64,
@@ -777,8 +782,8 @@ pub struct StarNow {
 /// GP5: a pair as it is now: its two stars and their orbit.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PairNow {
-    pub a: StarNow,
-    pub b: StarNow,
+    pub a: PairStar,
+    pub b: PairStar,
     pub separation_au: f64,
     #[serde(default)]
     pub eccentricity: f64,
@@ -825,13 +830,13 @@ pub fn flows_now(
             return Err("a pair needs two masses and a separation above 0".into());
         }
         let peri = p.separation_au * (1.0 - p.eccentricity.clamp(0.0, 0.99)) * AU;
-        let compact = |s: &StarNow| {
+        let compact = |s: &PairStar| {
             matches!(
                 s.phase.as_str(),
                 "white dwarf" | "neutron star" | "black hole"
             )
         };
-        let fill = |me: &StarNow, other: &StarNow| -> Result<f64, String> {
+        let fill = |me: &PairStar, other: &PairStar| -> Result<f64, String> {
             if compact(me) {
                 return Ok(0.0);
             }
@@ -851,7 +856,7 @@ pub fn flows_now(
         };
         // GP6: the facts' own rate wins; else the stepper's rules, from the
         // pair's state (`pair::giving_now`).
-        let facts = |s: &StarNow| crate::pair::StarFacts {
+        let facts = |s: &PairStar| crate::pair::StarFacts {
             phase: crate::pair::phase_of(&s.phase),
             mass_msun: s.mass_msun,
             radius_rsun: s.radius_rsun,
@@ -873,7 +878,7 @@ pub fn flows_now(
             )?),
         };
         let rate = giving.as_ref().map_or(0.0, |g| g.rate_msun_yr);
-        let side = |s: &StarNow, f: f64| SideRow {
+        let side = |s: &PairStar, f: f64| SideRow {
             address: s.address.clone(),
             phase: s.phase.clone(),
             mass_msun: s.mass_msun,

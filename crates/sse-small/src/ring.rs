@@ -54,6 +54,50 @@ pub struct RingHost {
     pub rotation_period_s: Option<f64>,
 }
 
+impl RingHost {
+    /// The world as its own row reads, on the one body view (BV5): mass and
+    /// radius in SI, its J2 and day where on record. None without a mass and
+    /// a radius.
+    pub fn of(v: &sse_core::body::BodyView) -> Option<RingHost> {
+        Some(RingHost {
+            mass_kg: v.mass_kg()?,
+            radius_m: v.radius_m()?,
+            j2: v.num("body.j2").filter(|j| *j > 0.0),
+            flattening: None,
+            rotation_period_s: v
+                .num("body.rotation_period")
+                .filter(|d| d.is_finite() && *d != 0.0)
+                .map(f64::abs),
+        })
+    }
+}
+
+/// The ring's host and the bodies that go round it, read from the one body
+/// view (BV5): the host by its own row, and every body still there whose host
+/// it is ([`sse_core::body::host_of`]) with a mass and an orbit as a sculptor.
+/// None when the host has no row, mass or radius.
+pub fn host_and_sculptors(
+    bodies: &sse_core::body::Bodies,
+    host: &Address,
+) -> Option<(RingHost, Vec<Sculptor>)> {
+    let h = RingHost::of(bodies.get(host)?)?;
+    let sculptors = bodies
+        .iter()
+        .filter(|v| v.here() && v.host.as_ref() == Some(host))
+        .filter_map(|v| {
+            Some(Sculptor {
+                id: v.address.to_string(),
+                name: v
+                    .text("name")
+                    .map_or_else(|| v.address.to_string(), str::to_string),
+                a_m: v.orbit?.a_m,
+                mass_kg: v.mass_kg()?,
+            })
+        })
+        .collect();
+    Some((h, sculptors))
+}
+
 /// A body whose gravity shapes the ring: a moon round a world (or, later, a planet round a star's belt).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Sculptor {
@@ -128,6 +172,11 @@ pub struct RingAsk {
     pub key: String,
     #[serde(default)]
     pub variant: u64,
+    /// The world it goes round. When `key` names a world in the open
+    /// universe the kernel reads it, and the sculptors with it, from that
+    /// world's own facts (BV5, [`host_and_sculptors`]); what an ask gives
+    /// stands only for a world the universe does not hold.
+    #[serde(default)]
     pub host: RingHost,
     #[serde(default)]
     pub sculptors: Vec<Sculptor>,

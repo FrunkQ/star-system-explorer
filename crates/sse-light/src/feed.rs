@@ -79,9 +79,12 @@ pub enum FeedSource {
     },
 }
 
-/// A body that is (or may be) gaining matter.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct FeedAsk {
+/// A compact body as the light near it is read: the one shape the feed, the
+/// light paths (`paths::PathsAsk`) and a pair's disc (`sse_time::flow::DiscAsk`)
+/// share (track BV, BV5). Its numbers are the body's own, in SI; flattened
+/// into each ask, so a request names them beside its other fields.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Compact {
     pub mass_kg: f64,
     /// Its surface; 0 for a black hole (the horizon stands in).
     #[serde(default)]
@@ -91,6 +94,13 @@ pub struct FeedAsk {
     pub spin: f64,
     #[serde(default)]
     pub magnetic_moment_a_m2: f64,
+}
+
+/// A body that is (or may be) gaining matter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeedAsk {
+    #[serde(flatten)]
+    pub body: Compact,
     pub source: FeedSource,
 }
 
@@ -189,13 +199,13 @@ pub fn sizes(mass_kg: f64, spin: f64) -> Result<Sizes, String> {
 
 /// Work out the feed for a body.
 pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
-    if ask.mass_kg <= 0.0 {
+    if ask.body.mass_kg <= 0.0 {
         return Err("a feed needs a mass above zero".into());
     }
-    let s = sizes(ask.mass_kg, ask.spin)?;
+    let s = sizes(ask.body.mass_kg, ask.body.spin)?;
     let rg = s.gravitational_radius_m;
-    let surface = if ask.radius_m > 0.0 {
-        ask.radius_m
+    let surface = if ask.body.radius_m > 0.0 {
+        ask.body.radius_m
     } else {
         s.horizon_m
     };
@@ -223,7 +233,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
             donor_mass_kg,
             donor,
         } => {
-            let q = donor_mass_kg / ask.mass_kg;
+            let q = donor_mass_kg / ask.body.mass_kg;
             let rout = run_block("sse.feed.disc_outer_edge", &[*separation_m, q])?[0];
             blocks.push("sse.feed.disc_outer_edge".into());
             why.push(format!(
@@ -240,7 +250,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
             let out = run_block(
                 "sse.feed.capture_from_surroundings",
                 &[
-                    ask.mass_kg,
+                    ask.body.mass_kg,
                     *gas_density_kg_m3,
                     *sound_speed_m_s,
                     *relative_speed_m_s,
@@ -261,11 +271,11 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
     let edge = run_block(
         "sse.feed.inner_edge",
         &[
-            ask.mass_kg,
+            ask.body.mass_kg,
             surface,
             s.last_stable_orbit_m,
             rate,
-            ask.magnetic_moment_a_m2,
+            ask.body.magnetic_moment_a_m2,
         ],
     )?;
     blocks.push("sse.feed.inner_edge".into());
@@ -279,7 +289,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
     };
     let eta = run_block("sse.feed.efficiency", &[rg, rin])?[0];
     blocks.push("sse.feed.efficiency".into());
-    let edd = run_block("sse.feed.eddington", &[ask.mass_kg, eta])?;
+    let edd = run_block("sse.feed.eddington", &[ask.body.mass_kg, eta])?;
     blocks.push("sse.feed.eddington".into());
     let (l_edd, mdot_edd) = (edd[0], edd[1]);
     let share = if mdot_edd > 0.0 { rate / mdot_edd } else { 0.0 };
@@ -294,7 +304,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
             rate,
             mdot_edd.max(1e-300),
             rin,
-            ask.mass_kg,
+            ask.body.mass_kg,
             l_edd.max(1e-300),
         ],
     )?;
@@ -350,7 +360,7 @@ pub fn describe(ask: &FeedAsk) -> Result<Feed, String> {
     if thin + thick > 0.01 {
         stand_ins.push(NEWTONIAN_DISC.into());
     }
-    if ask.spin != 0.0 {
+    if ask.body.spin != 0.0 {
         stand_ins.push("the hole's spin moves the inner edge and the efficiency here, but its light paths are drawn with the no-spin table until XO7".into());
     }
     Ok(Feed {

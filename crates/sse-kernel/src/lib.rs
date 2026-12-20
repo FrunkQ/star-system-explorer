@@ -29,6 +29,8 @@ mod body_result_tests;
 #[cfg(test)]
 mod body_step_tests;
 #[cfg(test)]
+mod body_view_reads_tests;
+#[cfg(test)]
 mod body_view_tests;
 #[cfg(test)]
 mod budget_tests;
@@ -3470,7 +3472,7 @@ mod tests;
 
 /// The system a body belongs to: its nearest `sys` ancestor (itself if it is
 /// one), or its parent when there is none.
-fn system_of(a: &Address) -> Option<Address> {
+pub(crate) fn system_of(a: &Address) -> Option<Address> {
     let mut at = Some(a.clone());
     while let Some(x) = at {
         if x.last().kind() == "sys" {
