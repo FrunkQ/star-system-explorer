@@ -104,7 +104,16 @@ async function styleGroup(page) {
     await scope.locator("[data-view-more]").click().catch(() => {});
     g = scope.getByRole("group", { name: "View style", exact: true });
   }
-  return (await g.count().catch(() => 0)) ? g : null;
+  if (await g.count().catch(() => 0)) return g;
+  // The one frame (UF1): the style is a value chip under the picture; pressing it opens its options in a tray.
+  const chip = page.locator('[data-frame-chips] [data-frame-chip="View style"]').first();
+  if (await chip.count().catch(() => 0)) {
+    await chip.click({ timeout: 5000 }).catch(() => {});
+    g = page.locator("[data-chip-tray] [data-view-controls]").getByRole("group", { name: "View style", exact: true });
+    await g.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+    return (await g.count().catch(() => 0)) ? g : null;
+  }
+  return null;
 }
 
 /** Press the style on this level if offered; says what happened. */
@@ -116,6 +125,8 @@ async function useStyle(page, style) {
   if (!(await b.count().catch(() => 0))) return "not offered";
   if (await b.isDisabled({ timeout: 2000 }).catch(() => false)) return `greyed: ${(await b.getAttribute("title")) ?? ""}`;
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click({ timeout: 5000 }).catch(() => {});
+  // A chip's tray left open would sit over the picture: close it as a person would.
+  if (await page.locator("[data-chip-tray]").isVisible().catch(() => false)) await page.keyboard.press("Escape");
   return "shown";
 }
 

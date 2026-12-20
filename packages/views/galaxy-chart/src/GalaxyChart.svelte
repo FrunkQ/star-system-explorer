@@ -99,13 +99,30 @@
     const g = ++gen;
     busy = true;
     const ch = cellHalo(h);
-    ctx.session.galaxyChart({ ...(ch ? { cell: ch.cell, halo: ch.halo } : { halo: h }), ...(t !== null ? { at_gyr: t } : {}), ...(r !== undefined ? { place_kpc: r } : {}), ...(ed !== null ? { edits: ed } : {}) }).then((res) => {
+    // The light for True is read only when True shows (below): the chart, the first thing a fresh device sees, waits
+    // for the chart alone.
+    ctx.session.galaxyChart({ ...(ch ? { cell: ch.cell, halo: ch.halo } : { halo: h }), ...(t !== null ? { at_gyr: t } : {}), ...(r !== undefined ? { place_kpc: r } : {}), ...(ed !== null ? { edits: ed } : {}) }, { light: untrack(() => shownView.style === "true") }).then((res) => {
       if (g !== gen) return;
       busy = false;
       if (!res.ok) return void ((failed = res.message), (chart = null));
       failed = null;
       chart = res.chart;
       if (picked === null) picked = ringAt(res.chart.rings, res.chart.sun_radius_kpc);
+    });
+  });
+  // True shown on a chart read without its light: read the light once, for this chart and its edits.
+  let lightFor = "";
+  $effect(() => {
+    const c = chart;
+    if (!c || c.light || shownView.style !== "true" || !ctx.session.galaxyLight) return;
+    const g = gen;
+    const key = `${g}|${c.halo}|${c.at_gyr}`;
+    if (lightFor === key) return;
+    lightFor = key;
+    const ed = untrack(() => preview);
+    void ctx.session.galaxyLight(c, ed ?? undefined).then((l) => {
+      if (g !== gen || chart !== c) return;
+      chart = { ...c, light: l };
     });
   });
   function chooseHalo(h: HaloKey) {
