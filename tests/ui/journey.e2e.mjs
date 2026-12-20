@@ -181,21 +181,29 @@ try {
     if (slotted) assert.match(where, /cell:\S+ -?[\d.]+ -?[\d.]+ -?[\d.]+$/, "closes in on the system's star cell");
     else assert.match(where, /^none: .*no place in our galaxy/, "no slot: says so, and stops at the whole galaxy");
     await p3.waitForFunction(() => /Zoom in/.test(document.querySelector("[data-journey-go]")?.textContent ?? ""), null, { timeout: 240000 });
-    let least = Infinity;
-    let galaxyLeast = Infinity;
-    let roomSeen = false;
+    // Every frame the player draws, recorded in the page (a poll from here misses a frame on a slow page): the width
+    // shown, how close the galaxy came drawn alone before the level below took over, and whether the chart room's
+    // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
+    // marked roomy.)
+    await p3.evaluate(() => {
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, roomSeen: false });
+      const note = () => {
+        const p = document.querySelector("[data-journey-player]");
+        if (!p) return;
+        const w = Number(p.querySelector("[data-journey-width]")?.getAttribute("data-journey-width") ?? NaN);
+        if (Number.isFinite(w)) seen.least = Math.min(seen.least, w);
+        const alone = p.classList.contains("roomy") ? "room" : [...p.querySelectorAll("[data-journey-layer]:not(.hidden)")].map((l) => l.getAttribute("data-journey-layer")).join(" ");
+        if (Number.isFinite(w) && alone === "galaxy") seen.galaxyLeast = Math.min(seen.galaxyLeast, w);
+        if (p.getAttribute("data-journey-room") === "card") seen.roomSeen = true;
+      };
+      new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
     await p3.keyboard.press("Space");
     while (await pl.count()) {
-      const w = await p3.locator("[data-journey-width]").getAttribute("data-journey-width").catch(() => null);
-      if (w !== null && Number(w) < least) least = Number(w);
-      // The galaxy drawn alone: how close it came before the level below took over.
-      // (The chart room's screen is behind the player, not a layer: while it shows, the player is marked roomy.)
-      const alone = await p3.evaluate(() => (document.querySelector("[data-journey-player].roomy") ? "room" : [...document.querySelectorAll("[data-journey-layer]:not(.hidden)")].map((l) => l.getAttribute("data-journey-layer")).join(" "))).catch(() => "");
-      if (w !== null && alone === "galaxy" && Number(w) < galaxyLeast) galaxyLeast = Number(w);
-      if ((await pl.getAttribute("data-journey-room").catch(() => null)) === "card") roomSeen = true;
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
+    const { least, galaxyLeast, roomSeen } = await p3.evaluate(() => window.__zoom);
     // The galaxy closes in to its floor, a few kiloparsecs across (about 9e19 m); without a place it stays whole (its
     // floor is half its stop, about 9e20 m). Either way it never draws closer than that (GZB1: no face blown to white).
     if (slotted) assert.ok(galaxyLeast <= 20 && galaxyLeast >= 19, `closed in to 1e${galaxyLeast} m`);
