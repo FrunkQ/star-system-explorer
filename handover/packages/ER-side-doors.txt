@@ -19,7 +19,7 @@ sheet crates/sse-formation/src/accrete.rs 2
 sheet crates/sse-formation/src/body.rs 2
 sheet crates/sse-formation/src/describe.rs 1
 sheet crates/sse-formation/src/disc.rs 8
-sheet crates/sse-formation/src/early.rs 10
+sheet crates/sse-formation/src/early.rs 9
 sheet crates/sse-formation/src/growth.rs 7
 sheet crates/sse-formation/src/history.rs 1
 sheet crates/sse-formation/src/leftovers.rs 3
@@ -64,7 +64,7 @@ sheet crates/sse-surface/src/cover.rs 3
 sheet crates/sse-surface/src/frames.rs 1
 sheet crates/sse-surface/src/giant_field.rs 7
 sheet crates/sse-surface/src/ice_ground.rs 2
-sheet crates/sse-surface/src/impacts.rs 3
+sheet crates/sse-surface/src/impacts.rs 2
 sheet crates/sse-surface/src/lib.rs 15
 sheet crates/sse-surface/src/plumes.rs 5
 sheet crates/sse-surface/src/regimes.rs 1

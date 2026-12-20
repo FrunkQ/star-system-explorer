@@ -23,7 +23,7 @@ struct Table {
 fn table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
     T.get_or_init(|| {
-        serde_json::from_str(include_str!("../v3-tags.json")).expect("v3-tags.json parses")
+        sse_core::json::from_text(include_str!("../v3-tags.json")).expect("v3-tags.json parses")
     })
 }
 

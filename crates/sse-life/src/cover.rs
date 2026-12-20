@@ -231,26 +231,6 @@ pub struct CoverInput {
 }
 
 impl CoverInput {
-    /// From the shared climate's water supply at one place.
-    pub fn from_water(
-        w: &sse_climate::water::WaterSupply,
-        par_mj_m2_yr: f64,
-        gravity_m_s2: f64,
-        ignition_rel: f64,
-    ) -> Self {
-        CoverInput {
-            t_k: w.t_k,
-            t_cold_k: w.t_cold_k,
-            t_warm_k: w.t_warm_k,
-            pet_m_yr: w.pet_m_yr,
-            evap_m_yr: w.evap_m_yr,
-            ice_balance_m_yr: w.ice_balance_m_yr,
-            par_mj_m2_yr,
-            gravity_m_s2,
-            ignition_rel,
-        }
-    }
-
     /// Moisture index: actual over potential evaporation (BIOME's α).
     pub fn alpha(&self) -> f64 {
         if self.pet_m_yr <= 0.0 {

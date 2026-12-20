@@ -259,7 +259,7 @@ pub struct NotableRule {
 
 impl LandformTable {
     pub fn from_json(text: &str) -> Result<Self, String> {
-        let t: LandformTable = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let t: LandformTable = sse_core::json::from_text(text).map_err(|e| e.to_string())?;
         t.check()?;
         Ok(t)
     }

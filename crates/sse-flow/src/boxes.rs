@@ -79,7 +79,7 @@ pub struct BoxDoc {
 
 impl BoxDoc {
     pub fn from_json(s: &str) -> Result<Self, String> {
-        serde_json::from_str(s).map_err(|e| format!("box document: {e}"))
+        sse_core::json::from_text(s).map_err(|e| format!("box document: {e}"))
     }
     pub fn content_hash(&self) -> sse_core::ContentHash {
         sse_core::ContentHash::of(self).expect("box docs hold no NaN")

@@ -129,7 +129,7 @@ pub fn num(s: Sample) -> f64 {
 
 impl PatchEnvelope {
     pub fn from_json(s: &str) -> Result<Self, String> {
-        let e: PatchEnvelope = serde_json::from_str(s).map_err(|e| e.to_string())?;
+        let e: PatchEnvelope = sse_core::json::from_text(s).map_err(|e| e.to_string())?;
         if e.format != FORMAT {
             return Err(format!("format is {:?}, expected {FORMAT}", e.format));
         }

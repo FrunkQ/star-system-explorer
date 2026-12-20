@@ -115,7 +115,8 @@ pub struct Ground {
 
 impl EarthOrientation {
     pub fn from_json(text: &str) -> Result<Self, String> {
-        let d: Doc = serde_json::from_str(text).map_err(|e| format!("earth orientation: {e}"))?;
+        let d: Doc =
+            sse_core::json::from_text(text).map_err(|e| format!("earth orientation: {e}"))?;
         if d.format != "sse.earth-orientation/1" {
             return Err(format!("earth orientation: format {}", d.format));
         }

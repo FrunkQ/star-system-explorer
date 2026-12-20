@@ -7,7 +7,6 @@
 //! system goes through the same path with its full light description, so a
 //! point in the sky and its system's card give the same magnitude.
 
-use crate::observe::{flux_density, Target};
 use crate::table::Passband;
 use crate::*;
 use sse_atoms::extinction::ccm_ratio;
@@ -165,23 +164,6 @@ pub fn star_photometry(
     let dil = (r / sight.distance_m) * (r / sight.distance_m);
     let t = s.temperature_k;
     Ok(photometry_of(|l| m::PI * planck(l, t) * dil, sight, bands))
-}
-
-/// A resolved target (every component's full light, Doppler shifted) seen
-/// across a sight line; the distance is the target's own.
-pub fn target_photometry(
-    t: &Target,
-    a_v: f64,
-    r_v: f64,
-    bands: &[&Passband],
-    table: &LightTable,
-) -> Photometry {
-    let sight = Sight {
-        distance_m: t.distance_m,
-        a_v,
-        r_v,
-    };
-    photometry_of(|l| flux_density(t, l, table), &sight, bands)
 }
 
 pub fn references() -> Vec<Reference> {

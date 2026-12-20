@@ -14,8 +14,9 @@ pub fn settings() -> NavSettings {
 /// The Solar System at J2000 (JPL approximate elements), with each body's
 /// magnetic moment from the measured-fields table (MF0), so the two cannot drift.
 pub fn sol() -> NavSystem {
-    let mut sys: NavSystem = serde_json::from_str(sse_builtin::text("tests/fixtures/nav/sol.json"))
-        .expect("sol fixture");
+    let mut sys: NavSystem =
+        sse_core::json::from_text(sse_builtin::text("tests/fixtures/nav/sol.json"))
+            .expect("sol fixture");
     let fields: serde_json::Value = serde_json::from_str(sse_builtin::text(
         "tests/fixtures/magnetic/measured-fields.json",
     ))

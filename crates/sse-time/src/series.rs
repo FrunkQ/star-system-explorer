@@ -126,7 +126,7 @@ fn horner(c: &[f64], t: f64) -> f64 {
 
 impl Series {
     pub fn from_json(text: &str) -> Result<Series, String> {
-        let d: Doc = serde_json::from_str(text).map_err(|e| format!("series: {e}"))?;
+        let d: Doc = sse_core::json::from_text(text).map_err(|e| format!("series: {e}"))?;
         if d.format != "sse.series/1" {
             return Err(format!("{}: format {} is not sse.series/1", d.id, d.format));
         }

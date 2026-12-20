@@ -470,7 +470,7 @@ pub fn stars_golden() -> serde_json::Value {
 
 /// The G6 "ink a merger" manifest (`tests/fixtures/cosmos/ink-a-merger.json`).
 pub fn ink_a_merger() -> crate::events::Manifest {
-    serde_json::from_str(sse_builtin::text("tests/fixtures/cosmos/ink-a-merger.json"))
+    sse_core::json::from_text(sse_builtin::text("tests/fixtures/cosmos/ink-a-merger.json"))
         .expect("manifest")
 }
 

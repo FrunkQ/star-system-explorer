@@ -10,6 +10,7 @@ pub mod draw;
 pub mod epoch;
 pub mod harness;
 pub mod hash;
+pub mod json;
 pub mod math;
 pub mod quantity;
 pub mod sheet;

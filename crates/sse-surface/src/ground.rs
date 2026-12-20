@@ -298,7 +298,7 @@ pub struct LayerSettings {
 
 impl GroundSettings {
     pub fn from_json(text: &str) -> Result<Self, String> {
-        let s: GroundSettings = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let s: GroundSettings = sse_core::json::from_text(text).map_err(|e| e.to_string())?;
         if s.format != "sse.ground/1" {
             return Err(format!("ground settings: format {:?}", s.format));
         }

@@ -109,7 +109,7 @@ pub struct FlowDoc {
 
 impl FlowDoc {
     pub fn from_json(s: &str) -> Result<Self, String> {
-        serde_json::from_str(s).map_err(|e| format!("flow document: {e}"))
+        sse_core::json::from_text(s).map_err(|e| format!("flow document: {e}"))
     }
     /// Content hash: SHA-256 of the canonical CBOR of the parsed document.
     pub fn content_hash(&self) -> ContentHash {

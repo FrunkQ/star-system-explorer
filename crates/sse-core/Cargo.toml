@@ -11,7 +11,7 @@ libm.workspace = true
 sha2.workspace = true
 ciborium.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-serde_json.workspace = true

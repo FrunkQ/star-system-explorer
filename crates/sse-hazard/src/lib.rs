@@ -281,7 +281,7 @@ struct DoseLimits {
 }
 
 fn settings() -> Settings {
-    serde_json::from_str(SETTINGS).expect("data/hazard.json parses")
+    sse_core::json::from_text(SETTINGS).expect("data/hazard.json parses")
 }
 
 /// The stated stock ship (design 3.8, open point 13).

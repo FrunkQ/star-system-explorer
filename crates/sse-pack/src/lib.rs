@@ -196,14 +196,12 @@ impl PackManifest {
     /// [`json_numbers`] says, so the text and the browser's copy of it are
     /// one pack with one hash.
     pub fn from_json(s: &str) -> Result<Self, String> {
-        let parsed = serde_json::from_str::<serde_json::Value>(s)
-            .map_err(|e| e.to_string())
-            .and_then(|v| Self::from_value(&v).map_err(|e| e.to_string()));
-        // On a fault, the text's own reading names the line and column.
-        parsed.map_err(|_| match serde_json::from_str::<Self>(s) {
-            Err(e) => format!("pack manifest: {e}"),
-            Ok(_) => "pack manifest: unreadable numbers".into(),
-        })
+        // One reader for the manifest (spring clean, 19 Dec 2026): a syntax fault names its line and column, a wrong
+        // field names the field. A second reading from the text, kept only to put a line number on a wrong field,
+        // compiled a whole second manifest reader into the kernel.
+        let v = serde_json::from_str::<serde_json::Value>(s)
+            .map_err(|e| format!("pack manifest: {e}"))?;
+        Self::from_value(&v).map_err(|e| format!("pack manifest: {e}"))
     }
     /// A pack as a client sent it (the kernel's `load_stack` and the ops
     /// that take packs), numbers read as [`json_numbers`] says.

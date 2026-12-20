@@ -19,7 +19,8 @@ pub fn model() -> Model {
     .expect("model")
 }
 pub fn systems() -> Vec<System> {
-    serde_json::from_str(sse_builtin::text("tests/fixtures/place/systems.json")).expect("systems")
+    sse_core::json::from_text(sse_builtin::text("tests/fixtures/place/systems.json"))
+        .expect("systems")
 }
 pub fn system(name: &str) -> System {
     systems()

@@ -253,7 +253,7 @@ struct Table {
 
 fn table() -> &'static Table {
     static T: OnceLock<Table> = OnceLock::new();
-    T.get_or_init(|| serde_json::from_str(CONTENTS_TABLE).expect("pack-contents.json reads"))
+    T.get_or_init(|| sse_core::json::from_text(CONTENTS_TABLE).expect("pack-contents.json reads"))
 }
 
 fn kind_slug(k: PackKind) -> String {

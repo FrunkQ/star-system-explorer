@@ -186,7 +186,7 @@ pub fn base_atlas() -> crate::Atlas {
         .atlas
 }
 fn solar() -> serde_json::Value {
-    serde_json::from_str(sse_builtin::text(
+    sse_core::json::from_text(sse_builtin::text(
         "tests/fixtures/classify/solar-system.json",
     ))
     .expect("solar fixture")
