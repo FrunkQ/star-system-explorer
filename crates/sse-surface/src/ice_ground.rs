@@ -90,7 +90,7 @@ pub fn ice_ground(
     e: &SurfaceEnvelope,
     star_au: Option<f64>,
 ) -> Option<IceGround> {
-    if b.deep_envelope || e.kind == "cloud-deck" {
+    if b.deep_envelope {
         return None;
     }
     let mass = b.mass_earth * M_EARTH;

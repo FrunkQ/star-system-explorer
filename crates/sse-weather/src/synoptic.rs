@@ -78,8 +78,7 @@ pub fn scatter(
     cell: &mut Cell,
 ) {
     let sy = &fs.synoptic;
-    let regime = p.circ.regime.as_str();
-    if p.cond.is_none() || matches!(regime, "airless" | "banded-giant") {
+    if p.cond.is_none() || p.no_ground || p.circ.regime == "airless" {
         return;
     }
     let omega = c.spin_rate();

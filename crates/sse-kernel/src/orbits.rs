@@ -337,12 +337,7 @@ fn locked_by_tides(
         .and_then(num)
         .filter(|x| *x > 0.0)
         .unwrap_or(0.4);
-    let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
-    let deep = sse_surface::deep_envelope(
-        row.get("atmosphere.h2_envelope_fraction").and_then(num),
-        mass / sse_physics::constant_or_base("M_earth").unwrap_or(f64::NAN),
-        density,
-    );
+    let deep = sse_core::body::deep_envelope(row);
     let tide = &sse_surface::settings().tide;
     let kq = row
         .get("interior.tidal_k2_over_q")

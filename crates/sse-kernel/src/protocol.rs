@@ -1785,7 +1785,7 @@ pub enum Request {
     /// SB2: one member of a system's belt, ring or cloud resolved into a
     /// definite body (makeup, type, rubble pile or monolith, single, contact
     /// or separated pair, spin, figure, weathering, history, and facts for
-    /// the resource books). Give `member` (`<cloud>/obj:<k>`), or `cloud` and
+    /// the resource books, and its `place` on its orbit). Give `member` (`<cloud>/obj:<k>`), or `cloud` and
     /// `rank`; give neither for the bodies formation made before anyone
     /// looked (a shattered world's bared core). Nothing is stored.
     #[op(
@@ -1806,7 +1806,7 @@ pub enum Request {
         #[ts(optional)]
         rank: Option<u64>,
         /// SB4: distance from the star for an icy body's activity, AU
-        /// (perihelion when left out).
+        /// (where its orbit puts it, the answer's `place`, when left out).
         #[serde(default)]
         #[ts(optional)]
         r_au: Option<f64>,

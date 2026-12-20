@@ -328,11 +328,15 @@ pub fn resolve_pinned(
     };
 
     // 2. Temperature and what survives on the surface.
-    // BE6: a bare grey ball in the star's light, through the block in force.
+    // BE6: a bare ball in the star's light, through the block in force (the
+    // same door as a world's, `sse_physics::warmth`). What its surface keeps
+    // decides its type and so its albedo, so this first pass is a black ball,
+    // the warmest it could be: ice is never kept on a guess that it is
+    // brighter than it turns out. Its own albedo warms it last (step 8).
     let star_l_w = host.luminosity_lsun.max(1e-6) * sse_physics::warmth::l_sun_w();
-    let bare_k = |d_au: f64| sse_physics::warmth::bare_at_k(star_l_w, d_au * AU_M, 0.0);
-    let temperature_k = bare_k(r_star_au);
-    let ice_keeps = 1.0 / (1.0 + m::exp((temperature_k - s.ice.survives_below_k) / 10.0));
+    let bare_k = |d_au: f64, bond: f64| sse_physics::warmth::bare_at_k(star_l_w, d_au * AU_M, bond);
+    let black_k = bare_k(r_star_au, 0.0);
+    let ice_keeps = 1.0 / (1.0 + m::exp((black_k - s.ice.survives_below_k) / 10.0));
     let surface_ice = makeup.ice * ice_keeps;
 
     // 3. Collisions: disrupted within the system's age, held by gravity.
@@ -679,7 +683,7 @@ pub fn resolve_pinned(
     } else {
         body.a_au * (1.0 - body.e)
     };
-    let t_peri = bare_k(q_peri_au.max(1e-3));
+    let t_peri = bare_k(q_peri_au.max(1e-3), 0.0);
     let (label, why) = if ring {
         (
             "ring",
@@ -701,7 +705,7 @@ pub fn resolve_pinned(
         )
     } else if makeup.ice >= ts.icy_min
         && t_peri > s.ice.survives_below_k
-        && temperature_k < s.ice.survives_below_k
+        && black_k < s.ice.survives_below_k
     {
         (
             "comet",
@@ -712,7 +716,7 @@ pub fn resolve_pinned(
             ),
         )
     } else if surface_ice >= ts.icy_min {
-        if temperature_k < s.ice.reddened_below_k {
+        if black_k < s.ice.reddened_below_k {
             (
                 "D",
                 format!(
@@ -744,6 +748,11 @@ pub fn resolve_pinned(
             a
         }
     };
+    // BV5b: its temperature as a world's is worked out, with its own Bond
+    // albedo (geometric albedo times the phase integral, as its ices'
+    // balance reads it, `comet::absorbed_w_m2`).
+    let bond = (albedo * s.comet.phase_integral).clamp(0.0, 1.0);
+    let temperature_k = bare_k(r_star_au, bond);
 
     // 9. The story.
     let name = |k: &str| match k {
@@ -849,20 +858,22 @@ pub fn resolve_pinned(
     facts.insert("spin_hours".into(), spin_hours);
     facts.insert("albedo".into(), albedo);
 
+    let orbit = Orbit {
+        a_au: body.a_au,
+        e: body.e,
+        i_deg: body.i_deg,
+        node_deg: body.node_deg,
+        peri_deg: body.peri_deg,
+        mean_anomaly_deg: body.mean_anomaly_deg,
+        swarm: body.swarm,
+    };
     Member {
         address: body.address.to_string(),
         cloud: cloud.address.to_string(),
         kind: cloud.kind.clone(),
         rank,
-        orbit: Orbit {
-            a_au: body.a_au,
-            e: body.e,
-            i_deg: body.i_deg,
-            node_deg: body.node_deg,
-            peri_deg: body.peri_deg,
-            mean_anomaly_deg: body.mean_anomaly_deg,
-            swarm: body.swarm,
-        },
+        place: orbit.place(),
+        orbit,
         mass_kg,
         diameter_km,
         bulk_density_kg_m3: rho,

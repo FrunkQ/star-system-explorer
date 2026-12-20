@@ -541,7 +541,7 @@ export interface ViewSession {
   readField(ask: { fixture?: string; bodies?: Json[]; system?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SB2: one member of a belt, ring or cloud resolved into a definite body (kernel `small_body`): by `member` address,
    * or `cloud` and `rank` (1 the largest); with neither, the notable bodies formation made. `r_au` sets where an icy
-   * body's activity is worked out (perihelion when left out). Nothing is stored; the same body comes back every time. */
+   * body's activity is worked out (where its orbit puts it, the answer's `place`, when left out). Nothing is stored; the same body comes back every time. */
   smallBody(ask: { system: string; member?: string; cloud?: string; rank?: number; r_au?: number }): Promise<{ ok: true; body: Json | null; notables: Json[] } | { ok: false; code: string; message: string }>;
   /** RW16a: a small body made by hand (kernel `make_small_body`), with the designer's pins; its answer's `takes` says
    * what an implausible design would need. Works in a system with no formation record (a designed field). */

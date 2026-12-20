@@ -1338,7 +1338,6 @@ pub(crate) fn bodies_from_facts(
             )
         };
         let mass_earth = mass / M_EARTH_KG;
-        let density = mass / (4.0 / 3.0 * m::PI * radius * radius * radius);
         // Imports carry surface water in Earth oceans; formation adoption
         // carries only whether there are oceans (one Earth ocean then).
         // The fact holds kg; the spec counts Earth oceans.
@@ -1526,11 +1525,9 @@ pub(crate) fn bodies_from_facts(
                     ))
                 })
                 .collect(),
-            deep_envelope: sse_surface::deep_envelope(
-                r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
-                mass_earth,
-                density,
-            ),
+            // BV6: the one rule on the body view, read off the row (its
+            // envelope share, else its bulk density), never the solid radius.
+            deep_envelope: sse_core::body::deep_envelope(r),
             pressure_bar: pressure_pa / 1e5,
             c_o,
             k40_rel,
@@ -2873,7 +2870,7 @@ pub(crate) fn resolved_system(
                 // PQ6b: the data sheet rows its bare ground reads (soil on an
                 // airless world, rock under air), for the picture's hue. A
                 // world with no ground (a giant) has none.
-                if !b.deep_envelope && e.kind != "cloud-deck" {
+                if !b.deep_envelope {
                     let airless = b.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR;
                     v["ground"] = serde_json::json!({
                         "airless": airless,

@@ -1250,6 +1250,15 @@ pub fn polar_jet_lat(a: f64, omega: f64, u: f64) -> f64 {
     sse_climate::circulation::polar_jet_lat(a, omega, u)
 }
 
+/// Whether a world's weather is a giant's (BV6): its air has no ground under
+/// it, which is its computed envelope depth (`Conditions::solid_surface`,
+/// from the one rule on the body view, `sse_core::body::deep_envelope`).
+/// The circulation's "banded-giant" label is read off the same facts for the
+/// reader; nothing chooses this pipeline by the label.
+pub fn is_giant(c: &Conditions) -> bool {
+    !c.solid_surface
+}
+
 pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
     let b = &gs.bands;
     let a = c.radius_m;

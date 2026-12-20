@@ -113,6 +113,11 @@ pub struct Prepared {
     pub cond: Option<circulation::Condensation>,
     pub itcz_deg: f64,
     pub phase: f64,
+    /// BV6: no ground under the air (the world's computed envelope depth,
+    /// `Conditions::solid_surface`), so its weather is a giant's: bands,
+    /// jets and their storms. Never read off the regime label, which only
+    /// names what the strengths and facts already say.
+    pub no_ground: bool,
     /// The aerosols' and a giant's own working-out for the same world and
     /// date, made by the first cell that needs them and read by every other
     /// cell of the call (audit `slow-work-2026-12-06` item 1: each cell made
@@ -144,7 +149,7 @@ impl RuleBlock {
     }
 
     fn is_giant(p: &Prepared) -> bool {
-        p.circ.regime == "banded-giant"
+        p.no_ground
     }
 
     pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
@@ -466,6 +471,7 @@ impl RuleBlock {
             cond,
             itcz_deg: itcz,
             phase,
+            no_ground: crate::giants::is_giant(c),
             aerosols: Default::default(),
             giant: Default::default(),
         }

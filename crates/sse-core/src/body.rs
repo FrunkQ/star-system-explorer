@@ -77,6 +77,41 @@ pub fn is_star(row: &Row) -> bool {
     }
 }
 
+/// Envelope mass share above which the gas hides the ground ([`deep_envelope`]).
+pub const DEEP_ENVELOPE_SHARE: f64 = 1e-3;
+
+/// Mass above which a world with no stated envelope share may be mostly
+/// gas, in Earth masses ([`deep_envelope`]).
+pub const DEEP_ENVELOPE_MIN_EARTHS: f64 = 10.0;
+
+/// Bulk density below which such a world is mostly gas, kg/m3.
+pub const DEEP_ENVELOPE_MAX_DENSITY: f64 = 2500.0;
+
+/// The one test for a gas envelope deep enough that there is no reachable
+/// solid surface (BV6: worked out from the row, never a class fork). The
+/// envelope's share of the mass decides when it is stated
+/// (`atmosphere.h2_envelope_fraction`, formation's and anyone's edit);
+/// without it, a world over 10 Earth masses whose bulk density (its whole
+/// `body.radius`, not a solid radius under the gas) is below 2,500 kg/m3
+/// must be mostly gas. One rule for grown and recorded worlds alike, and
+/// for every reader: climate's world, the tides, the entry checks and the
+/// weather all take it from here.
+pub fn deep_envelope(row: &Row) -> bool {
+    let f = |k: &str| row.get(k).and_then(num);
+    if let Some(share) = f("atmosphere.h2_envelope_fraction").filter(|x| x.is_finite() && *x >= 0.0)
+    {
+        return share > DEEP_ENVELOPE_SHARE;
+    }
+    let (Some(mass), Some(radius)) = (
+        f("body.mass").filter(|x| *x > 0.0),
+        f("body.radius").filter(|x| *x > 0.0),
+    ) else {
+        return false;
+    };
+    let density = mass / (4.0 / 3.0 * crate::math::PI * radius * radius * radius);
+    mass > DEEP_ENVELOPE_MIN_EARTHS * crate::sheet::M_EARTH && density < DEEP_ENVELOPE_MAX_DENSITY
+}
+
 /// An orbit as stored: SI lengths, radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Orbit {
@@ -141,6 +176,11 @@ impl<'f> BodyView<'f> {
     /// m, when stated and above 0.
     pub fn radius_m(&self) -> Option<f64> {
         self.num("body.radius").filter(|r| *r > 0.0)
+    }
+
+    /// Its gas hides any ground ([`deep_envelope`]).
+    pub fn deep_envelope(&self) -> bool {
+        deep_envelope(self.row)
     }
 
     /// A number fact of its own row.
@@ -350,5 +390,39 @@ mod tests {
         let b = Bodies::of(&f, &at("u:t/sys:y"));
         assert_eq!(b.hosts(&at("u:t/sys:y/body:1")).len(), 1);
         assert_eq!(b.star_of(&at("u:t/sys:y/body:1")), None);
+    }
+
+    #[test]
+    fn envelope_depth_is_read_off_the_row() {
+        let f = Value::Float;
+        let me = crate::sheet::M_EARTH;
+        // Jupiter as catalogued: 318 Earth masses in a 69,911 km ball, 1,326 kg/m3.
+        let jupiter = row(&[("body.mass", f(1.898e27)), ("body.radius", f(6.9911e7))]);
+        assert!(deep_envelope(&jupiter));
+        // A rocky super-Earth: 12 Earth masses but dense.
+        let rock = row(&[("body.mass", f(12.0 * me)), ("body.radius", f(1.9e7 / 1.5))]);
+        assert!(!deep_envelope(&rock));
+        // The envelope share decides when stated, whatever the size.
+        let mini = row(&[
+            ("body.mass", f(3.0 * me)),
+            ("body.radius", f(1.4e7)),
+            ("atmosphere.h2_envelope_fraction", f(0.02)),
+        ]);
+        assert!(deep_envelope(&mini));
+        let stripped = row(&[
+            ("body.mass", f(1.898e27)),
+            ("body.radius", f(6.9911e7)),
+            ("atmosphere.h2_envelope_fraction", f(0.0)),
+        ]);
+        assert!(!deep_envelope(&stripped));
+        // A solid radius under the gas is not the bulk: a giant with its core's
+        // radius on record is still a giant.
+        let mut cored = jupiter.clone();
+        cored.insert("body.solid_radius".into(), f(1.0e7));
+        assert!(deep_envelope(&cored));
+        let v = BodyView::read(&at("u:t/sys:y/body:5"), &cored);
+        assert!(v.deep_envelope());
+        // Nothing to go on: no envelope.
+        assert!(!deep_envelope(&row(&[("body.mass", f(1.898e27))])));
     }
 }

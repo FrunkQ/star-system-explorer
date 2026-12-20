@@ -63,7 +63,7 @@ impl Weathering {
 /// `star_au` is the distance from the star (a moon's is its planet's); when
 /// absent it is read from the world's climate or its own orbit about a star.
 pub fn weathering(b: &Body, e: &SurfaceEnvelope, star_au: Option<f64>) -> Option<Weathering> {
-    if b.deep_envelope || e.kind == "cloud-deck" {
+    if b.deep_envelope {
         return None;
     }
     let mut why = vec![];

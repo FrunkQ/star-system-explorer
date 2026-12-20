@@ -316,3 +316,67 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
         "no shattered world gave a metal core in the systems tried"
     );
 }
+
+/// BV5b: the kernel places a member on its orbit (Kepler's equation through the
+/// block in force), so no screen solves it for itself.
+#[test]
+fn a_member_is_placed_on_its_orbit() {
+    let o = |mean: f64| Orbit {
+        a_au: 2.5,
+        e: 0.2,
+        i_deg: 3.0,
+        node_deg: 10.0,
+        peri_deg: 30.0,
+        mean_anomaly_deg: mean,
+        swarm: None,
+    };
+    let p = o(0.0).place();
+    assert!((p.r_au - 2.0).abs() < 1e-12, "perihelion a(1 - e): {p:?}");
+    assert!((p.longitude_deg - 40.0).abs() < 1e-9);
+    let a = o(180.0).place();
+    assert!((a.r_au - 3.0).abs() < 1e-12, "aphelion a(1 + e): {a:?}");
+    assert!((a.longitude_deg - 220.0).abs() < 1e-9);
+    // A quarter period on it is past a quarter of the way round: E = 1.76696 rad,
+    // true anomaly 112.339 degrees, r = a(1 - e cos E) = 2.59745 AU.
+    let q = o(90.0).place();
+    assert!((q.true_anomaly_deg - 112.339).abs() < 1e-3, "{q:?}");
+    assert!((q.r_au - 2.59745).abs() < 1e-5, "{q:?}");
+    // Negative and many-turn anomalies wrap.
+    assert!((o(-270.0).place().r_au - q.r_au).abs() < 1e-12);
+    assert!((o(720.0).place().longitude_deg - 40.0).abs() < 1e-9);
+}
+
+/// BV5b: a member's temperature goes through the world door with its own Bond
+/// albedo (geometric albedo times the phase integral), not a black ball's.
+#[test]
+fn a_members_temperature_reads_its_own_albedo() {
+    let c = main_belt();
+    let seed = Seed::from_text("sb1");
+    let s = Settings::default();
+    let l_w = sun().luminosity_lsun * sse_physics::warmth::l_sun_w();
+    let au = sse_physics::warmth::au_m();
+    let mut brighter = 0;
+    for k in 1..=40 {
+        let m = resolve(&seed, &c, k, &sun(), None, None, &s);
+        let d = m.orbit.a_au * au;
+        let bond = m.albedo * s.comet.phase_integral;
+        let want = sse_physics::warmth::bare_at_k(l_w, d, bond);
+        assert!(
+            (m.temperature_k - want).abs() < 1e-9,
+            "{k}: {} vs {want}",
+            m.temperature_k
+        );
+        let black = sse_physics::warmth::bare_at_k(l_w, d, 0.0);
+        assert!(m.temperature_k < black, "{k}: an albedo above 0 cools it");
+        // Absolute: T = black (1 - A)^(1/4).
+        let ratio = m.temperature_k / black;
+        assert!(
+            (ratio - sse_core::math::sqrt(sse_core::math::sqrt(1.0 - bond))).abs() < 1e-9,
+            "{k}"
+        );
+        if bond > 0.05 {
+            brighter += 1;
+        }
+    }
+    assert!(brighter > 0, "some members bright enough to tell");
+}

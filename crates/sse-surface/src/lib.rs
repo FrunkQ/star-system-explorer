@@ -367,7 +367,10 @@ pub struct Body {
     /// default for water.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sea_dissolved: BTreeMap<String, f64>,
-    /// A gas envelope deep enough that there is no reachable solid surface.
+    /// A gas envelope deep enough that there is no reachable solid surface:
+    /// the one rule on the body view (`sse_core::body::deep_envelope`), read
+    /// off the world's row when it is built. Every fork on "is it a giant"
+    /// reads this, never a regime label.
     #[serde(default)]
     pub deep_envelope: bool,
     #[serde(default)]
@@ -493,21 +496,6 @@ pub struct Body {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
 }
-
-/// The one test for a gas envelope deep enough that there is no reachable
-/// solid surface (`Body::deep_envelope`). The envelope's share of the mass
-/// decides when it is known (formation's `atmosphere.h2_envelope_fraction`);
-/// without it, a world over 10 Earth masses lighter than 2,500 kg/m3 must be
-/// mostly gas. One rule for grown and recorded worlds alike.
-pub fn deep_envelope(envelope_share: Option<f64>, mass_earth: f64, density_kg_m3: f64) -> bool {
-    match envelope_share.filter(|f| f.is_finite() && *f >= 0.0) {
-        Some(f) => f > DEEP_ENVELOPE_SHARE,
-        None => mass_earth > 10.0 && density_kg_m3 < 2500.0,
-    }
-}
-
-/// Envelope mass share above which the gas hides the ground (`deep_envelope`).
-const DEEP_ENVELOPE_SHARE: f64 = 1e-3;
 
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
 /// The host's tide pushes the moon outward (block `sse.tides.host_torque`, or

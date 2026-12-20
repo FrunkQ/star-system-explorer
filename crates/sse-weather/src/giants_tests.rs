@@ -1142,3 +1142,35 @@ fn the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch() {
     jup.air_on_record = true;
     assert!(seen(&gs, &jup).is_some());
 }
+
+/// BV6: a giant's weather is chosen by its computed envelope depth (no ground
+/// under the air), never by the circulation's regime label. A pack that names
+/// no "banded-giant" regime relabels Jupiter, and its weather is unchanged.
+#[test]
+fn a_giant_is_chosen_by_its_depth_not_its_label() {
+    let base = crate::scenario::block();
+    let mut relabelled = crate::scenario::block();
+    relabelled
+        .settings
+        .climate
+        .circulation
+        .rules
+        .retain(|r| r.regime != "banded-giant");
+    let c = fixture("Jupiter");
+    let date = Date { day: 100.0 };
+    let (p0, p1) = (base.prepare(&c, date), relabelled.prepare(&c, date));
+    assert_eq!(p0.circ.regime, "banded-giant");
+    assert_ne!(p1.circ.regime, "banded-giant", "the label moved");
+    assert!(p0.no_ground && p1.no_ground);
+    let s0 = base.systems_at(&c, &p0, date, &[]);
+    let s1 = relabelled.systems_at(&c, &p1, date, &[]);
+    assert!(
+        s1.iter().any(|s| s.kind == "cyclone-ring"),
+        "a giant's storms: {:?}",
+        s1.iter().map(|s| &s.kind).collect::<Vec<_>>()
+    );
+    assert_eq!(s0, s1, "the same giant's weather under either label");
+    // A world with ground keeps its own pipeline.
+    let earth = crate::scenario::fixture("Earth");
+    assert!(!base.prepare(&earth, date).no_ground);
+}

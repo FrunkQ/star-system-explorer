@@ -348,7 +348,7 @@ pub fn systems(
     let mut out = vec![];
     let day = date.day;
     let regime = p.circ.regime.as_str();
-    if regime == "airless" || regime == "banded-giant" {
+    if regime == "airless" || p.no_ground {
         return out;
     }
     let omega = c.spin_rate();
