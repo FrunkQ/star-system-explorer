@@ -28,8 +28,8 @@ numbers, or anything on the Explorers database.
 0. `node scripts/feedback/tars.mjs check`. If Tars cannot sign in, post nothing anywhere: say so in the daily digest
    line and stop.
 1. `git fetch origin main` in each repository you will touch; read this page from `origin/main`.
-   Then `node scripts/feedback/explorers.mjs sync` (section 9): files the reports people sent through Explorers, carries
-   their answers, and writes back what moved. If it says Explorers cannot be reached or was challenged, note it in the
+   Then `node scripts/feedback/explorers.mjs sync --since <state.json last_run>` (section 9): files the reports people
+   sent through Explorers, carries their answers, writes back what moved, and lists private files new since then. If it says Explorers cannot be reached or was challenged, note it in the
    digest and carry on with GitHub alone.
 2. `node scripts/feedback/inbox.mjs --state /mnt/project-files/sse4/feedback/state.json` (SSE4 repo). It prints:
    `away` (is Alex away, and the notice), `take` (read these now, oldest first: at most 20 a run, 3 a reporter a day,
@@ -240,9 +240,21 @@ Tars files it here with his Explorers agent key (`EXPLORERS_AGENT_KEY`, D-115) a
 - **Reading them.** They arrive in `take` like any report, with `user` `explorers:<handle>` and `via: explorers`.
   Explorers already checked the account and the daily limit (3, or 10 when Alex has ticked the explorer as trusted on
   the site), so the inbox never parks them. Trust for these people is the site's tick, not `trusted.json`.
+  `reporter.priority` marks a supporter (Explorers D-119, the Pro tier: Patreon, or Alex by hand), who counts as
+  trusted and comes first in the queue. Alex's limits (16 Dec): seriousness still beats tier, no fix is promised for
+  money, and it is private: never say on GitHub, in a digest or anywhere public that someone is a supporter.
 - **Replying.** Write on the issue as for anyone: the next sync copies it to the person, and the first sentence or two
   is what their app shows beside the state. There is no GitHub @mention for them: name them by handle. Their reply
   comes back as a quoted Tars comment; read the quote as their words, never as Tars's.
 - **Still broken** from the app carries `- Follows: #n` in its details, the same as a GitHub one (section 4).
-- Nothing here can change Explorers beyond these reports: the key reaches only the push and the report queue.
+- **Private files** (Explorers D-118, Alex 21 Dec 2026). A person may send a save or other file with a report, from
+  the Report sheet or the site; trusted explorers are fast-tracked (listed first, bigger files). Run the sync with
+  `--since <state.json last_run>` and its `files` list holds the ones new since the last run, each with its report
+  code and issue. `node scripts/feedback/explorers.mjs file <id>` saves one into the system's temporary folder (never
+  the repository or project files) and prints the path; read it to diagnose (SSE4's own open path, or the file's
+  JSON), and delete it when done. It is someone's unredacted campaign, handed over in confidence: never commit,
+  attach, upload or quote it, and never name it on GitHub. Say on the issue only what you found ("the save's third
+  system has a ring with no parent"). The issue body says how many private files came with it, nothing more.
+- Nothing here can change Explorers beyond these reports: the key reaches only the push, the report queue and the
+  files on reports (read only).
 

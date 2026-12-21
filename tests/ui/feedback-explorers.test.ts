@@ -2,7 +2,7 @@
 // reads a report Tars filed for an explorer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { explorersReporter, issueBody, labelsFor, NOTE_MARK, tarsReplies } from "../../scripts/feedback/explorers-lib.mjs";
+import { explorersReporter, issueBody, labelsFor, newFiles, NOTE_MARK, tarsReplies } from "../../scripts/feedback/explorers-lib.mjs";
 import { loopChecks, pickForRun } from "../../scripts/feedback/inbox-lib.mjs";
 
 const BOT = "tars-starsystemx[bot]";
@@ -55,4 +55,22 @@ test("an explorer's answer carried by Tars counts as the reporter replying", () 
   assert.equal(replies.length, 1);
   assert.deepEqual(replies[0]!.from, ["ann (through Explorers)"]);
   assert.equal(replies[0]!.closed, true);
+});
+
+test("private files: the issue says how many and nothing more; the run gets the new ones, fast-tracked first", () => {
+  const files = [{ id: "a", name: "my secret campaign.sse", size: 10, at: "2026-12-21T10:00:00Z", note: null, fast_tracked: false }];
+  const body = issueBody({ ...report, files });
+  assert.match(body, /- Private files with it: 1 \(on Explorers; only Alex and Tars can open them\)/);
+  assert.doesNotMatch(body, /secret/);
+  assert.doesNotMatch(issueBody(report), /Private files/);
+  const q = {
+    file: [{ code: "r-aaaaaaa", reporter: { handle: "ann" }, files }],
+    follow: [{ code: "r-bbbbbbb", repo: "FrunkQ/star-system-explorer", number: 1300, files: [
+      { id: "b", name: "old.sse", size: 1, at: "2026-12-20T10:00:00Z", note: null, fast_tracked: true },
+      { id: "c", name: "trusted.sse", size: 1, at: "2026-12-21T11:00:00Z", note: "froze", fast_tracked: true },
+    ] }],
+  };
+  assert.deepEqual(newFiles(q, "2026-12-21T00:00:00Z").map((f) => [f.id, f.code, f.issue]), [["c", "r-bbbbbbb", "FrunkQ/star-system-explorer#1300"], ["a", "r-aaaaaaa", null]]);
+  assert.equal(newFiles(q).length, 3);
+  assert.deepEqual(newFiles({ file: [], follow: [] }), []);
 });
