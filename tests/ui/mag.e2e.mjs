@@ -13,7 +13,8 @@ const { screens } = cli();
 const server = await serve();
 const base = server.base;
 const magBand = async (page) => {
-  if ((await page.locator("[data-view-controls]").getAttribute("data-band")) !== "mag") await view(page, "Field", "On");
+  // The World level is framed (UF3): the band is on the frame's chips there, on the view controls elsewhere.
+  if ((await page.locator("[data-frame-chips], [data-view-controls]").first().getAttribute("data-band")) !== "mag") await view(page, "Field", "On");
 };
 const shot = shooter(screens, { settle: 500 });
 
@@ -37,7 +38,7 @@ try {
     await magBand(gm);
     await gm.waitForSelector('[data-mag="lines"]', { timeout: 20000 });
     // The Body screen's own globe: the side card draws a globe of its own (one as soon as a quick picture is in).
-    assert.equal(await gm.locator(".body[data-body] > .top > .globe").isVisible(), false, "Mag replaces the picture");
+    assert.equal(await gm.locator(".body[data-body] .centre > .globe").isVisible(), false, "Mag replaces the picture");
     const cut = gm.locator("[data-mag-cut]");
     const closed = await cut.locator('path.line[data-kind="closed"]').count();
     const open = await cut.locator("path.line.open").count();

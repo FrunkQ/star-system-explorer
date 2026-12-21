@@ -35,7 +35,7 @@ export { BELT_DUST, beltAt, beltHaze, beltParticles, kernelProfile, poleOf, RING
 export type { BeltParticle } from "./rings.ts";
 export type { KernelRing, RingBand, RingLookData, RingPhase, RingProfile } from "./rings.ts";
 // R1: render recipes, the pass library, the governor and the globe runtime.
-export { checkRecipe, plan, estimateMs, pickRecipe, bestTier, maxLevel, stepsFrom, TIER_ORDER, DEFAULT_BUDGET_MS } from "./recipe.ts";
+export { checkRecipe, plan, estimateMs, pickRecipe, bestTier, maxLevel, stepsFrom, TIER_ORDER, DEFAULT_BUDGET_MS, withGrid } from "./recipe.ts";
 export type { RecipeDoc, RecipePass, PassSpec, PassCost, Knob, DegradeStep, Plan, RecipeCheck } from "./recipe.ts";
 export { Governor, badge } from "./governor.ts";
 export type { Badge, GovernorOptions, GovernorMove } from "./governor.ts";

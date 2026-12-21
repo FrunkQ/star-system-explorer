@@ -1,14 +1,12 @@
 <!--
-  Body view (V6 part 4, handoff 8.2): the selected world as a globe drawn
-  from the kernel's S1 surface tiles (six level-0 tiles, one per cube face),
-  by a render recipe (R1, packages/renderer): on the GPU, a 2D canvas or in
-  words, hill-shaded from the elevation layer. The quality badge says how it
-  was drawn and what the governor reduced. Drag or use the arrow keys to
-  turn it. Beside it the same surface in words: how much lies under water
-  (or magma, or hydrocarbon), the highest and lowest ground, the main bare
-  materials, the regime, the epoch, and what the kernel says is still
-  pending. Below it the Cutaway. Nothing here invents terrain: no tiles,
-  no globe.
+  The World level in the one frame (UF3; Body view V6, handoff 8.2): the selected world's globe fills the picture, drawn
+  from the kernel's S1 surface tiles (six level-0 tiles, one per cube face) by a render recipe (R1, packages/renderer):
+  on the GPU, a 2D canvas or in words. Drag or use the arrow keys to turn it. What was a scrolling page is the info
+  panel over the right of the picture: the world's card, then the globe's own sections (how it was drawn and its recipe,
+  Take a photograph, the surface in words, the climate's Why?, the planet map, the time lapse and today's weather, the
+  ring, the energy flow). The planet map opens in the picture's place; Mag replaces the globe. The words, the scale bar
+  and the HUD's grid are the frame's; the level's time is the campaign's own clock, so the time ruler stays. The
+  Cutaway is a way of looking in the level's list. Nothing here invents terrain: no tiles, no globe.
 -->
 <script module lang="ts">
   import type { ClimateSummary, Landmark, PointOfInterest, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
@@ -16,20 +14,26 @@
   const climates = new Map<string, ClimateSummary>();
   // The planet map's places (the survey register's, read with the climate when the map opens); kept per system and body.
   const mapPlaces = new Map<string, { list: Landmark[]; made: PointOfInterest[]; measured: boolean }>();
+  /** The largest globe the picture draws, CSS pixels: past this a big screen spends its GPU on pixels the eye does not
+   * need at world depth (the governor would only take them back). */
+  const GLOBE_MAX_PX = 760;
+  /** The world's card in the info panel: the card view's own defaults (views/body-card, one column in the panel). */
+  const CARD_PARAMS = { columns: 1, prose: true, vocab: "documents/vocab.plain.json", stamps: true };
 </script>
 
 <script lang="ts">
-  import { exposureScale, meteredAt } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, hudOn, meteredAt } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
-  import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
+  import { BODY_CONTROLS, bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
   import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
-  import Cutaway from "../../cutaway/src/Cutaway.svelte";
+  import BodyCard from "../../body-card/src/BodyCard.svelte";
+  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -48,7 +52,14 @@
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
-  const size = $derived(Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
+  // The picture (UF3): the globe fills the frame's picture, beside the card when the card is open on a wide screen. Until
+  // the picture is measured (and in words), the view's own size setting.
+  let picW = $state(0);
+  let picH = $state(0);
+  let cardOpen = $state(true);
+  /** The card's room on the right when it is open beside the picture (InfoPanel is at most 360 px, 12 px in). */
+  const cardRoom = $derived(cardOpen && picW >= 900 ? 384 : 0);
+  const size = $derived(picW > 0 && picH > 0 ? Math.round(Math.min(GLOBE_MAX_PX, Math.max(160, Math.min(picW - cardRoom - 96, picH - 48)))) : Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
 
   // Pencil and ink (SV3): on the GM's Edit and Play desks a world the table does not know is drawn in pencil, its globe
   // inside a dotted ring (heard of: a thin solid one), as on the charts. Players never see pencil.
@@ -441,6 +452,8 @@
     exposure_scale: exposureNow,
     shape: lump,
     wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
+    // The HUD's Grid and scale rings (design 19.3, World): the graticule over every style by the one tick.
+    grid: subject?.kind !== "star" && hudOn(BODY_CONTROLS, ws.view ?? DEFAULT_VIEW, shownView.hud, "scale"),
   });
   /** Wireframe (WF2): the look and the chart's inks for the globe drawn as lines (globe-scene.ts, globe-wire.ts). */
   function wireOf(look: WireLook | null, el: HTMLElement | undefined): GlobeRunOptions["wire"] {
@@ -829,222 +842,263 @@
     return `${subject.label}: ${parts.join(", ")}. Ground from ${km(stats.lowest_m)} to ${km(stats.highest_m)}.${mats.length ? ` Bare ground: ${mats.join(", ")}.` : ""}`;
   });
   const status = $derived(!subject ? "none" : subject.kind === "star" ? "star" : loading ? "loading" : has ? subject.address : "no-surface");
+
+  // The frame (UF3): the words line, the scale bar (the globe is seen straight on, so one scale holds across it; none
+  // over the planet map or the field's cut alone), Home, and the campaign's own clock in the time bar's place.
+  const globeShown = $derived(has && globeOn && !mapOpen && subject?.kind !== "star");
+  const mPerPx = $derived(globeShown && radiusM && gs && gs.radius_share > 0 ? radiusM / ((size / 2) * gs.radius_share) : null);
+  const frameWords = $derived.by(() => {
+    if (!subject) return "Pick a world to see its globe: the World cell opens the system's list.";
+    if (subject.kind === "star") return `${subject.label}: its disc in ${starLightOf(shownView.band) === "xray" ? "X-rays" : "visible light"}, from the kernel's reading of its activity.`;
+    if (loading) return `Building the surface of ${subject.label}…`;
+    if (!has) return `No surface for ${subject.label} yet. ${failed ?? "The kernel builds surfaces for systems in the campaign."}`;
+    if (mapOpen) return `Map of ${subject.label}: its whole surface laid flat, with the overlays chosen on the map.`;
+    const drawn = gs ? ` Drawn on ${tierWords[gs.tier] ?? gs.tier}${gs.badge.reduced ? `, ${gs.badge.short}` : ""}.` : "";
+    return `${summary}${drawn}`;
+  });
+  const goHome = () => {
+    const s = shownView.seen;
+    mapOpen = false;
+    lon = 0;
+    lat = s === "free" ? 20 : GLOBE_LAT[s];
+  };
+  $effect(() => {
+    ctx.workspace.frame = { words: frameWords, refining: loading || facing, m_per_px: mPerPx, time: null, campaignClock: true, home: goHome };
+  });
+  $effect(() => () => {
+    ctx.workspace.frame = null;
+  });
+  const kindWord = $derived(!subject ? "World" : subject.kind === "star" ? "Star" : subject.kind === "moon" ? "Moon" : "World");
 </script>
 
 <div class="body" data-body={status}>
-  {#if !subject}
-    <p class="note">Pick a world on the chart to see its globe.</p>
-  {:else if subject.kind === "star"}
-    <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} light={starLightOf(shownView.band)} />
-  {:else}
-    <div class="top">
-      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen} data-wire={shownView.style === "wireframe" ? shownView.wire : undefined}>
-        {#if has && shownView.style === "true"}
-          <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
-          <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
-        {/if}
-        {#if loading}
-          <p class="note">Building the surface of {subject.label}… (about a second)</p>
-        {:else if has}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
-          <div
-            class="surface"
-            bind:this={host}
-            role="application"
-            aria-roledescription="globe"
-            tabindex="0"
-            aria-label={`Globe of ${subject.label}. ${summary} ${gs?.narration ?? ""} Drag or use the arrow keys to turn it.`}
-            data-lon={Math.round(lon)}
-            data-facing={facing ? "" : undefined}
-            data-lat={Math.round(lat)}
-            data-tier={gs?.tier ?? ""}
-            data-backend={gs?.backend ?? ""}
-            data-level={gs?.level ?? 0}
-            data-max={gs?.max ?? 0}
-            data-recipe={gs?.recipe ?? ""}
-            data-frame-ms={gs && Number.isFinite(gs.ewma_ms) ? gs.ewma_ms.toFixed(1) : ""}
-            data-budget-ms={gs?.budget_ms ?? ""}
-            data-frames={gs?.frames ?? 0}
-            data-work-ms={gs ? gs.work_ms.toFixed(1) : ""}
-            onpointerdown={down}
-            onpointermove={move}
-            onpointerup={() => (drag = null)}
-            onpointercancel={() => (drag = null)}
-            onkeydown={key}
-          >
-            {#if gs?.tier === "text"}
-              <p class="words" data-narration>{gs.narration}</p>
-            {/if}
-          </div>
-        {:else}
-          <p class="note" data-why>
-            No surface for {subject.label} yet.
-            {failed ? failed : "The kernel builds surfaces for systems in the campaign: grow or import one with Make, then open it here."}
-          </p>
-        {/if}
+  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+    {#if subject && subject.kind !== "star" && has && globeOn && shownView.style === "true" && picW > 0}
+      <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec), across the whole
+           picture (UF3), centred on the globe: it runs on under the card, whose room is to the right. -->
+      <div class="space-at" style:left="-{cardRoom}px" style:width="{picW + cardRoom}px">
+        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
       </div>
-      {#if has && shownView.band !== "mag" && aurora?.plan.stand_in && gs?.plan.passes.some((x) => x.pass === "aurora")}
-        <p class="note" data-aurora-stand-in>Aurora colours are a stand-in: oxygen's green and red lines at heights scaled from Earth's, until the kernel gives this air's own lines.</p>
-      {/if}
-      {#if pen !== "ink"}<p class="pennote" data-pen-note>In pencil: {PEN_WORDS[pen]}. The players' screens {pen === "pencil" ? "do not show" : "show only the name and place of"} {subject.label}.</p>{/if}
-      {#if has && globeOn}
-        <!-- The time lapse's controls (U22): layer toggles, scrubber with event marks, Play, and the why card. -->
-        <BodyTimeline {lapse} depth={ws.depth ?? "science"} label={subject.label} />
-        <!-- Interim weather control; the chart room's controls replace it. A time lapse shows its own past, so this hides then. -->
-        {#if !lapse.loaded}<div class="weather" data-weather-controls data-weather={weather.on ? "on" : weather.loading ? "loading" : "off"}>
-          {#if weather.on}<button type="button" class="link" onclick={() => weather.hide()}>Clear the weather</button>{:else}<button type="button" class="link" disabled={weather.loading} onclick={() => weather.show()}>{weather.loading ? "Reading the weather…" : "Today's weather"}</button>{/if}
-          {#if weather.error}<small data-weather-error>{weather.error}</small>{/if}
-        </div>{/if}
-      {/if}
-      <!-- The Mag layer (MF14b): the field's Chart cut, its words and a why for every part, when Band is Mag. -->
-      <BodyMag session={ctx.session} system={scene.system} name={subject.label} tier={gs?.tier ?? "gpu-basic"} depth={ws.depth ?? "science"} size={size} on={magOn} />
-      {#if stats}
-        <dl class="facts" data-globe-stats>
-          <dt>Drawn</dt>
-          <dd>
-            <button class="badge" class:reduced={gs?.badge.reduced} data-badge={gs?.badge.reduced ? "reduced" : "full"} aria-expanded={badgeOpen} onclick={() => (badgeOpen = !badgeOpen)}>
-              {gs ? `${tierWords[gs.tier] ?? gs.tier}${gs.backend === "webgpu" ? " (WebGPU)" : gs.backend === "webgl2" ? " (WebGL2)" : ""} · ${gs.badge.short}` : "Starting…"}
-            </button>
-            {#if badgeOpen && gs}
-              <div class="badge-detail" data-badge-detail>
-                <p>{gs.tier_note}</p>
-                {#if gs.plan.passes.some((x) => x.pass === "atmosphere")}<p data-air-note>{gs.air_note}</p>{/if}
-                {#if gs.plan.passes.some((x) => x.pass === "aurora")}<p data-aurora-note>{gs.aurora_note}</p>{/if}
-                {#each gs.badge.detail as line (line)}<p>{line}</p>{/each}
-                {#if gs.badge.reduced}<p>{gs.badge.lift}</p>{/if}
-                <p>Recipe {gs.recipe}, level {gs.level} of {gs.max}. {Number.isFinite(gs.ewma_ms) ? `Frames about ${Math.round(gs.ewma_ms)} ms; budget ${Math.round(gs.budget_ms)} ms.` : ""}</p>
-                <div class="drawing">
-                  <label>Recipe <select value={runOpts.recipe} onchange={(e) => (ovRecipe = e.currentTarget.value)}>{#each registry as r (r.id)}<option value={r.id}>{r.name}</option>{/each}</select></label>
-                  <label>Draw on <select value={runOpts.tier} onchange={(e) => (ovTier = e.currentTarget.value)}>{#each tierChoices as [v, w] (v)}<option value={v}>{w}</option>{/each}</select></label>
-                  <label><input type="checkbox" checked={runOpts.spin} onchange={(e) => (ovSpin = e.currentTarget.checked)} /> Spin</label>
-                </div>
-                <div class="drawing">
-                  <button class="link" data-edit-recipe aria-expanded={editing} onclick={() => ((editing = !editing), (edits = []), (editName = baseRecipe.derived_from ? baseRecipe.name : `My ${baseRecipe.name.toLowerCase()}`))}>{editing ? "Stop editing" : "Edit this recipe"}</button>
-                  {#if baseRecipe.derived_from}<button class="link" onclick={() => forget(baseRecipe.id)}>Forget {baseRecipe.name}</button>{/if}
-                </div>
-                {#if editing}
-                  <div class="editor" data-recipe-editor>
-                    <label>Name <input value={editName} oninput={(e) => (editName = e.currentTarget.value)} /></label>
-                    {#each editableSettings(baseRecipe, LIBRARY).filter((u) => u.tiers.includes(gs?.tier ?? "canvas")) as u (u.use)}
-                      <fieldset>
-                        <legend>{u.name}</legend>
-                        {#each u.settings.filter((x) => x.type === "number" || x.type === "integer" || x.type === "enum") as st (st.name)}
-                          {@const now = (edits.find((e) => e.op === "set" && e.use === u.use && e.param === st.name) as { value?: unknown } | undefined)?.value ?? st.value}
-                          <label title={st.meaning}>
-                            {st.name.replace(/_/g, " ")}{st.unit ? ` (${st.unit})` : ""}
-                            {#if st.type === "enum"}
-                              <select value={String(now)} onchange={(e) => setEdit(u.use, st.name, e.currentTarget.value)}>{#each st.options ?? [] as o (o)}<option value={o}>{o}</option>{/each}</select>
-                            {:else}
-                              <input type="number" value={Number(now)} min={st.range?.[0]} max={st.range?.[1]} step={st.type === "integer" ? 1 : "any"} disabled={!!st.knob} data-setting={`${u.use}.${st.name}`} onchange={(e) => setEdit(u.use, st.name, st.type === "integer" ? Math.round(Number(e.currentTarget.value)) : Number(e.currentTarget.value))} />
-                            {/if}
-                            {#if st.knob}<small>(the {st.knob} knob sets this)</small>{/if}
-                          </label>
-                        {/each}
-                      </fieldset>
-                    {/each}
-                    {#if draft}
-                      {#if draft.ok}
-                        <ul data-edit-changes>{#each draft.changes as c (c)}<li>{c}</li>{/each}</ul>
-                        <ul data-edit-cost>
-                          {#each draft.cost.filter((c) => c.tier !== "text") as c (c.tier)}
-                            <li class:over={!c.fits}>{tierWords[c.tier] ?? c.tier}: about {c.before_ms?.toFixed(1)} ms, now {c.after_ms?.toFixed(1)} ms a frame of {Math.round(c.budget_ms)} ms{c.fits ? "" : " (over: the governor will reduce it here)"}</li>
-                          {/each}
-                        </ul>
-                        <p>The globe above is drawing the edited recipe now.</p>
-                        <button class="badge" data-keep-recipe onclick={keepDraft}>Keep as my recipe</button>
-                      {:else}
-                        <p class="over" data-edit-errors>{draft.errors.join(" ")}</p>
-                      {/if}
-                    {/if}
-                  </div>
-                {/if}
-              </div>
-            {/if}
-          </dd>
-          <dt>Postcard</dt>
-          <dd data-photo>
-            <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take a postcard"}</button>
-            {#if shotNote}<p class="shot-note" data-photo-note>{shotNote}</p>{/if}
-            {#if keptAsPostcard && lastShot?.address === subject?.address}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{/if}
-            {#if photos.length}
-              <ul class="photos" data-photos>
-                {#each photos.slice(0, 6) as p (p.item.id)}
-                  <li>
-                    <img src={p.url} alt={p.item.caption} width="48" height="48" />
-                    <a href={p.url} download={fileName(p.item)}>Save</a>
-                    <button class="link" onclick={() => dropPhoto(p.item.id)} aria-label={`Remove ${p.item.title}`}>Remove</button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </dd>
-          <dt>Surface</dt>
-          <dd data-covers>{covers.length ? covers.map(([k, v]) => `${pct(v)} ${coverWords[k] ?? k}`).join(", ") : "No surface liquid"}</dd>
-          <dt>Highest</dt>
-          <dd>{km(stats.highest_m)}</dd>
-          <dt>Lowest</dt>
-          <dd>{km(stats.lowest_m)}</dd>
-          {#if stats.materials.length}
-            <dt>Bare ground</dt>
-            <dd>{stats.materials.slice(0, 4).map(([m, v]) => `${m} ${pct(v)}`).join(", ")}</dd>
-          {/if}
-          {#if got?.regime}
-            <dt>Regime</dt>
-            <dd data-regime>{got.regime}</dd>
-          {/if}
-          <dt>Climate</dt>
-          <dd data-climate>
-            {#if climate}<span data-climate-label>{regimeWords(climate.regime)}</span>{/if}
-            <button class="link" bind:this={climateBtn} aria-expanded={climateOpen} data-climate-toggle onclick={toggleClimate}>{climateBusy ? "Reading the climate…" : "Why?"}</button>
-          </dd>
-          {#if climateOpen && climate}
-            <div class="span">
-              <ClimateWhy {climate} label={subject.label} depth={ws.depth ?? "science"} from={() => climateBtn} onclose={() => (climateOpen = false)} onmap={() => openMap(["zones", "currents"])} />
+    {/if}
+    <div class="centre" style:right="{cardRoom}px">
+      {#if !subject}
+        <p class="note">Pick a world on the chart to see its globe.</p>
+      {:else if subject.kind === "star"}
+        <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} light={starLightOf(shownView.band)} />
+      {:else}
+        <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen} data-wire={shownView.style === "wireframe" ? shownView.wire : undefined}>
+          {#if loading}
+            <p class="note">Building the surface of {subject.label}… (about a second)</p>
+          {:else if has}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
+            <div
+              class="surface"
+              bind:this={host}
+              role="application"
+              aria-roledescription="globe"
+              tabindex="0"
+              aria-label={`Globe of ${subject.label}. ${summary} ${gs?.narration ?? ""} Drag or use the arrow keys to turn it.`}
+              data-lon={Math.round(lon)}
+              data-facing={facing ? "" : undefined}
+              data-lat={Math.round(lat)}
+              data-tier={gs?.tier ?? ""}
+              data-backend={gs?.backend ?? ""}
+              data-level={gs?.level ?? 0}
+              data-max={gs?.max ?? 0}
+              data-recipe={gs?.recipe ?? ""}
+              data-frame-ms={gs && Number.isFinite(gs.ewma_ms) ? gs.ewma_ms.toFixed(1) : ""}
+              data-budget-ms={gs?.budget_ms ?? ""}
+              data-frames={gs?.frames ?? 0}
+              data-work-ms={gs ? gs.work_ms.toFixed(1) : ""}
+              onpointerdown={down}
+              onpointermove={move}
+              onpointerup={() => (drag = null)}
+              onpointercancel={() => (drag = null)}
+              onkeydown={key}
+            >
+              {#if gs?.tier === "text"}
+                <p class="words" data-narration>{gs.narration}</p>
+              {/if}
             </div>
-          {:else if climateOpen && climateFailed}
-            <p class="note span" data-climate-failed>No climate: {climateFailed}</p>
+          {:else}
+            <p class="note" data-why>
+              No surface for {subject.label} yet.
+              {failed ? failed : "The kernel builds surfaces for systems in the campaign: grow or import one with Make, then open it here."}
+            </p>
           {/if}
-          <dt>Map</dt>
-          <dd data-map>
-            <button class="link" aria-expanded={mapOpen} data-map-toggle onclick={() => openMap()}>{mapBusy ? "Reading the map…" : mapOpen ? "Hide the map" : "Show the map"}</button>
-            {#if mapOpen && climate?.zones?.areas.length}<label class="inline"><input type="checkbox" bind:checked={zonesOnGlobe} data-zones-globe /> Climate zones on the globe</label>{/if}
-          </dd>
-          {#if mapOpen && mapFailed && !climate}
-            <p class="note span" data-map-failed>No map: {mapFailed}</p>
-          {/if}
-          {#if epoch !== undefined}
-            <dt>As of</dt>
-            <dd>{epoch.toLocaleString("en-GB", { maximumFractionDigits: 1 })} Myr</dd>
-          {/if}
-          {#if pending.length}
-            <dt>Not yet modelled</dt>
-            <dd data-pending>{pending.join(", ")}</dd>
-          {/if}
-          <dt>Detail</dt>
-          <dd>{stats.samples.toLocaleString("en-GB")} samples, level 0 (coarse). Turn with drag or arrow keys.</dd>
-        </dl>
+        </div>
+        <!-- The Mag layer (MF14b): the field's Chart cut, its words and a why for every part, when Band is Mag. -->
+        <BodyMag session={ctx.session} system={scene.system} name={subject.label} tier={gs?.tier ?? "gpu-basic"} depth={ws.depth ?? "science"} size={size} on={magOn} />
       {/if}
     </div>
-    {#if mapOpen && climate && stats}
-      <!-- The planet map, the screen's full width (Alex 15 Dec: "The whole map being bigger would be nice"). -->
-      <div class="planet-map">
+    {#if subject && subject.kind !== "star" && mapOpen && climate && stats}
+      <!-- The planet map in the picture's place (Alex 15 Dec: "The whole map being bigger would be nice"); the globe stays built under it. -->
+      <div class="planet-map" style:right="{cardRoom + 12}px" data-map-picture>
+        <button type="button" class="link back" data-map-close onclick={() => (mapOpen = false)}>Back to the globe</button>
         <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} />
       </div>
     {/if}
-  {/if}
-  {#if params.cutaway !== false}
-    <div class="cut">
-      <Cutaway {ctx} {scene} {params} />
-    </div>
-  {/if}
-  {#if subject && subject.kind !== "star"}
-    <!-- A ringed world's ring, edge to edge (RB3b): the editing grammar's Profile part, read-only until RB1. -->
-    <BodyRing session={ctx.session} {scene} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
-  {/if}
-  {#if params.heat !== false && subject && subject.kind !== "star"}
-    <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->
-    <BodyHeat session={ctx.session} system={scene.system} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
-  {/if}
+  </div>
+  <div class="card-at">
+    <InfoPanel kind={kindWord} name={subject?.label ?? "No world chosen"} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+      {#if subject}
+        <!-- The world's card (what was the screen's card beside the page): its facts, names and pictures, typed in place. -->
+        <div class="card" data-world-card><BodyCard {ctx} {scene} params={CARD_PARAMS} /></div>
+      {/if}
+      {#if subject && subject.kind !== "star"}
+        <section class="globe-card" data-globe-card>
+          <h3>The globe</h3>
+          {#if has && shownView.band !== "mag" && aurora?.plan.stand_in && gs?.plan.passes.some((x) => x.pass === "aurora")}
+            <p class="note" data-aurora-stand-in>Aurora colours are a stand-in: oxygen's green and red lines at heights scaled from Earth's, until the kernel gives this air's own lines.</p>
+          {/if}
+          {#if pen !== "ink"}<p class="pennote" data-pen-note>In pencil: {PEN_WORDS[pen]}. The players' screens {pen === "pencil" ? "do not show" : "show only the name and place of"} {subject.label}.</p>{/if}
+          {#if stats}
+            <dl class="facts" data-globe-stats>
+              <dt>Drawn</dt>
+              <dd>
+                <button class="badge" class:reduced={gs?.badge.reduced} data-badge={gs?.badge.reduced ? "reduced" : "full"} aria-expanded={badgeOpen} onclick={() => (badgeOpen = !badgeOpen)}>
+                  {gs ? `${tierWords[gs.tier] ?? gs.tier}${gs.backend === "webgpu" ? " (WebGPU)" : gs.backend === "webgl2" ? " (WebGL2)" : ""} · ${gs.badge.short}` : "Starting…"}
+                </button>
+                {#if badgeOpen && gs}
+                  <div class="badge-detail" data-badge-detail>
+                    <p>{gs.tier_note}</p>
+                    {#if gs.plan.passes.some((x) => x.pass === "atmosphere")}<p data-air-note>{gs.air_note}</p>{/if}
+                    {#if gs.plan.passes.some((x) => x.pass === "aurora")}<p data-aurora-note>{gs.aurora_note}</p>{/if}
+                    {#each gs.badge.detail as line (line)}<p>{line}</p>{/each}
+                    {#if gs.badge.reduced}<p>{gs.badge.lift}</p>{/if}
+                    <p>Recipe {gs.recipe}, level {gs.level} of {gs.max}. {Number.isFinite(gs.ewma_ms) ? `Frames about ${Math.round(gs.ewma_ms)} ms; budget ${Math.round(gs.budget_ms)} ms.` : ""}</p>
+                    <div class="drawing">
+                      <label>Recipe <select value={runOpts.recipe} onchange={(e) => (ovRecipe = e.currentTarget.value)}>{#each registry as r (r.id)}<option value={r.id}>{r.name}</option>{/each}</select></label>
+                      <label>Draw on <select value={runOpts.tier} onchange={(e) => (ovTier = e.currentTarget.value)}>{#each tierChoices as [v, w] (v)}<option value={v}>{w}</option>{/each}</select></label>
+                      <label><input type="checkbox" checked={runOpts.spin} onchange={(e) => (ovSpin = e.currentTarget.checked)} /> Spin</label>
+                    </div>
+                    <div class="drawing">
+                      <button class="link" data-edit-recipe aria-expanded={editing} onclick={() => ((editing = !editing), (edits = []), (editName = baseRecipe.derived_from ? baseRecipe.name : `My ${baseRecipe.name.toLowerCase()}`))}>{editing ? "Stop editing" : "Edit this recipe"}</button>
+                      {#if baseRecipe.derived_from}<button class="link" onclick={() => forget(baseRecipe.id)}>Forget {baseRecipe.name}</button>{/if}
+                    </div>
+                    {#if editing}
+                      <div class="editor" data-recipe-editor>
+                        <label>Name <input value={editName} oninput={(e) => (editName = e.currentTarget.value)} /></label>
+                        {#each editableSettings(baseRecipe, LIBRARY).filter((u) => u.tiers.includes(gs?.tier ?? "canvas")) as u (u.use)}
+                          <fieldset>
+                            <legend>{u.name}</legend>
+                            {#each u.settings.filter((x) => x.type === "number" || x.type === "integer" || x.type === "enum") as st (st.name)}
+                              {@const now = (edits.find((e) => e.op === "set" && e.use === u.use && e.param === st.name) as { value?: unknown } | undefined)?.value ?? st.value}
+                              <label title={st.meaning}>
+                                {st.name.replace(/_/g, " ")}{st.unit ? ` (${st.unit})` : ""}
+                                {#if st.type === "enum"}
+                                  <select value={String(now)} onchange={(e) => setEdit(u.use, st.name, e.currentTarget.value)}>{#each st.options ?? [] as o (o)}<option value={o}>{o}</option>{/each}</select>
+                                {:else}
+                                  <input type="number" value={Number(now)} min={st.range?.[0]} max={st.range?.[1]} step={st.type === "integer" ? 1 : "any"} disabled={!!st.knob} data-setting={`${u.use}.${st.name}`} onchange={(e) => setEdit(u.use, st.name, st.type === "integer" ? Math.round(Number(e.currentTarget.value)) : Number(e.currentTarget.value))} />
+                                {/if}
+                                {#if st.knob}<small>(the {st.knob} knob sets this)</small>{/if}
+                              </label>
+                            {/each}
+                          </fieldset>
+                        {/each}
+                        {#if draft}
+                          {#if draft.ok}
+                            <ul data-edit-changes>{#each draft.changes as c (c)}<li>{c}</li>{/each}</ul>
+                            <ul data-edit-cost>
+                              {#each draft.cost.filter((c) => c.tier !== "text") as c (c.tier)}
+                                <li class:over={!c.fits}>{tierWords[c.tier] ?? c.tier}: about {c.before_ms?.toFixed(1)} ms, now {c.after_ms?.toFixed(1)} ms a frame of {Math.round(c.budget_ms)} ms{c.fits ? "" : " (over: the governor will reduce it here)"}</li>
+                              {/each}
+                            </ul>
+                            <p>The globe above is drawing the edited recipe now.</p>
+                            <button class="badge" data-keep-recipe onclick={keepDraft}>Keep as my recipe</button>
+                          {:else}
+                            <p class="over" data-edit-errors>{draft.errors.join(" ")}</p>
+                          {/if}
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
+              </dd>
+              <dt>Postcard</dt>
+              <dd data-photo>
+                <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take a postcard"}</button>
+                {#if shotNote}<p class="shot-note" data-photo-note>{shotNote}</p>{/if}
+                {#if keptAsPostcard && lastShot?.address === subject?.address}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{/if}
+                {#if photos.length}
+                  <ul class="photos" data-photos>
+                    {#each photos.slice(0, 6) as p (p.item.id)}
+                      <li>
+                        <img src={p.url} alt={p.item.caption} width="48" height="48" />
+                        <a href={p.url} download={fileName(p.item)}>Save</a>
+                        <button class="link" onclick={() => dropPhoto(p.item.id)} aria-label={`Remove ${p.item.title}`}>Remove</button>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </dd>
+              <dt>Surface</dt>
+              <dd data-covers>{covers.length ? covers.map(([k, v]) => `${pct(v)} ${coverWords[k] ?? k}`).join(", ") : "No surface liquid"}</dd>
+              <dt>Highest</dt>
+              <dd>{km(stats.highest_m)}</dd>
+              <dt>Lowest</dt>
+              <dd>{km(stats.lowest_m)}</dd>
+              {#if stats.materials.length}
+                <dt>Bare ground</dt>
+                <dd>{stats.materials.slice(0, 4).map(([m, v]) => `${m} ${pct(v)}`).join(", ")}</dd>
+              {/if}
+              {#if got?.regime}
+                <dt>Regime</dt>
+                <dd data-regime>{got.regime}</dd>
+              {/if}
+              <dt>Climate</dt>
+              <dd data-climate>
+                {#if climate}<span data-climate-label>{regimeWords(climate.regime)}</span>{/if}
+                <button class="link" bind:this={climateBtn} aria-expanded={climateOpen} data-climate-toggle onclick={toggleClimate}>{climateBusy ? "Reading the climate…" : "Why?"}</button>
+              </dd>
+              {#if climateOpen && climate}
+                <div class="span">
+                  <ClimateWhy {climate} label={subject.label} depth={ws.depth ?? "science"} from={() => climateBtn} onclose={() => (climateOpen = false)} onmap={() => openMap(["zones", "currents"])} />
+                </div>
+              {:else if climateOpen && climateFailed}
+                <p class="note span" data-climate-failed>No climate: {climateFailed}</p>
+              {/if}
+              <dt>Map</dt>
+              <dd data-map>
+                <button class="link" aria-expanded={mapOpen} data-map-toggle onclick={() => openMap()}>{mapBusy ? "Reading the map…" : mapOpen ? "Hide the map" : "Show the map"}</button>
+                {#if climate?.zones?.areas.length}<label class="inline"><input type="checkbox" checked={zonesOnGlobe} onchange={(e) => ((zonesOnGlobe = e.currentTarget.checked), zonesOnGlobe && (mapOpen = false))} data-zones-globe /> Climate zones on the globe</label>{/if}
+              </dd>
+              {#if mapOpen && mapFailed && !climate}
+                <p class="note span" data-map-failed>No map: {mapFailed}</p>
+              {/if}
+              {#if epoch !== undefined}
+                <dt>As of</dt>
+                <dd>{epoch.toLocaleString("en-GB", { maximumFractionDigits: 1 })} Myr</dd>
+              {/if}
+              {#if pending.length}
+                <dt>Not yet modelled</dt>
+                <dd data-pending>{pending.join(", ")}</dd>
+              {/if}
+              <dt>Detail</dt>
+              <dd>{stats.samples.toLocaleString("en-GB")} samples, level 0 (coarse). Turn with drag or arrow keys.</dd>
+            </dl>
+          {/if}
+          {#if has && globeOn}
+            <!-- The time lapse's controls (U22): layer toggles, scrubber with event marks, Play, and the why card. -->
+            <BodyTimeline {lapse} depth={ws.depth ?? "science"} label={subject.label} />
+            <!-- Interim weather control; the chart room's controls replace it. A time lapse shows its own past, so this hides then. -->
+            {#if !lapse.loaded}<div class="weather" data-weather-controls data-weather={weather.on ? "on" : weather.loading ? "loading" : "off"}>
+              {#if weather.on}<button type="button" class="link" onclick={() => weather.hide()}>Clear the weather</button>{:else}<button type="button" class="link" disabled={weather.loading} onclick={() => weather.show()}>{weather.loading ? "Reading the weather…" : "Today's weather"}</button>{/if}
+              {#if weather.error}<small data-weather-error>{weather.error}</small>{/if}
+            </div>{/if}
+          {/if}
+        </section>
+      {/if}
+      {#if subject && subject.kind !== "star"}
+        <!-- A ringed world's ring, edge to edge (RB3b): the editing grammar's Profile part, read-only until RB1. -->
+        <BodyRing session={ctx.session} {scene} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
+      {/if}
+      {#if params.heat !== false && subject && subject.kind !== "star"}
+        <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->
+        <BodyHeat session={ctx.session} system={scene.system} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
+      {/if}
+    </InfoPanel>
+  </div>
 </div>
 
 <style>
@@ -1052,17 +1106,87 @@
   .globe.hidden {
     display: none;
   }
+  /* The one frame (UF3): the picture fills the frame, the card overlays its right edge. */
   .body {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    position: absolute;
+    inset: 0;
     color: var(--sse-ink);
   }
-  .top {
+  .picture {
+    position: absolute;
+    inset: 0;
+  }
+  .space-at {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+  }
+  .centre {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 16px;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 24px 24px 72px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .card-at {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .card-at > :global(*) {
+    pointer-events: auto;
+  }
+  .card-at section,
+  .card-at :global(section) {
+    margin-top: 12px;
+  }
+  .card-at h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .planet-map {
+    position: absolute;
+    top: 12px;
+    bottom: 40px;
+    left: 72px;
+    overflow: auto;
+    background: var(--sse-ground);
+    z-index: 2;
+  }
+  .planet-map .back {
+    margin: 0 0 6px;
+  }
+  @media (max-width: 760px) {
+    .body {
+      position: static;
+    }
+    .picture {
+      position: relative;
+      height: 62dvh;
+    }
+    .centre {
+      padding: 12px;
+    }
+    .planet-map {
+      left: 12px;
+    }
+    .card-at {
+      position: static;
+      display: block;
+      padding: 12px;
+    }
   }
   .globe {
     max-width: 100%;
@@ -1174,12 +1298,7 @@
     gap: 4px 12px;
     font-size: 13px;
     margin: 0;
-    min-width: 200px;
-    max-width: 360px;
-  }
-  .planet-map {
-    width: 100%;
-    max-width: 1100px;
+    min-width: 0;
   }
   .facts .span {
     grid-column: 1 / -1;

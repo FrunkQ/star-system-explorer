@@ -73,7 +73,7 @@
   });
 </script>
 
-<div class="chips" bind:this={root} data-frame-chips data-style={o.shown.style} data-seen={o.shown.seen}>
+<div class="chips" bind:this={root} data-frame-chips data-style={o.shown.style} data-seen={o.shown.seen} data-band={o.composite ? "composite" : o.shown.band}>
   {#each chips as c (c.part)}
     <button type="button" class="chip" aria-expanded={open === c.part} data-frame-chip={PART_NAMES[c.part]} onclick={() => (open = open === c.part ? null : c.part)}><span class="k">{CHIP_WORDS[c.part]}</span> {c.value}</button>
   {/each}

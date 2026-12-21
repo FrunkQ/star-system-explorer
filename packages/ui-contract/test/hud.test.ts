@@ -9,6 +9,7 @@ import { SYSTEM_CHART_CONTROLS } from "../../views/system-chart/src/controls.ts"
 import { GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS } from "../../views/galaxy-chart/src/controls.ts";
 import { FOAM_CONTROLS } from "../src/map-controls.ts";
 import { CLUSTER_CONTROLS } from "../../views/cluster-map/src/controls.ts";
+import { BODY_CONTROLS, STAR_CONTROLS } from "../../views/body/src/controls.ts";
 
 const system: ViewControlsSpec = SYSTEM_CHART_CONTROLS;
 const c: ViewChoice = { style: "chart", seen: "above" };
@@ -50,7 +51,7 @@ test("an element the view does not draw one by one is listed quiet with the reas
 });
 
 test("a view says its HUD once: the same switch in every style it draws", () => {
-  for (const spec of [system, GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS, FOAM_CONTROLS, CLUSTER_CONTROLS]) {
+  for (const spec of [system, GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS, FOAM_CONTROLS, CLUSTER_CONTROLS, BODY_CONTROLS]) {
     const styles = (Object.keys(spec.styles) as ViewStyle[]).filter((s) => spec.styles[s] === true);
     const offered = styles.map((style) => viewOptions(spec, { style, seen: "above" }).huds.some((h) => !h.unavailable));
     assert.ok(offered.every((x) => x === offered[0]), "never in one style and not another");
@@ -58,7 +59,7 @@ test("a view says its HUD once: the same switch in every style it draws", () => 
 });
 
 test("each view draws only elements that mean something at its level", () => {
-  const pairs: [ViewControlsSpec, (typeof LEVELS)[number]][] = [[system, "system"], [GALAXY_CONTROLS, "galaxy"], [YOUR_SYSTEMS_CONTROLS, "local"], [FOAM_CONTROLS, "filament"], [FOAM_CONTROLS, "web"], [CLUSTER_CONTROLS, "nearby"]];
+  const pairs: [ViewControlsSpec, (typeof LEVELS)[number]][] = [[system, "system"], [GALAXY_CONTROLS, "galaxy"], [YOUR_SYSTEMS_CONTROLS, "local"], [FOAM_CONTROLS, "filament"], [FOAM_CONTROLS, "web"], [CLUSTER_CONTROLS, "nearby"], [BODY_CONTROLS, "world"]];
   for (const [spec, level] of pairs) {
     const here = hudList(spec, level).map((e) => e.id);
     for (const id of spec.hudDraws ?? []) assert.ok(here.includes(id), `${id} at ${level}`);
@@ -101,4 +102,23 @@ test("a chart's layers follow the same ticks: HUD off hides them all, a tick off
   assert.equal(hudLayerOn(system, withHudTick(c, "scale", false), true, "range"), false, "range rings belong to the grid");
   // A view that does not draw the element one by one keeps the layer with the HUD.
   assert.equal(hudLayerOn({ styles: { chart: true }, hud: true }, noNames, true, "labels"), true);
+});
+
+test("the World level (UF3): the globe draws its grid one by one; every other element of 19.3's World row says why", () => {
+  const world = hudList(BODY_CONTROLS, "world");
+  assert.deepEqual(world.map((e) => e.id), ["names", "scale", "orbits", "places", "unsurveyed", "tracks", "flight", "why", "trajectory", "horizon", "landing"], "19.3's World column");
+  assert.deepEqual(world.filter((e) => e.can === true).map((e) => e.id), ["scale"]);
+  // No element at the World level is left with the generic "as one piece": each says where it is or what it waits for.
+  for (const e of world.filter((x) => x.can !== true)) assert.notEqual(e.can, WHY_HUD_NOT_YET, e.id);
+  assert.match(String(world.find((e) => e.id === "names")!.can), /planet map/);
+  assert.match(String(world.find((e) => e.id === "landing")!.can), /UF4/);
+  assert.deepEqual(hudPresets(world), ["off", "lines"]);
+  // The one tick turns the grid off in every style the globe draws.
+  for (const style of ["chart", "true", "wireframe"] as const) {
+    assert.equal(hudOn(BODY_CONTROLS, { style, seen: "tilted" }, true, "scale"), true, style);
+    assert.equal(hudOn(BODY_CONTROLS, withHudTick({ style, seen: "tilted" }, "scale", false), true, "scale"), false, style);
+  }
+  // A star's disc has no grid; its reasons say so.
+  assert.deepEqual(hudList(STAR_CONTROLS, "world").filter((e) => e.can === true), []);
+  assert.match(String(hudList(STAR_CONTROLS, "world").find((e) => e.id === "scale")!.can), /star/);
 });

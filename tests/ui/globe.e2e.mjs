@@ -52,6 +52,9 @@ try {
     await go(gm, "body");
     await gm.waitForSelector('[data-body="no-surface"]', { timeout: 15000 });
     assert.match(await gm.locator("[data-body]").innerText(), /No surface for Tarn yet/);
+    // The World level is framed (UF3): the frame's words say why too. The Cutaway is a way of looking in its list.
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /No surface for Tarn yet/);
+    await go(gm, "cutaway");
     await gm.waitForSelector('[data-cutaway="none"]');
     assert.match(await gm.locator("[data-cutaway]").innerText(), /not a world the kernel resolves/);
 
@@ -92,8 +95,14 @@ try {
     await gm.waitForTimeout(300);
     const after = (await pixelsOf(gm, globe)).middle.join(",");
     assert.notEqual(after, before, "turning the globe redraws it");
-    // The Cutaway below names Earth too, from the kernel.
-    await gm.waitForSelector("[data-cutaway]");
+    // The one frame (UF3): the globe fills the picture (no longer a 320 px disc at the top of a page), the world's card
+    // is the info panel, the words line says what the picture is and the scale bar is in kilometres. The time stays the
+    // campaign's own clock, so the ruler is still the time ruler.
+    assert.ok(Number(await gm.locator("[data-body] .centre > .globe").evaluate((e) => e.getBoundingClientRect().width)) > 500, "the globe fills the picture");
+    assert.match(await gm.locator("[data-info-panel]").innerText(), /Earth \(sample\)[\s\S]*The globe/);
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /Earth \(sample\): \d+% under water/);
+    assert.equal(await gm.locator("[data-scale-bar]").getAttribute("data-scale-bar"), "km", "the scale bar picks kilometres at a world");
+    assert.equal(await gm.locator("[data-body] [data-cutaway]").count(), 0, "the Cutaway is a way of looking, not a section under the globe");
     await shot(gm, `globe-${name}`);
 
     // "Why?" for the climate: asked for, read from the kernel's one climate (W7a).
@@ -128,7 +137,9 @@ try {
     assert.ok(!(await pm.getAttribute("data-overlays")).split(" ").includes("zones"), "a switch takes its overlay off");
     assert.equal(await pm.locator("[data-zone-key]").count(), 0);
     const plain = (await pixelsOf(gm, globe)).middle.join(",");
+    // Climate zones on the globe brings the globe back into the picture's place, with the zones on its land.
     await gm.locator("[data-zones-globe]").check();
+    assert.equal(await pm.count(), 0, "the globe comes back in the map's place");
     // The zones are laid on at the globe's next frame, which on a loaded runner can come later than any fixed pause
     // (a 600 ms sleep here was red on main now and then from 17 Dec 2026), so look until they show, with a deadline.
     let zoned = plain;
@@ -138,7 +149,10 @@ try {
     }
     assert.notEqual(zoned, plain, "the zones colour the globe's land");
     await gm.locator("[data-zones-globe]").uncheck();
+    // The map opens again in the picture's place, and Back to the globe closes it.
     await gm.locator("[data-map-toggle]").click();
+    await pm.waitFor({ timeout: 10000 });
+    await gm.locator("[data-map-close]").click();
     assert.equal(await pm.count(), 0);
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading the climate never changes the state hash");
 

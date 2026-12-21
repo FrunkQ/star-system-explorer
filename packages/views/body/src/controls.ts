@@ -1,15 +1,38 @@
 import { type SeenFrom, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 
 /**
- * The Body globe's view controls (rule 12). Chart is the survey relief recipe, True the true-colour recipe (a recipe
- * chosen by hand in Engine depth still wins). The globe is always round, so 3D is Chart. Seen from: the pole, a
- * tilted view, the equator, or turned by hand.
+ * The World level's globe in the one frame (UF3). Chart is the survey relief recipe, True the true-colour recipe (a
+ * recipe chosen by hand on the card still wins), Wireframe the globe's facets, coasts and height contours in the viewer's
+ * Wireframe look (WF2, globe-wire.ts). The globe is always round, so Chart is laid in space (one render engine design
+ * 18.10): no 3D entry; a choice kept as 3D is Chart. Seen from: the pole, a tilted view, the equator, or turned by hand.
  */
-/** Scale: the globe is one world, the same either way; Real draws the cutaway below it to scale (Readable spreads it
- * on a log scale). HUD: the cutaway's names and depth ticks (the globe has no overlay yet). Band: Visible is the globe; Mag replaces it with the field's cut (magnetic fields design 8 and 9: Mag replaces the
- * picture, never overlays it). Composite (XO17) with Visible and Mag shows the globe with the field's cut beside it.
- * Wireframe (WF2): the globe's facets, coasts and height contours in the viewer's Wireframe look (globe-wire.ts). */
-export const BODY_CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": "The globe is already 3D: Chart draws it", true: true, wireframe: true }, scale: { readable: true, real: true }, hud: true, bands: { visible: true, infrared: "The globe is drawn in visible light for now", ultraviolet: "The globe is drawn in visible light for now", xray: "The globe is drawn in visible light for now", radio: "The globe is drawn in visible light for now", mag: true }, steps: { visible: "full", mag: "mapped" }, composite: { chart: true, true: true }, long: true, sky: true };
+/** Scale: the globe is one world, the same either way. Band: Visible is the globe; Mag replaces it with the field's cut
+ * (magnetic fields design 8 and 9: Mag replaces the picture, never overlays it). Composite (XO17) with Visible and Mag
+ * shows the globe with the field's cut beside it. HUD (design 19.3, World): Grid and scale rings is the graticule, laid
+ * over every style by the same tick; the world's place names and your places are on its planet map until the globe
+ * carries labels (UR6); its moons' paths are In space; craft and landing come with UR8 and UF4. */
+export const BODY_CONTROLS: ViewControlsSpec = {
+  styles: { chart: true, true: true, wireframe: true },
+  chartTurns: true,
+  scale: { readable: true, real: true },
+  hud: true,
+  hudDraws: ["scale"],
+  hudWhy: {
+    names: "The names of the world's places are on its planet map (Show the map on the card) until the globe carries labels",
+    places: "Your places on this world are marked on its planet map (Show the map on the card)",
+    orbits: "Its moons' paths are drawn In space, the system's view framed on this world",
+    unsurveyed: "Unsurveyed ground is not marked on the globe yet",
+    tracks: "Craft round this world are drawn In space until craft join the one stage (UR8)",
+    flight: "Craft round this world are drawn In space until craft join the one stage (UR8)",
+    why: "Craft round this world are drawn In space until craft join the one stage (UR8)",
+    landing: "The landing marks come to the World and Ground levels with the ground in the frame (UF4); Land is in this level's list",
+  },
+  bands: { visible: true, infrared: "The globe is drawn in visible light for now", ultraviolet: "The globe is drawn in visible light for now", xray: "The globe is drawn in visible light for now", radio: "The globe is drawn in visible light for now", mag: true },
+  steps: { visible: "full", mag: "mapped" },
+  composite: { chart: true, true: true },
+  long: true,
+  sky: true,
+};
 /** A star on the Body screen: its disc in visible light or X-rays, chosen with the one Lens like every other view (no
  * switch of its own; Alex 5 Dec, "kinda need to be aligned"). Other bands and the field are not drawn for a star yet. */
 const STAR_NOT_YET = "A star's disc is drawn in visible light and X-rays for now";
@@ -19,6 +42,8 @@ export const STAR_CONTROLS: ViewControlsSpec = {
   bands: { visible: true, infrared: STAR_NOT_YET, ultraviolet: STAR_NOT_YET, xray: true, radio: STAR_NOT_YET, mag: "A star's magnetic field is not drawn yet" },
   steps: { visible: "full", xray: "mapped" },
   composite: undefined,
+  hudDraws: [],
+  hudWhy: { ...BODY_CONTROLS.hudWhy, names: "A star's disc carries no names", scale: "A star's disc has no grid laid on it yet", places: "Your places are marked on worlds, not on a star's disc" },
 };
 /** The light a star's disc is drawn in for the band the one Lens picked: X-ray, else visible light (its only two). */
 export const starLightOf = (band: string | undefined): "visible" | "xray" => (band === "xray" ? "xray" : "visible");

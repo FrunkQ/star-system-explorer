@@ -148,12 +148,16 @@ export async function view(page, group, option, scope = page.locator(".viewbar [
   let g = scope.getByRole("group", { name: group, exact: true });
   let box = null;
   // The one frame (UF1): the view controls are value chips; a chip opens its options in a tray, and a pick closes it.
-  const chip = page.locator(`[data-frame-chips] [data-frame-chip="${group}"]`);
+  // Field and Sky are in the HUD chip's tray, after its list (one render engine design 19.2.3).
+  const inHud = (group === "Field" || group === "Sky") && !(await page.locator(`[data-frame-chips] [data-frame-chip="${group}"]`).count());
+  const chip = page.locator(`[data-frame-chips] [data-frame-chip="${inHud ? "HUD" : group}"]`);
   if (!(await g.isVisible()) && (await chip.count())) {
     await chip.first().click();
     g = page.locator(`[data-chip-tray]`).getByRole("group", { name: group, exact: true });
     await g.waitFor({ state: "visible", timeout: 15000 });
     await g.getByRole("button", { name: option, exact: true }).click();
+    // A tick leaves the tray open; it is closed again, as a person would, so it never sits over the picture.
+    if (inHud && (await page.locator("[data-chip-tray]").count())) await page.keyboard.press("Escape");
     return;
   }
   if (!(await g.isVisible())) {
