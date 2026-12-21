@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudElementOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -170,8 +170,9 @@
   // The GM's lens (U9) decides which layers are drawn; it never changes the data.
   const L = $derived(ctx.workspace.lens);
   // HUD off (the shared view controls, Alex 23 Nov): the chart shows the bodies and their belts as they are, without
-  // the overlay of scale rings, distances, orbit lines, names, the survey hatch or the temperate zone.
-  const on = (id: Parameters<typeof hasLayer>[1]) => hasLayer(L, id) && hudShows(shownView.hud, id);
+  // the overlay of scale rings, distances, orbit lines, names, the survey hatch or the temperate zone. HUD on, each
+  // element's own tick turns its layers off (one HUD, design 19.2.4: names, grid and rings, orbits, unsurveyed).
+  const on = (id: Parameters<typeof hasLayer>[1]) => hasLayer(L, id) && hudLayerOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
   // What the lens's audience knows: each body's data view, from the kernel's scene for them.
   const known = $derived(ctx.workspace.lensScene ? new Map(ctx.workspace.lensScene.subjects.map((x) => [x.address, x.view])) : null);
   const through = $derived(asPlayers(L) && known !== null);
@@ -557,7 +558,7 @@
   const viewed = $derived(viewOptions(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
   // The HUD's elements (TV6): ships' tracks and the followed ship's flight figures, each its own tick.
-  const hudTick = (id: string) => hudElementOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
+  const hudTick = (id: string) => hudOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
   const tracksOn = $derived(hudTick("tracks"));
   const namesOn = $derived(hudTick("names"));
   const orbitsOn = $derived(hudTick("orbits"));
@@ -1573,7 +1574,7 @@
         {/if}
         <!-- Names in their own layer, over every mark (chart-labels.ts places them); a press on a name chooses its body. -->
         <!-- Range rings (RK12), under the HUD like the grid: round each weapon's holder, bent by the chart's scale. -->
-        {#if hudShows(shownView.hud, "range") && rangeSets.length}
+        {#if hudLayerOn(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "range") && rangeSets.length}
           {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
         {/if}
         <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->

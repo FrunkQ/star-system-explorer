@@ -582,3 +582,545 @@ Left to the builders: the phone layout (UF5: the level line scrolls sideways, ch
 Alex: "We need space to put things - the rail should be fixed and familiar most of the time... contextual items appear where they make sense."
 
 This corrects 17.9. The tool rail is shown by default at every level and desk, in the same place, with the same fixed group at the top in the same order (Measure, Home, Postcards). Contextual items appear beneath the fixed group, never among it: Show players in Play and Edit, Edit's tools in Edit, and any tool a level or a GM screen brings (its `rail` entry lands here). An item that makes no sense at a level is absent from the contextual group; the fixed group never changes. The user can still tuck the rail away for a clear view, and it stays tucked until they bring it back. The rail is the frame's place to put things: a new tool goes in the rail's contextual group before anything is added on the picture or to the top and bottom lines.
+
+## 18. Alex's rulings of 19 Dec 09:23 and 09:25: three kinds of view, Chart flips pages, galaxies that show their history
+
+His words (project chat, cmsg_01GfHXPYo5jriztTyorb19BHKyMXJtYyZX93ripXzYQaAW and cmsg_01GfHXPYo5jriztTyorb19BHKqe3td8t3VihohNFQWp9dV):
+
+"I'm not convinced zooming into the galaxy to the local star group is that convincing yet. Neither was I particularly convinced the multiple galaxies level. It never felt the screen was that full of beautiful galaxies. I think you only need to do a quick assessment of elliptical spiral, etc. to do that view. You only need to do the raggedy timeline and battle bruising of the galaxy we're zooming into, and I do notice that the view of that looks very unruffled and perfect... We would like ours to look different to represent their history. That's very obvious in the diagram, but the real view needs a bit of a tweak. And don't forget, we'll always need 3 types of view too... the old-fashioned wireframe options and also flip through the charts layer to layer to layer as you go deeper."
+
+"The chart view will jump-type at key points in the timeline: from the filament to the galactic local group to the local star group. There is no real need to blend between those; you can do some physical zooming and then flip the page to the next type of view. I think it'll be intuitive enough, and it'll probably be a lot faster. Obviously, when you get to the right at the end, it's a zoom-in on a map area because chart. And that final zoom into the area would be nice if it was a contour map with crosses and markers to indicate formations and peaks and suchlike. Like a real map."
+
+### 18.1 Three kinds of view at every level, on the one stage
+
+Every level keeps True, Wireframe and Chart (the Style chip of 14.11; "3D" is the lit model between them). They are three ways of drawing the same tree nodes under the same camera pose, not three engines:
+
+| Style | Drawn by | Between levels |
+|---|---|---|
+| True | Light, Body, Ground, Mesh in physical units | continuous refine with a flux-conserving dissolve (sections 2 to 7) |
+| Wireframe | Lines over the same nodes (extents, orbits, grids, outlines) | continuous refine; a child's lines fade in as its parent's fade out |
+| Chart | Lines and flat symbols on a page, one page per level | no blend: zoom on the page, then flip (18.2) |
+
+Rule for every UR package: a level is not "on the one stage" until all three styles draw there. A package that moves a level's True and leaves its Wireframe or Chart on the old page has not finished.
+
+### 18.2 Chart: zoom on the page, then flip the page
+
+In Chart there is no cross-dissolve and no flux matching. Each level has one kind of page:
+
+| Level | Chart page |
+|---|---|
+| Web, Filament | the web as strands, knots and voids |
+| Galaxies nearby | the group: galaxies as type symbols at their places |
+| Galaxy | the galaxy plan: arms, bar, spurs, your systems |
+| Local stars | the star chart: stars by type, routes, borders |
+| System | the orbit chart |
+| World | the planet map |
+| Ground | the contour map |
+
+Moving down: the wheel, pinch or the marker zooms the current page physically toward the target. When the target passes the same pixel threshold that True uses to refine, the page flips to the next level's page, already framed on the target. The flip is a cut or a page turn of about a fifth of a second; nothing from the old page is drawn over the new one. Moving up is the same in reverse. Only one page is ever drawn, so Chart is the cheapest style and the Grand Zoom in Chart should be the fastest of the three.
+
+Always a picture still holds: while the user zooms on a page, the want list asks for the next page's rows. If they have not arrived at the flip, the new page shows its frame, grid and the target's symbol, and fills in.
+
+The last page is a real map. Ground in Chart is a contour map of the area: contour lines from the same height tiles True's ground uses, with the interval chosen by the scale bar's ladder (17.6); index contours heavier and numbered; spot heights as crosses with the height; markers and names for peaks, cave mouths, landed craft and other formations, from the feature labels the kernel already keeps; water and ice as flat tints. The user's own points of interest are on it too (Alex 19 Dec 09:26, cmsg_01GfHXPYo5jriztTyorb19BHMNjdGyE7pVMubs1Pzw1imp: "And the or own pois of course", read as "and our own points of interest"): places the GM or players have added, and postcards taken here, drawn with their own marker so they are told apart from natural features, and pressable to open their card. It is drawn by Lines and flat symbols like every other page. The step from the planet map to the contour map is a zoom into a map area, not a flip to a different kind of thing, so this one join may zoom straight through. Not checked in code: what today's "Map of here" already draws; the UR7 builder reads that first and builds on it.
+
+The frame is unchanged in Chart: same level line, rail, panel, scale bar and time bar.
+
+### 18.3 Galaxies that show their history, and a level that feels full
+
+Two different amounts of work, as he says:
+
+- **Every other galaxy: a quick type.** From what its halo row already holds (mass, spin, gas share, time since the last large merger), the kernel gives a type (elliptical, lenticular, spiral, barred spiral, irregular) and a handful of numbers (axis ratio, bulge share, arm count and pitch, colour). That becomes the node's summary shape, drawn by Light as a small shaped glow. No history is worked out for it. The type is read from the physical state and feeds only the look, never physics.
+- **The galaxy we zoom into: its own scars.** Its True picture is built from its history rows, the same ones the history diagram shows. Each event leaves a drawn mark: a past merger gives a thick disc, a stream or a shell; a recent close pass gives a warp and a lopsided outer arm; a starburst gives knots along one arm; a quiet stretch gives a smooth arm. Light draws these as extra emitters with the flux the event accounts for, so the picture stays in physical units. A galaxy with a calm history may still look tidy; a ragged history must look ragged.
+
+Both ride with UR2 for the drawing and with engine step E2 (haloes and galaxies rows) for the type and the marks.
+
+Galaxies nearby feeling empty: at true sizes the two big spirals are each under twenty pixels across a three megaparsec view, and the rest are points. That is honest and will not feel full. Three ways to fill it are in question 24.
+
+### 18.4 Which package builds what
+
+- UR2: quick galaxy types as summary shapes; the home galaxy's history marks.
+- UR4: the three styles on the one stage for Web, Filament and Galaxies nearby; the Chart page-flip rule itself (one small piece in the stage, used by every level after).
+- UR5: Local stars in all three styles; the galaxy-to-local-stars join he is not yet convinced by is this package's acceptance film.
+- UR6: System and World pages on the flip rule.
+- UR7: the contour map.
+- UF1 is not changed: the Style chip already offers the three.
+
+### 18.5 Question
+
+24. How should Galaxies nearby be made to feel full in True? (a) Keep true sizes and take a deeper, longer-lens exposure, so the background galaxies of the filament behind the group fill the field, each with its quick type shape, like a deep-field photograph. (b) Widen the level's reach so hundreds of galaxies are in frame, all as points. (c) Open at Readable scale, with sizes enlarged and labelled as such. Recommended: (a), with Readable one press away on the Scale chip; it keeps the accepted "true sizes" and the camera at maximum by default, and the galaxies it adds are already nodes in the tree.
+
+### 18.6 Question 24 answered (Alex 19 Dec 09:29)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHETnWWmxCJjS1xemdwrUzko): "Ieer reach on entry to get a feeling for galaxy sparseness up close but yeah a longer exposure to make a more interesting 'deep field' type view". His first word was "Wider" (his correction, 09:29, cmsg_01GfHXPYo5jriztTyorb19BH2FyxF6MVsGdfqtDW8QwS8G).
+
+Both halves are built, in this order:
+
+1. **On entry, the sparse truth.** Arriving at Galaxies nearby, the view is at true sizes with an ordinary exposure for the level, framed wider than the group, so the neighbouring groups are in view as well and the gaps between galaxies are what the eye meets first. A few small galaxies in a lot of dark: the user feels how empty it is. The words line says how far apart they are.
+2. **Then the deep field.** Once the view settles, the Camera on Auto lengthens the exposure, and the fainter and farther galaxies behind the group come up over about two seconds, each with its quick type shape, until the field is full. The Camera chip shows the exposure growing. Nothing changes size or place; only the exposure changes, so it is the same honest picture seen for longer.
+
+The user can hold either state from the Camera chip (a short exposure keeps the sparse view). Readable scale stays one press away. The entry framing is a single number on the level's `look` row. Starting value: about ten megaparsecs across, three times the group; the UR4 builder tunes it from the seam film so the home group is still found at a glance.
+
+Built by UR4 (the level on the one stage and the exposure ramp) on UR2's galaxy types.
+
+### 18.7 The zoom has to feel like a zoom (Alex 19 Dec 09:30)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BH7ZJt39h4ytK6WaHTPTmJ5V): "The zoom has to feel like a zoom. As you go into a galactic filament, those spots gradually resolve into galaxies when you get down to this level as they leave the edge of the screen."
+
+The design already works this way (sections 2, 3 and 7); this states it as a requirement for True and Wireframe, with the three things a builder must not get wrong:
+
+1. **The spots are the galaxies.** A point in the filament view and the galaxy it becomes are one tree node with one address and one place. The Filament view and the Galaxies nearby view must read the same galaxy rows (engine step E2), never two lists that happen to look alike. Until E2 lands, the adapter keys both views from the one list.
+2. **Each one resolves by itself.** A galaxy changes from point to shaped glow when its own projected size passes the threshold, with its light conserved. Those near the target resolve first; those far to the side are still points as they leave the screen. There is never a moment when the whole screen swaps.
+3. **The camera never stops or jumps.** One pose moves continuously; the spots stream outward and leave by the edges because the camera is closing in, not because anything fades. The exposure change of 18.6 happens after arrival and only brightens.
+
+Acceptance for UR4: on the seam film from Filament to Galaxies nearby, pick any three spots in the first frame; each can be followed by eye, frame by frame, until it is a galaxy or has left the screen. Chart is the exception by his ruling of 09:25: it flips pages (18.2).
+
+### 18.8 The Grand Zoom in all three styles, and the end-to-end pass (Alex 19 Dec 09:31 and 09:33)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHFCT3dS6MUrv866QFbnUMmT): "All 3 view types. True, vector/poly and chart. We don't have to handle the identical, which should be capable of doing the grand zoom too." And (cmsg_01GfHXPYo5jriztTyorb19BHSNTgu4fKmJY8JtnU1ndDJ5): "Once you've got everything in place, feel free to throw a fable instance at this to try and get it working smoothly from end to end and to help make better decisions... we're going for that classic view that every science fiction movie has."
+
+The Grand Zoom is one journey over one camera path. The style is a setting of the journey, and each style crosses a level in its own way:
+
+| Style | How it crosses from one level to the next |
+|---|---|
+| True | each node resolves by its own projected size, light conserved (18.7) |
+| Wireframe (vector and poly: the Lines, Vector, Flat and Flat lit looks) | the same continuous camera and the same per-node threshold; no light to conserve |
+| Chart | zoom on the page, then flip the page (18.2) |
+
+How Wireframe does the zoom, stated in full since section 18.1 only gave a line:
+
+- A node's wireframe is its outline at its extent plus its structure lines (a filament's spine, a galaxy's disc ring and arm curves, a star cell's box, an orbit, a world's graticule, a ground tile's mesh edges). The Flat looks fill the same shapes with unlit or simply lit polygons from Body and Mesh.
+- When a node's projected size passes the threshold, its children's lines fade in over the same short interval True uses for its dissolve while the parent's structure lines fade out. The parent's outline stays a little longer as a faint frame, so the eye keeps its place.
+- Lines keep a constant width in pixels at every depth, so nothing thickens or thins through the zoom. Labels follow the HUD chip and the same threshold.
+- It needs only extents and frames, which every node has before any picture data arrives, so Wireframe is always ready first and is the fallback picture when True's data is late.
+
+Acceptance for the journey: three seam films for each join, one per style, made by the same script on picture time. A join is finished when all three pass.
+
+The end-to-end pass: when every level is on the one stage (after UR7), package UR9 becomes a Fable pass over the whole zoom in all three styles. It watches the films, decides pacing, exposure ramps, thresholds and what to hold or drop at each join, and hands numbered changes to Opus builders; it does not write code. Its aim is his: the classic continuous zoom of science fiction films, from the web to a rock on the ground, with no cut in True or Wireframe.
+
+### 18.9 Three styles, the same everywhere (Alex 19 Dec 09:34)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHTUwp1Wk9hLDfTcX6ieHGUs): "Those three types of views need to be consistent across the UI. I think we have messed with them slightly, but that aligns with the same tidy up. Obviously, once you get down to a planet, you have cutaway views, interior views, and things like that. Those are separate things, but as you said, you've dotted those on extra clicks, so I think we're good."
+
+This corrects sections 14.11 and 18.1, which listed four entries on the Style chip (Chart, 3D, True, Wireframe). The Style chip has exactly three entries, in this order, with these names, at every level and on every screen that shows a picture: **True, Wireframe, Chart**. None is ever missing or renamed at a level. "3D" is no longer a style. (First written here as a fold into Wireframe; corrected by Alex the same morning, see 18.10.) Ground has a Chart now (the contour map, 18.2), so no level greys a style out.
+
+Cutaway, interior, planet map as a projection, history and the like are not styles. They are ways of looking at one thing and stay in that level's list on the level line (17.1), one extra press away.
+
+Built with the frame: UF1 makes the chip and its three entries; each UF package removes that level's own style switch as it moves the level into the frame.
+
+## 19. One HUD, the same over every style and level (Alex 19 Dec 09:35)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BH8Rp8WQEFbJCaQZgR5aVEQY): "Obviously, we have extra HUD and new items. Things like landing on the polygon view. We need to have equivalence across all of them. There is probably no harm in having the... polygon HUD on the true view. So consider those elements as well as you go deeper and how they're shared across each map type, just to bring together one coherent, consistent user interface that keeps all the same tools in the same place across all levels in order not to confuse the user."
+
+### 19.1 Today (read from main `9bf0d2d9`)
+
+Each view declares for itself which styles have a HUD and which elements it draws, so they have drifted:
+
+| View | HUD offered in | Not in |
+|---|---|---|
+| Galaxies nearby (cluster-map) | 3D, True, Wireframe | Chart |
+| Galaxy | 3D, True, Wireframe (one screen), all four (another) | Chart on one screen |
+| System | all four; the only view with the flight elements | |
+| World (body) | Chart, True, Wireframe | 3D |
+| Window | True only | the rest |
+| Ground (surface) | 3D, True, Wireframe; its landing HUD is its own markup | Chart |
+| Sector, hazard, cutaway | Chart only | |
+
+Declared element lists are two: picture (Names, Orbit lines) and flight (Tracks, Flight, Inset map, Trajectory, Horizon, Why?), plus six overlay layers the HUD switch hides on diagrams (grid, unsurveyed, distances, orbits, labels, range). The ground's landing HUD is outside these lists. Not read: what each view's HUD draws line by line; each UF builder checks its own level against 19.3.
+
+### 19.2 The rule
+
+1. **The HUD is one layer.** It is drawn by Lines and labels over the picture from the same tree nodes and the same camera pose, whatever the style underneath. An element is written once and appears identically over True, Wireframe and Chart. The landing HUD first built on the polygon view is therefore available over True with no second version.
+2. **One list of elements, in one order.** An element declares the levels where it means something. At a level where it means nothing it is absent from the list; it is never offered in one style and withheld in another.
+3. **One place.** The HUD chip on the bottom line (Off, Names, Names and lines, then the pick-list of elements). Field stays its own switch beside it. Nothing about the HUD lives anywhere else on the screen.
+4. **Chart draws some of it as part of the page** (names, orbit lines, grid). The same ticks still turn them off, so a postcard in any style has exactly the elements chosen.
+5. **Tools follow the rail rule** (17.10): the same fixed group in the same place at every level and style; contextual tools beneath.
+
+### 19.3 The elements, by level
+
+W = Web and Filament, N = Galaxies nearby, G = Galaxy, L = Local stars, S = System, P = World, Gr = Ground. Every element is offered in all three styles at the levels marked.
+
+| Element | W | N | G | L | S | P | Gr | Today |
+|---|---|---|---|---|---|---|---|---|
+| Names | yes | yes | yes | yes | yes | yes | yes | "names", System 3D only draws it |
+| Grid and scale rings (grid, range rings, distances) | yes | yes | yes | yes | yes | yes | yes | overlay layers on diagrams |
+| Paths of motion (orbit lines; star drift at L; the Sun's orbit at G) | | | yes | yes | yes | yes | | "orbits" |
+| Your places (points of interest, postcards taken, your systems) | yes | yes | yes | yes | yes | yes | yes | scattered |
+| Unsurveyed | | | yes | yes | yes | yes | yes | overlay layer |
+| Tracks (craft: flown solid, plan dashed) | | | | yes | yes | yes | yes | flight, System only |
+| Flight figures, with Why? beneath | | | | yes | yes | yes | yes | flight, System only |
+| Trajectory gates | | | | | yes | yes | yes | waits for the flight film |
+| Horizon | | | | | yes | yes | yes | waits for the flight film |
+| Landing (site marker, verdict, slope and hazard tint, descent path, height above ground) | | | | | | yes | yes | ground's own markup |
+
+The flight list's "Inset map" is dropped as an element: the level line and Back already answer "where is this in the whole path".
+
+### 19.4 Who builds it
+
+- UF1 builds the HUD chip, the one element list in `ui-contract` (the two lists and the landing HUD merged, each element with its levels), and the rule that a view no longer declares HUD per style.
+- UF2 to UF4 each move their level's HUD drawing onto the shared layer and delete the level's own, checking the row above for their level.
+- The landing elements over True come with UF4 (ground); the flight elements at Local stars come with UR8 (craft as tree nodes, 16.2).
+
+This section is the list builders need before UF2 to UF4; no further design is owed for it.
+
+### 18.10 Where "3D" goes: into Chart (Alex 19 Dec 09:37)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHWKFyQhd1CvQcBPwSaFMVnc): "I think 3D becomes redundant when you have true and polygon, both versions of 3D. What it was going to be was a 3D chart view. The chart view is already 3D when applicable. So I'm happy to just keep chart. Effectively, a 3D chart and a 2D chart are the same thing. It's effectively maybe a lock switch to lock a single perspective, like overview."
+
+So the three styles stand, and today's "3D" is Chart seen from somewhere other than straight above:
+
+- Chart is one style. Its page is laid in space like everything else and can be tilted and turned where depth means something (web, group, galaxy, stars, system, world).
+- The flat chart is Chart with the view locked to the overview. The lock is the "Seen from" chip that the frame already has: **Above** is the locked overview (the old 2D chart), and Tilted, Edge-on and Free are the old 3D chart. No new control is added.
+- Chart opens Seen from Above at every level, so it looks like the chart people know; one press tilts it. Edit, which opens in Chart, therefore opens on the flat page.
+- A postcard keeps the style and where it was seen from, as it does now.
+- Wireframe keeps its own looks (Lines, Vector, Flat, Flat lit); nothing moves into it.
+
+For the builders: each level's `"3d"` style entry is removed as the level moves into the frame, and a kept choice of 3D is read as Chart seen Tilted. The page-flip rule of 18.2 is unchanged; a tilted page flips the same way.
+
+## 20. A "Diagram" lens, the 2D canvas quality and the governor as one mechanism (proposal; Alex 19 Dec 09:38 said "maybe")
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHAJ7pYbyZgRhWtcCiAnu9s3): "On SSE3, and legacy we had diagrammatic views. I think those are largely redundant. However, I think they are still useful within the true view for low-performance devices to just show simple spheres rather than fully rendered worlds. Maybe what we have is a lens called diagrammatic which removes all the wavelengths and just replaces your world with a diagrammatic version, like the chart."
+
+### 20.1 Three things that want the same picture
+
+| Thing | Who sets it | Today |
+|---|---|---|
+| Quality "2D canvas" (Performance, PR 1247, read at main `9bf0d2d9`) | the user, for the whole device | every stage and globe draws its plain picture with no GPU (`backend: "canvas2d"`) |
+| The governor on slow GPUs (`true-run.ts`) | automatic, for a moment | lowers detail while frames are slow |
+| A "Diagram" lens (his proposal) | the user, for one view | does not exist |
+
+All three ask for one thing: a world drawn simply instead of fully.
+
+### 20.2 The one mechanism
+
+Every tree node already has a summary: a colour, a brightness and a shape, which is what is drawn before the node refines (section 2). For a world the summary is a plain lit sphere in the world's own overall colour, with rings or an air rim as a simple mark if it has them. That is the diagram version, and it already has to exist for the zoom to work.
+
+So "plain" is not a fourth style or a second renderer. It is a **detail ceiling**: draw worlds as their summaries and do not refine past them. Three callers set the ceiling:
+
+- **The Diagram lens** sets it for this view, by choice. It sits on the Lens chip with the other non-wavelength lenses (Structure, Life-friendly). With it on, the band lenses do not apply and each world takes the colour of its symbol on the Chart, so True in Diagram and the Chart agree at a glance. The words line says so: "Diagram: worlds drawn as plain spheres in their chart colours." A postcard keeps it like any lens.
+- **Quality** sets it for the device. "2D canvas" means the ceiling is always plain and the plain picture is painted without a GPU; the GPU qualities leave the ceiling open.
+- **The governor** sets it for a moment when frames are slow or data is late, and lifts it again. This is also the "fast rough one first" that the pictures rule allows.
+
+One summary per world, worked out once by the kernel and kept; one plain drawing of it per backend (Body's summary material on the GPU, the canvas painter on 2D canvas), both fed the same colour and shape so they match. Stars, glows and the HUD are unaffected: they are already cheap.
+
+The old diagrammatic views of SSE3 are not brought back as views. What they showed is Chart (any level) and True under the Diagram lens.
+
+### 20.3 Who would build it
+
+- UR6 (systems and worlds on the tree) already builds the world summary and its drawing; the detail ceiling is one more input to its refine test.
+- UF3 (World into the frame) adds the Lens entry.
+- The 2D canvas quality keeps working as merged until UR6, then reads the same summary instead of its own plain picture.
+
+### 20.4 Question
+
+25. Add "Diagram" to the Lens chip in True as above, with 2D canvas and the governor using the same plain picture? Recommended: yes. It costs almost nothing because the summary sphere must exist anyway, and it gives slow devices and busy scenes one honest, labelled look.
+
+## 21. The last level on a world with no ground: the dive (Alex 19 Dec 09:42)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BH9ytdo4q7R4FmxBmeSi7qXp): "look at the previous version. I think we've done most of the work, but that's actually one of the more interesting parts, which is the view as you enter the gas giant. Unlike terrestrial worlds where you land on the surface, when you land on a gas giant, you start at its cloud tops. Because we don't really have a map per se of a gas giant because everything's always moving, it means we can do something more interesting and dive into the gas giant. It will hopefully look magnificent with the various bits of clouds we've got as it gets darker and the views change. Again, we'll have an automatic iris that shows you the change of colour as you go through the various cloud layers. In SSE3, we have to stop at I think 100 kilometres down because the physics starts to get seriously weird and we honestly couldn't get a spaceship down any further because of the density. But hull pressures and things like that and whether it's safe to go outside, that's the sort of critical information you would need around a gas giant."
+
+And (cmsg_01GfHXPYo5jriztTyorb19BHXP6U1qnkMkokfKsc56d9si): "See colours and distances using props on the pic (optional hud elements?)"
+
+### 21.1 What exists (read 19 Dec; SSE4 main `9bf0d2d9`, SSE3 `f42da24`)
+
+- **SSE3** has a depth view (`src/lib/physics/depthView.ts`): a slider down the giant's column with the cloud decks, colour and visibility at each level. It stops at 100 bar, not 100 km, and its own comment gives the reason: below that its temperature law and light sums have not been checked, so "the slider stops". The limit is the model's honest range.
+- **SSE4** has track FH, "From here" (`handover/design/SSE4-from-here-design.md`, accepted by Alex 25 Nov; status `handover/status/from-here.md`). Built in a first cut: the column continued down with real deck tops and bases and checked ranges (FH1), light down the column by wavelength with the air's own glow (FH2), the read (FH3), a standing view at any height with "As lit" and Long exposure (FH8), decks as billowed layers with a thick-air sky (FH9), and a "Go down" view that a giant's Surface opens. Not built: cloud as volume, shafts and towers (ladder package L11), the four styles inside a giant (ladder V5: "Chart as the sounding diagram, 3D and Wireframe as deck surfaces"), and the Aids (FH10 to FH12).
+- The flight side already prices a dive as a pass and says the deepest the hull stands "comes with the dive's own course" (`crates/sse-nav/src/places.rs`).
+
+So he is right that most of the work is done or designed. What this section adds is where it sits in the one engine and the one frame.
+
+### 21.2 The level
+
+The eighth place on the level line is the same level for every world; its word comes from the world. A world with a solid or liquid surface says **Ground**. A world with none says **Depths**, and entering it starts at the cloud tops. The rule is physical (is there a surface to stand on), not the class name, so a deep ocean under a shallow air or any fluid world later uses the same mechanism: the station can be anywhere in a fluid, which is track FH's founding idea.
+
+In the tree, the world's column is its children by depth: each cloud deck and clear layer is a node with its top, base, what it is made of and how it scatters and glows (FH1 and FH2 give these). The camera pose is the world plus a station: latitude, longitude and height. Going down is the same continuous zoom as everywhere else; decks refine from flat sheets seen from above into volumes as they fill the view.
+
+There is no map of the place because it moves, as he says. What stands in for a fixed address is the station and the time.
+
+### 21.3 The three styles on the dive
+
+| Style | Shows |
+|---|---|
+| True | the decks as cloud volumes drawn by Light with absorption, shafts and towers (L11); the sky by the thick-air sums; it darkens and reddens or blues with depth exactly as the light sums say. The one camera on Auto is the automatic iris: the Camera chip shows the exposure lengthening layer by layer, and "As lit" holds it fixed so the darkening itself is seen. |
+| Wireframe | each deck's top and base as a line surface, towers as outlines, the station's plumb line with depth ticks, a horizon ring. Needs only the column's extents, so it is there first. |
+| Chart | the sounding: a real chart of the column, pressure and depth down the page, temperature and wind as curves, each deck a labelled band in its colour, the station as a marker that moves down it, and the limits of 21.4 as ruled lines. Seen from Above it is the weather plan at the station's level, stamped with its time because it will not be the same tomorrow. |
+
+The world map to the sounding is a zoom into a place on the map, like the contour map (18.2), so that join zooms straight through.
+
+### 21.4 How deep: from the world and the craft, never a typed number
+
+(Corrected by 21.9: the craft's limits in point 1 warn and do not stop the dive.) The dive ends at the first of these, each shown as a line on the sounding and said on the words line when reached:
+
+1. **The craft's limits**, when a craft is being followed or flown: the pressure its hull stands, the heat it stands, and the depth from which it can still climb out. These come from the craft's design and the dive's own course on the flight door.
+2. **The end of the model's checked range**: the column carries the range over which its laws have been checked (FH1). Below it the view stops and says why, as SSE3 does. This limit moves down as the physics is extended, with no number to edit.
+3. **A surface**, if the world has one far below.
+
+With no craft, in Explore, only 2 and 3 apply: the camera may go where no ship could, and the craft lines are simply absent.
+
+### 21.5 What the user needs to know there: HUD elements
+
+Added to the one HUD list of 19.3, at the World and Ground or Depths levels, over all three styles:
+
+| Element | Shows | Note |
+|---|---|---|
+| Outside | pressure, temperature, what the air is, wind, radiation, and one verdict with its reason: safe to go outside, safe in a suit, or not survivable | every world, not only giants; it is the question at any landing |
+| Hull | outside pressure and heat against the followed craft's limits, as margins, and the depth left before each limit | only with a craft followed |
+| Depth | height above or below a named level (cloud tops, the one bar level, the ground) | replaces "height above ground" on a world with none |
+
+The Landing element of 19.3 reads as Descent on a dive: path, rate and the level aimed for.
+
+### 21.6 Props in the picture (proposal; he asked "optional hud elements?")
+
+Yes, and the accepted FH design already has them as four Aids "off by default, folded under the HUD chip": Range markers (posts, buoys or floaters at known distances), a Colour card held in a glove, a Light meter, and Listen. They become four optional elements of the one HUD list, off by default, offered at the World and Ground or Depths levels on every world:
+
+- **Range markers** are objects of known size at known ranges placed in the scene and lit by the scene, so haze and distance are read the way a pilot reads runway markers. They fade with real visibility.
+- **Colour card** is a card of known colours held in the picture and lit by the local light, so the user sees what the light there does to colour. A Lamp switch lights it with white light to compare, which is his earlier point that a lamp is how you see the card in normal light.
+- **Light meter** is the Camera chip's reading shown in the picture.
+- **Listen** stays an aid for sound.
+
+They are drawn by Mesh under the scene's own light, not painted on top, so they are true to the place. In Wireframe they are outlines; on the Chart the range markers are rings at their distances.
+
+### 21.7 Who builds it
+
+- Track FH's builder ("Build the views from inside a giant") keeps the content: L11 volumes, V5 the three styles inside a giant, FH10 to FH12 the Aids.
+- UR7 (the last level onto the one stage) covers both forms of the level: Ground and Depths share the station, the camera and the join from the World level. Light needs absorption for cloud volumes; that was left for later in UR1 and is needed here, with L11.
+- UF4 puts the level in the frame with the Outside, Hull and Depth elements and the Aids as HUD entries.
+- The craft limits come from the flight door's dive course (ship-flight track).
+
+### 21.8 Questions
+
+26. The last place on the level line reads "Depths" on a world with no surface, and "Ground" otherwise. Recommended: yes.
+27. The four Aids become optional HUD elements, off by default, at the World and last levels of every world. Recommended: yes.
+28. With no craft followed, Explore may dive below where any ship could go, down to the end of the checked physics. Recommended: yes; Play is bound by the craft.
+
+## 22. Alex's answers of 19 Dec 09:45: Chart is the default; question 25 yes
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHRPYGJpwHNQUeo63hn29miM), answering the coordinator's five points: "2 to 5 above, I agree. I think chart view is the default for most. They are welcome to turn on true. You may even need to warn that it may be slow. I guess wireframes should work well enough on mobile devices."
+
+### 22.1 What he agreed
+
+- **Every deep-field galaxy is a real place.** The galaxies the long exposure brings up (18.6) are tree nodes with addresses, so each can be pressed, has a card and can be zoomed to. Nothing in a True picture is backdrop that cannot be visited.
+- **A Chart postcard reopens on its page.** Chart never blends, so any camera pose belongs to exactly one page; the postcard keeps the level with the pose and reopens that page.
+- **Phone freezes at joins stay a thing to measure.** The fixed material set and the budget "no new shader program during a zoom" (section 8) are the cure in the design; UR4's acceptance includes the phone measurement, and until that is taken it is a guess.
+- **Question 25 is yes.** The Diagram lens, the 2D canvas quality and the governor are the one detail ceiling of section 20.
+
+### 22.2 Chart is the default style
+
+This replaces the answer to question 20 (Edit in Chart, Explore in True, Play as sent).
+
+1. **A fresh device opens in Chart, seen from Above, on every desk and at every level.** No device test decides it: Chart is simply where everyone starts.
+2. **The style is kept per device, like the lens.** Once the user chooses True or Wireframe it stays chosen at every level and desk on that device until they change it. So "for most" decides itself: people who never touch the Style chip stay in Chart; people who want True get it everywhere after one press.
+3. **True says when it may be slow, and never refuses.** When True is turned on, or is running, on a device where frames are measured slow (or where the backend is the 2D canvas or the phone fallback), the words line says once: "True may be slow on this device. Wireframe is lighter." with Wireframe and the Diagram lens one press away. The test is measured frame time, not a device name.
+4. **Wireframe is the light 3D style** and the one recommended on phones; it needs only extents and lines (18.8).
+5. **Things made to be looked at carry their own style.** A postcard, a view the GM shows to players, the Grand Zoom film and the front page's guided walks open in the style they were made in; on a device where that style is slow they open in Chart with "Show in True" one press away.
+
+Effect on the packages: Chart must be right first at each level, since it is the first thing seen. Each UR package's order of work is Chart, then Wireframe, then True, and UR4's page-flip rule moves to the front of that package.
+
+The mock-up now opens in Chart at every desk and draws Chart as a paper page.
+
+### 21.9 Questions 25 to 28 answered; the craft's limit warns and does not stop (Alex 19 Dec 09:50)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHCXGaG3CTQY76zwcM81TeHX): "25-28 agree on all assessments. However, we can let them dive the ship deeper than its own design allows. You'll just start getting a lot of warnings. This is the point the GM can have a great deal of fun putting the players under the pressure to the sounds of a hull pinging... I think between that and dozens and dozens of warning messages you let them do it, but it's up to the GM for them to start doing it. You can give the GM any information about how likely the ship is to survive at this sort of pressure. That's all great stuff to give the players a sense of terror."
+
+Questions 26 ("Depths"), 27 (the Aids as optional HUD elements) and 28 are yes. This corrects 21.4, point 1, and question 28's "Play is bound by the craft":
+
+- **The craft's limits are warning lines, not stops**, on every desk. A ship may be taken below the depth its design allows. Only the end of the checked physics, or a surface, ends a dive.
+- **Warnings grow with the overshoot.** Past each limit the Hull element changes from margin to excess ("hull at 130% of its rated pressure"), the limit lines on the sounding are crossed in the warning colour, and the words line carries a stream of specific warnings that come faster the deeper it goes: which limit, by how much, and what gives first. They are worked from the craft's design and the outside conditions, so they are true warnings and differ ship to ship.
+- **The GM decides and is told the odds.** Going past a limit in Play is the GM's move, not a player's. The GM's view adds what the players do not see: the chance the ship survives at this depth and for how long, and the same for the climb out, from the craft's limits and the kernel's conditions. How that chance is reckoned is a block in the craft's physics, with its row in the fudge register if it starts as an estimate.
+- **Players feel it; they are not shown the number.** What the players get is the warnings, the Hull readout and the sound.
+
+The sound of the hull under pressure, and the audioscope it belongs to, are designed in the thread "Design the audioscope and ground weather". This design only provides what it needs: the Hull element's excess over each limit is a value any sound can be driven from.
+
+Builders: the limit lines and warnings with UF4's HUD entries; the survival reckoning with the flight door's dive course (ship-flight track).
+
+### 21.10 Joins with the audioscope and ground weather design (19 Dec)
+
+Storms on a dive, their lightning and glowing vortices, and all sound are designed in `SSE4-audioscope-and-ground-weather-design.md` (thread "Design the audioscope and ground weather"; its section 15 is the stormy dive, section 5 the hull sound). Four joins with this section, none in conflict:
+
+1. 21.2: the dive's station latitude and longitude are passed to the column read, so a dive into a storm differs from a dive into calm. Today's "Go down" view always asks at latitude 5, longitude 0; that fixed place goes when the level moves onto the one stage (UR7).
+2. 21.5: the Hull element has a third margin, buffet (rough air, a craft physics block), beside pressure and heat; hazards by level are ruled beside the sounding on a giant. Accepted by Alex 19 Dec 15:09 (cmsg_01GfHXPYo5jriztTyorb19BHWTQ2pQu9WQwepzNLkKFDKe, "Yes to both", answering the coordinator's question on buffet as a third limit on every craft, as relayed by the audioscope thread): buffet is a warning line like pressure and heat under 21.9, it feeds the Hull excess, and the GM's survival figure includes it.
+3. 21.7: lightning and vortices are drawn inside L11's cloud volumes by Light, so they follow L11.
+4. 21.9: the GM's survival figure includes buffet.
+
+The audioscope is its own chip beside the Lens chip on the bottom line (Alex agreed in that thread). It is the frame's one place for sound, the same at every level.
+
+## 23. Every bright thing is a light: bounced light and more than one star (Alex's question, 19 Dec 22:02)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHMGqwhd11CjsymPX9CMCjgM): "Does our render system provide bounced light reflecting back out? And do binary stars both project light?"
+
+### 23.1 Today (read directly from main `ef837726`)
+
+| Light | State | Where read |
+|---|---|---|
+| Sunlight bounced once off the ground into nearby shadow, onto cliffs, rocks and the lander | built (LT2); uses one mean ground reflectance round the site, a fudge register row | `gpu-surface.ts` `bounce`, `gpu-ground.ts` `bounceOf` |
+| Sky light: the air's scattered light onto the ground | built | `gpu-surface.ts` `skyLightOn` |
+| Planetshine (a world lighting its moon's night side, earthshine) | not built; queued as SH3 on the light door (LD2) | `handover/status/shade.md`, `light-door.md`; `gpu.ts` says a True night side "is black until reflected light from a neighbour... is added" |
+| Ringshine (rings lighting their world's night side) | not built; queued as SH2 | same |
+| A world's light onto a ship or station | not built; ships and stations are lit by one sun and a fixed fill of a quarter, which is not a fact | `gpu-ship.ts`, `gpu-station.ts`, `builder-scene.ts` |
+| A second star | drawn, with its own face, glare and gas stream, but it lights nothing | below |
+
+Only one star lights a scene. The stage's light is a single record (`GpuLight`: one `at` or one `from`), and the renderer adds one point or one directional lamp from it (`gpu.ts`). The System view fills it from the one body with no parent, the primary (`System3D.svelte` `lightFor`, `daylightOf`); shadows and eclipses are cast from that one star (`shadeFor`); the ground has one sun direction and one sun colour (`Surface.svelte` `sunDirection`, `gpu-surface.ts`); the Body globe has one `from`. The stage's newer `lights` list is typed for "the star(s)" but is drawn from as one. Not checked: whether the kernel's climate already counts both stars' heat on a world.
+
+### 23.2 The design
+
+The tree already holds what is needed. Every node's summary says how much light it sends out by band and from where: a star by shining, a world or ring by reflecting, a craft's lamp by its lumens. So lighting is one rule:
+
+- **A surface is lit by the nodes round it, each as a light with its own direction, colour and strength in physical units.** No light is special. A second star is simply a second entry. A planet beside its moon is an entry whose strength is the sunlight it reflects toward the moon (its summary, by phase). Rings are an entry for their world. A world under a ship is an entry for the ship.
+- **Few at a time.** For each thing drawn, the lights are sorted by what they deliver there and the brightest few are used in full (direction, shadow, colour); the rest are summed into one soft term. A fixed small number, so the material set of section 8 stays fixed.
+- **Shadows and eclipses per light.** Each full light casts its own, so a world between two suns has two shadows and a double sunset, and an eclipse of one sun leaves the other's light.
+- **The sky and the air take each light too**, so two suns give two discs and the sky's colour from both.
+- **Exposure is unchanged**: the one camera meters whatever arrives, so earthshine on a new moon shows at a long exposure and not at a daylight one, as it really does.
+
+The fixed fills on ships and stations go when their real lights arrive; illustrative styles (Chart, Wireframe's lit look) keep their named fill, since they are not claims about light.
+
+### 23.3 Who builds it
+
+- UR6 (systems and worlds on the tree) carries the list of lights and the second star, with the light door's LD2 giving planetshine (SH3) and ringshine (SH2) as its first reflected entries.
+- UR7 takes the same list on the ground: two suns, their shadows and sky.
+- UR8 takes it for craft and removes their fixed fill.
+- A second bounce on the ground, or bounce between cliffs, is not planned: one bounce from the mean ground is the fudge that stays, in the register.
+
+### 21.11 Flying a dive from the orbit choices, and things that float there (Alex 19 Dec 22:52)
+
+Alex (project chat, cmsg_01GfHXPYo5jriztTyorb19BHGrZgBLnXymRryFLRzX4o6v): "Have we added a means for constructs to be placed in gas giants/Venus like for balloons, etc. and a means of piloting ships into the depths. Part of orbit selection. Perhaps have a bottom orbit of planet dive and below that point selection you sink into calm or storm and maybe come across a construction floating there. Seems very doable and very cool."
+
+On 6 Dec he had ruled floating things "a future interest only". This message raises them now; question 29 asks when.
+
+**What exists (read directly from main `ef837726`):**
+
+- *A dive as a destination: half.* The flight door's list of places at a world has a "dive" entry for a world with no ground ("Into X's air"), beside low, synchronous and high orbit (`crates/sse-nav/src/places.rs`). It is priced as a fly-past, and its own note says "the deepest the hull stands, the stay and the climb out come with the dive's own course". That course does not exist: no depth is chosen, no place on the world is chosen, nothing is flown down and back.
+- *Where a balloon could float: the sum exists.* The surface survey works out an aerostat band: the heights where pressure and temperature are tolerable, and how long the wind there takes to carry a balloon round the world, with Venus as its test case (`crates/sse-surface/src/cover.rs` `aerostat_band`). The survey's own note says a giant "has no layers or register"; I did not confirm whether a giant gets a band.
+- *Placing a construct in the air: no.* A construct can be put round the star, in orbit at a world, or on its ground (`packages/ui-contract/src/by-hand.ts`: "in orbit above it, or on its ground"; its states are in flight, docked, landed). There is no state for floating at a level, so the aerostat band has nothing to place.
+- *The view:* the "Go down" view exists for giants in a first cut and always looks at one fixed place (21.10).
+
+**The design.** Three small pieces that join what exists:
+
+1. **Dive is the lowest rung of the orbit choices.** Below low orbit the list offers Dive on any world with air deep enough to fly in, not only a world with no ground. Choosing it opens two picks, in the one place picker the flight design already has:
+   - *Where*: a point on the world's weather map as it is now, with the calm bands and the storms marked, since the kernel knows where they are. Calm or storm is simply which you point at; the storm dive is section 15 of the audioscope and weather design.
+   - *How deep*: a level on the sounding (21.3), offered as named stops (cloud tops, each deck, the aerostat band, a floating construct's level) with the craft's three limits ruled across it.
+   The flight door then works the dive's own course: entry, descent to the level, the stay (held by lift or by thrust), and the climb out, priced like any trip, with the pressure, heat and buffet margins at the deepest point. Players never hand-pilot, so this is a course chosen and then flown. Going below a limit is 21.9.
+2. **A construct can be "aloft".** One new state beside in flight, docked and landed: at a world, at a level, at a latitude and longitude that drift with that level's wind. Its place at any date comes from the kernel's wind at that level, so it is as fixed in time as an orbit. Whether it can float there is a craft physics block (its lift against the air's density at that level), and the aerostat band is the level suggested when placing one. It applies to any world with air: Venus, Titan-like worlds and giants alike.
+3. **You come across it.** An aloft construct is a tree node in the world's column (16.2), drawn by Mesh under the scene's own light from the World level down, a marker at its level on the sounding, and an entry in the place list ("Dock at the cloud station"), so a dive can end at its door. Diving nearby in Explore, it is simply there.
+
+**Who builds it.** The dive course and the picks: the ship-flight track (the flight door). The aloft state and placing: the constructs track with by-hand placing. The picture: UR7 (Depths) and UR8 (craft as tree nodes). None of it needs new render mechanisms.
+
+**Questions.**
+
+29. When? Recommended: the two kernel pieces (dive course, aloft state) are small and stand alone, so queue them in the flight and constructs tracks now; the pictures arrive with UR7 and UR8 in their turn.
+30. If a construct is placed aloft where it could not float, keep it and stamp it implausible with the reason, as GM reshape events are? Recommended: yes ("suggest, never refuse").
+31. One state for anything held in a fluid at a level, so the same piece later covers a ship or habitat afloat on or under a sea? Recommended: yes; it is the same station idea as the dive.
+
+State of 21.11's questions, 19 Dec 22:54: questions 30 and 31 are taken as settled by Alex's standing rules, as the coordinator's reading and not his own answer to them ("Implausible is not a limit" and suggest, never refuse, for 30; one general mechanism over specials, for 31). Question 29 is with Alex; the coordinator recommended queuing the two kernel pieces after the spring clean, not now.
+
+Docking rule (Alex 19 Dec 23:03, project chat, cmsg_01GfHXPYo5jriztTyorb19BHF6HX6nyy3reyzYoNv6pHJX): "I guess we assume anything that moves can rock with everything else. Makes logical sense. GM may say airlocks are incompatible but that is just a game thing. We can just assume." Read as "dock" (the coordinator's reading). So for 21.11 point 3 and everywhere a trip ends at a construct: any craft can dock with any construct, in orbit, on the ground or aloft. The program makes no compatibility check on ports, airlocks or size and never refuses a docking for that reason. Whether two airlocks fit is a ruling for the GM at the table, not a fact the program holds. The trip to get there is still priced and its margins still warn, as for any place.
+
+**Question 29 answered.** Alex, 19 Dec 2026 23:03 (cmsg_01GfHXPYo5jriztTyorb19BHAb4qzL4cg7ZZRsPFiJjZAV): "All after spring clean." The two kernel pieces (the dive course on the flight door, and the "aloft" construct state) are queued for after the spring clean, not now. Their pictures still ride with UR7 (Depths on the one stage) and UR8 (craft and constructs as tree nodes). Nothing in section 21.11 is open with Alex.
+
+---
+
+## 24. On board: a deck is a place to stand, and the sky wheels with the spin (Alex's question, 19 Dec 23:14)
+
+Alex, 19 Dec 2026 23:14 (cmsg_01GfHXPYo5jriztTyorb19BHEYdu2acMoQ82LSrmWiMTMp): "Did we add artificial gravity to ships and spinning them and can we build the hail Mary with extending section and spin. And will we see the spin on board and outside?"
+
+Design only. The build waits for the spring clean and rides with UR8. The coordinator said yes to adding this section on 19 Dec 23:15 (its own decision as routine design work, not Alex's answer).
+
+### 24.1 What exists (read at main `ef837726`)
+
+- **The sums are built.** YD19's kernel half: a design's named states carry spin; blocks `sse.ship.spin_gravity` and `sse.ship.spin_lever` give felt gravity at each habitat deck and the radius of a ship let out on one cable (`crates/sse-kernel/src/ship_states.rs`, `handover/packages/YD19-ship-states.md`).
+- **Nothing turns on screen.** `gpu-ship.ts` and `gpu-station.ts` draw no spin and no change between states. The states strip in the Shipyard is not built (YD19's renderer half, Shipyard design section 21 points 2 and 8; the Yard is paused since 9 Dec).
+- **An inside view is already designed, but it is not on a deck.** Ship flight design 9.3, "From inside": the eye sits at the ship's place and looks the way it is going or out of a side window; the ship is not drawn; it is the free camera's "Enter" or "Look from" on a ship; "what is seen through a real window or from a real bridge waits on ships having interiors". The jungle drop plan (`SSE4-jungle-drop-golden-shot-plan.md`, beats 8 and 9, section 5.4) uses that same view for the drop ship's window, with rain and glow on the glass (WX7) and shake from buffet. None is built.
+
+### 24.2 The rule: one on-board view
+
+There is one on-board view, and it is the pose this design already has (section 3): an anchor address and an offset. The anchor is a **station on a craft or construct**, exactly as the anchor on a world is a station on the ground (section 21.2 used the same word for the dive).
+
+1. **A station is a named point in a part's frame**, with an "out" direction and an "up". A habitat part gives one by default at each deck (its floor, looking out through the wall); a cockpit or bridge part gives one looking along the ship's heading; a maker may add more by pressing a point on the part in the Shipyard. A stated design with no parts (an SSE3 import) has one station at its centre, and one at its spin radius if it spins.
+2. **The camera rides the station.** Because a craft is a tree node (section 16.2, UR8) and its parts are its children, the station's frame is the part's frame in the ship's frame in the frame it flies in. If the ship's state has spin, the part's frame turns about the stated axis at the stated rate on the picture clock. Nothing else is needed for the sky to wheel: the stars, the sun and the world below sweep past the window at the true rate, and the sunlight through it sweeps the same way. On a cable-split ship the other half hangs overhead and stays still while everything behind it turns.
+3. **"Up" is the felt gravity.** On a spun deck, up points at the axis; under thrust, up points along the thrust; in a parked ship on the ground, up is the world's. All three come from the state's sums and the flight door, so the view tips correctly when the ship changes state (spin-up over its stated change time, Shipyard design 21.8).
+4. **The drop ship's window is the same thing with no spin.** The ship flight design's "From inside", the free camera's "Enter" and "Look from", the jungle drop's window view and this section are one view: the pose anchored to a station. "Look the way it is going" is the bridge station; "out of a side window" is a deck station. WX7's glass, the entry glow round the frame, the buffet shake, the Trajectory gates and the Horizon belong to this one view and are written once.
+5. **What is drawn of the ship itself.** In the first cut, as the ship flight design says, the ship's own inside is not drawn: only a window frame, which is the outline of the part's own window detail where it has one, or a plain frame where it has none, plus any part of the ship that is outside and in view (the other half on its cable, a boom, a ring's far side). That is Mesh, already there once UR8 draws craft. Rooms and corridors are the interior sites design's, later, and would fill the same station without changing it.
+
+### 24.3 From outside
+
+A ship or station in a spinning state turns about its axis at its true rate in every style, on the picture clock, and a change of state plays over its stated time (cables letting out, halves parting, spin building). This is YD19's renderer half; on the one stage it is simply the part frames moving, so UR8 should take it in rather than build it twice. At real rates (a few turns a minute) the turn is visible at a glance near the ship and is a plain fact at any distance; when the clock runs fast enough that the turn would strobe, the ship draws with the stand-in rule (flourish design): a steady blur of its swept shape, settling when the clock slows.
+
+### 24.4 In the frame (section 17)
+
+- **Getting there.** "Enter" on a craft's card or object menu, the free camera's existing word. The level line's last entry reads the craft's name with its station as the way of looking, in that level's list ("Bridge", "Hab deck 2", ...), like Cutaway or Look up on a world.
+- **Styles.** True: as above. Wireframe: the same view in line, the ship's outside parts and the window frame as lines, the gates and horizon at home here (the default players' Flight screen, ship flight 9.4). Chart: there is no chart from a window; Chart at a station shows the ship's own plan with the station marked, the spin arrow and the felt gravity at each deck from the sums, which is the page a navigator would want.
+- **HUD (section 19).** One new element, **Spin**: turns a minute, felt gravity at this station, and the comfort verdict from the sums. It joins Outside, Hull, Horizon and Trajectory at this level. Under reduced motion the view can hold the stars still and turn a small ship marker instead (a setting; the facts do not change).
+- **Sound.** The audioscope chip works from a station as from anywhere; the hull creak and airflow rows already key on the craft.
+
+### 24.5 Builders and order
+
+| Part | Who | When |
+|---|---|---|
+| States strip in the Shipyard; a ship can be set to split, let out and spin by pressing | Yard, YD19 renderer half | when the Yard restarts |
+| Ships and stations turn and change state on the stage | UR8, taking in YD19's animated change | after the spring clean |
+| Stations on parts (format: a point, out, up, a name; defaults per part kind) | Yard, small, with the strip | with the above |
+| The on-board view: pose anchored to a station; Enter; level list entries | UR8 with UF4's frame | after UR8 draws craft |
+| Glass, glow, shake | WX7 and the film (TV13), unchanged | as planned |
+| Spin HUD element | UF1c's element list, entry added when the view exists | with the view |
+
+No new physics, no core golden change: every figure used is already worked by YD19's blocks and the flight door.
+
+### 24.6 Naming
+
+The split-and-spin lab ship stays a test of the tool (Shipyard design 21); no ship of that name is shipped, and a user may build one.
+
+### 24.7 Questions for Alex
+
+32. **One on-board view for everything (bridge, deck window, drop ship window), anchored to stations on parts, replacing the separate "From inside" camera?** Recommended: yes.
+33. **Window frame only in the first cut, rooms later with interiors?** Recommended: yes.
+34. **A reduced-motion setting that holds the stars still on a spun deck?** Recommended: yes, off by default.
+
+**Questions 32 to 34 settled, 19 Dec 2026 23:16, by the coordinator (not Alex's own answer).** Yes to each, decided as routine design choices under his standing rules (one general mechanism; coordinator decides routine change) and reported to him in the project chat: one on-board view anchored to stations, replacing the separate "From inside" camera; window frame and the ship's outside parts first, rooms later with interiors; a reduced-motion setting that holds the stars still, off by default. Open to Alex's correction.
+
+---
+
+## 25. Changing a ship's obvious states wherever it is selected (Alex, 20 Dec 00:05)
+
+Alex, 20 Dec 2026 00:05 (cmsg_01GfHXPYo5jriztTyorb19BHHnPEgXCqHPtC4T72Mrx9th): "We need to have the ability to change obvious states in the UI when a ship is slected. Eg deploy gear, panels (do panels face the star by default?), hail mary"
+
+Design only; the build comes after the spring clean, with the Shipyard's states work (YD19 renderer half) and UR8. The states themselves are the Shipyard design's section 21 and are not redefined here.
+
+### 25.1 What exists (read at main `ef837726`)
+
+- States are defined and summed in the kernel only (section 24.1). No screen sets or switches one, in the Shipyard or anywhere else.
+- **Panels and radiators face nothing today.** A panel is drawn where the build fixed it in the ship's own frame (`ship-build.ts`, `ship-mesh.ts`); nothing turns it toward a star or a radiator edge-on to one. The station sums assume full sunlight on the whole panel area (`sse.station.solar_area`, sunlight in W/m2). The Shipyard design has no rule about pointing. Not checked: how a ship model's whole attitude is set in the System view.
+- The ship flight design already lets the flight computer change a state unasked: a ship with a spin section "spins it on every coast by default, and stops it for burns, docking and landing" (ship flight design, the paragraph on weightlessness, Alex 1 Dec).
+
+### 25.2 The rule
+
+1. **A selected craft's card carries its states.** Wherever a craft or construct is selected (Local stars, System, World, Ground, Depths, on board, the Shipyard), the info panel's card has a **State** row: the current state by name and one button per state it can change to from here, in the design's own words ("Gear down", "Panels out", "Radiators stowed", "Let out", "Spin up", "Release the lander"). The buttons are exactly the `to` list of the current state (Shipyard design 21.4), each with its change time; a one-way change (the kernel's `one_way`, such as shedding a stage) says so on the button. Nothing is listed that the design does not have, and nothing is refused: a change that breaks a limit shows the warning from the worse of the two states and still goes.
+2. **Same place at every level, same on every style.** It is a card section (section 17.9), so it is in the same place in True, Wireframe and Chart. In Chart the ship's symbol gains a small mark for a spun or split state; in True and Wireframe the change plays out on the picture over its stated time (24.3).
+3. **Sensible states happen by themselves.** The flight computer picks the obvious state for what the ship is doing, as it already does for spin: gear down for a landing, radiators stowed for an aerobraking pass or a hard burn where the design says so, panels and radiators out on a coast, spin on a coast. The State row then reads "Auto: spinning" and a press holds a chosen state until released back to Auto. This is the Camera chip's pattern (Auto until pressed).
+4. **Panels face the star by default; radiators lie edge-on to it.** Proposed as part of Auto, not as a new state: a panel on a part that can turn (a hinge motion, 21.7) is turned to its best angle to the brightest light in the node's light list (section 23), and a radiator to its worst. A fixed panel stays fixed and the ship's attitude on a coast takes it as near as it can. The power sum then uses the true angle and the true sunlight at the ship's place, so a ship far from its star or with a shaded fixed panel honestly has less power. With two stars (23) the panel takes the brighter. This is one small kernel block (lit area from angle) and belongs to the Yard with YD15's per-state sums.
+5. **What a change is, by desk.**
+   - **Explore**: a look only. It changes what is drawn and the figures shown for that state; nothing is recorded, like winding display time (16.1).
+   - **Edit**: the GM sets the state at the campaign's moment; it is a dated event on the craft's flight log.
+   - **Play**: a state change is a **dated deed on the campaign record**. The flight log already holds dated pieces and events for any construct, and a state changes real facts from that moment (mass after shedding, radiator area in use, felt gravity, what can dock, the limits in force), so later sums must know when it happened. The event is "state X to Y at time T, lasting S"; position reads are untouched. Players order it from their own ship's card as an order to the ship (it is not hand-piloting); the GM can order it for any craft and can undo a deed like any other entry.
+6. **HUD.** The on-board Spin element (24.4) and the Hull element read the state in force. No new HUD element is needed for the control itself; it lives on the card.
+
+### 25.3 Builders
+
+| Part | Who |
+|---|---|
+| State row on the card (reads the design's states; Auto and hold) | UF frame, with UR8's craft card |
+| The change played on the picture | UR8 taking in YD19's renderer half (24.5) |
+| Auto states from the flight computer; state events on the flight log | ship-flight track |
+| Pointing of panels and radiators; power from the true angle | Yard, with YD15 |
+
+### 25.4 Questions for Alex
+
+35. **In Play, may players change their own ship's states from its card, recorded as a dated deed, with the GM able to do so for any craft?** Recommended: yes.
+36. **Auto by default: the flight computer picks the obvious state (gear, radiators, panels, spin) and a press holds your own choice?** Recommended: yes.
+37. **Panels that can turn face the brightest star and radiators lie edge-on, with power worked from the true angle and distance?** Recommended: yes.
+
+**Questions 35 to 37 answered.** Alex, 20 Dec 2026 00:38 (cmsg_01GfHXPYo5jriztTyorb19BH4MAcm1aS2TGzr4W1ToyEdF), replying to the project chat post that carried the three questions (as relayed by the coordinator): "Yes to all". So: in Play, players change their own ship's states from its card as a dated deed and the GM any craft's; the flight computer picks the obvious state by default and a press holds your own choice; panels that can turn face the brightest star, radiators lie edge-on, and power is worked from the true angle and distance. Nothing in section 25 is open with Alex.
+
+**Ruling on section 23: one bounce only.** Alex, 20 Dec 2026 01:32 (cmsg_01GfHXPYo5jriztTyorb19BH9yV6NvEgHB4siLJH3kZvvN), after the coordinator named lights as a performance risk: "Light bouncing only once. So you see moonlight - that is all". This confirms 23.2's "no second bounce" and makes it a rule:
+
+- A reflecting node (a moon, a planet, a ring, the ground) is a light only by what it reflects **directly from a thing that shines by itself** (a star, a lamp, a drive, hot rock). Its summary flux is worked from those sources alone, once.
+- Nothing is lit by light that has already bounced. So moonlight falls on the ground and is seen, and that is where it ends: the ground-bounce term (LT2) takes starlight and lamp light only, never moonlight or planetshine; a moon is not lit by its planet's planetshine reflected back again beyond the one bounce it already is (planetshine on a moon's night side is one bounce and stays; that lit night side does not then light anything).
+- Sky light is scattering in the air, not a bounce off a surface, and is unchanged.
+- This also bounds the cost: the light list for a surface is its self-shining sources plus the reflectors those light directly, the brightest few in full and the rest as one soft term (23.2). UR6 states the cap per quality tier and, per the coordinator's note, proves its frame rate on the PC as a first step without gating CI on it.

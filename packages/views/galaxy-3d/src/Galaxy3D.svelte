@@ -20,6 +20,8 @@
     band = "visible",
     seen = "tilted",
     hud = true,
+    sunPath,
+    edges,
     tier = "gpu-basic",
     onturned,
     reframe = 0,
@@ -37,6 +39,10 @@
     band?: string;
     seen?: SeenFrom;
     hud?: boolean;
+    /** The one HUD's ticks (design 19): the Sun's orbit (Paths of motion) and the disc's edge rings (Grid and scale
+     * rings). Left out: both follow `hud`. */
+    sunPath?: boolean;
+    edges?: boolean;
     tier?: string;
     onturned?: () => void;
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing. */
@@ -58,6 +64,8 @@
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
   } = $props();
+  const sunOn = $derived(sunPath ?? hud);
+  const edgeOn = $derived(edges ?? hud);
 
   const isTrue = $derived(look === "true");
   // Mag has no galaxy-wide field drawing yet: True draws Visible and says so.
@@ -214,7 +222,7 @@
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
   // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, w, h, isTrue, cloud, hud, chart, shownBand, wire, exposure];
+    void [stage, w, h, isTrue, cloud, sunOn, edgeOn, chart, shownBand, wire, exposure];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
@@ -231,19 +239,19 @@
     const ground = token("--sse-ground", "--sse-ground-raised");
     const { f, u } = basis(eye, [pan[0], pan[1], 0]);
     const camera: StageCamera = { forward: f, up: u, fovY: FOV };
-    const sun = chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
+    const sun = sunOn && chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
     if (isTrue && cloud) {
-      const rings = hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [];
+      const rings = [...sun, ...(edgeOn ? [{ points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [])];
       return { scene: { look: "true", items: [], rings, lightClouds: lights(f, u, fr), finish: finishOf(fr), space: true, ground }, camera };
     }
     if (wire) {
       // Wireframe: the disc as one bent shape (faces for Flat and Flat lit), its rings, spokes and arms as its lines.
       const d = disc;
-      return { scene: { look: "lines", items: [], rings: hud ? [...sun] : [], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
+      return { scene: { look: "lines", items: [], rings: [...sun], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
     }
     // 3D: the chart's diagram turned, on the theme's ground.
     const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
-    return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(hud ? [...edges, ...sun] : [])], ground }, camera };
+    return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(edgeOn ? edges : []), ...sun], ground }, camera };
   }
 
   /** No GPU: the face-on picture (or the arm crests) tilted on a canvas; the warp is not drawn. */
@@ -276,7 +284,7 @@
         g.stroke();
       }
     }
-    if (hud && chart.sun_radius_kpc > 0) {
+    if (sunOn && chart.sun_radius_kpc > 0) {
       g.strokeStyle = accent;
       g.beginPath();
       g.arc(0, 0, chart.sun_radius_kpc * k, 0, 2 * Math.PI);
@@ -385,7 +393,7 @@
         {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
         {#if isTrue && cloud}<span>Its light ring by ring, the bulge and what it tore apart from the kernel at {chart.at_gyr.toFixed(1)} Gyr; where in each ring the light sits (arm widths, clouds, the bar's shape, the ragged edge) is a stand-in that moves light and never makes it (fudge register).{shownBand === "visible" && La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m²: a camera at f/8 and ISO 100 would need ${longTimeWords(autoShutter)}.` : ""}</span>{/if}
         {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
-        {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
+        {#if sunOn && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
       </PictureNotes>
     {/if}
   </div>

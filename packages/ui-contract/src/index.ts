@@ -61,6 +61,7 @@ export * from "./place.ts";
 export * from "./levels.ts";
 export * from "./scout.ts";
 export * from "./view-controls.ts";
+export * from "./hud.ts";
 export * from "./camera.ts";
 export * from "./camera-bar.ts";
 export * from "./wire-look.ts";

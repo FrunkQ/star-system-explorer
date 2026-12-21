@@ -8,7 +8,7 @@
 // phone (no sideways scroll) too. The one frame (UF1): the disc fills the
 // picture, the card is the info panel that tucks to a tab, the tool rail and
 // the scale bar sit on the picture, and time is the frame's time bar (typed
-// date, jog to a mark).
+// date, jog to a mark). The HUD has its own chip (UF1c).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, more } from "./nav.mjs";
@@ -55,6 +55,28 @@ try {
     await gm.getByRole("button", { name: "Tuck the tools away" }).click();
     await gm.locator("[data-rail-tab]").click();
     await gm.locator("[data-frame-rail]").waitFor();
+    // The one HUD (UF1c, design 19): its own chip on the line, the galaxy level's elements in the one order, the
+    // Sun's orbit and the disc's edge rings drawn over the face-on chart; Off takes them away, the quick choice brings them back.
+    const hudChip = gm.locator('[data-frame-chips] [data-frame-chip="HUD"]');
+    assert.equal(await gm.locator("[data-camera-bar] [data-bar-hud]").count(), 0, "the HUD is on its chip, not in the camera bar");
+    assert.match(await hudChip.innerText(), /Names and lines/);
+    await gal.locator("[data-hud-sun]").waitFor();
+    assert.ok((await gal.locator("[data-hud-edge]").count()) >= 3, "the disc's edge rings");
+    await hudChip.click();
+    const tray = gm.locator('[data-chip-tray="hud"]');
+    assert.deepEqual(await tray.locator("[data-hud-element]").evaluateAll((xs) => xs.map((x) => x.dataset.hudElement)), ["names", "scale", "orbits", "places", "unsurveyed"], "the galaxy's elements, in the one order");
+    assert.equal(await tray.locator("[data-hud-element='names']").isDisabled(), true, "names wait for the galaxy's move onto the shared layer");
+    await tray.locator("[data-hud-element='scale']").uncheck();
+    await gal.locator("[data-hud-edge]").first().waitFor({ state: "detached" });
+    await gal.locator("[data-hud-sun]").waitFor();
+    assert.match(await hudChip.innerText(), /1 shown/);
+    await tray.getByRole("group", { name: "HUD", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
+    await gal.locator("[data-hud-sun]").waitFor({ state: "detached" });
+    assert.match(await hudChip.innerText(), /Off/);
+    await hudChip.click();
+    await tray.getByRole("group", { name: "HUD", exact: true }).getByRole("button", { name: "Names and lines", exact: true }).click();
+    await gal.locator("[data-hud-edge]").first().waitFor();
+    await gal.locator("[data-hud-sun]").waitFor();
     assert.equal(await gal.locator("circle.ring").count(), 24, "24 rings");
     assert.ok((await gal.locator("path.arm").count()) >= 2, "arms");
     assert.equal(await gal.locator("circle.green").count(), 1, "a green band now");

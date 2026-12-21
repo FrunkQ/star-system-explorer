@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { announcePlace, cubeShares, exposureScale, hudElementOn, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, cubeShares, exposureScale, hudOn, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -31,7 +31,7 @@
   const shownView = $derived(viewOptions(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
   // The web's lenses, ticked under the HUD (Structures on, Life off, until the viewer changes them): Life recolours the
   // light when ticked, Structures otherwise; Structures' marks for groups and clusters stay with either.
-  const hudTick = (id: string) => hudElementOn(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
+  const hudTick = (id: string) => hudOn(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
   const webLens = $derived(hudTick("life") ? "life" : hudTick("structure") ? "structure" : null);
   const real = $derived(shownView.scale === "real");
   // 3D and True turn a cube of the web (V9w); Chart is the flat slice.

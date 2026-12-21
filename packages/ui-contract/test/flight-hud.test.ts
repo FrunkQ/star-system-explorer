@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clockWords, figureBar, figureValue, hudFigures, lightDelayWords, speedWords, whyWords, type FlightFigure, type FlightFiguresRead } from "../src/flight-hud.ts";
-import { FLIGHT_HUD_ELEMENTS, hudElementOn, readViewChoice, withHudElement, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
+import { readViewChoice, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
+import { hudList, hudOn as hudElementOn, withHudTick as withHudElement } from "../src/hud.ts";
 
 const fig = (id: FlightFigure["id"], value: number, unit: FlightFigure["unit"], extra: Partial<FlightFigure> = {}): FlightFigure => ({ id, label: id, value, unit, words: "", why: { inputs: [], words: "" }, ...extra });
 
@@ -37,7 +38,7 @@ test("Why? says the equation, what it was given and its words", () => {
 });
 
 test("HUD ticks: on shows the ticked elements, off shows none and keeps the ticks; a quiet element never shows", () => {
-  const spec: ViewControlsSpec = { styles: { chart: true }, hudElements: FLIGHT_HUD_ELEMENTS };
+  const spec: ViewControlsSpec = { styles: { chart: true }, hud: true, hudDraws: ["tracks", "flight", "why", "trajectory", "horizon"] };
   const c: ViewChoice = { style: "chart", seen: "above" };
   assert.equal(hudElementOn(spec, c, true, "flight"), true);
   assert.equal(hudElementOn(spec, c, false, "flight"), false);
@@ -58,5 +59,6 @@ test("HUD ticks: on shows the ticked elements, off shows none and keeps the tick
   assert.equal(hudElementOn(spec, why, true, "why"), true);
   assert.deepEqual(readViewChoice(JSON.stringify(why)).hudOn, ["why"]);
   assert.equal(withHudElement(why, "why", false, true).hudOn, undefined);
-  assert.deepEqual(FLIGHT_HUD_ELEMENTS.map((e) => e.label), ["Tracks", "Flight", "Inset map", "Trajectory", "Horizon", "Why?"]);
+  // The flight elements in the one list's order (one render engine design 19.3; the inset map dropped).
+  assert.deepEqual(hudList(spec, "system").filter((e) => spec.hudDraws!.includes(e.id)).map((e) => e.label), ["Tracks", "Flight", "Why?", "Trajectory", "Horizon"]);
 });

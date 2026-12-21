@@ -70,14 +70,16 @@ test("Scale: Readable by default, Real where a view draws it; Real turns a flat 
 });
 
 test("HUD: off in True (a photograph), on in the diagrams, one choice through every style once made", () => {
-  const spec: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, flat: true, hud: { "3d": true, true: true } };
+  const spec: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, flat: true, hud: true };
   assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.hud, false);
   assert.equal(viewOptions(spec, { style: "3d", seen: "free" }).shown.hud, true);
   assert.equal(viewOptions(spec, { style: "3d", seen: "free", hud: false }).shown.hud, false);
   assert.equal(viewOptions(spec, { style: "true", seen: "free", hud: true }).shown.hud, true);
-  const flat = viewOptions(spec, { style: "chart", seen: "above", hud: false });
-  assert.equal(flat.shown.hud, true, "a style without the switch keeps its labels");
-  assert.match(flat.huds[0]!.unavailable!, /always shows its labels/);
+  // One HUD over every style (design 19): the switch is never offered in one style and withheld in another.
+  assert.equal(viewOptions(spec, { style: "chart", seen: "above", hud: false }).shown.hud, false, "Chart has the same HUD");
+  const none = viewOptions({ styles: { chart: true }, flat: true }, { style: "chart", seen: "above", hud: false });
+  assert.equal(none.shown.hud, true, "a view without a HUD keeps its labels");
+  assert.match(none.huds[0]!.unavailable!, /always shows its labels/);
   assert.equal(readViewChoice('{"style":"true","seen":"free","hud":false}').hud, false);
   assert.equal(readViewChoice('{"style":"true","seen":"free"}').hud, undefined);
 });

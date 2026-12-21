@@ -104,7 +104,7 @@ try {
     await startAt(sp, base, "sol", { timeout: 30000 });
     await sp.waitForSelector(MARS, { timeout: 90000 });
     await sp.waitForTimeout(3000);
-    await view(sp, "HUD", "On");
+    await view(sp, "HUD", "Names and lines");
     const names = await sp.locator(".pin .name").evaluateAll((ns) => ns.map((e) => { const r = e.getBoundingClientRect(); return { name: e.closest(".pin").getAttribute("aria-label"), x: r.left + r.width / 2, y: r.top + r.height / 2, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".name") === e }; }));
     const named = names.find((m) => m.top && ["Mars", "Earth", "Venus", "Mercury"].includes(m.name));
     assert.ok(named, `an inner world's name can be pressed: ${JSON.stringify(names)}`);

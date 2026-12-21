@@ -10,6 +10,6 @@ export const BLACK_HOLE_CONTROLS: ViewControlsSpec = {
   // Every band along the light's own bent path (read_light_paths, XO2 to XO4).
   steps: { visible: "full", infrared: "full", ultraviolet: "full", xray: "full", radio: "full" },
   composite: { true: true },
-  hud: { true: true },
+  hud: true,
   long: true,
 };
