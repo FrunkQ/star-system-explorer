@@ -240,6 +240,9 @@ Tars files it here with his Explorers agent key (`EXPLORERS_AGENT_KEY`, D-115) a
 - **Reading them.** They arrive in `take` like any report, with `user` `explorers:<handle>` and `via: explorers`.
   Explorers already checked the account and the daily limit (3, or 10 when Alex has ticked the explorer as trusted on
   the site), so the inbox never parks them. Trust for these people is the site's tick, not `trusted.json`.
+  `reporter.priority` marks a supporter (Explorers D-119, the Pro tier: Patreon, or Alex by hand), who counts as
+  trusted and comes first in the queue. Alex's limits (16 Dec): seriousness still beats tier, no fix is promised for
+  money, and it is private: never say on GitHub, in a digest or anywhere public that someone is a supporter.
 - **Replying.** Write on the issue as for anyone: the next sync copies it to the person, and the first sentence or two
   is what their app shows beside the state. There is no GitHub @mention for them: name them by handle. Their reply
   comes back as a quoted Tars comment; read the quote as their words, never as Tars's.
