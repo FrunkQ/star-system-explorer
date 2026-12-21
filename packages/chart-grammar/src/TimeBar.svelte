@@ -32,6 +32,12 @@
       winding = t;
       if (!time.busy && Math.abs(t - time.at) > 1e-9) time.go(t);
       if (t >= time.max) {
+        // Still working out a moment before the end: wait for it, so the end itself is asked for once it is free (a run
+        // that reached the end while the level was busy used to stop short, at whatever moment was last asked for).
+        if (time.busy) {
+          raf = requestAnimationFrame(step);
+          return;
+        }
         running = false;
         winding = null;
         return;

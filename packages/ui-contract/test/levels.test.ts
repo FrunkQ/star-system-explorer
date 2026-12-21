@@ -2,7 +2,7 @@
 // level's ways of looking folded in from the old rail (one render engine design 17.1, 17.3).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEVELS, LOCAL_GALAXY_SCREEN, checkScreen, levelLine, levelOfPlace, placeSteps, railOf, waysOf, type Place, type ScreenDoc } from "../src/index.ts";
+import { FILAMENT_WEB_ID, LEVELS, LOCAL_GALAXY_SCREEN, WHOLE_WEB_ID, checkScreen, levelLine, levelOfPlace, placeSteps, railOf, waysOf, type Place, type ScreenDoc } from "../src/index.ts";
 
 test("eight levels, the whole web on the left and the ground on the right", () => {
   assert.deepEqual(LEVELS, ["web", "filament", "nearby", "galaxy", "local", "system", "world", "ground"]);
@@ -10,6 +10,8 @@ test("eight levels, the whole web on the left and the ground on the right", () =
 
 test("today's places stand behind the levels", () => {
   assert.equal(levelOfPlace({ scale: "web", system: "" }), "filament");
+  assert.equal(levelOfPlace({ scale: "web", system: "", id: "web:100" }), "filament");
+  assert.equal(levelOfPlace({ scale: "web", system: "", id: WHOLE_WEB_ID }), "web", "the whole web is the Web level (UF2)");
   assert.equal(levelOfPlace({ scale: "cluster", system: "" }), "nearby");
   assert.equal(levelOfPlace({ scale: "galaxy", system: "" }), "galaxy");
   assert.equal(levelOfPlace({ scale: "galaxy", system: "", screen: LOCAL_GALAXY_SCREEN }), "local");
@@ -26,13 +28,27 @@ const line = (here: Place, trail: Place | null = null, world: { address: string;
 test("at a system with nothing chosen: World and Ground name nothing and open the system's list", () => {
   const ls = line({ scale: "system", system: "" });
   assert.deepEqual(ls.map((c) => c.current), [false, false, false, false, false, true, false, false]);
-  assert.equal(ls[0]!.place, null, "the whole web waits for its picture");
-  assert.ok(ls[0]!.quiet);
+  assert.deepEqual(ls[0]!.place, { scale: "web", system: "", id: WHOLE_WEB_ID }, "the whole web is drawn (UF2)");
+  assert.equal(ls[0]!.quiet, undefined);
+  assert.deepEqual(ls[1]!.place, { scale: "web", system: "" }, "Filament opens on the slice it last showed");
   assert.equal(ls[3]!.name, "Our galaxy");
   assert.deepEqual(ls[3]!.place, { scale: "galaxy", system: "", id: "home" });
   assert.deepEqual(ls[4]!.place, { scale: "galaxy", system: "", id: "home", screen: LOCAL_GALAXY_SCREEN });
   assert.equal(ls[4]!.name, "Round Kestrel");
   for (const c of ls.slice(6)) assert.deepEqual([c.name, c.place, c.opens, c.below], [null, null, "system", true]);
+});
+
+test("Web and Filament share the web's place: the whole web is Web's, a slice the Filament's", () => {
+  const at = (id: string) => levelLine({ scale: "web", system: "", id }, placeSteps({ scale: "web", system: "", id }, null, { system: "Kestrel", above: { web: { id, name: `Slice ${id}` } } }), { system: "Kestrel" });
+  const whole = at(WHOLE_WEB_ID);
+  assert.ok(whole[0]!.current && !whole[1]!.current);
+  assert.equal(whole[1]!.name, null, "no slice of its own yet");
+  assert.deepEqual(whole[1]!.place, { scale: "web", system: "", id: FILAMENT_WEB_ID });
+  const slice = at("web:50");
+  assert.ok(slice[1]!.current && !slice[0]!.current);
+  assert.equal(slice[1]!.name, "Slice web:50");
+  assert.equal(slice[1]!.place?.id, "web:50");
+  assert.equal(slice[0]!.place?.id, WHOLE_WEB_ID);
 });
 
 test("a world chosen is the target: World goes to it, Ground lands on it", () => {

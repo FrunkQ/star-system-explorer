@@ -3,9 +3,11 @@
 // in view is marked (the camera). A press on another level goes there; a press on the level in view opens its list:
 // what is in it, and the ways of looking at it (17.1: the old ways-of-looking rail folded into each level's list).
 // Presentation only, like the place line it replaces: a level's place is a Place, and the shell's `go` travels to it.
-// Until the levels share the one stage (UR4 to UR7), today's places stand behind them: the Filament level is the cosmic
-// web scale, Local stars the galaxy scale on its Local galaxy screen, Ground the world scale on its Land screen.
+// Until the levels share the one stage (UR4 to UR7), today's places stand behind them: Web and Filament are the cosmic
+// web scale (Web its whole slice, WHOLE_WEB_ID), Local stars the galaxy scale on its Local galaxy screen, Ground the
+// world scale on its Land screen.
 import { LOCAL_GALAXY_SCREEN, type Place, type PlaceScale, type PlaceStep } from "./place.ts";
+import { FILAMENT_WEB_ID, WHOLE_WEB_ID } from "./place-event.ts";
 import type { RailGroup, RailLine } from "./screen.ts";
 
 /** The eight levels, largest first (17.3). */
@@ -26,7 +28,7 @@ export const LEVEL_WORDS: Record<Level, string> = {
 
 /** The scale of today's places that stands behind a level (null: no view of its own yet). */
 export const LEVEL_SCALE: Record<Level, PlaceScale | null> = {
-  web: null,
+  web: "web",
   filament: "web",
   nearby: "cluster",
   galaxy: "galaxy",
@@ -39,13 +41,10 @@ export const LEVEL_SCALE: Record<Level, PlaceScale | null> = {
 /** The screen that makes a scale's place its lower level: the Local galaxy screen, and Land. */
 export const GROUND_SCREEN = "surface";
 
-/** Why the Web level is quiet: it is the root of the scene tree, drawn when the top levels share one picture (UF2). */
-export const WEB_QUIET = "The whole web, every strand around home, comes with the one picture of the web";
-
 /** The level a place is at. Null for no place (the Workshop). */
 export function levelOfPlace(p: Place | null | undefined): Level | null {
   if (!p) return null;
-  if (p.scale === "web") return "filament";
+  if (p.scale === "web") return p.id === WHOLE_WEB_ID ? "web" : "filament";
   if (p.scale === "cluster") return "nearby";
   if (p.scale === "galaxy") return p.screen === LOCAL_GALAXY_SCREEN ? "local" : "galaxy";
   if (p.scale === "world") return p.screen === GROUND_SCREEN ? "ground" : "world";
@@ -88,8 +87,13 @@ export function levelLine(here: Place | null, steps: readonly PlaceStep[], names
     const base = { level, word: LEVEL_WORDS[level], current: level === at, below: iAt >= 0 && i > iAt };
     switch (level) {
       case "web":
-        return { ...base, name: "All strands", place: null, quiet: WEB_QUIET };
-      case "filament":
+        return { ...base, name: "All strands", place: { scale: "web", system: sys, id: WHOLE_WEB_ID } };
+      case "filament": {
+        // The web's one place names either level: the whole web is the Web level's, any other slice the Filament's.
+        const s = step("web");
+        const own = s && s.place.id !== WHOLE_WEB_ID ? s : null;
+        return { ...base, name: own?.label ?? null, place: own?.place ?? { scale: "web", system: sys, id: FILAMENT_WEB_ID } };
+      }
       case "nearby":
       case "galaxy": {
         const s = step(LEVEL_SCALE[level]!);

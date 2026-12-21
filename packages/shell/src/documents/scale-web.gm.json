@@ -13,10 +13,6 @@
     {
       "view": "sse.view.foam-map",
       "area": "chart"
-    },
-    {
-      "view": "sse.view.time-ruler",
-      "area": "ruler"
     }
   ],
   "rail": [

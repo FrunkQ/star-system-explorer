@@ -17,20 +17,24 @@ function sliceWithScale(why3d: string, whyHud: string): ViewControlsSpec {
 }
 
 /**
- * The cosmic web: Chart is the flat slice; 3D turns a cube of it (parcels of matter where the truncated Zel'dovich
- * step has moved them, voids, sheets, filaments and knots by colour); True draws the same parcels as light, crowded
- * matter brightest. Wireframe (WF2) draws the threads matter has fallen into: the starting grid as the step bent it,
- * between filament and knot parcels. Real shrinks the slice or cube by the scale factor at the slider's time. HUD: the
- * cube's edges.
+ * The cosmic web, at the Web and Filament levels (UF2): Chart seen from Above is the flat slice; turned (Tilted,
+ * Edge-on, Free) it is the cube of parcels of matter where the truncated Zel'dovich step has moved them, voids, sheets,
+ * filaments and knots by colour (the old 3D, folded into Chart: one render engine design 18.10). True draws the web's
+ * own light; Wireframe (WF2) the threads matter has fallen into: the starting grid as the step bent it, between filament
+ * and knot parcels. Real shrinks the slice or cube by the scale factor at the time shown. HUD: the grid on the slice and
+ * the cube's edges (Grid and scale rings), and the web's lenses on True's light.
  */
 export const FOAM_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, "3d": true, true: true, wireframe: true },
+  styles: { chart: true, true: true, wireframe: true },
   flat: true,
+  chartTurns: true,
   scale: { readable: true, real: true },
   hud: true,
   // The web's lenses (Alex, 18 Dec 2026: structural ones "pointing out structures", and "structures that are more
-  // likely to support life"), elements of the one HUD (hud.ts): each recolours True's light (renderer web-lenses.ts).
-  hudDraws: ["structure", "life"],
+  // likely to support life"), elements of the one HUD (hud.ts): each recolours True's light (renderer web-lenses.ts);
+  // Structures also shows the dark matter faintly where True draws only light.
+  hudDraws: ["scale", "structure", "life"],
+  hudWhy: { names: "Nothing on the web is named yet", places: "Your places are not marked above the galaxies nearby yet" },
 };
 
 /** Voyages: in a system Real lays the orbits out in AU, not by the log of their size; between stars it is in parsecs either way. */

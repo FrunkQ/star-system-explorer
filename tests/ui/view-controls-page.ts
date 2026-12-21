@@ -3,7 +3,7 @@
 // rewrites the page; view-controls-page.test.ts fails when it is out of date.
 import { readFileSync, writeFileSync } from "node:fs";
 import { BAND_PICKS, COMPOSITE, HUD_ITEMS, COMPOSITE_WORD, FOAM_CONTROLS, VOYAGE_CONTROLS, viewOptions, SCALES, SEEN_FROM, SEEN_WORDS, SCALE_WORDS, VIEW_BANDS, VIEW_BAND_WORDS, VIEW_STYLES, VIEW_STYLE_WORDS, type ViewControlsSpec } from "../../packages/ui-contract/src/index.ts";
-import { CLUSTER_CONTROLS } from "../../packages/views/cluster-map/src/controls.ts";
+import { CLUSTER_CONTROLS, HALO_CELLS_CONTROLS } from "../../packages/views/cluster-map/src/controls.ts";
 import { BODY_CONTROLS } from "../../packages/views/body/src/controls.ts";
 import { COMPARE_CONTROLS } from "../../packages/views/compare/src/controls.ts";
 import { CUTAWAY_CONTROLS } from "../../packages/views/cutaway/src/controls.ts";
@@ -15,8 +15,9 @@ import { WINDOW_CONTROLS } from "../../packages/views/window/src/controls.ts";
 
 /** Every screen with view controls, from the largest scale to the smallest. */
 export const SCREENS: { scale: string; screen: string; spec: ViewControlsSpec }[] = [
-  { scale: "Cosmic web", screen: "Cosmic web (foam)", spec: FOAM_CONTROLS },
+  { scale: "Web and Filament", screen: "Cosmic web", spec: FOAM_CONTROLS },
   { scale: "Galaxies nearby", screen: "Galaxies nearby", spec: CLUSTER_CONTROLS },
+  { scale: "Galaxies nearby", screen: "Halo cells", spec: HALO_CELLS_CONTROLS },
   { scale: "Galaxy", screen: "Galaxy chart", spec: GALAXY_CONTROLS },
   { scale: "Local stars", screen: "Sector map", spec: SECTOR_CONTROLS },
   { scale: "Between stars", screen: "Voyages", spec: VOYAGE_CONTROLS },
@@ -30,7 +31,7 @@ export const SCREENS: { scale: string; screen: string; spec: ViewControlsSpec }[
 
 const MEANING = `## What each switch means, everywhere
 
-- **View style** says how a place is drawn. **Chart** is the diagram: readable marks, names and lines on the chart room's paper. **3D** turns the same diagram so you can look at it from any side. **True** draws what is really there in light: surfaces, stars, gas, dust, against black space. **Wireframe** is coming with the view styles.
+- **View style** says how a place is drawn. **Chart** is the diagram: readable marks, names and lines on the chart room's paper; seen from Above it is the flat page, and seen from anywhere else the same chart turns in space (one render engine design 18.10). **3D** is the older name for a turned chart, still a style of its own on the screens not yet in the one frame. **True** draws what is really there in light: surfaces, stars, gas, dust, against black space. **Wireframe** is coming with the view styles.
 - **Seen from** sets where the camera sits in a view that turns: **Above**, **Tilted**, **Edge-on**, or **Free** (drag to turn, as you like). A view drawn flat is always seen from above.
 - **Scale** is **Readable** (sizes and distances squeezed so everything can be read at once) or **Real** (everything in true proportion, so small worlds become points and gaps become huge).
 - **HUD** lays names, orbit lines, rings and outlines over the picture: one layer, the same over every style a view draws (one render engine design 19). **Off** leaves a photograph; **Names**, **Names and lines** or the pick-list choose what shows, from one list of elements in one order, each offered at the levels where it means something. A view that draws its elements one by one lists them below; the others still draw their HUD as one piece. Pack overlays (a hex grid, territory) draw only with HUD on.
@@ -49,11 +50,13 @@ export function viewControlsPage(): string {
   const rows = SCREENS.map(({ scale, screen, spec }) => {
     const o = viewOptions(spec, { style: "chart", seen: "above" });
     const styles = VIEW_STYLES.map((s) => {
-      const opt = o.styles.find((x) => x.value === s)!;
+      const opt = o.styles.find((x) => x.value === s);
+      // Chart laid in space (one render engine design 18.10): no 3D of its own, Chart turned is the old 3D.
+      if (!opt) return note("Folded into Chart: Chart seen from anywhere but Above is the old 3D");
       return cell(!opt.unavailable, opt.unavailable);
     });
     // Seen from, scale and HUD in the view's turnable style if it has one, else Chart.
-    const turn = (["3d", "true"] as const).find((s) => !o.styles.find((x) => x.value === s)?.unavailable) ?? "chart";
+    const turn = (["3d", "true"] as const).find((s) => { const x = o.styles.find((y) => y.value === s); return !!x && !x.unavailable; }) ?? "chart";
     const t = viewOptions(spec, { style: turn, seen: "free" });
     const seen = SEEN_FROM.filter((s) => !t.seen.find((x) => x.value === s)!.unavailable).map((s) => SEEN_WORDS[s]);
     const scales = SCALES.filter((s) => !t.scales.find((x) => x.value === s)!.unavailable).map((s) => SCALE_WORDS[s]);

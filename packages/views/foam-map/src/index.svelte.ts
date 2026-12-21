@@ -10,13 +10,15 @@ import FoamMap from "./FoamMap.svelte";
  */
 export const foamMap: ViewModule = {
   id: "sse.view.foam-map",
-  version: "0.1.0",
+  version: "0.2.0",
   tiers: ["text", "canvas"],
   controls: FOAM_CONTROLS,
+  // The one frame (UF2): the slice or the cube fills the stage, the card is the info panel, time is the frame's time bar.
+  frame: true,
   inputs: [{ event_kinds: [] }],
   params: [
     { name: "extent_mpc", type: "enum", default: "200", options: ["50", "100", "200", "400"], meaning: "Side of the square slice, megaparsecs.", promoted: true, group: "content" },
-    { name: "place", type: "string", default: "", meaning: "The slice to open on (web:<side in Mpc>); from a link on the place line.", group: "content" },
+    { name: "place", type: "string", default: "", meaning: "The slice to open on (web:<side in Mpc>); from a link on the place line. The whole web (web:1000) is the Web level.", group: "content" },
     { name: "samples", type: "integer", default: 96, range: [16, 160], meaning: "Samples a side (cost grows with the square).", group: "look", cost: "medium" },
   ],
   intents: [],

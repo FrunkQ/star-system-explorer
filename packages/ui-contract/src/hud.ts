@@ -30,7 +30,7 @@ const NEAR_CRAFT: readonly Level[] = ["system", "world", "ground"];
 export const HUD_ITEMS: readonly HudItem[] = [
   { id: "names", label: "Names", says: "The names of what is on view, beside each", levels: ALL },
   { id: "scale", label: "Grid and scale rings", says: "The grid, range rings and distances: the picture's scale laid over it", levels: ALL },
-  { id: "orbits", label: "Paths of motion", says: "Each thing's path: orbit lines, the stars' drift, the Sun's orbit round the galaxy", levels: ["galaxy", "local", "system", "world"] },
+  { id: "orbits", label: "Paths of motion", says: "Each thing's path: orbit lines, the stars' drift, the Sun's orbit round the galaxy, our satellites' orbits and the streams of those torn apart", levels: ["nearby", "galaxy", "local", "system", "world"] },
   { id: "places", label: "Your places", says: "Points of interest, postcards taken and your systems, marked where they are", levels: ALL },
   { id: "unsurveyed", label: "Unsurveyed", says: "What nobody has surveyed yet, marked as unknown", levels: GALAXY_DOWN },
   { id: "structure", label: "Structures", says: "True: the light coloured by where its matter is (void, sheet, filament, knot), with each group and cluster marked by a haze its own size", levels: ["web", "filament"] },
@@ -54,7 +54,7 @@ export const HUD_PRESET_WORDS: Record<HudPreset, string> = { off: "Off", names: 
 
 /** An element as offered on this view: quiet with its reason where the view does not draw it one by one yet. */
 export function hudItemHere(item: HudItem, spec: ViewControlsSpec): HudItem {
-  const can = item.can ?? (spec.hudDraws?.includes(item.id) ? true : WHY_HUD_NOT_YET);
+  const can = item.can ?? (spec.hudDraws?.includes(item.id) ? true : (spec.hudWhy?.[item.id] ?? WHY_HUD_NOT_YET));
   return { ...item, can };
 }
 

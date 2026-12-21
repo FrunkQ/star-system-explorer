@@ -6,7 +6,7 @@ import type { ScreenDoc, ViewModule } from "../../ui-contract/src/index.ts";
 import { galaxyChart, yourSystems } from "../../views/galaxy-chart/src/index.ts";
 import { explore } from "../../views/explore/src/index.ts";
 import { foamMap } from "../../views/foam-map/src/index.ts";
-import { clusterMap } from "../../views/cluster-map/src/index.ts";
+import { clusterMap, haloCells } from "../../views/cluster-map/src/index.ts";
 import { windowView } from "../../views/window/src/index.ts";
 import { storyFinder } from "../../views/story-finder/src/index.ts";
 import { voyageView } from "../../views/voyage/src/index.ts";
@@ -15,7 +15,7 @@ import voyagesDoc from "./documents/voyages.gm.json";
 import "./screens.more.css";
 
 /** GM view modules from this track (the sections are registered too, so other screens and Orac can use them alone). */
-export const MORE_VIEWS: readonly ViewModule[] = [explore, windowView, galaxyChart, yourSystems, clusterMap, foamMap, storyFinder, voyageView];
+export const MORE_VIEWS: readonly ViewModule[] = [explore, windowView, galaxyChart, yourSystems, clusterMap, haloCells, foamMap, storyFinder, voyageView];
 
 /** Screens: "Out to the galaxy" on the rail (the galaxy, the galaxies nearby, the cosmic web); its sections switch inside it. Voyages (in a system and between stars; Route folded into it, FL1), Sky from here and Stories are rail screens of their own (shell documents). */
 export const MORE_SCREENS: readonly { value: string; label: string; doc: ScreenDoc }[] = [

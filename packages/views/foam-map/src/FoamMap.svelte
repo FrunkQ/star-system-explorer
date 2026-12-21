@@ -1,41 +1,47 @@
 <!--
-  The foam map (V9). A square slice of the cosmic web from the kernel's
-  web_slice: matter drawn where the Zel'dovich approximation has moved it
-  (dots), over the density (shade) or the environment each place belongs to
-  (void, sheet, filament, knot). A time slider and Play grow the foam from
-  the first billion years to now. Presentation only: the numbers are the
-  kernel's.
+  The foam map (V9), in the one frame (UF2): the Web and Filament levels. A square slice of the cosmic web from the
+  kernel's web_slice: matter drawn where the Zel'dovich approximation has moved it (dots), over the density (shade) or
+  the environment each place belongs to (void, sheet, filament, knot). Turned (Chart seen from anywhere but above, True,
+  Wireframe) it is a cube of the web (Web3D). The picture fills the frame; what is said about it is in the card; time is
+  the frame's time bar, from the first billion years to now. The Web level is the whole slice round home
+  (WHOLE_WEB_ID), the Filament level the slices below it. Presentation only: the numbers are the kernel's.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { announcePlace, cubeShares, exposureScale, hudOn, type CameraMetered, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   const first = untrack(() => ({ extent: String(params.extent_mpc ?? "200"), n: Number(params.samples ?? 96) }));
-  const EXTENTS = ["50", "100", "200", "400"] as const;
+  const EXTENTS = WEB_SLICES_MPC.map(String).reverse();
   const STEPS = [0.6, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 13.8];
-  // A link's place (U24, `web:<side>`) opens first, then the screen's own side.
+  // A link's place (U24, `web:<side>`) opens first, then the screen's own side. The whole web is the Web level.
   const linked = untrack(() => parseWebId(params.place));
-  const ok = (e: string | null): e is string => !!e && EXTENTS.includes(e as (typeof EXTENTS)[number]);
-  let extent = $state<string>(ok(linked) ? linked : ok(first.extent) ? first.extent : "200");
+  const whole = linked === String(WHOLE_WEB_MPC);
+  const ok = (e: string | null): e is string => !!e && EXTENTS.includes(e);
+  let extent = $state<string>(whole ? String(WHOLE_WEB_MPC) : ok(linked) ? linked : ok(first.extent) ? first.extent : "200");
   const n = Math.max(16, Math.min(160, Math.round(first.n) || 96));
   let step = $state(STEPS.length - 1);
   let show = $state<"density" | "environment">("density");
   let web = $state<WebSlice | null>(null);
   let failed = $state<string | null>(null);
-  let playing = $state(false);
+  let busy = $state(false);
   let gen = 0;
   // Scale (Alex, 23 Nov): Readable draws the slice comoving, the same size at every time; Real draws it at its
   // physical size then, shrunk by the scale factor, so the young web sits small in the middle and grows as it plays.
-  const shownView = $derived(viewOptions(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
-  // The web's lenses, ticked under the HUD (Structures on, Life off, until the viewer changes them): Life recolours the
-  // light when ticked, Structures otherwise; Structures' marks for groups and clusters stay with either.
-  const hudTick = (id: string) => hudOn(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, id);
+  const view = $derived(ctx.workspace.view ?? DEFAULT_VIEW);
+  const shownView = $derived(viewOptions(FOAM_CONTROLS, view).shown);
+  // The one HUD (design 19): the grid and the cube's edges are Grid and scale rings; the web's lenses (Structures on,
+  // Life off, until the viewer changes them) recolour True's light, Life over Structures; Structures' marks for groups
+  // and clusters stay with either, and Structures shows the dark matter faintly behind True's light.
+  const hudTick = (id: string) => hudOn(FOAM_CONTROLS, view, shownView.hud, id);
   const webLens = $derived(hudTick("life") ? "life" : hudTick("structure") ? "structure" : null);
+  const gridOn = $derived(hudTick("scale"));
   const real = $derived(shownView.scale === "real");
-  // 3D and True turn a cube of the web (V9w); Chart is the flat slice.
-  const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
+  // Chart seen from Above is the flat slice; turned (the old 3D, folded into Chart: design 18.10), True and Wireframe
+  // turn a cube of the web (V9w).
+  const turned = $derived(shownView.style === "true" || shownView.style === "wireframe" || shownView.seen !== "above");
   // Drawn flat, the map has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
   $effect(() => {
     if (!turned) untrack(() => onport?.(null));
@@ -55,21 +61,23 @@
     return r.web;
   }
   let cgen = 0;
+  let cubeBusy = $state(false);
   $effect(() => {
     if (!turned) return;
     const e = extent;
     const s = step;
     const g = ++cgen;
+    cubeBusy = true;
     void cubeAt(e, s).then((r) => {
       if (g !== cgen) return;
+      cubeBusy = false;
       if (typeof r === "string") return void ((failed = r), (cube = null));
       cube = r;
     });
   });
-  // True lights the cube by its galaxies and 3D marks the big ones (V9w light from haloes), asked for apart so the
-  // parcels show first. A bigger
-  // cube keeps to the brighter galaxies, as a survey of a bigger volume does: the smallest halo drawn grows with the
-  // volume, so the count stays near the same.
+  // True lights the cube by its galaxies and the turned chart marks the big ones (V9w light from haloes), asked for
+  // apart so the parcels show first. A bigger cube keeps to the brighter galaxies, as a survey of a bigger volume does:
+  // the smallest halo drawn grows with the volume, so the count stays near the same.
   const galaxyFloor = (e: string) => 1e11 * Math.max(1, (Number(e) / 100) ** 3);
   let galaxies = $state<WebGalaxies | null>(null);
   const keptGalaxies = new Map<string, WebGalaxies>();
@@ -85,9 +93,9 @@
   }
   let ggen = 0;
   $effect(() => {
-    // Not while playing: each step's galaxies take seconds, so Play runs on the parcels and the galaxies come when
+    // Not while time runs: each step's galaxies take seconds, so a run goes on the parcels and the galaxies come when
     // it stops.
-    if (!turned || !cube || playing) return;
+    if (!turned || !cube || busy) return;
     const e = extent;
     const s = step;
     const g = ++ggen;
@@ -115,33 +123,22 @@
     const e = extent;
     const s = step;
     const g = ++gen;
+    busy = true;
     void slice(e, s).then((r) => {
       if (g !== gen) return;
+      busy = false;
       if (typeof r === "string") return void ((failed = r), (web = null));
       failed = null;
       web = r;
     });
   });
 
-  async function play() {
-    if (playing) return void (playing = false);
-    playing = true;
-    if (step === STEPS.length - 1) step = 0;
-    while (playing && step < STEPS.length - 1) {
-      // Grow the next frame before showing it, then hold it briefly.
-      await (turned ? cubeAt(extent, step + 1) : slice(extent, step + 1));
-      if (!playing) break;
-      step += 1;
-      await new Promise((r) => setTimeout(r, 450));
-    }
-    playing = false;
-  }
-
   // The place line: this slice of the web is the place in view (the galaxies nearby are the scale below).
   let root = $state<HTMLDivElement | null>(null);
+  const sliceName = (e: string) => (Number(e) === WHOLE_WEB_MPC ? `The whole web round home, ${e} Mpc across` : `The cosmic web, ${e} Mpc across`);
   $effect(() => {
     const e = extent;
-    if (root) announcePlace(root, { scale: "web", id: webId(e), name: `The cosmic web, ${e} Mpc across` });
+    if (root) announcePlace(root, { scale: "web", id: webId(e), name: sliceName(e) });
   });
 
   // Shares of space in each environment.
@@ -233,62 +230,113 @@
   });
 
   const tWords = (t: number) => (t < 1 ? `${Math.round(t * 1000)} million years` : `${t.toFixed(1)} Gyr`);
-  // A scale bar of a round length about a fifth of the side.
-  const bar = $derived.by(() => {
+  const zWords = (z: number) => (z < 0.005 ? "0" : z.toFixed(2));
+  // The grid on the slice (HUD Grid and scale rings): lines a round number of megaparsecs apart, about a fifth of the side.
+  const gridMpc = $derived.by(() => {
     const e = Number(extent);
-    const want = e / 5;
-    const nice = [5, 10, 20, 25, 50, 100, 200].reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
-    return { mpc: nice, frac: nice / e, ly: nice * 3.2616 };
+    return [5, 10, 20, 25, 50, 100, 200, 250].reduce((a, b) => (Math.abs(b - e / 5) < Math.abs(a - e / 5) ? b : a));
+  });
+  const gridLines = $derived.by(() => {
+    const e = Number(extent);
+    const shrink = real && web ? web.slice.scale_factor : 1;
+    const out: number[] = [];
+    for (let k = -Math.floor(e / 2 / gridMpc); k <= Math.floor(e / 2 / gridMpc); k++) out.push(0.5 + ((k * gridMpc) / e) * shrink);
+    return { at: out, lo: 0.5 - shrink / 2, hi: 0.5 + shrink / 2 };
+  });
+
+  // The one frame (UF2): the picture fills the stage and the card lies over its right edge; the frame is handed the
+  // words, the scale, the time and Home through the workspace.
+  let cardOpen = $state(true);
+  let picW = $state(0);
+  let picH = $state(0);
+  // The flat slice sits square in the picture's shorter side; its side is the slice's.
+  const side = $derived(Math.max(0, Math.min(picW, picH)));
+  const mPerPx = $derived(!turned && side > 0 ? (Number(extent) * constant("pc") * 1e6) / side : null);
+  const nowGyr = $derived(web?.now_gyr ?? STEPS.at(-1)!);
+  const marks = $derived<FrameMark[]>(STEPS.map((t, i) => (i === STEPS.length - 1 ? { t: nowGyr, label: "Now", kind: "now" as const } : { t, label: t < 1 ? `${Math.round(t * 1000)} Myr` : `${t} Gyr`, kind: "era" as const })));
+  const nearestStep = (t: number) => STEPS.reduce((b, x, i) => (Math.abs(x - t) < Math.abs(STEPS[b]! - t) ? i : b), 0);
+  const frameWords = $derived(
+    web
+      ? `${web.t_gyr >= web.now_gyr - 0.05 ? "Today" : `${tWords(web.t_gyr)} after the Big Bang`} (redshift ${zWords(web.z)}): ${Number(extent) === WHOLE_WEB_MPC ? "the whole web round home" : "a slice of the cosmic web"}, ${web.slice.extent} megaparsecs across, about ${sci(web.slice.extent * 3.2616)} million light years, grown from the seed. ${turned && space ? `Of the space: ${Math.round(space.void.space * 100)}% voids, holding ${Math.round(space.void.matter * 100)}% of the matter.` : shares.length ? `By where the matter started: ${shares.map((e) => `${Math.round(e.share * 100)}% ${e.label.toLowerCase()}`).join(", ")}.` : ""}`
+      : failed
+        ? `The web could not be grown: ${failed}`
+        : "Growing the web from the universe's seed.",
+  );
+  $effect(() => {
+    const ws = ctx.workspace;
+    ws.frame = {
+      words: frameWords,
+      refining: busy || (turned && cubeBusy),
+      m_per_px: mPerPx,
+      time: {
+        at: step === STEPS.length - 1 ? nowGyr : STEPS[step]!,
+        min: STEPS[0]!,
+        max: nowGyr,
+        unit: "gyr",
+        marks,
+        rates: [0.5, 2, 5],
+        run: 1.5,
+        busy: busy || (turned && cubeBusy),
+        // Play is read only from Web to Galaxy (17.5): where the free ruler is not offered, the bar only shows where now sits.
+        readOnly: !!ws.desk && !partShows("ruler", ws.desk),
+        // The web is grown at its steps: a moment goes to the nearest.
+        go: (t: number) => (step = t >= nowGyr - 0.05 ? STEPS.length - 1 : nearestStep(t)),
+      },
+      home: () => {
+        step = STEPS.length - 1;
+        cardOpen = true;
+      },
+    };
+  });
+  $effect(() => () => {
+    ctx.workspace.frame = null;
   });
 </script>
 
-<div class="foam" data-web={web ? `${web.slice.extent}:${web.t_gyr.toFixed(2)}` : ""} bind:this={root}>
-  <div class="bar">
-    <span class="seg" role="group" aria-label="Slice size">
-      {#each EXTENTS as e (e)}
-        <button type="button" class:on={extent === e} data-extent={e} onclick={() => (extent = e)}>{e} Mpc</button>
-      {/each}
-    </span>
-    <span class="seg" role="group" aria-label="Shade by">
-      <button type="button" class:on={show === "density"} data-show="density" onclick={() => (show = "density")}>Density</button>
-      <button type="button" class:on={show === "environment"} data-show="environment" onclick={() => (show = "environment")}>Voids, sheets, filaments, knots</button>
-    </span>
-  </div>
-
-  <div class="head">
-    <h2>The cosmic web</h2>
-    <span class="stamp">GROWN FROM THE SEED</span>
-    {#if web}
-      <p class="lede" data-lede>
-        {web.t_gyr >= web.now_gyr - 0.05 ? "Today" : `${tWords(web.t_gyr)} after the Big Bang`} (redshift {web.z < 0.005 ? "0" : web.z.toFixed(2)}): a slice {web.slice.extent} megaparsecs across, about {sci(web.slice.extent * 3.2616)} million light years.
-        {#if turned && space}Of the space: {Math.round(space.void.space * 100)}% voids, holding {Math.round(space.void.matter * 100)}% of the matter.{:else if shares.length}By where the matter started: {shares.map((e) => `${Math.round(e.share * 100)}% ${e.label.toLowerCase()}`).join(", ")}.{/if}
-      </p>
-    {:else if failed}
-      <p class="lede" data-failed>{failed}</p>
-    {:else}
-      <p class="lede">Growing the web…</p>
-    {/if}
-  </div>
-
-  <div class="split">
-    <div class="map">
-      {#if turned}
-        {#if cube}
-          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} />
-        {:else}
-          <p class="lede">Growing the cube…</p>
-        {/if}
+<div class="foam" data-web={web ? `${web.slice.extent}:${web.t_gyr.toFixed(2)}` : ""} data-web-level={whole ? "web" : "filament"} bind:this={root}>
+  <!-- The picture (the one frame): the slice or the cube fills the stage; everything said about it is in the card. -->
+  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
+    {#if turned}
+      {#if cube}
+        <div class="frame3d">
+          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} />
+        </div>
+      {:else}
+        <p class="note">Growing the cube…</p>
       {/if}
-      <canvas bind:this={canvas} class:off={turned} width="640" height="640" data-foam aria-label="Slice of the cosmic web"></canvas>
-      <div class="scale" style:width="{bar.frac * 100}%"><span data-scale-bar={real ? "real" : "readable"}>{bar.mpc} Mpc{real ? " across then" : " comoving"} · {sci(bar.ly)} million ly</span></div>
-      <div class="time">
-        <button type="button" class="play" data-play onclick={play}>{playing ? "Pause" : "Play"}</button>
-        <input type="range" min="0" max={STEPS.length - 1} step="1" bind:value={step} data-time aria-label="Time since the Big Bang" />
-        <span class="t" data-t>{tWords(STEPS[step]!)}</span>
-      </div>
+    {/if}
+    <div class="flat" class:off={turned} style:width="{side}px" style:height="{side}px">
+      <canvas bind:this={canvas} width="640" height="640" data-foam aria-label="Slice of the cosmic web"></canvas>
+      {#if gridOn && !turned}
+        <svg class="grid" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" data-hud-grid={gridMpc}>
+          {#each gridLines.at as g, i (i)}
+            <line x1={g} y1={gridLines.lo} x2={g} y2={gridLines.hi} />
+            <line x1={gridLines.lo} y1={g} x2={gridLines.hi} y2={g} />
+          {/each}
+        </svg>
+      {/if}
     </div>
-    <aside class="ledger">
-      <h3>What this slice holds</h3>
+  </div>
+
+  <div class="card-at">
+    <InfoPanel kind={whole ? "The whole web" : "Cosmic web"} name={`${extent} Mpc across`} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+      {#if !whole}
+        <div class="seg" role="group" aria-label="Slice size">
+          {#each EXTENTS as e (e)}
+            <button type="button" class:on={extent === e} data-extent={e} onclick={() => (extent = e)}>{e} Mpc</button>
+          {/each}
+        </div>
+      {/if}
+      {#if !turned}
+        <div class="seg" role="group" aria-label="Shade by">
+          <button type="button" class:on={show === "density"} data-show="density" onclick={() => (show = "density")}>Density</button>
+          <button type="button" class:on={show === "environment"} data-show="environment" onclick={() => (show = "environment")}>Voids, sheets, filaments, knots</button>
+        </div>
+      {/if}
+      <p class="lede" data-lede>
+        {#if web}{web.t_gyr >= web.now_gyr - 0.05 ? "Today" : `${tWords(web.t_gyr)} after the Big Bang`} (redshift {zWords(web.z)}): {whole ? "every strand round home" : "a slice"} {web.slice.extent} megaparsecs across, about {sci(web.slice.extent * 3.2616)} million light years.{:else if failed}<span data-failed>{failed}</span>{:else}Growing the web…{/if}
+      </p>
+      <span class="hint" data-scale-bar={real ? "real" : "readable"}>{real ? "Real: drawn at its size then" : "Readable: comoving, drawn at today's size"}</span>
       <dl>
         {#if turned && space}
           <div><dt>In the cube<small>share of space · share of matter</small></dt><dd></dd></div>
@@ -310,9 +358,9 @@
       </dl>
       <h4>Reading the map</h4>
       {#if turned}
-        <p>A cube of the web {cube?.volume.extent ?? extent} Mpc across, turned in 3D: each dot is a parcel of matter, all the same mass, where gravity has moved it since the start. Voids spread out and fill most of the space but hold much less of the matter; sheets, filaments and knots gather the rest into the web. Drag to turn it, wheel to zoom.</p>
+        <p>A cube of the web {cube?.volume.extent ?? extent} Mpc across, turned: each dot is a parcel of matter, all the same mass, where gravity has moved it since the start. Voids spread out and fill most of the space but hold much less of the matter; sheets, filaments and knots gather the rest into the web. Drag to turn it, wheel to zoom.</p>
       {:else}
-      <p>Dots are matter where gravity has moved it since the start; the shade is {show === "density" ? "the density (darker is denser, log)" : "the environment: blank voids, light sheets, darker filaments and knots in red"}. {real ? "Scale is Real: the slice is drawn at its size then (today's size times the scale factor), so the young web is small and the whole foam swells as it plays." : "Scale is Readable: distances are comoving, the slice drawn at today's size, so the foam grows in contrast, not in size."}</p>
+        <p>Dots are matter where gravity has moved it since the start; the shade is {show === "density" ? "the density (darker is denser, log)" : "the environment: blank voids, light sheets, darker filaments and knots in red"}. {real ? "Scale is Real: the slice is drawn at its size then (today's size times the scale factor), so the young web is small and the whole foam swells as time runs." : "Scale is Readable: distances are comoving, the slice drawn at today's size, so the foam grows in contrast, not in size."}{gridOn ? ` The grid lines are ${gridMpc} Mpc apart.` : ""}</p>
       {/if}
       {#if web}
         <h4>The model's limits</h4>
@@ -321,34 +369,89 @@
           <li>Linear growth: knots are drawn where matter crowds, but their inner structure (clusters, haloes) is not simulated here.</li>
         </ul>
       {/if}
-    </aside>
+    </InfoPanel>
   </div>
 </div>
 
 <style>
+  /* The one frame (UF2): the picture fills the stage and the card lies over its right edge. */
   .foam {
+    position: absolute;
+    inset: 0;
     color: var(--sse-ink);
     font-size: 13px;
+  }
+  .picture {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--sse-ground);
+  }
+  .picture > .note {
+    padding: 24px 24px 24px 80px;
+  }
+  .frame3d {
+    position: absolute;
+    inset: 0;
+  }
+  .frame3d :global(.w3d .stage) {
+    aspect-ratio: auto;
+    min-height: 0;
+    border: 0;
+  }
+  .frame3d :global(.w3d .zoom) {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .flat {
+    position: relative;
+  }
+  .flat.off {
+    display: none;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .grid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .grid line {
+    stroke: var(--sse-ink-muted);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    stroke-opacity: 0.45;
+  }
+  .card-at {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 1180px;
+    align-items: flex-end;
+    pointer-events: none;
   }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
+  .card-at > :global(*) {
+    pointer-events: auto;
   }
   .seg {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
+    margin-bottom: 8px;
   }
-  .seg button,
-  .play {
+  .seg button {
     font: inherit;
     min-height: 34px;
-    padding: 0 12px;
+    padding: 0 10px;
     border: 1px solid var(--sse-ink);
     background: transparent;
     color: var(--sse-ink);
@@ -359,24 +462,6 @@
     background: var(--sse-ink);
     color: var(--sse-ground);
   }
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: baseline;
-  }
-  h2 {
-    font-family: var(--sse-font-display, serif);
-    font-size: 24px;
-    font-weight: 600;
-    margin: 0;
-  }
-  h3 {
-    font-family: var(--sse-font-display, serif);
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0 0 6px;
-  }
   h4 {
     font-size: 11px;
     letter-spacing: 0.12em;
@@ -386,74 +471,15 @@
     font-weight: 500;
   }
   .lede {
-    margin: 0;
-    flex-basis: 100%;
+    margin: 0 0 4px;
     font-size: 14px;
   }
-  .stamp {
-    border: 1.5px solid var(--sse-accent);
-    color: var(--sse-accent-ink);
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    padding: 2px 8px;
-  }
-  .split {
-    display: grid;
-    grid-template-columns: minmax(0, 560px) minmax(260px, 1fr);
-    gap: 20px;
-    align-items: start;
-  }
-  .map {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  canvas.off {
-    display: none;
-  }
-  canvas {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    border: 1px solid var(--sse-rule);
-    display: block;
-  }
-  .scale {
-    border-bottom: 2px solid var(--sse-ink);
-    border-left: 2px solid var(--sse-ink);
-    border-right: 2px solid var(--sse-ink);
-    height: 6px;
-    position: relative;
-  }
-  .scale span {
-    position: absolute;
-    top: 8px;
-    left: 0;
-    white-space: nowrap;
-    font-size: 11px;
+  .hint {
     color: var(--sse-ink-muted);
-  }
-  .time {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-top: 16px;
-  }
-  .time input {
-    flex: 1;
-    accent-color: var(--sse-accent);
-  }
-  .t {
-    font-family: var(--sse-font-mono, monospace);
-    min-width: 9em;
-  }
-  .ledger {
-    border: 1px solid var(--sse-ink);
-    padding: 14px 18px;
-    background: var(--sse-paper, var(--sse-ground));
+    font-size: 12px;
   }
   dl {
-    margin: 0;
+    margin: 6px 0 0;
   }
   dl div {
     display: flex;
@@ -479,8 +505,17 @@
     margin: 0;
   }
   @media (max-width: 760px) {
-    .split {
-      grid-template-columns: 1fr;
+    .foam {
+      position: static;
+    }
+    .picture {
+      position: relative;
+      height: 62dvh;
+    }
+    .card-at {
+      position: static;
+      display: block;
+      padding: 12px;
     }
   }
 </style>

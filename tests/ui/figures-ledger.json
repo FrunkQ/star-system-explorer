@@ -7,7 +7,7 @@
   "packages/views/body/src/BodyTimeline.svelte": 9,
   "packages/views/body/src/ClimateWhy.svelte": 2,
   "packages/views/body/src/StarDisc.svelte": 9,
-  "packages/views/cluster-map/src/ClusterMap.svelte": 5,
+  "packages/views/cluster-map/src/HaloCells.svelte": 5,
   "packages/views/constructs/src/words.ts": 3,
   "packages/views/cutaway/src/Cutaway.svelte": 3,
   "packages/views/flow-editor/src/FlowEditor.svelte": 1,

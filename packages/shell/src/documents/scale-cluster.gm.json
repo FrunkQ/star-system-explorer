@@ -7,16 +7,12 @@
   "theme": "chart-room",
   "symbology": "sse.symbology.diagrammatic",
   "vocab": "physics",
-  "description": "The place line's galaxies nearby scale (U24): the haloes in this cell of the cosmic web, and which one to chart.",
+  "description": "The Galaxies nearby level (U24, UF2): every galaxy round home at its real place, in the one frame; our satellites on their orbits on the time bar; which one to chart.",
   "players": {"seat": "still"},
   "items": [
     {
       "view": "sse.view.cluster-map",
       "area": "chart"
-    },
-    {
-      "view": "sse.view.time-ruler",
-      "area": "ruler"
     }
   ],
   "rail": [
@@ -25,7 +21,7 @@
       "group": "look",
       "label": "Galaxies nearby",
       "order": 1,
-      "hint": "The haloes in this cell of the cosmic web, and which one to chart"
+      "hint": "Every galaxy round home at its real place, and which one to chart"
     }
   ]
 }

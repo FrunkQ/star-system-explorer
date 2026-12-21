@@ -1,13 +1,16 @@
 // V9 foam map in a real browser, against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/foam.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// Explore > Cosmic web grows a slice of the web from the universe's seed
-// through the kernel's web_slice: drawn on a canvas, all four environments
-// present, with a ledger. An early time has less contrast than today; Play runs to today;
-// the environment shading and another slice size redraw. Night chart changes
-// the canvas ground. Phone (no sideways scroll) too.
+// The Filament level grows a slice of the web from the universe's seed
+// through the kernel's web_slice: drawn on a canvas in the one frame (UF2),
+// all four environments present, with a ledger in the card. Chart turned is
+// the old 3D cube; True glows; the HUD's grid and lenses. An early time on the
+// frame's time bar has less contrast than today; Run goes on to today; the
+// environment shading and another slice size redraw. The Web level is the
+// whole web round home. Night chart changes the canvas ground. Phone (no
+// sideways scroll) too.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { cameraBox, go, more, view } from "./nav.mjs";
+import { cameraBox, go, level, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -42,12 +45,29 @@ try {
     const today = Number(await foam.locator("[data-contrast]").innerText());
     await shot(gm, "v9-foam");
 
-    // V9w: 3D and True turn a cube of the web. Voids fill most of the space and hold much less of the matter.
-    const style = (n) => gm.getByRole("group", { name: "View style" }).getByRole("button", { name: n, exact: true });
+    // The one frame (UF2): the slice fills the picture, the words line says what it is, the scale bar is in megaparsecs,
+    // and Chart has three styles, no 3D.
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /^Today \(redshift 0\): a slice of the cosmic web, 200 megaparsecs across/);
+    assert.match(await gm.locator(".scale-at").innerText(), /megaparsecs/);
+    await gm.locator('[data-frame-chip="View style"]').click();
+    const styles = await gm.locator('[data-chip-tray] [role="group"] button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
+    assert.equal(styles.length, 3, `three styles, the same at every level (18.9): ${styles}`);
+    assert.deepEqual(styles.slice(0, 2), ["Chart", "True"]);
+    assert.match(styles[2], /^Wireframe/);
+    await gm.keyboard.press("Escape");
+    // HUD Grid and scale rings: the grid on the slice.
+    await view(gm, "HUD", "Names and lines");
+    await foam.locator("[data-hud-grid]").waitFor({ timeout: 10000 });
+    await view(gm, "HUD", "Off");
+    await foam.locator("[data-hud-grid]").waitFor({ state: "detached" });
+
+    // V9w: turned, Chart is the cube of the web (the old 3D, folded into Chart: 18.10); True glows. Voids fill most of
+    // the space and hold much less of the matter.
     await foam.locator("[data-extent='100']").click();
     await gm.waitForSelector(".foam[data-web^='100:']", { timeout: 60000 });
-    await style("3D").click();
+    await view(gm, "Seen from", "Tilted");
     await gm.waitForSelector("[data-web-3d][data-tier='gpu'], [data-web-3d][data-tier='canvas']", { timeout: 90000 });
+    assert.equal(await gm.locator("[data-frame-chips]").getAttribute("data-style"), "chart", "the turned cube is Chart");
     const cubeShare = (k, w) => foam.locator(`[data-env=${k}]`).getAttribute(`data-${w}`).then(Number);
     const vs = await cubeShare("void", "space");
     const vm = await cubeShare("void", "matter");
@@ -55,11 +75,11 @@ try {
     assert.ok(vm < vs - 0.1, `voids hold less of the matter than of the space (${vm} < ${vs})`);
     assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-parcels")) > 20000, "the cube's parcels are drawn");
     await gm.locator("[data-web-3d] [data-spin]").click();
-    // V9w3: 3D marks the big galaxies, groups and clusters once the cube's galaxies are read.
+    // V9w3: the turned chart marks the big galaxies, groups and clusters once the cube's galaxies are read.
     await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-marks") ?? 0) > 50, null, { timeout: 90000 });
     await gm.waitForTimeout(500);
     await shot(gm, "v9w-web-3d");
-    await style("True").click();
+    await view(gm, "View style", "True");
     await gm.waitForSelector("[data-web-3d][data-look='true']");
     // Light from haloes: True shines by the cube's galaxies once they are read.
     await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-galaxies") ?? 0) > 1000, null, { timeout: 90000 });
@@ -76,7 +96,7 @@ try {
     await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
     await gm.waitForTimeout(500);
     await shot(gm, "v9w-web-true");
-    await view(gm, "HUD", "On");
+    await view(gm, "HUD", "Names and lines");
     await gm.waitForTimeout(300);
     await shot(gm, "v9w-web-true-hud");
     // V9w5: the web's lenses, HUD elements on the light (renderer web-lenses.ts). With the HUD on, Structures (ticked
@@ -97,25 +117,30 @@ try {
     }
     await view(gm, "HUD", "Off");
     await gm.waitForSelector("[data-web-3d]:not([data-lens])");
-    await style("Chart").click();
+    await view(gm, "View style", "Chart");
+    await view(gm, "Seen from", "Above");
     await gm.waitForSelector("[data-web-3d]", { state: "detached" });
     await foam.locator("[data-extent='200']").click();
     await gm.waitForSelector(".foam[data-web^='200:']", { timeout: 60000 });
 
-    // Early: less contrast.
-    await foam.locator("[data-time]").fill("1");
+    // Early, on the frame's time bar: less contrast.
+    await gm.locator("[data-frame-date]").fill("1");
+    await gm.locator("[data-frame-date]").press("Enter");
     await gm.waitForFunction(() => /after the Big Bang/.test(document.querySelector(".foam [data-lede]")?.textContent ?? ""), null, { timeout: 60000 });
     const early = Number(await foam.locator("[data-contrast]").innerText());
     assert.ok(early < today, `the foam sharpens with time (${early} then, ${today} now)`);
+    // Jog lands on the next of the web's steps.
+    await gm.locator('[data-jog="on"]').click();
+    await gm.waitForFunction(() => document.querySelector("[data-frame-time]")?.getAttribute("data-at") === "1.5", null, { timeout: 60000 });
     // Scale (Alex, 23 Nov): Real draws the young web at its physical size then, shrunk by the scale factor.
-    await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
+    await view(gm, "Scale", "Real");
     await foam.locator("[data-scale-bar=real]").waitFor();
     await shot(gm, "v9-foam-real-early");
-    await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Readable" }).click();
+    await view(gm, "Scale", "Readable");
     await foam.locator("[data-scale-bar=readable]").waitFor();
-    // Play to today.
-    await foam.locator("[data-play]").click();
-    await gm.waitForFunction(() => /^Today/.test(document.querySelector(".foam [data-lede]")?.textContent?.trim() ?? "") && document.querySelector(".foam [data-play]")?.textContent === "Play", null, { timeout: 120000 });
+    // Run on to today.
+    await gm.locator("[data-run]").click();
+    await gm.waitForFunction(() => /^Today/.test(document.querySelector(".foam [data-lede]")?.textContent?.trim() ?? ""), null, { timeout: 120000 });
     // Environment shading and another size.
     await foam.locator("[data-show=environment]").click();
     await foam.locator("[data-extent='100']").click();
@@ -131,6 +156,18 @@ try {
     await gm.waitForTimeout(300);
     await shot(gm, "v9-foam-night");
 
+    // The Web level (UF2): the whole web round home, the same slice and cube reads at the coarsest detail.
+    await level(gm, "web");
+    await gm.waitForSelector(".foam[data-web-level='web'][data-web^='500:']", { timeout: 90000 });
+    assert.equal(await gm.evaluate(() => window.__places.at(-1).id), "web:500");
+    assert.equal((await gm.locator("nav.place h1").innerText()).trim(), "All strands");
+    assert.equal(await foam.locator("[data-extent]").count(), 0, "the whole web has one size");
+    await gm.locator('[data-level-open]').click();
+    const slices = gm.locator('[data-level-list="web"] [data-level-thing^="slice:"]');
+    assert.equal(await slices.count(), 3, "its list holds the Filament level's slices");
+    await gm.keyboard.press("Escape");
+    await shot(gm, "uf2-web-level");
+
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
     collectErrors(phone, errors, "phone");
     await startAt(phone, base);
@@ -143,7 +180,7 @@ try {
 
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`${name}: foam map from web_slice: drawn, four environments, 3D and True cube with voids most of the space and less of the matter, True lit by its galaxies, 3D inked by density with the big galaxies marked, sharpens with time, plays, environments, sizes, night chart, phone`);
+    console.log(`${name}: foam map from web_slice in the one frame: drawn, four environments, three styles, the grid under HUD, Chart turned and True cube with voids most of the space and less of the matter, True lit by its galaxies, the turned chart inked by density with the big galaxies marked, sharpens with time on the time bar, jogs and runs, environments, sizes, night chart, the Web level, phone`);
   }
 } finally {
   server.kill();
