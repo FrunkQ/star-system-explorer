@@ -9,7 +9,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { CameraBar, FrameRail, ScaleMark, ToolButton, ViewChips, ViewControls } from "../../../chart-grammar/src/index.ts";
-  import { actionById, hasTool, partShows, viewOptions, DEFAULT_VIEW, type Desk, type Json, type ViewChoice, type ViewControlsSpec, type ViewModule, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { actionById, hasTool, partShows, viewOptions, DEFAULT_VIEW, type Desk, type Json, type Level, type ViewChoice, type ViewControlsSpec, type ViewModule, type Workspace } from "../../../ui-contract/src/index.ts";
 
   type Mount = { module: ViewModule; params: Record<string, Json> };
   let {
@@ -40,6 +40,7 @@
     askZoom,
     askBlend,
     framed = false,
+    level = null,
     railTucked = false,
     tuckRail,
     goPostcards,
@@ -82,6 +83,8 @@
     askBlend?: (a: { from: string; edit: boolean }) => void;
     /** The view in front sits in the one frame (its module's `frame`, track UF1). */
     framed?: boolean;
+    /** The level in view (levels.ts), whose elements the HUD lists (one render engine design 19). */
+    level?: Level | null;
     /** The frame's tool rail is tucked away (kept on the device by the shell). */
     railTucked?: boolean;
     tuckRail?: (tucked: boolean) => void;
@@ -144,7 +147,7 @@
   <div class="wordsline" data-words-line>
     <p class="words" data-frame-words data-refining={ws.frame?.refining ? "" : undefined}>{#if ws.frame?.refining}<span class="refining">Refining…</span> {/if}{ws.frame?.words ?? ""}</p>
     {@render viewLead?.()}
-    {#if viewSpec && ws.view}<ViewChips spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} />{/if}
+    {#if viewSpec && ws.view}<ViewChips spec={viewSpec} choice={ws.view} {level} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} />{/if}
   </div>
 </main>
 {:else}
@@ -152,7 +155,7 @@
   {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
   {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} bar="none" />{/if}</div></div>{/if}
   <!-- The camera bar (CB1): one bar and shutter at the foot of every view, at every level and in every style. -->
-  {#if viewSpec && ws.view}<div class="camera-at"><div class="camera-box" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} /></div></div>{/if}
+  {#if viewSpec && ws.view}<div class="camera-at"><div class="camera-box" data-chart-overlay><CameraBar spec={viewSpec} choice={ws.view} {level} onchange={setView} metered={ws.metered ?? null} zoom={ws.zoom ?? null} onzoom={askZoom} ontake={takePostcard} onblend={askBlend} /></div></div>{/if}
   <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
   <nav class="tools" aria-label="Tools" data-chart-overlay>
     {#if partShows("tools", desk, "select")}<ToolButton label="Select" icon="M5 3l14 8-6 2-2 6z" pressed={true} />{/if}

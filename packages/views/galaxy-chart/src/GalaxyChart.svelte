@@ -13,13 +13,17 @@
   import { CompositeStack, InfoPanel } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt } from "../../../renderer/src/index.ts";
-  import { constant, frameDate, partShows, type FrameMark, announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { constant, frameDate, partShows, type FrameMark, announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
   const viewed = $derived(viewOptions(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
   const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
+  // The one HUD (design 19): the Sun's orbit (Paths of motion) and the disc's edge rings (Grid and scale rings), the
+  // same over the face-on chart, the turned disc, True and Wireframe.
+  const sunPathOn = $derived(hudOn(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "orbits"));
+  const edgesOn = $derived(hudOn(GALAXY_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, shownView.hud, "scale"));
   // Drawn flat, the chart has no camera: its port says so, so the drive door's settled does not wait for one (DR3c).
   $effect(() => {
     if (!turned) untrack(() => onport?.(null));
@@ -296,7 +300,7 @@
       <div class="disc">
         {#if turned}
             <div class="frame3d">
-              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
+              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} seen={shownView.seen} hud={base && shownView.hud} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
               {#if viewed.composite}
                 <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
                 <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>
@@ -316,6 +320,8 @@
             {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + chart.arm_contrast * 4}" />{/each}
             <GalaxyScars {chart} frame={f} />
             {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
+            {#if edgesOn}{#each chart.rings.filter((_, i) => i % 4 === 3) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
+            {#if sunPathOn && chart.sun_radius_kpc > 0}<circle class="hud-sun" cx={f.cx} cy={f.cy} r={chart.sun_radius_kpc * f.k} data-hud-sun><title>The Sun's orbit round the centre, {chart.sun_radius_kpc.toFixed(1)} kpc</title></circle>{/if}
             <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>At the Sun's distance from the centre, scaled to this disc</title></circle>
             {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}
             <circle class="core" cx={f.cx} cy={f.cy} r="3" />
@@ -743,6 +749,22 @@
     stroke-width: 6;
     stroke-linecap: round;
     stroke-opacity: 0.6;
+  }
+  /* The one HUD over the face-on page: thin, so the page stays the subject. */
+  .hud-edge {
+    fill: none;
+    stroke: var(--sse-ink-muted);
+    stroke-opacity: 0.35;
+    stroke-width: 1;
+    pointer-events: none;
+  }
+  .hud-sun {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-opacity: 0.55;
+    stroke-width: 1;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
   }
   .sun {
     fill: var(--sse-ground);

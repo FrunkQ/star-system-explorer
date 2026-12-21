@@ -11,7 +11,7 @@ export const SURFACE_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, "3d": true, true: true, wireframe: true },
   seen: { free: true, above: "On the ground the view is your own: drag to look about", tilted: "On the ground the view is your own: drag to look about", edge: "On the ground the view is your own: drag to look about" },
   scale: { real: true, readable: "The ground is always drawn at its true size" },
-  hud: { "3d": true, true: true, wireframe: true },
+  hud: true,
   bands: { visible: true, infrared: "The ground is drawn in visible light for now", ultraviolet: "The ground is drawn in visible light for now", xray: "The ground is drawn in visible light for now", radio: "The ground is drawn in visible light for now", mag: "The field at the ground is not drawn yet: the Globe's Mag shows the world's field" },
   steps: { visible: "full" },
 };

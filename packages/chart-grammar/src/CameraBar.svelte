@@ -21,7 +21,7 @@
   import SensorPanel from "./SensorPanel.svelte";
   import HudFields from "./HudFields.svelte";
   import { opensFrom } from "./motion.ts";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -35,6 +35,8 @@
     ontake,
     onblend,
     opens = "up",
+    hud = true,
+    level = null,
   }: {
     spec: ViewControlsSpec;
     choice: ViewChoice;
@@ -54,13 +56,17 @@
     onblend?: (ask: { from: string; edit: boolean }) => void;
     /** Which way its boxes open: up from a bar at the foot of the view, down from one at its head. */
     opens?: "up" | "down";
+    /** Whether the bar carries the HUD box. The one frame puts the HUD on its own chip (design 19.2.3), so it says false. */
+    hud?: boolean;
+    /** The level in view, whose elements the HUD box lists (hud.ts). */
+    level?: Level | null;
   } = $props();
 
   const o = $derived(viewOptions(spec, choice, limits));
   const kind = $derived(barKind(o.shown.style));
   const parts = $derived(partsFor(kind, seat));
   // The HUD list shows where it has something to switch: the HUD, the view's own elements, the field or the sky.
-  const hudOffered = $derived(o.huds.some((x) => !x.unavailable) || !!spec.hudElements?.length || o.fields.some((x) => x.value === "on" && !x.unavailable) || o.skies.some((x) => !x.unavailable));
+  const hudOffered = $derived(hud && hudBoxOffered(spec, o));
   const has = (p: CameraPart) => parts.has(p) && (p !== "shutter" || !!ontake) && (p !== "hud" || hudOffered);
   const set = $derived(o.shown.camera);
   // A bar with nothing to offer here (a ship's plans in a drawing, no zoom, no HUD, no shutter) is not drawn at all.
@@ -189,7 +195,7 @@
   {:else if box === "hud"}
     <div class="pop hud" use:opensFrom={() => opener}>
       <p class="pk">On the postcard</p>
-      <HudFields {spec} {choice} {onchange} {limits} />
+      <HudFields {spec} {choice} {onchange} {limits} {level} />
     </div>
   {/if}
 

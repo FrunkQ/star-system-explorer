@@ -3198,6 +3198,7 @@
         askZoom={(mm) => void drive("zoom", { mm })}
         askBlend={(a) => void drive("blend", a)}
         {framed}
+        level={levelOfPlace(place)}
         {railTucked}
         {tuckRail}
         goPostcards={() => void drive("screen", { screen: "postcards" })}

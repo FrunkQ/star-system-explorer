@@ -122,6 +122,14 @@ export async function depth(page, name) {
  * small bar is opened to More first. A box already open is left open.
  */
 export async function cameraBox(page, which, scope = page.locator("[data-camera-bar]").first()) {
+  // The one frame (UF1c, one render engine design 19.2.3): the HUD is its own chip on the line under the picture.
+  const hudChip = page.locator('[data-frame-chips] [data-frame-chip="HUD"]');
+  if (which === "hud" && (await hudChip.count())) {
+    if ((await hudChip.first().getAttribute("aria-expanded")) !== "true") await hudChip.first().click();
+    const tray = page.locator('[data-chip-tray="hud"] [data-hud-fields]');
+    await tray.waitFor({ state: "visible", timeout: 15000 });
+    return tray;
+  }
   const opener = which === "hud" ? scope.locator("[data-bar-hud]") : scope.locator("[data-sensor-open]");
   if (!(await opener.isVisible())) await scope.locator("[data-bar-more]").click();
   if ((await opener.getAttribute("aria-expanded")) !== "true") await opener.click();
@@ -132,8 +140,9 @@ export async function cameraBox(page, which, scope = page.locator("[data-camera-
 
 /**
  * Press one option of the view controls by its switch and name: `view(page, "Field", "On")`, `view(page, "HUD", "Off")`.
- * View style, Seen from and Scale are on the view controls; HUD, Field and Sky are in the camera bar's HUD box and the
- * Lens in its sensor panel (CB1), opened when needed.
+ * View style, Seen from and Scale are on the view controls; HUD, Field and Sky are in the camera bar's HUD box (in the
+ * one frame, the HUD chip's tray) and the Lens in its sensor panel (CB1), opened when needed. HUD takes "Off", "Names",
+ * "Names and lines", or "On" where the view draws no names or lines (UF1c).
  */
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
   let g = scope.getByRole("group", { name: group, exact: true });
@@ -142,7 +151,7 @@ export async function view(page, group, option, scope = page.locator(".viewbar [
   const chip = page.locator(`[data-frame-chips] [data-frame-chip="${group}"]`);
   if (!(await g.isVisible()) && (await chip.count())) {
     await chip.first().click();
-    g = page.locator(`[data-chip-tray] [data-view-controls]`).getByRole("group", { name: group, exact: true });
+    g = page.locator(`[data-chip-tray]`).getByRole("group", { name: group, exact: true });
     await g.waitFor({ state: "visible", timeout: 15000 });
     await g.getByRole("button", { name: option, exact: true }).click();
     return;

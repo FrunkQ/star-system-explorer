@@ -1,12 +1,14 @@
 <!-- The frame's chips (track UF1; one render engine design 14.11 and 17.2): the view controls as value chips on the one
      line under the picture. Each chip says its value; pressing it opens its options in a tray over the bottom edge of the
      picture, and a pick closes it. Then the camera bar (CB1): the Lens and Camera in its quiet pill and the shutter,
-     always there. The options and their sums are the one set of view controls' (ViewControls, view-controls.ts);
+     always there. The HUD has its own chip (one render engine design 19.2.3), the one place for it at every level and
+     in every style; the camera bar in the frame carries no HUD box. The options and their sums are the one set of view controls' (ViewControls, view-controls.ts);
      nothing is drawn on the picture. -->
 <script lang="ts">
   import ViewControls from "./ViewControls.svelte";
   import CameraBar from "./CameraBar.svelte";
-  import { viewOptions, type CameraMetered, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import HudFields from "./HudFields.svelte";
+  import { hudBoxOffered, hudChipWord, hudList, viewOptions, type CameraMetered, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -17,6 +19,7 @@
     onzoom,
     ontake,
     onblend,
+    level = null,
   }: {
     spec: ViewControlsSpec;
     choice: ViewChoice;
@@ -26,12 +29,18 @@
     onzoom?: (mm: number) => void;
     ontake?: () => string | null | void;
     onblend?: (ask: { from: string; edit: boolean }) => void;
+    /** The level in view (levels.ts), whose elements the HUD chip lists. */
+    level?: Level | null;
   } = $props();
 
   const o = $derived(viewOptions(spec, choice));
-  type Part = "style" | "seen" | "scale";
-  const PART_NAMES: Record<Part, string> = { style: "View style", seen: "Seen from", scale: "Scale" };
-  const CHIP_WORDS: Record<Part, string> = { style: "Style", seen: "Seen from", scale: "Scale" };
+  type Part = "style" | "seen" | "scale" | "hud";
+  const PART_NAMES: Record<Part, string> = { style: "View style", seen: "Seen from", scale: "Scale", hud: "HUD" };
+  const CHIP_WORDS: Record<Part, string> = { style: "Style", seen: "Seen from", scale: "Scale", hud: "HUD" };
+  // The HUD chip (one render engine design 19.2.3): the one place for the HUD at every level and in every style, its
+  // value the quick choice (Off, Names, Names and lines) or how many elements show; its tray the pick-list, Field, Sky.
+  const hudList_ = $derived(hudList(spec, level));
+  const hudChip = $derived(hudBoxOffered(spec, o) ? { part: "hud" as Part, value: hudChipWord(choice, o.shown.hud, hudList_) } : null);
   // A chip shows where there is a choice to make here; a part with one option says nothing.
   const chips = $derived(
     (
@@ -42,7 +51,8 @@
       ] as const
     )
       .filter(([, opts]) => opts.filter((x) => !x.unavailable).length > 1)
-      .map(([part, opts, value]) => ({ part: part as Part, value: opts.find((x) => x.value === value)?.label ?? String(value) })),
+      .map(([part, opts, value]) => ({ part: part as Part, value: opts.find((x) => x.value === value)?.label ?? String(value) }))
+      .concat(hudChip ? [hudChip] : []),
   );
   let open = $state<Part | null>(null);
   let root = $state<HTMLElement | null>(null);
@@ -69,10 +79,15 @@
   {/each}
   {#if open}
     <div class="tray" data-chip-tray={open}>
-      <ViewControls {spec} {choice} onchange={pick} only={open} bar="none" />
+      {#if open === "hud"}
+        <!-- Ticks keep the tray open (several are often changed together); a quick choice closes it, as a pick does. -->
+        <HudFields {spec} {choice} {onchange} {level} onpicked={() => (open = null)} />
+      {:else}
+        <ViewControls {spec} {choice} onchange={pick} only={open} bar="none" />
+      {/if}
     </div>
   {/if}
-  <div class="camera"><CameraBar {spec} {choice} {onchange} {metered} {zoom} {onzoom} {ontake} {onblend} opens="up" /></div>
+  <div class="camera"><CameraBar {spec} {choice} {onchange} {metered} {zoom} {onzoom} {ontake} {onblend} {level} hud={false} opens="up" /></div>
 </div>
 
 <style>

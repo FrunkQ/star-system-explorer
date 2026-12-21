@@ -175,7 +175,7 @@ try {
       assert.match(await view.locator(".note").innerText(), /Real scale/);
       await about.click();
       assert.equal(await view.locator(".note.open").count(), 0);
-      await pick(gm, "HUD", "On");
+      await pick(gm, "HUD", "Names and lines");
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-hud") === "on");
       await shot(gm, `v10b-gm-real-hud-${mode}`);
       // Every body takes a click (Alex, 24 Nov: only two did): the pointer picks the nearest body, so pins that overlap
@@ -240,7 +240,7 @@ try {
         await marks.locator("[data-bookmark-add]").click();
         await marks.locator("[data-bookmark-name]").press("Enter");
         await gm.keyboard.press("Escape");
-        await pick(gm, "HUD", "On");
+        await pick(gm, "HUD", "Names and lines");
         await view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first().click();
         await settled();
         assert.ok(Number(await view.getAttribute("data-dist")) > 1, "out of the close-up");
@@ -249,7 +249,7 @@ try {
         await gm.waitForFunction((d) => Math.abs(Number(document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-dist")) - d) < 1e-3, keptAt, { timeout: 15000 });
         await shot(gm, `pc2-bookmark-camera-${mode}`);
         await gm.keyboard.press("Escape");
-        await pick(gm, "HUD", "On"); // the bookmark brought back its view too, made with the HUD off
+        await pick(gm, "HUD", "Names and lines"); // the bookmark brought back its view too, made with the HUD off
         await view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first().click();
       }
       await gm.getByRole("button", { name: "3D", exact: true }).click();
@@ -265,7 +265,7 @@ try {
       assert.equal(await flat.locator("text.name").count(), 0, "HUD off: no names");
       assert.ok((await flat.locator("[data-address]").count()) > 0, "the bodies stay");
       if (mode === "gpu") await shot(gm, `hud-off-chart-${name}`);
-      await pick(gm, "HUD", "On");
+      await pick(gm, "HUD", "Names and lines");
       await flat.locator("[data-scale-rings]").waitFor();
       assert.equal(await flat.locator("text.name").count(), named);
 

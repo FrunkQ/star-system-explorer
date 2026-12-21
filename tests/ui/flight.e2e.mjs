@@ -116,7 +116,7 @@ try {
   await gm.keyboard.press("Escape");
   await view(gm, "HUD", "Off");
   await hud.waitFor({ state: "detached", timeout: 5000 });
-  await view(gm, "HUD", "On");
+  await view(gm, "HUD", "Names and lines");
   await hud.waitFor({ timeout: 15000 });
   assert.equal(await gm.locator('[data-why="dv_tanks"]').count(), 1, "the Why? tick was kept while the HUD was off");
   await tick("why", false);

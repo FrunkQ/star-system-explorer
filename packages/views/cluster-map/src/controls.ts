@@ -10,5 +10,5 @@ export const CLUSTER_CONTROLS: ViewControlsSpec = {
   flat: true,
   seen: { above: true, tilted: true, edge: true, free: true },
   scale: { readable: true, real: true },
-  hud: { "3d": true, true: true, wireframe: true },
+  hud: true,
 };

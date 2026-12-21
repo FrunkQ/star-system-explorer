@@ -1,0 +1,95 @@
+// The one HUD (one render engine design 19, track UF1c): one list in one order, each element at the levels where it
+// means something, offered the same in every style; the chip's quick choices; the chart's layers under the same ticks.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { HUD_ITEMS, WHY_HUD_NOT_YET, hudChipWord, hudLayerOn, hudList, hudOn, hudPresetOf, hudPresets, withHudPreset, withHudTick } from "../src/hud.ts";
+import { LEVELS } from "../src/levels.ts";
+import { viewOptions, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../src/view-controls.ts";
+import { SYSTEM_CHART_CONTROLS } from "../../views/system-chart/src/controls.ts";
+import { GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS } from "../../views/galaxy-chart/src/controls.ts";
+import { FOAM_CONTROLS } from "../src/map-controls.ts";
+
+const system: ViewControlsSpec = SYSTEM_CHART_CONTROLS;
+const c: ViewChoice = { style: "chart", seen: "above" };
+
+test("one list, one order, every id once, every element at one level or more", () => {
+  const ids = HUD_ITEMS.map((e) => e.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids.slice(0, 5), ["names", "scale", "orbits", "places", "unsurveyed"], "19.3's order");
+  assert.ok(!ids.includes("inset"), "the inset map is dropped: the level line answers where the path is");
+  for (const e of HUD_ITEMS) {
+    assert.ok(e.levels.length > 0, e.id);
+    for (const l of e.levels) assert.ok(LEVELS.includes(l), `${e.id}: ${l}`);
+  }
+});
+
+test("19.3 by level: names everywhere, paths from the galaxy to the world, landing at the world and the ground", () => {
+  const at = (l: (typeof LEVELS)[number]) => hudList(system, l).map((e) => e.id);
+  assert.ok(LEVELS.every((l) => at(l).includes("names")));
+  assert.deepEqual(LEVELS.filter((l) => at(l).includes("orbits")), ["galaxy", "local", "system", "world"]);
+  assert.deepEqual(LEVELS.filter((l) => at(l).includes("tracks")), ["local", "system", "world", "ground"]);
+  assert.deepEqual(LEVELS.filter((l) => at(l).includes("landing")), ["world", "ground"]);
+  assert.deepEqual(LEVELS.filter((l) => at(l).includes("structure")), ["web", "filament"]);
+});
+
+test("an element the view does not draw one by one is listed quiet with the reason; waiting ones keep theirs", () => {
+  const sys = hudList(system, "system");
+  assert.equal(sys.find((e) => e.id === "names")!.can, true);
+  assert.equal(sys.find((e) => e.id === "places")!.can, WHY_HUD_NOT_YET);
+  assert.match(String(sys.find((e) => e.id === "horizon")!.can), /flight film/);
+  // No level (a postcard's own controls): only what the view draws.
+  assert.deepEqual(hudList(FOAM_CONTROLS, null).map((e) => e.id), ["structure", "life"]);
+});
+
+test("a view says its HUD once: the same switch in every style it draws", () => {
+  for (const spec of [system, GALAXY_CONTROLS, YOUR_SYSTEMS_CONTROLS, FOAM_CONTROLS]) {
+    const styles = (Object.keys(spec.styles) as ViewStyle[]).filter((s) => spec.styles[s] === true);
+    const offered = styles.map((style) => viewOptions(spec, { style, seen: "above" }).huds.some((h) => !h.unavailable));
+    assert.ok(offered.every((x) => x === offered[0]), "never in one style and not another");
+  }
+});
+
+test("each view draws only elements that mean something at its level", () => {
+  const pairs: [ViewControlsSpec, (typeof LEVELS)[number]][] = [[system, "system"], [GALAXY_CONTROLS, "galaxy"], [YOUR_SYSTEMS_CONTROLS, "local"], [FOAM_CONTROLS, "filament"]];
+  for (const [spec, level] of pairs) {
+    const here = hudList(spec, level).map((e) => e.id);
+    for (const id of spec.hudDraws ?? []) assert.ok(here.includes(id), `${id} at ${level}`);
+  }
+});
+
+test("quick choices: Off, Names, Names and lines; Off and On where the view draws no names or lines", () => {
+  const sys = hudList(system, "system");
+  assert.deepEqual(hudPresets(sys), ["off", "names", "lines"]);
+  assert.deepEqual(hudPresets(hudList(FOAM_CONTROLS, "filament")), ["off", "on"]);
+  assert.deepEqual(hudPresets(hudList(GALAXY_CONTROLS, "galaxy")), ["off", "lines"], "the galaxy draws its lines, not names");
+  assert.equal(hudPresetOf(c, false, sys), "off");
+  assert.equal(hudPresetOf(c, true, sys), "lines", "every element ticked by default");
+  const names = withHudPreset(c, "names", sys);
+  assert.equal(names.hud, true);
+  assert.deepEqual(names.hudOff, ["orbits", "scale"]);
+  assert.equal(hudPresetOf(names, true, sys), "names");
+  assert.equal(hudChipWord(names, true, sys), "Names");
+  assert.equal(hudOn(system, names, true, "names"), true);
+  assert.equal(hudOn(system, names, true, "orbits"), false);
+  assert.equal(hudOn(system, names, true, "tracks"), true, "the quick choices leave the other elements' ticks alone");
+  const lines = withHudPreset(names, "lines", sys);
+  assert.equal(lines.hudOff, undefined);
+  assert.equal(hudChipWord(lines, true, sys), "Names and lines");
+  assert.equal(withHudPreset(lines, "off", sys).hud, false);
+  assert.equal(hudChipWord(lines, false, sys), "Off");
+  // A mix of the viewer's own: no quick choice, the count of what shows.
+  const mine = withHudTick(c, "names", false);
+  assert.equal(hudPresetOf(mine, true, sys), null);
+  assert.equal(hudChipWord(mine, true, sys), `${sys.filter((e) => e.can === true && !e.startsOff).length - 1} shown`);
+});
+
+test("a chart's layers follow the same ticks: HUD off hides them all, a tick off hides its own", () => {
+  assert.equal(hudLayerOn(system, c, false, "labels"), false);
+  assert.equal(hudLayerOn(system, c, false, "bodies"), true, "not an overlay layer");
+  assert.equal(hudLayerOn(system, c, true, "labels"), true);
+  const noNames = withHudTick(c, "names", false);
+  assert.equal(hudLayerOn(system, noNames, true, "labels"), false);
+  assert.equal(hudLayerOn(system, withHudTick(c, "scale", false), true, "range"), false, "range rings belong to the grid");
+  // A view that does not draw the element one by one keeps the layer with the HUD.
+  assert.equal(hudLayerOn({ styles: { chart: true }, hud: true }, noNames, true, "labels"), true);
+});

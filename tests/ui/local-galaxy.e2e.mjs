@@ -123,7 +123,7 @@ try {
   await view(page, "View style", "True");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "true");
   await shot("4-true");
-  await view(page, "HUD", "On");
+  await view(page, "HUD", "Names and lines");
   await overlay("compass-scaled");
   assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "the compass in True");
   assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");

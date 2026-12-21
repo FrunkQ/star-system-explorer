@@ -21,7 +21,7 @@
   import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
-  import { DEFAULT_VIEW, gridLines, tableLandmarks, hudShows, systemRoutes, viewOptions, type RecordLink, layoutSystems, placeHash, readCampaignSystems, mapScaleBar, summaryWords, systemSummary, type CampaignSystem, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, gridLines, tableLandmarks, hudLayerOn, systemRoutes, viewOptions, type RecordLink, layoutSystems, placeHash, readCampaignSystems, mapScaleBar, summaryWords, systemSummary, type CampaignSystem, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -44,7 +44,7 @@
   });
   // Routes between the campaign's systems: the record's links (HW1) between places in two of them.
   let links = $state<RecordLink[]>([]);
-  // HUD (rule 12): the grid and the names are the overlay; routes and systems always show.
+  // HUD (rule 12, one HUD design 19): the grid and the names, each with its own tick; routes and systems always show.
   const shown = $derived(viewOptions(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
   const hud = $derived(shown.hud);
   const style = $derived(shown.style as ViewStyle);
@@ -506,8 +506,8 @@
         compassCentre={centre?.position ?? null}
         fade={MAP_FADES.includes(prefs.fade) ? prefs.fade : "view"}
         {hexSize}
-        names={hudShows(hud, "labels")}
-        showGrid={hudShows(hud, "grid") && mapSystems.length + fieldStars.length > 1}
+        names={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "labels")}
+        showGrid={hudLayerOn(YOUR_SYSTEMS_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW, hud, "grid") && mapSystems.length + fieldStars.length > 1}
         wire={wireLook}
         unitWords={unitWords}
         armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}

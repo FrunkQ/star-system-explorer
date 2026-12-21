@@ -95,13 +95,12 @@ export interface ViewControlsSpec {
   /** In which styles it lays several bands into one picture (Composite, XO17). Left out: Composite is listed quiet
    * with the reason, and the view shows one band. */
   composite?: Partial<Record<ViewStyle, Can>>;
-  /** Whether it can turn its HUD (orbit lines, names, outlines) off and on, per style. Left out: not in any style
-   * (the option is listed quiet with the reason, and the view shows its labels). */
-  hud?: Partial<Record<ViewStyle, Can>>;
-  /** The HUD's elements, each a tick box beside the HUD switch (ship flight design 9.1, Alex 1 Dec: "Enable HUD, and
-   * those elements selected show"). HUD on shows the ticked ones and no others; HUD off shows none, and the ticks are
-   * kept for when it comes back on. An element the view cannot draw yet stays in the list, quiet, with the reason. */
-  hudElements?: readonly HudElement[];
+  /** Whether it has a HUD to turn off and on (one render engine design 19): one layer over every style it draws, never
+   * said per style. Left out: it has none (the option is listed quiet with the reason, and the view shows its labels). */
+  hud?: Can;
+  /** The elements of the one HUD list (hud.ts `HUD_ITEMS`) it draws one by one, each turned off by its own tick. The
+   * chip lists every element of the level; one not drawn here one by one is quiet with the reason. */
+  hudDraws?: readonly string[];
   /** What the view opens on each time it is opened, whatever the viewer last chose elsewhere (the size comparison
    * opens at Real, the point of the tool). The viewer can change it there; their own choice comes back when they leave. */
   opens?: { scale?: ViewScale };
@@ -121,7 +120,7 @@ export interface ViewControlsSpec {
   wireLooks?: Can;
 }
 
-/** One element of a view's HUD: a tick box beside the HUD switch. `can` is true, or why it is not drawn here yet. */
+/** One element of the HUD: a tick box under the HUD chip. `can` is true, or why it is not drawn here yet. */
 export interface HudElement {
   id: string;
   label: string;
@@ -140,7 +139,7 @@ export interface ViewChoice {
   scale?: ViewScale;
   /** HUD on or off. Left out: off in True (a photograph), on in the diagrams; once chosen it holds in every style. */
   hud?: boolean;
-  /** The HUD elements unticked (`ViewControlsSpec.hudElements` ids). Left out: every element ticked. Kept while the HUD
+  /** The HUD elements unticked (hud.ts `HUD_ITEMS` ids). Left out: every element ticked. Kept while the HUD
    * is off, so turning it on brings back the same set. */
   hudOff?: string[];
   /** The HUD elements that start unticked and that the viewer has ticked. */
@@ -258,9 +257,8 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // A flat chart that turns into 3D shows Real there (pickScale); one that cannot turn (a slice) draws Real itself
   // when it says it can.
   const shownScale: ViewScale = !(flat && turnTo) && scales.find((o) => o.value === want && !o.unavailable) ? want : "readable";
-  // A diagram always shows its labels; the HUD switch is for a view that can look like a photograph.
-  const h = spec.hud?.[style];
-  const hudWhy = h === true ? undefined : (h ?? `${VIEW_STYLE_WORDS[style]} always shows its labels`);
+  // One HUD over every style (design 19): a view says once whether it has one.
+  const hudWhy = spec.hud === true ? undefined : (spec.hud ?? "This view always shows its labels");
   const huds: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: HUD_WORDS[v], ...(hudWhy ? { unavailable: hudWhy } : {}) }));
   const shownHud = hudWhy ? true : (choice.hud ?? style !== "true");
   const single: ViewOption<ViewBand>[] = VIEW_BANDS.map((b) => {
@@ -467,45 +465,6 @@ export const WHY_WIREFRAME_LATER = "Wireframe is coming with the view styles";
 export function flatChart(why3d = "3D is not drawn here yet"): ViewControlsSpec {
   return { styles: { chart: true, "3d": why3d, true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER }, flat: true };
 }
-
-/** Whether one HUD element is drawn: the HUD is on, the view draws the element, and the viewer has it ticked. */
-export function hudElementOn(spec: ViewControlsSpec, choice: ViewChoice, hudOn: boolean, id: string): boolean {
-  const e = spec.hudElements?.find((x) => x.id === id);
-  return hudOn && !!e && (e.can ?? true) === true && hudElementTicked(e, choice);
-}
-/** Whether an element's tick box is ticked: one that starts off only once ticked, the rest until unticked. */
-export function hudElementTicked(e: HudElement, choice: ViewChoice): boolean {
-  return e.startsOff ? (choice.hudOn ?? []).includes(e.id) : !(choice.hudOff ?? []).includes(e.id);
-}
-/** The choice with one HUD element ticked or unticked (`startsOff`: the element starts unticked). */
-export function withHudElement(choice: ViewChoice, id: string, on: boolean, startsOff = false): ViewChoice {
-  const key = startsOff ? "hudOn" : "hudOff";
-  const list = (choice[key] ?? []).filter((x) => x !== id);
-  if (on === startsOff) list.push(id);
-  const { [key]: _, ...rest } = choice;
-  return list.length ? { ...rest, [key]: list.sort() } : rest;
-}
-/** Why the camera views' own HUD elements wait (the inset map, the gates and the horizon of section 9.3). */
-export const WHY_FILM_HUD_LATER = "Comes with the flight film's camera views (ride along, from inside)";
-/** The flight HUD's elements (ship flight design 9.1), in the design's order: one list, every flight screen. */
-export const FLIGHT_HUD_ELEMENTS: readonly HudElement[] = [
-  { id: "tracks", label: "Tracks", says: "Each ship's track: flown solid, the plan ahead dashed, with ticks at even steps of time" },
-  { id: "flight", label: "Flight", says: "The followed ship's flight figures: Δv, the next burn, speed and range to the target, braking distance, g" },
-  { id: "inset", label: "Inset map", says: "A small map of the whole path in the corner", can: WHY_FILM_HUD_LATER },
-  { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", can: WHY_FILM_HUD_LATER },
-  { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", can: WHY_FILM_HUD_LATER },
-  { id: "why", label: "Why?", says: "Under each flight figure, the block that worked it out and what it was given", startsOff: true },
-];
-
-/**
- * The picture's own HUD elements (camera bar, CB1; Alex 11 Dec 2026: the HUD pick-list chooses which go on the
- * postcard): the names of worlds and moons and their orbit lines, each ticked by default. A view that draws them lists
- * them first in its `hudElements`; the magnetic field is the Field switch beside them (a field, not light).
- */
-export const PICTURE_HUD_ELEMENTS: readonly HudElement[] = [
-  { id: "names", label: "Names", says: "The names of the worlds and moons, beside each" },
-  { id: "orbits", label: "Orbit lines", says: "Each world's orbit, drawn as a line" },
-];
 
 /** The lens layers a diagram hides when HUD is off: the overlay of scale, survey, distances, orbit lines and names. */
 export const HUD_OVERLAY_LAYERS: readonly string[] = ["grid", "unsurveyed", "distances", "orbits", "labels", "range"];
