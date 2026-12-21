@@ -25,10 +25,11 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
+  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
   import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -44,6 +45,14 @@
     oncoarse,
     picture = "proper",
     handed = false,
+    names,
+    lines,
+    paths,
+    framed = false,
+    onframe,
+    readOnly = false,
+    homeAt = 0,
+    first = null,
   }: {
     session: ViewSession;
     seen: NearbySeen;
@@ -75,7 +84,28 @@
      * now, at its own size and light, so it is left out here and never drawn twice. One thing, one drawing, by address.
      */
     handed?: boolean;
+    /** The HUD's elements one by one (hud.ts): Names; Grid and scale rings (the disc's plane and stalks, the dark haloes,
+     * the group's edge, the web's threads, the scale bar); Paths of motion (our satellites' orbits and streams, the bound
+     * pairs). Each left out: with `hud`. */
+    names?: boolean;
+    lines?: boolean;
+    paths?: boolean;
+    /**
+     * In the one frame (UF2): the picture fills the frame; the reach, the chips and the galaxy's card are in the info
+     * panel; the words, the scale and the satellites' time go to the frame through `onframe`, whose time bar plays them.
+     */
+    framed?: boolean;
+    onframe?: (f: { words: string; m_per_px: number | null; time: FrameTime | null; refining: boolean }) => void;
+    /** The frame's time bar only shows where now sits (Play, 17.5). */
+    readOnly?: boolean;
+    /** Bumped by the frame's Home: back to the group, nothing picked, the campaign's date. */
+    homeAt?: number;
+    /** A galaxy to open with picked (its address), from a link. */
+    first?: string | null;
   } = $props();
+  const N = $derived(names ?? hud);
+  const L = $derived(lines ?? hud);
+  const P = $derived(paths ?? hud);
 
   // Free (GZ5 part 2): the turn the viewer has dragged to, starting from Tilted.
   let free = $state<NearbyTurn>({ ...FREE_START });
@@ -98,7 +128,7 @@
   const read = $derived(picture === "coarse" && plain ? plain : (full ?? plain));
   let failed = $state<string | null>(null);
   let reach = $state<NearbyReach>("group");
-  let picked = $state<string | null>(null);
+  let picked = $state<string | null>(untrack(() => first));
   let hover = $state<string | null>(null);
   // One read of the kernel's sky for galaxies only (no stars): a few seconds, then everything here is drawing.
   $effect(() => {
@@ -241,7 +271,7 @@
           .filter((x): x is NonNullable<typeof x> => !!x),
   );
   const streams = $derived(
-    hud || playT !== null
+    P || playT !== null
       ? shownPaths
           .map((p) => ({ p, arc: streamArc(p, tShown) }))
           .filter((x): x is { p: SatellitePath; arc: [number, number, number][] } => !!x.arc)
@@ -357,7 +387,7 @@
   $effect(() => {
     const at = read?.home_mpc;
     const key = String(R);
-    if (!hud || R < 1 || !at || untrack(() => threads)[key]) return;
+    if (!L || R < 1 || !at || untrack(() => threads)[key]) return;
     void session.webSlice({ centre: at, extent_mpc: 2 * R, n: 64 }).then((r) => {
       if (!r.ok) return;
       const sl = r.web.slice;
@@ -375,10 +405,70 @@
   });
   const planeT = $derived(`translate(${px(centre.x)} ${px(centre.fy)}) scale(1 ${Math.max(0.001, cosTilt)}) rotate(${px(-turn.yaw_deg)})`);
   const choose = (g: NearGalaxy) => (picked = picked === g.address ? null : g.address);
+
+  // The one frame (UF2): the card opens on a pick and closes to a tab; the words, the scale and the satellites' time go
+  // to the frame. The scale is the page's only where it is seen from straight above (a tilted page has no one scale).
+  let cardOpen = $state(true);
+  $effect(() => {
+    void picked;
+    cardOpen = true;
+  });
+  let mapW = $state(0);
+  let mapH = $state(0);
+  const MPC_M = constant("pc") * 1e6;
+  const mPerPx = $derived(turn.tilt_deg < 0.5 && mapW > 0 && mapH > 0 ? MPC_M / pxPerMpc / (Math.min(mapW, mapH) / S) : null);
+  // Home (the frame's tool): back to the group, nothing picked, the campaign's date.
+  let homed = untrack(() => homeAt);
+  $effect(() => {
+    if (homeAt === homed) return;
+    homed = homeAt;
+    untrack(() => {
+      reach = "group";
+      picked = null;
+      scrub(read?.t_gyr ?? 0);
+      if (seen === "free") free = { ...FREE_START };
+    });
+  });
+  const frameWords = $derived.by(() => {
+    if (failed) return `The galaxies around home could not be read: ${failed}`;
+    if (!read) return "Reading the galaxies around home from the kernel's sky.";
+    if (playT !== null) return `${gyrWords(playT)}: ${playCounts.inn} satellites on their orbits, ${playCounts.torn} torn into streams, ${playCounts.merged} merged into ours. Every place is the kernel's own orbit.`;
+    const lost = read.remains ? ` ${read.remains} satellite${read.remains === 1 ? "" : "s"} torn into streams and ${read.merged} merged into ours are counted, not drawn.` : "";
+    const edgeWords = L && edge && R > 0.5 ? ` The dashed sphere is the edge of our group, ${Math.round(edge.radius_mpc * 100) / 100} Mpc out, holding ${edge.members} galaxies besides ours: inside it gravity has stopped the expansion.` : "";
+    return `${inReach.length} galaxies within ${R} Mpc of ours, each where the sky sees it, as it is at the campaign's date, shapes as seen from home.${lost}${edgeWords}`;
+  });
+  const frameMarks = $derived.by((): FrameMark[] => {
+    if (!read || t0 === null) return [];
+    const ms: FrameMark[] = [{ t: t0, label: "First infall", kind: "era" }];
+    for (const p of read.paths) if (p.infall_gyr > t0 + 1e-6) ms.push({ t: p.infall_gyr, label: `${nameOf(p.address)} falls in`, kind: "event" });
+    ms.push({ t: read.t_gyr, label: "Now", kind: "now" });
+    return ms;
+  });
+  const frameTime = $derived.by((): FrameTime | null => {
+    // Our satellites' time: from the first infall to the campaign's date, at the reaches that draw them.
+    if (!read || t0 === null || R > 2) return null;
+    const r = read;
+    const span = r.t_gyr - t0;
+    return {
+      at: tShown,
+      min: t0,
+      max: r.t_gyr,
+      unit: "gyr",
+      marks: frameMarks,
+      rates: [span / 120, span / 40, span / 10],
+      run: span / PLAY_S,
+      readOnly,
+      go: (t: number) => scrub(Math.max(t0, Math.min(r.t_gyr, t))),
+    };
+  });
+  $effect(() => {
+    if (!framed || aim) return;
+    onframe?.({ words: frameWords, m_per_px: mPerPx, time: frameTime, refining: !read && !failed });
+  });
 </script>
 
-<div class="near" class:journey={!!aim} data-nearby={read ? inReach.length : ""} data-nearby-reach={aim ? "journey" : reach}>
-  {#if !aim}
+<div class="near" class:journey={!!aim} class:framed data-nearby={read ? inReach.length : ""} data-nearby-reach={aim ? "journey" : reach}>
+  {#if !aim && !framed}
   <div class="bar">
     <div class="seg" role="group" aria-label="How far out">
       {#each NEARBY_REACHES as x (x.id)}
@@ -406,35 +496,35 @@
     <p class="hint" data-nearby-reading>Reading the galaxies around home from the kernel's sky…</p>
   {:else if read}
     <div class="split">
-      <figure class="map">
-        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+      <figure class="map" bind:clientWidth={mapW} bind:clientHeight={mapH}>
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={framed && isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
           {#if !aim}<rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />{/if}
-          {#if !isTrue || hud}
+          {#if !isTrue || L}
             {#if turn.tilt_deg >= 89.5}
               <line class="plane" x1="24" y1={S / 2} x2={S - 24} y2={S / 2} />
             {:else}
               <ellipse class="plane" cx={S / 2} cy={centre.fy} rx={S / 2 - 24} ry={(S / 2 - 24) * cosTilt} />
             {/if}
           {/if}
-          {#if hud && home}
+          {#if L && home}
             {#each marks as m (m.g.address)}
               {@const rr = haloR200(m.g.halo_mass_msun, home) * pxPerMpc}
               {#if m.g.halo_mass_msun >= 1e11 && !m.g.satellite && rr > 3}<circle class="halo" cx={m.x} cy={m.y} r={rr} />{/if}
             {/each}
             <circle class="halo home" cx={centre.x} cy={centre.y} r={home.r200_mpc * pxPerMpc} data-home-halo />
           {/if}
-          {#if hud}
+          {#if P}
             {#each pairs as p (p.a + p.b)}
               {@const a = at.get(p.a)}
               {@const b = at.get(p.b)}
               {#if a && b}<line class="pair" x1={a.x} y1={a.y} x2={b.x} y2={b.y} data-bound-pair={p.a + " " + p.b}><title>{nameOf(p.a)} and {nameOf(p.b)}: {meetWords(p.approach_gyr)}</title></line>{/if}
             {/each}
           {/if}
-          {#if hud && threads[String(R)]}
+          {#if L && threads[String(R)]}
             {@const w = 2 * R * pxPerMpc}
             <image href={threads[String(R)]} x={-w / 2} y={-w / 2} width={w} height={w} transform={planeT} opacity={isTrue ? 0.5 : 0.35} preserveAspectRatio="none" style="image-rendering: auto" data-web-threads />
           {/if}
-          {#if hud && edge && R > 0.5}
+          {#if L && edge && R > 0.5}
             <circle class="edge" cx={centre.x} cy={centre.y} r={edge.radius_mpc * pxPerMpc} data-group-edge={Math.round(edge.radius_mpc * 1000) / 1000}><title>The edge of our group: inside, gravity has stopped the expansion ({sci(edge.mass_msun)} suns within {Math.round(edge.radius_mpc * 100) / 100} Mpc)</title></circle>
           {/if}
           {#each streams as s (s.p.address)}
@@ -445,7 +535,7 @@
             <circle class="ghost" class:falling={gh.p.fate === "merged"} cx={gh.x} cy={gh.y} r={gh.r} data-ghost={gh.p.address}><title>{nameOf(gh.p.address)}: {satelliteStateWords(gh.p, tShown)}</title></circle>
           {/each}
           {#each marks as m (m.g.address)}
-            {#if (!isTrue || hud) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
+            {#if (!isTrue || L) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
           {/each}
           <!-- Our own galaxy at the middle: a disc in our own plane. -->
           {#if handed}
@@ -490,22 +580,29 @@
               {#if m.g.address === picked}<circle class="ring" cx={m.x} cy={m.y} r={m.r + 5} />{/if}
             </g>
           {/each}
-          {#if hud}
+          {#if N}
             {#each labels as l (l.address)}<text class="lbl" x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
             <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6}>Our galaxy</text>
-            {#if edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
-            <line class="scale" x1="24" y1={S - 18} x2={24 + bar.px} y2={S - 18} data-nearby-bar />
-            <text class="lbl" x="24" y={S - 24}>{bar.words}</text>
+          {/if}
+          {#if L}
+            {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
+            <!-- In the frame the scale bar is the frame's own. -->
+            {#if !framed}<line class="scale" x1="24" y1={S - 18} x2={24 + bar.px} y2={S - 18} data-nearby-bar />
+            <text class="lbl" x="24" y={S - 24}>{bar.words}</text>{/if}
           {/if}
         </svg>
-        {#if !aim}<figcaption class="hint" data-nearby-said>
+        {#if !aim && !framed}<figcaption class="hint" data-nearby-said>
           {#if playT !== null}{gyrWords(playT)}: {playCounts.inn} satellites on their orbits, {playCounts.torn} torn into streams, {playCounts.merged} merged into ours. Every place is the kernel's own orbit.
           {:else if said}<b>{nameOf(said.address)}</b>: {galaxyTypeWords(said.morphology)}, {sci(said.stellar_mass_msun)} suns of stars, {galaxyDistanceWords(said.distance_mpc)} away.
-          {:else}{inReach.length} galaxies within {R} Mpc of ours, each where the sky sees it. {read.remains ? `${read.remains} satellite${read.remains === 1 ? "" : "s"} torn into streams and ${read.merged} merged into ours are counted, not drawn. ` : ""}Galaxies whose halo is under the catalogue's floor are not placed.{#if hud && edge && R > 0.5} The dashed sphere is the edge of our group, {Math.round(edge.radius_mpc * 100) / 100} Mpc out, holding {edge.members} galaxies besides ours: inside it gravity has stopped the expansion.{/if}{/if}
+          {:else}{inReach.length} galaxies within {R} Mpc of ours, each where the sky sees it. {read.remains ? `${read.remains} satellite${read.remains === 1 ? "" : "s"} torn into streams and ${read.merged} merged into ours are counted, not drawn. ` : ""}Galaxies whose halo is under the catalogue's floor are not placed.{#if L && edge && R > 0.5} The dashed sphere is the edge of our group, {Math.round(edge.radius_mpc * 100) / 100} Mpc out, holding {edge.members} galaxies besides ours: inside it gravity has stopped the expansion.{/if}{/if}
         </figcaption>{/if}
       </figure>
 
-      {#if !aim}<aside class="card" data-galaxy-card={one?.address ?? ""}>
+      {#if !aim && !framed}<aside class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</aside>{/if}
+    </div>
+  {/if}
+
+  {#snippet galaxyCard()}
         {#if one}
           <h3>{nameOf(one.address)}</h3>
           <p class="type">{galaxyTypeWords(one.morphology)[0]!.toUpperCase() + galaxyTypeWords(one.morphology).slice(1)}{one.satellite ? ", one of our own satellites" : ""}</p>
@@ -528,7 +625,25 @@
         {:else}
           <p class="hint">Press a galaxy for its card.</p>
         {/if}
-      </aside>{/if}
+  {/snippet}
+
+  {#if framed && !aim}
+    <!-- The one frame (UF2): the reach and the galaxy's card in the info panel over the right of the picture. -->
+    <div class="card-at">
+      <InfoPanel kind={one ? "Galaxy" : "Galaxies nearby"} name={one ? nameOf(one.address) : (NEARBY_REACHES.find((x) => x.id === reach)?.label ?? "Round home")} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+        <div class="seg" role="group" aria-label="How far out">
+          {#each NEARBY_REACHES as x (x.id)}
+            <button type="button" class:on={reach === x.id} aria-pressed={reach === x.id} onclick={() => (reach = x.id)} data-reach={x.id}>{x.label} · {x.mpc} Mpc</button>
+          {/each}
+        </div>
+        <p class="chips">
+          <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
+          {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
+          {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
+          {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
+        </p>
+        <div class="card" data-galaxy-card={one?.address ?? ""}>{@render galaxyCard()}</div>
+      </InfoPanel>
     </div>
   {/if}
 </div>
@@ -598,6 +713,62 @@
   }
   .map {
     margin: 0;
+  }
+  /* In the one frame (UF2): the picture fills the frame, the card lies over its right edge. */
+  .near.framed {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .near.framed .split,
+  .near.framed .map {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+  }
+  .near.framed svg {
+    max-width: none;
+    width: 100%;
+    height: 100%;
+  }
+  .near.framed > .hint,
+  .near.framed > .note {
+    padding: 24px 24px 24px 80px;
+  }
+  .card-at {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .card-at > :global(*) {
+    pointer-events: auto;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+  }
+  @media (max-width: 760px) {
+    .near.framed {
+      position: static;
+    }
+    .near.framed .split,
+    .near.framed .map {
+      position: relative;
+      height: 62dvh;
+    }
+    .card-at {
+      position: static;
+      display: block;
+      padding: 12px;
+    }
   }
   /* On a journey: only the picture, filling the square the player gives it. */
   .near.journey,

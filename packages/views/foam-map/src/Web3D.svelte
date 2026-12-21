@@ -21,6 +21,7 @@
     look = "3d",
     seen = "tilted",
     hud = true,
+    edges,
     shrink = 1,
     tier = "gpu-basic",
     onturned,
@@ -40,6 +41,8 @@
     look?: "3d" | "true";
     seen?: SeenFrom;
     hud?: boolean;
+    /** The cube's edges (the HUD's Grid and scale rings). Left out: with the HUD. True's faint dark matter stays with `hud`. */
+    edges?: boolean;
     /** Real: the cube at its size then (the scale factor); Readable: comoving, 1. */
     shrink?: number;
     tier?: string;
@@ -201,7 +204,7 @@
   });
   // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
   $effect(() => {
-    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, shrink, inner, spinning, wire, threads, cloud, exposure, lensed];
+    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, edges, shrink, inner, spinning, wire, threads, cloud, exposure, lensed];
     untrack(() => stage?.invalidate());
   });
   // The camera moved (the slow turn, a framing, the zoom buttons, the hand, the port): it draws and tells the port.
@@ -264,7 +267,7 @@
     } else lastTurn = 0;
     const { layers, ground, edgeColour, hs } = layersNow();
     const { f: fw, u } = basis(eye, lookAt);
-    const rings = hud ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [];
+    const rings = (edges ?? hud) ? cubeEdges(hs).map((e) => ({ points: e.map(rel), colour: edgeColour })) : [];
     if (wire && threads) {
       // Wireframe: the threads matter has fallen into (the bent grid between filament and knot parcels), the knots'
       // own joins in the knot ink, the galaxies marked where they are read; the cube's edges with the HUD.
@@ -369,7 +372,7 @@
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = "source-over";
-    if (hud) {
+    if (edges ?? hud) {
       g.strokeStyle = edgeColour;
       for (const e of cubeEdges(hs)) {
         g.beginPath();

@@ -8,7 +8,7 @@
   import { tick } from "svelte";
   import { FrameSteps, Picker, opensFrom } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
+  import { LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
 
   type Rail = { group: RailGroup; words: string; lines: RailLine[] }[];
   let {
@@ -171,6 +171,9 @@
     const child = (scale: "web" | "cluster", to: "cluster" | "galaxy") => (notes[scale]?.children ?? []).map((k) => ({ id: `child:${k.id}`, label: k.name, go: () => goPlace({ scale: to, system: sys, id: k.id }) }));
     const sysRows = systems.map((s) => ({ id: `sys:${s.id}`, label: s.label, on: s.id === sys, go: () => goPlace({ scale: "system", system: s.id }) }));
     switch (level) {
+      case "web":
+        // The whole web holds the slices the Filament level looks at, round home.
+        return [{ head: "Slices round home", rows: WEB_SLICES_MPC.map((e) => ({ id: `slice:${e}`, label: `A slice ${e} Mpc across`, on: notes.web?.id === webId(e), go: () => goPlace({ scale: "web", system: sys, id: webId(e) }) })) }];
       case "filament":
         return [{ head: notes.web ? `In ${notes.web.name}` : "Below", rows: [{ id: "scale:cluster", label: PLACE_WORDS.cluster, go: () => goPlace({ scale: "cluster", system: sys }) }, ...child("web", "cluster")] }];
       case "nearby":

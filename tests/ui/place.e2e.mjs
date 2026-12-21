@@ -43,7 +43,7 @@ try {
   assert.deepEqual(await line.locator(".lv").evaluateAll((b) => b.map((x) => x.getAttribute("data-level"))), ["web", "filament", "nearby", "galaxy", "local", "system", "world", "ground"]);
   assert.equal((await line.locator("h1").innerText()).trim(), "Kestrel");
   assert.equal(await line.locator("[data-camera-level]").getAttribute("data-camera-level"), "system", "the camera marker sits under the level in view");
-  assert.equal(await cell(gm, "web").getAttribute("aria-disabled"), "true", "the whole web waits for its one picture");
+  assert.equal(await cell(gm, "web").getAttribute("aria-disabled"), null, "the whole web round home is a level of its own (UF2)");
   assert.match(await cell(gm, "world").innerText(), /none chosen/);
   assert.ok(await gm.locator("[data-nav-back]").isDisabled(), "nowhere to go back to yet");
 

@@ -513,7 +513,7 @@ Nothing is pinned on the picture except the scale bar (17.5). The card opens on 
 
 Alex: "it could go to the left, which would then zoom out further so you can see all the galactic filaments around you... they are so big and so far away, we probably don't need to work much out."
 
-The level line is Web, Filament, Galaxies nearby, Galaxy, Local stars, System, World, Ground. Web is the root of the scene tree drawn at its coarsest detail: the same web light the Filament level refines, read once at low detail. It needs no new kernel read and no new row kind, only a `look` row for the level and a default framing. It is the cheapest level, as he says. Not checked: how far the kernel's web box reaches, which sets how wide this view can honestly go; the UF2 builder reads it from the web code and puts the number on the card.
+The level line is Web, Filament, Galaxies nearby, Galaxy, Local stars, System, World, Ground. Web is the root of the scene tree drawn at its coarsest detail: the same web light the Filament level refines, read once at low detail. It needs no new kernel read and no new row kind, only a `look` row for the level and a default framing. It is the cheapest level, as he says. Not checked: how far the kernel's web box reaches, which sets how wide this view can honestly go; the UF2 builder reads it from the web code and puts the number on the card. Checked by UF2 (21 Dec 2026): the slice is read at any extent on the same 48-cell grid, so width sets cell size; at 1000 Mpc (about 21 Mpc a cell) the strands blur to fog, at 500 Mpc they still read, so Web is the whole web round home 500 Mpc across and Filament keeps 200, 100 and 50 (`handover/packages/UF2.md`).
 
 The app opens on Local stars (Alex: "when used 90% of time will be on Local Stars and below. Local stars is likely the best default opener"). This is the level UR5 un-holds, so the opener depends on UR5; until then the app opens on System as today.
 
@@ -743,7 +743,7 @@ W = Web and Filament, N = Galaxies nearby, G = Galaxy, L = Local stars, S = Syst
 |---|---|---|---|---|---|---|---|---|
 | Names | yes | yes | yes | yes | yes | yes | yes | "names", System 3D only draws it |
 | Grid and scale rings (grid, range rings, distances) | yes | yes | yes | yes | yes | yes | yes | overlay layers on diagrams |
-| Paths of motion (orbit lines; star drift at L; the Sun's orbit at G) | | | yes | yes | yes | yes | | "orbits" |
+| Paths of motion (orbit lines; our satellites' orbits and streams at N; star drift at L; the Sun's orbit at G) | | yes | yes | yes | yes | yes | | "orbits" (N added by UF2, 21 Dec 2026) |
 | Your places (points of interest, postcards taken, your systems) | yes | yes | yes | yes | yes | yes | yes | scattered |
 | Unsurveyed | | | yes | yes | yes | yes | yes | overlay layer |
 | Tracks (craft: flown solid, plan dashed) | | | | yes | yes | yes | yes | flight, System only |

@@ -1,0 +1,31 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.workspace.gm.halo-cells",
+  "label": "Halo cells",
+  "audience": "gm",
+  "layout": "chart-room",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "physics",
+  "description": "One cell of the cosmic web as a catalogue (V9): its galaxies' dark haloes seen from above, the mass function they came from, which one to chart, and on the Edit desk which one is home.",
+  "players": {"seat": "still"},
+  "items": [
+    {
+      "view": "sse.view.halo-cells",
+      "area": "chart"
+    },
+    {
+      "view": "sse.view.time-ruler",
+      "area": "ruler"
+    }
+  ],
+  "rail": [
+    {
+      "scale": "cluster",
+      "group": "look",
+      "label": "Halo cells",
+      "order": 2,
+      "hint": "One cell of the web, halo by halo: the mass function, which to chart, and which is home"
+    }
+  ]
+}

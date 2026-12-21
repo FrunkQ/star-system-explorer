@@ -86,6 +86,13 @@ export interface ViewControlsSpec {
   styles: Partial<Record<ViewStyle, Can>>;
   /** Chart is drawn flat, seen from above (the system's log chart, a slice). Turning it switches to 3D when it can. */
   flat?: boolean;
+  /**
+   * Chart is laid in space here (one render engine design 18.10, Alex 19 Dec 2026: "a 3D chart and a 2D chart are the
+   * same thing... maybe a lock switch to lock a single perspective, like overview"): Seen from Above is the flat page
+   * (the locked overview), and Tilted, Edge-on and Free are the old 3D, drawn by the same view. The Style chip has no 3D
+   * entry here; a choice kept as 3D (`style: "3d"`) is Chart seen from where it was seen, and turning Chart keeps it so.
+   */
+  chartTurns?: boolean;
   /** Which ways it can be seen from, in its turnable styles. Left out: all four. */
   seen?: Partial<Record<SeenFrom, Can>>;
   /** Which scales it draws. Left out: Readable only, Real "not drawn to scale here yet". */
@@ -101,6 +108,9 @@ export interface ViewControlsSpec {
   /** The elements of the one HUD list (hud.ts `HUD_ITEMS`) it draws one by one, each turned off by its own tick. The
    * chip lists every element of the level; one not drawn here one by one is quiet with the reason. */
   hudDraws?: readonly string[];
+  /** Why an element of the level is not drawn over this view, where that is not "drawn as one piece" (the default
+   * reason, hud.ts `WHY_HUD_NOT_YET`): there is nothing of it here yet. */
+  hudWhy?: Readonly<Record<string, string>>;
   /** What the view opens on each time it is opened, whatever the viewer last chose elsewhere (the size comparison
    * opens at Real, the point of the tool). The viewer can change it there; their own choice comes back when they leave. */
   opens?: { scale?: ViewScale };
@@ -234,11 +244,13 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
 
 export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
-  const flat = !!spec.flat && style === "chart";
-  const turnTo = flat && can(spec.styles["3d"]);
+  // Chart laid in space (18.10): kept as "3d" and seen from anywhere but above, it is the turned chart, not the page.
+  const chartTurned = chartIsTurned(spec, choice);
+  const flat = !!spec.flat && style === "chart" && !chartTurned;
+  const turnTo = flat && (can(spec.styles["3d"]) || !!spec.chartTurns);
   const looksDrawn = spec.wireLooks === undefined || spec.wireLooks === true;
   const wire = looksDrawn ? readWireLook(choice.wire) : DEFAULT_WIRE_LOOK;
-  const styles = VIEW_STYLES.map((s) => {
+  const styles = VIEW_STYLES.filter((s) => !(spec.chartTurns && s === "3d")).map((s) => {
     const c = spec.styles[s];
     // Wireframe says which look it is in once shown, and each press on it moves to the next (WF1).
     const label = s === "wireframe" && looksDrawn ? wireframeLabel(style === "wireframe", wire) : VIEW_STYLE_WORDS[s];
@@ -256,7 +268,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const want = choice.scale ?? "readable";
   // A flat chart that turns into 3D shows Real there (pickScale); one that cannot turn (a slice) draws Real itself
   // when it says it can.
-  const shownScale: ViewScale = !(flat && turnTo) && scales.find((o) => o.value === want && !o.unavailable) ? want : "readable";
+  const shownScale: ViewScale = !(flat && can(spec.styles["3d"])) && scales.find((o) => o.value === want && !o.unavailable) ? want : "readable";
   // One HUD over every style (design 19): a view says once whether it has one.
   const hudWhy = spec.hud === true ? undefined : (spec.hud ?? "This view always shows its labels");
   const huds: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: HUD_WORDS[v], ...(hudWhy ? { unavailable: hudWhy } : {}) }));
@@ -337,11 +349,21 @@ export function pickScale(spec: ViewControlsSpec, choice: ViewChoice, scale: Vie
   return { ...choice, scale };
 }
 
+/**
+ * Whether Chart is shown turned where it is laid in space (`chartTurns`, 18.10): kept as "3d" and seen from anywhere
+ * but above. Chart seen from Above is the flat page.
+ */
+export function chartIsTurned(spec: ViewControlsSpec, choice: ViewChoice): boolean {
+  return !!spec.chartTurns && choice.style === "3d" && choice.seen !== "above" && shownStyle(spec, choice) === "chart";
+}
+
 /** Choosing a way to see it from: on a flat chart, anything but Above turns it into 3D (when the view has 3D). */
 export function pickSeen(spec: ViewControlsSpec, choice: ViewChoice, seen: SeenFrom): ViewChoice {
   const style = shownStyle(spec, choice);
-  const flat = !!spec.flat && style === "chart";
   const framed = (choice.framed ?? 0) + (seen === "free" ? 0 : 1);
+  // Chart laid in space (18.10): Above locks it to the flat page; any other way turns the same chart.
+  if (spec.chartTurns && style === "chart") return seen === "above" ? { ...choice, style: "chart", framed } : { ...choice, style: "3d", seen, framed };
+  const flat = !!spec.flat && style === "chart";
   if (flat && seen !== "above" && can(spec.styles["3d"])) return { style: "3d", seen, framed };
   if (flat && seen === "above") return { ...choice, framed };
   return { ...choice, style, seen, framed };
@@ -395,6 +417,8 @@ export function readBlend(v: unknown): ViewLens | undefined {
 export function pickStyle(choice: ViewChoice, style: ViewStyle, shown?: ViewStyle, spec?: ViewControlsSpec): ViewChoice {
   const looks = !spec || spec.wireLooks === undefined || spec.wireLooks === true;
   if (style === "wireframe" && shown === "wireframe" && looks) return { ...choice, style, wire: nextWireLook(choice.wire) };
+  // Chart again where it is laid in space and turned (18.10): it stays turned; Seen from Above lays it flat.
+  if (style === "chart" && shown === "chart" && spec?.chartTurns && choice.style === "3d") return choice;
   return { ...choice, style };
 }
 /** A recalled view choice with the device's Wireframe look laid over it (one look everywhere, like the lens). */

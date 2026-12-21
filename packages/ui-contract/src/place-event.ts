@@ -45,6 +45,18 @@ export function webId(extent_mpc: number | string): string {
   return `web:${extent_mpc}`;
 }
 
+/**
+ * The Web level (one render engine design 17.3, UF2): the whole web round home, the root of the scene tree at its
+ * coarsest detail, "so big and so far away, we probably don't need to work much out" (Alex, 18 Dec 2026). The same
+ * slice and cube reads as the Filament level, five hundred megaparsecs a side; the slices below it are the Filament level.
+ */
+export const WHOLE_WEB_MPC = 500;
+export const WHOLE_WEB_ID = webId(WHOLE_WEB_MPC);
+/** The Filament level's slices, largest first. */
+export const WEB_SLICES_MPC = [200, 100, 50] as const;
+/** The slice the Filament level opens on when it is not on one of its own yet. */
+export const FILAMENT_WEB_ID = webId(200);
+
 /** The side a web id names, or null. */
 export function parseWebId(id: unknown): string | null {
   const m = typeof id === "string" ? /^web:(\d+(?:\.\d+)?)$/.exec(id) : null;

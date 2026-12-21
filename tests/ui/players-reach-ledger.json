@@ -1,8 +1,8 @@
 {
  "about": "GM screens players cannot draw live yet (still), tools never sent (gm), and stills that show the GM's own view whatever See as says (own_view), tests/ui/players-reach.test.ts. Goes down, never up.",
- "still": 19,
+ "still": 20,
  "gm": 12,
- "own_view": 19,
+ "own_view": 20,
  "files": {
   "still": [
    "packages/shell/src/documents/black-hole.gm.json",
@@ -16,6 +16,7 @@
    "packages/shell/src/documents/life.gm.json",
    "packages/shell/src/documents/postcards.gm.json",
    "packages/shell/src/documents/rollcall.gm.json",
+   "packages/shell/src/documents/scale-cells.gm.json",
    "packages/shell/src/documents/scale-cluster.gm.json",
    "packages/shell/src/documents/scale-galaxy.gm.json",
    "packages/shell/src/documents/scale-systems.gm.json",
@@ -51,6 +52,7 @@
    "packages/shell/src/documents/life.gm.json",
    "packages/shell/src/documents/postcards.gm.json",
    "packages/shell/src/documents/rollcall.gm.json",
+   "packages/shell/src/documents/scale-cells.gm.json",
    "packages/shell/src/documents/scale-cluster.gm.json",
    "packages/shell/src/documents/scale-galaxy.gm.json",
    "packages/shell/src/documents/scale-systems.gm.json",

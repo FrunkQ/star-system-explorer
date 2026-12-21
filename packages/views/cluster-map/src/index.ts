@@ -1,1 +1,1 @@
-export { clusterMap } from "./index.svelte.ts";
+export { clusterMap, haloCells } from "./index.svelte.ts";
