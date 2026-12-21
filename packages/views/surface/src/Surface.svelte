@@ -32,6 +32,8 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
+  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { hudOn } from "../../../ui-contract/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
@@ -50,6 +52,19 @@
   // On the ground Chart draws as 3D: the chart is the map you choose on. A seat draws as the GM's screen does.
   const look = $derived<"true" | "3d" | "wireframe">(watching ? (show?.look ?? "true") : shown.style === "true" ? "true" : shown.style === "wireframe" ? "wireframe" : "3d");
   const hud = $derived(watching ? true : shown.hud);
+  /**
+   * One element of the one HUD list (design 19.3, UF4), ticked one by one over every style. A seat draws everything the
+   * GM's screen would, as before (its own HUD comes with the players' frame, UF5).
+   */
+  const el = (id: string): boolean => watching || hudOn(SURFACE_CONTROLS, ctx!.workspace.view ?? DEFAULT_VIEW, shown.hud, id);
+  // The one frame (UF4): the GM's Ground level fills the frame's picture, its site card is the info panel and its words
+  // and scale are the frame's. A seat's screen keeps its own page until the players' frame (UF5).
+  const framed = !watching;
+  let picW = $state(0);
+  let picH = $state(0);
+  let cardOpen = $state(true);
+  /** The card's room on the right when it is open beside the picture (InfoPanel is at most 360 px, 12 px in). */
+  const cardRoom = $derived(framed && cardOpen && picW >= 900 ? 384 : 0);
   // The party's ship (party.ts) is offered first as the lander when it is at this world.
   const party = $derived(watching ? null : (ctx!.workspace.party ?? null));
   const partyHere = $derived(party && subject && party.at === subject.address ? party : null);
@@ -427,7 +442,7 @@
   let groundRocks = $state(0);
   /** One sentence for the ground note: how far below the fact floor is drawn, and from what. */
   function groundLine(gs: { levels: number; finest_m: number; triangles: number } | null, rough: number, landforms: number | null, rivers: readonly River[] = []): string {
-    if (look === "3d") return "The 3D diagram shows the kernel's ground alone.";
+    if (look === "3d") return "The Chart's diagram shows the kernel's ground alone.";
     if (!gs) return clip ? "Finer ground is still being made." : "";
     if (landforms === null && !(rough > 0)) return "No roughness is worked out for this ground, so nothing finer is drawn; the ground between the kernel's samples is smoothed.";
     const finest = gs.finest_m < 1 ? `${Math.round(gs.finest_m * 100)} cm` : fmtM(gs.finest_m);
@@ -1823,6 +1838,63 @@
     mapOpen = false;
     ctx.goPlace(groundPlace(system, subject.address, to.lat, to.lon, { height_m: 0, heading_deg: headingNow }));
   }
+
+  // ── The one frame (UF4): the words line, the scale bar, Home, the Depths, and the campaign's own clock ────────────
+  const choosing = $derived(phase === "choose" || phase === "loading");
+  const grounded = $derived(phase === "flying" || phase === "down");
+  /** The world's map drawn as large as the picture allows beside the card (it is twice as wide as it is high). */
+  const mapPx = $derived(framed && picW > 0 && picH > 0 ? Math.max(240, Math.min(picW - cardRoom - 96, 2 * (picH - 64))) : 0);
+  /**
+   * The scale bar. On the world's map: the equator's length over the map's width (an equal-angle map holds that scale
+   * along the equator only, and the words say so). On the ground: metres a pixel where the middle of the picture meets
+   * the ground, found by stepping out along that ray; none when the middle of the picture is sky.
+   */
+  const LAND_TAN = Math.tan(LAND_FOV / 2);
+  const groundMPerPx = $derived.by(() => {
+    if (phase !== "down" || !near || h <= 0 || walk.pitch > -0.01) return null;
+    const e = eyeNow;
+    const f = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)] as const;
+    let t = 0;
+    for (let i = 0; i < 120; i++) {
+      t = t * 1.08 + 0.5;
+      if (t > WALK_HALF) return null;
+      if (e[2] + f[2] * t <= groundAt(e[0] + f[0] * t, e[1] + f[1] * t).z) return (t * 2 * LAND_TAN) / h;
+    }
+    return null;
+  });
+  const mPerPx = $derived.by(() => {
+    const m = grounded ? groundMPerPx : (choosing || arriving) && tiles && world && mapPx > 0 ? (2 * Math.PI * world.radius_m) / mapPx : null;
+    // Two figures: the bar moves by its own steps, so the frame is not written afresh every frame of a walk.
+    if (!m || !(m > 0)) return null;
+    const step = 10 ** (Math.floor(Math.log10(m)) - 1);
+    return Math.round(m / step) * step;
+  });
+  const frameWords = $derived.by(() => {
+    if (!subject || subject.kind === "star") return "Choose a world to land on: the World cell opens the system's list.";
+    if (inside) return `${subject.label} has no ground to stand on: going down into its air from the cloud tops, as deep as its physics is checked.`;
+    if (failed) return failed;
+    if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;
+    if (!tiles) return `Reading ${subject.label}'s surface…`;
+    if (choosing) {
+      const where = site ? `${site.label || "This spot"}, ${fmtLat(site.lat)}, ${fmtLon(site.lon)}: ${plan ? (DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict) : planning ? "planning the descent" : "chosen"}.` : `Where to land on ${subject.label}: pick a landmark, or press anywhere on the map.`;
+      return `${where} The scale holds along the equator.`;
+    }
+    const at = site ? `${site.label ? `${site.label}, ` : ""}${fmtLat(site.lat)}, ${fmtLon(site.lon)}` : subject.label;
+    if (phase === "flying") return `Flying the descent to ${at}, on the kernel's own clock.`;
+    return `On ${subject.label} at ${at}: the ground is the kernel's to ${near ? Math.round(near.spacing_m) : "?"} m.${reason ? ` Drawn on ${reason}.` : ""}`;
+  });
+  /** Home on the ground: face north and level the view where you stand. */
+  const goHome = () => {
+    walk = { ...walk, yaw: Math.PI / 2, pitch: -0.05 };
+  };
+  $effect(() => {
+    if (!framed || !ctx) return;
+    ctx.workspace.frame = { words: frameWords, refining: planning || phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx, time: null, campaignClock: true, ...(phase === "down" ? { home: goHome } : {}), ...(inside ? { depths: true } : {}) };
+  });
+  $effect(() => () => {
+    if (framed && ctx) ctx.workspace.frame = null;
+  });
+  const cardKind = $derived(grounded ? (phase === "flying" ? "Landing" : "On the ground") : "Landing site");
 </script>
 
 {#snippet hourControls()}
@@ -1832,32 +1904,90 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
+{#snippet siteCard()}
+  {#if !framed}<h3>{watching ? `Landing on ${subject?.label}` : `Where to land on ${subject?.label}`}</h3>{/if}
+  {#if choosing}
+    {#if watching}<p class="quiet">The game master has chosen where to land; this screen follows.</p>{:else}<p class="quiet">Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.</p>{/if}
+    {#if !watching}
+    <ul class="marks">
+      {#each landmarks.slice(0, 12) as l (l.id)}
+        <li><button onclick={() => pickLandmark(l)} class:on={site?.label === (l.name ?? l.original_name)} data-landmark-row={l.id}>{l.name ?? l.original_name}<span class="quiet">{` ${l.kind}${l.remarkable.length ? `, ${l.remarkable[0]}` : ""}`}</span></button></li>
+      {/each}
+      {#if !landmarks.length}<li class="quiet">Reading the landscape's names…</li>{/if}
+    </ul>
+    {/if}
+  {/if}
+  {#if site}
+    <div class="verdict" data-verdict-card data-worst={worst}>
+      <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
+      {#if choosing}
+        {#if watching}
+          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : "the party's ship"}</p>
+        {:else}
+        <label class="lander">Lander
+          <select bind:value={landerPick} data-lander>
+            {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
+            {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
+          </select>
+        </label>
+        {/if}
+      {/if}
+      {#if planning}<p class="quiet">Planning the descent…</p>{/if}
+      {#if planFailed}<p class="quiet">{planFailed}</p>{/if}
+      {#if plan}
+        <p class="says {worst}"><strong>{DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict}</strong>: {plan.descent.outcome.method.replace(/-/g, " ")}, {fmtT(plan.descent.outcome.duration_s)} from {fmtM(plan.entry.altitude_m)} up, peak {plan.descent.outcome.peak_g.toFixed(1)} g.</p>
+        <ul class="hazards">
+          {#each plan.hazards as z (z.kind)}<li class={z.level} data-hazard={z.kind} data-level={z.level}><span class="lv">{z.level}</span> {z.kind}: {z.why}</li>{/each}
+        </ul>
+        <details><summary>How the site was read</summary><ul>{#each plan.site.why as y, i (i)}<li>{y}</li>{/each}{#each plan.descent.outcome.why as y, i (i)}<li>{y}</li>{/each}</ul></details>
+        {#if choosing}
+          {#if !watching}<div class="times" data-times>{@render hourControls()}</div>{/if}
+          {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={() => land()} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
+        {/if}
+        {#if groundFailed}<p class="quiet">{groundFailed}</p>{/if}
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet groundNote()}
+  <p class="note quiet" data-ground-note>
+    The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}{backUp ? ", and on up back to where you came down from" : ""}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
+    {#if openings.length}{openings.length} cave opening{openings.length === 1 ? "" : "s"} lie within 25 km (the kernel's cave survey){#if solids.length}: the ground is open over each, and the passages under it can be walked into{:else}: each is cut down to its passage's floor{/if}.{/if}
+    {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
+    {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
+    {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
+    {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.
+  </p>
+{/snippet}
+
+<section class="surface" class:framed bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
+  <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} first={inside.first} />
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} first={inside.first} depth={el("depth")} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}
     <!-- Always a picture (DN5): the world's own map with the place marked, while the ground there is read. -->
-    <div class="arriving" data-arriving>
+    <div class="arriving" style:right={framed ? `${cardRoom}px` : undefined} data-arriving>
       {#if tiles}
         {@const p = toMap(arriving.lat, arriving.lon)}
-        <div class="map">
+        <div class="map" style:width={mapPx ? `${mapPx}px` : undefined}>
           <canvas bind:this={mapCanvas}></canvas>
           <span class="site" style:left="{p.x}%" style:top="{p.y}%" data-site-mark></span>
         </div>
       {/if}
-      <p class="quiet">Coming down over {fmtLat(arriving.lat)}, {fmtLon(arriving.lon)} at {fmtM(arriving.height_m)}: reading the ground there…</p>
+      {#if !framed}<p class="quiet">Coming down over {fmtLat(arriving.lat)}, {fmtLon(arriving.lon)} at {fmtM(arriving.height_m)}: reading the ground there…</p>{/if}
     </div>
   {:else if !tiles}
     <p class="quiet">Reading {subject.label}'s surface…</p>
-  {:else if phase === "choose" || phase === "loading"}
-    <div class="choose">
-      <div class="map" role="button" tabindex="0" aria-label="Press anywhere on {subject.label} to land there" onclick={pickMap} onkeydown={() => {}} data-site-map>
+  {:else if choosing}
+    <div class="choose" style:right={framed ? `${cardRoom}px` : undefined}>
+      <div class="map" style:width={mapPx ? `${mapPx}px` : undefined} role="button" tabindex="0" aria-label="Press anywhere on {subject.label} to land there" onclick={pickMap} onkeydown={() => {}} data-site-map>
         <canvas bind:this={mapCanvas}></canvas>
         {#each pins as l (l.id)}
           {@const p = toMap(l.lat_deg, l.lon_deg)}
@@ -1868,80 +1998,48 @@
           <span class="site" style:left="{p.x}%" style:top="{p.y}%" data-site-mark></span>
         {/if}
       </div>
-      <aside class="card">
-        <h3>{watching ? `Landing on ${subject.label}` : `Where to land on ${subject.label}`}</h3>
-        {#if watching}<p class="quiet">The game master has chosen where to land; this screen follows.</p>{:else}<p class="quiet">Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.</p>{/if}
-        {#if !watching}
-        <ul class="marks">
-          {#each landmarks.slice(0, 12) as l (l.id)}
-            <li><button onclick={() => pickLandmark(l)} class:on={site?.label === (l.name ?? l.original_name)} data-landmark-row={l.id}>{l.name ?? l.original_name}<span class="quiet"> {l.kind}{l.remarkable.length ? `, ${l.remarkable[0]}` : ""}</span></button></li>
-          {/each}
-          {#if !landmarks.length}<li class="quiet">Reading the landscape's names…</li>{/if}
-        </ul>
-        {/if}
-        {#if site}
-          <div class="verdict" data-verdict-card data-worst={worst}>
-            <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
-            {#if watching}
-              <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : "the party's ship"}</p>
-            {:else}
-            <label class="lander">Lander
-              <select bind:value={landerPick} data-lander>
-                {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
-                {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
-              </select>
-            </label>
-            {/if}
-            {#if planning}<p class="quiet">Planning the descent…</p>{/if}
-            {#if planFailed}<p class="quiet">{planFailed}</p>{/if}
-            {#if plan}
-              <p class="says {worst}"><strong>{DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict}</strong>: {plan.descent.outcome.method.replace(/-/g, " ")}, {fmtT(plan.descent.outcome.duration_s)} from {fmtM(plan.entry.altitude_m)} up, peak {plan.descent.outcome.peak_g.toFixed(1)} g.</p>
-              <ul class="hazards">
-                {#each plan.hazards as z (z.kind)}<li class={z.level} data-hazard={z.kind} data-level={z.level}><span class="lv">{z.level}</span> {z.kind}: {z.why}</li>{/each}
-              </ul>
-              <details><summary>How the site was read</summary><ul>{#each plan.site.why as y, i (i)}<li>{y}</li>{/each}{#each plan.descent.outcome.why as y, i (i)}<li>{y}</li>{/each}</ul></details>
-              {#if !watching}<div class="times" data-times>{@render hourControls()}</div>{/if}
-              {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={() => land()} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
-              {#if groundFailed}<p class="quiet">{groundFailed}</p>{/if}
-            {/if}
-          </div>
-        {/if}
-      </aside>
+      {#if !framed}<aside class="card">{@render siteCard()}</aside>{/if}
     </div>
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={focusGround} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={focusGround} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}
+        <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
+             and scale; height and caves the depth; the air, wind and sea the outside; landmarks the names. -->
         <div class="hud" data-surface-hud>
-          <span>{compass} {Math.round(headingNow)}°</span>
-          <span>{fmtM(eyeNow[2] - siteZ)} above the site</span>
-          <span>{fmtM(fromSite)} from it</span>
-          <span>horizon {fmtM(horizon)}</span>
-          {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}
-          {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}
-          {#each nearMarks as m (m.l.id)}<span class="quiet">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}
+          {#if el("scale")}<span data-hud-el="scale">{compass} {Math.round(headingNow)}°</span>{/if}
+          {#if el("depth")}<span data-hud-el="depth">{fmtM(eyeNow[2] - siteZ)} above the site</span>
+            {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}{/if}
+          {#if el("scale")}<span>{fmtM(fromSite)} from it</span>
+          <span>horizon {fmtM(horizon)}</span>{/if}
+          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${Math.round(world.t_k - 273.15)} °C` : ""}</span>
+            {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
+          {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
         </div>
       {/if}
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
+        <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
+        <div class="map-layer" style:right={framed ? `${cardRoom}px` : undefined} onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
           <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} {places} {mayMark} onMark={markPlace} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
-        <div class="log" data-descent-log>
-          <p class="clock">T+{fmtT(flyT)} {#if tel}· {fmtM(tel.altitude_m)} · {Math.round(tel.speed_m_s)} m/s · {tel.phase}{/if}</p>
-          {#each events as e (e.t_s + e.kind)}<p>T+{fmtT(e.t_s)} {e.text}</p>{/each}
+        <div class="log" style:right={framed ? `${cardRoom + 8}px` : undefined} data-descent-log>
+          {#if el("landing")}
+            <p class="clock">T+{fmtT(flyT)} {#if tel}· {fmtM(tel.altitude_m)} · {Math.round(tel.speed_m_s)} m/s · {tel.phase}{/if}</p>
+            {#each events as e (e.t_s + e.kind)}<p>T+{fmtT(e.t_s)} {e.text}</p>{/each}
+          {/if}
           {#if !watching}<button onclick={skip} data-skip>Skip to the ground</button>{/if}
         </div>
       {:else if watching}
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
-        <div class="walk" data-walk-pad>
-          {#if phase === "down" && restWords}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
+        <div class="walk" style:left={framed ? `calc((100% - ${cardRoom}px) / 2)` : undefined} data-walk-pad>
+          {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
           <button onpointerdown={() => press("ArrowUp", true)} onpointerup={() => press("ArrowUp", false)} onpointerleave={() => press("ArrowUp", false)} aria-label="Walk forward" data-walk-forward>▲</button>
           <button onpointerdown={() => press("ArrowDown", true)} onpointerup={() => press("ArrowDown", false)} onpointerleave={() => press("ArrowDown", false)} aria-label="Walk back">▼</button>
@@ -1950,22 +2048,26 @@
           <label title="The lander's floodlamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
           <label title="Your own hand lamp, white light that shows the ground's own colours (L)"><input type="checkbox" bind:checked={carry} data-carry-lamp /> My lamp</label>
           {#if ctx?.session.setLight && lightParts["hand-lamp"]}<button onclick={setLampDown} title="Leave a lamp here, shining all round; it stays in the campaign's record" data-set-lamp>Set a lamp down</button>{/if}
-          {@render hourControls()}
           <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
           <button onclick={takeOff} data-take-off>Take off</button>
         </div>
       {/if}
     </div>
-    {#if phase === "flying" || phase === "down"}
-    <p class="note quiet" data-ground-note>
-      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}{backUp ? ", and on up back to where you came down from" : ""}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
-      {#if openings.length}{openings.length} cave opening{openings.length === 1 ? "" : "s"} lie within 25 km (the kernel's cave survey){#if solids.length}: the ground is open over each, and the passages under it can be walked into{:else}: each is cut down to its passage's floor{/if}.{/if}
-      {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
-      {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
-      {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
-      {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.
-    </p>
-    {/if}
+  {/if}
+  </div>
+  {#if framed && subject && subject.kind !== "star" && !inside && !failed && tiles}
+    <!-- The site's card (UF4): where to land and its verdict, then, once down, the hour and how the ground is drawn. -->
+    <div class="card-at">
+      <InfoPanel kind={cardKind} name={site?.label || (grounded ? subject.label : `Where to land on ${subject.label}`)} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+        {@render siteCard()}
+        {#if grounded}
+          <section class="times" data-times>{@render hourControls()}</section>
+          {@render groundNote()}
+        {/if}
+      </InfoPanel>
+    </div>
+  {:else if !framed && tiles && grounded}
+    {@render groundNote()}
   {/if}
 </section>
 
@@ -1974,6 +2076,108 @@
     display: grid;
     gap: var(--sse-space-2, 8px);
     color: var(--sse-ink);
+  }
+  .picture {
+    position: relative;
+  }
+  /* The one frame (UF4): the map, the way down or the ground fill the frame's picture; the card overlays its right edge;
+     the rail is on the left (72 px) and the scale bar at the foot on the left. */
+  .surface.framed {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .framed .picture {
+    position: absolute;
+    inset: 0;
+  }
+  .framed .picture > p.quiet {
+    margin: 0;
+    padding: 24px 24px 24px 84px;
+  }
+  .framed .choose,
+  .framed .arriving {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: none;
+    padding: 24px 24px 40px 72px;
+    box-sizing: border-box;
+  }
+  .framed .map {
+    flex: none;
+  }
+  .framed .godown-at {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    padding: 12px 24px 24px 84px;
+    box-sizing: border-box;
+  }
+  .framed .stage {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+  .framed .stage.hidden {
+    display: none;
+  }
+  .framed .hud {
+    left: 84px;
+    top: 12px;
+    bottom: auto;
+  }
+  .framed .walk {
+    bottom: 10px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 200px);
+  }
+  .card-at {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .card-at > :global(*) {
+    pointer-events: auto;
+  }
+  .card-at .verdict,
+  .card-at .times,
+  .card-at .note {
+    margin-top: 10px;
+  }
+  /* A phone (UF5 makes the sheets): the picture keeps most of the screen and the card follows it in the page. */
+  @media (max-width: 760px) {
+    .surface.framed {
+      position: static;
+    }
+    .framed .picture {
+      position: relative;
+      height: 62dvh;
+    }
+    .framed .choose,
+    .framed .arriving {
+      padding: 12px;
+    }
+    .framed .walk {
+      max-width: calc(100% - 24px);
+    }
+    /* The frame's scale bar sits at the page's foot on a phone: the card ends clear of it, so Land is never under it. */
+    .card-at {
+      position: static;
+      display: block;
+      padding: 12px 12px 48px;
+    }
   }
   .choose {
     display: grid;

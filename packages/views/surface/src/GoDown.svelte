@@ -12,7 +12,9 @@
   import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable } from "../../../renderer/src/index.ts";
   import { pictureNow, say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
 
-  let { session, system, body, label, day, first, sunRadius = 0.001 }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number } = $props();
+  // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
+  // bar level over the picture, by its own tick.
+  let { session, system, body, label, day, first, sunRadius = 0.001, depth = true }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number; depth?: boolean } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -217,7 +219,7 @@
       <div class="view" bind:this={viewEl}>
         <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
-          <p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>
+          {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>{/if}
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}

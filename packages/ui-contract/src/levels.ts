@@ -25,6 +25,8 @@ export const LEVEL_WORDS: Record<Level, string> = {
   world: "World",
   ground: "Ground",
 };
+/** The last level's word on a world with no ground to stand on (21.2): entering it starts at the cloud tops. */
+export const DEPTHS_WORD = "Depths";
 
 /** The scale of today's places that stands behind a level (null: no view of its own yet). */
 export const LEVEL_SCALE: Record<Level, PlaceScale | null> = {
@@ -72,9 +74,10 @@ export interface LevelCell {
 /**
  * The line for a place. `steps` are the place line's steps (placeSteps: the chain above, and the trail below that the GM
  * came from); `world` is the body selected at a system or world when it is a world one can go to (its address and name);
- * `viewing` is the system on the chart, for when there is no place (the Workshop).
+ * `viewing` is the system on the chart, for when there is no place (the Workshop); `depths` says the world in view has
+ * no ground to stand on, so its last level reads Depths.
  */
-export function levelLine(here: Place | null, steps: readonly PlaceStep[], names: { system: string; world?: { address: string; name: string } | null; viewing?: string }): LevelCell[] {
+export function levelLine(here: Place | null, steps: readonly PlaceStep[], names: { system: string; world?: { address: string; name: string } | null; viewing?: string; depths?: boolean }): LevelCell[] {
   const at = levelOfPlace(here);
   const iAt = at ? LEVELS.indexOf(at) : -1;
   const step = (scale: PlaceScale, local = false) => steps.find((s) => s.scale === scale && !!s.local === local);
@@ -84,7 +87,9 @@ export function levelLine(here: Place | null, steps: readonly PlaceStep[], names
   // The world selected here wins over the one the GM came from: pick Jupiter at the system, and World is Jupiter.
   const world = names.world ?? (remembered?.place.world ? { address: remembered.place.world, name: remembered.label } : null);
   return LEVELS.map((level, i): LevelCell => {
-    const base = { level, word: LEVEL_WORDS[level], current: level === at, below: iAt >= 0 && i > iAt };
+    // The last level is the Depths on a world with no ground (21.2), once the view there has found that out.
+    const word = level === "ground" && names.depths ? DEPTHS_WORD : LEVEL_WORDS[level];
+    const base = { level, word, current: level === at, below: iAt >= 0 && i > iAt };
     switch (level) {
       case "web":
         return { ...base, name: "All strands", place: { scale: "web", system: sys, id: WHOLE_WEB_ID } };
