@@ -13,7 +13,7 @@
   import type { IdeaDraft } from "../../../agents/src/orac.ts";
   import { KNOWN_URL, STATE_WORDS, canSayStillBroken, codeLine, followsLine, stillBrokenTitle, keepReport, knownProblems, markReportsSeen, moved, newReportCode, refreshReports, type KeptReport } from "./my-reports.ts";
   import { connection, keepConnection, pairDevice, type Connected, type Pairing } from "../../../ui-contract/src/index.ts";
-  import { answerThroughExplorers, explorersRefresher, sendThroughExplorers } from "./through-explorers.ts";
+  import { answerThroughExplorers, explorersRefresher, sendFileThroughExplorers, sendThroughExplorers } from "./through-explorers.ts";
   import { BOARD_URL, DISCUSSIONS_URL, REPORT_KINDS, contextText, issueUrl, kindOf, readAwayNotice, titleFrom, type ReportContext, type ReportKind } from "./report.ts";
 
   // Two Help pages share the sheet (Alex, 16 Dec 2026: an idea is a page of its own, not hidden under problems):
@@ -69,6 +69,9 @@
   let sending = $state(false);
   let said = $state<string | null>(null);
   let problem = $state<string | null>(null);
+  // A save or other file sent privately with the report (Explorers D-118; Alex 21 Dec 2026): only through Explorers.
+  let file = $state<File | null>(null);
+  let fileBox: HTMLInputElement | undefined = $state();
   // My reports and Known problems (FB3): read from GitHub's public data as the page opens; looking marks them seen.
   let mine = $state<KeptReport[]>([]);
   let changed = $state<Set<string>>(new Set());
@@ -137,8 +140,22 @@
       return void (problem = `${got.why} You can still open it on GitHub.`);
     }
     keepReport(code, d.title, new Date(), "explorers");
-    mine = [{ code, title: d.title, sent: new Date().toISOString(), state: "queued", seen: "queued", via: "explorers" }, ...mine];
-    said = `Sent${linked.handle ? ` as ${linked.handle}` : ""}. Tars picks it up within a few hours; his replies show here, under Your reports.`;
+    let files: string[] | undefined;
+    let fileWhy = "";
+    if (file) {
+      sending = true;
+      const f = await sendFileThroughExplorers(linked.token, code, { name: file.name, bytes: file });
+      sending = false;
+      if (f.ok) files = [f.file.name];
+      else fileWhy = ` The file did not go: ${f.why}`;
+    }
+    mine = [{ code, title: d.title, sent: new Date().toISOString(), state: "queued", seen: "queued", via: "explorers", ...(files ? { files } : {}) }, ...mine];
+    said = `Sent${linked.handle ? ` as ${linked.handle}` : ""}${files ? ", with your file sent privately" : ""}. Tars picks it up within a few hours; his replies show here, under Your reports.`;
+    if (fileWhy) problem = `${fileWhy.trim()} Your report did go.`;
+    else {
+      file = null;
+      if (fileBox) fileBox.value = "";
+    }
     what = "";
     expected = "";
     titleTouched = false;
@@ -189,6 +206,7 @@
                 <button type="button" onclick={() => void sendAnswer(r)} disabled={answer.trim().length < 2}>Send answer</button>
               </span>
             {/if}
+            {#if r.files?.length}<span class="why" data-report-files>Sent privately with it: {r.files.join(", ")}</span>{/if}
             {#if r.via && (r.notes ?? []).some((n) => n.from === "you" && !n.carried)}<span class="why">Your answer is waiting for Tars to carry it over.</span>{/if}
             {#if !idea && canSayStillBroken(r)}<button type="button" class="linkbtn" data-still-broken onclick={() => stillBroken(r)}>Still broken?</button>{/if}
           </li>
@@ -234,8 +252,16 @@
       <span>Details from the app</span>
       <textarea rows="7" class="mono" bind:value={details} data-report-details></textarea>
     </label>
-    <p class="note">No names, notes or campaign text are attached. Reports are public on GitHub (sent from here, under your Explorers handle), and so is any file you add there: leave out a save you would not share.</p>
+    <p class="note">No names, notes or campaign text are attached. Reports are public on GitHub (sent from here, under your Explorers handle), and so is any file you add there: send a save privately below instead.</p>
   </details>
+
+  {#if !idea}
+    <label class="field">
+      <span>A save or file that shows it (optional)</span>
+      <input type="file" bind:this={fileBox} data-report-file onchange={(e) => (file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null)} />
+    </label>
+    {#if file}<p class="note" data-report-file-note>Sent privately through Explorers with the report: only Alex and Tars can open it, it never goes on GitHub, and it is deleted after 30 days. It does not go with "open it on GitHub".</p>{/if}
+  {/if}
 
   <p class="send">
     {#if href}

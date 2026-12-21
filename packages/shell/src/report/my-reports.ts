@@ -32,6 +32,8 @@ export interface KeptReport {
    */
   via?: "explorers";
   notes?: { from: "you" | "tars"; body: string; at: string; carried: boolean }[];
+  /** Names of files sent privately with it through Explorers (D-118 there): only Alex and Tars can open them. */
+  files?: string[];
   /** How many of Tars's replies the person has seen: a new one is a move too, whatever the state. */
   heard?: number;
 }

@@ -24,6 +24,8 @@ export interface ExplorersReport {
   number: number | null;
   url: string | null;
   notes: { from: "you" | "tars"; body: string; at: string; carried: boolean }[];
+  /** Files sent privately with it (Explorers D-118): names only, since only Alex and Tars can open them. */
+  files?: { name: string; size: number; at: string }[];
 }
 
 type Fetch = typeof fetch;
@@ -73,6 +75,31 @@ export async function sendThroughExplorers(token: string, d: ReportDraft, code: 
   return { ok: true, report: a.json.report as ExplorersReport };
 }
 
+/**
+ * Send a file privately with a report (Explorers D-118): a save or anything else that shows the problem. It goes into
+ * Explorers' private store, never on GitHub; only Alex and Tars can open it, and it is deleted after 30 days. The raw
+ * bytes go as the body (a cross-origin form post would be refused), the name, report code and note in the address.
+ */
+export async function sendFileThroughExplorers(token: string, code: string, file: { name: string; bytes: Blob | ArrayBuffer | Uint8Array }, note = "", get: Fetch = fetch): Promise<Answer<{ file: { id: string; name: string; size: number } }>> {
+  const q = new URLSearchParams({ name: file.name.slice(0, 200), code, ...(note.trim() ? { note: note.trim().slice(0, 1000) } : {}) });
+  try {
+    const r = await get(`${EXPLORERS_ORIGIN}/api/v4/feedback/file?${q}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" },
+      body: file.bytes as BodyInit,
+    });
+    const json = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+    if (r.status !== 200 || !json?.ok) {
+      const no = refusal({ status: r.status, json });
+      // Explorers before 0.84.0 has no such route.
+      return r.status === 404 && typeof json?.message !== "string" ? { ...no, why: "Explorers is not taking files yet (its update has not reached the site)." } : no;
+    }
+    return { ok: true, file: json.file as { id: string; name: string; size: number } };
+  } catch (e) {
+    return { ok: false, why: `Explorers could not be reached (${(e as Error).message}).` };
+  }
+}
+
 /** Everything this account sent through Explorers, from any device or the site, newest first. */
 export async function readThroughExplorers(token: string, get: Fetch = fetch): Promise<Answer<{ reports: ExplorersReport[] }>> {
   const a = await call(token, "/api/v4/feedback", get);
@@ -103,6 +130,7 @@ export function mergeExplorers(kept: readonly KeptReport[], theirs: readonly Exp
       state: asState(e.state),
       bin: e.bin,
       notes: e.notes,
+      ...(e.files?.length ? { files: e.files.map((f) => f.name) } : {}),
       ...(e.number ? { number: e.number } : {}),
       ...(e.url ? { url: e.url } : {}),
       ...(lastTars ? { why: firstWords(lastTars.body) } : {}),
