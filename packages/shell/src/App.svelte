@@ -3208,8 +3208,9 @@
       {/key}
     </div>
     <footer class="area-ruler" aria-label="Time" bind:offsetHeight={rulerH}>
-      {#if framed}
-        <!-- The one frame's time bar (UF1) in the ruler's place: the level's own time, by jog, run and shuttle. -->
+      {#if framed && !ws.frame?.campaignClock}
+        <!-- The one frame's time bar (UF1) in the ruler's place: the level's own time, by jog, run and shuttle. A level
+             whose time is the campaign's own clock (World, UF3) keeps the ruler or the Play desk's clock below. -->
         <div class="ruler-view">{#if ws.frame?.time}<TimeBar time={ws.frame.time} />{/if}</div>
       {:else if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}

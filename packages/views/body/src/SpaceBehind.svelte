@@ -16,6 +16,8 @@
     lon,
     lat,
     size,
+    width,
+    height,
     ready = true,
     long = true,
     axes = null,
@@ -26,6 +28,10 @@
     lon: number;
     lat: number;
     size: number;
+    /** A picture that is not the globe's square (the World level's whole frame, UF3): its CSS pixels, the field still
+     * reckoned across the shorter side and centred, so the stars sit as they did behind the globe's square. */
+    width?: number;
+    height?: number;
     ready?: boolean;
     /** False: as the eye sees beside a sunlit world, the stars fade as they really do. */
     long?: boolean;
@@ -59,7 +65,11 @@
     });
   });
   // The picture's pixels: the drawn size times the screen's density, capped so a large globe stays cheap.
-  const px = $derived(Math.max(1, Math.min(SHARP_MAX, Math.round(size * (typeof devicePixelRatio === "number" ? devicePixelRatio : 1)))));
+  const cssW = $derived(width ?? size);
+  const cssH = $derived(height ?? size);
+  /** Device pixels per CSS pixel for the sharp picture: the screen's density, capped so its longer side is SHARP_MAX. */
+  const density = $derived(Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, SHARP_MAX / Math.max(1, cssW, cssH)));
+  const px = $derived(Math.max(1, Math.round(Math.max(cssW, cssH) * density)));
   // A turn of a fifth of a degree or more asks for a new picture.
   const turn = $derived(`${Math.round(lon * 5)}|${Math.round(lat * 5)}`);
 
@@ -86,11 +96,15 @@
       later = setTimeout(ask, MOVING_MS - (now - paintedAt));
       return;
     }
+    // The longer side is n pixels; a picture that is not square keeps its shape.
     const n = moving ? Math.min(px, MOVING_PX) : px;
-    if (c.width !== n) c.width = c.height = n;
+    const side = Math.max(cssW, cssH, 1);
+    const nw = Math.max(1, Math.round((n * cssW) / side));
+    const nh = Math.max(1, Math.round((n * cssH) / side));
+    if (c.width !== nw || c.height !== nh) ((c.width = nw), (c.height = nh));
     const g = c.getContext("2d");
     if (!g) return;
-    const img = g.createImageData(n, n);
+    const img = g.createImageData(nw, nh);
     paintSpaceBehind(img, stars ? sky : null, lon, lat, { long, axes });
     g.putImageData(img, 0, 0);
     paintedAt = now;
@@ -106,6 +120,8 @@
     void canvas;
     void sky;
     void px;
+    void cssW;
+    void cssH;
     void long;
     void axes;
     void stars;
@@ -124,7 +140,7 @@
   });
 </script>
 
-<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} style:width="{size}px" style:height="{size}px"></canvas>
+<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} style:width="{cssW}px" style:height="{cssH}px"></canvas>
 
 <style>
   .space {

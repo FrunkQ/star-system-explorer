@@ -52,6 +52,10 @@ export interface FrameFill {
   m_per_px?: number | null;
   /** The level's time, or null where the level has none of its own yet. */
   time?: FrameTime | null;
+  /** The level's time is the campaign's own clock in human time (the World level, UF3, until the time pipeline's
+   * happenings give it marks: eclipses and seasons ahead, design 14.9): the frame keeps the time ruler, or the Play
+   * desk's clock, in the time bar's place. */
+  campaignClock?: boolean;
   /** The tool rail's Home: ring home and level the view. Absent: Home is quiet here. */
   home?: () => void;
 }

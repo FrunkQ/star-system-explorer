@@ -10,7 +10,7 @@ import { withZones } from "./globe-zones.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
-import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
+import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, withGrid, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
 import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
@@ -81,6 +81,9 @@ export interface GlobeRunOptions {
   /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
    * its relief picture. Null or absent: the recipe's picture. */
   wire?: GlobeLook["wire"];
+  /** The HUD's Grid (one render engine design 19.2): true lays the graticule over the globe in every style, false takes
+   * the recipe's own away; null or absent leaves the recipe as it is. Presentation only. */
+  grid?: boolean | null;
 }
 
 export interface GlobeStatus {
@@ -110,6 +113,9 @@ export interface GlobeStatus {
   /** Sharpen at rest (VP5): moving, waiting to rest, sharpening, or sharp; and frames averaged so far. */
   rest: RestState;
   rest_frames: number;
+  /** The globe's radius as a share of half the drawn square (the camera frames the air, rings and aurora too), for a
+   * scale bar: metres per pixel = radius / (size_px / 2 × this). */
+  radius_share: number;
 }
 
 export interface GlobeRun {
@@ -270,7 +276,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       govKey = key;
     }
     const level = o.governor ? gov.level : 0;
-    return { ...r, plan: plan(r.doc, o.library, startTier, level, o.knobs), budget };
+    return { ...r, plan: withGrid(plan(r.doc, o.library, startTier, level, o.knobs), o.grid), budget };
   }
 
   /** The surface to show now: the prepared tiles, recoloured by a time lapse, a face or the weather. */
@@ -307,6 +313,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     return shown;
   }
 
+  /** Half the width the last GPU frame's camera took in, in globe radii (the scale bar's share). */
+  let halfWidth = 1;
   // What the last frame drew, for the 2D painter and the status.
   let drawn: { pl: Plan; surface: Prepared; airNow: AirRender | null; auNow: AuroraDraw | null; auPass: Record<string, unknown> | undefined } | null = null;
 
@@ -328,11 +336,13 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       spinFrom ??= { t: f.now, lon };
       lon = (((spinFrom.lon + ((f.now - spinFrom.t) / 1000) * 12) % 360) + 360) % 360;
     }
-    const pl = f.atRest && f.backend !== "canvas2d" && cur.doc.tiers.includes("still") ? plan(cur.doc, o.library, "still", 0, o.knobs) : cur.plan;
+    const pl = f.atRest && f.backend !== "canvas2d" && cur.doc.tiers.includes("still") ? withGrid(plan(cur.doc, o.library, "still", 0, o.knobs), o.grid) : cur.plan;
     const l = look(pl);
     if (!l) return null;
     drawn = l;
-    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1 });
+    const sc = globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? underWorn(stored) : stored, wire: o.wire ?? null, exposure_scale: o.exposure_scale ?? 1 });
+    halfWidth = (sc.camera.ortho?.width ?? 2) / 2;
+    return sc;
   }
 
   function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {
@@ -407,6 +417,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       rest: lastStatus?.rest ?? "moving",
       rest_frames: lastStatus?.rest_frames ?? 0,
       aurora_note: auroraNote(auPass, drawn?.auNow ?? null),
+      // The 2D painter fills its square with the globe; the GPU frames whatever stands out round it.
+      radius_share: backend === "canvas2d" || !(halfWidth > 0) ? 1 : 1 / halfWidth,
     }));
   }
 

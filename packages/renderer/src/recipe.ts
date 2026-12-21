@@ -287,6 +287,17 @@ export function plan(doc: RecipeDoc, library: readonly PassSpec[], tier: Tier, l
   return { recipe: doc.id, asked: tier, tier: t, level: lv, render_scale: t === "text" ? 1 : scale, passes, reductions };
 }
 
+/** The HUD's Grid laid on a plan (one render engine design 19.2, "an element is written once and appears identically
+ * over True, Wireframe and Chart"): true adds the graticule where the recipe has none, false takes the recipe's away,
+ * null or undefined leaves the recipe as it is. The words-only tier has no lines to lay. */
+export function withGrid(pl: Plan, grid: boolean | null | undefined): Plan {
+  if (grid === null || grid === undefined) return pl;
+  const has = pl.passes.some((x) => x.pass === "graticule");
+  if (!grid) return has ? { ...pl, passes: pl.passes.filter((x) => x.pass !== "graticule") } : pl;
+  if (has || pl.tier === "text") return pl;
+  return { ...pl, passes: [...pl.passes, { id: "hud-grid", pass: "graticule", kind: "overlay", params: { spacing_deg: 30, opacity: 0.3 } }] };
+}
+
 /**
  * Estimated milliseconds a frame of the plan takes at `pixels` output pixels
  * (render scale applied here), with a per-tier device factor (absent: the

@@ -807,7 +807,7 @@ The old diagrammatic views of SSE3 are not brought back as views. What they show
 ### 20.3 Who would build it
 
 - UR6 (systems and worlds on the tree) already builds the world summary and its drawing; the detail ceiling is one more input to its refine test.
-- UF3 (World into the frame) adds the Lens entry.
+- UF3 (World into the frame) adds the Lens entry. UF3 (21 Dec 2026) left it to UR6: the entry would offer a plain sphere that no code draws yet, and a control never promises what the picture does not do (`handover/packages/UF3.md`).
 - The 2D canvas quality keeps working as merged until UR6, then reads the same summary instead of its own plain picture.
 
 ### 20.4 Question

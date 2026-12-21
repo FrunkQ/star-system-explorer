@@ -289,7 +289,6 @@
     position: relative;
     height: 100%;
   }
-  .stage[data-screen="body"] .area-chart,
   .stage[data-screen="cutaway"] .area-chart,
   .stage[data-screen="compare"] .area-chart,
   .stage[data-screen="life"] .area-chart {
@@ -332,7 +331,6 @@
   .stage[data-viewbar] .undo-note {
     top: calc(var(--viewbar-h, 68px) + 16px);
   }
-  .stage[data-viewbar][data-screen="body"] .area-chart,
   .stage[data-viewbar][data-screen="cutaway"] .area-chart,
   .stage[data-viewbar][data-screen="compare"] .area-chart,
   .stage[data-viewbar][data-page] .area-chart {
@@ -451,13 +449,12 @@
     .stage:not([data-screen="system"]) .area-chart .fill {
       overflow: auto;
     }
-    .stage:is([data-screen="physics"], [data-screen="body"], [data-screen="cutaway"], [data-screen="compare"], [data-screen="life"], [data-page]) .area-chart {
+    .stage:is([data-screen="physics"], [data-screen="cutaway"], [data-screen="compare"], [data-screen="life"], [data-page]) .area-chart {
       height: auto;
     }
-    .stage:is([data-screen="physics"], [data-screen="body"], [data-screen="cutaway"], [data-screen="compare"], [data-screen="life"], [data-page]) .area-chart .fill {
+    .stage:is([data-screen="physics"], [data-screen="cutaway"], [data-screen="compare"], [data-screen="life"], [data-page]) .area-chart .fill {
       position: relative;
     }
-    .stage[data-screen="body"] .area-chart,
     .stage[data-screen="cutaway"] .area-chart,
     .stage[data-screen="compare"] .area-chart,
     .stage[data-screen="life"] .area-chart,

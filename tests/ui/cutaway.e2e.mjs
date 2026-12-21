@@ -1,6 +1,6 @@
 // V6 cutaway in a real browser, against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/cutaway.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// Open the Solar System, pick Earth, open the Body screen: the cut shows the
+// Open the Solar System, pick Earth, open the Cutaway (a way of looking in the World level's list since UF3): the cut shows the
 // stack the kernel builds from Earth's own results (air, ocean under the
 // basins, crust, mantle, the metal core with its dynamo, a water cloud deck),
 // and the ladder lists them as the kernel words them, with the kernel's notes
@@ -30,7 +30,7 @@ try {
     collectErrors(gm, errors);
     await openSol(gm);
     await pick(gm, "Earth");
-    await go(gm, "body");
+    await go(gm, "cutaway");
     await view(gm, "View style", "Chart");
     const cut = gm.locator("[data-cutaway]");
     await gm.waitForSelector('[data-cutaway^="u:"][data-source="built"]', { timeout: 60000 });
@@ -67,7 +67,7 @@ try {
     // Jupiter: no cutaway before; now its decks sit about its 1 bar level over the deep envelope.
     await go(gm, "system");
     await pick(gm, "Jupiter");
-    await go(gm, "body");
+    await go(gm, "cutaway");
     await gm.waitForFunction(() => document.querySelector("[data-cutaway]")?.getAttribute("data-cutaway")?.startsWith("u:") && /Jupiter/.test(document.querySelector("[data-cutaway] .ladder")?.getAttribute("aria-label") ?? ""), null, { timeout: 60000 });
     assert.equal(await cut.locator('[data-shell="envelope"]').count(), 1);
     assert.match(await cut.locator(".ladder").innerText(), /Ammonia ice, cloud deck/);
@@ -79,7 +79,7 @@ try {
     collectErrors(phone, errors);
     await openSol(phone);
     await pick(phone, "Earth");
-    await go(phone, "body");
+    await go(phone, "cutaway");
     await view(phone, "View style", "Chart");
     await phone.waitForSelector('[data-cutaway^="u:"][data-source="built"]', { timeout: 60000 });
     assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "no sideways scroll at phone width");

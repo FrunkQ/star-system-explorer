@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { checkRecipe, estimateMs, maxLevel, pickRecipe, plan, stepsFrom, type RecipeDoc } from "../src/recipe.ts";
+import { checkRecipe, estimateMs, maxLevel, pickRecipe, plan, stepsFrom, withGrid, type RecipeDoc } from "../src/recipe.ts";
 import { LIBRARY } from "../src/passes.ts";
 
 const dir = new URL("../src/recipes/", import.meta.url);
@@ -105,4 +105,21 @@ test("a recipe that cannot run on a tier hands over to one of its family that ca
   assert.equal(pickRecipe(SHIPPED, "survey-contours", "gpu-high")?.doc.id, "true-colour");
   assert.equal(pickRecipe(SHIPPED, "survey-contours", "still")?.doc.id, "survey-relief");
   assert.equal(pickRecipe(SHIPPED, "no-such-recipe", "canvas"), null);
+});
+
+test("the HUD's grid is one tick over every recipe (UF3): on lays the graticule where there is none, off takes the recipe's away", () => {
+  const grat = (p: ReturnType<typeof plan>) => p.passes.filter((x) => x.pass === "graticule").length;
+  const chart = plan(relief(), LIBRARY, "gpu-basic");
+  assert.equal(grat(chart), 1, "the survey relief carries its own graticule");
+  assert.equal(grat(withGrid(chart, false)), 0);
+  assert.equal(grat(withGrid(chart, true)), 1, "never a second one");
+  assert.equal(withGrid(chart, null), chart, "no choice leaves the recipe as it is");
+  const trueDoc = SHIPPED.find((r) => r.id === "true-colour")!;
+  const tru = plan(trueDoc, LIBRARY, trueDoc.tiers.includes("gpu-basic") ? "gpu-basic" : trueDoc.tiers[0]!);
+  assert.equal(grat(tru), 0, "True draws no grid of its own");
+  const on = withGrid(tru, true);
+  assert.equal(grat(on), 1);
+  assert.equal(on.passes.find((x) => x.pass === "graticule")!.kind, LIBRARY.find((x) => x.id === "graticule")!.kind);
+  const text = plan(relief(), LIBRARY, "text");
+  assert.equal(grat(withGrid(text, true)), 0, "words have no lines");
 });

@@ -26,9 +26,9 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | Between stars | Voyages | ✓ | —15 | —13 | —14 | Above | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sky from a world | Window | —16 | —16 | ✓ | —14 | Above, Tilted, Edge-on, Free | Readable | as one piece | ✓ | ✓ | —3 | —4 | —5 | —6 | —17 |
-| World | Body (globe) | ✓ | —18 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | as one piece | ✓ | —19 | —19 | —19 | —19 | ✓ | ✓ |
-| On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | as one piece | ✓ | —20 | —20 | —20 | —20 | —21 | —7 |
-| Inside a world | Cutaway | ✓ | —22 | —13 | —14 | Above | Readable, Real | as one piece | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
+| World | Body (globe) | ✓ | —1 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Grid and scale rings | ✓ | —18 | —18 | —18 | —18 | ✓ | ✓ |
+| On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | as one piece | ✓ | —19 | —19 | —19 | —19 | —20 | —7 |
+| Inside a world | Cutaway | ✓ | —21 | —13 | —14 | Above | Readable, Real | as one piece | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Down a lava tube | Caves | not built yet: the kernel's lava tubes (survey_caves) drawn underground come after the walk |
 
@@ -51,8 +51,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 15. Voyages are charted flat for now.
 16. The window shows the real sky: True draws it.
 17. Composite is coming to this view: it draws one band at a time for now.
-18. The globe is already 3D: Chart draws it.
-19. The globe is drawn in visible light for now.
-20. The ground is drawn in visible light for now.
-21. The field at the ground is not drawn yet: the Globe's Mag shows the world's field.
-22. The cutaway is a slice: it is drawn flat.
+18. The globe is drawn in visible light for now.
+19. The ground is drawn in visible light for now.
+20. The field at the ground is not drawn yet: the Globe's Mag shows the world's field.
+21. The cutaway is a slice: it is drawn flat.

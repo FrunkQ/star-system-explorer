@@ -271,7 +271,10 @@ function wireScene(g: GlobeLook, w: NonNullable<GlobeLook["wire"]>): { scene: St
         { lines: segmentsSeen(gw.contours, frame), colour: w.faint, spots: "none" as const },
         { lines: segmentsSeen(gw.coast, frame), colour: w.coast, spots: "none" as const },
       ];
-  const scene: StageScene = { look: "lines", items: [item], rings: [], ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
+  // The HUD's Grid (design 19.2) over the lines too, where the plan carries the graticule.
+  const grat = g.plan.passes.find((x) => x.pass === "graticule")?.params;
+  const rings = grat ? graticule(frame, num(grat.spacing_deg, 30), num(grat.opacity, 0.3)).map((r) => ({ ...r, colour: w.faint })) : [];
+  const scene: StageScene = { look: "lines", items: [item], rings, ground: w.ground, wire: { look: w.look, line: w.line, light: [-0.6, 0.5, 0.9], lines } };
   return { scene, camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: 2.04, height: 2.04, near: 0.1, far: 10 } } };
 }
 
