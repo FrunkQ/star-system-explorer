@@ -116,6 +116,27 @@ export async function depth(page, name) {
   await page.waitForFunction((d) => document.querySelector(".app")?.getAttribute("data-depth") === d, name.toLowerCase());
 }
 
+/** On a phone the frame's chips fold into one View button (UF5): open it, as a person must, so its choices can be pressed. */
+async function unfold(page) {
+  const fold = page.locator("[data-chips-fold]");
+  if ((await fold.count()) && (await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+}
+
+/** Open the frame's card where it is a tab (on a phone it is a sheet that waits for a press, UF5). Already open: nothing. */
+export async function openCard(page, timeout = 15000) {
+  const tab = page.locator("[data-panel-tab]");
+  await page.locator("[data-panel-tab], [data-info-panel]").first().waitFor({ timeout });
+  if (await tab.count()) await tab.first().click();
+  await page.locator("[data-info-panel]").waitFor({ timeout: 15000 });
+}
+
+/** Open a player's screen's More (UF5): its theme, symbols, screen effects and performance readout. Already open: nothing. */
+export async function seatMore(page) {
+  const b = page.locator("[data-seat-more]");
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+  await page.locator("[data-seat-menu]").waitFor();
+}
+
 /**
  * Open one of the camera bar's boxes (CB1) and give back the box: "hud" (HUD, its elements, Field, Sky) or "sensor"
  * (the sensor panel: the spectrum and the Lens switch, with Composite's ticks). The sensor is on the full bar, so a
@@ -123,6 +144,9 @@ export async function depth(page, name) {
  */
 export async function cameraBox(page, which, scope = page.locator("[data-camera-bar]").first()) {
   // The one frame (UF1c, one render engine design 19.2.3): the HUD is its own chip on the line under the picture.
+  if (which === "hud") await unfold(page);
+  const sheet = page.locator('[data-chips-sheet] [data-chip-tray="hud"] [data-hud-fields]');
+  if (which === "hud" && (await sheet.count())) return sheet;
   const hudChip = page.locator('[data-frame-chips] [data-frame-chip="HUD"]');
   if (which === "hud" && (await hudChip.count())) {
     if ((await hudChip.first().getAttribute("aria-expanded")) !== "true") await hudChip.first().click();
@@ -147,6 +171,13 @@ export async function cameraBox(page, which, scope = page.locator("[data-camera-
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
   let g = scope.getByRole("group", { name: group, exact: true });
   let box = null;
+  if (group !== "Lens" && group !== "Relief") await unfold(page);
+  // On a phone the View sheet shows every chip's options at once (UF5); a tick leaves it open, so it is folded again.
+  if (await page.locator("[data-chips-sheet]").count()) {
+    await page.locator("[data-chips-sheet]").getByRole("group", { name: group, exact: true }).getByRole("button", { name: option, exact: true }).click();
+    if (await page.locator("[data-chips-sheet]").count()) await page.locator("[data-chips-fold]").click();
+    return;
+  }
   // The one frame (UF1): the view controls are value chips; a chip opens its options in a tray, and a pick closes it.
   // Field and Sky are in the HUD chip's tray, after its list (one render engine design 19.2.3).
   const inHud = (group === "Field" || group === "Sky") && !(await page.locator(`[data-frame-chips] [data-frame-chip="${group}"]`).count());

@@ -8,7 +8,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { depth, go, more } from "./nav.mjs";
+import { depth, go, more, openCard } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -43,6 +43,7 @@ async function openHeat(page, world) {
   // At a world's own scale the pick goes to it, and its name is the line's title.
   await page.waitForFunction((w) => [...document.querySelectorAll(".place [data-crumb], .place h1.title")].some((c) => c.textContent?.trim() === w), world, { timeout: 20000 });
   await go(page, "body");
+  await openCard(page); // on a phone the world's card waits behind its name (UF5)
   const toggle = page.locator("[data-heat-toggle]");
   await toggle.waitFor({ timeout: 15000 });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();

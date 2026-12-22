@@ -2,12 +2,15 @@
      line under the picture. Each chip says its value; pressing it opens its options in a tray over the bottom edge of the
      picture, and a pick closes it. Then the camera bar (CB1): the Lens and Camera in its quiet pill and the shutter,
      always there. The HUD has its own chip (one render engine design 19.2.3), the one place for it at every level and
-     in every style; the camera bar in the frame carries no HUD box. The options and their sums are the one set of view controls' (ViewControls, view-controls.ts);
-     nothing is drawn on the picture. -->
+     in every style; the camera bar in the frame carries no HUD box. On a phone (17.9) the chips fold into one button,
+     View, which opens every chip's options at once in a sheet over the foot of the picture, so a choice is still two
+     presses. Players' screens have no camera (`camera` off). The options and their sums are the one set of view
+     controls' (ViewControls, view-controls.ts); nothing is drawn on the picture. -->
 <script lang="ts">
   import ViewControls from "./ViewControls.svelte";
   import CameraBar from "./CameraBar.svelte";
   import HudFields from "./HudFields.svelte";
+  import { onPhone } from "./phone.svelte.ts";
   import { hudBoxOffered, hudChipWord, hudList, viewOptions, type CameraMetered, type Level, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
@@ -20,6 +23,7 @@
     ontake,
     onblend,
     level = null,
+    camera = true,
   }: {
     spec: ViewControlsSpec;
     choice: ViewChoice;
@@ -31,6 +35,8 @@
     onblend?: (ask: { from: string; edit: boolean }) => void;
     /** The level in view (levels.ts), whose elements the HUD chip lists. */
     level?: Level | null;
+    /** Draw the camera bar after the chips. Off on a player's screen, which keeps no postcards. */
+    camera?: boolean;
   } = $props();
 
   const o = $derived(viewOptions(spec, choice));
@@ -56,39 +62,60 @@
   );
   let open = $state<Part | null>(null);
   let root = $state<HTMLElement | null>(null);
+  // The phone's one button: its chips are up until a press outside, Escape or the button itself.
+  let folded = $state(true);
   const pick = (c: ViewChoice) => {
     open = null;
+    folded = true;
     onchange(c);
   };
   $effect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => root && !root.contains(e.target as Node) && (open = null);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && (open = null);
+    if (!open && folded) return;
+    const shut = () => {
+      open = null;
+      folded = true;
+    };
+    const away = (e: PointerEvent) => root && !root.contains(e.target as Node) && shut();
+    // Escape puts this away and no more: it is taken before the page reads it as a step up a level.
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), shut());
     addEventListener("pointerdown", away, true);
-    addEventListener("keydown", esc);
+    addEventListener("keydown", esc, true);
     return () => {
       removeEventListener("pointerdown", away, true);
-      removeEventListener("keydown", esc);
+      removeEventListener("keydown", esc, true);
     };
   });
 </script>
 
-<div class="chips" bind:this={root} data-frame-chips data-style={o.shown.style} data-seen={o.shown.seen} data-band={o.composite ? "composite" : o.shown.band}>
+<div class="chips" class:with-camera={camera} bind:this={root} data-frame-chips data-style={o.shown.style} data-seen={o.shown.seen} data-band={o.composite ? "composite" : o.shown.band}>
+  {#if onPhone()}
+    {#if chips.length}<button type="button" class="chip" aria-expanded={!folded} data-chips-fold onclick={() => ((folded = !folded), (open = null))}><span class="k">View</span> {chips[0]!.value}</button>{/if}
+    {#if !folded}
+      <div class="tray sheet" data-chips-sheet>
+        {#each chips as c (c.part)}<div class="part" data-chip-tray={c.part}><span class="k">{CHIP_WORDS[c.part]}</span>{@render options(c.part)}</div>{/each}
+      </div>
+    {/if}
+  {:else}
+    {@render each()}
+    {#if open}<div class="tray" data-chip-tray={open}>{@render options(open)}</div>{/if}
+  {/if}
+  {#if camera}<div class="camera"><CameraBar {spec} {choice} {onchange} {metered} {zoom} {onzoom} {ontake} {onblend} {level} hud={false} opens="up" /></div>{/if}
+</div>
+
+{#snippet each()}
   {#each chips as c (c.part)}
     <button type="button" class="chip" aria-expanded={open === c.part} data-frame-chip={PART_NAMES[c.part]} onclick={() => (open = open === c.part ? null : c.part)}><span class="k">{CHIP_WORDS[c.part]}</span> {c.value}</button>
   {/each}
-  {#if open}
-    <div class="tray" data-chip-tray={open}>
-      {#if open === "hud"}
-        <!-- Ticks keep the tray open (several are often changed together); a quick choice closes it, as a pick does. -->
-        <HudFields {spec} {choice} {onchange} {level} onpicked={() => (open = null)} />
-      {:else}
-        <ViewControls {spec} {choice} onchange={pick} only={open} bar="none" />
-      {/if}
-    </div>
+{/snippet}
+
+{#snippet options(part: Part)}
+  {#if part === "hud"}
+    <!-- Ticks keep the tray open (several are often changed together); a quick choice closes it, as a pick does. -->
+    <HudFields {spec} {choice} {onchange} {level} onpicked={() => ((open = null), (folded = true))} />
+  {:else}
+    <ViewControls {spec} {choice} onchange={pick} only={part} bar="none" />
   {/if}
-  <div class="camera"><CameraBar {spec} {choice} {onchange} {metered} {zoom} {onzoom} {ontake} {onblend} {level} hud={false} opens="up" /></div>
-</div>
+{/snippet}
 
 <style>
   .chips {
@@ -125,5 +152,40 @@
     background: color-mix(in srgb, var(--sse-ground) 97%, transparent);
     border: var(--sse-line) solid var(--sse-ink);
     border-radius: var(--sse-radius);
+  }
+  .tray.sheet {
+    width: calc(100vw - 24px);
+    max-height: 50dvh;
+    box-sizing: border-box;
+    overflow: auto;
+    background: var(--sse-ground);
+  }
+  .part {
+    font-size: 13px;
+  }
+  .part + .part {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: var(--sse-line) solid var(--sse-rule);
+  }
+  /* The sheet stands on the whole line under the picture (the line is its frame), so it is as wide as the screen. */
+  @media (max-width: 760px) {
+    .chips {
+      position: static;
+    }
+    .chips.with-camera {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+    }
+    .tray.sheet {
+      left: 12px;
+    }
+    .camera {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .chip {
+      min-height: 44px;
+    }
   }
 </style>

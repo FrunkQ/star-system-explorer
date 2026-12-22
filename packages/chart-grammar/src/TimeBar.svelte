@@ -127,7 +127,7 @@
 </script>
 
 <div class="timebar" role="group" aria-label="Time" data-frame-time data-at={time.at} data-read-only={time.readOnly ? "" : undefined} data-busy={time.busy ? "" : undefined}>
-  <label class="date" title="The time in view. Type another to go there.">
+  <label class="date" data-unit={UNIT_WORDS[time.unit]} title="The time in view. Type another to go there.">
     <span class="sr">Time in view, {UNIT_WORDS[time.unit]}</span>
     <input type="text" inputmode="decimal" value={sayNumber(shown, 3, { upTo: 2 })} onchange={(e) => typed(e.currentTarget.value)} disabled={time.readOnly} data-frame-date aria-describedby="frame-date-words" />
     <span class="words" id="frame-date-words" data-frame-date-words title={frameDate(shown, time.unit)}>{UNIT_LINE[time.unit]}</span>
@@ -335,11 +335,29 @@
   @media (max-width: 760px) {
     .timebar {
       flex-wrap: wrap;
-      padding: 4px 10px;
+      gap: 2px 8px;
+      padding: 4px 10px 0;
+    }
+    /* The date and the deck share one row; the unit's long words are the date's own title and label. */
+    .timebar:not([data-read-only]) .words {
+      display: none;
+    }
+    .date {
+      flex: 1 1 auto;
+    }
+    .date::after {
+      content: attr(data-unit);
+      color: var(--sse-ink-muted);
+    }
+    .timebar[data-read-only] .date::after {
+      content: none;
+    }
+    .shuttle {
+      width: 100px;
     }
     .line {
-      flex-basis: 100%;
-      margin: 0;
+      flex-basis: calc(100% - 24px);
+      margin: 0 12px;
     }
   }
 </style>

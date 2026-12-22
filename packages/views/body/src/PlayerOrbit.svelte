@@ -15,7 +15,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pictureFrame, pictureNow, subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
+  import { fact, pictureFrame, pictureNow, subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
   import { LIBRARY, liquidOf, mountGlobe, withLiquid, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 
@@ -68,7 +68,8 @@
   const air = $derived(airText ? (JSON.parse(airText) as AirFacts) : null);
   let w = $state(0);
   let h = $state(0);
-  const size = $derived(Math.round(Math.min(640, Math.max(160, Math.min(w || 320, (h || 360) - 48) * 0.9))));
+  // In the one frame (UF5) the globe fills the picture as the GM's World level does, and the frame prints its words.
+  const size = $derived(Math.round(Math.min(ctx.frame ? 760 : 640, Math.max(160, Math.min(w || 320, (h || 360) - (ctx.frame ? 0 : 48)) * 0.9))));
   const runOpts = $derived<GlobeRunOptions>({
     registry: SHIPPED_RECIPES,
     library: LIBRARY,
@@ -85,10 +86,12 @@
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;
   let backend = $state("");
+  /** The world's radius as a share of half the drawn square (its air stands outside it). */
+  let share = $state(1);
   $effect(() => {
     const el = host;
     if (!el) return;
-    const r = mountGlobe(el, untrack(() => runOpts), (st) => (backend = st.backend));
+    const r = mountGlobe(el, untrack(() => runOpts), (st) => ((backend = st.backend), (share = st.radius_share)));
     run = r;
     return () => {
       r.dispose();
@@ -126,6 +129,12 @@
     cancel = pictureFrame(tick);
     return () => cancel();
   });
+  const words = $derived(!subject ? "Waiting for the game master to name the world below." : has ? `${name}, turning below${ship ? `, ${ship} in orbit` : ""}.` : failed ? `${name}: the map could not be read on this screen (${failed}).` : `Reading ${name}'s map…`);
+  $effect(() => {
+    // The scale holds at the globe's own radius, where the table knows it.
+    const r = subject ? fact(subject, "body.radius")?.value : undefined;
+    ctx.frame?.({ words, refining: !!subject && !has && !failed, m_per_px: has && typeof r === "number" ? r / ((size / 2) * share) : null });
+  });
   const ring = $derived({ rx: size * 0.62, ry: size * 0.62 * TILT });
   const shipAt = $derived.by(() => {
     const x = Math.cos(phase) * ring.rx;
@@ -153,9 +162,7 @@
         </svg>
       {/if}
     </div>
-    <p class="caption" data-orbit-caption>
-      {#if has}{name}, turning below{ship ? `, ${ship} in orbit` : ""}.{:else if failed}{name}: the map could not be read on this screen ({failed}).{:else}Reading {name}'s map…{/if}
-    </p>
+    {#if !ctx.frame}<p class="caption" data-orbit-caption>{words}</p>{/if}
   {/if}
 </section>
 

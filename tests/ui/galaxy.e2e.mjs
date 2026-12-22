@@ -11,7 +11,7 @@
 // date, jog to a mark). The HUD has its own chip (UF1c).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, more } from "./nav.mjs";
+import { desk, go, more, openCard } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -183,10 +183,32 @@ try {
     await startAt(phone, base);
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "galaxy");
-    await phone.waitForSelector(".gal [data-ring]", { timeout: 30000 });
+    // Its card is a tab on a phone until pressed (UF5), named once the galaxy is read.
+    await phone.locator("[data-panel-tab]").filter({ hasText: "Our galaxy" }).waitFor({ timeout: 30000 });
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 1, `no sideways scroll on a phone (${over}px over)`);
+    // The frame on a phone (UF5): the whole screen and no page to scroll; the picture takes most of it, and the tools,
+    // the card and the chips are sheets that wait for a press.
+    const tall = await phone.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    assert.ok(tall <= 1, `the framed level is the screen, not a page (${tall}px below the fold)`);
+    const pic = await phone.locator(".gal").boundingBox();
+    assert.ok(pic && pic.height >= 420 && pic.width >= 388, `the picture has the room (${pic?.width} by ${pic?.height})`);
+    assert.equal(await phone.locator("[data-info-panel]").count(), 0, "the card waits");
+    assert.equal(await phone.locator("[data-frame-chip], [data-chips-sheet]").count(), 0, "the chips are folded");
     await shot(phone, "u6-galaxy-phone", true);
+    await phone.locator("[data-rail-tab]").click();
+    const sheet = await phone.locator("[data-frame-rail]").boundingBox();
+    assert.ok(sheet && sheet.width >= 388, "the tools are a sheet across the picture's foot");
+    await phone.keyboard.press("Escape");
+    await phone.locator("[data-frame-rail]").waitFor({ state: "detached" });
+    assert.equal(await phone.locator(".place h1.title").innerText(), "Our galaxy", "Escape closed the sheet and stayed at the level");
+    await openCard(phone);
+    const card = await phone.locator("[data-info-panel]").boundingBox();
+    await phone.locator("[data-info-panel] [data-ring]").waitFor({ timeout: 30000 }); // the ring's ledger is in the card
+    assert.ok(card && card.y > pic.y + pic.height * 0.25, "the picture still shows above its card");
+    await phone.locator("[data-info-panel] .close").click();
+    await phone.locator("[data-chips-fold]").click();
+    assert.ok((await phone.locator("[data-chips-sheet] [data-chip-tray]").count()) >= 3, "View opens every chip's options at once");
 
     assert.deepEqual(errors, []);
     await browser.close();

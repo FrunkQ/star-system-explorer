@@ -26,7 +26,11 @@
   );
   const placed = $derived(bodies.filter((b) => b.a !== null));
   const unplaced = $derived(bodies.filter((b) => b.a === null));
-  const cx = $derived(Math.min(w, h) / 2 + 8);
+  // In the one frame (UF5) the chart is the whole picture: the star stands in its middle, clear of the tool rail.
+  const cx = $derived(ctx.frame ? w / 2 : Math.min(w, h) / 2 + 8);
+  $effect(() => {
+    ctx.frame?.({ words: `${star ? subjectName(star) : "The system"}: the worlds you know, by distance. Where each is on its ring is not known here, so they are spread round.` });
+  });
   const cy = $derived(h / 2);
   const scale = $derived(fitScale(placed.map((b) => b.a!), 26, Math.max(60, Math.min(w, h) / 2 - 18)));
   // Phase angles are not player data; bodies are spread evenly by order so labels never collide.
@@ -103,7 +107,7 @@
     {/if}
   </svg>
   {#if unplaced.length && ctx.params.show_unplaced !== false}
-    <div class="unplaced" aria-label="Position not known">
+    <div class="unplaced" class:under-tab={!!ctx.frame} aria-label="Position not known">
       <span class="k">{wordsFor(ctx.vocab, field).label}: not known</span>
       {#each unplaced as b (b.s.address)}
         {#if pick}<button type="button" aria-pressed={sel === b.s.address} onclick={() => ctx.select(b.s.address)}>{b.name}</button>{:else}<span class="name">{b.name}</span>{/if}
@@ -204,5 +208,11 @@
   .unplaced button[aria-pressed="true"] {
     border-color: var(--sse-accent);
     color: var(--sse-accent-ink);
+  }
+  /* On a phone in the frame the card's tab has the corner. */
+  @media (max-width: 760px) {
+    .unplaced.under-tab {
+      top: 64px;
+    }
   }
 </style>

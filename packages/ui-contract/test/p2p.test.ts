@@ -106,6 +106,11 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     host.setState({ clock_yr: facts.at_yr });
     await settle();
     assert.deepEqual(phone.p.shown(), { off: true }, "a clock tick keeps what is shown");
+    // UF5: the date is written on the GM's side, so every table reads the same words; a tick without words keeps them.
+    host.setState({ clock_words: "Year 1, day 12" });
+    await settle();
+    assert.equal(phone.p.clockWords(), "Year 1, day 12");
+    assert.equal(host.manifest().clock_words, "Year 1, day 12", "a late joiner reads it on the manifest");
     // The party's ship travels as its own key: the table always knows where it is.
     const kittiwake: PartyShip = { ship: "u:kestrel/sys:1/c:1", name: "Kittiwake", nav: "fusion-torch", at: TARN, voyage: { from: "u:kestrel/sys:1/body:1", to: TARN, days: 12 } };
     host.setState({ party: kittiwake as unknown as Json });

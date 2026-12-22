@@ -58,6 +58,18 @@
       }
     },
     {
+      "id": "open-card",
+      "size": "phone",
+      "caption": "On a phone a world's card waits behind its name, so the picture has the screen.",
+      "target": {
+        "css": "[data-panel-tab]"
+      },
+      "turn": "Your turn: press the world's name.",
+      "done": {
+        "shows": "[data-info-panel]"
+      }
+    },
+    {
       "id": "postcard",
       "caption": "Take a postcard: the picture, with the place, the camera and the date fixed to it.",
       "target": {

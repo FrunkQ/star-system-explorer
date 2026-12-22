@@ -9,9 +9,15 @@
   control off is a picture, made inert so nothing in it is reachable.
   `still` makes every part a picture (a clean output for a stream, PB8).
   `freedom` is the screen's dial stop (PV1): a control is drawn only when its rung is at or under it.
+  `frame` puts the screen in the one frame (UF5): its one picture fills the frame and hands over its words, scale and
+  Home, and its other parts are the info panel's sections (seat-frame.ts `pictureOf`). A screen that is not one picture
+  keeps its own arrangement and scrolls inside the frame. Without `frame` (a preview, a stream, a tabletop) nothing
+  changes.
 -->
 <script lang="ts">
-  import { boundScene, controlsAt, withLive, type Freedom, type CheckedScreen, type Mark, type PlayerContext, type PlayerScene, type PlayerSubject, type Vocab, type ViewHandle, type LandingGround, type LandingShow, type Shown } from "../../../ui-contract/src/index.ts";
+  import type { Snippet } from "svelte";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
+  import { boundScene, controlsAt, pictureOf, type SeatFill, type ViewChoice, withLive, type Freedom, type CheckedScreen, type Mark, type PlayerContext, type PlayerScene, type PlayerSubject, type Vocab, type ViewHandle, type LandingGround, type LandingShow, type Shown } from "../../../ui-contract/src/index.ts";
 
   let {
     screen,
@@ -28,7 +34,23 @@
     places = {},
     controlSet,
     freedom = "adjust",
-  }: { freedom?: Freedom; controlSet?: import("../../../ui-contract/src/index.ts").ControlSet; still?: boolean; places?: Record<string, PlayerScene>; screen: CheckedScreen; scene: PlayerScene; vocab: Vocab; mark?: (s: PlayerSubject) => Mark; selection?: string | null; compact?: boolean; live?: Record<string, boolean>; landing?: () => LandingShow | null; ground?: LandingGround; shown?: () => Shown | null } = $props();
+    frame,
+    ownView,
+    panel,
+    panelOpen = $bindable(!onPhone()),
+    foot,
+  }: {
+    /** The one frame's hook: what the picture hands over, or null when it goes. */
+    frame?: (fill: SeatFill | null) => void;
+    /** The view this seat chose with the frame's chips. */
+    ownView?: () => ViewChoice | null;
+    /** The info panel's heading in the frame. */
+    panel?: { kind: string; name: string };
+    /** Whether that panel is open: the page keeps it, since a theme with words of its own mounts this afresh. */
+    panelOpen?: boolean;
+    /** After the parts: in the frame's panel, or under the arrangement. */
+    foot?: Snippet;
+    freedom?: Freedom; controlSet?: import("../../../ui-contract/src/index.ts").ControlSet; still?: boolean; places?: Record<string, PlayerScene>; screen: CheckedScreen; scene: PlayerScene; vocab: Vocab; mark?: (s: PlayerSubject) => Mark; selection?: string | null; compact?: boolean; live?: Record<string, boolean>; landing?: () => LandingShow | null; ground?: LandingGround; shown?: () => Shown | null } = $props();
 
   const handles: { h: ViewHandle<PlayerScene>; m: CheckedScreen["mounts"][number] }[] = [];
   // A box that holds a place (PB13 part 2) draws that place's scene; the rest draw what was sent.
@@ -41,14 +63,34 @@
       if (s) x.h.update(boundScene(s, x.m.bind));
     }
   });
+  // In the one frame: which part is the picture. A box that holds another place is never it: the level line says where
+  // the screen is, and that would be somewhere else.
+  const pic = $derived.by(() => {
+    if (!frame || compact) return null;
+    const i = pictureOf(screen.doc.layout, screen.mounts.map((m) => m.module.box === "fill"));
+    return i === null || screen.mounts[i]!.place ? null : screen.mounts[i]!;
+  });
+  const beside = $derived(pic ? screen.mounts.filter((m) => m !== pic) : []);
+  const hasPanel = $derived(!!pic && (beside.length > 0 || !!foot));
+  let stageW = $state(0);
+  // Beside the picture where there is room for both; over its edge otherwise (InfoPanel is at most 360 px, 12 px in).
+  const panelRoom = $derived(hasPanel && panelOpen && stageW >= 900 ? 384 : 0);
+  // A press on a thing opens its card; on a phone the card is a sheet and waits for that press.
+  const pickThing = (a: string | null) => {
+    selection = a;
+    if (a && onPhone()) panelOpen = true;
+  };
   function view(node: HTMLElement, m: CheckedScreen["mounts"][number]) {
     // A placed box is about its own thing (the bookmark's selection), not the screen's shared selection.
     const own = m.place;
-    const ctx: PlayerContext = { params: withLive(m.params, m.module.params ?? [], live), vocab, selection: own ? () => own.focus ?? null : () => selection, select: own ? () => {} : (a) => (selection = a), ...(mark ? { mark } : {}), ...(landing ? { landing: () => landing() } : {}), ...(ground ? { ground } : {}), ...(shown ? { shown: () => shown() } : {}), controls: still ? Object.fromEntries(Object.keys(m.controls).map((k) => [k, false])) : controlsAt(m.module.switchable, m.controls, freedom), ...(controlSet ? { control_set: controlSet } : {}) };
+    const framed = !!frame && m === pic;
+    // The frame knows it holds a picture before the part has said a word; a part that says none leaves the screen's.
+    if (framed) frame({ words: "" });
+    const ctx: PlayerContext = { params: withLive(m.params, m.module.params ?? [], live), vocab, selection: own ? () => own.focus ?? null : () => selection, select: own ? () => {} : pickThing, ...(mark ? { mark } : {}), ...(landing ? { landing: () => landing() } : {}), ...(ground ? { ground } : {}), ...(shown ? { shown: () => shown() } : {}), controls: still ? Object.fromEntries(Object.keys(m.controls).map((k) => [k, false])) : controlsAt(m.module.switchable, m.controls, freedom), ...(controlSet ? { control_set: controlSet } : {}), ...(framed ? { frame: (f: SeatFill | null) => frame!(f), own_card: !hasPanel, view: () => ownView?.() ?? null } : {}) };
     const h = m.module.mount(node, ctx, boundScene(sceneFor(m)!, m.bind)) as ViewHandle<PlayerScene>;
     const entry = { h, m };
     handles.push(entry);
-    return { destroy: () => (handles.splice(handles.indexOf(entry), 1), h.dispose()) };
+    return { destroy: () => (handles.splice(handles.indexOf(entry), 1), h.dispose(), framed && frame?.(null)) };
   }
   const layout = $derived(screen.doc.layout);
   // A part whose every control is above the dial is a picture at this stop, as one the layout switched off is.
@@ -59,17 +101,38 @@
   };
 </script>
 
+{#snippet part(m: CheckedScreen["mounts"][number])}
+    <section class="area area-{m.area}" class:boxed={m.module.box === "fill"} class:solo={screen.mounts.length === 1 && !compact} data-view={m.module.id} data-area={m.area} aria-label="{m.module.id.replace('sse.view.', '')} ({m.area})" inert={still || m.picture || offAt(m) || freedom === "watch"} data-picture={still || m.picture || offAt(m) || undefined} data-placed={m.place?.scope}>
+      {#if m.place?.title}<p class="placed" data-place-title>{m.place.title}</p>{/if}
+      {#if sceneFor(m)}<div class="fill" use:view={m}></div>{:else}<p class="placed">Reading {m.place?.title ?? "that place"}…</p>{/if}
+    </section>
+{/snippet}
+
+{#if pic}
+<div class="screen framed" data-screen-id={screen.doc.id} data-layout={layout} data-seat-framed bind:clientWidth={stageW}>
+  {#key `${JSON.stringify(live ?? {})}|${freedom}|${screen.doc.id}:${pic.area}:${pic.module.id}`}
+    <div class="pic" style:right="{panelRoom}px">{@render part(pic)}</div>
+  {/key}
+  {#if hasPanel}
+    <InfoPanel kind={panel?.kind ?? screen.doc.label} name={panel?.name ?? screen.doc.label} open={panelOpen} onopen={(o) => (panelOpen = o)}>
+      {#key `${JSON.stringify(live ?? {})}|${freedom}`}
+        {#each beside as m (`${screen.doc.id}:${m.area}:${m.module.id}`)}<div class="beside">{@render part(m)}</div>{/each}
+      {/key}
+      {@render foot?.()}
+    </InfoPanel>
+  {/if}
+</div>
+{:else}
 <div class="screen layout-{layout}" class:compact data-screen-id={screen.doc.id} data-layout={layout}>
   {#key `${JSON.stringify(live ?? {})}|${freedom}`}
   <!-- Keyed by the screen and the view as well as the area: another screen document (a landing sent to the table) remounts its views. -->
   {#each screen.mounts as m (`${screen.doc.id}:${m.area}:${m.module.id}`)}
-    <section class="area area-{m.area}" class:boxed={m.module.box === "fill"} class:solo={screen.mounts.length === 1 && !compact} data-view={m.module.id} data-area={m.area} aria-label="{m.module.id.replace('sse.view.', '')} ({m.area})" inert={still || m.picture || offAt(m)} data-picture={still || m.picture || offAt(m) || undefined} data-placed={m.place?.scope}>
-      {#if m.place?.title}<p class="placed" data-place-title>{m.place.title}</p>{/if}
-      {#if sceneFor(m)}<div class="fill" use:view={m}></div>{:else}<p class="placed">Reading {m.place?.title ?? "that place"}…</p>{/if}
-    </section>
+    {@render part(m)}
   {/each}
   {/key}
 </div>
+{@render foot?.()}
+{/if}
 
 <style>
   .area {
@@ -88,6 +151,27 @@
     letter-spacing: var(--sse-label-tracking);
     text-transform: var(--sse-label-case);
     color: var(--sse-ink-muted);
+  }
+  /* The one frame (UF5): the picture is the whole of it, with no box of its own; the rest are the panel's sections. */
+  .screen.framed {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .pic {
+    position: absolute;
+    inset: 0;
+  }
+  .framed .pic > .area {
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .beside + .beside {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: var(--sse-line) solid var(--sse-rule);
   }
   .screen {
     display: grid;

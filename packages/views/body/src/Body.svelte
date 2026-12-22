@@ -33,7 +33,7 @@
   import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import BodyCard from "../../body-card/src/BodyCard.svelte";
-  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -56,10 +56,10 @@
   // the picture is measured (and in words), the view's own size setting.
   let picW = $state(0);
   let picH = $state(0);
-  let cardOpen = $state(true);
+  let cardOpen = $state(!onPhone());
   /** The card's room on the right when it is open beside the picture (InfoPanel is at most 360 px, 12 px in). */
   const cardRoom = $derived(cardOpen && picW >= 900 ? 384 : 0);
-  const size = $derived(picW > 0 && picH > 0 ? Math.round(Math.min(GLOBE_MAX_PX, Math.max(160, Math.min(picW - cardRoom - 96, picH - 48)))) : Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
+  const size = $derived(picW > 0 && picH > 0 ? Math.round(Math.min(GLOBE_MAX_PX, Math.max(160, Math.min(picW - cardRoom - (onPhone() ? 24 : 96), picH - 48)))) : Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
 
   // Pencil and ink (SV3): on the GM's Edit and Play desks a world the table does not know is drawn in pencil, its globe
   // inside a dotted ring (heard of: a thin solid one), as on the charts. Players never see pencil.
@@ -1134,19 +1134,6 @@
     box-sizing: border-box;
     overflow: hidden;
   }
-  .card-at {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  .card-at > :global(*) {
-    pointer-events: auto;
-  }
   .card-at section,
   .card-at :global(section) {
     margin-top: 12px;
@@ -1169,23 +1156,11 @@
     margin: 0 0 6px;
   }
   @media (max-width: 760px) {
-    .body {
-      position: static;
-    }
-    .picture {
-      position: relative;
-      height: 62dvh;
-    }
     .centre {
       padding: 12px;
     }
     .planet-map {
       left: 12px;
-    }
-    .card-at {
-      position: static;
-      display: block;
-      padding: 12px;
     }
   }
   .globe {
