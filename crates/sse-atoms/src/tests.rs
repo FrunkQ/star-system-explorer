@@ -2000,79 +2000,45 @@ fn kick_jump_block_matches_its_sum() {
     assert!(a3 > 0.0, "{a3}");
 }
 
+/// BX4: the nova blocks against absolute figures.
 #[test]
-fn nova_blocks_match_their_sums() {
-    use crate::binary as b;
-    for x in [
-        [1.6e30, 8.5e6, 3e15],
-        [2.6e30, 4.0e6, 6e16],
-        [2.0e30, 7.0e6, 0.0],
-    ] {
-        let got = run("sse.star.nova_ignition", &x);
-        let (dm, t) = b::nova_ignition(x[0], x[1], x[2], b::NOVA_IGNITION_PA);
-        assert!((got[0] - dm).abs() <= 1e-12 * dm, "{got:?} against {dm}");
-        assert!(
-            (got[1] - t).abs() <= 1e-12 * t.abs().max(1.0),
-            "{got:?} against {t}"
-        );
-    }
-    for mass in [1.2e30, 2.0e30, 2.6e30] {
-        let got = run("sse.star.nova_peak", &[mass]);
-        let (mb, t3, lp) = b::nova_peak(mass, b::NOVA_PEAK);
-        assert!((got[0] - mb).abs() <= 1e-12, "{got:?} against {mb}");
-        assert!(
-            (got[1] - t3).abs() <= 1e-12 * t3.max(1.0),
-            "{got:?} against {t3}"
-        );
-        assert!((got[2] - lp).abs() <= 1e-12 * lp, "{got:?} against {lp}");
-    }
-    // Absolute: the layer's weight over its area is the ignition pressure.
+fn nova_blocks_give_the_papers_figures() {
+    // The layer's weight over its area is the ignition pressure.
     let g = sse_core::quantity::consts::G;
     let (m, r) = (2.0e30, 5.6e6);
-    let (dm, t) = b::nova_ignition(m, r, 1e16, 2e18);
+    let got = run("sse.star.nova_ignition", &[m, r, 1e16]);
+    let (dm, t) = (got[0], got[1]);
     let p = g * m * dm / (4.0 * sse_core::math::PI * r * r * r * r);
     assert!((p / 2e18 - 1.0).abs() < 1e-12, "{p}");
     assert!((t - dm / 1e16).abs() < 1e-6 * t);
+    // Fed nothing, it never goes off again.
+    assert_eq!(run("sse.star.nova_ignition", &[m, r, 0.0])[1], 0.0);
     // Livio 1992 at one solar mass: magnitude -8.3, fading three magnitudes in
     // 51.3 d ((1/1.4)^-2/3 - (1/1.4)^2/3)^1.5, about 15.6 days.
     let msun = sse_core::sheet::M_SUN;
-    let (mb, t3, _) = b::nova_peak(msun, b::NOVA_PEAK);
-    assert!((mb + 8.3).abs() < 1e-12, "{mb}");
-    assert!((t3 / 86400.0 - 15.610).abs() < 0.001, "{}", t3 / 86400.0);
+    let one = run("sse.star.nova_peak", &[msun]);
+    assert!((one[0] + 8.3).abs() < 1e-12, "{one:?}");
+    assert!((one[1] / 86400.0 - 15.610).abs() < 0.001, "{one:?}");
     // Heavier white dwarfs flare brighter and fade faster.
-    let (mb2, t32, _) = b::nova_peak(1.3 * msun, b::NOVA_PEAK);
-    assert!(mb2 < mb && t32 < t3);
+    let heavy = run("sse.star.nova_peak", &[1.3 * msun]);
+    assert!(heavy[0] < one[0] && heavy[1] < one[1] && heavy[2] > one[2]);
 }
 
+/// BX4: a 1.0 solar mass white dwarf burns steadily up to 4.5e-7 solar masses
+/// a year and from 2.25e-7; at twice the top it keeps half.
 #[test]
-fn white_dwarf_burning_block_matches_its_sum() {
-    use crate::binary as b;
+fn white_dwarf_burning_block_gives_the_steady_band() {
     let msun = sse_core::sheet::M_SUN;
-    let yr = sse_core::sheet::YR_JULIAN;
-    for x in [
-        [1.6e30, 1e14],
-        [2.0e30, 1.6e16],
-        [2.4e30, 1e17],
-        [1.9e30, 0.0],
-    ] {
-        let got = run("sse.star.white_dwarf_burning", &x);
-        let (eta, regime) = b::white_dwarf_burning(x[0], x[1], b::WHITE_DWARF_BURNING);
-        assert!((got[0] - eta).abs() <= 1e-12, "{got:?} against {eta}");
-        assert_eq!(got[1], f64::from(regime), "{got:?}");
-    }
-    // Absolute: a 1.0 solar mass white dwarf burns steadily up to 4.5e-7
-    // solar masses a year and from 2.25e-7; at twice the top it keeps half.
-    let rate = |msun_yr: f64| msun_yr * msun / yr;
-    assert_eq!(
-        b::white_dwarf_burning(msun, rate(1e-9), b::WHITE_DWARF_BURNING),
-        (0.0, 0)
-    );
-    assert_eq!(
-        b::white_dwarf_burning(msun, rate(3e-7), b::WHITE_DWARF_BURNING),
-        (1.0, 1)
-    );
-    let (eta, r) = b::white_dwarf_burning(msun, rate(9e-7), b::WHITE_DWARF_BURNING);
-    assert!((eta - 0.5).abs() < 1e-12 && r == 2, "{eta} {r}");
+    let burns = |msun_yr: f64| {
+        run(
+            "sse.star.white_dwarf_burning",
+            &[msun, msun_yr * msun / sse_core::sheet::YR_JULIAN],
+        )
+    };
+    assert_eq!(burns(1e-9), [0.0, 0.0]);
+    assert_eq!(burns(3e-7), [1.0, 1.0]);
+    let wind = burns(9e-7);
+    assert!((wind[0] - 0.5).abs() < 1e-12 && wind[1] == 2.0, "{wind:?}");
 }
 
 /// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.

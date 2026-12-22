@@ -767,20 +767,23 @@ pub(crate) fn fill_after_giving(
 /// BX3 and GP6: the gas a donor driven by the orbit's loss gives to stay at its
 /// lobe: the least of `cap` that brings `fill_after` back to 1, or all of
 /// `cap` when even that does not.
-pub(crate) fn hold_at_lobe(cap: f64, fill_after: impl Fn(f64) -> f64) -> f64 {
-    if fill_after(cap) > 1.0 {
-        return cap;
+pub(crate) fn hold_at_lobe(
+    cap: f64,
+    fill_after: impl Fn(f64) -> Result<f64, String>,
+) -> Result<f64, String> {
+    if fill_after(cap)? > 1.0 {
+        return Ok(cap);
     }
     let (mut lo, mut hi) = (0.0, cap);
     for _ in 0..40 {
         let mid = 0.5 * (lo + hi);
-        if fill_after(mid) > 1.0 {
+        if fill_after(mid)? > 1.0 {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    hi
+    Ok(hi)
 }
 
 /// GP6: a star's phase from the word its facts carry (`Phase::label`), main
@@ -803,6 +806,26 @@ pub fn phase_of(word: &str) -> Phase {
     .unwrap_or(MainSequence)
 }
 
+/// The blocks a fed white dwarf runs by, held for the stepper's loop: what it
+/// keeps of its gas and how it burns it, when its hydrogen layer goes off, and
+/// how bright that nova is.
+pub(crate) struct WhiteDwarfLaws {
+    burning: sse_physics::Law,
+    ignition: sse_physics::Law,
+    peak: sse_physics::Law,
+}
+
+impl WhiteDwarfLaws {
+    /// The blocks in force; take it inside the call that installed them.
+    pub(crate) fn in_force() -> Result<Self, String> {
+        Ok(WhiteDwarfLaws {
+            burning: sse_physics::law("sse.star.white_dwarf_burning")?,
+            ignition: sse_physics::law("sse.star.nova_ignition")?,
+            peak: sse_physics::law("sse.star.nova_peak")?,
+        })
+    }
+}
+
 /// BX4 and GP6: the share of gas a compact star keeps when fed at `rate_kg_s`:
 /// a white dwarf as its burning allows (`sse.star.white_dwarf_burning`; all of
 /// it lost again in novae below steady burning), a neutron star or black hole
@@ -812,11 +835,12 @@ pub(crate) fn compact_keeps(
     phase: Phase,
     mass_msun: f64,
     rate_kg_s: f64,
+    laws: &WhiteDwarfLaws,
     set: &PairSettings,
-) -> f64 {
+) -> Result<f64, String> {
     let m_kg = mass_msun * msun_kg();
-    match phase {
-        Phase::WhiteDwarf => bx::white_dwarf_burning(m_kg, rate_kg_s, bx::WHITE_DWARF_BURNING).0,
+    Ok(match phase {
+        Phase::WhiteDwarf => laws.burning.run1(&[m_kg, rate_kg_s])?,
         Phase::NeutronStar | Phase::BlackHole => {
             let eta = if phase == Phase::BlackHole {
                 set.black_hole_efficiency
@@ -831,7 +855,7 @@ pub(crate) fn compact_keeps(
             }
         }
         _ => 0.0,
-    }
+    })
 }
 
 /// GP6: one star of a pair as its facts give it now.
@@ -992,18 +1016,20 @@ pub fn giving_now(
         set.donor_radius_exponent
     };
     let compact = acc.phase.is_remnant();
-    let fill_after = |dm: f64| {
+    let laws = WhiteDwarfLaws::in_force()?;
+    let fill_after = |dm: f64| -> Result<f64, String> {
         let kept = if compact {
-            dm * compact_keeps(acc.phase, ma, dm * msun_kg() / (span * JULIAN_YEAR), set)
+            let rate = dm * msun_kg() / (span * JULIAN_YEAR);
+            dm * compact_keeps(acc.phase, ma, rate, &laws, set)?
         } else {
             0.0
         };
-        fill_after_giving(md, ma, a2, r0, zeta, dm, kept)
+        Ok(fill_after_giving(md, ma, a2, r0, zeta, dm, kept))
     };
     // Whether giving brings it back inside: if its lobe shrinks faster than
     // the star as it gives, no rate holds it there.
     let probe = 1e-9 * md;
-    let stable = fill_after(probe) < fill_after(0.0);
+    let stable = fill_after(probe)? < fill_after(0.0)?;
     if !stable {
         let rate = thermal.unwrap_or(over);
         return Ok(GivingNow {
@@ -1023,7 +1049,7 @@ pub fn giving_now(
             th * set.driven_thermal_factor * span
         })
     };
-    let driven = hold_at_lobe(cap, fill_after) / span;
+    let driven = hold_at_lobe(cap, fill_after)? / span;
     let pushed = thermal.map_or(over, |th| over.min(th));
     let rate = driven.max(pushed);
     let why_drive = if braking {
@@ -1108,7 +1134,14 @@ pub(crate) fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
 /// Myr, and what it does with it: a white dwarf saves it for novae, burns it
 /// steadily or blows a wind (`sse.star.white_dwarf_burning`); a neutron star or
 /// black hole takes up to its Eddington rate and shines in X-rays.
-fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> (f64, Accretion) {
+fn compact_takes(
+    acc: &Star,
+    t: f64,
+    dm: f64,
+    step: f64,
+    laws: &WhiteDwarfLaws,
+    set: &PairSettings,
+) -> Result<(f64, Accretion), String> {
     let secs = step * 1e6 * JULIAN_YEAR;
     let m_kg = acc.mass * msun_kg();
     let rate = dm * msun_kg() / secs.max(1e-30);
@@ -1128,25 +1161,33 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
         field_t: 0.0,
     };
     if phase == Phase::WhiteDwarf {
-        let (eta, regime) = bx::white_dwarf_burning(m_kg, rate, bx::WHITE_DWARF_BURNING);
+        let mut burns = [0.0; 2];
+        laws.burning.run_into(&[m_kg, rate], &mut burns)?;
+        let [eta, regime] = burns;
         out.kept_share = eta;
-        out.kind = match regime {
-            0 => "novae",
-            1 => "steady_burning",
-            _ => "wind_burning",
+        out.kind = if regime == 0.0 {
+            "novae"
+        } else if regime == 1.0 {
+            "steady_burning"
+        } else {
+            "wind_burning"
         }
         .into();
-        if regime == 0 {
+        if regime == 0.0 {
             let r = white_dwarf_radius_rsun(acc.mass) * R_SUN;
-            let (ign, trec) = bx::nova_ignition(m_kg, r, rate, bx::NOVA_IGNITION_PA);
-            let (mb, t3, lp) = bx::nova_peak(m_kg, bx::NOVA_PEAK);
+            let mut layer = [0.0; 2];
+            laws.ignition.run_into(&[m_kg, r, rate], &mut layer)?;
+            let [ign, trec] = layer;
+            let mut flare = [0.0; 3];
+            laws.peak.run_into(&[m_kg], &mut flare)?;
+            let [mb, t3, lp] = flare;
             out.recurrence_yr = trec / JULIAN_YEAR;
             out.ignition_msun = ign / msun_kg();
             out.peak_magnitude = mb;
             out.peak_luminosity_w = lp;
             out.decline_days = t3 / DAY;
         }
-        return (dm * eta, out);
+        return Ok((dm * eta, out));
     }
     // A neutron star or black hole: the gas falls to its surface or its disc's
     // inner edge, giving off a share of its rest energy; no faster than its
@@ -1162,7 +1203,7 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
     out.kind = "x_ray".into();
     out.kept_share = if rate > 0.0 { kept_rate / rate } else { 0.0 };
     out.luminosity_w = eta * kept_rate * c2;
-    (dm * out.kept_share, out)
+    Ok((dm * out.kept_share, out))
 }
 
 /// B3d: a neutron star swallowing `kept` solar masses over `step` Myr is spun
@@ -1294,6 +1335,7 @@ fn age_two(
     set: &PairSettings,
     seed: &Seed,
 ) -> Result<PairLine, String> {
+    let laws = WhiteDwarfLaws::in_force()?;
     let mut s = [
         Star::new(a_addr, a_mass, z, star_set)?,
         Star::new(b_addr, b_mass, z, star_set)?,
@@ -1875,18 +1917,13 @@ fn age_two(
                                 set.donor_radius_exponent
                             });
                         let r0 = r0 * rsun_au();
-                        let fill_after = |dm: f64, zeta: f64| {
+                        let fill_after = |dm: f64, zeta: f64| -> Result<f64, String> {
                             // BX4: the share the fed star keeps stays with it; the
                             // rest leaves from beside it.
-                            let kept = if matches!(
-                                s[ai].now(t1).phase,
-                                Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
-                            ) {
-                                dm.min(compact_takes(&s[ai], t1, dm, step, set).0)
-                            } else {
-                                0.0
-                            };
-                            fill_after_giving(md, ma, a, r0, zeta, dm, kept)
+                            let rate = dm * msun_kg() / (step * 1e6 * JULIAN_YEAR).max(1e-30);
+                            let phase = s[ai].now(t1).phase;
+                            let kept = dm * compact_keeps(phase, s[ai].mass, rate, &laws, set)?;
+                            Ok(fill_after_giving(md, ma, a, r0, zeta, dm, kept))
                         };
                         // A degenerate dwarf has no thermal brake on how fast it can give.
                         let thermal_cap = if dwarf {
@@ -1898,13 +1935,13 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = hold_at_lobe(cap, |x| fill_after(x, first));
+                        dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
                         // Once more with the radius slope over the mass really
                         // given, so the step ends at the lobe by the very radius
                         // the next step reads (a slope probed over a smaller
                         // change left it a little over its lobe on long steps).
                         if let Some(z) = slope(md - dm, radius_at(md - dm)?) {
-                            dm = hold_at_lobe(cap, |x| fill_after(x, z));
+                            dm = hold_at_lobe(cap, |x| fill_after(x, z))?;
                         }
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
@@ -1919,7 +1956,7 @@ fn age_two(
                         Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
                     );
                     let take = if compact {
-                        let (kept, mut acc) = compact_takes(&s[ai], t1, dm, step, set);
+                        let (kept, mut acc) = compact_takes(&s[ai], t1, dm, step, &laws, set)?;
                         if s[ai].now(t1).phase == Phase::NeutronStar {
                             spin_up(&mut s[ai], t1, dm.min(kept), step, seed, set, &mut acc)?;
                         }

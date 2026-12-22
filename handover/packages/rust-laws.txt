@@ -41,7 +41,6 @@ crates/sse-atoms/src/belts.rs::kp_normalisation
 crates/sse-atoms/src/belts.rs::penetration_energy
 crates/sse-atoms/src/belts.rs::resonant_kev
 crates/sse-atoms/src/binary.rs::kick_jump
-crates/sse-atoms/src/binary.rs::nova_peak
 crates/sse-atoms/src/binary.rs::overflow_rate
 crates/sse-atoms/src/chem.rs::ln_quotient
 crates/sse-atoms/src/convection.rs::convective_speed
