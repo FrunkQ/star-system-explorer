@@ -83,3 +83,15 @@ ready…", the wait line in the caption, the place line inking in).
   and galaxies in the kernel; no memory cap yet (its note).
 - e2e: gone early, the cluster layer shows coarse at some frame and is proper at the end; for film no frame is coarse.
   Screens `4-coarse`, `5-settled`.
+
+## 22 Dec: journey.e2e's early leg made deterministic
+
+Red on main (run 51093514919, software GPU): "gone early, it travelled on the coarse picture". The player was right and
+the test raced. The test held the kernel's answers to the galaxies nearby and let the coarse and lit reads go together;
+the lit one then comes about 2 s behind the coarse one, and a page whose next frame takes longer than that has the lit
+picture in before it draws the seam, so it travels on the lit one (`levelShows`, as designed). A second race sat beside
+it: the holding began only once the web was seen to be in, so a quick coarse answer slipped through and the journey
+never held. Now each read is held from the page's start and let go by name: the coarse one at the seam, the lit one
+only after the journey has arrived on the coarse picture (for film: once the journey is seen still holding with only
+the coarse picture in). No wait was lengthened. Seen red with the old holding on a page made to draw a frame every 4 s,
+with main's own message; green with the new one on the same page.
