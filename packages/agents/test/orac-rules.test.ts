@@ -100,7 +100,7 @@ test("sifters: the kernel runs the draft once, refuses a malformed one; accept s
     const stack0 = s.stack().hash;
     const good = await t.check(crowded, made);
     assert.deepEqual(good.problems, []);
-    assert.match(t.summary(good.value!), /^A crowded world: 1 hit in the campaign now/);
+    assert.match(t.summary(good.value!), /^A crowded world: 1 hit in this system now/);
     assert.equal(s.stack().hash, stack0, "running it once stacks nothing");
     assert.equal(await t.accept(good.value!), null);
     assert.ok(s.stack().added.some((p) => p.id === SIFTERS_PACK));

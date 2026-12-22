@@ -195,7 +195,7 @@ export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-fin
 export type { HomeWish, HomeFit } from "./home-finder.ts";
 export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
 export type { WindowAsk, WindowView, Seen, Camera, WindowFrom } from "./window.ts";
-export { SIGNIFICANCE_PARTS, valueWords, fieldWords, storyBrief } from "./story.ts";
+export { SIGNIFICANCE_PARTS, valueWords, fieldWords, evidenceWords, storyBrief } from "./story.ts";
 export type { SifterDoc, StoryEvidence, StoryHit, SiftAsk, SiftResult } from "./story.ts";
 export * from "./orbits.ts";
 export * from "./sky-clock.ts";

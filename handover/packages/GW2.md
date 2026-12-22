@@ -28,7 +28,7 @@ One walk per option of the new front page, and Grow a new system, in `packages/s
 - The walk's class is `guide-walk` (the landing screen's walk pad already uses `.walk`).
 
 ## Faults found on the way (told to the coordinator, not fixed here)
-1. **Stories in the Solar System shows the sample campaign's stories.** Story finder in the Solar System lists "A garden world", "Ruins of someone who came before" and "Danger where people live" on `body:3` (Mars's address in Sol), from authored tags "set by event ..." that belong to Kestrel's facts. So Find tonight's story is held: a walk there would teach something false.
+1. **Stories in the Solar System shows the sample campaign's stories.** Story finder in the Solar System lists "A garden world", "Ruins of someone who came before" and "Danger where people live" on `body:3` (Mars's address in Sol), from authored tags "set by event ..." that belong to Kestrel's facts. So Find tonight's story is held: a walk there would teach something false. (Fixed 22 Dec 2026, `U8.md`; the walk ships as `find-a-story`.)
 2. **Land on Mars shows an invented landscape.** Mars's landmarks are generated names ("Thuis Crater", "Mount Telhalpeak"), not Olympus Mons or Valles Marineris. The walk lands on Mars because Land works, but a visitor may take the names as real.
 3. **Route has no way to keep a course as a voyage** (the proposal's walk assumed one).
 

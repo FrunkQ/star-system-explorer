@@ -4,7 +4,7 @@ import StoryFinder from "./StoryFinder.svelte";
 
 /**
  * The story finder (U8, design handoff "story finder" board): sifters run
- * over the whole campaign on the GM's machine (kernel `sift`) and list what
+ * over the system in view on the GM's machine (kernel `sift`) and list what
  * is worth a story, best first, each with the facts and events behind it and
  * why it matters. A hit can be picked on the chart or copied as a brief for a
  * storyteller (Minerva, when agents land). Read only.

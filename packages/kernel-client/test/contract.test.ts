@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Worker } from "node:worker_threads";
-import { KernelClient, runContract, type Port } from "../src/index.ts";
+import { KernelClient, MEASURE_TRIES, runContract, type Port } from "../src/index.ts";
 
 const root = new URL("../../../", import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -99,6 +99,36 @@ test("capability tier and visible edges", async () => {
     assert.match(edge.reason!, /Beyond this device's range: heavy work needs the capable tier .* GM's machine/);
     const info = await client.info();
     assert.ok(info.ops.every((o) => ["trivial", "light", "medium", "heavy"].includes(o.cost)));
+  });
+});
+
+test("a pause while measuring does not make a good device basic; a slow one is still basic", async () => {
+  await withWorker(async (client) => {
+    const run = client.runJob.bind(client);
+    const real = performance.now.bind(performance);
+    let clock = 0;
+    let runs = 0;
+    const took = async (ms: (run: number) => number) => {
+      runs = 0;
+      client.runJob = async (job, opts) => {
+        const r = await run(job, opts);
+        clock += ms(runs++);
+        return r;
+      };
+      performance.now = () => clock;
+      try {
+        return await client.measure(20_000);
+      } finally {
+        performance.now = real;
+      }
+    };
+    // 20,000 units in 20 ms is a million a second (standard); the first run is held up for a second.
+    assert.equal((await took((i) => (i === 0 ? 1_000 : 20))).tier, "standard");
+    assert.equal(runs, 2, "measured again once, and no more");
+    assert.equal((await took(() => 20)).tier, "standard");
+    assert.equal(runs, 1, "a good first run is enough");
+    assert.equal((await took(() => 200)).tier, "basic");
+    assert.equal(runs, MEASURE_TRIES);
   });
 });
 
