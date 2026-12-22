@@ -92,7 +92,7 @@
     {#if chips.length}<button type="button" class="chip" aria-expanded={!folded} data-chips-fold onclick={() => ((folded = !folded), (open = null))}><span class="k">View</span> {chips[0]!.value}</button>{/if}
     {#if !folded}
       <div class="tray sheet" data-chips-sheet>
-        {#each chips as c (c.part)}<div class="part" data-chip-tray={c.part}><span class="k">{CHIP_WORDS[c.part]}</span>{@render options(c.part)}</div>{/each}
+        {#each chips as c (c.part)}<div class="part" data-chip-tray={c.part}>{#if c.part !== "hud"}<span class="k">{CHIP_WORDS[c.part]}</span>{/if}{@render options(c.part)}</div>{/each}
       </div>
     {/if}
   {:else}
