@@ -1,7 +1,7 @@
 // Reports sent through Explorers (feedback loop FB4): send, read back, answer, and fold into My reports.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerThroughExplorers, explorersRefresher, followsOf, mergeExplorers, readThroughExplorers, sendThroughExplorers, type ExplorersReport } from "../../packages/shell/src/report/through-explorers.ts";
+import { answerThroughExplorers, explorersRefresher, followsOf, mergeExplorers, readThroughExplorers, sendFileThroughExplorers, sendThroughExplorers, type ExplorersReport } from "../../packages/shell/src/report/through-explorers.ts";
 import { checkReports, moved, type KeptReport } from "../../packages/shell/src/report/my-reports.ts";
 import { pairDevice } from "../../packages/ui-contract/src/push.ts";
 
@@ -101,4 +101,22 @@ test("pairing: shows the code once, polls at the store's pace, keeps the key", a
   assert.equal(JSON.parse(kept.get("sse.explorers.device")!).handle, "ann");
   const stopped = await pairDevice({ get, onCode: () => undefined, wanted: () => false, sleep: async () => undefined, store: null });
   assert.equal(stopped.ok, false);
+});
+
+test("a file goes privately to Explorers as raw bytes on the report's code, and comes back as a name", async () => {
+  const { get, calls } = fake(() => ({ status: 200, body: { ok: true, file: { id: "f1", name: "rings.sse", size: 3 } } }));
+  const got = await sendFileThroughExplorers("k", "r-7f3k2ab", { name: "rings.sse", bytes: new Uint8Array([1, 2, 3]) }, "froze", get);
+  assert.equal(got.ok && got.file.name, "rings.sse");
+  const u = new URL(calls[0]!.url);
+  assert.equal(u.origin + u.pathname, "https://explorers.starsystemx.com/api/v4/feedback/file");
+  assert.deepEqual([u.searchParams.get("name"), u.searchParams.get("code"), u.searchParams.get("note")], ["rings.sse", "r-7f3k2ab", "froze"]);
+  assert.equal((calls[0]!.init.headers as Record<string, string>)["content-type"], "application/octet-stream");
+  assert.deepEqual([...(calls[0]!.init.body as Uint8Array)], [1, 2, 3]);
+  const big = await sendFileThroughExplorers("k", "r-7f3k2ab", { name: "x", bytes: new Uint8Array(1) }, "", fake(() => ({ status: 413, body: { ok: false, message: "That file is larger than the 25 MB you may send." } })).get);
+  assert.deepEqual(big, { ok: false, status: 413, why: "That file is larger than the 25 MB you may send." });
+  const old = await sendFileThroughExplorers("k", "r-7f3k2ab", { name: "x", bytes: new Uint8Array(1) }, "", fake(() => ({ status: 404 })).get);
+  assert.match(old.ok === false ? old.why : "", /not taking files yet/);
+  const merged = mergeExplorers([], [shown({ files: [{ name: "rings.sse", size: 3, at: "2026-12-21T10:00:00Z" }] })]);
+  assert.deepEqual(merged[0]!.files, ["rings.sse"]);
+  assert.equal(mergeExplorers([], [shown()])[0]!.files, undefined);
 });

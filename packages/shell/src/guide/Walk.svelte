@@ -14,7 +14,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { GUIDE_PHONE_W, guideSteps, stepDone, type ViewRecord, type GuideDoc, type GuideSeen, type GuideStep } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
-  import { findTarget, shows } from "./find.ts";
+  import { findTarget, panelOf, shows } from "./find.ts";
 
   let {
     guide,
@@ -63,6 +63,27 @@
   let capH = $state(160);
   const phone = $derived(vw < GUIDE_PHONE_W);
 
+  // A control brought into view in its panel stays in view when the panel's own contents move it: figures landing late
+  // add a row above it (22 Dec 2026, CI: "Mars could…" came with the system read and pushed the strip's line under the
+  // card's foot, so the drag the step asks for missed it). Scrolling it away is the person's own doing, and is left.
+  let kept: { el: HTMLElement; panel: HTMLElement | null; top: number; h: number; ph: number; inView: boolean } | null = null;
+  function keepInView(e: HTMLElement) {
+    const panel = kept?.el === e ? kept.panel : panelOf(e);
+    const read = () => {
+      const r = e.getBoundingClientRect();
+      const p = panel!.getBoundingClientRect();
+      return { el: e, panel, top: r.top - p.top + panel!.scrollTop, h: r.height, ph: p.height, inView: r.top >= p.top - 1 && r.bottom <= p.bottom + 1 };
+    };
+    if (!panel) return void (kept = { el: e, panel, top: 0, h: 0, ph: 0, inView: false });
+    let now = read();
+    const was = kept?.el === e ? kept : null;
+    if (was?.inView && !now.inView && (Math.abs(now.top - was.top) > 0.5 || Math.abs(now.h - was.h) > 0.5 || Math.abs(now.ph - was.ph) > 0.5)) {
+      e.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      now = read();
+    }
+    kept = now;
+  }
+
   // The layer is moved into an open modal dialog and back; `home` is the component's own node, which Svelte owns and
   // removes, so the layer is removed by hand when the walk ends wherever it is.
   let root: HTMLElement | undefined = $state();
@@ -74,6 +95,7 @@
     const frame = () => {
       const e = el;
       if (e && e.isConnected) {
+        keepInView(e);
         const r = e.getBoundingClientRect();
         if (!box || Math.abs(box.x - r.x) > 0.5 || Math.abs(box.y - r.y) > 0.5 || Math.abs(box.w - r.width) > 0.5 || Math.abs(box.h - r.height) > 0.5) box = { x: r.x, y: r.y, w: r.width, h: r.height };
       } else if (box) box = null;

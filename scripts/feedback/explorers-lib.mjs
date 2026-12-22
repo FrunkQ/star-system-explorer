@@ -26,6 +26,8 @@ export function issueBody(r) {
   const lines = [r.context?.trim() || "_No details from the app: sent from the Explorers site._"];
   if (r.follows && !/Follows: #\d+/.test(r.context ?? "")) lines.push(`- Follows: #${r.follows}, still broken after the fix`);
   if (!(r.context ?? "").includes(r.code)) lines.push(`- Report code: ${r.code} (lets the app that sent this follow it)`);
+  // Private files (Explorers D-118): a count only. Their names and contents never go on GitHub.
+  if (r.files?.length) lines.push(`- Private files with it: ${r.files.length} (on Explorers; only Alex and Tars can open them)`);
   lines.push(`${SENT_BY}${r.reporter.handle}`);
   return [
     `_Sent through Explorers by **${r.reporter.handle}**, who has no need of a GitHub account: Tars's replies here reach them in the app and on the site, and their answers come back here as Tars's quotes._`,
@@ -57,4 +59,16 @@ export function tarsReplies(comments, bot, have = []) {
 export function explorersReporter(body) {
   const m = String(body ?? "").match(/^- Sent through Explorers by: (\S+)\s*$/m);
   return m ? `explorers:${m[1]}` : null;
+}
+
+/**
+ * The private files on reports in the queue (Explorers D-118) that arrived after `since` (ISO; all of them when null),
+ * fast-tracked first: what this run should open and read. Each says which report and issue it belongs to.
+ */
+export function newFiles(q, since = null) {
+  const after = since ? Date.parse(since) : -Infinity;
+  const out = [];
+  for (const r of q.file ?? []) for (const f of r.files ?? []) if (Date.parse(f.at) > after) out.push({ ...f, code: r.code, issue: null, from: r.reporter?.handle ?? null });
+  for (const r of q.follow ?? []) for (const f of r.files ?? []) if (Date.parse(f.at) > after) out.push({ ...f, code: r.code, issue: `${r.repo}#${r.number}`, from: null });
+  return out.sort((a, b) => Number(!!b.fast_tracked) - Number(!!a.fast_tracked) || Date.parse(a.at) - Date.parse(b.at));
 }

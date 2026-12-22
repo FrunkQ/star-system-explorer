@@ -62,3 +62,9 @@ export function shows(css: string, root: ParentNode = document): boolean {
     return false;
   }
 }
+
+/** The panel an element scrolls in (the body card on a wide screen), or null where only the page itself scrolls. */
+export function panelOf(el: Element): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
