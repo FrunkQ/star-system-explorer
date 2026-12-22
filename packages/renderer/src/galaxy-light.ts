@@ -534,8 +534,9 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   const S = GALAXY_SHAPES;
   const d = light.dust;
   if (!d) return null;
-  const r1 = band === "infrared" ? d.infrared : band === "ultraviolet" ? d.ultraviolet : 0;
-  const ratio: [number, number, number] = band === "visible" ? [...d.visible] : [r1, r1, r1];
+  // What the node says of this band: a depth for each screen channel, one for the whole band, or nothing.
+  const said = (d as Partial<Record<GalaxyBand, number | readonly [number, number, number]>>)[band] ?? 0;
+  const ratio: [number, number, number] = typeof said === "number" ? [said, said, said] : [...said];
   if (!(ratio[0] > 0)) return null;
   const { rd, seed } = q;
   const clouds: { x: number; y: number; z: number; c: Emit["c"]; area: number }[] = [];
