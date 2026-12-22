@@ -41,7 +41,8 @@ numbers, or anything on the Explorers database.
 3. Act on every entry in `replies` (open ones are answers to read; closed ones go through "Still broken", section 4),
    and look at issues closed since the last run by a merged pull request (section 4). Read Alex's answers to the
    daily digest (section 5).
-4. Nothing new, no replies, nothing new in `vanished`, no answers, nothing quiet, no merged fixes: write `last_run` in the state file and stop. A run with
+4. Is a weekly digest owed (section 7, step 1)? Do it last, after the reports.
+5. Nothing new, no replies, nothing new in `vanished`, no answers, nothing quiet, no merged fixes, no digest owed: write `last_run` in the state file and stop. A run with
    nothing to do costs almost nothing; keep it so.
 
 ## 2. Each report in `take`
@@ -196,24 +197,76 @@ Once a day, on the first run after 08:00 London time, unless Alex is away:
 
 ## 7. The weekly digest
 
-Every Monday, the first run after 08:00 London time writes "This week in StarSystemX": what was fixed, what reached
-production, what was green-lit and into which bin, with reporters credited by handle (unless they asked not to be).
-Tars's voice, one light line at most.
+"This week in StarSystemX" is the public catch-up for users, not a support report. It leads with what they can now do
+or see (Alex, 22 Dec 2026: "keeps them up to date on tweaks and changes. Weekly shows constant progress"), then the
+fixes with credit, then what is coming. The daily digest (section 5) is Alex's alone and nothing in it is copied here.
 
-- Post it as a comment on the open SSE4 issue titled "This week in StarSystemX" (create it the first time, labelled
-  `docs`), so anyone can subscribe.
-- Post it to Discord through the webhook in the environment variable `DISCORD_DIGEST_WEBHOOK`, when it is set (Alex
-  gives the address; never write it in a file or a comment). Plain text, under 2,000 characters, with a link to the
-  GitHub copy.
-- Save it as `/mnt/project-files/sse4/feedback/weekly/<date>.md`; the next SSE4 pull request that touches the shell
-  adds its lines to What's new (`packages/shell/src/documents/whats-new.json`).
+**When.** On the first run after Monday 08:00 London time, away or not. Every run does step 1; it says at once
+whether one is owed, so a Monday with no run is caught up by the next.
+
+1. **Gather.** `node scripts/feedback/weekly.mjs gather --state /mnt/project-files/sse4/feedback/state.json >
+   /tmp/week.json`. `due: false` means stop here. Otherwise it holds everything since the last digest:
+   - `sse4`: each pull request merged to `main` (live at once on v4.starsystemx.com), its description, and the
+     reports it closes. `sse4_behind_the_scenes` holds titles whose files never reach a user: skip them, unless a
+     title plainly says otherwise.
+   - `sse3_beta`, `sse3_live`, `explorers`: the changelog entries each gained. Say "SSE3 beta" for the first; an entry
+     in `sse3_live` has reached starsystemx.com, and that is worth a line even if it was in an earlier digest.
+   - `fixed`: reports closed as done, with the reporter. `binned`: what Alex green-lit, and into which bin.
+2. **Choose.** Read every description, not only the title. The test for each: *would someone using the app notice?*
+   - In: something new to see, press or do; something that looks, reads or behaves differently; a wait that got
+     clearly shorter; an answer that changed because the physics did.
+   - Out: refactors, "no answer moved", kernel size, tests, CI, designs, audits, Tars's own rules, and a fault that
+     came and went inside the week. Out as well: anything a user cannot reach yet, such as a feature switched off,
+     one waiting on Alex, or a pack not listed to everyone on Explorers. Never mention supporters' priority, private
+     files anyone sent, or security holes.
+   - Several pull requests on one thing are one line, told as it stands at the end of the week.
+3. **Write** `/mnt/project-files/sse4/feedback/weekly/<date>.md` in exactly this shape. At most 1,800 characters in
+   all, so the same words fit Discord. Leave out any section but the first when it is empty.
+
+   ```
+   # This week in StarSystemX: 15 to 22 December 2026
+
+   ## What's new
+   - **The thing, in a few words.** What you can do with it and where to find it. (3 to 6 lines, biggest first)
+
+   ## Tweaks and changes
+   - One plain sentence each. (up to 6)
+
+   ## Fixed
+   - What was wrong, as a user saw it. Thanks @reporter. (up to 6)
+
+   ## Coming up
+   - What was green-lit, and its bin: next, 4.1, 4.2 or later. (only from `binned`)
+
+   One light line, if there is a good one.
+
+   — Tars, Star System Explorer's support AI
+   ```
+
+   - Plain words a GM would use, by the names on the screen. No pull request numbers, package codes, file names or
+     words like kernel, renderer and shader. Name the product when it is not SSE4.
+   - Only what the descriptions say. No promised dates, and nothing under Coming up that Alex has not green-lit.
+   - Credit reporters by handle: `@name` for GitHub, the bare handle for `explorers:<handle>`; nobody who asked not to
+     be named. The voice is section 3's.
+   - A thin week is a short digest, never a padded one. If nothing at all shows, What's new says so in one line.
+4. **Post.** `node scripts/feedback/weekly.mjs post <file>`. It refuses a digest of the wrong shape and says why, adds
+   it as Tars's comment on the SSE4 issue "This week in StarSystemX" (opened the first time; posting twice is safe on
+   GitHub), then sends it to Discord with a link to that copy when `DISCORD_DIGEST_WEBHOOK` is set. The address is a
+   secret: never write it in a file or a comment.
+5. **Record.** Set `last_weekly_digest` to `until` from the gathered JSON, so nothing falls between two digests, and
+   `last_weekly_post` to `{ "file", "github", "discord" }` with what step 4 printed. If `discord` is not `sent`, say so
+   in the next daily digest.
+   When a later run finds the last post not on Discord, the webhook set, and the post under a week old, it runs
+   `weekly.mjs discord <file> --link <github>` once and records the answer. Never run `post` again for that.
+6. The next SSE4 pull request that touches the shell adds the What's new lines to Help's What's new page
+   (`packages/shell/src/documents/whats-new.json`).
 
 ## 8. The state file
 
 `/mnt/project-files/sse4/feedback/state.json`, the run's own notebook (create it if missing):
 
 ```json
-{ "last_run": "2026-12-16T08:05:00Z", "last_daily_digest": "2026-12-16T08:05:00Z", "oldest_unanswered_digest": null, "last_weekly_digest": "2026-12-14T08:05:00Z", "last_release_seen": "v4.0.0", "vanished_told": [] }
+{ "last_run": "2026-12-16T08:05:00Z", "last_daily_digest": "2026-12-16T08:05:00Z", "oldest_unanswered_digest": null, "last_weekly_digest": "2026-12-14T08:05:00Z", "last_weekly_post": null, "last_release_seen": "v4.0.0", "vanished_told": [] }
 ```
 
 Write it at the end of every run, even an empty one. Read it again just before writing (other runs and threads use
