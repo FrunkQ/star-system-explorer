@@ -5,13 +5,16 @@ export { tree, pathTo, relative, basis, project, projectExact, projectFlattened,
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
 export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
-export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
+export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
 export { lifeSafety, r200Mpc, unitColour, webLensLight, WEB_LENS, WEB_LENS_REFS, type WebLens, type WebLensLight } from "./web-lenses.ts";
 export type { LightCloud } from "./gpu-light-cloud.ts";
+export { NEAR, nearVolumes, widths, type NearVolumes, type VolumeKind } from "./near-volumes.ts";
+export { GIVEN, keptShare, softVolumes, splitVolume, widest, type LiveVolume, type SoftVolume, type Looking, type SplitLook, type VolumeRoots, type VolumeSource } from "./soft-volumes.ts";
+export { VOLUME_TILE, volumeTile } from "./volume-tile.ts";
 export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";

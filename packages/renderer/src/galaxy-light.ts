@@ -18,6 +18,8 @@ import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-cont
 import { brightnessAt, heightAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
 import type { DustGrain } from "./gpu-light-cloud.ts";
+import type { SplitLook } from "./soft-volumes.ts";
+import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
@@ -92,6 +94,8 @@ export const GALAXY_SHAPES = {
   /** They come in families: this many to one, strewn this far about its middle (scale lengths). */
   family: 7,
   family_rd: 0.055,
+  /** Of each family, how many clusters are seen as the dust they light and not as stars: our own choice. */
+  veiled: 2,
   /** How far they stray from the crest (its half-widths), and how far inside it the knots lie, next to the lane they are
    * born in. */
   stray: 1.1,
@@ -119,6 +123,24 @@ export const GALAXY_SHAPES = {
    * through the lanes and its far side over them. */
   bulge_slices: 7,
 } as const;
+
+/**
+ * How a galaxy's gas and dust clouds give way to smaller ones as the eye nears them (soft-volumes.ts; fudge register
+ * "Clouds that split near the eye"). Our own choice, for the look: seven children about half as wide, five times over, take a cloud
+ * three hundred parsecs long to ten.
+ */
+export const GALAXY_CLOUDS: { gas: SplitLook; knot: SplitLook; veil: SplitLook; cluster: SplitLook; dust: SplitLook; most: number } = {
+  gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.1 },
+  /** The nebulae: small and bright, so they show what they are made of sooner. */
+  knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 4, from: 0.012 },
+  /** Clusters still in the cloud that made them light its dust: blue nebulae. */
+  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.012 },
+  /** Young clusters come apart into stars: hardly any of the spread is the children's own size. */
+  cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.25, deepest: 3, from: 0.004 },
+  dust: { children: 7, apart: 0.75, clumpy: 1, deepest: 5, from: 0.1 },
+  /** At most this many near clouds of each kind at once, whatever is flown through. */
+  most: 1200,
+};
 
 /** Smooth value noise in 0..1 at a point (kpc), from a seed: the clouds' stand-in. */
 export function cloudNoise(seed: number, x: number, y: number, size: number): number {
@@ -254,6 +276,8 @@ export interface GalaxyLightCloud {
   band: GalaxyBand;
   /** The dark clouds in front of it; null in a band dust does not touch, or from a node that says nothing of dust. */
   dust: GalaxyDust | null;
+  /** The gas and dust clouds that split near the eye (near-volumes.ts); null in a band that shows neither. */
+  soft: { glow: VolumeKind[]; dark: VolumeKind[] } | null;
   /** Furthest light from the centre, kpc (the remains reach past the disc). */
   reach_kpc: number;
 }
@@ -268,6 +292,8 @@ interface Emit {
   rgb: [number, number, number];
   /** The picture's own weight on it (a telescope's hydrogen filter); its light as metered stays `out`. */
   boost?: number;
+  /** What it splits as near the eye; left out: it does not. */
+  soft?: "gas" | "knot" | "veil" | "cluster";
   /** How much brighter it shines than it is seen, per channel: what the dark clouds in front take back. */
   lift?: [number, number, number];
 }
@@ -540,7 +566,9 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const hot = band === "visible" ? bluer(rgb, S.cluster_blue) : rgb;
         const rest = rgb.map((v, k) => (v - S.cluster_share * hot[k]!) / (1 - S.cluster_share)) as Emit["rgb"];
         for (const e of from) e.rgb = rest;
+        const n = out.length;
         scatter(from, S.cluster_share * total, S.clusters * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1);
+        for (let i = n; i < out.length; i++) out[i]!.soft = (i - n) % S.family < S.veiled ? "veil" : "cluster";
       }
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
       // lies where its young light lies: most in small separate knots just inside the crest, the rest spread as the
@@ -550,10 +578,10 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         disc += g.out;
         glowed += g.out;
         const each = ((1 - S.glow_knots) * g.out) / ((1 - S.cluster_share) * total);
-        for (const e of from) if (e.out > 0) out.push({ ...e, out: e.out * each, rgb: g.rgb, boost: line });
+        for (const e of from) if (e.out > 0) out.push({ ...e, out: e.out * each, rgb: g.rgb, boost: line, soft: "gas" });
         const n = out.length;
         scatter(from, S.glow_knots * g.out, S.knots * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
-        for (let i = n; i < out.length; i++) out[i]!.boost = line;
+        for (let i = n; i < out.length; i++) (out[i]!.boost = line), (out[i]!.soft = "knot");
       }
       lift(firstPop);
     }
@@ -628,7 +656,13 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   }
   const total = disc + bulge + remains + satellites;
   const of = (x: number) => x / (total || 1);
-  return { at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dust?.cloud ?? null, reach_kpc: reach };
+  const dark = dust?.cloud ?? null;
+  // The gas, the clusters and the dust split; the starlight between them stays smooth.
+  const soft = band !== "visible" ? null : {
+    glow: (["gas", "knot", "veil", "cluster"] as const).map((k) => ({ at, sigma, shape, value: rgb, wide: widths(shape, (i) => out[i]!.soft === k), look: GALAXY_CLOUDS[k], plain: k === "cluster", seed: seed ^ 71 })),
+    dark: dark ? [{ at: dark.at, sigma: dark.sigma, shape: dark.shape, value: dark.depth, wide: widths(dark.shape, () => true), look: GALAXY_CLOUDS.dust, seed: seed ^ 72 }] : [],
+  };
+  return { soft, at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
 }
 
 /** How fast the crests open: d ln r / dφ, signed by the way they wind, averaged over the arms (0.2 with no arms). */
@@ -781,32 +815,68 @@ export function dustOrder(eye: Vec3, forward: Vec3, disc_kpc: number): { toward:
   return { toward, half: h * Math.abs(toward[2]) + 2 * disc_kpc * Math.hypot(toward[0], toward[1]) };
 }
 
+/** The meter's lines of sight over the frame, across and down, and how wide an emitter over its distance is met by them. */
+const METER_RAYS = [7, 5] as const;
+const METER_NEAR = 0.12;
+
 /**
  * What the camera's meter reads of a light cloud, cd/m² (or the band's own units over a steradian): the light reaching
  * the eye from everything in the frame over the frame's solid angle (a meter's linear mean). `unit_m` is the cloud's
- * unit in metres; inside an emitter its light comes from all round, so it is counted from its own width.
+ * unit in metres. Near an emitter, or inside it, its light comes from all round: it is read along lines of sight.
  */
-export function cloudMeter(w: { at: Float32Array; lum: Float64Array; sigma: Float32Array }, unit_m: number, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }): number {
+export function cloudMeter(w: { at: Float32Array; lum: Float64Array; sigma: Float32Array; shape?: Float32Array }, unit_m: number, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }): number {
   const { eye, forward: f, up: u } = view;
   const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
   const ty = Math.tan(view.fovY / 2);
   const tx = ty * view.aspect;
+  const omega = 4 * Math.asin(Math.sin(Math.atan(tx)) * Math.sin(Math.atan(ty)));
+  // Lines of sight spread evenly over the frame, close enough together that a near emitter falls smoothly over them.
+  const [nx, ny] = METER_RAYS;
+  const rays: Vec3[] = [];
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = tx * ((2 * i + 1) / nx - 1);
+      const b = ty * ((2 * j + 1) / ny - 1);
+      const l = Math.hypot(1, a, b);
+      rays.push([0, 1, 2].map((k) => (f[k]! + a * r[k]! + b * u[k]!) / l) as Vec3);
+    }
   let lux = 0;
+  let glow = 0;
   for (let i = 0; i < w.lum.length; i++) {
     const x = w.at[3 * i]! - eye[0];
     const y = w.at[3 * i + 1]! - eye[1];
     const z = w.at[3 * i + 2]! - eye[2];
-    const d = x * f[0] + y * f[1] + z * f[2];
+    const d2 = x * x + y * y + z * z;
     const s = w.sigma[i]!;
-    if (d <= -2 * s) continue;
-    // An emitter partly in the frame counts while its middle is within two widths of it.
-    const dd = Math.max(d, 1e-9);
-    if (Math.abs(x * r[0] + y * r[1] + z * r[2]) > dd * tx + 2 * s || Math.abs(x * u[0] + y * u[1] + z * u[2]) > dd * ty + 2 * s) continue;
-    const d2 = Math.max(x * x + y * y + z * z, s * s) * unit_m * unit_m;
-    lux += w.lum[i]! / (4 * Math.PI * d2);
+    const d = x * f[0] + y * f[1] + z * f[2];
+    if (d2 > (s * s) / (METER_NEAR * METER_NEAR)) {
+      // Far: all its light comes from its middle, let in evenly as that crosses the frame's edge.
+      if (d <= 0) continue;
+      const across = 0.5 + (d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) / (4 * s);
+      const over = 0.5 + (d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2])) / (4 * s);
+      if (across > 0 && over > 0) lux += (Math.min(1, across) * Math.min(1, over) * w.lum[i]!) / d2;
+      continue;
+    }
+    // Near, or inside it: what each line of sight meets of it ahead of the eye.
+    const [xx, yy, zz, xy, xz, yz] = w.shape ? w.shape.subarray(6 * i, 6 * i + 6) : [s * s, s * s, s * s, 0, 0, 0];
+    const [a, b, c] = [yy! * zz! - yz! * yz!, xx! * zz! - xz! * xz!, xx! * yy! - xy! * xy!];
+    const [e, g, h] = [xz! * yz! - xy! * zz!, xy! * yz! - xz! * yy!, xy! * xz! - xx! * yz!];
+    const det = xx! * a + xy! * e + xz! * g;
+    if (!(det > 0)) continue;
+    const pp = a * x * x + b * y * y + c * z * z + 2 * (e * x * y + g * x * z + h * y * z);
+    for (const k of rays) {
+      const qx = a * k[0] + e * k[1] + g * k[2];
+      const qy = e * k[0] + b * k[1] + h * k[2];
+      const qz = g * k[0] + h * k[1] + c * k[2];
+      const kk = qx * k[0] + qy * k[1] + qz * k[2];
+      const kp = qx * x + qy * y + qz * z;
+      const off = (pp - (kp * kp) / kk) / det;
+      if (off > 18) continue;
+      // The Gaussian along the line, whole, times the share of it that is ahead (a logistic for a bell's sum).
+      glow += ((w.lum[i]! / (2 * Math.PI * Math.sqrt(kk))) * Math.exp(-0.5 * off)) / (1 + Math.exp((-1.702 * kp) / Math.sqrt(kk * det)));
+    }
   }
-  const omega = 4 * Math.asin(Math.sin(Math.atan(tx)) * Math.sin(Math.atan(ty)));
-  return lux / omega;
+  return (lux / omega + glow / rays.length) / (4 * Math.PI * unit_m * unit_m);
 }
 
 /**
