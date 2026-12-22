@@ -35,8 +35,8 @@ on it (their own tile reader moves with the ground, UR7); Galaxies nearby asks f
   in strands between the arms (La Vigne et al. 2006), in a layer thinner than the old stars (Xilouris et al. 1999). The
   shapes move dust and never make it. The rings' light came already dimmed by even dust, so it is lifted by what the
   clouds take back on average: the disc's light seen face on stays the kernel's.
-- GPU (`gpu-light-cloud.ts`): the first absorbing emitters. The light is drawn in four layers from back to front with a
-  layer of dust between each two, each emitter shared smoothly between the layers it lies between, so nothing is
+- GPU (`gpu-light-cloud.ts`): the first absorbing emitters. The light is drawn in ten layers from back to front with a
+  layer of dust between each two (with four, a galaxy edge on kept a bright strip along its middle on the PC), each emitter shared smoothly between the layers it lies between, so nothing is
   sorted and nothing jumps as the camera turns. A light cloud without dust draws as it did.
 - Shapes are a stand-in: fudge row "True galaxy shapes".
 
@@ -54,3 +54,16 @@ smooth halo's profile, each lit satellite's own dark mass, and the satellites wi
   lifted light less what they take is the kernel's within 2%, a lane inside each arm at least twice as deep as the
   crest's other side, the order runs against every line of sight. Seen to fail with the lanes, the lift or the
   sharing taken out.
+
+## Seen on the PC (RTX 4070, 22 Dec 2026), and left
+
+Whole galaxy 16.7 ms a frame while turning (the display's limit), measured with four layers. From above and tilted the
+lanes and clouds read well; infrared clears most of the dust. Pictures: project files on the PC,
+`sse4/handover-screens/UR3-screens/pc/`.
+
+- Close in, the disc is a dim blur: there is no detail under the clouds' own size and the camera lets it go dark. Stars
+  as the tree's depths (UR5) and light and dust by cell from the kernel are what fill it.
+- Star-forming regions read as brighter, slightly lilac arms, not as separate bright knots.
+- The group's central galaxy (elliptical) and the dwarf (irregular) are drawn with spiral arms, because the chart gives
+  every galaxy arms. Not touched here.
+- Edge on, the disc's ends step where the outer rings end.

@@ -27,9 +27,9 @@ const KEEP = 1 / (1 - EDGE * (1 + (CLOUD_REACH * CLOUD_REACH) / 2));
 /**
  * How many steps the light is put in from back to front when dark clouds lie among it (UR3): the light's layers, with
  * one of the dark clouds' between each two. Even, so light and dust at one place share a boundary and half the light
- * lies behind. Each emitter is shared between the two layers it lies between, so nothing jumps as the camera turns.
+ * lies behind; enough of them that a disc seen edge on hides its own middle. Each emitter is shared between the two layers it lies between, so nothing jumps as the camera turns.
  */
-export const DUST_LAYERS = 4;
+export const DUST_LAYERS = 10;
 
 /**
  * Dark clouds among the light (UR3; one render engine design section 5: "an absorbing kind, optical depth, for dust"):
