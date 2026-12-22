@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, galaxyLightWords, heightAt, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -31,6 +31,7 @@
     near_kpc = null,
     journey = false,
     exposure = 1,
+    telescope = true,
     onmetered,
   }: {
     chart: GalaxyChart;
@@ -61,6 +62,9 @@
     journey?: boolean;
     /** True: the camera's brightness over auto's own (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True: a space telescope's filters in place of the eye's (galaxy-light.ts TELESCOPE): the hydrogen line brought up
+     * and the colours spread wider. */
+    telescope?: boolean;
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
   } = $props();
@@ -77,9 +81,14 @@
   let cloudVersion = 0;
   const cloud = $derived.by(() => {
     if (!isTrue || !chart.light) return null;
-    const c = galaxyLightCloud(chart, chart.light, shownBand);
+    const c = galaxyLightCloud(chart, chart.light, shownBand, { telescope });
     cloudVersion++;
-    return { c, key: `galaxy:${chart.halo}:${chart.at_gyr}:${shownBand}:${cloudVersion}` };
+    const key = `galaxy:${chart.halo}:${chart.at_gyr}:${shownBand}:${cloudVersion}`;
+    // The gas and dust clouds near the camera, split finer as it nears them (near-volumes.ts).
+    const near = c.soft ? nearVolumes(`${key}:near`, c.soft, GALAXY_CLOUDS.most) : null;
+    const gives = near?.gives.glow ?? null;
+    const dust = c.dust && near ? { ...c.dust, gives: near.gives.dark } : c.dust;
+    return { c, key, near, gives, dust };
   });
   // The disc's bend from the collisions' marks: heights on a grid over the picture, rebuilt with the marks.
   const GRID = 48;
@@ -346,9 +355,16 @@
     // the eye does not see has no adapted key of its own, so it takes auto's dimmest grey: a galaxy's light is always far
     // under daylight, and a band metered at full grey blew the bulge and inner disc to white (UR2, infrared on the PC).
     const key = read > 0 ? (shownBand === "visible" ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : AUTO_DIM_FLOOR) : 1;
-    const scale = read > 0 ? (0.18 * key) / read : 1;
+    // A telescope's exposure is as long as its picture needs, not what a dark-adapted eye makes of it: as the disc comes
+    // to fill the frame (no black sky left to keep black) its grey goes part way back to middle grey.
+    const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
+    const fills = telescope && shownBand === "visible" ? Math.min(1, (chart.disc_kpc / Math.max(across, 1e-6)) ** 2) : 0;
+    const scale = read > 0 ? (0.18 * key ** (1 - 0.6 * fills)) / read : 1;
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
-    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, dust: c.c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }];
+    const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) });
+    const s = c.near?.stats();
+    if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
+    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }, ...(near ? [{ ...near, scale, pixel_sr }] : [])];
   }
   // Off True (or in a band the camera does not see) the meter has nothing to read.
   $effect(() => {
@@ -391,6 +407,7 @@
       <PictureNotes id="g3d-notes">
         <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
         {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
+        {#if isTrue && cloud && shownBand === "visible"}<span data-galaxy-colours={telescope ? "telescope" : "eye"}>{telescope ? `Telescope colours: hydrogen's red glow has its own filter, so it stands ${TELESCOPE.line} times stronger against the stars than to an eye, and the wider blue to infrared filters spread the stars' colours. The picture's light, and what the meter reads, are the eye's.` : "As an eye would see it, only brighter: the stars' colours are pale and the hydrogen's pink is almost lost."}</span>{/if}
         {#if isTrue && cloud}<span>Its light ring by ring, the bulge and what it tore apart from the kernel at {chart.at_gyr.toFixed(1)} Gyr; where in each ring the light sits (arm widths, clouds, the bar's shape, the ragged edge) is a stand-in that moves light and never makes it (fudge register).{shownBand === "visible" && La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m²: a camera at f/8 and ISO 100 would need ${longTimeWords(autoShutter)}.` : ""}</span>{/if}
         {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
         {#if sunOn && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}

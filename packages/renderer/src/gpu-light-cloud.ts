@@ -9,10 +9,11 @@
 //
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, Object3D, Points, Sprite } from "three";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
-import { atan, attribute, dot, exp, float, length, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, tanh, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
+import { GIVEN } from "./soft-volumes.ts";
 
 /**
  * How far out each emitter is drawn, in its own widths (sigma). The Gaussian is eased to nothing there (its value at
@@ -43,6 +44,48 @@ export interface DustCloud {
   shape: Float32Array;
   /** Optical depth in r, g and b through the middle of a round cloud of width sigma. */
   depth: Float32Array;
+  /** Optional share per cloud of its depth, 0..1 (a parent's and its children's cross-dissolve). */
+  weight?: Float32Array;
+  /** Clouds that give way to smaller ones near the eye (soft-volumes.ts). */
+  gives?: GivesWay | null;
+  /** Detail inside each cloud, as `LightCloud.detail`: its place in the tile per cloud (x y z, and tiles to a unit). */
+  phase?: Float32Array;
+  /** Fine threads inside the clouds, far smaller than they are; none: each cloud smooth. */
+  grain?: DustGrain | null;
+}
+
+/**
+ * Detail inside dark clouds, by shader (one render engine design 28.8, 28.9): one small tile that repeats, shared by
+ * every cloud, multiplies their depth dot by dot, and is laid again finer as the camera nears. Its mean is 1, so dust
+ * only moves. It is laid flat round the cloud's own z axis: `round` tiles to a turn, `across` between one turn of a
+ * spiral of this pitch (d ln r / d angle) and the next. All numbers are the caller's.
+ */
+export interface DustGrain {
+  /** A square of one byte a dot, `size` on a side, 255 standing for `top` times the mean. One object is one texture. */
+  tile: { bytes: Uint8Array; size: number; top: number };
+  round: number;
+  across: number;
+  pitch: number;
+  /** Each finer laying is this many times smaller (whole), and how many there are. */
+  finer: number;
+  layings: number;
+}
+
+/** Near the eye these give way to smaller ones drawn from another cloud (soft-volumes.ts `keptShare`, the same rule):
+ * how near the eye comes before each one starts to (0: never). */
+export interface GivesWay {
+  within: Float32Array;
+  /** They wait until they are this many times larger (1: they do not), this frame. */
+  ease: number;
+}
+
+/** Detail inside soft volumes: one small block that repeats in every direction, shared by every volume at every level.
+ * It multiplies a volume's light or depth dot by dot; its mean is 1, so it only moves what is there. */
+export interface VolumeDetail {
+  tile: { bytes: Uint8Array; size: number; top: number };
+  /** Each finer laying is this many times smaller, and how many there are. */
+  finer: number;
+  layings: number;
 }
 
 export interface LightCloud {
@@ -87,6 +130,15 @@ export interface LightCloud {
   order?: { toward: Vec3; half: number };
   /** Optional stable ids, emitters then points (a galaxy's halo address), so a level below can take the same one over. */
   ids?: readonly string[];
+  gives?: GivesWay | null;
+  detail?: VolumeDetail | null;
+  /** With `detail`: each emitter's place in the tile (x y z) and tiles to a unit. */
+  phase?: Float32Array;
+  /**
+   * A cloud whose volumes change as the eye moves: its arrays are kept, as long as the most it ever draws, and written
+   * again each time `stamp` moves; only the first `count` emitters and `dark` dust clouds are drawn.
+   */
+  live?: { stamp: number; count: number; dark: number };
 }
 
 interface Built {
@@ -105,6 +157,12 @@ interface Built {
   uToward: { value: Vector3 };
   uHalf: { value: number };
   uAlpha: { value: number };
+  uEye: { value: Vector3 };
+  uEase: { value: number };
+  uEaseDark: { value: number };
+  /** A live cloud's buffers, and the stamp they were last written at. */
+  stamp: number;
+  rewrite: (() => void) | null;
 }
 
 export interface LightClouds {
@@ -115,7 +173,79 @@ export interface LightClouds {
 
 export function makeLightClouds(): LightClouds {
   const built = new Map<string, Built>();
+  // One texture a tile, however many clouds share it.
+  const tiles = new Map<Uint8Array, DataTexture>();
+  const tileOf = (t: DustGrain["tile"]) => {
+    let x = tiles.get(t.bytes);
+    if (!x) {
+      x = new DataTexture(t.bytes as Uint8Array<ArrayBuffer>, t.size, t.size, RedFormat, UnsignedByteType);
+      x.wrapS = x.wrapT = RepeatWrapping;
+      x.magFilter = LinearFilter;
+      x.minFilter = LinearMipmapLinearFilter;
+      x.generateMipmaps = true;
+      x.unpackAlignment = 1;
+      x.needsUpdate = true;
+      tiles.set(t.bytes, x);
+    }
+    return x;
+  };
+  const blocks = new Map<Uint8Array, Data3DTexture>();
+  const blockOf = (t: VolumeDetail["tile"]) => {
+    let x = blocks.get(t.bytes);
+    if (!x) {
+      x = new Data3DTexture(t.bytes as Uint8Array<ArrayBuffer>, t.size, t.size, t.size);
+      x.format = RedFormat;
+      x.type = UnsignedByteType;
+      x.wrapS = x.wrapT = x.wrapR = RepeatWrapping;
+      x.magFilter = x.minFilter = LinearFilter;
+      x.unpackAlignment = 1;
+      x.needsUpdate = true;
+      blocks.set(t.bytes, x);
+    }
+    return x;
+  };
   const build = (c: LightCloud): Built => {
+    const rewrites: (() => void)[] = [];
+    /**
+     * Everything an emitter carries rides in ONE interleaved buffer: WebGPU allows 8 vertex buffers a pipeline, and one
+     * buffer an attribute made 9 with the clouds that give way, so the pipeline failed and the galaxy was black on a
+     * real card (found on the RTX 4070, 22 Dec 2026; WebGL2 allows 16 and never minded). `add` names a part (of rows
+     * `every` floats long, from `from`); `lay` packs them once all are named. A live cloud's is packed and sent again
+     * whenever it is written.
+     */
+    const packer = () => {
+      const parts: { name: string; size: number; src: Float32Array; every: number; from: number }[] = [];
+      return {
+        add(name: string, src: Float32Array, size: number, every = size, from = 0) {
+          parts.push({ name, size, src, every, from });
+        },
+        lay(geo: BufferGeometry, n: number) {
+          const stride = parts.reduce((a, p) => a + p.size, 0);
+          const all = new Float32Array(n * stride);
+          const pack = () => {
+            let off = 0;
+            for (const { size, src, every, from } of parts) {
+              for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) all[i * stride + off + k] = src[i * every + from + k]!;
+              off += size;
+            }
+          };
+          pack();
+          const b = new InstancedInterleavedBuffer(all, stride);
+          let off = 0;
+          for (const p of parts) {
+            geo.setAttribute(p.name, new InterleavedBufferAttribute(b, p.size, off));
+            off += p.size;
+          }
+          if (!c.live) return;
+          b.setUsage(DynamicDrawUsage);
+          rewrites.push(() => {
+            pack();
+            b.needsUpdate = true;
+          });
+        },
+      };
+    };
+    type Packer = ReturnType<typeof packer>;
     const uScale = uniform(1);
     const uPoint = uniform(1);
     // One pixel's angle, radians: an emitter narrower than about a pixel is drawn a pixel wide with the same whole
@@ -133,6 +263,9 @@ export function makeLightClouds(): LightClouds {
     const uToward = uniform(new Vector3(0, 0, 1));
     const uHalf = uniform(1);
     const uAlpha = uniform(1);
+    const uEye = uniform(new Vector3());
+    const uEase = uniform(1);
+    const uEaseDark = uniform(1);
     // The layer this sprite draws: each sprite its own, one material between them.
     const uLayer = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { layer?: number } | undefined)?.layer ?? 0);
     const along = (at: Node<"vec3">) => tanh(dot(at, uToward).div(uHalf)).mul(0.5).add(0.5).mul(DUST_LAYERS - 1);
@@ -146,7 +279,7 @@ export function makeLightClouds(): LightClouds {
         s.frustumCulled = false;
         s.userData.layer = layer;
         // Every layer before anything else drawn see-through, back to front.
-        if (layers.length > 1) s.renderOrder = -1 + (layer + 1) / 100;
+        s.userData.layered = layers.length > 1;
         return s;
       });
     const square = () => {
@@ -157,9 +290,9 @@ export function makeLightClouds(): LightClouds {
       return geo;
     };
     /** A shaped Gaussian seen on the picture: its two widths there (a pixel at least) and its turn. */
-    const seen = (geo: BufferGeometry, shape: Float32Array, n: number, pix: Node<"float">) => {
-      geo.setAttribute("cloudDiag", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => shape[6 * Math.floor(k / 3) + (k % 3)]!), 3));
-      geo.setAttribute("cloudOff", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => shape[6 * Math.floor(k / 3) + 3 + (k % 3)]!), 3));
+    const seen = (rows: Packer, shape: Float32Array, pix: Node<"float">) => {
+      rows.add("cloudDiag", shape, 3, 6, 0);
+      rows.add("cloudOff", shape, 3, 6, 3);
       const dg = attribute("cloudDiag", "vec3");
       const of = attribute("cloudOff", "vec3");
       // The covariance seen on the picture: its parts along the view's right and up (the rows of the view's turn).
@@ -186,6 +319,58 @@ export function makeLightClouds(): LightClouds {
       // A pixel's width at this depth: narrower axes are drawn this wide, their light (or dust) kept.
       max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9)).mul(uPix).mul(0.7).div(uSize);
 
+    /** What a volume keeps for itself this near the eye: none left, its square is folded away. */
+    const kept = (rows: Packer, g: GivesWay | null | undefined, ease: Node<"float">, at: Node<"vec3">): Node<"float"> => {
+      if (!g) return float(1);
+      rows.add("cloudWithin", g.within, 1);
+      return float(1).sub(smoothstep(float(1), float(GIVEN), attribute("cloudWithin", "float").div(ease).div(max(length(at.sub(uEye)), float(1e-9)))));
+    };
+    /** The detail inside a volume at this dot: the tile, fixed in the volume's own space, laid finer and finer. */
+    const detailed = (rows: Packer, phase: Float32Array | undefined, at: Node<"vec3">): Node<"float"> => {
+      const d = c.detail;
+      if (!d || !phase) return float(1);
+      rows.add("cloudPhase", phase, 4);
+      const ph = varying(attribute("cloudPhase", "vec4"));
+      const mv = modelViewMatrix as unknown as { [i: number]: { xyz: Node<"vec3"> } };
+      const ray = vec3(dot(mv[0]!.xyz, positionView), dot(mv[1]!.xyz, positionView), dot(mv[2]!.xyz, positionView)).div(uSize.mul(uSize));
+      // From its middle to where this line of sight crosses the plane through it.
+      const p = ph.xyz.add(ray.sub(varying(at.sub(uEye))).mul(ph.w)).toVar();
+      const block = blockOf(d.tile);
+      let out: Node<"float"> = float(1);
+      for (let k = 0; k < d.layings; k++) out = out.mul(texture3D(block, p.mul(d.finer ** k).add(0.37 * k)).level(float(0)).r.mul(d.tile.top));
+      // No size in the tile: a smooth volume (a fog the eye is inside).
+      return select(ph.w.greaterThan(0), out, float(1));
+    };
+
+    /** How thick the threads are here over the mean: where this line of sight crosses the cloud's own flat middle. */
+    const threads = (g: DustGrain, height: Node<"float">, wide: Node<"float">): Node<"float"> => {
+      const mv = modelViewMatrix as unknown as { [i: number]: { xyz: Node<"vec3"> } };
+      // From the eye to this dot of the sprite, in the cloud's own axes and units.
+      const ray = vec3(dot(mv[0]!.xyz, positionView), dot(mv[1]!.xyz, positionView), dot(mv[2]!.xyz, positionView)).div(uSize.mul(uSize)).toVar();
+      const far = length(ray).toVar();
+      const dz = select(ray.z.lessThan(0), ray.z.min(-1e-9), ray.z.max(1e-9));
+      const slack = wide.div(max(far, float(1e-9)));
+      const t = float(1).add(clamp(height.sub(uEye.z).div(dz).sub(1), slack.negate(), slack));
+      const p = uEye.add(ray.mul(t)).toVar();
+      const r = max(length(p.xy), float(1e-6)).toVar();
+      const TURN = 2 * Math.PI;
+      const phi = atan(p.y, p.x).div(TURN);
+      const spiral = log(r).div(TURN * g.pitch);
+      // Off the flat middle (seen edge on) the height counts too, so the threads stand up out of the plane.
+      const up = p.z.sub(height).div(r.mul(TURN)).mul(2);
+      const at = vec2(phi.add(up).mul(g.round), spiral.sub(phi).add(up).mul(g.across)).toVar();
+      // The tile's dots to a pixel, worked out (not differenced: the angle jumps where it comes round).
+      const steep = Math.max(g.round, g.across / Math.abs(g.pitch));
+      const level = log2(max(far.mul(t).mul(uPix).div(uSize).mul(steep * g.tile.size).div(r.mul(TURN)), float(1e-6))).toVar();
+      const tex = tileOf(g.tile);
+      let out: Node<"float"> = float(1);
+      for (let k = 0; k < g.layings; k++) {
+        const f = g.finer ** k;
+        out = out.mul(texture(tex, at.mul(f).add(0.37 * k)).level(max(level.add(Math.log2(f)), float(0))).r.mul(g.tile.top));
+      }
+      return out;
+    };
+
     let glow: Sprite[] = [];
     let dust: Sprite[] = [];
     const n = c.sigma.length;
@@ -193,44 +378,48 @@ export function makeLightClouds(): LightClouds {
     const dark = shaped && c.dust && c.dust.sigma.length > 0 ? c.dust : null;
     if (n > 0) {
       const geo = square();
-      geo.setAttribute("cloudAt", new InstancedBufferAttribute(c.at, 3));
-      geo.setAttribute("cloudSigma", new InstancedBufferAttribute(c.sigma, 1));
-      geo.setAttribute("cloudRgb", new InstancedBufferAttribute(c.rgb, 3));
-      geo.setAttribute("cloudWeight", new InstancedBufferAttribute(c.weight && c.weight.length === n ? c.weight : new Float32Array(n).fill(1), 1));
+      const rows = packer();
+      rows.add("cloudAt", c.at, 3);
+      rows.add("cloudSigma", c.sigma, 1);
+      rows.add("cloudRgb", c.rgb, 3);
+      rows.add("cloudWeight", c.weight && c.weight.length === n ? c.weight : new Float32Array(n).fill(1), 1);
       const m = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false });
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
       const pix = pixAt(at);
-      let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float"));
+      let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float")).mul(kept(rows, c.gives, uEase, at));
       m.positionNode = at;
       if (shaped) {
-        const { major, minor, turn } = seen(geo, c.shape!, n, pix);
+        const { major, minor, turn } = seen(rows, c.shape!, pix);
         let size = vec2(major, minor).mul(2 * CLOUD_REACH);
         if (dark) {
           // Its share in this layer; none: the square is folded away and costs no pixels.
           const share = max(float(1).sub(along(at).sub(uLayer).abs()), float(0));
           fade = fade.mul(share);
-          size = select(share.greaterThan(0), size, vec2(0, 0));
         }
+        if (dark || c.gives) size = select(fade.greaterThan(0), size, vec2(0, 0));
         // Its middle: the whole light over 2π √(det) of the seen covariance (a round one gives back rgb).
         m.scaleNode = size;
         m.rotationNode = turn;
         const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(fade));
-        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
+        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(detailed(rows, c.phase, at)).mul(uScale), float(1));
       } else {
         const wide = max(sig, pix);
         const keep = varying(sig.div(wide).pow(2).mul(fade));
         m.scaleNode = vec2(wide.mul(2 * CLOUD_REACH));
         m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
       }
+      rows.lay(geo, n);
       glow = sprites(geo, m, n, dark ? Array.from({ length: DUST_LAYERS }, (_, k) => k) : [0]);
     }
     if (dark) {
       const nd = dark.sigma.length;
       const geo = square();
-      geo.setAttribute("cloudAt", new InstancedBufferAttribute(dark.at, 3));
-      geo.setAttribute("cloudSigma", new InstancedBufferAttribute(dark.sigma, 1));
-      geo.setAttribute("cloudDepth", new InstancedBufferAttribute(dark.depth, 3));
+      const rows = packer();
+      rows.add("cloudAt", dark.at, 3);
+      rows.add("cloudSigma", dark.sigma, 1);
+      if (dark.weight) rows.add("cloudWeight", dark.weight, 1);
+      rows.add("cloudDepth", dark.depth, 3);
       const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false });
       // What is already drawn, times what gets through.
       m.blending = CustomBlending;
@@ -240,17 +429,19 @@ export function makeLightClouds(): LightClouds {
       m.blendDstAlpha = OneFactor;
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
-      const { major, minor, turn } = seen(geo, dark.shape, nd, pixAt(at));
+      const { major, minor, turn } = seen(rows, dark.shape, pixAt(at));
       const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
-      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0));
+      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0)).mul(kept(rows, dark.gives, uEaseDark, at));
       m.positionNode = at;
       m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
       m.rotationNode = turn;
       const inside = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1));
-      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside));
+      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside).mul(dark.weight ? attribute("cloudWeight", "float") : float(1)));
       // A cloud of light fading out takes its dust's hold on what is behind with it.
-      const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).negate());
+      const grain = dark.grain ? threads(dark.grain, varying(at.z), varying(major)) : detailed(rows, dark.phase, at);
+      const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).mul(grain).negate());
       m.colorNode = vec4(mix(vec3(1, 1, 1), through, uAlpha), float(1));
+      rows.lay(geo, nd);
       dust = sprites(geo, m, nd, Array.from({ length: DUST_LAYERS - 1 }, (_, k) => k + 0.5));
     }
     let stars: Points | null = null;
@@ -265,7 +456,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uEye, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -278,7 +469,7 @@ export function makeLightClouds(): LightClouds {
     objects(clouds) {
       const out: Object3D[] = [];
       const seen = new Set<string>();
-      for (const c of clouds) {
+      for (const [turn, c] of clouds.entries()) {
         let b = built.get(c.key);
         if (!b) built.set(c.key, (b = build(c)));
         seen.add(c.key);
@@ -292,8 +483,18 @@ export function makeLightClouds(): LightClouds {
         b.uSize.value = Math.max(1e-30, c.size ?? 1);
         if (c.order) (b.uToward.value.set(...c.order.toward), (b.uHalf.value = Math.max(1e-30, c.order.half)));
         b.uAlpha.value = a;
+        b.uEye.value.set(...c.origin);
+        b.uEase.value = c.gives?.ease ?? 1;
+        b.uEaseDark.value = c.dust?.gives?.ease ?? 1;
+        if (c.live) {
+          if (b.stamp !== c.live.stamp) (b.rewrite?.(), (b.stamp = c.live.stamp));
+          for (const s of b.glow) (s.count = Math.max(1, c.live.count)), (s.visible = c.live.count > 0);
+          for (const s of b.dust) (s.count = Math.max(1, c.live.dark)), (s.visible = c.live.dark > 0);
+        }
         for (const o of [...b.glow, ...b.dust, b.stars]) {
           if (!o) continue;
+          // Layered clouds before anything else drawn see-through, one cloud after another as they are listed.
+          if (o.userData.layered) o.renderOrder = -1 + 0.2 * Math.min(turn, 4) + ((o.userData.layer as number) + 1) / 100;
           o.position.set(-c.origin[0], -c.origin[1], -c.origin[2]);
           o.scale.setScalar(c.size ?? 1);
           o.userData.lightCloud = true;
@@ -307,6 +508,10 @@ export function makeLightClouds(): LightClouds {
     dispose() {
       built.forEach(drop);
       built.clear();
+      for (const t of tiles.values()) t.dispose();
+      tiles.clear();
+      for (const t of blocks.values()) t.dispose();
+      blocks.clear();
     },
   };
 }

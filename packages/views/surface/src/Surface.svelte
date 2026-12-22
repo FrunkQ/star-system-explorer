@@ -900,6 +900,8 @@
   let groundStage = $state.raw<Stage | null>(null);
   /** The baked ground baked something last frame: frames run on until it is done. */
   let bakingNow = false;
+  // The same, for the page: the finer ground has all come and nothing more is being drawn for it.
+  let groundStill = $state(false);
   /** The quality controller's tier last frame: the baked ground's size follows it. */
   let tierNow: ClipmapTier | null = null;
   /** The tier the quality controller draws the moving picture at (its status), never "still". */
@@ -1715,6 +1717,8 @@
     // one size class a frame) the view is not at rest.
     const gs = gpu.groundStats();
     bakingNow = !!gs && (gs.baked > 0 || gs.busy);
+    const still = !!gs && gs.levels > 0 && !bakingNow;
+    if (still !== groundStill) groundStill = still;
     const says = groundLine(gs, roughness, clip?.s.character ? (clip.stamps?.count ?? 0) : null, clip?.s.rivers ?? []);
     if (says !== groundSays) groundSays = says;
     const lv = look === "3d" ? 0 : (gs?.levels ?? 0);
@@ -1993,7 +1997,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
+<section class="surface" class:framed bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>

@@ -61,9 +61,14 @@ try {
   await gm.waitForSelector("[data-composite-stack]");
   assert.equal(await gm.locator("[data-composite-stack]").getAttribute("data-layers"), "xray infrared");
 
-  // Galaxy chart: the same choice, in True.
+  // The galaxy, in True: each level keeps its own lens (Alex, 22 Dec 2026), so it opens on its own, one picture of it,
+  // and a blend chosen there is drawn there.
   await go(gm, "galaxy");
   await gm.waitForSelector("[data-galaxy-3d]", { timeout: 20000 });
+  await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-sensor") === "telescope", null, { timeout: 20000 });
+  assert.equal(await gm.locator("[data-composite-stack]").count(), 0, "the system's blend stays at the system");
+  await openFold();
+  await box.locator('[data-blend="hot-and-cold"]').click();
   await gm.waitForSelector("[data-composite-stack]", { timeout: 20000 });
   assert.equal(await gm.locator("[data-composite-stack] [data-galaxy-3d]").count(), 2, "the galaxy drawn once per band");
   await shot(gm, "composite-3-galaxy-true");

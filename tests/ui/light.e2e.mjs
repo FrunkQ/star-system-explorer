@@ -9,7 +9,7 @@
 import "./chart-first.mjs";
 import { view } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { lensBand, lensRecipe, viewLenses } from "../../packages/ui-contract/src/view-lens.ts";
+import { lensBand, lensRecipe, TELESCOPE_LENS, viewLenses } from "../../packages/ui-contract/src/view-lens.ts";
 import { VIEW_BAND_WORDS } from "../../packages/ui-contract/src/view-controls.ts";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
@@ -17,8 +17,9 @@ const { screens, engines } = cli();
 const server = await serve();
 const base = server.base;
 const shot = shooter(screens);
-// The lenses that paint a mark: every one of the one list with light of its own (not a composite of whole bands).
-const lenses = viewLenses().filter((l) => lensRecipe(l) && !l.layers.some((x) => "view" in x.source));
+// The telescope's lens is a galaxy's alone (its page tests it): here it must never come up.
+// The lenses that paint a mark: every other one of the one list with light of its own (not a composite of whole bands).
+const lenses = viewLenses().filter((l) => l.id !== TELESCOPE_LENS && lensRecipe(l) && !l.layers.some((x) => "view" in x.source));
 const recipes = lenses.map((l) => ({ ...lensRecipe(l), band: lensBand(l) }));
 const STAR = "u:kestrel/sys:1/body:0";
 
@@ -53,6 +54,7 @@ try {
       for (let i = 0; i < 8 && (await vc.getAttribute("data-view-lens")) !== r.id; i++) {
         await view(gm, "Lens", VIEW_BAND_WORDS[r.band]);
         await gm.waitForTimeout(60);
+        assert.notEqual(await vc.getAttribute("data-view-lens"), TELESCOPE_LENS, "a system has no telescope lens");
       }
       assert.equal(await vc.getAttribute("data-view-lens"), r.id, `${r.id}: reached by pressing ${r.band}`);
     };

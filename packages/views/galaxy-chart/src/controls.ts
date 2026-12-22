@@ -1,4 +1,4 @@
-import { WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+import { TELESCOPE_LENS, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 
 /**
  * The galaxy chart in the one set of view controls (rule 12; V9t). Chart is the face-on diagram with its rings,
@@ -9,6 +9,8 @@ import { WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract
  */
 export const GALAXY_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, "3d": true, true: true, wireframe: true },
+  // Telescope colours unless the viewer asks for the eye here (Alex, 22 Dec 2026).
+  lens: TELESCOPE_LENS,
   flat: true,
   hud: true,
   // The Sun's orbit round the centre and the disc's edge rings, on the face-on chart as on the turned disc.

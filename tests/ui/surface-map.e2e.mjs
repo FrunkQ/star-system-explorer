@@ -96,6 +96,10 @@ try {
   await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
   console.log(`press to finer ground drawn (True): ${Date.now() - t1} ms`);
   console.log((await gm.evaluate(() => globalThis.__hopLog)).join("\n"));
+  // It goes on sharpening for a while, a frame at a time. On a graphics card nobody notices; drawn in software each frame
+  // takes seconds, and a press waits several of them, so the next press waits for the ground to be done.
+  await gm.waitForSelector("[data-surface][data-ground-still]", { timeout: 120000 });
+  console.log(`press to the ground done sharpening: ${Date.now() - t1} ms`);
   // Back to a place already seen: the tiles are kept, so it is quick.
   await gm.locator("[data-map-open]").click();
   await gm.locator("[data-map-world]").click();

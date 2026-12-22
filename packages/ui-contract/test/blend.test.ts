@@ -113,7 +113,7 @@ test("the viewer's own blends join the one list beside the built-ins, and leave 
   assert.ok(lensesInBand("composite").some((l) => l.id === "blend-test-list"));
   withoutViewLenses((l) => l.id === "blend-test-list");
   assert.equal(viewLensById("blend-test-list"), undefined);
-  assert.equal(viewLenses().filter((l) => l.origin === "shipped").length, 14, "shipped lenses never leave");
+  assert.equal(viewLenses().filter((l) => l.origin === "shipped").length, 15, "shipped lenses never leave");
 });
 
 test("a choice carries the viewer's own blend whole: a postcard reopens in it where it is not on the list", () => {

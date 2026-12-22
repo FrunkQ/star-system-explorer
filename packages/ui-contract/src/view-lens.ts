@@ -56,6 +56,9 @@ export const SYMBOLS_LENS = "symbols";
 export const DEFAULT_LENS = SYMBOLS_LENS;
 /** The lens the eye gives: what Visible shows where the chart's own colours are not a picture (3D, True). */
 export const EYE_LENS = "eye";
+/** A space telescope's filters: what a level seen only through telescopes opens on (`ViewControlsSpec.lens`), and
+ * offered only there. */
+export const TELESCOPE_LENS = "telescope";
 /** The magnetic field drawn round each world: kept in the list for its colours, shown by the view controls' Field switch, never as a lens. */
 export const MAG_LENS = "mag";
 export const WHY_SYMBOLS_CHART_ONLY = "Chart colours are a chart's own key: 3D and True show what the eye sees";
@@ -86,9 +89,10 @@ export function sourceView(s: LensSource): ViewBand | undefined {
   return viewAt(Math.sqrt(s.from_m * s.to_m));
 }
 
-/** The view bands a lens's layers fall in, once each, in layer order. The eye and the chart's own colours are Visible. */
+/** The view bands a lens's layers fall in, once each, in layer order. The eye, the chart's own colours and a camera
+ * (whose filters make one natural picture, though one may reach a little past red) are Visible. */
 export function lensViewBands(l: ViewLens): ViewBand[] {
-  if (l.mode === "symbols" || l.mode === "eye" || !l.layers.length) return ["visible"];
+  if (l.mode === "symbols" || l.mode === "eye" || l.mode === "camera" || !l.layers.length) return ["visible"];
   const out: ViewBand[] = [];
   for (const x of l.layers) {
     const v = sourceView(x.source);

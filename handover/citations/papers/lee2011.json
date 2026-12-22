@@ -1,0 +1,1 @@
+{"key": "lee2011", "citation": "Lee, Hwang and Lee 2011", "doi": [], "arxiv": ["1104.3669"], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["packages/renderer/src/galaxy-light.ts"], "claims": ["M51's hydrogen knots are L^-2.25 bright and L^-1.42 faint, Lee, Hwang and Lee 2011"], "tier": 3}
