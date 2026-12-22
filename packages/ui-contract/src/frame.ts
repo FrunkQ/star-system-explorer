@@ -58,6 +58,9 @@ export interface FrameFill {
   campaignClock?: boolean;
   /** The tool rail's Home: ring home and level the view. Absent: Home is quiet here. */
   home?: () => void;
+  /** The world in view has no ground to stand on, so its last level is the Depths, entered at the cloud tops (one render
+   * engine design 21.2, Alex 19 Dec 09:50, question 26). Read from the world's own column, never its class name. */
+  depths?: boolean;
 }
 
 // ------------------------------------------------------------------------------------------------------- scale bar

@@ -83,7 +83,7 @@ An example: "Confirmed: your rings arrived as moons. Technically a ring is a gre
 
 ### The weekly digest
 
-Once a week Tars writes "This week in StarSystemX": what was fixed, what reached production, what was green-lit and into which bin, with reporters credited. It is written once and shown in three places: an Announcements post in the SSE4 Discussions, the What's new page in Help, and a post to Discord. The Discord post goes out through the Explorers site, which already has a Discord hook built and switched off and a clock that runs every fifteen minutes, so nothing new is hosted. It belongs to package FB2 for the writing and FB4 for the Discord post, unless Alex wants Discord sooner.
+Once a week Tars writes "This week in StarSystemX", the public catch-up for users: what is new that they can see or do, then tweaks, then fixes with reporters credited, then what was green-lit and into which bin. Work nobody can see yet stays out (widened from the support loop alone by Alex, 22 December 2026: "keeps them up to date on tweaks and changes. Weekly shows constant progress"). It is written once and shown in three places: an Announcements post in the SSE4 Discussions, the What's new page in Help, and a post to Discord. The Discord post goes out through the Explorers site, which already has a Discord hook built and switched off and a clock that runs every fifteen minutes, so nothing new is hosted. It belongs to package FB2 for the writing and FB4 for the Discord post, unless Alex wants Discord sooner.
 
 ### Away mode
 

@@ -185,9 +185,11 @@ try {
   // the page 25 s on the old draws and 32 to 35 s with a lava-tube rille by the site (its cave pieces add programs).
   // Owner's word (Alex, 13 Dec 2026, cmsg_01GfHXPYo5jriztTyorb19BHQNaaKoJXrmLoj6d7a3eoSC): this one press waits 60 s;
   // the freeze itself is a known fault (handover/status/across-tracks.md). On an RTX 4070 the press takes 3.4 to 4.6 s.
-  await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click({ timeout: 60000 });
+  // The ground is in the one frame (UF4): True is pressed in the Style chip's tray, with the same wait on each press.
+  await gm.locator('[data-frame-chip="View style"]').click({ timeout: 60000 });
+  await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click({ timeout: 60000 });
   await gm.waitForSelector("[data-surface][data-look='true']", { timeout: 60000 });
-  await gm.locator('[data-walk-pad] [data-time="night"]').click();
+  await gm.locator('[data-info-panel] [data-times] [data-time="night"]').click();
   await gm.waitForTimeout(400);
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");
   // Clicked in the page: Playwright's check() waits on many frames after the click, and a lit frame on software GL is slow.
@@ -211,7 +213,7 @@ try {
   await shot(gm, "rt-6b-gm-lander-night");
   // Clicked in the page, as the lamps' switch is: a lit night frame on CI's software GL can hold Playwright's click
   // past its 30 s wait (8 Dec 2026, PR 1109: the button was resolved, visible and stable, the click never returned).
-  await gm.locator('[data-walk-pad] [data-time="midday"]').evaluate((el) => el.click());
+  await gm.locator('[data-info-panel] [data-times] [data-time="midday"]').evaluate((el) => el.click());
   await gm.waitForSelector("[data-surface][data-lander-drawn='dark']", { timeout: 15000 });
   await shot(gm, "rt-6c-gm-lander-day");
   await gm.locator("[data-take-off]").click();

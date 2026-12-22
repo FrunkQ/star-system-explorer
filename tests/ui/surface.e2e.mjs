@@ -1,8 +1,10 @@
 // SL1 in a real browser, against the built shell (scripts/build-shell.sh first). Usage: node tests/ui/surface.e2e.mjs
 // [chromium firefox webkit] [--screens <dir>]. Add the sample Sol, pick Earth, open Land: the world's map shows
 // its landmarks; pressing one plans a descent with its verdict and dangers; Land plays the flown descent with the
-// kernel's log beside it; Skip puts the camera on the ground; walking moves it; True, 3D and Wireframe all draw
-// (Chart draws the ground as 3D's diagram); Take off returns to choosing. The Moon with a capsule is offered, failing, not refused.
+// kernel's log beside it; Skip puts the camera on the ground; walking moves it; Chart, True and Wireframe all draw
+// (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon with a capsule is offered, failing, not refused.
+// The Ground level in the one frame (UF4): the map and the ground fill the picture, the site's card is the info panel, the
+// words and scale bar are the frame's, and the HUD's elements are ticked one by one from the HUD chip.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
@@ -12,8 +14,12 @@ const { screens, engines } = cli();
 const server = await serve();
 const base = server.base;
 const shot = shooter(screens);
+// The one frame (UF4): the Style chip opens its three styles in a tray (no 3D: Chart is laid in space, 18.10).
 const style = async (page, label) => {
-  await page.getByRole("group", { name: "View style" }).getByRole("button", { name: label, exact: true }).click();
+  await page.locator('[data-frame-chip="View style"]').click();
+  await page.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: label }).first().click();
+  // Closed by the chip again, as a person would: Escape on the page would also let the world go.
+  if (await page.locator("[data-chip-tray]").count()) await page.locator('[data-frame-chip="View style"]').click();
 };
 
 try {
@@ -42,6 +48,15 @@ try {
     assert.ok(rows >= 3, `landmarks listed: ${rows}`);
     assert.ok((await gm.locator("[data-landmark]").count()) >= 3, "landmarks pinned on the map");
     await shot(gm, "sl1-map");
+    // UF4: the map fills the picture beside the card (the info panel), the words say where, the scale bar is in km.
+    assert.match(await gm.locator("[data-info-panel]").innerText(), /Pick a landmark/);
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /Where to land on Earth/);
+    assert.equal(await gm.locator("[data-scale-bar]").getAttribute("data-scale-bar"), "km", "the map's scale bar is in kilometres");
+    {
+      const m = await gm.locator("[data-site-map]").boundingBox();
+      assert.ok(m.width > 700, `the map is drawn large in the picture: ${Math.round(m.width)} px`);
+      assert.equal(await gm.locator(".area-card [data-landmark-row]").count(), 0, "no card area beside the frame");
+    }
 
     // A landmark on land: the highest peak.
     const land = gm.locator("[data-landmark-row^='peak']").first();
@@ -85,8 +100,12 @@ try {
     assert.ok(floor > 50 && floor < 120, `the ground at the kernel's fact floor: ${floor} m`);
     // The 3D diagram is the kernel's ground alone; finer ground is drawn in True (GU2).
     assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground alone/);
+    // UF4: on the ground the note is in the info panel, the words line says where, and the scale bar is where the middle
+    // of the picture meets the ground (in metres while looking down a little).
+    assert.equal(await gm.locator("[data-info-panel] [data-ground-note]").count(), 1, "the ground's note is in the card");
+    assert.match(await gm.locator("[data-frame-words]").innerText(), /On Earth.* at .*the ground is the kernel's to \d+ m/);
     await gm.waitForTimeout(800);
-    await shot(gm, "sl1-ground-3d");
+    await shot(gm, "sl1-ground-chart");
 
     // Walk: forward moves the eye.
     const before = await gm.locator("[data-surface]").getAttribute("data-walk");
@@ -125,11 +144,28 @@ try {
     assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
     await gm.waitForTimeout(800);
     await shot(gm, "sl1-ground-true");
-    await view(gm, "HUD", "On");
+    // The one HUD over True (19.2): the same elements as over Chart, each with its own tick in the HUD chip's list.
+    await view(gm, "HUD", "Names and lines");
     await gm.waitForSelector("[data-surface-hud]");
+    for (const id of ["scale", "depth", "outside"]) assert.equal(await gm.locator(`[data-surface-hud] [data-hud-el="${id}"]`).count(), 1, `${id} drawn over True`);
+    const tick = async (id, on) => {
+      const box = gm.locator(`[data-chip-tray] [data-hud-element="${id}"]`);
+      if (!(await box.count())) await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
+      await box.waitFor({ timeout: 5000 });
+      if ((await box.isChecked()) !== on) await box.click();
+      await gm.waitForFunction(([i, v]) => document.querySelector(`[data-chip-tray] [data-hud-element="${i}"]`)?.checked === v, [id, on], { timeout: 5000 });
+      await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
+      await gm.locator("[data-chip-tray]").waitFor({ state: "detached", timeout: 5000 });
+    };
+    await tick("outside", false);
+    await gm.waitForFunction(() => !document.querySelector('[data-surface-hud] [data-hud-el="outside"]'), null, { timeout: 5000 });
+    assert.equal(await gm.locator('[data-surface-hud] [data-hud-el="scale"]').count(), 1, "the other elements stay");
+    await tick("outside", true);
+    await gm.waitForSelector('[data-surface-hud] [data-hud-el="outside"]', { timeout: 5000 });
     await gm.waitForTimeout(400);
     await shot(gm, "sl1-ground-true-hud");
     await view(gm, "HUD", "Off");
+    await gm.waitForSelector("[data-surface-hud]", { state: "detached", timeout: 5000 });
     await gm.locator("[data-hour]").fill("-5.5");
     await gm.waitForTimeout(500);
     await shot(gm, "sl1-ground-true-morning");
@@ -179,7 +215,11 @@ try {
     // WF1 (megastructures design 13): each press on Wireframe while it is shown moves to the next look (Lines, Vector,
     // Flat, Flat lit), round to the first; the button and the ground say which.
     {
-      const wf = gm.getByRole("group", { name: "View style" }).first().locator("button").nth(3);
+      await gm.locator('[data-frame-chip="View style"]').click();
+      const offered = await gm.locator('[data-chip-tray] [role="group"] button').evaluateAll((bs) => bs.map((b) => b.textContent.trim()));
+      assert.equal(offered.length, 3, `three styles on the ground, no 3D (18.9): ${offered}`);
+      await gm.locator('[data-frame-chip="View style"]').click();
+      const wf = { click: () => style(gm, "Wireframe"), innerText: () => gm.locator('[data-frame-chip="View style"]').innerText() };
       const order = ["lines", "vector", "flat", "flat-lit"];
       const first = await gm.locator("[data-surface]").getAttribute("data-wire");
       assert.ok(order.includes(first), `a look is named: ${first}`);
@@ -188,7 +228,7 @@ try {
         await wf.click();
         at = order[(order.indexOf(at) + 1) % 4];
         await gm.waitForSelector(`[data-surface][data-wire='${at}']`, { timeout: 5000 });
-        assert.match(await wf.innerText(), /^Wireframe \u00b7 (Lines|Vector|Flat|Flat lit)$/);
+        assert.match(await wf.innerText(), /Wireframe \u00b7 (Lines|Vector|Flat|Flat lit)/);
         await gm.waitForTimeout(400);
         await shot(gm, `wf-ground-${at}`);
       }

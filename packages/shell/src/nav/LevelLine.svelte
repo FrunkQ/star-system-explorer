@@ -42,6 +42,7 @@
     canForward = false,
     back,
     forward,
+    depths = false,
   }: {
     railScale: RailScale;
     place: Place | null;
@@ -89,6 +90,8 @@
     canForward?: boolean;
     back?: () => void;
     forward?: () => void;
+    /** The world in view has no ground: its last level reads Depths (21.2), as the view there says (`FrameFill.depths`). */
+    depths?: boolean;
   } = $props();
 
   const pressBody = (v: string) => (pickBody ?? goTo)(v);
@@ -103,7 +106,7 @@
     const s = selection && atBodies ? subjects.find((x) => x.address === selection) : undefined;
     return s && subjectKinds(s).some((k) => WORLD_KINDS.includes(k)) ? { address: s.address, name: s.label } : null;
   });
-  const cells = $derived(levelLine(place, steps, { system: title, world: chosen, viewing: viewing?.system ?? "" }));
+  const cells = $derived(levelLine(place, steps, { system: title, world: chosen, viewing: viewing?.system ?? "", depths }));
   const current = $derived(cells.find((c) => c.current) ?? null);
 
   // Out and In (the Play desk, and Page Up and Page Down there): the nearest level each way that can be gone to.
