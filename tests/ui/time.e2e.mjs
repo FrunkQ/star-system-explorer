@@ -69,6 +69,23 @@ try {
       assert.equal(await linked(), "yes");
       await shot("2-week");
 
+      // Any number of the unit at a time (issue 1282): the buttons say what they will do, and go back by the same.
+      const many = ruler.getByLabel("How many");
+      const at3 = await viewing();
+      await many.fill("6");
+      await ruler.getByLabel("Step", { exact: true }).selectOption("month");
+      await page.getByRole("button", { name: "Forward 6 months" }).click();
+      assert.ok(Math.abs((await viewing()) - at3 - 0.5) < 1e-3, `six months is half a year, not ${(await viewing()) - at3}`);
+      assert.equal(await linked(), "yes", "stepping at now moves the campaign");
+      await shot("2b-six-months");
+      await page.getByRole("button", { name: "Back 6 months" }).click();
+      assert.ok(Math.abs((await viewing()) - at3) < 1e-6, "back by the same");
+      await many.fill("");
+      await many.blur();
+      assert.equal(await many.inputValue(), "1", "an empty box is one");
+      await ruler.getByLabel("Step", { exact: true }).selectOption("day");
+      assert.equal(await readout(), "Year 1, day 3, 00:00");
+
       // The track only looks.
       await page.getByLabel("System time").focus();
       await page.keyboard.press("PageUp");
