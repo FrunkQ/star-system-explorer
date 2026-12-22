@@ -53,12 +53,30 @@ try {
           const send = gm.locator("form:has([data-walk-target]) button[type=submit]").first();
           if (await send.count()) await send.click();
         } else if (g === "drag") {
+          // The card's figures can land after the step begins and add a row above the control, which the walk must keep
+          // in view (22 Dec 2026: "Mars could…" pushed the strip's line under the card's foot on a slow run, and the drag
+          // missed it). So wait for the card's read, then push the line down by such a row whatever this run's timing was.
+          await gm.waitForFunction(() => !document.querySelector("[data-handles][data-reading]"), null, { timeout: 30000 });
+          if (!phone)
+            await gm.evaluate(() => {
+              const row = Object.assign(document.createElement("div"), { style: "height: 40px" });
+              row.setAttribute("data-test-row", "");
+              document.querySelector("[data-walk-target]")?.closest("[data-strip]")?.before(row);
+            });
+          await gm.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
           const b = await t.boundingBox();
           const [dx, dy] = s.drag;
+          const under = await t.evaluate((e) => {
+            const r = e.getBoundingClientRect();
+            const u = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+            return u && e.contains(u) ? null : `${u ? `<${u.tagName.toLowerCase()} class="${u.getAttribute("class") ?? ""}">` : "nothing"} at ${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)}`;
+          });
+          assert.equal(under, null, `${id}: step ${s.id}: the control to drag is covered or out of its panel's view: a drag there would land on ${under}`);
           await gm.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
           await gm.mouse.down();
           await gm.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 8 });
           await gm.mouse.up();
+          await gm.evaluate(() => document.querySelector("[data-test-row]")?.remove());
         } else await t.click({ button: g === "menu" ? "right" : "left" });
       }
       if (!s.done || (phase === "done" && !auto)) await gm.locator("[data-walk-next]").click();

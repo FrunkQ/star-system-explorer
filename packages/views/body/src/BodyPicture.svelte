@@ -164,6 +164,12 @@
 
   const globe = $derived<Globe>(got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : []);
   const has = $derived(globe.some((t) => t));
+  // The space a picture takes, the same whatever fills it (the disc while it draws, the picture, or a line saying there
+  // is none), so the card's fields never move under a press as a read lands. The sample system's worlds have no surface
+  // to read, which is known from the start: their line stands from the first, and takes a line's room.
+  const none = $derived(scene.fixture && kind !== "star" && !has);
+  const boxW = $derived(show === "map" ? size * 1.5 : size);
+  const boxH = $derived(show === "map" ? size * 0.75 : size);
 
   // A giant shows its cloud decks, the same True face as the system chart (VP3 part 3), not its tiles' grey.
   let decks = $state.raw<Decks | null>(null);
@@ -291,17 +297,19 @@
     >
       <TrueGlobe {ctx} {scene} {address} {size} {lon} {lat} figure={lumpFigure} onnogpu={() => (noGpu = true)} />
     </div>
+  {:else if none}
+    <p class="note" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
   {:else if failed}
-    <p class="note">No surface to draw: {failed}</p>
+    <p class="note stands" style:width="{boxW}px" style:height="{boxH}px">No surface to draw: {failed}</p>
   {:else if !got && !trueMap}
     <!-- Not drawn yet: the grey disc stands in its place while the drawing runs, with how far it has got. -->
-    <div class="drawing" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" role="status" aria-live="polite" data-drawing={stage ?? "starting"}>
+    <div class="drawing" class:round={show !== "map"} style:width="{boxW}px" style:height="{boxH}px" role="status" aria-live="polite" data-drawing={stage ?? "starting"}>
       <span>Drawing {label}</span>
       <span class="muted">{stage ? STAGE_WORDS[stage] : "Starting"}</span>
       <span class="bar" aria-hidden="true"><span style:width="{Math.round((stage ? STAGE_SHARE[stage] : 0.04) * 100)}%"></span></span>
     </div>
   {:else if !has && !trueMap}
-    <p class="note" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
+    <p class="note stands" style:width="{boxW}px" style:height="{boxH}px" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
   {:else if show === "map"}
     <div role="img" aria-label={`Map of ${label}, its whole surface laid flat, north up`}><canvas class="map" bind:this={mapCanvas} style:width="{size * 1.5}px" style:height="{size * 0.75}px"></canvas></div>
   {:else}
@@ -341,4 +349,5 @@
   @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
   .muted, .note { color: var(--sse-ink-muted); font-size: 12px; }
   .note { margin: 0; }
+  .note.stands { display: flex; align-items: center; justify-content: center; max-width: 100%; text-align: center; }
 </style>
