@@ -525,6 +525,177 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.aurora.footprint",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "r"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "latitude",
+     "letter": "lat"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press: a dipole field line obeys r = L R cos²λ, so the line crossing the magnetic equator at L R reaches the surface at cos²λ = 1/L. https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F",
+    "Feldstein, Y. I. and Starkov, G. V. 1967, Dynamics of auroral belt and polar geomagnetic disturbances, Planet. Space Sci. 15, 209: the auroral oval near 67° to 75° magnetic latitude, moving equatorward as activity rises. doi:10.1016/0032-0633(67)90190-0"
+   ],
+   "shown": "λ = arccos √(R / r)",
+   "equation": {
+    "name": "Latitude where a field line comes down as aurora",
+    "formula": "lat = if r <= R then 0 else atan2(sqrt(r / R - 1), 1)",
+    "inputs": {
+     "r": {
+      "kind": "aurora.field_line_distance",
+      "unit": "m",
+      "name": "how far out the field line crosses the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     }
+    },
+    "outputs": {
+     "lat": {
+      "kind": "aurora.magnetic_latitude",
+      "unit": "1",
+      "name": "magnetic latitude where the line lands, radians (0 when it never rises above the ground)"
+     }
+    },
+    "source": {
+     "text": "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press",
+     "url": "https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F",
+     "where": "the dipole field line, r = L R cos²λ"
+    },
+    "explain": {
+     "curious": "Aurorae glow where field lines from far out in space come down into the air. The further out a line reaches, the nearer the pole it lands, so aurorae make a ring round each magnetic pole.",
+     "science": "A dipole line that crosses the magnetic equator at L planet radii reaches the surface at cos²λ = 1/L. The wind-driven oval is the footprint of the last closed line, near the bubble's nose; a moon's spot is the footprint of the line through the moon."
+    },
+    "examples": [
+     {
+      "r": 4,
+      "R": 1,
+      "lat": 1.0471975511965976
+     },
+     {
+      "r": 1,
+      "R": 2,
+      "lat": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.aurora.hill_distance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "conductance",
+     "letter": "S"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "loading",
+     "letter": "Mdot"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance",
+     "letter": "rH"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "loading",
+     "says": "loading"
+    }
+   ],
+   "references": [
+    "Hill, T. W. 1979, Inertial limit on corotation, J. Geophys. Res. 84, 6554: plasma loaded at Ṁ stops corotating beyond ρ_H, where the ionosphere's Pedersen current can no longer supply the torque. doi:10.1029/JA084iA11p06554",
+    "Nichols, J. D. 2011, Magnetosphere-ionosphere coupling in Jupiter's middle magnetosphere, J. Geophys. Res. 116 (arXiv:1108.3219), eq. 24: ρ_H / R = (2π Σ_P* B² R² / Ṁ)^¼ with Σ_P* the effective Pedersen conductance of one hemisphere; about 30 R_J for Jupiter. https://arxiv.org/abs/1108.3219"
+   ],
+   "shown": "ρ_H = R (2π Σ_P* B² R² / Ṁ)^¼",
+   "equation": {
+    "name": "How far out a spinning world can drag its trapped gas round",
+    "formula": "rH = R * sqrt(sqrt(2 * pi * max(S, 0) * B * B * R * R / Mdot))",
+    "inputs": {
+     "S": {
+      "kind": "ionosphere.pedersen_conductance",
+      "unit": "S",
+      "name": "how well the upper air conducts across the field (height-integrated Pedersen conductance)"
+     },
+     "B": {
+      "kind": "body.equatorial_surface_field",
+      "unit": "T",
+      "name": "field at the equator on the ground"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "Mdot": {
+      "kind": "magnetosphere.plasma_source_rate",
+      "unit": "kg/s",
+      "name": "gas its moons and rings load into the field each second"
+     }
+    },
+    "outputs": {
+     "rH": {
+      "kind": "magnetosphere.corotation_limit",
+      "unit": "m",
+      "name": "distance beyond which the trapped gas lags the spin"
+     }
+    },
+    "source": {
+     "text": "Nichols, J. D. 2011, J. Geophys. Res. 116, after Hill 1979",
+     "url": "https://arxiv.org/abs/1108.3219",
+     "where": "eq. 24"
+    },
+    "explain": {
+     "curious": "A fast-spinning giant drags its trapped gas round with it. When a moon like Io pours in a tonne of gas a second, the far gas lags behind, and the currents that try to pull it along light the giant's brightest aurora.",
+     "science": "Plasma loaded at Ṁ corotates while the ionosphere's Pedersen current can supply its angular momentum; beyond the Hill distance it lags, and the field-aligned currents of the corotation-enforcement system make the main oval. It needs gas to be loaded: with none there is no such limit, and the block refuses."
+    },
+    "examples": [
+     {
+      "S": 0.14,
+      "B": 0.0004264,
+      "R": 71373000.0,
+      "Mdot": 1000,
+      "rH": 2144304720.179774
+     }
+    ]
+   }
   }
  ]
 }

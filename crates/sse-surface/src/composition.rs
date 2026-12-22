@@ -22,7 +22,6 @@
 //! only its bulk and the sheet.
 
 use serde::{Deserialize, Serialize};
-use sse_atoms::matter as mt;
 use sse_core::sheet::{M_EARTH, R_EARTH_MEAN};
 use sse_core::Address;
 use sse_reference::Reference;
@@ -309,17 +308,14 @@ impl Bulk {
     /// mass-metallicity relation's share of its mass
     /// (`sse.composition.heavy_element_share`), the rest an envelope. The
     /// solids keep their proportions.
-    pub fn with_envelope(mut self, z_star: f64) -> Self {
-        let zp = mt::heavy_element_share(
-            z_star,
-            self.mass_kg,
-            sse_core::sheet::M_JUP,
-            mt::GIANT_METAL_COEFFICIENT,
-            mt::GIANT_METAL_SLOPE,
-        );
+    pub fn with_envelope(mut self, z_star: f64) -> Result<Self, String> {
+        let zp = sse_physics::run(
+            "sse.composition.heavy_element_share",
+            &[z_star, self.mass_kg],
+        )?[0];
         let solid = self.metal_kg + self.rock_kg + self.carbon_kg + self.water_kg;
         if solid <= 0.0 {
-            return self;
+            return Ok(self);
         }
         let k = zp * self.mass_kg / solid;
         self.metal_kg *= k;
@@ -329,7 +325,7 @@ impl Bulk {
         self.surface_water_kg = self.surface_water_kg.min(self.water_kg);
         self.gas_kg = (1.0 - zp) * self.mass_kg;
         self.source = format!("{} with a giant's envelope", self.source);
-        self
+        Ok(self)
     }
 
     /// From formation's ledger: each material's mass as the body collected
@@ -422,24 +418,6 @@ pub struct Composition {
     pub stand_ins: Vec<String>,
 }
 
-/// Settings the chain's blocks take (their defaults are the blocks').
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Settings {
-    pub e_melt_j_kg: f64,
-    pub crust_thickness_m: f64,
-    pub crust_density: f64,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            e_melt_j_kg: 1.8e6,
-            crust_thickness_m: 2.0e4,
-            crust_density: sse_core::sheet::mixture_density::CRUST_ROCK,
-        }
-    }
-}
-
 /// An element with no partition datum that rides in the metal stays with
 /// it: an effectively endless preference for metal.
 const METAL_RIDER_PARTITION: f64 = 1.0e6;
@@ -451,8 +429,10 @@ pub fn compose(
     bulk: &Bulk,
     ratio: &BTreeMap<String, f64>,
     level: Level,
-    s: &Settings,
-) -> Composition {
+) -> Result<Composition, String> {
+    let share_in = sse_physics::law("sse.composition.share_in_material")?;
+    let to_core = sse_physics::law("sse.composition.core_share")?;
+    let to_crust = sse_physics::law("sse.composition.crust_share")?;
     let r = |id: &str| ratio.get(id).copied().unwrap_or(1.0).max(0.0);
     // Riders: hydrogen and oxygen come with their carriers (water's formula,
     // rock's oxides), not as CI riders of their own.
@@ -512,9 +492,10 @@ pub fn compose(
         } else {
             0.0
         };
-        let (share, bound) = mt::share_in_material(e.ci, r(&e.id), oxygen, total);
-        add(&e.id, slot, mat_kg * share);
-        add("o", slot, mat_kg * bound);
+        let mut share = [0.0; 2];
+        share_in.run_into(&[e.ci, r(&e.id), oxygen, total], &mut share)?;
+        add(&e.id, slot, mat_kg * share[0]);
+        add("o", slot, mat_kg * share[1]);
     }
     if w_water > 0.0 {
         let h2o_kg = bulk.water_kg * w_h2o / w_water;
@@ -527,14 +508,14 @@ pub fn compose(
         add(el, 4, bulk.gas_kg * f);
     }
 
-    let g = sse_core::constants::g();
-    let strength = mt::separation_strength(
-        g,
-        bulk.mass_kg,
-        bulk.radius_m,
-        bulk.al26_j_kg,
-        s.e_melt_j_kg,
-    );
+    let strength = if bulk.radius_m > 0.0 {
+        sse_physics::run(
+            "sse.composition.separation_strength",
+            &[bulk.mass_kg, bulk.radius_m, bulk.al26_j_kg],
+        )?[0]
+    } else {
+        0.0
+    };
     let metal_fraction = {
         let mr = bulk.metal_kg + bulk.rock_kg;
         if mr > 0.0 {
@@ -544,14 +525,17 @@ pub fn compose(
         }
     };
     let silicate_kg = bulk.rock_kg;
-    let crust_fraction = (level == Level::Survey).then(|| {
-        mt::crust_fraction(
-            bulk.radius_m,
-            silicate_kg,
-            s.crust_thickness_m,
-            s.crust_density,
-        )
-    });
+    let crust_fraction = if level != Level::Survey {
+        None
+    } else if silicate_kg > 0.0 && bulk.radius_m > 0.0 {
+        let v = sse_physics::run(
+            "sse.composition.crust_fraction",
+            &[bulk.radius_m, silicate_kg],
+        )?;
+        Some(v[0])
+    } else {
+        Some(0.0)
+    };
     let outgassed = if bulk.water_kg > 0.0 {
         (bulk.surface_water_kg / bulk.water_kg).clamp(0.0, 1.0)
     } else {
@@ -565,7 +549,7 @@ pub fn compose(
         .iter()
         .map(|(id, kg)| {
             let total: f64 = kg.iter().sum();
-            let reservoirs = crust_fraction.map(|fc| {
+            let split = |fc: f64| -> Result<Reservoirs, String> {
                 let row = rows.get(id.as_str());
                 let d = row
                     .and_then(|e| e.partition)
@@ -579,8 +563,8 @@ pub fn compose(
                 // the water goes to sea and air as far as the world
                 // outgassed, the rest staying in the mantle.
                 let solid = kg[0] + kg[1] + kg[2];
-                let core = solid * mt::core_share(d, metal_fraction, strength);
-                let crust = (solid - core) * mt::crust_share(e, fc, strength);
+                let core = solid * to_core.run1(&[d, metal_fraction, strength])?;
+                let crust = (solid - core) * to_crust.run1(&[e, fc, strength])?;
                 let up = kg[3] * outgassed;
                 let (sea, air) = if in_formula(id) {
                     (up, 0.0)
@@ -591,16 +575,16 @@ pub fn compose(
                 };
                 let envelope = kg[4];
                 let kept = sea + air + envelope;
-                Reservoirs {
+                Ok(Reservoirs {
                     core_kg: core,
                     crust_kg: crust,
                     sea_kg: sea,
                     air_kg: air,
                     envelope_kg: envelope,
                     mantle_kg: (total - core - crust - kept).max(0.0),
-                }
-            });
-            ElementAmount {
+                })
+            };
+            Ok(ElementAmount {
                 id: id.clone(),
                 kg: total,
                 mass_fraction: if bulk.mass_kg > 0.0 {
@@ -608,10 +592,10 @@ pub fn compose(
                 } else {
                     0.0
                 },
-                reservoirs,
-            }
+                reservoirs: crust_fraction.map(split).transpose()?,
+            })
         })
-        .collect();
+        .collect::<Result<_, String>>()?;
     elements.sort_by(|a, b| b.kg.total_cmp(&a.kg).then_with(|| a.id.cmp(&b.id)));
 
     let mut stand_ins = vec![
@@ -629,10 +613,10 @@ pub fn compose(
         stand_ins.push("core and crust shares are Earth's measured partitions as single values, not functions of pressure and oxygen".into());
         stand_ins.push(format!(
             "the crust is a {:.0} km shell until the surface stage hands each world its own",
-            s.crust_thickness_m / 1000.0
+            sse_physics::setting("sse.composition.crust_fraction", "thickness")? / 1000.0
         ));
     }
-    Composition {
+    Ok(Composition {
         version: VERSION.into(),
         address: bulk.address.clone(),
         level,
@@ -642,7 +626,7 @@ pub fn compose(
         crust_fraction,
         elements,
         stand_ins,
-    }
+    })
 }
 
 // ---------------------------------------------------------------- MP8 deposits
@@ -708,9 +692,11 @@ pub fn holdings(
     comp: &Composition,
     layers: &crate::cover::Layers,
     ores: &crate::cover::Ores,
-    density: f64,
-) -> Holdings {
+) -> Result<Holdings, String> {
     use crate::cover::DEPOSITS;
+    let amount = sse_physics::law("sse.composition.deposit_amount")?;
+    let ore = |name: &str| sse_physics::setting("sse.composition.deposit_amount", name);
+    let (depth_m, ore_share) = (ore("depth")?, ore("ore_share")?);
     let r = comp.bulk.radius_m;
     let crust_of = |id: &str| -> f64 {
         comp.elements
@@ -754,17 +740,17 @@ pub fn holdings(
             sse_core::math::PI * rr * rr
         };
         let area = cells as f64 * cell_area + points.iter().map(|d| disc(d)).sum::<f64>();
-        let held = |a: f64| -> Vec<Held> {
+        let held = |a: f64| -> Result<Vec<Held>, String> {
             grades
                 .iter()
                 .map(|(id, k)| {
-                    let (kg, grade) =
-                        mt::deposit_amount(a, ores.depth_m, density, ores.ore_share, conc(id), *k);
-                    Held {
+                    let mut v = [0.0; 2];
+                    amount.run_into(&[a, conc(id), *k], &mut v)?;
+                    Ok(Held {
                         id: id.clone(),
-                        kg,
-                        grade,
-                    }
+                        kg: v[0],
+                        grade: v[1],
+                    })
                 })
                 .collect()
         };
@@ -772,15 +758,16 @@ pub fn holdings(
             places.push(PlaceHolding {
                 id: d.id.clone(),
                 kind: kind.clone(),
-                elements: held(disc(d)),
+                elements: held(disc(d))?,
             });
         }
         kinds.push(Holding {
             kind: kind.clone(),
             places: cells + points.len(),
             footprint_km2: area / 1.0e6,
-            ore_kg: area * ores.depth_m.max(0.0) * density * ores.ore_share.clamp(0.0, 1.0),
-            elements: held(area),
+            // All of the ore: the block's amount of something the ore is made of whole.
+            ore_kg: amount.run1(&[area, 1.0, 1.0])?,
+            elements: held(area)?,
         });
     }
     // Never more than the crust holds: scale each element down to it.
@@ -823,7 +810,7 @@ pub fn holdings(
     let mut stand_ins = vec![
         format!(
             "one ore share ({:.1e}) for every kind, calibrated on Earth's porphyry copper; each kind's own endowment is not yet separate",
-            ores.ore_share
+            ore_share
         ),
         "plate cells count as equal shares of the sphere; a province's ore is counted evenly over it".into(),
     ];
@@ -841,14 +828,14 @@ pub fn holdings(
             capped.join(", ")
         ));
     }
-    Holdings {
+    Ok(Holdings {
         version: HOLDINGS_VERSION.into(),
-        depth_m: ores.depth_m,
-        ore_share: ores.ore_share,
+        depth_m,
+        ore_share,
         kinds,
         places,
         crust,
         references: ores.references.clone(),
         stand_ins,
-    }
+    })
 }

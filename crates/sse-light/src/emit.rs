@@ -180,13 +180,6 @@ impl Model {
             units: &self.units,
         }
     }
-
-    fn atom(&self, id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
-        let a = self.atoms.get(id).ok_or(format!("atom {id} missing"))?;
-        // The registry holds the blocks in force: no settings passed runs
-        // each with those in force (ER2).
-        a.eval(inputs, &[]).map_err(|e| format!("{id}: {}", e.0))
-    }
 }
 
 const SOLAR_WIND: &str = "the stellar wind is the Sun's (Parker spiral, 1 au values) for every star until stellar activity (O10) gives each star its own";
@@ -301,7 +294,7 @@ pub fn describe(
         {
             let rs =
                 m::sqrt(s.luminosity_w / (4.0 * m::PI * SIGMA * s.t_k * s.t_k * s.t_k * s.t_k));
-            let area = model.atom(
+            let area = sse_physics::run(
                 "sse.light.reflected_area",
                 &[r, c.bond_albedo, rs, s.distance_m],
             )?[0];

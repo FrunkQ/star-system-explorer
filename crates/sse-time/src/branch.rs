@@ -274,7 +274,7 @@ pub fn look_ahead(
     go: &mut dyn FnMut(u64) -> bool,
 ) -> Result<Option<LookAhead>, String> {
     let ageing = Ageing::new(&req.settings, &req.system)?;
-    let Some(run) = ageing.run_with(req.target_myr, go) else {
+    let Some(run) = ageing.run_with(req.target_myr, go)? else {
         return Ok(None);
     };
     let label = format!("age {} to {:.0} Myr", req.system.name, req.target_myr);
@@ -326,7 +326,7 @@ pub fn replay(original: &Chronicle) -> Result<Chronicle, String> {
                     let json = serde_json::to_value(&v).map_err(|x| x.to_string())?;
                     let req: Request = serde_json::from_value(json).map_err(|x| x.to_string())?;
                     let ageing = Ageing::new(&req.settings, &req.system)?;
-                    let run = ageing.run(req.target_myr);
+                    let run = ageing.run(req.target_myr)?;
                     for d in derived(&req, &run, e.id, e.body.recognised_at.0 + 1)? {
                         ch.append(d).map_err(|x| format!("{x:?}"))?;
                     }

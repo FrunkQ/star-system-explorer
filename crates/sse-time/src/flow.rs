@@ -519,7 +519,7 @@ pub fn flows_at(
     age_myr: f64,
     around: Around,
     disc: &dyn Fn(&DiscAsk) -> Option<Disc>,
-) -> FlowRead {
+) -> Result<FlowRead, String> {
     let mut read = FlowRead {
         age_myr,
         flows: vec![],
@@ -533,8 +533,8 @@ pub fn flows_at(
         stand_ins: STAND_INS.iter().map(|s| s.to_string()).collect(),
         references: vec![sse_flow::Reference::parse(REF_LUBOW_SHU)],
     };
-    walk(line, age_myr, around, None, disc, &mut read);
-    read
+    walk(line, age_myr, around, None, disc, &mut read)?;
+    Ok(read)
 }
 
 /// `feeding_s`: how long the pair has fed, s, when the caller knows (a pair
@@ -546,7 +546,7 @@ fn walk(
     feeding_s: Option<f64>,
     disc: &dyn Fn(&DiscAsk) -> Option<Disc>,
     read: &mut FlowRead,
-) {
+) -> Result<(), String> {
     use sse_core::quantity::consts::{AU, DAY, G, GM_SUN, R_SUN};
     let msun = GM_SUN / G;
     let yr = 365.25 * DAY;
@@ -594,7 +594,10 @@ fn walk(
                     let bh = fd.phase == "black hole";
                     let star = if bh { 0.0 } else { fd.radius_rsun * R_SUN };
                     let l1 = inner_lagrange(q / (1.0 + q));
-                    let rc = sse_atoms::binary::circularisation_radius(q, sep_m, l1 * sep_m);
+                    let rc = sse_physics::run(
+                        "sse.orbit.circularisation_radius",
+                        &[q, sep_m, l1 * sep_m],
+                    )?[0];
                     // How long it has fed: back through the rows while gas flowed.
                     let fed_for = feeding_s.unwrap_or_else(|| {
                         let mut start = row.age_myr;
@@ -643,8 +646,11 @@ fn walk(
                         })
                         .flatten()
                         .map(|w| w[0] / AU);
-                    let hot_spot = (path.ends != "ring").then(|| {
-                        let luminosity_w = sse_atoms::binary::hot_spot(rate, v);
+                    let spot_w = match path.ends.as_str() {
+                        "ring" => None,
+                        _ => Some(sse_physics::run("sse.feed.hot_spot", &[rate, v])?[0]),
+                    };
+                    let hot_spot = spot_w.map(|luminosity_w| {
                         // Its power over the stream's cross-section where it strikes.
                         let temperature_k = width_au.and_then(|w| {
                             let r = 0.5 * w * AU;
@@ -710,8 +716,9 @@ fn walk(
         }
     }
     for inner in &line.inner {
-        walk(inner, age_myr, around, None, disc, read);
+        walk(inner, age_myr, around, None, disc, read)?;
     }
+    Ok(())
 }
 
 /// Whether `dn` is the pair's second star.
@@ -927,7 +934,7 @@ pub fn flows_now(
             stand_ins: STAND_INS.iter().map(|s| s.to_string()).collect(),
             references: vec![sse_flow::Reference::parse(REF_LUBOW_SHU)],
         };
-        walk(&line, 0.0, Around::of(set)?, Some(lasting), disc, &mut one);
+        walk(&line, 0.0, Around::of(set)?, Some(lasting), disc, &mut one)?;
         if let (Some(g), Some(f)) = (giving, one.flows.first_mut()) {
             f.giving = Some(Giving {
                 regime: g.regime.into(),

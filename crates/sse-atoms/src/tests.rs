@@ -328,7 +328,7 @@ fn chen_kipping_relation() {
     let r = |me: f64| run("sse.planet.radius_from_mass", &[me * M_EARTH])[0] / R_EARTH;
     close(r(1.0), 1.008, 1e-12, "Terran constant");
     // Continuous at every break.
-    for (hi, _) in planet::CK_SEGMENTS.iter().take(3) {
+    for (hi, _) in crate::was::planet::CK_SEGMENTS.iter().take(3) {
         close(
             r(hi * (1.0 + 1e-12)),
             r(hi * (1.0 - 1e-12)),
@@ -822,30 +822,26 @@ fn remnant_phases() {
 /// O10: the Sun's activity from its mass and spin (Wright et al. 2011).
 #[test]
 fn sun_activity_from_rossby() {
-    use crate::activity::*;
-    use sse_core::quantity::consts::*;
+    use sse_core::sheet::DAY;
+    let one = |id: &str, x: &[f64]| run(id, x)[0];
     let m_sun = GM_SUN / G;
-    let tau = convective_turnover(m_sun) / DAY;
+    let tau = one("sse.activity.convective_turnover_time", &[m_sun]) / DAY;
     assert!((tau - 14.45).abs() < 0.05, "τ☉ = {tau} d");
-    let ro = 26.09 / tau;
-    let rx = xray_fraction(ro, -3.13, 0.13, -2.70);
-    let log_rx = sse_core::math::ln(rx) / sse_core::math::ln(10.0);
-    assert!((log_rx - SUN_LOG_RX).abs() < 0.1, "log Rx = {log_rx}");
+    let rx = |ro: f64| one("sse.activity.xray_fraction", &[ro]);
+    let log_rx = m::ln(rx(26.09 / tau)) / m::ln(10.0);
+    assert!((log_rx + 6.24).abs() < 0.1, "log Rx = {log_rx}");
     // A fast spinner is saturated at 10^-3.13 whatever its spin.
-    assert_eq!(
-        xray_fraction(0.05, -3.13, 0.13, -2.70),
-        xray_fraction(0.1, -3.13, 0.13, -2.70)
-    );
+    assert_eq!(rx(0.05), rx(0.1));
+    assert!((m::ln(rx(0.1)) / m::ln(10.0) + 3.13).abs() < 1e-12);
     // Superflares above 1e34 erg on a Sun-like star: once a century or so.
     let lx = 5.754_399e-7 * L_SUN;
-    let per_year = flare_rate_above(lx, E_REF_J, FLARE_K, 2.0) * JULIAN_YEAR;
+    let flares = |e: f64| one("sse.activity.flare_rate_above", &[lx, e]);
+    let per_year = flares(1e27) * JULIAN_YEAR;
     assert!((per_year - 8.63e-3).abs() < 1e-6, "{per_year}");
     // Ten times the energy, a tenth as often.
-    let r1 = flare_rate_above(lx, 1e25, FLARE_K, 2.0);
-    let r2 = flare_rate_above(lx, 1e26, FLARE_K, 2.0);
-    assert!((r1 / r2 - 10.0).abs() < 1e-9);
+    assert!((flares(1e25) / flares(1e26) - 10.0).abs() < 1e-9);
     // Cycle: the inactive branch gives the Sun 6.1 years (Mittag et al. 2023 say so too).
-    let cyc = cycle_period(26.09 * DAY, 1.488, 1.324) / JULIAN_YEAR;
+    let cyc = one("sse.activity.cycle_period_inactive", &[26.09 * DAY]) / JULIAN_YEAR;
     assert!((cyc - 6.1).abs() < 0.3, "{cyc} yr");
 }
 
@@ -853,24 +849,27 @@ fn sun_activity_from_rossby() {
 /// Bodhaine et al. 1999 (4.5105e-31 m², τ = 0.0971) and Bucholtz 1995.
 #[test]
 fn earth_rayleigh_scattering() {
-    use crate::air::*;
-    let n1 = air_refractivity(550e-9);
+    use crate::air::{AMU, N_S_288};
+    let one = |id: &str, x: &[f64]| run(id, x)[0];
+    let n1 = one("sse.air.dry_air_refractivity", &[550e-9]);
     assert!((n1 * 1e8 - 27_784.0).abs() < 30.0, "{n1}");
     // Dry air King factor at 550 nm with 360 ppm CO2 (Bodhaine table 3).
-    let sigma = rayleigh_cross_section(
-        550e-9,
-        n1 * (1.0 + 0.54 * (0.00036 - 0.0003)),
-        N_S_288,
-        1.04882,
+    let n = n1 * (1.0 + 0.54 * (0.00036 - 0.0003));
+    let sigma = one(
+        "sse.air.rayleigh_cross_section",
+        &[550e-9, n, N_S_288, 1.04882],
     );
     assert!((sigma / 4.5105e-31 - 1.0).abs() < 2e-3, "{sigma}");
-    let beta = N_S_288 * sigma;
+    let beta = one("sse.air.scattering_coefficient", &[N_S_288, sigma]);
     assert!((beta / 11.49e-6 - 1.0).abs() < 0.01, "{beta}");
     // Optical depth: g at the column's mass-weighted height, 45°N (Bodhaine eqs 10-11 give about 9.789).
     let m_air = (15.0556 * 0.00036 + 28.9595) * 1e-3 / 6.022_140_76e23;
-    let tau = column_optical_depth(101_325.0, sigma, m_air, 9.789);
+    let tau = one(
+        "sse.air.column_optical_depth",
+        &[101_325.0, sigma, m_air, 9.789],
+    );
     assert!((tau / 0.097_069 - 1.0).abs() < 0.005, "{tau}");
-    let h = scale_height(288.15, 28.9595 * AMU, 9.80665);
+    let h = one("sse.air.scale_height", &[288.15, 28.9595 * AMU, 9.80665]);
     assert!((h - 8434.0).abs() < 10.0, "{h}");
 }
 
@@ -916,17 +915,18 @@ fn gibbs_blocks_reproduce_tabulated_values() {
 
 #[test]
 fn stormer_cutoff_matches_earth() {
-    use crate::shield::*;
     // Earth's dipole, 8.0e22 A m² (IGRF 2020), at the ground.
-    let eq = cutoff_rigidity(8.0e22, 6.371e6, 0.0) * 1e-9;
+    let cut = |r: f64, lat: f64| run("sse.shield.cutoff", &[8.0e22, r, lat])[0] * 1e-9;
+    let eq = cut(6.371e6, 0.0);
     assert!((eq - 14.9).abs() < 0.5, "equator {eq} GV");
-    assert!(cutoff_rigidity(8.0e22, 6.371e6, m::PI / 2.0) * 1e-9 < 1e-6);
+    assert!(cut(6.371e6, m::PI / 2.0) < 1e-6);
     // Falls as 1/r².
-    let up = cutoff_rigidity(8.0e22, 2.0 * 6.371e6, 0.0) * 1e-9;
-    assert!((up * 4.0 - eq).abs() < 1e-9);
-    assert!((space_share(0.0, 2.0, 1.7) - 1.0).abs() < 1e-15);
-    assert!((ground_share(0.0, 10.0, 1.0) - 1.0).abs() < 1e-15);
-    let g = ground_share(15e9, 10.0, 1.0);
+    assert!((cut(2.0 * 6.371e6, 0.0) * 4.0 - eq).abs() < 1e-9);
+    let space = run("sse.shield.space_share", &[0.0])[0];
+    assert!((space - 1.0).abs() < 1e-15);
+    let ground = |rc: f64| run("sse.shield.ground_share", &[rc])[0];
+    assert!((ground(0.0) - 1.0).abs() < 1e-15);
+    let g = ground(15e9);
     assert!(g > 0.4 && g < 0.6, "ground share at 15 GV {g}");
 }
 
@@ -946,19 +946,16 @@ fn dust_reddens_as_ccm89() {
 
 #[test]
 fn aurora_footprints_and_hill_distance() {
-    use crate::aurora::*;
     let deg = 180.0 / m::PI;
+    let foot = |r: f64| run("sse.aurora.footprint", &[r, 1.0])[0] * deg;
     // Earth's nose near 10 radii lands near 72°; Io's line (5.9 R_J) near 66°.
-    let e = footprint_latitude(10.0, 1.0) * deg;
-    assert!((e - 71.6).abs() < 0.1, "{e}");
-    let io = footprint_latitude(5.9, 1.0) * deg;
-    assert!((io - 65.7).abs() < 0.2, "{io}");
-    assert_eq!(footprint_latitude(0.5, 1.0), 0.0);
+    assert!((foot(10.0) - 71.6).abs() < 0.1, "{}", foot(10.0));
+    assert!((foot(5.9) - 65.7).abs() < 0.2, "{}", foot(5.9));
+    assert_eq!(foot(0.5), 0.0);
     // Jupiter, Σ* 0.14 S, Ṁ 1000 kg/s: about 30 R_J (Nichols 2011, after Hill 2001).
     let rj = 7.1373e7;
-    let h = hill_distance(0.14, 4.264e-4, rj, 1000.0) / rj;
+    let h = run("sse.aurora.hill_distance", &[0.14, 4.264e-4, rj, 1000.0])[0] / rj;
     assert!((h - 30.0).abs() < 1.5, "Hill distance {h}");
-    assert!(hill_distance(0.14, 4.264e-4, rj, 0.0).is_infinite());
 }
 
 /// Mauk and Fox 2010: the Earth L = 5 storm spectrum (C 2.38e6, index 0.978,
@@ -1028,10 +1025,10 @@ fn belts_reach_the_kennel_petschek_limit() {
 fn bremsstrahlung_behind_shields() {
     use crate::belts::*;
     // Koch and Motz: about 0.8 per cent at 1 MeV in aluminium.
-    let y = radiation_yield(1.0, 13.0, 6e-4);
+    let radiated = |e: f64| run("sse.belts.radiation_yield", &[e])[0];
+    let y = radiated(1.0);
     assert!((0.006..0.009).contains(&y), "{y}");
-    assert!(radiation_yield(10.0, 13.0, 6e-4) > 5.0 * y);
-    assert!(radiation_yield(1.0, 82.0, 6e-4) > 5.0 * y);
+    assert!(radiated(10.0) > 5.0 * y);
     // A test table (values typed here): flat coefficients.
     let ph = Photons {
         energy_mev: vec![0.01, 100.0],
@@ -1039,8 +1036,7 @@ fn bremsstrahlung_behind_shields() {
         tissue_mu_en_rho_cm2_g: vec![0.03, 0.03],
     };
     let b = Brems {
-        z: 13.0,
-        k_per_mev: 6e-4,
+        radiated: &radiated,
         inward_share: 0.5,
         photons: &ph,
         j_per_mev: 1.602e-13,
@@ -1425,100 +1421,38 @@ fn the_glint_spreads_with_wind_and_brightens_with_the_index() {
     assert!(g(7.0, 1.27)[1] < g(7.0, 1.333)[1]);
 }
 
-/// MP6: the composition blocks (Equations) and the sums the composition
-/// chain runs (`matter`) agree over a spread of inputs.
+/// MP6: the composition blocks against known worlds.
 #[test]
-fn composition_blocks_match_the_chain() {
-    use crate::matter as mt;
-    let near = |a: f64, b: f64, what: &str| {
-        assert!(
-            (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1e-30),
-            "{what}: {a} against {b}"
-        );
-    };
-    for (ci, r, o, w) in [
-        (0.0965, 1.0, 0.6583, 0.43),
-        (1e-7, 3.0, 0.0, 0.25),
-        (0.0, 1.0, 0.0, 0.4),
-        (0.1, 1.0, 0.5, 0.0),
-    ] {
-        let got = run("sse.composition.share_in_material", &[ci, r, o, w]);
-        let (s, b) = mt::share_in_material(ci, r, o, w);
-        near(got[0], s, "share");
-        near(got[1], b, "bound oxygen");
-    }
-    let g = sse_core::constants::g();
-    for (mass, radius, e) in [
-        (5.9722e24, 6.371e6, 0.0),
-        (9.38e20, 4.697e5, 0.0),
-        (2.59e20, 2.63e5, 1.0e6),
-    ] {
-        let got = run("sse.composition.separation_strength", &[mass, radius, e]);
-        near(
-            got[0],
-            mt::separation_strength(g, mass, radius, e, 1.8e6),
-            "separation",
-        );
-    }
-    for (d, f, s) in [
-        (13.66, 0.325, 1.0),
-        (500.0, 0.2, 0.4),
-        (0.0, 0.3, 1.0),
-        (2.0, 0.0, 1.0),
-    ] {
-        near(
-            run("sse.composition.core_share", &[d, f, s])[0],
-            mt::core_share(d, f, s),
-            "core",
-        );
-        near(
-            run("sse.composition.crust_share", &[d, f / 10.0, s])[0],
-            mt::crust_share(d, f / 10.0, s),
-            "crust",
-        );
-    }
-    for (radius, sil) in [(6.371e6, 4.03e24), (1.7374e6, 7.0e22), (2.0e5, 1.0e19)] {
-        near(
-            run("sse.composition.crust_fraction", &[radius, sil])[0],
-            mt::crust_fraction(
-                radius,
-                sil,
-                2.0e4,
-                sse_core::sheet::mixture_density::CRUST_ROCK,
-            ),
-            "crust fraction",
-        );
-    }
-    for (a, c, k) in [
-        (1.0e13, 6.0e-5, 160.0),
-        (3.0e9, 1.5e-9, 3800.0),
-        (1.0e6, 0.5, 10.0),
-    ] {
-        let got = run("sse.composition.deposit_amount", &[a, c, k]);
-        let want = mt::deposit_amount(
-            a,
-            3300.0,
-            sse_core::sheet::mixture_density::CRUST_ROCK,
-            4.5e-5,
-            c,
-            k,
-        );
-        near(got[0], want.0, "deposit mass");
-        near(got[1], want.1, "deposit grade");
-    }
-    for (z, mass) in [(0.014, 1.9e27), (0.02, 1.0e26), (0.014, 1.0e25)] {
-        near(
-            run("sse.composition.heavy_element_share", &[z, mass])[0],
-            mt::heavy_element_share(
-                z,
-                mass,
-                sse_core::sheet::M_JUP,
-                mt::GIANT_METAL_COEFFICIENT,
-                mt::GIANT_METAL_SLOPE,
-            ),
-            "heavy share",
-        );
-    }
+fn composition_blocks_give_known_worlds() {
+    let one = |id: &str, x: &[f64]| run(id, x)[0];
+    let earth = [5.9722e24, 6.371e6, 0.0];
+    // Earth melted right through; a Ceres of cold rock hardly separated.
+    assert_eq!(one("sse.composition.separation_strength", &earth), 1.0);
+    let ceres = one(
+        "sse.composition.separation_strength",
+        &[9.38e20, 4.697e5, 0.0],
+    );
+    assert!((0.03..0.06).contains(&ceres), "{ceres}");
+    // Nine tenths of Earth's iron is in its core (D 13.66, metal 32.5 %),
+    // and nothing sinks into a core that is not there.
+    let core = one("sse.composition.core_share", &[13.66, 0.325, 1.0]);
+    assert!((0.86..0.88).contains(&core), "{core}");
+    assert_eq!(one("sse.composition.core_share", &[2.0, 0.0, 1.0]), 0.0);
+    // An element with no preference sits in the crust by the crust's share.
+    let even = one("sse.composition.crust_share", &[1.0, 0.006, 1.0]);
+    assert!((even - 0.006).abs() < 1e-15, "{even}");
+    let crust = one("sse.composition.crust_fraction", &[6.371e6, 4.03e24]);
+    assert!((0.0065..0.0070).contains(&crust), "{crust}");
+    // Iron's oxide takes its oxygen from the same material.
+    let v = run("sse.composition.share_in_material", &[0.1, 1.0, 0.5, 0.4]);
+    assert!((v[0] - 0.25).abs() < 1e-15 && (v[1] - 0.125).abs() < 1e-15);
+    // A copper ore 160 times the crust's 60 ppm is one per cent copper.
+    let v = run("sse.composition.deposit_amount", &[1.0e13, 6.0e-5, 160.0]);
+    assert!((v[1] - 0.0096).abs() < 1e-15, "{v:?}");
+    assert!((v[0] / 3.849e13 - 1.0).abs() < 1e-3, "{v:?}");
+    // Jupiter round a star of 1.4 % metals: about 14 % heavy elements.
+    let z = one("sse.composition.heavy_element_share", &[0.014, 1.898e27]);
+    assert!((0.135..0.137).contains(&z), "{z}");
 }
 
 #[test]
@@ -1634,77 +1568,30 @@ fn mie_scattering_matches_the_textbook() {
     assert!(mie(3e4, 1.33, 0.0, &[]).unwrap_err().contains("geometric"));
 }
 
+/// Earth's core: about a millimetre a second (secular variation, 0.1 to
+/// 1 mm/s), Rm in the hundreds to thousands, a dead core's field gone in
+/// tens of thousands of years, and spin never limiting.
 #[test]
-fn ledger_blocks_match_the_field_sums() {
-    use crate::ledger as lg;
-    let near = |a: f64, b: f64, what: &str| {
-        assert!(
-            (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1e-30),
-            "{what}: {a} against {b}"
-        );
-    };
-    let mu0 = sse_core::sheet::MU0;
-    for (q, g, a, rho, cp, p, d) in [
-        (0.02, 7.0, 1.25e-5, 1.1e4, 840.0, 86164.0, 2.26e6),
-        (5.4, 23.0, 1.0e-5, 1500.0, 14000.0, 35730.0, 5.0e7),
-        (0.0, 7.0, 1.25e-5, 1.1e4, 840.0, 86164.0, 2.26e6),
-    ] {
-        let got = run("sse.dynamo.flow_speed", &[q, g, a, rho, cp, p, d]);
-        let (u, ro) = lg::flow_speed(q, g, a, rho, cp, p, d, lg::FLOW_C, lg::FLOW_B);
-        near(got[0], u, "flow speed");
-        near(got[1], ro, "local Rossby");
-        let got = run("sse.dynamo.reynolds", &[u.max(1e-6), d, 1.0e6]);
-        let (rm, tau) = lg::reynolds(u.max(1e-6), d, 1.0e6, mu0);
-        near(got[0], rm, "Rm");
-        near(got[1], tau, "decay time");
-        near(
-            run("sse.dynamo.onset", &[rm])[0],
-            lg::onset(rm, lg::ONSET_LO, lg::ONSET_HI),
-            "onset",
-        );
-        let got = run("sse.dynamo.rossby", &[p, d, u.max(1e-6)]);
-        let (r, f) = lg::rossby(p, d, u.max(1e-6), lg::ROSSBY_SAT, lg::ROSSBY_SLOPE);
-        near(got[0], r, "Rossby");
-        near(got[1], f, "Rossby factor");
-    }
-    // Earth's core: about a millimetre a second (secular variation, 0.1 to
-    // 1 mm/s), Rm in the hundreds to thousands, a dead core's field gone in
-    // tens of thousands of years, and spin never limiting.
-    let (u, _) = lg::flow_speed(
-        0.02,
-        7.0,
-        1.25e-5,
-        1.1e4,
-        840.0,
-        86164.0,
-        2.26e6,
-        lg::FLOW_C,
-        lg::FLOW_B,
-    );
+fn dynamo_blocks_give_earths_core() {
+    let u = run(
+        "sse.dynamo.flow_speed",
+        &[0.02, 7.0, 1.25e-5, 1.1e4, 840.0, 86164.0, 2.26e6],
+    )[0];
     assert!((1e-4..3e-3).contains(&u), "Earth core flow {u} m/s");
-    let (rm, tau) = lg::reynolds(u, 2.26e6, 1.0e6, mu0);
-    assert!((100.0..1e4).contains(&rm), "Earth Rm {rm}");
-    let tau_kyr = tau / sse_core::sheet::YR_JULIAN / 1e3;
+    let v = run("sse.dynamo.reynolds", &[u, 2.26e6, 1.0e6]);
+    assert!((100.0..1e4).contains(&v[0]), "Earth Rm {}", v[0]);
+    let tau_kyr = v[1] / sse_core::sheet::YR_JULIAN / 1e3;
     assert!((10.0..1000.0).contains(&tau_kyr), "decay {tau_kyr} kyr");
-    assert_eq!(lg::onset(rm, lg::ONSET_LO, lg::ONSET_HI), 1.0);
-    assert_eq!(
-        lg::rossby(86164.0, 2.26e6, u, lg::ROSSBY_SAT, lg::ROSSBY_SLOPE).1,
-        1.0
-    );
+    let onset = |rm: f64| run("sse.dynamo.onset", &[rm])[0];
+    assert_eq!(onset(v[0]), 1.0);
+    assert_eq!(run("sse.dynamo.rossby", &[86164.0, 2.26e6, u])[1], 1.0);
     // Salty water: no dynamo.
-    let (rm_sea, _) = lg::reynolds(0.01, 1.0e5, 5.0, mu0);
-    assert_eq!(lg::onset(rm_sea, lg::ONSET_LO, lg::ONSET_HI), 0.0);
-}
-
-#[test]
-fn the_dipole_ratio_constant_is_the_blocks_default() {
-    let reg = registry();
-    let d = reg
-        .get("sse.magnetic.surface_dipole")
-        .expect("block")
-        .decl();
-    let k = d.param("dipole_ratio").expect("param").1.default;
-    assert_eq!(k, crate::magnetic::DIPOLE_RATIO);
+    let sea = run("sse.dynamo.reynolds", &[0.01, 1.0e5, 5.0])[0];
+    assert_eq!(onset(sea), 0.0);
+    // Conduction along the adiabat carries about 48 mW a square metre off the
+    // top of Earth's core, 7 TW over all of it, at 75 W/m/K (Pozzo et al. 2022).
+    let q_ad = -run("sse.dynamo.convected_flux", &[0.0, 4000.0, 10.7])[0];
+    assert!((0.045..0.050).contains(&q_ad), "{q_ad}");
 }
 
 /// The inertia blocks (the only writing since BE6f): Earth's comes out a
@@ -1725,73 +1612,40 @@ fn inertia_blocks_give_known_worlds() {
     assert!(run("sse.interior.inertia_giant", &[0.25])[0] < giant);
 }
 
+/// Moon ground a billion years old has come most of the way to mature; fresh
+/// ground is exactly unchanged and mature ground is darker and redder.
 #[test]
-fn weathering_blocks_match_their_sums() {
-    use crate::weathering as w;
-    for (t, f, o) in [
-        (3.2e16, 1.0, 1.0),
-        (3.2e15, 1.0, 1.0),
-        (3.2e16, 7.0, 0.0),
-        (0.0, 1.0, 1.0),
-    ] {
-        let got = run("sse.surface.space_weathering", &[t, f, o])[0];
-        let want = w::maturity(t, f, o > 0.5, w::TAU_1AU_S, w::WIND_SHARE);
-        assert!(
-            (got - want).abs() < 1e-12,
-            "{t} {f} {o}: {got} against {want}"
-        );
-    }
-    assert_eq!(
-        w::maturity(0.0, 1.0, true, w::TAU_1AU_S, w::WIND_SHARE),
-        0.0
-    );
-    for m in [0.0, 0.3, 1.0] {
-        let got = run("sse.surface.weathered_reflectance", &[m]);
-        let want = w::factors(m, w::MATURE_OVER_FRESH);
-        for i in 0..3 {
-            assert!((got[i] - want[i]).abs() < 1e-12, "{m}: {got:?}");
-        }
-    }
-    // Fresh ground is exactly unchanged; mature ground is redder.
-    assert_eq!(w::factors(0.0, w::MATURE_OVER_FRESH), [1.0, 1.0, 1.0]);
-    let f = w::factors(1.0, w::MATURE_OVER_FRESH);
-    assert!(f[0] > f[1] && f[1] > f[2]);
+fn weathering_blocks_give_the_moons_ground() {
+    let mature = |t: f64, w: f64, o: f64| run("sse.surface.space_weathering", &[t, w, o])[0];
+    assert_eq!(mature(0.0, 1.0, 1.0), 0.0);
+    let gyr = 1e9 * sse_core::sheet::YR_JULIAN;
+    assert!((0.95..0.98).contains(&mature(gyr, 1.0, 1.0)));
+    // Behind a magnetic field only the micrometeorites are left: half as fast.
+    let (open, shut) = (mature(1e15, 1.0, 1.0), mature(2e15, 1.0, 0.0));
+    assert!((open - shut).abs() < 1e-12, "{open} {shut}");
+    let factors = |x: f64| run("sse.surface.weathered_reflectance", &[x]);
+    assert_eq!(factors(0.0), [1.0, 1.0, 1.0]);
+    assert_eq!(factors(1.0), [0.62, 0.55, 0.48]);
 }
 
 #[test]
-fn ice_ground_blocks_match_their_sums() {
-    use crate::ice_ground as ig;
-    use sse_core::sheet::{density_solid, mixture_density, molar_mass};
+fn ice_ground_blocks_give_known_moons() {
+    use sse_core::sheet::{mixture_density, molar_mass};
     let (rr, ri) = (mixture_density::SURFACE_ROCK, mixture_density::SURFACE_ICE);
-    for rho in [3013.0, 1936.0, 3344.0, 5514.0, 800.0] {
-        let got = run("sse.surface.ice_share_from_density", &[rho, rr, ri])[0];
-        let want = ig::ice_share(rho, rr, ri);
-        assert!((got - want).abs() < 1e-12, "{rho}: {got} against {want}");
-    }
     // Europa is a little ice, Ganymede about a third, Earth none.
-    assert!((ig::ice_share(3013.0, rr, ri) - 0.058).abs() < 0.002);
-    assert!(ig::ice_share(5514.0, rr, ri) == 0.0);
-    let mw = molar_mass::H2O;
+    let ice = |rho: f64| run("sse.surface.ice_share_from_density", &[rho, rr, ri])[0];
+    assert!((ice(3013.0) - 0.058).abs() < 0.002);
+    assert_eq!(ice(5514.0), 0.0);
     let tau = sse_core::sheet::photo_lifetime_1au::H2O;
-    for (p, t, g, ve, d) in [
-        (76.0, 250.0, 1.62, 2380.0, 1.0),
-        (2.0e-6, 130.0, 1.24, 2440.0, 5.2),
-        (0.0, 100.0, 1.31, 2025.0, 5.2),
-    ] {
-        let got = run(
-            "sse.surface.open_ice_loss",
-            &[p, t, mw, g, ve, d * sse_core::sheet::AU, 1.4e17, ri, tau],
-        )[0];
-        let want = ig::open_loss_m(p, t, mw, g, ve, d, 1.4e17, ri, tau);
-        assert!(
-            (got - want).abs() <= 1e-9 * want.abs().max(1e-30),
-            "{p} {t}: {got} against {want}"
-        );
-    }
+    let lost = |p: f64, t: f64, g: f64, ve: f64, d_au: f64| {
+        let d = d_au * sse_core::sheet::AU;
+        let x = [p, t, molar_mass::H2O, g, ve, d, 1.4e17, ri, tau];
+        run("sse.surface.open_ice_loss", &x)[0]
+    };
     // The warm Moon loses kilometres; cold Callisto a few hundred metres at most.
-    assert!(ig::open_loss_m(76.0, 250.0, mw, 1.62, 2380.0, 1.0, 1.4e17, ri, tau) > 1e6);
-    assert!(ig::open_loss_m(2.0e-6, 130.0, mw, 1.24, 2440.0, 5.2, 1.4e17, ri, tau) < 1e3);
-    let _ = density_solid::H2O;
+    assert!(lost(76.0, 250.0, 1.62, 2380.0, 1.0) > 1e6);
+    assert!(lost(2.0e-6, 130.0, 1.24, 2440.0, 5.2) < 1e3);
+    assert_eq!(lost(0.0, 100.0, 1.31, 2025.0, 5.2), 0.0);
     // PQ12: the lag with nothing settling on it is IG1's old law
     // (1 − e^(−t/τ)); fresh ice settling faster than the lag forms keeps
     // old ground bright. Absolute, not ratios.
@@ -1832,172 +1686,105 @@ fn ice_ground_blocks_match_their_sums() {
 }
 
 #[test]
-fn prominence_blocks_match_their_sums() {
-    use crate::activity as a;
-    for ro in [0.02, 0.13, 0.5, 1.8, 3.0] {
-        let got = run("sse.activity.surface_field", &[ro])[0];
-        let want = a::surface_field(ro, 2050.0, -0.11, 199.0, -1.26, 0.13);
-        assert!(
-            (got - want).abs() <= 1e-12 * want,
-            "{ro}: {got} against {want}"
-        );
-    }
+fn prominence_blocks_give_the_suns_figures() {
+    let one = |id: &str, x: &[f64]| run(id, x)[0];
     // The Sun: about a hundred gauss, a corona near 1.7 MK about 2e14 per m³ at its foot.
-    let b = a::surface_field(1.8, 2050.0, -0.11, 199.0, -1.26, 0.13);
+    let b = one("sse.activity.surface_field", &[1.8]);
     assert!((0.008..0.011).contains(&b), "{b}");
-    let lx = m::pow(10.0, a::SUN_LOG_RX) * L_SUN;
+    let lx = m::pow(10.0, -6.24) * L_SUN;
     let g = GM_SUN / (R_SUN * R_SUN);
-    let t = run("sse.activity.corona_temperature", &[lx, R_SUN])[0];
-    assert!(
-        (t - a::corona_temperature(lx, R_SUN, 0.11, 0.26)).abs() < 1e-6,
-        "{t}"
-    );
+    let t = one("sse.activity.corona_temperature", &[lx, R_SUN]);
     assert!((1.4e6..2.0e6).contains(&t), "{t}");
-    let n = run("sse.activity.corona_base_density", &[lx, R_SUN, t, g])[0];
-    let nw = a::corona_base_density(lx, R_SUN, t, g, 1.2e-35, 0.6);
-    assert!((n - nw).abs() <= 1e-9 * nw, "{n} against {nw}");
+    let n = one("sse.activity.corona_base_density", &[lx, R_SUN, t, g]);
     assert!((5e13..1e15).contains(&n), "{n}");
     // The Sun's co-rotation radius is far outside its closed field; AB Doradus's is inside.
     let day = sse_core::sheet::DAY;
-    let rk = run(
-        "sse.orbit.semi_major_axis_from_period",
-        &[26.09 * day, M_SUN],
-    )[0];
-    assert!((rk - a::corotation_radius(M_SUN, 26.09 * day)).abs() <= 1e-9 * rk);
-    assert!((30.0..45.0).contains(&(rk / R_SUN)), "{}", rk / R_SUN);
-    for bf in [b, 0.285] {
-        let got = run("sse.activity.closed_corona_radius", &[bf])[0];
-        let want = a::closed_corona_radius(bf, 2.5, 95.0, 1.0 / 3.0);
-        assert!((got - want).abs() <= 1e-12 * want, "{got} against {want}");
-    }
-    let rk_abdor = a::corotation_radius(0.86 * M_SUN, 0.514 * day) / (0.96 * R_SUN);
-    assert!(rk_abdor < a::closed_corona_radius(0.285, 2.5, 95.0, 1.0 / 3.0));
+    let co = |p: f64, mass: f64| one("sse.orbit.semi_major_axis_from_period", &[p, mass]);
+    let rk = co(26.09 * day, M_SUN) / R_SUN;
+    assert!((30.0..45.0).contains(&rk), "{rk}");
+    let closed = |b: f64| one("sse.activity.closed_corona_radius", &[b]);
+    assert!((2.0..3.0).contains(&closed(b)), "{}", closed(b));
+    assert!(co(0.514 * day, 0.86 * M_SUN) / (0.96 * R_SUN) < closed(0.285));
 }
 
+/// The Sun's poles turn about a third slower than its equator; a cycle's
+/// spots start near 28 degrees and end near 8; a 1000 MSH group lives about
+/// 100 days and is tilted about 8 degrees at 15 degrees latitude.
 #[test]
-fn active_region_blocks_match_their_sums() {
-    use crate::activity as a;
-    for lat in [0.0, 0.3, -0.7, 1.2] {
-        let got = run("sse.activity.differential_rotation", &[lat])[0];
-        let want = a::differential_rotation(lat, 14.713, -2.396, -1.787);
-        assert!((got - want).abs() < 1e-12, "{lat}: {got} against {want}");
-        let got = run("sse.activity.joy_tilt", &[lat])[0];
-        let want = a::joy_tilt(lat, 32.1);
-        assert!((got - want).abs() < 1e-12, "{lat}: {got} against {want}");
-    }
-    for p in [-0.2, 0.0, 0.4, 1.0, 1.3] {
-        let got = run("sse.activity.butterfly_latitude", &[p])[0];
-        let want = a::butterfly_latitude(p, 28.0, 8.0);
-        assert!((got - want).abs() < 1e-12, "{p}: {got} against {want}");
-    }
-    for area in [30.0, 300.0, 3000.0] {
-        let got = run("sse.activity.spot_group_life", &[area])[0];
-        let want = a::spot_group_life(area, 10.0);
-        assert!(
-            (got - want).abs() <= 1e-9 * want,
-            "{area}: {got} against {want}"
-        );
-    }
-    // Absolute: the Sun's poles turn about a third slower than its equator; a cycle's
-    // spots start near 28 degrees and end near 8; a 1000 MSH group lives about 100 days
-    // and is tilted about 8 degrees at 15 degrees latitude.
-    let pole = a::differential_rotation(m::PI / 2.0, 14.713, -2.396, -1.787);
-    assert!((0.6..0.72).contains(&pole), "{pole}");
+fn active_region_blocks_give_the_suns_figures() {
+    let one = |id: &str, x: f64| run(id, &[x])[0];
     let deg = 180.0 / m::PI;
-    assert!((a::butterfly_latitude(0.0, 28.0, 8.0) * deg - 28.0).abs() < 1e-9);
-    assert!((a::butterfly_latitude(1.0, 28.0, 8.0) * deg - 8.0).abs() < 1e-9);
-    let d = a::spot_group_life(1000.0, 10.0) / sse_core::sheet::DAY;
+    assert_eq!(one("sse.activity.differential_rotation", 0.0), 1.0);
+    let pole = one("sse.activity.differential_rotation", m::PI / 2.0);
+    assert!((0.6..0.72).contains(&pole), "{pole}");
+    let at = |p: f64| one("sse.activity.butterfly_latitude", p) * deg;
+    for (p, want) in [
+        (-0.2, 28.0),
+        (0.0, 28.0),
+        (0.5, 18.0),
+        (1.0, 8.0),
+        (1.3, 8.0),
+    ] {
+        assert!((at(p) - want).abs() < 1e-9, "{p}: {}", at(p));
+    }
+    let d = one("sse.activity.spot_group_life", 1000.0) / sse_core::sheet::DAY;
     assert!((99.0..101.0).contains(&d), "{d}");
-    let t = a::joy_tilt(15.0 / deg, 32.1) * deg;
+    let t = one("sse.activity.joy_tilt", 15.0 / deg) * deg;
     assert!((7.0..10.0).contains(&t), "{t}");
 }
 
+/// The pair stepper's blocks against absolute figures.
 #[test]
-fn pair_blocks_match_their_sums() {
-    use crate::binary as b;
-    // Absolute: equal stars each own 38 % of the separation; a light star much less.
-    assert!((0.37..0.39).contains(&run("sse.orbit.roche_lobe", &[1.0, 1.0])[0]));
-    assert!((0.2..0.26).contains(&run("sse.orbit.roche_lobe", &[0.2, 1.0])[0]));
-    for (mk, x) in [(2e30, 1.0), (2e30, 1.1), (3e31, 1.02)] {
-        let got = run("sse.orbit.overflow_rate", &[mk, x])[0];
-        let want = b::overflow_rate(mk, x, 5.0);
-        assert!(
-            (got - want).abs() <= 1e-12 * want.max(1e-30),
-            "{mk} {x}: {got} against {want}"
-        );
-    }
-    let m = sse_core::sheet::M_SUN;
-    for (ms, mc, r, l) in [(2e30, 0.0, 7e8, 3.8e26), (2e30, 8e29, 7e10, 3.8e28)] {
-        let got = run("sse.star.thermal_timescale", &[ms, mc, r, l])[0];
-        let want = b::thermal_timescale(ms, mc, r, l, 0.5);
-        assert!((got - want).abs() <= 1e-12 * want, "{got} against {want}");
-    }
+fn pair_blocks_give_the_papers_figures() {
+    let one = |id: &str, x: &[f64]| run(id, x)[0];
+    let (m, yr) = (sse_core::sheet::M_SUN, sse_core::sheet::YR_JULIAN);
+    // Equal stars each own 38 % of the separation; a light star much less.
+    assert!((0.37..0.39).contains(&one("sse.orbit.roche_lobe", &[1.0, 1.0])));
+    assert!((0.2..0.26).contains(&one("sse.orbit.roche_lobe", &[0.2, 1.0])));
+    // Hurley, Tout and Pols 2002 eq. 58: 3e-6 M^2 ln(R/RL)^3 solar masses a
+    // year, the mass held at 5; nothing at the lobe.
+    assert_eq!(one("sse.orbit.overflow_rate", &[m, 1.0]), 0.0);
+    let e = sse_core::math::exp(1.0);
+    let rate = |mass: f64| one("sse.orbit.overflow_rate", &[mass * m, e]) / m * yr;
+    assert!((rate(1.0) / 3e-6 - 1.0).abs() < 1e-9, "{}", rate(1.0));
+    assert!((rate(15.0) / 7.5e-5 - 1.0).abs() < 1e-9, "{}", rate(15.0));
     // The Sun settles in about 15 million years (HTP02's 1.5e7 yr).
-    let sun = b::thermal_timescale(m, 0.0, R_SUN, L_SUN, 0.5) / JULIAN_YEAR;
+    let sun = one("sse.star.thermal_timescale", &[m, 0.0, R_SUN, L_SUN]) / yr;
     assert!((1.2e7..1.9e7).contains(&sun), "{sun}");
-    for (m1, m2, a) in [(m, m, R_SUN), (0.6 * m, 0.2 * m, 0.5 * R_SUN)] {
-        let got = run("sse.orbit.gw_decay", &[m1, m2, a])[0];
-        let want = b::gw_decay(m1, m2, a, 12.8);
-        assert!(
-            (got - want).abs() <= 1e-12 * want.abs(),
-            "{got} against {want}"
-        );
-    }
-    for (ms, me, r, w) in [
-        (m, 0.02 * m, R_SUN, 2.9e-6),
-        (0.5 * m, 0.3 * m, 0.45 * R_SUN, 2e-4),
-    ] {
-        let got = run("sse.star.magnetic_braking", &[ms, me, r, w])[0];
-        let want = b::magnetic_braking(ms, me, r, w, 5.83e-16);
-        assert!(
-            (got - want).abs() <= 1e-12 * want.abs(),
-            "{got} against {want}"
-        );
-    }
-    // Absolute: the Hulse-Taylor pulsar's pair (1.44 + 1.39 Msun, a = 1.95e9 m)
-    // would shrink 0.3 m a year if circular (its e = 0.617 makes it about 12 times
-    // faster, the measured 3.5 m a year); a 0.6 + 0.2 pair 0.5 Rsun
-    // apart merges by waves alone in a few hundred million years (a / 4|adot|).
-    let ht = -b::gw_decay(1.44 * m, 1.39 * m, 1.95e9, 12.8) * JULIAN_YEAR;
+    // The Hulse-Taylor pulsar's pair (1.44 + 1.39 Msun, a = 1.95e9 m) would
+    // shrink 0.3 m a year if circular (its e = 0.617 makes it about 12 times
+    // faster, the measured 3.5 m a year); a 0.6 + 0.2 pair 0.5 Rsun apart
+    // merges by waves alone in a few hundred million years (a / 4|adot|).
+    let ht = -one("sse.orbit.gw_decay", &[1.44 * m, 1.39 * m, 1.95e9]) * yr;
     assert!((0.25..0.35).contains(&ht), "{ht}");
-    let t = 0.5 * R_SUN / (4.0 * -b::gw_decay(0.6 * m, 0.2 * m, 0.5 * R_SUN, 12.8)) / JULIAN_YEAR;
+    let a = 0.5 * R_SUN;
+    let t = a / (4.0 * -one("sse.orbit.gw_decay", &[0.6 * m, 0.2 * m, a])) / yr;
     assert!((1e7..3e9).contains(&t), "{t}");
+    // HTP02 eq. 50: a wholly convective solar twin turning once a year over
+    // 2 pi loses 5.83e-16 solar units of spin a year.
+    let j = one("sse.star.magnetic_braking", &[m, m, R_SUN, 1.0 / yr]);
+    let unit = m * R_SUN * R_SUN / (yr * yr);
+    assert!((j / unit / -5.83e-16 - 1.0).abs() < 1e-9, "{j}");
 }
 
+/// Blaauw 1961: with no kick a circular pair keeping Ma of Mb widens to
+/// a Ma / (2 Ma - Mb) with e = (Mb - Ma) / Ma, and losing more than half its
+/// mass unbinds it.
 #[test]
-fn kick_jump_block_matches_its_sum() {
-    use crate::binary as b;
-    for x in [
-        [3e31, 1.5e12, 4e4, 0.0, 0.0, 0.0, 0.0],
-        [1.4e31, 4e11, 6e4, 1.5e4, -5e4, 2e4, 1e4],
-        [6e30, 3e12, 3e4, 0.0, 2e5, 0.0, 0.0],
-    ] {
-        let got = run("sse.orbit.kick_jump", &x);
-        let (wa, we) = b::kick_jump(x[0], x[1], x[2], x[3], [x[4], x[5], x[6]]);
-        assert!(
-            (got[0] - wa).abs() <= 1e-12 * wa.abs(),
-            "{got:?} against {wa}"
-        );
-        assert!(
-            (got[1] - we).abs() <= 1e-12 * we.abs(),
-            "{got:?} against {we}"
-        );
-    }
-    // Absolute (Blaauw 1961): with no kick a circular pair keeping Ma of Mb
-    // widens to a Ma / (2 Ma - Mb) with e = (Mb - Ma) / Ma, and losing more
-    // than half its mass unbinds it.
+fn kick_jump_block_gives_blaauws_orbit() {
     let g = sse_core::quantity::consts::G;
     let circ = |mb: f64, a: f64| sse_core::math::sqrt(g * mb / a);
-    let (a1, e1) = b::kick_jump(3e31, 1e11, circ(4e31, 1e11), 0.0, [0.0; 3]);
-    assert!((a1 / 1.5e11 - 1.0).abs() < 1e-9, "{a1}");
-    assert!((e1 - 1.0 / 3.0).abs() < 1e-9, "{e1}");
-    let (a2, e2) = b::kick_jump(1.9e31, 1e11, circ(4e31, 1e11), 0.0, [0.0; 3]);
-    assert!(a2 < 0.0 && e2 > 1.0, "{a2} {e2}");
+    let jump = |x: [f64; 7]| run("sse.orbit.kick_jump", &x);
+    let v0 = circ(4e31, 1e11);
+    let kept = jump([3e31, 1e11, v0, 0.0, 0.0, 0.0, 0.0]);
+    assert!((kept[0] / 1.5e11 - 1.0).abs() < 1e-9, "{kept:?}");
+    assert!((kept[1] - 1.0 / 3.0).abs() < 1e-9, "{kept:?}");
+    let loose = jump([1.9e31, 1e11, v0, 0.0, 0.0, 0.0, 0.0]);
+    assert!(loose[0] < 0.0 && loose[1] > 1.0, "{loose:?}");
     // A kick backwards along the motion can keep together a pair that would
     // otherwise fly apart.
-    let v0 = circ(4e31, 1e11);
-    let (a3, _) = b::kick_jump(1.9e31, 1e11, v0, 0.0, [-0.4 * v0, 0.0, 0.0]);
-    assert!(a3 > 0.0, "{a3}");
+    let held = jump([1.9e31, 1e11, v0, 0.0, -0.4 * v0, 0.0, 0.0]);
+    assert!(held[0] > 0.0, "{held:?}");
 }
 
 /// BX4: the nova blocks against absolute figures.
@@ -2041,47 +1828,21 @@ fn white_dwarf_burning_block_gives_the_steady_band() {
     assert!((wind[0] - 0.5).abs() < 1e-12 && wind[1] == 2.0, "{wind:?}");
 }
 
-/// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.
+/// BX4 and BX5: the feed's blocks against absolute figures.
 #[test]
-fn eddington_mirror_matches_its_block() {
+fn feed_blocks_give_absolute_figures() {
+    // One solar mass shines at most about 1.26e31 W; with nothing given off
+    // there is no rate that reaches it.
     let msun = sse_core::sheet::M_SUN;
-    for x in [[1.4 * msun, 0.1], [10.0 * msun, 0.057], [msun, 0.0]] {
-        let got = run("sse.feed.eddington", &x);
-        let (le, me) = crate::binary::eddington(x[0], x[1]);
-        assert!((got[0] / le - 1.0).abs() <= 1e-12, "{got:?} against {le}");
-        assert!(
-            (got[1] - me).abs() <= 1e-12 * me.abs().max(1.0),
-            "{got:?} against {me}"
-        );
-    }
-    // Absolute: one solar mass shines at most about 1.26e31 W.
-    let (le, _) = crate::binary::eddington(msun, 0.1);
+    let le = run("sse.feed.eddington", &[msun, 0.1])[0];
     assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
-}
-
-/// BX5: the circularisation mirror is its block's sum.
-#[test]
-fn circularisation_mirror_matches_its_block() {
-    for x in [[0.5, 1e10, 5e9], [0.1, 3e9, 2.1e9], [2.0, 1e11, 4.1e10]] {
-        let got = run("sse.orbit.circularisation_radius", &x);
-        let want = crate::binary::circularisation_radius(x[0], x[1], x[2]);
-        assert!(
-            (got[0] / want - 1.0).abs() <= 1e-12,
-            "{got:?} against {want}"
-        );
-    }
-    // Absolute: L1 halfway between equal stars gives a ring at an eighth of the separation.
-    assert_eq!(crate::binary::circularisation_radius(1.0, 8.0, 4.0), 1.0);
-}
-
-/// BX5: the hot spot mirror is its block's sum.
-#[test]
-fn hot_spot_mirror_matches_its_block() {
-    for x in [[1e14, 1e6], [3e12, 4.5e5], [0.0, 1e6]] {
-        let got = run("sse.feed.hot_spot", &x);
-        assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
-    }
-    assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
+    assert_eq!(run("sse.feed.eddington", &[msun, 0.0])[1], 0.0);
+    // L1 halfway between equal stars gives a ring at an eighth of the separation.
+    assert_eq!(
+        run("sse.orbit.circularisation_radius", &[1.0, 8.0, 4.0]),
+        [1.0]
+    );
+    assert_eq!(run("sse.feed.hot_spot", &[2.0, 3.0]), [9.0]);
 }
 
 #[test]

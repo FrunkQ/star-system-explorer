@@ -153,13 +153,15 @@ export interface AtomInfo {
   id: string;
   version: string;
   cost_class: string;
-  inputs: { name: string; kind: string; dim: string; valid: [number, number] | null }[];
-  outputs: { name: string; kind: string; dim: string; valid: [number, number] | null }[];
+  inputs: { name: string; kind: string; dim: string; valid: [number, number] | null; /** A code block's port in words, with units (RB4). */ says?: string }[];
+  outputs: { name: string; kind: string; dim: string; valid: [number, number] | null; /** A code block's port in words, with units (RB4). */ says?: string }[];
   params: { name: string; default: number; range: [number, number] | null; dim: string; description: string }[];
   references: { text: string; doi?: string; url?: string }[];
   explain: { curious?: string; science?: string; formula?: string };
   /** A code block (CB2): its working is kernel code, read-only here; a PR or a fork changes it. */
   code?: boolean;
+  /** Why a code block is locked, in the kernel's words (RB4). */
+  note?: string;
   /** Logic, engine or code; absent for a physics block on numbers. */
   class?: "logic" | "engine" | "code";
 }

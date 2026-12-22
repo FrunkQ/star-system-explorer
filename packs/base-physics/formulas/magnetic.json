@@ -213,6 +213,116 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.magnetic.dynamo_field",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "flux",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "constants": {
+    "mu0": "sheet/mu0"
+   },
+   "params": [
+    {
+     "param": "c",
+     "letter": "c",
+     "default": 0.63,
+     "range": [
+      0.1,
+      3.0
+     ],
+     "description": "Christensen's constant, fitted to numerical dynamos (2010)"
+    },
+    {
+     "param": "f_ohm",
+     "letter": "f",
+     "default": 0.9,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of the convected power lost to ohmic heating (about 0.9 for planets, 1 for stars)"
+    }
+   ],
+   "references": [
+    "Christensen, U. R., Holzwarth, V. and Reiners, A. 2009, Nature 457, 167: energy flux determines magnetic field strength of planets and stars. doi:10.1038/nature07626",
+    "Christensen, U. R. 2010, Space Science Reviews 152, 565: dynamo scaling laws and applications to the planets (c about 0.63, f_ohm about 0.9). doi:10.1007/s11214-009-9553-2"
+   ],
+   "shown": "B_rms = √(2μ₀ · c · f_ohm · ρ^(1/3) · q^(2/3))",
+   "equation": {
+    "name": "Field a churning, conducting region makes",
+    "formula": "e = c * f * cbrt(max(rho, 0) * q * q)\nB = if q <= 0 then 0 else sqrt(2 * mu0 * e)",
+    "inputs": {
+     "rho": {
+      "kind": "interior.dynamo_density",
+      "unit": "kg/m3",
+      "name": "density of the churning region"
+     },
+     "q": {
+      "kind": "interior.dynamo_heat_flux",
+      "unit": "W/m2",
+      "name": "heat the churning carries out through its top"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     },
+     "c": {
+      "kind": "model.dynamo_constant",
+      "unit": "1",
+      "name": "Christensen's constant"
+     },
+     "f": {
+      "kind": "model.dynamo_ohmic_share",
+      "unit": "1",
+      "name": "share of the power lost to electrical heating"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "magnetic.dynamo_field",
+      "unit": "T",
+      "name": "field inside the dynamo"
+     }
+    },
+    "source": {
+     "text": "Christensen, U. R. 2010, Space Science Reviews 152, 565",
+     "doi": "10.1007/s11214-009-9553-2",
+     "where": "eq. 12, B²/2μ₀ = c f_ohm ρ^(1/3) q^(2/3)"
+    },
+    "explain": {
+     "curious": "A single rule sets the field strength of Earth, Jupiter and small, fast-spinning stars: how much heat the churning region carries out, and how dense it is. How fast the body spins decides only whether the field is a tidy dipole.",
+     "science": "In convection-driven dynamos the magnetic energy density is set by the power available to the flow, not by a balance of forces: B²/2μ₀ = c f_ohm ρ^(1/3) q^(2/3). The same fit runs from planets to stars across many orders of magnitude (Christensen, Holzwarth and Reiners 2009). It needs a convecting, conducting region; with no convected heat there is no dynamo and no field."
+    },
+    "examples": [
+     {
+      "rho": 10000,
+      "q": 0.05,
+      "B": 0.002041274737558034
+     },
+     {
+      "rho": 10000,
+      "q": 0,
+      "B": 0
+     }
+    ]
+   }
   }
  ]
 }

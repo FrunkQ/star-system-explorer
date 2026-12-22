@@ -2,8 +2,8 @@
 //! fluid (Chandrasekhar 1969): a Maclaurin spheroid up to the bifurcation,
 //! a Jacobi ellipsoid beyond it. The spin parameter is q = Omega^2 / (pi G rho).
 //!
-//! This is the breakup-side companion of the shared flattening block
-//! `sse.shape.spin_flattening` (Darwin-Radau, good to small q): it covers the
+//! This is the breakup-side companion of the flattening block the base
+//! light flow runs (Darwin-Radau, good to small q): it covers the
 //! fast, strongly flattened end that small bodies and Haumea-like dwarfs reach.
 //! It moves into a formula block `sse.shape.spin_figure` with SB2.
 

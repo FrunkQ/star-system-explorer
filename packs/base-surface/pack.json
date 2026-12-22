@@ -1019,8 +1019,6 @@
       "ice-shadowed": "permanently shadowed polar craters trap water ice (Watson, Murray and Brown 1961, JGR 66, 3033. doi:10.1029/JZ066i009p03033; confirmed at Mercury by Lawrence et al. 2013, Science 339, 292. doi:10.1126/science.1229953)"
      },
      "ores": {
-      "depth_m": 3300.0,
-      "ore_share": 4.5e-5,
       "kinds": {
        "copper-arc": {"cu": 160.0},
        "gold-orogenic": {"au": 3800.0},

@@ -7,7 +7,7 @@ fn d(x: f64) -> Instant {
 
 use crate::scenario::{ev_lac, seed};
 
-fn sun() -> Star {
+pub(crate) fn sun() -> Star {
     Star {
         address: "u:sol/sys:0/star:0".into(),
         mass_kg: M_SUN,
@@ -45,8 +45,8 @@ fn the_sun() {
     assert_eq!(c.branch, "inactive");
     // The inactive branch gives 6.1 years; the source itself says the Sun is an outlier.
     assert!((c.period_s / JULIAN_YEAR - 6.1).abs() < 0.3);
-    let mo = moment(&a, d(sun().age_s), &s);
-    let mean_rate = act::flare_rate_above(a.xray_w, 1e25, act::FLARE_K, 2.0) * JULIAN_YEAR;
+    let mo = moment(&a, d(sun().age_s), &s).unwrap();
+    let mean_rate = run("sse.activity.flare_rate_above", &[a.xray_w, 1e25]).unwrap() * JULIAN_YEAR;
     assert!(mean_rate > 0.1 && mean_rate < 10.0, "{mean_rate}");
     assert!(mo.flares_per_year_above_1e27_j > 2e-3 && mo.flares_per_year_above_1e27_j < 2e-2);
     assert!(a.spot_coverage > 0.002 && a.spot_coverage < 0.005);
@@ -73,7 +73,9 @@ fn young_red_dwarf_is_saturated() {
     assert_eq!(a.regime, "saturated");
     assert!((m::log10(a.xray_fraction) + 3.13).abs() < 1e-9);
     assert!(a.cycle.is_none());
-    let per_year = moment(&a, Instant::ORIGIN, &s).flares_per_year_above_1e25_j;
+    let per_year = moment(&a, Instant::ORIGIN, &s)
+        .unwrap()
+        .flares_per_year_above_1e25_j;
     assert!(per_year > 5.0, "{per_year}");
 }
 
@@ -128,7 +130,7 @@ fn flare_energies_follow_the_power_law() {
     let f = flares(&seed(), &a, d(0.0), d(10.0 * JULIAN_YEAR), 1e24, &[], &s).unwrap();
     // Expected count matches what was drawn to a few percent.
     let rate = |a: &Activity| {
-        act::flare_rate_above(a.xray_w, 1e24, act::FLARE_K, 2.0) * 10.0 * JULIAN_YEAR
+        run("sse.activity.flare_rate_above", &[a.xray_w, 1e24]).unwrap() * 10.0 * JULIAN_YEAR
     };
     let mut all: Vec<f64> = f.flares.iter().map(|x| x.energy_j).collect();
     let mut expected = rate(&a);
@@ -305,7 +307,9 @@ fn star(mass: f64, radius: f64, teff: f64) -> Star {
 #[test]
 fn surface_cells_from_temperature_and_gravity() {
     let set = Settings::default();
-    let c = surface_convection(&sun(), &set).expect("the Sun boils");
+    let c = surface_convection(&sun(), &set)
+        .unwrap()
+        .expect("the Sun boils");
     assert!(
         (1.0e6..=2.0e6).contains(&c.granule_size_m),
         "{}",
@@ -332,7 +336,9 @@ fn surface_cells_from_temperature_and_gravity() {
         c.network_cells
     );
     // Betelgeuse: 18 solar masses, 764 solar radii, 3600 K (Joyce et al. 2020).
-    let b = surface_convection(&star(18.0, 764.0, 3600.0), &set).unwrap();
+    let b = surface_convection(&star(18.0, 764.0, 3600.0), &set)
+        .unwrap()
+        .unwrap();
     // The large cells number only a handful over the face and live years;
     // the smaller granules beneath them are tens across and live weeks.
     assert!(b.network_cells < 30.0, "{}", b.network_cells);
@@ -349,12 +355,16 @@ fn surface_cells_from_temperature_and_gravity() {
     );
     assert!(b.speed_m_s <= b.sound_speed_m_s);
     // A young red dwarf: many small cells, slow churning.
-    let m = surface_convection(&ev_lac(), &set).unwrap();
+    let m = surface_convection(&ev_lac(), &set).unwrap().unwrap();
     assert!(m.granule_size_m < 0.3 * c.granule_size_m && m.speed_m_s < c.speed_m_s);
     // Vega-like A star: no surface convection.
-    assert!(surface_convection(&star(2.1, 2.4, 9600.0), &set).is_none());
+    assert!(surface_convection(&star(2.1, 2.4, 9600.0), &set)
+        .unwrap()
+        .is_none());
     // A cool white dwarf: granules about a kilometre across.
-    let w = surface_convection(&star(0.6, 0.0125, 6000.0), &set).unwrap();
+    let w = surface_convection(&star(0.6, 0.0125, 6000.0), &set)
+        .unwrap()
+        .unwrap();
     assert!(
         (0.1e3..=10e3).contains(&w.granule_size_m),
         "{}",

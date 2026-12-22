@@ -6,7 +6,7 @@ fn star_set() -> crate::star::StarSettings {
     crate::scenario::settings().star
 }
 
-fn two(m1: f64, m2: f64, a_au: f64, e: f64, to: f64, planets: &[PlanetIn]) -> PairLine {
+pub(crate) fn two(m1: f64, m2: f64, a_au: f64, e: f64, to: f64, planets: &[PlanetIn]) -> PairLine {
     let n = Node::Pair {
         a: Box::new(Node::Star {
             address: "u:t/sys:0/star:0".into(),

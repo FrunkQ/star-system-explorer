@@ -22,6 +22,18 @@ pub fn rocky_radius_earth(mass_earth: f64, core_share: f64, water_share: f64) ->
     .map_or(0.0, |r| r / r_e)
 }
 
+/// The likely radius of a world, Earth radii, when only its mass
+/// (`mass_earth` Earth masses) is known: `sse.planet.radius_from_mass`
+/// (Chen and Kipping 2017). 0 when the block cannot say.
+pub fn radius_from_mass_earth(mass_earth: f64) -> f64 {
+    let k = |id: &str| crate::constant_or_base(id).unwrap_or(f64::NAN);
+    crate::run("sse.planet.radius_from_mass", &[mass_earth * k("M_earth")])
+        .ok()
+        .and_then(|o| o.first().copied())
+        .filter(|r| r.is_finite())
+        .map_or(0.0, |r| r / k("R_earth_equatorial"))
+}
+
 /// The mass, Earth masses, a solid world of `radius_earth` Earth radii has
 /// with these shares: the same block asked backwards.
 pub fn rocky_mass_earth(radius_earth: f64, core_share: f64, water_share: f64) -> f64 {

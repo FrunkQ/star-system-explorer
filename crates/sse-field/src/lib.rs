@@ -12,10 +12,8 @@
 //! interior); so is the air. Field history (`read_field_history`) waits on MF3.
 
 use serde::{Deserialize, Serialize};
-use sse_atoms::aurora as au;
 use sse_atoms::field as fb;
-use sse_atoms::light::{magnetopause_radius, MU0};
-use sse_atoms::shield as sh;
+use sse_atoms::light::MU0;
 use sse_core::math as m;
 use sse_core::quantity::consts::{DAY, JULIAN_YEAR};
 use sse_flow::Reference;
@@ -181,16 +179,6 @@ pub struct Settings {
     /// Cosmic-ray dose in open space, mSv a day, when a body gives none
     /// (MSL in cruise near 1 AU, Zeitlin et al. 2013).
     pub free_space_dose_msv_day: f64,
-    /// `sse.shield.space_share`: turnover rigidity, GV, and index.
-    pub space_r0_gv: f64,
-    pub space_gamma: f64,
-    /// `sse.shield.ground_share`: Dorman α and k.
-    pub dorman_alpha: f64,
-    pub dorman_k: f64,
-    /// `sse.shield.air_dose`: attenuation lengths, kg/m², and muon share.
-    pub lambda_n_kg_m2: f64,
-    pub lambda_mu_kg_m2: f64,
-    pub muon_share: f64,
     /// MF7 part 2: radiation belts.
     pub belts: BeltSettings,
     /// PL2: the hot ions' shape rows.
@@ -209,13 +197,6 @@ impl Default for Settings {
             ionopause_k: 1.0,
             gust: [0.25, 4.0],
             free_space_dose_msv_day: 1.84,
-            space_r0_gv: 2.0,
-            space_gamma: 1.7,
-            dorman_alpha: 10.0,
-            dorman_k: 1.0,
-            lambda_n_kg_m2: 1400.0,
-            lambda_mu_kg_m2: 6000.0,
-            muon_share: 0.0045,
             belts: BeltSettings::default(),
             hot: HotSettings::default(),
             aurora: AuroraSettings::default(),
@@ -393,11 +374,8 @@ const FIELD_BLOCKS: &[&str] = &[
     "sse.field.standoff_in_field",
     "sse.induction.response",
     "sse.light.effective_temperature",
-    "sse.light.reflected_area",
     "sse.light.stellar_wind",
     "sse.light.magnetopause_radius",
-    "sse.light.auroral_radio_power",
-    "sse.light.cyclotron_frequency",
     "sse.shield.cutoff",
     "sse.shield.space_share",
     "sse.shield.ground_share",
@@ -452,6 +430,13 @@ fn radii(x: f64, r: f64) -> String {
 }
 
 /// What stops the wind at a body, the bubble's shape and its layers' answer.
+/// How far out a dipole holds off the wind at `gust` times its mean
+/// density, m: the `sse.light.magnetopause_radius` block.
+fn nose_of(moment: f64, wind: &Wind, gust: f64) -> Result<f64, String> {
+    let x = [moment.max(0.0), wind.density_kg_m3 * gust, wind.speed_m_s];
+    Ok(sse_physics::run("sse.light.magnetopause_radius", &x)?[0])
+}
+
 pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
     if b.radius_m.is_nan()
         || b.radius_m <= 0.0
@@ -472,14 +457,10 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
     let mut outside_b = 0.0;
     let mut plasma = 0.0;
     if let Some(h) = &b.host {
-        let at = |gust: f64| {
-            let w = Wind {
-                density_kg_m3: b.wind.density_kg_m3 * gust,
-                ..b.wind
-            };
-            magnetopause_radius(h.moment_a_m2, w.density_kg_m3, w.speed_m_s).max(h.radius_m)
+        let at = |gust: f64| -> Result<f64, String> {
+            Ok(nose_of(h.moment_a_m2, &b.wind, gust)?.max(h.radius_m))
         };
-        let s = [at(set.gust[1]), at(1.0), at(set.gust[0])];
+        let s = [at(set.gust[1])?, at(1.0)?, at(set.gust[0])?];
         let place = if h.orbit_m < s[0] {
             "inside"
         } else if h.orbit_m > s[2] {
@@ -523,7 +504,7 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
             used.push("sse.field.standoff_in_field");
             fb::standoff_in_field(b.moment_a_m2, outside_b, plasma)
         } else {
-            magnetopause_radius(b.moment_a_m2, b.wind.density_kg_m3, b.wind.speed_m_s)
+            nose_of(b.moment_a_m2, &b.wind, 1.0)?
         };
         candidates.push(Obstacle {
             kind: "field".into(),
@@ -612,10 +593,12 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         .map(|c| c.standoff_m)
         .unwrap_or(0.0);
     let host_cut = match (&b.host, inside) {
-        (Some(h), true) => sh::cutoff_rigidity(h.moment_a_m2, h.orbit_m, 0.0),
+        (Some(h), true) => {
+            sse_physics::run("sse.shield.cutoff", &[h.moment_a_m2, h.orbit_m, 0.0])?[0]
+        }
         _ => 0.0,
     };
-    let shield = shield_of(b, set, own_reach, host_cut, &mut why, &mut stand_ins);
+    let shield = shield_of(b, set, own_reach, host_cut, &mut why, &mut stand_ins)?;
     if shield.is_some() {
         used.extend([
             "sse.shield.cutoff",
@@ -834,25 +817,24 @@ fn aurora_of(
     // The band of field lines an oval's currents run on: for the wind, the
     // closed lines from half the nose's distance out to the nose; for the
     // spin, a quarter either side of the corotation limit (F59).
-    let edges = |inner: f64, outer: f64| {
-        [
-            deg(au::footprint_latitude(inner, r)),
-            deg(au::footprint_latitude(outer, r)),
-        ]
+    // Where the line crossing the magnetic equator at `far` metres lands, degrees.
+    let foot = |far: f64| -> Result<f64, String> {
+        Ok(deg(glow::run("sse.aurora.footprint", &[far, r])?[0]))
     };
+    let edges =
+        |inner: f64, outer: f64| -> Result<[f64; 2], String> { Ok([foot(inner)?, foot(outer)?]) };
     let mut ovals = vec![];
     let nose = obstacle.standoff_m;
-    let lat = deg(au::footprint_latitude(nose, r));
+    let lat = foot(nose)?;
     let mut range = None;
     if !inside && b.wind.ram() > 0.0 {
-        let at = |gust: f64| {
-            let s =
-                magnetopause_radius(b.moment_a_m2, b.wind.density_kg_m3 * gust, b.wind.speed_m_s);
-            deg(au::footprint_latitude(s, r))
+        let at = |gust: f64| -> Result<f64, String> {
+            let s = nose_of(b.moment_a_m2, &b.wind, gust)?;
+            foot(s)
         };
-        range = Some([at(set.gust[1]), at(set.gust[0])]);
+        range = Some([at(set.gust[1])?, at(set.gust[0])?]);
     }
-    let we = edges(0.5 * nose, nose);
+    let we = edges(0.5 * nose, nose)?;
     why.push(match range {
         Some([lo, hi]) => format!("Aurora: the {} drives an oval at {:.0}° magnetic latitude, where the field line through the bubble's nose comes down; it moves from {:.0}° in a quiet wind to {:.0}° in a gusty one.", if inside { "host's flow" } else { "wind" }, lat, hi, lo),
         None => format!("Aurora: an oval at {:.0}° magnetic latitude, where the field line through the bubble's nose comes down.", lat),
@@ -902,11 +884,14 @@ fn aurora_of(
     if b.plasma_source_kg_s > 0.0 && b.pedersen_conductance_s > 0.0 {
         used.push("sse.aurora.hill_distance");
         let b_eq = MU0 * b.moment_a_m2 / (4.0 * m::PI * r * r * r);
-        let h = au::hill_distance(b.pedersen_conductance_s, b_eq, r, b.plasma_source_kg_s);
+        let h = glow::run(
+            "sse.aurora.hill_distance",
+            &[b.pedersen_conductance_s, b_eq, r, b.plasma_source_kg_s],
+        )?[0];
         if h > r && h < nose {
-            let l = deg(au::footprint_latitude(h, r));
+            let l = foot(h)?;
             why.push(format!("Its moons load {:.0} kg of gas a second; beyond {:.0} of its radii that gas lags the spinning field, and the currents that drag it round light a main oval at {:.0}°, inside the wind's.", b.plasma_source_kg_s, h / r, l));
-            let se = edges((0.8 * h).max(r), (1.25 * h).min(nose));
+            let se = edges((0.8 * h).max(r), (1.25 * h).min(nose))?;
             let mut spin_glow = None;
             if b.spin_period_s > 0.0 {
                 used.extend([
@@ -960,7 +945,7 @@ fn aurora_of(
     let mut footprints = vec![];
     for mo in &b.moons {
         if mo.orbit_m > r && mo.orbit_m < nose {
-            let l = deg(au::footprint_latitude(mo.orbit_m, r));
+            let l = foot(mo.orbit_m)?;
             why.push(format!("{}'s field line lands at {:.0}°: a spot and trail in the aurora that follows the moon.", mo.address, l));
             footprints.push(Footprint {
                 moon: mo.address.clone(),
@@ -993,12 +978,12 @@ fn shield_of(
     host_cut: f64,
     why: &mut Vec<String>,
     stand_ins: &mut Vec<String>,
-) -> Option<Shield> {
+) -> Result<Option<Shield>, String> {
     let column = match &b.air {
         Some(a) if b.surface_gravity_m_s2 > 0.0 => a.surface_pressure_pa / b.surface_gravity_m_s2,
         Some(_) => {
             why.push("No surface gravity was given, so the air's column and the dose under it are not computed.".into());
-            return None;
+            return Ok(None);
         }
         None => 0.0,
     };
@@ -1008,52 +993,44 @@ fn shield_of(
         .max(0.0)
         * 1e-3
         / DAY;
-    let air = sh::AirDose {
-        lambda_n: set.lambda_n_kg_m2,
-        lambda_mu: set.lambda_mu_kg_m2,
-        muon_share: set.muon_share,
-    };
-    let cut = |r: f64, lat: f64| {
-        let own = if r <= reach {
-            sh::cutoff_rigidity(b.moment_a_m2, r, lat)
+    let cutoff = sse_physics::law("sse.shield.cutoff")?;
+    let space = sse_physics::law("sse.shield.space_share")?;
+    let ground = sse_physics::law("sse.shield.ground_share")?;
+    let through = sse_physics::law("sse.shield.air_dose")?;
+    let cut = |r: f64, lat: f64| -> Result<f64, String> {
+        let own = if r <= reach && r > 0.0 {
+            cutoff.run1(&[b.moment_a_m2, r, lat])?
         } else {
             0.0
         };
-        own.max(host_cut)
+        Ok(own.max(host_cut))
     };
-    let dose = |rc: f64, x: f64, sky: f64| {
-        sh::air_dose(
-            free,
-            x,
-            sh::space_share(rc, set.space_r0_gv, set.space_gamma),
-            sh::ground_share(rc, set.dorman_alpha, set.dorman_k),
-            sky,
-            &air,
-        )
+    let dose = |rc: f64, x: f64, sky: f64| -> Result<f64, String> {
+        through.run1(&[free, x, space.run1(&[rc])?, ground.run1(&[rc])?, sky])
     };
     let r = b.radius_m;
     let mut by_latitude = vec![];
     for d in [0.0, 15.0, 30.0, 45.0, 60.0, 75.0, 90.0] {
-        let rc = cut(r, d * m::PI / 180.0);
+        let rc = cut(r, d * m::PI / 180.0)?;
         by_latitude.push(LatitudeShield {
             magnetic_latitude_deg: d,
             cutoff_gv: rc * 1e-9,
-            surface_dose_msv_yr: msv_yr(dose(rc, column, 0.5)),
+            surface_dose_msv_yr: msv_yr(dose(rc, column, 0.5)?),
         });
     }
     // Area mean: midpoints in latitude weighted by cos λ.
-    let mean_at = |dist: f64, x: f64, sky: f64| {
+    let mean_at = |dist: f64, x: f64, sky: f64| -> Result<f64, String> {
         let n = 90;
         let (mut sum, mut wsum) = (0.0, 0.0);
         for i in 0..n {
             let lat = (i as f64 + 0.5) / n as f64 * m::PI / 2.0;
             let w = m::cos(lat);
-            sum += w * dose(cut(dist, lat), x, sky);
+            sum += w * dose(cut(dist, lat)?, x, sky)?;
             wsum += w;
         }
-        sum / wsum
+        Ok(sum / wsum)
     };
-    let surface_mean = msv_yr(mean_at(r, column, 0.5));
+    let surface_mean = msv_yr(mean_at(r, column, 0.5)?);
     let mut orbits = vec![];
     for &d in &b.orbits_m {
         if d <= r {
@@ -1063,10 +1040,10 @@ fn shield_of(
         let sky = 1.0 - (1.0 - m::sqrt(1.0 - q * q)) / 2.0;
         orbits.push(OrbitDose {
             distance_m: d,
-            cutoff_equator_gv: cut(d, 0.0) * 1e-9,
-            equator_msv_yr: msv_yr(dose(cut(d, 0.0), 0.0, sky)),
-            pole_msv_yr: msv_yr(dose(cut(d, m::PI / 2.0), 0.0, sky)),
-            mean_msv_yr: msv_yr(mean_at(d, 0.0, sky)),
+            cutoff_equator_gv: cut(d, 0.0)? * 1e-9,
+            equator_msv_yr: msv_yr(dose(cut(d, 0.0)?, 0.0, sky)?),
+            pole_msv_yr: msv_yr(dose(cut(d, m::PI / 2.0)?, 0.0, sky)?),
+            mean_msv_yr: msv_yr(mean_at(d, 0.0, sky)?),
         });
     }
     let eq = &by_latitude[0];
@@ -1088,14 +1065,14 @@ fn shield_of(
         by_latitude[6].surface_dose_msv_yr,
     ));
     stand_ins.push("dose from galactic cosmic rays only, for one level of the star's activity; the star's particle storms come later; belt electrons are given apart (belts). Vertical Størmer cut-off of a centred dipole".into());
-    Some(Shield {
+    Ok(Some(Shield {
         free_space_msv_yr: msv_yr(free),
         column_kg_m2: column,
         host_cutoff_gv: host_cut * 1e-9,
         by_latitude,
         surface_mean_msv_yr: surface_mean,
         orbits,
-    })
+    }))
 }
 
 #[cfg(test)]

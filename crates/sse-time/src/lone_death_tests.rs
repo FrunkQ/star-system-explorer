@@ -25,7 +25,7 @@ fn a_lone_collapse_without_a_kick_sets_its_planets_loose_as_blaauw_said() {
     st.pairs.kick_sigma_kms = 0.0;
     let sp = round(12.0, &["Jupiter", "Neptune"]);
     let a = Ageing::new(&st, &sp).unwrap();
-    let r = a.run(a.star.line.t_end + 1.0);
+    let r = a.run(a.star.line.t_end + 1.0).unwrap();
     let sn = r
         .events
         .iter()
@@ -64,8 +64,8 @@ fn a_kicked_black_hole_draws_its_kick_from_the_seed() {
     let st = scenario::settings();
     let mut sp = round(40.0, &["Jupiter"]);
     let a = Ageing::new(&st, &sp).unwrap();
-    let r1 = a.run(a.star.line.t_end + 1.0);
-    let r2 = a.run(a.star.line.t_end + 1.0);
+    let r1 = a.run(a.star.line.t_end + 1.0).unwrap();
+    let r2 = a.run(a.star.line.t_end + 1.0).unwrap();
     assert_eq!(r1, r2, "the same seed gives the same death");
     let k1 = r1
         .events
@@ -85,6 +85,7 @@ fn a_kicked_black_hole_draws_its_kick_from_the_seed() {
     let b = Ageing::new(&st, &sp).unwrap();
     let k2 = b
         .run(b.star.line.t_end + 1.0)
+        .unwrap()
         .events
         .iter()
         .find(|e| e.kind == "supernova")
@@ -99,7 +100,7 @@ fn a_white_dwarf_still_widens_its_orbits_slowly() {
     let st = scenario::settings();
     let sp = round(1.0, &["Neptune"]);
     let a = Ageing::new(&st, &sp).unwrap();
-    let r = a.run(a.star.line.t_end + 10.0);
+    let r = a.run(a.star.line.t_end + 10.0).unwrap();
     assert!(!r
         .events
         .iter()

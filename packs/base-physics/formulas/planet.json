@@ -240,6 +240,186 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.planet.radius_from_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "constants": {
+    "M_e": "sheet/M_earth",
+    "M_J": "sheet/M_jup",
+    "M_s": "sheet/M_sun",
+    "R_e": "sheet/R_earth_equatorial"
+   },
+   "models": {
+    "k": {
+     "value": 1.008,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "b1": {
+     "value": 2.04,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "b2": {
+     "value": 0.414,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "b3": {
+     "value": 0.08,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "s1": {
+     "value": 0.279,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "s2": {
+     "value": 0.589,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "s3": {
+     "value": -0.044,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    },
+    "s4": {
+     "value": 0.881,
+     "grade": "fitted",
+     "source": "Chen and Kipping 2017, table 1 (median posterior)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Chen, J. and Kipping, D. 2017, ApJ 834, 17: probabilistic forecasting of the masses and radii of other worlds (median posterior hyper-parameters, table 1). doi:10.3847/1538-4357/834/1/17"
+   ],
+   "shown": "R ∝ M^0.279 | M^0.589 | M^-0.044 | M^0.881, continuous, R = 1.008 R⊕ at 1 M⊕",
+   "equation": {
+    "name": "Likely size of a world from its mass alone",
+    "formula": "m = M / M_e\nm2 = b2 * M_J / M_e\nm3 = b3 * M_s / M_e\nr1 = k * b1 ^ s1\nr2 = r1 * (m2 / b1) ^ s2\nr3 = r2 * (m3 / m2) ^ s3\nR = R_e * (if m <= b1 then k * m ^ s1 else if m <= m2 then r1 * (m / b1) ^ s2 else if m <= m3 then r2 * (m / m2) ^ s3 else r3 * (m / m3) ^ s4)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the world",
+      "valid": [
+       5.972167867791379e+20,
+       1.590727896558441e+29
+      ]
+     },
+     "M_e": {
+      "kind": "constant.M_earth",
+      "unit": "kg",
+      "name": "mass of the Earth"
+     },
+     "M_J": {
+      "kind": "constant.M_jup",
+      "unit": "kg",
+      "name": "mass of Jupiter"
+     },
+     "M_s": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "mass of the Sun"
+     },
+     "R_e": {
+      "kind": "constant.R_earth_equatorial",
+      "unit": "m",
+      "name": "radius of the Earth at its equator"
+     },
+     "k": {
+      "kind": "model.ck_radius_at_one_earth",
+      "unit": "1",
+      "name": "Earth radii at one Earth mass"
+     },
+     "b1": {
+      "kind": "model.ck_break_envelope",
+      "unit": "1",
+      "name": "Earth masses where rock gives way to a gas or ice envelope"
+     },
+     "b2": {
+      "kind": "model.ck_break_degenerate",
+      "unit": "1",
+      "name": "Jupiter masses where extra weight starts to squeeze a giant"
+     },
+     "b3": {
+      "kind": "model.ck_break_fusion",
+      "unit": "1",
+      "name": "solar masses where hydrogen lights"
+     },
+     "s1": {
+      "kind": "model.ck_slope_rock",
+      "unit": "1",
+      "name": "how radius grows with mass, rocky worlds"
+     },
+     "s2": {
+      "kind": "model.ck_slope_envelope",
+      "unit": "1",
+      "name": "how radius grows with mass, worlds with an envelope"
+     },
+     "s3": {
+      "kind": "model.ck_slope_giant",
+      "unit": "1",
+      "name": "how radius changes with mass, giants"
+     },
+     "s4": {
+      "kind": "model.ck_slope_star",
+      "unit": "1",
+      "name": "how radius grows with mass, stars"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "likely radius of the world"
+     }
+    },
+    "source": {
+     "text": "Chen, J. and Kipping, D. 2017, ApJ 834, 17",
+     "doi": "10.3847/1538-4357/834/1/17",
+     "where": "table 1, the median power laws, joined as in the paper"
+    },
+    "explain": {
+     "curious": "Rocky worlds grow slowly with mass, gas-wrapped ones balloon, and past about Saturn's mass extra weight squeezes a giant rather than enlarging it.",
+     "science": "Median of a broken power law fitted to 316 objects from dwarf planets to late stars, with breaks at 2.0 M⊕ (rock to volatile envelope), 0.41 MJ (degeneracy pressure) and 0.08 M☉ (hydrogen fusion). Real worlds scatter around it by tens of percent; it is a forecast, not a composition model."
+    },
+    "examples": [
+     {
+      "M": 1e+25,
+      "R": 7423539.545889441
+     },
+     {
+      "M": 5e+26,
+      "R": 69938785.2736867
+     },
+     {
+      "M": 5e+27,
+      "R": 84141613.18313298
+     }
+    ]
+   }
   }
  ]
 }

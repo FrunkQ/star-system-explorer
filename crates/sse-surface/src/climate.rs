@@ -259,13 +259,8 @@ pub fn giant_air_of(
     // The Sun's birth share, which formation's stars and the block's fit are measured against.
     let z_sun = sse_formation::hurley::Z_SUN;
     let zs = star_z.filter(|z| *z > 0.0).unwrap_or(z_sun);
-    let typical = sse_atoms::matter::heavy_element_share(
-        zs,
-        mass_kg,
-        sse_physics::constant_or_shipped("M_jup").expect("the data sheet's M_jup"),
-        sse_atoms::matter::GIANT_METAL_COEFFICIENT,
-        sse_atoms::matter::GIANT_METAL_SLOPE,
-    );
+    let typical = sse_physics::run("sse.composition.heavy_element_share", &[zs, mass_kg])
+        .map_or(0.0, |v| v[0]);
     let own = match heavy_share {
         Some(z) if typical > 0.0 && z > 0.0 => (z / typical).clamp(0.01, 100.0),
         _ => 1.0,

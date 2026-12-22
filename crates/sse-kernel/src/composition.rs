@@ -10,7 +10,7 @@ use crate::protocol::Response;
 use sse_chronicle::Chronicle;
 use sse_core::Address;
 use sse_formation::pipeline::SystemRun;
-use sse_surface::composition::{compose, Bulk, Level, Settings, Sheet};
+use sse_surface::composition::{compose, Bulk, Level, Sheet};
 use std::collections::BTreeMap;
 
 /// Al-26 heat per kg left after a body formed, from the Al-26 block (the
@@ -26,15 +26,21 @@ fn al26_left(formed_myr: f64) -> f64 {
 /// Al-26 where it was formed by a run; a giant known only by its mass and
 /// radius gets the mass-metallicity relation's envelope (MP8c), for a star
 /// of metal share `z_star`.
-pub(crate) fn bulk_of(b: &sse_surface::Body, run: Option<&SystemRun>, z_star: f64) -> Bulk {
+pub(crate) fn bulk_of(
+    b: &sse_surface::Body,
+    run: Option<&SystemRun>,
+    z_star: f64,
+) -> Result<Bulk, Response> {
     let mut bulk = Bulk::of_body(b);
     if let Some(p) = run.and_then(|r| r.protoplanets.iter().find(|p| p.address == b.address)) {
         bulk = bulk.with_ledger_and_gas(&p.by_group, p.gas);
         bulk.al26_j_kg = al26_left(p.formed_myr);
     } else if b.deep_envelope && b.makeup.is_none() {
-        bulk = bulk.with_envelope(z_star);
+        bulk = bulk
+            .with_envelope(z_star)
+            .map_err(|e| err("bad_physics", e))?;
     }
-    bulk
+    Ok(bulk)
 }
 
 /// MP7: the star's own elements, from what it inherited; a system with no
@@ -57,17 +63,16 @@ pub(crate) fn holdings(
     run: Option<&SystemRun>,
     layers: &sse_surface::cover::Layers,
     sheet: &sse_reference::Reference,
-) -> sse_surface::composition::Holdings {
-    let settings = Settings::default();
+) -> Result<sse_surface::composition::Holdings, Response> {
     let c = compose(
         &Sheet::read(sheet),
-        &bulk_of(b, run, crate::adopt::DEFAULT_Z),
+        &bulk_of(b, run, crate::adopt::DEFAULT_Z)?,
         &star_ratio(run, sheet).unwrap_or_default(),
         Level::Survey,
-        &settings,
-    );
+    )
+    .map_err(|e| err("bad_physics", e))?;
     let ores = &sse_surface::settings().cover.ores;
-    sse_surface::composition::holdings(&c, layers, ores, settings.crust_density)
+    sse_surface::composition::holdings(&c, layers, ores).map_err(|e| err("bad_physics", e))
 }
 
 pub(crate) fn read(
@@ -96,7 +101,6 @@ pub(crate) fn read(
     let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let rows = Sheet::read(sheet);
-    let settings = Settings::default();
     let ratio = star_ratio(run, sheet)?;
     let mut out = vec![];
     for b in &w.bodies {
@@ -108,7 +112,8 @@ pub(crate) fn read(
             .as_ref()
             .map(|s| s.z)
             .unwrap_or(crate::adopt::DEFAULT_Z);
-        let c = compose(&rows, &bulk_of(b, run, z), &ratio, level, &settings);
+        let c = compose(&rows, &bulk_of(b, run, z)?, &ratio, level)
+            .map_err(|e| err("bad_physics", e))?;
         out.push(serde_json::to_value(&c).expect("serialisable"));
     }
     if let (Some(a), true) = (&want, out.is_empty()) {

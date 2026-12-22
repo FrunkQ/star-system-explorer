@@ -481,16 +481,10 @@ pub struct CoverInputs<'a> {
 }
 
 /// MP8: how deposits hold elements (`sse.composition.deposit_amount`): the
-/// ore in a footprint is `ore_share` of the crust to `depth_m`, at the crust's
-/// concentration of each element times the kind's enrichment.
+/// block's own depth and ore share say how much of a footprint's crust is ore;
+/// its grade is the crust's concentration times the kind's enrichment here.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct Ores {
-    /// Depth the ore is counted to, m.
-    #[serde(default)]
-    pub depth_m: f64,
-    /// Share of a footprint's crust to that depth that is ore.
-    #[serde(default)]
-    pub ore_share: f64,
     /// Per deposit kind, each element's grade over the crust's (enrichment).
     #[serde(default)]
     pub kinds: BTreeMap<String, BTreeMap<String, f64>>,

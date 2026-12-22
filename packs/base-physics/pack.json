@@ -2055,6 +2055,186 @@
             ],
             "shown": "v = √(2 G M / R)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "M_J": "sheet/M_jup",
+              "M_e": "sheet/M_earth",
+              "M_s": "sheet/M_sun",
+              "R_e": "sheet/R_earth_equatorial"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1e+25,
+                  "R": 7423539.545889441
+                },
+                {
+                  "M": 5e+26,
+                  "R": 69938785.2736867
+                },
+                {
+                  "M": 5e+27,
+                  "R": 84141613.18313298
+                }
+              ],
+              "explain": {
+                "curious": "Rocky worlds grow slowly with mass, gas-wrapped ones balloon, and past about Saturn's mass extra weight squeezes a giant rather than enlarging it.",
+                "science": "Median of a broken power law fitted to 316 objects from dwarf planets to late stars, with breaks at 2.0 M⊕ (rock to volatile envelope), 0.41 MJ (degeneracy pressure) and 0.08 M☉ (hydrogen fusion). Real worlds scatter around it by tens of percent; it is a forecast, not a composition model."
+              },
+              "formula": "m = M / M_e\nm2 = b2 * M_J / M_e\nm3 = b3 * M_s / M_e\nr1 = k * b1 ^ s1\nr2 = r1 * (m2 / b1) ^ s2\nr3 = r2 * (m3 / m2) ^ s3\nR = R_e * (if m <= b1 then k * m ^ s1 else if m <= m2 then r1 * (m / b1) ^ s2 else if m <= m3 then r2 * (m / m2) ^ s3 else r3 * (m / m3) ^ s4)",
+              "inputs": {
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass of the world",
+                  "unit": "kg",
+                  "valid": [
+                    5.972167867791379e+20,
+                    1.590727896558441e+29
+                  ]
+                },
+                "M_J": {
+                  "kind": "constant.M_jup",
+                  "name": "mass of Jupiter",
+                  "unit": "kg"
+                },
+                "M_e": {
+                  "kind": "constant.M_earth",
+                  "name": "mass of the Earth",
+                  "unit": "kg"
+                },
+                "M_s": {
+                  "kind": "constant.M_sun",
+                  "name": "mass of the Sun",
+                  "unit": "kg"
+                },
+                "R_e": {
+                  "kind": "constant.R_earth_equatorial",
+                  "name": "radius of the Earth at its equator",
+                  "unit": "m"
+                },
+                "b1": {
+                  "kind": "model.ck_break_envelope",
+                  "name": "Earth masses where rock gives way to a gas or ice envelope",
+                  "unit": "1"
+                },
+                "b2": {
+                  "kind": "model.ck_break_degenerate",
+                  "name": "Jupiter masses where extra weight starts to squeeze a giant",
+                  "unit": "1"
+                },
+                "b3": {
+                  "kind": "model.ck_break_fusion",
+                  "name": "solar masses where hydrogen lights",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.ck_radius_at_one_earth",
+                  "name": "Earth radii at one Earth mass",
+                  "unit": "1"
+                },
+                "s1": {
+                  "kind": "model.ck_slope_rock",
+                  "name": "how radius grows with mass, rocky worlds",
+                  "unit": "1"
+                },
+                "s2": {
+                  "kind": "model.ck_slope_envelope",
+                  "name": "how radius grows with mass, worlds with an envelope",
+                  "unit": "1"
+                },
+                "s3": {
+                  "kind": "model.ck_slope_giant",
+                  "name": "how radius changes with mass, giants",
+                  "unit": "1"
+                },
+                "s4": {
+                  "kind": "model.ck_slope_star",
+                  "name": "how radius grows with mass, stars",
+                  "unit": "1"
+                }
+              },
+              "name": "Likely size of a world from its mass alone",
+              "outputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "likely radius of the world",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.3847/1538-4357/834/1/17",
+                "text": "Chen, J. and Kipping, D. 2017, ApJ 834, 17",
+                "where": "table 1, the median power laws, joined as in the paper"
+              }
+            },
+            "id": "sse.planet.radius_from_mass",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "mass"
+              }
+            ],
+            "models": {
+              "b1": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 2.04
+              },
+              "b2": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 0.414
+              },
+              "b3": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 0.08
+              },
+              "k": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 1.008
+              },
+              "s1": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 0.279
+              },
+              "s2": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 0.589
+              },
+              "s3": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": -0.044
+              },
+              "s4": {
+                "grade": "fitted",
+                "source": "Chen and Kipping 2017, table 1 (median posterior)",
+                "value": 0.881
+              }
+            },
+            "outputs": [
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "positive": [
+              {
+                "port": "mass",
+                "says": "mass"
+              }
+            ],
+            "references": [
+              "Chen, J. and Kipping, D. 2017, ApJ 834, 17: probabilistic forecasting of the masses and radii of other worlds (median posterior hyper-parameters, table 1). doi:10.3847/1538-4357/834/1/17"
+            ],
+            "shown": "R ∝ M^0.279 | M^0.589 | M^-0.044 | M^0.881, continuous, R = 1.008 R⊕ at 1 M⊕",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.planet",
@@ -13588,6 +13768,198 @@
             ],
             "shown": "d = (651 / q) ln(T_base / T_surface)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "al26_rel",
+                "says": "al26_rel must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 5280830.456938546,
+                  "a": 1,
+                  "kept": 0.1,
+                  "t": 0
+                },
+                {
+                  "E": 1239985.5655259863,
+                  "a": 1,
+                  "kept": 0.40531083341388785,
+                  "t": 47300000000000.0
+                }
+              ],
+              "explain": {
+                "curious": "In the first million years, short-lived aluminium-26 heated young asteroids from inside like a slow oven. Bodies that formed early melted and boiled off their water; those that formed a few million years later stayed cold and wet. How much Al-26 a star was born with may decide whether its rocky planets are dry or drowned.",
+                "science": "Adiabatic upper bound for a body larger than a few tens of kilometres: all the Al-26 energy left after its formation time stays in the rock. Starting heating is Al 0.86 wt% (CI chondrite) times canonical 26Al/27Al = 5.25e-5 times 0.358 W per kg of Al-26, about 1.6e-7 W/kg, scaled by the star's inheritance. Water loss is log-linear in energy between dehydration and melting."
+              },
+              "formula": "tau = half / ln(2)\nE = Al * share * h * a * tau * exp(-(max(t, 0) / tau))\nkept = if E <= E1 then 1 else if E >= E2 then w else 1 - ln(E / E1) / ln(E2 / E1) * (1 - w)",
+              "inputs": {
+                "Al": {
+                  "kind": "model.ci_aluminium_share",
+                  "name": "aluminium in primitive rock, by mass",
+                  "unit": "1"
+                },
+                "E1": {
+                  "kind": "model.dry_start_energy",
+                  "name": "energy at which wet minerals start to dry",
+                  "unit": "J/kg"
+                },
+                "E2": {
+                  "kind": "model.dry_energy",
+                  "name": "energy at which the rock melts",
+                  "unit": "J/kg"
+                },
+                "a": {
+                  "kind": "inheritance.al26_rel",
+                  "name": "aluminium-26 the star was born with, over the Sun's",
+                  "unit": "1",
+                  "valid": [
+                    0,
+                    100
+                  ]
+                },
+                "h": {
+                  "kind": "model.al26_decay_heat",
+                  "name": "heat of a kilogram of aluminium-26",
+                  "unit": "W/kg"
+                },
+                "half": {
+                  "kind": "model.al26_half_life",
+                  "name": "half-life of aluminium-26",
+                  "unit": "s"
+                },
+                "share": {
+                  "kind": "model.al26_share_at_birth",
+                  "name": "aluminium-26 per aluminium at the Sun's birth",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "planetesimal.formation_time",
+                  "name": "when the body forms, after the first solids",
+                  "unit": "s",
+                  "valid": [
+                    0,
+                    3155760000000000.0
+                  ]
+                },
+                "w": {
+                  "kind": "model.dry_residual",
+                  "name": "share of water a melted body keeps",
+                  "unit": "1"
+                }
+              },
+              "name": "Heat young rock gets from aluminium-26, and the water it keeps",
+              "outputs": {
+                "E": {
+                  "kind": "planetesimal.al26_energy",
+                  "name": "aluminium-26 heat left in the rock",
+                  "unit": "J/kg"
+                },
+                "kept": {
+                  "kind": "planetesimal.water_kept_fraction",
+                  "name": "share of its water the body keeps",
+                  "unit": "1",
+                  "valid": [
+                    0,
+                    1
+                  ]
+                }
+              },
+              "source": {
+                "doi": "10.1002/2017GC006997",
+                "text": "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530",
+                "where": "table 2; the drying is log-linear between the two energies (Lichtenberg et al. 2019)"
+              }
+            },
+            "id": "sse.heat.al26_planetesimal_heating",
+            "inputs": [
+              {
+                "letter": "a",
+                "port": "al26_rel"
+              },
+              {
+                "letter": "t",
+                "port": "formation_time"
+              }
+            ],
+            "models": {
+              "Al": {
+                "grade": "measured",
+                "source": "the sheet's aluminium by mass in CI chondrites",
+                "value": 0.0086
+              },
+              "h": {
+                "grade": "measured",
+                "source": "Ruedas 2017, table 2, heat per kg of Al-26",
+                "value": 0.3583
+              },
+              "half": {
+                "grade": "measured",
+                "source": "Ruedas 2017, half-life 0.717 Myr",
+                "value": 22626799200000.0
+              },
+              "share": {
+                "grade": "measured",
+                "source": "Kita et al. 2013, canonical 26Al/27Al at the Sun's birth",
+                "value": 0.0000525
+              }
+            },
+            "outputs": [
+              {
+                "letter": "E",
+                "port": "energy"
+              },
+              {
+                "letter": "kept",
+                "port": "water_kept"
+              }
+            ],
+            "params": [
+              {
+                "default": 600000.0,
+                "description": "Al-26 energy per kg at which hydrated minerals start losing water, J/kg",
+                "letter": "E1",
+                "param": "e_dry_start",
+                "range": [
+                  10000.0,
+                  10000000.0
+                ]
+              },
+              {
+                "default": 1800000.0,
+                "description": "Al-26 energy per kg at which the rock melts and outgasses, J/kg",
+                "letter": "E2",
+                "param": "e_dry",
+                "range": [
+                  10000.0,
+                  100000000.0
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "share of water left in a fully melted planetesimal",
+                "letter": "w",
+                "param": "dry_residual",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Grimm, R. E. and McSween, H. Y. 1993, Science 259, 653: heliocentric zoning of the asteroid belt by aluminum-26 heating. doi:10.1126/science.259.5095.653",
+              "Lichtenberg, T. et al. 2019, Nature Astronomy 3, 307: a water budget dichotomy of rocky protoplanets from 26Al-heating. doi:10.1038/s41550-018-0688-5",
+              "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530: radioactive heat production of six geologically important nuclides (isotope abundances, half-lives, 26Al heat 0.3583 W/kg). doi:10.1002/2017GC006997",
+              "Kita, N. T. et al. 2013, Meteoritics and Planetary Science 48, 1383: 26Al-26Mg isotope systematics of the first solids in the early solar system (canonical 26Al/27Al about 5.2e-5). doi:10.1111/maps.12141"
+            ],
+            "shown": "E = H₀ · rel · τ · e^{-t/τ},  τ = 1.034 Myr;  kept = 1 → residual, log-linear from e_dry_start to e_dry",
+            "version": "1.0.1"
           }
         ],
         "family": "sse.heat",
@@ -23856,7 +24228,7 @@
             "equation": {
               "examples": [
                 {
-                  "Fc": 0.007202380952380946,
+                  "Fc": 0.04223214285714286,
                   "T": 4000.0,
                   "g": 10.7,
                   "q": 0.09
@@ -23948,8 +24320,8 @@
             ],
             "params": [
               {
-                "default": 130.0,
-                "description": "thermal conductivity of the liquid alloy (Pozzo et al. 2012 compute about 150; Konopkova et al. 2016 measured about 30 on solid iron, so only a hint for the liquid; until MP21's iron rows)",
+                "default": 75.0,
+                "description": "thermal conductivity of the liquid alloy: it decides how old Earth's dynamo can be (Pozzo et al. 2022: 75 to 81; Hsieh et al. 2025: about 73; older values run from 30, Konopkova et al. 2016 on solid iron, to 150, Pozzo et al. 2012; until MP21's iron rows)",
                 "letter": "k",
                 "param": "k",
                 "range": [
@@ -24883,6 +25255,116 @@
               "Connerney, J. E. P. et al. 2018, Geophysical Research Letters 45, 2590: a new model of Jupiter's magnetic field from Juno's first nine orbits (dipole about 4.1 G at the equator). doi:10.1002/2018GL077312"
             ],
             "shown": "B_eq = k · B_rms · (R_dyn / R)³,  μ = 4π B_eq R³ / μ₀",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "mu0": "sheet/mu0"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.002041274737558034,
+                  "q": 0.05,
+                  "rho": 10000
+                },
+                {
+                  "B": 0,
+                  "q": 0,
+                  "rho": 10000
+                }
+              ],
+              "explain": {
+                "curious": "A single rule sets the field strength of Earth, Jupiter and small, fast-spinning stars: how much heat the churning region carries out, and how dense it is. How fast the body spins decides only whether the field is a tidy dipole.",
+                "science": "In convection-driven dynamos the magnetic energy density is set by the power available to the flow, not by a balance of forces: B²/2μ₀ = c f_ohm ρ^(1/3) q^(2/3). The same fit runs from planets to stars across many orders of magnitude (Christensen, Holzwarth and Reiners 2009). It needs a convecting, conducting region; with no convected heat there is no dynamo and no field."
+              },
+              "formula": "e = c * f * cbrt(max(rho, 0) * q * q)\nB = if q <= 0 then 0 else sqrt(2 * mu0 * e)",
+              "inputs": {
+                "c": {
+                  "kind": "model.dynamo_constant",
+                  "name": "Christensen's constant",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "model.dynamo_ohmic_share",
+                  "name": "share of the power lost to electrical heating",
+                  "unit": "1"
+                },
+                "mu0": {
+                  "kind": "constant.mu0",
+                  "name": "magnetic constant",
+                  "unit": "N A-2"
+                },
+                "q": {
+                  "kind": "interior.dynamo_heat_flux",
+                  "name": "heat the churning carries out through its top",
+                  "unit": "W/m2"
+                },
+                "rho": {
+                  "kind": "interior.dynamo_density",
+                  "name": "density of the churning region",
+                  "unit": "kg/m3"
+                }
+              },
+              "name": "Field a churning, conducting region makes",
+              "outputs": {
+                "B": {
+                  "kind": "magnetic.dynamo_field",
+                  "name": "field inside the dynamo",
+                  "unit": "T"
+                }
+              },
+              "source": {
+                "doi": "10.1007/s11214-009-9553-2",
+                "text": "Christensen, U. R. 2010, Space Science Reviews 152, 565",
+                "where": "eq. 12, B²/2μ₀ = c f_ohm ρ^(1/3) q^(2/3)"
+              }
+            },
+            "id": "sse.magnetic.dynamo_field",
+            "inputs": [
+              {
+                "letter": "rho",
+                "port": "density"
+              },
+              {
+                "letter": "q",
+                "port": "flux"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "B",
+                "port": "field"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.63,
+                "description": "Christensen's constant, fitted to numerical dynamos (2010)",
+                "letter": "c",
+                "param": "c",
+                "range": [
+                  0.1,
+                  3.0
+                ]
+              },
+              {
+                "default": 0.9,
+                "description": "share of the convected power lost to ohmic heating (about 0.9 for planets, 1 for stars)",
+                "letter": "f",
+                "param": "f_ohm",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Christensen, U. R., Holzwarth, V. and Reiners, A. 2009, Nature 457, 167: energy flux determines magnetic field strength of planets and stars. doi:10.1038/nature07626",
+              "Christensen, U. R. 2010, Space Science Reviews 152, 565: dynamo scaling laws and applications to the planets (c about 0.63, f_ohm about 0.9). doi:10.1007/s11214-009-9553-2"
+            ],
+            "shown": "B_rms = √(2μ₀ · c · f_ohm · ρ^(1/3) · q^(2/3))",
             "version": "1.0.0"
           }
         ],
@@ -31106,6 +31588,177 @@
               "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: although number flux peaks on the dayside, the energy flux into the air peaks on the night side. doi:10.1029/2009JA014326"
             ],
             "shown": "δ = f (π/2 − λ);  b",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 1,
+                  "lat": 1.0471975511965976,
+                  "r": 4
+                },
+                {
+                  "R": 2,
+                  "lat": 0,
+                  "r": 1
+                }
+              ],
+              "explain": {
+                "curious": "Aurorae glow where field lines from far out in space come down into the air. The further out a line reaches, the nearer the pole it lands, so aurorae make a ring round each magnetic pole.",
+                "science": "A dipole line that crosses the magnetic equator at L planet radii reaches the surface at cos²λ = 1/L. The wind-driven oval is the footprint of the last closed line, near the bubble's nose; a moon's spot is the footprint of the line through the moon."
+              },
+              "formula": "lat = if r <= R then 0 else atan2(sqrt(r / R - 1), 1)",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "r": {
+                  "kind": "aurora.field_line_distance",
+                  "name": "how far out the field line crosses the magnetic equator",
+                  "unit": "m"
+                }
+              },
+              "name": "Latitude where a field line comes down as aurora",
+              "outputs": {
+                "lat": {
+                  "kind": "aurora.magnetic_latitude",
+                  "name": "magnetic latitude where the line lands, radians (0 when it never rises above the ground)",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press",
+                "url": "https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F",
+                "where": "the dipole field line, r = L R cos²λ"
+              }
+            },
+            "id": "sse.aurora.footprint",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "distance"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "lat",
+                "port": "latitude"
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              }
+            ],
+            "references": [
+              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press: a dipole field line obeys r = L R cos²λ, so the line crossing the magnetic equator at L R reaches the surface at cos²λ = 1/L. https://www.cambridge.org/core/books/introduction-to-space-physics/BA017948E00BF032AA06D8D2BFD8062F",
+              "Feldstein, Y. I. and Starkov, G. V. 1967, Dynamics of auroral belt and polar geomagnetic disturbances, Planet. Space Sci. 15, 209: the auroral oval near 67° to 75° magnetic latitude, moving equatorward as activity rises. doi:10.1016/0032-0633(67)90190-0"
+            ],
+            "shown": "λ = arccos √(R / r)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.0004264,
+                  "Mdot": 1000,
+                  "R": 71373000.0,
+                  "S": 0.14,
+                  "rH": 2144304720.179774
+                }
+              ],
+              "explain": {
+                "curious": "A fast-spinning giant drags its trapped gas round with it. When a moon like Io pours in a tonne of gas a second, the far gas lags behind, and the currents that try to pull it along light the giant's brightest aurora.",
+                "science": "Plasma loaded at Ṁ corotates while the ionosphere's Pedersen current can supply its angular momentum; beyond the Hill distance it lags, and the field-aligned currents of the corotation-enforcement system make the main oval. It needs gas to be loaded: with none there is no such limit, and the block refuses."
+              },
+              "formula": "rH = R * sqrt(sqrt(2 * pi * max(S, 0) * B * B * R * R / Mdot))",
+              "inputs": {
+                "B": {
+                  "kind": "body.equatorial_surface_field",
+                  "name": "field at the equator on the ground",
+                  "unit": "T"
+                },
+                "Mdot": {
+                  "kind": "magnetosphere.plasma_source_rate",
+                  "name": "gas its moons and rings load into the field each second",
+                  "unit": "kg/s"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius of the world",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "ionosphere.pedersen_conductance",
+                  "name": "how well the upper air conducts across the field (height-integrated Pedersen conductance)",
+                  "unit": "S"
+                }
+              },
+              "name": "How far out a spinning world can drag its trapped gas round",
+              "outputs": {
+                "rH": {
+                  "kind": "magnetosphere.corotation_limit",
+                  "name": "distance beyond which the trapped gas lags the spin",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Nichols, J. D. 2011, J. Geophys. Res. 116, after Hill 1979",
+                "url": "https://arxiv.org/abs/1108.3219",
+                "where": "eq. 24"
+              }
+            },
+            "id": "sse.aurora.hill_distance",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "conductance"
+              },
+              {
+                "letter": "B",
+                "port": "field"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "Mdot",
+                "port": "loading"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "rH",
+                "port": "distance"
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "loading",
+                "says": "loading"
+              }
+            ],
+            "references": [
+              "Hill, T. W. 1979, Inertial limit on corotation, J. Geophys. Res. 84, 6554: plasma loaded at Ṁ stops corotating beyond ρ_H, where the ionosphere's Pedersen current can no longer supply the torque. doi:10.1029/JA084iA11p06554",
+              "Nichols, J. D. 2011, Magnetosphere-ionosphere coupling in Jupiter's middle magnetosphere, J. Geophys. Res. 116 (arXiv:1108.3219), eq. 24: ρ_H / R = (2π Σ_P* B² R² / Ṁ)^¼ with Σ_P* the effective Pedersen conductance of one hemisphere; about 30 R_J for Jupiter. https://arxiv.org/abs/1108.3219"
+            ],
+            "shown": "ρ_H = R (2π Σ_P* B² R² / Ṁ)^¼",
             "version": "1.0.0"
           }
         ],

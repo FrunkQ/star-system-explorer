@@ -4,45 +4,34 @@
 //! issue, spec, tests, code rule (docs/atom-spec-template.md).
 #![forbid(unsafe_code)]
 
-pub mod activity;
 pub mod air;
-pub mod aurora;
 pub mod belts;
-pub mod binary;
 pub mod chem;
 pub mod common;
 #[cfg(test)]
 mod compiled_tests;
-pub mod convection;
 pub mod extinction;
 pub mod field;
 pub mod formulas;
 pub mod heat;
 pub mod hurley;
-pub mod ice_ground;
 pub mod inertia;
 pub mod layers;
-pub mod ledger;
 pub mod light;
-pub mod magnetic;
-pub mod matter;
 pub mod melt;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
 pub mod oxygen;
-pub mod planet;
 pub mod plasma;
 pub mod reach;
 pub mod redox;
 pub mod remnant;
-pub mod shield;
 pub mod star;
 #[cfg(test)]
 #[path = "test/mod.rs"]
 mod was;
 pub mod water;
-pub mod weathering;
 
 use sse_core::{Dimension, QuantityKind};
 use sse_flow::AtomRegistry;
@@ -60,13 +49,10 @@ pub fn rust_atoms() -> Vec<Box<dyn sse_flow::Atom>> {
     star::atoms()
         .into_iter()
         .chain(orbit::atoms())
-        .chain(planet::atoms())
         .chain(heat::atoms())
-        .chain(magnetic::atoms())
         .chain(nebula::atoms())
         .chain(extinction::atoms())
         .chain(mie::atoms())
-        .chain(aurora::atoms())
         .chain(belts::atoms())
         .chain(chem::atoms())
         .chain(water::atoms())

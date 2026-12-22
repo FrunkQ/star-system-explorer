@@ -18,7 +18,6 @@
 
 use crate::{addr, cycle_factor, poisson, Activity, Settings};
 use serde::{Deserialize, Serialize};
-use sse_atoms::activity as act;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
 use sse_core::sheet::DAY;
@@ -31,27 +30,20 @@ pub struct RegionSettings {
     /// Peak areas of the Sun's spot groups, millionths of a hemisphere, drawn
     /// evenly in log between these (a stand-in for the measured lognormal).
     pub area_msh: [f64; 2],
-    /// `sse.activity.spot_group_life`: decay, millionths of a hemisphere a day.
-    pub decay_msh_day: f64,
     /// Share of its life a region spends growing to its peak.
     pub grow_share: f64,
     /// Longest a region lives, days.
     pub max_life_days: f64,
-    /// `sse.activity.butterfly_latitude`: degrees at the cycle's start and end; spread either side.
-    pub butterfly_start_deg: f64,
-    pub butterfly_end_deg: f64,
+    /// Spread either side of `sse.activity.butterfly_latitude`, degrees.
     pub butterfly_spread_deg: f64,
     /// A star without a cycle: regions anywhere between these latitudes, degrees.
     pub no_cycle_lat_deg: [f64; 2],
-    /// `sse.activity.joy_tilt`: degrees at the pole; scatter either side.
-    pub joy_scale_deg: f64,
+    /// Scatter either side of `sse.activity.joy_tilt`, degrees.
     pub joy_scatter_deg: f64,
     /// Distance between the two polarities, in radii of the group's spot area.
     pub separation_radii: f64,
     /// Share of the area in the leading spot.
     pub leader_share: f64,
-    /// `sse.activity.differential_rotation`: A, B, C, degrees a day (the Sun's).
-    pub differential: [f64; 3],
     /// Poleward drift of a decayed region's field, m/s.
     pub meridional_m_s: f64,
     /// How long, in turns, a decayed region's channel can hold quiet prominences.
@@ -64,18 +56,13 @@ impl Default for RegionSettings {
     fn default() -> Self {
         RegionSettings {
             area_msh: [30.0, 3000.0],
-            decay_msh_day: 10.0,
             grow_share: 0.1,
             max_life_days: 200.0,
-            butterfly_start_deg: 28.0,
-            butterfly_end_deg: 8.0,
             butterfly_spread_deg: 5.0,
             no_cycle_lat_deg: [15.0, 75.0],
-            joy_scale_deg: 32.1,
             joy_scatter_deg: 10.0,
             separation_radii: 3.0,
             leader_share: 0.6,
-            differential: [14.713, -2.396, -1.787],
             meridional_m_s: 15.0,
             channel_life_turns: 10.0,
             max_listed: 2000,
@@ -125,15 +112,15 @@ impl Region {
 
     /// Longitude now in the star's frame: carried at its latitude's rate,
     /// drifting against the equator's turn.
-    pub fn lon_at(&self, t: f64, period_s: f64, set: &RegionSettings) -> f64 {
+    fn lon_at(&self, t: f64, period_s: f64, laws: &RegionLaws) -> Result<f64, String> {
         if period_s.is_nan() || period_s <= 0.0 {
-            return self.lon_deg;
+            return Ok(self.lon_deg);
         }
-        let w = share(self.lat_deg, set);
-        wrap(
+        let w = laws.turn.run1(&[self.lat_deg * m::PI / 180.0])?;
+        Ok(wrap(
             self.lon_deg + (w - 1.0) * 360.0 * (t - self.born_s) / period_s,
             360.0,
-        )
+        ))
     }
 
     pub fn end_s(&self) -> f64 {
@@ -198,9 +185,27 @@ pub fn wrap(x: f64, n: f64) -> f64 {
     }
 }
 
-fn share(lat_deg: f64, set: &RegionSettings) -> f64 {
-    let [a, b, c] = set.differential;
-    act::differential_rotation(lat_deg * m::PI / 180.0, a, b, c)
+/// The blocks every region runs by, held for the loops over them.
+struct RegionLaws {
+    life: sse_physics::Law,
+    latitude: sse_physics::Law,
+    tilt: sse_physics::Law,
+    turn: sse_physics::Law,
+}
+
+impl RegionLaws {
+    fn in_force() -> Result<Self, String> {
+        Ok(RegionLaws {
+            life: sse_physics::law("sse.activity.spot_group_life")?,
+            latitude: sse_physics::law("sse.activity.butterfly_latitude")?,
+            tilt: sse_physics::law("sse.activity.joy_tilt")?,
+            turn: sse_physics::law("sse.activity.differential_rotation")?,
+        })
+    }
+
+    fn life_of(&self, msh: f64, set: &RegionSettings) -> Result<f64, String> {
+        Ok(self.life.run1(&[msh])?.min(set.max_life_days * DAY))
+    }
 }
 
 /// How a star's regions come: the area scale, the birth rate, the bin.
@@ -211,17 +216,15 @@ struct Plan {
     bin: f64,
     max_life: f64,
     mean_life: f64,
+    laws: RegionLaws,
 }
 
-fn life_of(msh: f64, set: &RegionSettings) -> f64 {
-    act::spot_group_life(msh, set.decay_msh_day).min(set.max_life_days * DAY)
-}
-
-fn plan(a: &Activity, set: &Settings) -> Option<Plan> {
+fn plan(a: &Activity, set: &Settings) -> Result<Option<Plan>, String> {
     let r = &set.regions;
     if !a.flares || a.spot_coverage.is_nan() || a.spot_coverage <= 0.0 {
-        return None;
+        return Ok(None);
     }
+    let laws = RegionLaws::in_force()?;
     // A more spotted star has bigger groups as well as more (Doppler images
     // show spots far larger than the Sun's): areas grow as the square root of
     // the coverage over the Sun's, counts with the rest.
@@ -231,7 +234,7 @@ fn plan(a: &Activity, set: &Settings) -> Option<Plan> {
     let steps = 64;
     for k in 0..steps {
         let msh = scale * log_between((k as f64 + 0.5) / steps as f64, r.area_msh);
-        let l = life_of(msh, r);
+        let l = laws.life_of(msh, r)?;
         area_time += msh * 0.5e-6 * l * 0.5;
         life += l;
     }
@@ -245,14 +248,15 @@ fn plan(a: &Activity, set: &Settings) -> Option<Plan> {
             0.0
         };
     let bin = m::pow(2.0, m::round(m::log2(mean_life / 4.0))).max(3600.0);
-    Some(Plan {
+    Ok(Some(Plan {
         scale,
         rate,
         peak,
         bin,
         max_life: r.max_life_days * DAY,
         mean_life,
-    })
+        laws,
+    }))
 }
 
 fn log_between(u: f64, r: [f64; 2]) -> f64 {
@@ -290,7 +294,7 @@ fn born_between(
                 continue;
             }
             let msh = pl.scale * log_between(dr.unit(i + 2), r.area_msh);
-            let life = life_of(msh, r);
+            let life = pl.laws.life_of(msh, r)?;
             let peak_share = msh * 0.5e-6;
             let hemi = if dr.unit(i + 4) < 0.5 { -1.0 } else { 1.0 };
             let (lat, number) = match &a.cycle {
@@ -298,12 +302,7 @@ fn born_between(
                     let x = born / c.period_s + c.phase_offset;
                     // The activity factor is lowest at phase 0.75: the cycle starts there.
                     let progress = wrap(x - 0.75, 1.0);
-                    let mean = act::butterfly_latitude(
-                        progress,
-                        r.butterfly_start_deg,
-                        r.butterfly_end_deg,
-                    ) * 180.0
-                        / m::PI;
+                    let mean = pl.laws.latitude.run1(&[progress])? * 180.0 / m::PI;
                     let spread = r.butterfly_spread_deg * (2.0 * dr.unit(i + 5) - 1.0);
                     ((mean + spread).max(2.0), m::floor(x + 0.25) as i64)
                 }
@@ -314,7 +313,7 @@ fn born_between(
                 ),
             };
             let lat = hemi * lat;
-            let joy = act::joy_tilt(lat * m::PI / 180.0, r.joy_scale_deg) * 180.0 / m::PI
+            let joy = pl.laws.tilt.run1(&[lat * m::PI / 180.0])? * 180.0 / m::PI
                 + r.joy_scatter_deg * (2.0 * dr.unit(i + 6) - 1.0);
             // The leader is ahead in the spin and nearer the equator: toward
             // the south in the north, toward the north in the south.
@@ -347,7 +346,7 @@ pub fn alive_at(
     t: f64,
     set: &Settings,
 ) -> Result<Vec<Region>, String> {
-    let Some(pl) = plan(a, set) else {
+    let Some(pl) = plan(a, set)? else {
         return Ok(vec![]);
     };
     Ok(born_between(seed, a, &pl, t - pl.max_life, t, set)?
@@ -366,6 +365,7 @@ pub fn site_at(
     set: &Settings,
 ) -> Result<Option<(Site, Region)>, String> {
     let alive = alive_at(seed, a, t, set)?;
+    let laws = RegionLaws::in_force()?;
     let total: f64 = alive.iter().map(|g| g.share_at(t)).sum();
     if total.is_nan() || total <= 0.0 {
         return Ok(None);
@@ -377,7 +377,7 @@ pub fn site_at(
             let site = Site {
                 region: g.address.clone(),
                 lat_deg: g.lat_deg,
-                lon_deg: g.lon_at(t, a.rotation_period_s, &set.regions),
+                lon_deg: g.lon_at(t, a.rotation_period_s, &laws)?,
             };
             return Ok(Some((site, g.clone())));
         }
@@ -387,7 +387,7 @@ pub fn site_at(
         Site {
             region: g.address.clone(),
             lat_deg: g.lat_deg,
-            lon_deg: g.lon_at(t, a.rotation_period_s, &set.regions),
+            lon_deg: g.lon_at(t, a.rotation_period_s, &laws)?,
         },
         g.clone(),
     )))
@@ -406,7 +406,7 @@ pub fn channel_at(
     crown_deg: f64,
     set: &Settings,
 ) -> Result<Option<Site>, String> {
-    let Some(pl) = plan(a, set) else {
+    let Some(pl) = plan(a, set)? else {
         return Ok(None);
     };
     let r = &set.regions;
@@ -433,7 +433,7 @@ pub fn channel_at(
     Ok(Some(Site {
         region: pick.address.clone(),
         lat_deg: lat * if pick.lat_deg < 0.0 { -1.0 } else { 1.0 },
-        lon_deg: pick.lon_at(pick.end_s(), a.rotation_period_s, r),
+        lon_deg: pick.lon_at(pick.end_s(), a.rotation_period_s, &pl.laws)?,
     }))
 }
 
@@ -470,7 +470,10 @@ pub fn regions(
         from_s,
         to_s,
         rotation_period_s: a.rotation_period_s,
-        differential: r.differential,
+        differential: {
+            let k = |n| sse_physics::setting("sse.activity.differential_rotation", n);
+            [k("a")?, k("b")?, k("c")?]
+        },
         leader_share: r.leader_share,
         regions: vec![],
         mean_at_once: 0.0,
@@ -478,7 +481,7 @@ pub fn regions(
         stand_ins: vec![
             format!("spot group peak areas drawn evenly in log between {} and {} millionths of a hemisphere (the Sun's), scaled by the square root of the star's coverage over the Sun's", r.area_msh[0], r.area_msh[1]),
             format!("a region grows over {} of its life then decays steadily; at most {} days", r.grow_share, r.max_life_days),
-            format!("the butterfly line is straight from {}° to {}° through the cycle, spread {}° either side; a star without a cycle has regions anywhere from {}° to {}°", r.butterfly_start_deg, r.butterfly_end_deg, r.butterfly_spread_deg, r.no_cycle_lat_deg[0], r.no_cycle_lat_deg[1]),
+            format!("the butterfly line is straight from {}° to {}° through the cycle, spread {}° either side; a star without a cycle has regions anywhere from {}° to {}°", sse_physics::setting("sse.activity.butterfly_latitude", "start_deg")?, sse_physics::setting("sse.activity.butterfly_latitude", "end_deg")?, r.butterfly_spread_deg, r.no_cycle_lat_deg[0], r.no_cycle_lat_deg[1]),
             format!("Joy's law scattered {}° either side; polarities {} spot radii apart, {} of the area in the leader", r.joy_scatter_deg, r.separation_radii, r.leader_share),
             format!("the Sun's differential rotation, meridional flow of {} m/s and channels lasting {} turns, for every star", r.meridional_m_s, r.channel_life_turns),
         ],
@@ -498,7 +501,7 @@ pub fn regions(
             out.references.push(x);
         }
     }
-    let Some(pl) = plan(a, set) else {
+    let Some(pl) = plan(a, set)? else {
         out.why
             .push("No churning outer layer breaking through: no active regions.".into());
         return Ok(out);

@@ -57,12 +57,12 @@ pub struct WorkingEdit {
 
 /// The block library in force.
 pub struct Blocks {
-    by_id: BTreeMap<String, Arc<dyn Atom>>,
-    edits: Vec<SettingEdit>,
-    workings: Vec<WorkingEdit>,
+    pub(crate) by_id: BTreeMap<String, Arc<dyn Atom>>,
+    pub(crate) edits: Vec<SettingEdit>,
+    pub(crate) workings: Vec<WorkingEdit>,
     /// CB1: the blocks worked in kernel code (their working is locked).
-    code: std::collections::BTreeSet<String>,
-    hash: ContentHash,
+    pub(crate) code: std::collections::BTreeSet<String>,
+    pub(crate) hash: ContentHash,
 }
 
 impl std::fmt::Debug for Blocks {

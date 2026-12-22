@@ -40,7 +40,7 @@ pub const COLS: usize = 256;
 /// Integration steps between two columns.
 pub const SUB: usize = 32;
 /// Largest impact parameter in the table, r_g. Beyond it the weak bender
-/// (`sse.gravity.weak_bend`) is within 6% and its next term takes it to 0.1%.
+/// (the weak-bend block) is within 6% and its next term takes it to 0.1%.
 pub const B_MAX: f64 = 64.0;
 /// Largest angle swept in the table: three half turns.
 pub const PHI_MAX: f64 = 3.0 * m::PI;

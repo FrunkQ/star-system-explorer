@@ -6,12 +6,11 @@
 //! Brown 1961), so the warm Moon keeps none while Jupiter's moons keep all of
 //! theirs. Under air the vapour stays in the air and comes down again. The
 //! sums are the `sse.surface.ice_share_from_density` and
-//! `sse.surface.open_ice_loss` blocks (`sse_atoms::ice_ground`).
+//! `sse.surface.open_ice_loss` blocks.
 
 use crate::weathering::{AIR_STOPS_BAR, STAR_MSUN};
 use crate::{Body, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
-use sse_atoms::ice_ground as ig;
 use sse_core::math as m;
 use sse_core::sheet::{
     mixture_density, photo_lifetime_1au, G, M_EARTH, R_EARTH_MEAN, T0C, YR_JULIAN,
@@ -59,11 +58,15 @@ pub fn water_share(b: &Body) -> f64 {
         return 0.0;
     }
     let rho = mass / (4.0 / 3.0 * m::PI * r * r * r);
-    let w = ig::ice_share(
-        rho,
-        mixture_density::SURFACE_ROCK,
-        mixture_density::SURFACE_ICE,
-    );
+    let w = sse_physics::run(
+        "sse.surface.ice_share_from_density",
+        &[
+            rho,
+            mixture_density::SURFACE_ROCK,
+            mixture_density::SURFACE_ICE,
+        ],
+    )
+    .map_or(0.0, |v| v[0]);
     if w < DENSITY_ICE_MIN_SHARE {
         0.0
     } else {
@@ -140,7 +143,12 @@ pub fn ice_ground(
         let g = G * mass / (r * r);
         let ve = m::sqrt(2.0 * G * mass / r);
         let age_s = b.age_gyr.max(0.0) * 1.0e9 * YR_JULIAN;
-        lost_m = ig::open_loss_m(p, t, mw, g, ve, d_au, age_s, ri, photo_lifetime_1au::H2O);
+        let d_m = d_au * sse_physics::constant_or_base("au").unwrap_or(f64::NAN);
+        lost_m = sse_physics::run(
+            "sse.surface.open_ice_loss",
+            &[p, t, mw, g, ve, d_m, age_s, ri, photo_lifetime_1au::H2O],
+        )
+        .ok()?[0];
         let keeps = lost_m < shell_m;
         why.push(if keeps {
             format!("at {t:.0} K open ice sublimes so slowly that only about {lost_m:.0} m of its {:.0} km is lost to starlight and to space over its age, so its ground is ice", shell_m / 1000.0)
@@ -291,7 +299,11 @@ pub fn ground_optics() -> GroundOptics {
     *ONCE.get_or_init(|| {
         let sheet = sse_reference::Reference::base();
         let mix = |id: &str| sheet.row("mixtures", id).and_then(|r| table_at(r, 550.0));
-        let k = sse_atoms::weathering::MATURE_OVER_FRESH[1];
+        // The shipped block's own green factor, as the sheet here is the shipped one.
+        let k = sse_physics::shipped()
+            .blocks()
+            .run("sse.surface.weathered_reflectance", &[1.0])
+            .map_or(1.0, |f| f[1]);
         GroundOptics {
             basalt: mix("lunar-soil-immature-mare").unwrap_or(0.14),
             regolith: mix("lunar-soil-mature-highland").map_or(0.25, |x| x / k),

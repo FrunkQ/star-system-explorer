@@ -34,10 +34,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 mod blocks;
 pub use blocks::{contract_problems, Blocks, SettingEdit, WorkingEdit, SHIPPED_BY};
 
-/// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
+pub mod probe;
 pub mod repeat;
 pub use repeat::{repeat, Repeat, RepeatDoc};
 pub mod sizes;
+/// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
 pub mod table;
 pub mod warmth;
 
@@ -276,7 +277,7 @@ fn shipped_blocks() -> Arc<Blocks> {
 /// The physics outside any call: no sheet, no flows, the floor's settings,
 /// the shipped blocks. What [`run`], [`registry`] and [`memo`] use in a test or
 /// a tool that runs no kernel call.
-fn shipped() -> Arc<Physics> {
+pub fn shipped() -> Arc<Physics> {
     static P: OnceLock<Arc<Physics>> = OnceLock::new();
     P.get_or_init(|| Arc::new(Physics::bare(Arc::new(Reference::default()))))
         .clone()
@@ -293,6 +294,16 @@ pub fn in_force() -> Arc<Physics> {
 /// where that is natural; the lookup is cheap but not free.
 pub fn run(id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
     in_force().blocks.run(id, inputs)
+}
+
+/// A block's setting in force by name (`"alpha"` of the flare block): for a
+/// caller that needs the number itself, to write it in words or hand it to a
+/// screen that draws by the same law. Never a way to redo the block's sum.
+pub fn setting(id: &str, name: &str) -> Result<f64, String> {
+    let atom = block(id).ok_or_else(|| format!("no block {id}"))?;
+    let p = atom.decl().params.iter().find(|p| p.name == name);
+    p.map(|p| p.default)
+        .ok_or_else(|| format!("{id} has no setting {name}"))
 }
 
 /// One block in force by id (its face carries the settings in force), for

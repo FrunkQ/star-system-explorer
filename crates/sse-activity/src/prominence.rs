@@ -8,7 +8,7 @@
 //!   (`sse.activity.corona_temperature`) and the density at the corona's
 //!   foot from how brightly that gas glows (`sse.activity.corona_base_density`);
 //! - loops reach a share of the corona's pressure scale height
-//!   (`sse.atmosphere.scale_height`), so a giant's are huge and a red dwarf's low;
+//!   (`sse.air.scale_height`), so a giant's are huge and a red dwarf's low;
 //! - the cool gas sits in pressure balance with the corona, so it is denser
 //!   by the ratio of the temperatures: that and its size give its mass;
 //! - a fast spinner whose co-rotation radius lies inside its closed field
@@ -20,9 +20,8 @@
 //! process laid out in fixed time bins per kind, like the flares, so any
 //! window of time gives the same prominences where windows overlap.
 
-use crate::{addr, cycle_factor, regions, Activity, Settings, Star};
+use crate::{addr, cycle_factor, regions, run, Activity, Settings, Star};
 use serde::{Deserialize, Serialize};
-use sse_atoms::activity as act;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
 use sse_core::quantity::consts::*;
@@ -38,21 +37,6 @@ const MACKAY10: &str = "Mackay, D. H., Karpen, J. T., Ballester, J. L., Schmiede
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProminenceSettings {
-    /// `sse.activity.surface_field` (Reiners et al. 2022): gauss at Ro = 1 and slopes.
-    pub field_fast_g: f64,
-    pub field_fast_slope: f64,
-    pub field_slow_g: f64,
-    pub field_slow_slope: f64,
-    /// `sse.activity.corona_temperature` (Johnstone and Güdel 2015).
-    pub corona_t_scale: f64,
-    pub corona_t_index: f64,
-    /// `sse.activity.corona_base_density`: radiative loss, W m³, and mean mass per particle.
-    pub corona_loss: f64,
-    pub corona_mu: f64,
-    /// `sse.activity.closed_corona_radius`: the Sun's source surface, its field (gauss), the growth index.
-    pub closed_ref_radii: f64,
-    pub closed_ref_field_g: f64,
-    pub closed_index: f64,
     /// Temperature of prominence gas, K.
     pub temperature_k: f64,
     /// Mass per hydrogen atom of prominence gas, atomic mass units (helium included).
@@ -97,17 +81,6 @@ pub struct ProminenceSettings {
 impl Default for ProminenceSettings {
     fn default() -> Self {
         ProminenceSettings {
-            field_fast_g: 2050.0,
-            field_fast_slope: -0.11,
-            field_slow_g: 199.0,
-            field_slow_slope: -1.26,
-            corona_t_scale: 0.11,
-            corona_t_index: 0.26,
-            corona_loss: 1.2e-35,
-            corona_mu: 0.6,
-            closed_ref_radii: 2.5,
-            closed_ref_field_g: 95.0,
-            closed_index: 1.0 / 3.0,
             temperature_k: 8000.0,
             gas_mu: 1.3,
             sun_count: 12.0,
@@ -215,29 +188,27 @@ fn refs_of(ids: &[&str]) -> Vec<Reference> {
 }
 
 /// The star's field and corona from its activity.
-pub fn corona(s: &Star, a: &Activity, p: &ProminenceSettings, set: &Settings) -> Option<Corona> {
-    let ro = a.rossby?;
-    let b = act::surface_field(
-        ro,
-        p.field_fast_g,
-        p.field_fast_slope,
-        p.field_slow_g,
-        p.field_slow_slope,
-        set.ro_sat,
-    );
-    let t = act::corona_temperature(a.xray_w, s.radius_m, p.corona_t_scale, p.corona_t_index);
+pub fn corona(s: &Star, a: &Activity) -> Result<Option<Corona>, String> {
+    let Some(ro) = a.rossby else {
+        return Ok(None);
+    };
+    let b = run("sse.activity.surface_field", &[ro])?;
+    let t = run("sse.activity.corona_temperature", &[a.xray_w, s.radius_m])?;
     let g = G * s.mass_kg / (s.radius_m * s.radius_m);
-    let n = act::corona_base_density(a.xray_w, s.radius_m, t, g, p.corona_loss, p.corona_mu);
-    // BE6c: block `sse.air.scale_height`.
-    let h = sse_physics::run(
-        "sse.air.scale_height",
-        &[t, p.corona_mu * sse_atoms::air::AMU, g],
-    )
-    .map(|v| v[0])
-    .unwrap_or(0.0);
-    let rc = act::closed_corona_radius(b, p.closed_ref_radii, p.closed_ref_field_g, p.closed_index);
-    let rk = act::corotation_radius(s.mass_kg, a.rotation_period_s) / s.radius_m;
-    Some(Corona {
+    let n = run(
+        "sse.activity.corona_base_density",
+        &[a.xray_w, s.radius_m, t, g],
+    )?;
+    // The coronal gas's mean mass per particle is the density block's own setting.
+    let mu = sse_physics::setting("sse.activity.corona_base_density", "mu")?;
+    let h = run("sse.air.scale_height", &[t, mu * sse_atoms::air::AMU, g])?;
+    let rc = run("sse.activity.closed_corona_radius", &[b])?;
+    // Co-rotation: where a Kepler orbit keeps pace with the spin.
+    let rk = run(
+        "sse.orbit.semi_major_axis_from_period",
+        &[a.rotation_period_s, s.mass_kg],
+    )? / s.radius_m;
+    Ok(Some(Corona {
         surface_field_t: b,
         temperature_k: t,
         base_density_m3: n,
@@ -245,7 +216,7 @@ pub fn corona(s: &Star, a: &Activity, p: &ProminenceSettings, set: &Settings) ->
         closed_radii: rc,
         corotation_radii: rk,
         slingshots: rk > 1.2 && rk < rc,
-    })
+    }))
 }
 
 /// Dilution of the star's light at `r` stellar radii from its centre.
@@ -340,7 +311,7 @@ pub fn prominences(
         );
         return Ok(out);
     }
-    let Some(c) = corona(s, a, p, set) else {
+    let Some(c) = corona(s, a)? else {
         return Ok(out);
     };
     // Number at once at the cycle's mean, in proportion to spot coverage.

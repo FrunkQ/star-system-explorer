@@ -5,11 +5,11 @@
 //! surface age and the age of the youngest crater whose ejecta cover it, so
 //! young craters stay bright against dark old ground. The sums are the
 //! `sse.surface.space_weathering` and `sse.surface.weathered_reflectance`
-//! blocks (`sse_atoms::weathering`).
+//! blocks, held once per world and run per sample.
 
 use crate::{Body, SurfaceEnvelope};
 use serde::{Deserialize, Serialize};
-use sse_atoms::weathering as w;
+use sse_core::math as m;
 
 /// Air at the ground at least this thick stops both the wind and the
 /// micrometeorites, bar (10 Pa: a few metres of gas column stop dust grains
@@ -36,6 +36,67 @@ pub struct Weathering {
     /// 450 nm: a sample's reflectance is fresh × factor^maturity.
     pub mature_factor_rgb: [f64; 3],
     pub why: Vec<String>,
+    /// The two blocks in force, held for the map's samples.
+    #[serde(skip)]
+    laws: Laws,
+}
+
+/// The weathering blocks held for a map; a record read back from text looks
+/// them up again. Never part of what two records are compared by.
+#[derive(Clone, Debug, Default)]
+struct Laws(Option<(sse_physics::Law, sse_physics::Law)>);
+
+impl PartialEq for Laws {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Laws {
+    fn held() -> Option<Self> {
+        Some(Laws(Some((
+            sse_physics::law("sse.surface.space_weathering").ok()?,
+            sse_physics::law("sse.surface.weathered_reflectance").ok()?,
+        ))))
+    }
+    fn maturity(&self, open_for_s: f64, wind: f64, open: bool) -> Option<f64> {
+        let x = [open_for_s, wind, if open { 1.0 } else { 0.0 }];
+        match &self.0 {
+            Some((l, _)) => l.run1(&x).ok(),
+            None => Self::held()?.maturity(open_for_s, wind, open),
+        }
+    }
+    fn factors(&self, maturity: f64) -> Option<[f64; 3]> {
+        let mut out = [1.0; 3];
+        match &self.0 {
+            Some((_, l)) => l.run_into(&[maturity], &mut out).ok()?,
+            None => return Self::held()?.factors(maturity),
+        }
+        Some(out)
+    }
+    /// Time (s) for ground to come within 1/e of full maturity, found by
+    /// halving on the block itself, whatever its formula.
+    // plumbing: halving on the block itself; the law is `sse.surface.space_weathering`.
+    fn time_to_mature_s(&self, wind: f64, open: bool) -> Option<f64> {
+        let want = 1.0 - m::exp(-1.0);
+        let (mut lo, mut hi) = (0.0, 1.0e13);
+        while self.maturity(hi, wind, open)? < want {
+            lo = hi;
+            hi *= 2.0;
+            if hi > 1.0e30 {
+                return None;
+            }
+        }
+        for _ in 0..60 {
+            let mid = 0.5 * (lo + hi);
+            if self.maturity(mid, wind, open)? < want {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some(0.5 * (lo + hi))
+    }
 }
 
 impl Weathering {
@@ -44,18 +105,18 @@ impl Weathering {
         if !self.active {
             return 0.0;
         }
-        w::maturity(
-            age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN,
-            self.wind_flux_ratio,
-            self.wind_reaches_ground,
-            w::TAU_1AU_S,
-            w::WIND_SHARE,
-        )
+        self.laws
+            .maturity(
+                age_myr * 1.0e6 * sse_core::sheet::YR_JULIAN,
+                self.wind_flux_ratio,
+                self.wind_reaches_ground,
+            )
+            .unwrap_or(0.0)
     }
 
     /// Reflectance factors at 650, 550 and 450 nm at a maturity.
     pub fn factors(&self, maturity: f64) -> [f64; 3] {
-        w::factors(maturity, self.mature_factor_rgb)
+        self.laws.factors(maturity).unwrap_or([1.0; 3])
     }
 }
 
@@ -96,8 +157,8 @@ pub fn weathering(b: &Body, e: &SurfaceEnvelope, star_au: Option<f64>) -> Option
             "its distance from a star is not known here, so only micrometeorites are counted".to_string()
         });
     }
-    let rate = w::WIND_SHARE * ratio * if open { 1.0 } else { 0.0 } + (1.0 - w::WIND_SHARE);
-    let tau_myr = w::TAU_1AU_S / rate / (1.0e6 * sse_core::sheet::YR_JULIAN);
+    let laws = Laws::held()?;
+    let tau_myr = laws.time_to_mature_s(ratio, open)? / (1.0e6 * sse_core::sheet::YR_JULIAN);
     if active {
         why.push(format!("soil matures over about {tau_myr:.0} Myr (Grier et al. 2001; Pieters and Noble 2016), darkening and reddening as nanophase iron builds up (Hapke 2001): young craters and their ejecta stay bright"));
     }
@@ -106,8 +167,9 @@ pub fn weathering(b: &Body, e: &SurfaceEnvelope, star_au: Option<f64>) -> Option
         tau_myr,
         wind_reaches_ground: open,
         wind_flux_ratio: ratio,
-        mature_factor_rgb: w::MATURE_OVER_FRESH,
+        mature_factor_rgb: laws.factors(1.0)?,
         why,
+        laws,
     })
 }
 

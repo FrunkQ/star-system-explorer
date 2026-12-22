@@ -510,7 +510,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         o.insert("deposits".into(), v(&d));
         o.insert("deposits_total".into(), total.into());
         // MP8: what the deposits hold, drawn from the crust.
-        let mut h = crate::composition::holdings(&body, run, l, r.reference);
+        let mut h = crate::composition::holdings(&body, run, l, r.reference)?;
         let kept_ids: Vec<&str> = d.iter().map(|x| x.id.as_str()).collect();
         h.places.retain(|p| kept_ids.contains(&p.id.as_str()));
         o.insert("holdings".into(), v(&h));

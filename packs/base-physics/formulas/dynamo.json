@@ -38,12 +38,12 @@
     {
      "param": "k",
      "letter": "k",
-     "default": 130.0,
+     "default": 75.0,
      "range": [
       10.0,
       300.0
      ],
-     "description": "thermal conductivity of the liquid alloy (Pozzo et al. 2012 compute about 150; Konopkova et al. 2016 measured about 30 on solid iron, so only a hint for the liquid; until MP21's iron rows)"
+     "description": "thermal conductivity of the liquid alloy: it decides how old Earth's dynamo can be (Pozzo et al. 2022: 75 to 81; Hsieh et al. 2025: about 73; older values run from 30, Konopkova et al. 2016 on solid iron, to 150, Pozzo et al. 2012; until MP21's iron rows)"
     },
     {
      "param": "alpha",
@@ -132,7 +132,7 @@
       "q": 0.09,
       "T": 4000.0,
       "g": 10.7,
-      "Fc": 0.007202380952380946
+      "Fc": 0.04223214285714286
      }
     ]
    }

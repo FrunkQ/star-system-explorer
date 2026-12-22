@@ -45,12 +45,6 @@ pub const REFS: [&str; 12] = [
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CoreSettings {
-    /// Core thermal conductivity, W/m/K. Disputed: 30 to 150 (Konôpková et
-    /// al. 2016 low, Pozzo et al. 2012 high); the number that decides how
-    /// old Earth's dynamo can be.
-    pub k_core: f64,
-    pub alpha_core: f64,
-    pub cp_core: f64,
     /// The liquid core's Grüneisen parameter: along its adiabat temperature
     /// rises as density to this power, T ∝ ρ^γ (Alfè, Price and Gillan
     /// 2002 find about 1.5 for liquid iron at core conditions).
@@ -58,9 +52,6 @@ pub struct CoreSettings {
     /// Latent and gravitational energy per kg of inner core frozen, J/kg.
     pub latent_j_kg: f64,
     pub gravitational_j_kg: f64,
-    /// Density jump at the inner core boundary from light elements, over
-    /// the core's density.
-    pub icb_density_jump: f64,
     /// Magnesium oxide let out per kelvin of core cooling (mass fraction).
     /// Zero switches the magnesium route off.
     pub mg_per_k: f64,
@@ -100,9 +91,6 @@ pub struct CoreSettings {
     pub grid_first_myr: f64,
     pub grid_growth: f64,
     pub step_myr: f64,
-    /// Field strength law (Christensen 2010): c and f_ohm.
-    pub field_c: f64,
-    pub field_f_ohm: f64,
     /// MF2: electrical conductivity of the liquid alloy, S/m. A stand-in
     /// (Pozzo et al. 2012 give about 1.5e6) until the sheet's liquid iron
     /// row lands and Look up reads it.
@@ -114,13 +102,9 @@ pub struct CoreSettings {
 impl Default for CoreSettings {
     fn default() -> Self {
         CoreSettings {
-            k_core: 75.0,
-            alpha_core: 1.25e-5,
-            cp_core: 840.0,
             gruneisen_core: 1.5,
             latent_j_kg: 7.5e5,
             gravitational_j_kg: 3.0e5,
-            icb_density_jump: 0.05,
             mg_per_k: 1.0e-5,
             melt_depression_per_light: 1.124,
             light_fraction: 0.1,
@@ -137,8 +121,6 @@ impl Default for CoreSettings {
             grid_first_myr: 1.0,
             grid_growth: 1.25,
             step_myr: 20.0,
-            field_c: 0.63,
-            field_f_ohm: 0.9,
             sigma_core: crate::giant_field::core_sigma().unwrap_or(1.0e6),
             spin_hours_default: 24.0,
         }
@@ -510,12 +492,9 @@ pub struct CoreHistory {
     pub why_now: String,
 }
 
-use sse_atoms::ledger as lg;
-pub use sse_atoms::magnetic::{adiabatic_flux, compositional_flux};
-
-/// The magnetic Reynolds number at which the ledger's dynamo starts.
+/// The magnetic Reynolds number at which a dynamo starts: the onset block's own setting.
 pub fn onset_from() -> f64 {
-    lg::ONSET_LO
+    sse_physics::setting("sse.dynamo.onset", "from").unwrap_or(f64::NAN)
 }
 
 /// A power in terawatts, to two figures.
@@ -823,6 +802,18 @@ pub fn core_history(
             .run(id, x)
             .unwrap_or_else(|e| panic!("base block {id}: {e}"))
     };
+    // The core alloy's expansivity and heat capacity are the convected-flux
+    // block's own settings, so an edit there reaches the whole core.
+    let alloy = |name: &str| {
+        sse_physics::setting("sse.dynamo.convected_flux", name)
+            .unwrap_or_else(|e| panic!("base block: {e}"))
+    };
+    let (alpha_core, cp_core) = (alloy("alpha"), alloy("cp"));
+    let light_contrast = sse_physics::setting("sse.dynamo.compositional_power", "drho")
+        .unwrap_or_else(|e| panic!("base block: {e}"));
+    let onset_lo = onset_from();
+    let lid_growth = sse_physics::law("sse.heat.lid_growth")
+        .unwrap_or_else(|e| panic!("base block sse.heat.lid_growth: {e}"));
     // Creep weakened by the mantle's water, `wet` its mass fraction (HF7.1:
     // (C / C_ref)^-r, C floored where rock creeps as dry; Hirth and Kohlstedt
     // 2003), softened by the melt the rock holds (`sse.melt.softening`, Mei
@@ -937,9 +928,9 @@ pub fn core_history(
             l_t0,
             l_p0,
             l_c,
-            s.alpha_core,
+            alpha_core,
             rho_c,
-            s.cp_core,
+            cp_core,
         ],
     )[0];
     let mut t_c = formed.max(melt(p_cmb));
@@ -1190,9 +1181,13 @@ pub fn core_history(
     // conduction choked by burial: the root in D′, by halving (the left side
     // rises with D′ and the base's conduction falls).
     let grow = |lid: f64, t_u: f64, f: &Melt, h_s: f64| {
-        let a2 = rho_m * rock.cp * (t_u - f.t_lb).max(1.0);
+        let t_m = t_u.max(f.t_lb + 1.0);
         let need = |d1: f64| {
-            a2 * (d1 - lid) / h_s - conduct(f.t_lb, d1, f.h_cr, f.burial).1 + f.q_m + f.hi / a_s
+            let q_base = conduct(f.t_lb, d1, f.h_cr, f.burial).1;
+            let rate = lid_growth
+                .run1(&[rho_m, rock.cp, t_m, f.t_lb, q_base, f.q_m, f.hi / a_s])
+                .unwrap_or_else(|e| panic!("base block {e}"));
+            (d1 - lid) / h_s - rate
         };
         let (mut lo, mut hi) = (LID_FLOOR, lid_max.max(LID_FLOOR));
         if need(lo) >= 0.0 {
@@ -1301,7 +1296,7 @@ pub fn core_history(
             // mantle's base: the flux dies as the two meet. Without this a
             // small core under soft rock (no bridgmanite) overshoots in one
             // explicit step and the march runs away.
-            let held = mc * s.cp_core * eps_c * dtc / (a_c * h_next * sec);
+            let held = mc * cp_core * eps_c * dtc / (a_c * h_next * sec);
             (s.k_lower_mantle * dtc / delta.min(d)).min(held)
         } else {
             0.0
@@ -1365,7 +1360,7 @@ pub fn core_history(
                 // so the balance has one root, found by halving (a plain
                 // repeat can swing between "none frozen" and "all frozen").
                 let t0 = t_c;
-                let lat = (s.latent_j_kg + s.gravitational_j_kg) / (mc * s.cp_core * eps_c);
+                let lat = (s.latent_j_kg + s.gravitational_j_kg) / (mc * cp_core * eps_c);
                 let gap = |t: f64| {
                     let ri = inner(t);
                     t - t0 - lat * rho_c * 4.0 / 3.0 * m::PI * ri * ri * ri
@@ -1395,25 +1390,31 @@ pub fn core_history(
         }; // m per K of cooling
         let freeze =
             (s.latent_j_kg + s.gravitational_j_kg) * rho_c * 4.0 * m::PI * ric * ric * dr_dt;
-        let cool_c = qc / (mc * s.cp_core * eps_c + freeze); // K/s
-                                                             // The dynamo's power at this state.
-        let q_ad = adiabatic_flux(s.k_core, s.alpha_core, g_c, t_c, s.cp_core);
+        let cool_c = qc / (mc * cp_core * eps_c + freeze); // K/s
+                                                           // The dynamo's power at this state.
+                                                           // What crosses the top beyond conduction along the adiabat; the same
+                                                           // block with no heat crossing gives the conducted share alone.
+        let q_conv = block("sse.dynamo.convected_flux", &[q_cmb, t_c, g_c])[0];
+        let q_ad = -block("sse.dynamo.convected_flux", &[0.0, t_c, g_c])[0];
         let mdot_ic = rho_c * 4.0 * m::PI * ric * ric * dr_dt * cool_c;
         // Latent heat from freezing is already in what crosses the top (the
         // energy balance above), so only the light elements are added here.
-        let q_ic = compositional_flux(
-            mdot_ic.max(0.0) / a_c,
-            s.icb_density_jump,
-            s.alpha_core,
-            s.cp_core,
-        );
+        let light = |q: f64, flux: f64| block("sse.dynamo.compositional_power", &[q, flux])[0];
+        let q_ic = light(0.0, mdot_ic.max(0.0) / a_c);
         let mg_rate = if t_c > s.mg_floor_k {
             s.mg_per_k * mc * cool_c.max(0.0)
         } else {
             0.0
         };
-        let q_mg = compositional_flux(mg_rate / a_c, 1.0, s.alpha_core, s.cp_core);
-        let q_dyn = q_cmb - q_ad + q_ic + q_mg;
+        // Magnesium oxide leaves the metal altogether, so its density
+        // contrast is 1: as much lift as 1/Δρ times its mass of the block's
+        // light elements.
+        let q_mg = if light_contrast > 0.0 {
+            light(0.0, mg_rate / a_c / light_contrast)
+        } else {
+            0.0
+        };
+        let q_dyn = q_conv + q_ic + q_mg;
         // A core frozen through has no liquid left to stir.
         let frozen = ric >= rc * 0.999;
         // MF2, the ledger's Make test on the liquid shell: the flow the
@@ -1421,29 +1422,19 @@ pub fn core_history(
         // factor (1 for every planet).
         let shell = (rc - ric).max(0.0);
         let (flow, rm, onset, spin_factor) = if q_dyn > 0.0 && !frozen && shell > 0.0 {
-            let (u, _) = lg::flow_speed(
-                q_dyn,
-                g_c,
-                s.alpha_core,
-                rho_c,
-                s.cp_core,
-                spin_s,
-                shell,
-                lg::FLOW_C,
-                lg::FLOW_B,
-            );
-            let (rm, _) = lg::reynolds(u, shell, s.sigma_core, sse_core::sheet::MU0);
-            let (_, f) = lg::rossby(spin_s, shell, u, lg::ROSSBY_SAT, lg::ROSSBY_SLOPE);
-            (u, rm, lg::onset(rm, lg::ONSET_LO, lg::ONSET_HI), f)
+            let u = block(
+                "sse.dynamo.flow_speed",
+                &[q_dyn, g_c, alpha_core, rho_c, cp_core, spin_s, shell],
+            )[0];
+            let rm = block("sse.dynamo.reynolds", &[u, shell, s.sigma_core])[0];
+            let f = block("sse.dynamo.rossby", &[spin_s, shell, u])[1];
+            (u, rm, block("sse.dynamo.onset", &[rm])[0], f)
         } else {
             (0.0, 0.0, 0.0, 0.0)
         };
         let on = onset > 0.0;
         let field = if on {
-            sse_atoms::magnetic::dynamo_field_rms(rho_c, q_dyn, s.field_c, s.field_f_ohm)
-                * 1e6
-                * onset
-                * spin_factor
+            block("sse.magnetic.dynamo_field", &[rho_c, q_dyn])[0] * 1e6 * onset * spin_factor
         } else {
             0.0
         };
@@ -1465,7 +1456,7 @@ pub fn core_history(
             let reason = if frozen {
                 "the core has frozen through, leaving no liquid iron to stir".to_string()
             } else if !on && q_dyn > 0.0 {
-                format!("the liquid iron still stirs, but at {:.2} mm/s its field leaks away faster than it is stretched (magnetic Reynolds number {rm:.0}, a dynamo needs about {:.0})", flow * 1e3, lg::ONSET_LO)
+                format!("the liquid iron still stirs, but at {:.2} mm/s its field leaks away faster than it is stretched (magnetic Reynolds number {rm:.0}, a dynamo needs about {:.0})", flow * 1e3, onset_lo)
             } else if on && q_cmb > q_ad {
                 let extra = if q_ic + q_mg > 0.0 {
                     format!(", and light elements add the buoyancy of {light} more")
@@ -1501,7 +1492,7 @@ pub fn core_history(
             format!(
                 "No dynamo: the core stirs at {:.2} mm/s, too slowly to outrun the field's leak (magnetic Reynolds number {rm:.0}, below about {:.0}).",
                 flow * 1e3,
-                lg::ONSET_LO
+                onset_lo
             )
         } else {
             format!(
@@ -1887,7 +1878,7 @@ pub fn core_history(
 /// MF2: the field facts a world publishes now, from its core history's last
 /// step (the ledger's answer at the world's age): the rms field inside the
 /// dynamo, the equatorial dipole at the surface and the dipole moment (the
-/// `sse.magnetic.surface_dipole` sum, its dipole ratio until MF3's shape),
+/// `sse.magnetic.surface_dipole` block, its dipole ratio until MF3's shape),
 /// the dynamo's outer radius, the stirring flow, Rm and onset. SI units.
 /// None for a world without an iron core history.
 pub fn field_facts(env: &SurfaceEnvelope, b: &Body) -> Option<Vec<(&'static str, f64)>> {
@@ -1900,7 +1891,7 @@ pub fn field_facts(env: &SurfaceEnvelope, b: &Body) -> Option<Vec<(&'static str,
     let rc = c.core_radius_km * 1000.0;
     let r = b.radius_earth * R_EARTH;
     let (b_eq, moment) = if rms_t > 0.0 && r > 0.0 {
-        sse_atoms::magnetic::surface_dipole(rms_t, rc, r, sse_atoms::magnetic::DIPOLE_RATIO)
+        crate::giant_field::surface_dipole(rms_t, rc, r)?
     } else {
         (0.0, 0.0)
     };

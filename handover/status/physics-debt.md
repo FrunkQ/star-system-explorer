@@ -14,7 +14,8 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | CB1 | Code blocks keep their working (locked; changed in a PR or a fork) | merged PR 1232 |
 | CB2 | The climate's stages as code blocks, the world-climate flow held to the kernel, Orac's code-block requests | merged PR 1234 |
 | CB3 | Side-by-side runner (Alex's pick, 17 Dec 15:09) | built (`packages/CB3-side-by-side.md`) |
-| RB4 | The 88 ledgered block copies (`packages/block-copies.txt`) | after RB3 |
+| RB4 | The 76 ledgered block copies (`packages/block-copies.txt`) run their blocks; five more Rust blocks are formulas; a padlock and a described page for the blocks that stay Rust | built (`packages/RB4-block-copies.md`): copies 0, Rust laws 1,019 to 981 |
+| RB7 | Climate stages usable in pack flows and the flow editor | proposed in RB4's log |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |
 | RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
 

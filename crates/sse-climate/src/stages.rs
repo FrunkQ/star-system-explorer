@@ -239,7 +239,7 @@ pub fn stages() -> Vec<Stage> {
             vec![climate()],
             vec![climate()],
             &[MJ93],
-            "Finds where ice lasts the whole year.",
+            "Finds where ice lies all year: the bands so cold, even in their warmest season, that ice there loses nothing to the air.",
             "An ice lasts the year where its warmest season, at its own albedo, leaves its vapour at the surface no denser than the air's (Mellon and Jakosky 1993).",
             |cs, v| {
                 let cl: Climate = read(v, 0, "climate")?;
@@ -267,6 +267,19 @@ pub fn ids() -> Vec<String> {
     stages().iter().map(|s| s.decl.id.clone()).collect()
 }
 
+/// What each record a stage passes on holds, with its units: what somebody
+/// wiring the block needs to know (Alex, 22 Dec 2026: "suitably described
+/// for reuse", "and understanding").
+pub const PORT_SAYS: &[(&str, &str)] = &[
+    ("climate.conditions", "the world as its climate needs it: radius (m), gravity (m/s²), spin (hours), tilt (degrees), year (days), starlight (W/m²), Bond albedo, mean surface temperature (K), air pressure (bar) and its gases, its sea and how much of the world it covers, heat from inside (W/m²), and land by latitude"),
+    ("climate.seasons", "one entry for each season, each by band of latitude from south to north: temperature (K), albedo, sunlight absorbed (W/m²), evaporation and rain (kg/m² each second), cloud cover (0 to 1) and wind near the ground (m/s)"),
+    ("climate.exchange", "none, or the air's main gas freezing out and thawing: air pressure by season (Pa), ice on the ground by band (kg/m²), and which bands keep it all year"),
+    ("climate.circulation", "the layout of the winds: wind belts in each hemisphere, their edges, where air sinks and rises and where storms run (degrees of latitude), the wind's scale (m/s) and the height of the weather layer (m)"),
+    ("climate.ocean", "none, or the sea's currents: the great loops in each basin and the deep overturning, with the heat they carry (W)"),
+    ("climate.key", "a name for this climate that says which world and which date it is for"),
+    ("climate.world", "the finished climate by band of latitude: mean, coldest and warmest temperature (K), rain and evaporation (metres a year), cloud cover, wind and gusts at ten metres (m/s), every season, the circulation, the currents, lasting ice, and the reasons in words"),
+];
+
 /// The kinds the stages' ports carry (records, and the climate's key), for
 /// a context that compiles the flow.
 pub fn kinds() -> std::collections::BTreeMap<String, sse_core::QuantityKind> {
@@ -278,7 +291,10 @@ pub fn kinds() -> std::collections::BTreeMap<String, sse_core::QuantityKind> {
                     id: p.kind.clone(),
                     dim: p.dim,
                     range: None,
-                    description: String::new(),
+                    description: PORT_SAYS
+                        .iter()
+                        .find(|(k, _)| *k == p.kind)
+                        .map_or(String::new(), |(_, says)| (*says).into()),
                 });
         }
     }
