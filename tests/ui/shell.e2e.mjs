@@ -342,8 +342,27 @@ try {
         await p.goto(url + "#chart");
         await p.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
         await desk(p, "Edit");
+        // Where the card's fields stand, frame by frame from the moment it opens: they never move under a press as the
+        // picture above them settles. The "why?" press below failed in Firefox (4, 7 and 22 Dec 2026) when "Drawing Tarn"
+        // gave way to one line 250 ms after the card opened and the fields jumped up 205 px between aim and press.
+        await p.evaluate(() => {
+          const at = (globalThis.__fieldAt = []);
+          const look = () => {
+            const card = document.querySelector("section[aria-label='Tarn']");
+            const field = [...(card?.querySelectorAll(".field") ?? [])].find((f) => /^surface/i.test(f.textContent.trim()));
+            if (field) {
+              const y = field.offsetTop - card.offsetTop;
+              if (at.at(-1) !== y) at.push(y);
+            }
+            requestAnimationFrame(look);
+          };
+          look();
+        });
         await p.locator("[role=button][aria-label^='Tarn']").click();
         await p.waitForSelector("section[aria-label='Tarn']");
+        await p.locator("section[aria-label='Tarn'] [data-no-surface]").waitFor();
+        const stood = await p.evaluate(() => globalThis.__fieldAt);
+        assert.equal(stood.length, 1, `${name} ${theme} ${form}: the card's surface field moved after the card opened (${stood.join(" → ")} px down it)`);
         if (form === "phone") {
           const w = await p.evaluate(() => document.scrollingElement.scrollWidth);
           phone[theme] = w;
@@ -352,8 +371,8 @@ try {
         }
         if (form === "desktop") {
           await p.locator("section[aria-label='Tarn'] .field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i }).click();
-          // Red in Firefox only on CI (4 and 7 Dec 2026), never reproduced: when the formula never shows, say what the card
-          // holds (no explanation open, one still asking the kernel, or a refusal), so the next red names its cause.
+          // When the formula never shows, say what the card holds (no explanation open, one still asking the kernel, or a
+          // refusal), so a red names its cause.
           await p.locator("[role=region][aria-label^='Why'] .formula").waitFor().catch(async (e) => {
             const seen = await p.evaluate(() => ({
               card: [...document.querySelectorAll(".area-card section[aria-label]")].map((s) => s.getAttribute("aria-label")).join(", ") || "none",
