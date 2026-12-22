@@ -17,6 +17,8 @@
 import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
 import { brightnessAt, heightAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
+import type { DustGrain } from "./gpu-light-cloud.ts";
+import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
 /** The view bands light is seen in (the sheet's view rows that some light row names; Mag is a field, not light). */
@@ -59,9 +61,9 @@ export const GALAXY_SHAPES = {
    * this power, so most of the disc is clear and the clouds are dark. */
   lane_rd: 0.14,
   lane_width_rd: 0.05,
-  lane_share: 0.9,
+  lane_share: 0.7,
   dust_clump_rd: [0.45, 0.2, 0.1],
-  dust_power: 6,
+  dust_power: 4,
   /** The clouds are drawn out along the arms this far each way (feathers and spurs, La Vigne et al. 2006). */
   dust_strand_rd: 0.3,
   dust_cell_rd: 0.11,
@@ -69,6 +71,31 @@ export const GALAXY_SHAPES = {
   dust_narrow: 0.45,
   /** The dust layer's height, kpc: thinner than the old stars, as measured edge on (Xilouris et al. 1999: about half). */
   dust_kpc: 0.12,
+  /** Young stars are born in clusters, and hot ones light the gas round them into separate knots (Alex, 22 Dec 2026, with
+   * Hubble's NGC 4414 and M51: "was hoping for more like these"). About this many of each over the disc, each ring's own
+   * by its share of the young light; their light is spread so every decade of brightness holds the same sum (number
+   * against brightness as L^-2: Zhang and Fall 1999 for young clusters' masses; M51's hydrogen knots are L^-2.25 bright
+   * and L^-1.42 faint, Lee, Hwang and Lee 2011). */
+  clusters: 9000,
+  knots: 5000,
+  /** The share of the young light in clusters (the rest has drifted apart), and of the glow in knots (the rest is spread,
+   * from ionising light that leaks out of them): our own choice. */
+  cluster_share: 0.45,
+  glow_knots: 0.6,
+  /** How much bluer the clusters are than the young light as a whole (blue up and red down by this share). */
+  cluster_blue: 0.3,
+  /** From the faintest to the brightest, and the widths of a middling one, in scale lengths: brighter is wider, by the
+   * cube root of its light. */
+  cluster_span: 200,
+  cluster_rd: 0.006,
+  knot_rd: 0.0085,
+  /** They come in families: this many to one, strewn this far about its middle (scale lengths). */
+  family: 7,
+  family_rd: 0.055,
+  /** How far they stray from the crest (its half-widths), and how far inside it the knots lie, next to the lane they are
+   * born in. */
+  stray: 1.1,
+  knot_in: 0.35,
   /** Scale heights, kpc: young stars, the old thin disc, and the thick disc the history built (Bland-Hawthorn and
    * Gerhard 2016). */
   young_kpc: 0.1,
@@ -206,6 +233,8 @@ export interface GalaxyDust {
   shape: Float32Array;
   /** Optical depth through the middle of a round cloud of width sigma, in what the picture's r, g and b show. */
   depth: Float32Array;
+  /** Its fine threads, laid along the arms (galaxy-strands.ts). */
+  grain: DustGrain;
   /** Each cloud's whole V optical depth over its area, kpc²; the sum is the rings' own. */
   area: Float64Array;
 }
@@ -237,6 +266,8 @@ interface Emit {
   c: [number, number, number, number, number, number];
   out: number;
   rgb: [number, number, number];
+  /** The picture's own weight on it (a telescope's hydrogen filter); its light as metered stays `out`. */
+  boost?: number;
   /** How much brighter it shines than it is seen, per channel: what the dark clouds in front take back. */
   lift?: [number, number, number];
 }
@@ -250,6 +281,47 @@ function discCov(phi: number, sr: number, st: number, sz: number): Emit["c"] {
   return [a * c * c + b * s * s, a * s * s + b * c * c, sz * sz, (a - b) * c * s, 0, 0];
 }
 
+/** A colour at luminance 1 made bluer by a share, its luminance kept. */
+function bluer(c: readonly [number, number, number], by: number): [number, number, number] {
+  const r = c[0] * (1 - by);
+  const b = c[2] * (1 + by);
+  return [r, (1 - 0.2126 * r - 0.0722 * b) / 0.7152, b];
+}
+
+/** A keyed draw, 0 to 1. */
+function keyed(seed: number, i: number, k: number): number {
+  let v = Math.imul(i + 1, 374761393) ^ Math.imul(k + 1, 668265263) ^ Math.imul(seed, 2246822519);
+  v = Math.imul(v ^ (v >>> 13), 1274126177);
+  v = Math.imul(v ^ (v >>> 15), 2654435761);
+  return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * A space telescope's picture in place of the eye's (Alex, 22 Dec 2026: "right wavelengths enabled (they should be by
+ * default) as this is what people expect to see"). Only what its filters do, and none of it moves light about:
+ * - `line`: hydrogen's red line has its own narrow filter, and that exposure is laid over the broad ones at the same
+ *   weight for starlight, so the line stands this much stronger against the stars (the broad filter's width over the
+ *   narrow one's: Hubble's F555W and F658N).
+ * - `filters_um`: its red, green and blue filters (F814W, F555W, F435W) stand further apart than the eye's cones, so the
+ *   same star shows more colour. Starlight's colour runs with 1/wavelength, so what the eye sees between its own blue
+ *   and red (`eye_um`) is carried on to theirs.
+ * - `white`: sunlight is white (blue over red in the Sun's own light, 5772 K, as a screen shows it), as astronomers'
+ *   pictures are commonly balanced.
+ * - `dust`: what dust takes in those filters over what it takes in green (Cardelli, Clayton and Mathis 1989).
+ */
+export const TELESCOPE = { line: 15, filters_um: [0.814, 0.555, 0.435], eye_um: [0.61, 0.45], white: 0.8, dust: [0.6, 1, 1.32] } as const;
+
+/** Starlight's colour through the telescope's three filters, at a luminance of 1. */
+export function telescopeColour(c: readonly [number, number, number]): [number, number, number] {
+  if (!(c[0] > 0 && c[2] > 0)) return [...c];
+  const [i, v, b] = TELESCOPE.filters_um;
+  const slope = Math.log(c[2] / c[0] / TELESCOPE.white) / (1 / TELESCOPE.eye_um[1] - 1 / TELESCOPE.eye_um[0]);
+  const red = Math.exp(slope * (1 / i - 1 / v));
+  const blue = Math.exp(slope * (1 / b - 1 / v));
+  const y = 0.2126 * red + 0.7152 + 0.0722 * blue;
+  return [red / y, 1 / y, blue / y];
+}
+
 /** Weights normalised so they sum to 1 (all equal if none is positive). */
 function normalise(w: number[]): number[] {
   const s = w.reduce((a, v) => a + Math.max(0, v), 0);
@@ -260,7 +332,7 @@ function normalise(w: number[]): number[] {
  * The galaxy's emitters in a band, from the chart (arms, bar, marks) and its light node. Deterministic: the same chart
  * and node give the same emitters on every device.
  */
-export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible"): GalaxyLightCloud {
+export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean } = {}): GalaxyLightCloud {
   const S = GALAXY_SHAPES;
   const rd = Math.max(chart.disc_kpc, 0.1);
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
@@ -311,7 +383,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     };
   };
   const slope = { young: profile(true), old: profile(false) };
-  const dust = dustOf(chart, light, band, { rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi) });
+  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi) });
   // A ring's light comes from the kernel already dimmed by its dust spread evenly. The dark clouds now take light away
   // where they are, so each population is lifted, channel by channel, by what they take on average seen face on: the
   // ring's light as seen stays the kernel's, and the clouds only move it (dark in the lanes, brighter between).
@@ -323,11 +395,54 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       const e = out[i]!;
       const t = dust.through(e.x, e.y);
       whole += e.out;
-      for (let k = 0; k < 3; k++) seen[k]! += e.out * 0.5 * (1 + Math.exp(-t * dust.ratio[k]!));
+      for (let k = 0; k < 3; k++) seen[k]! += e.out * 0.5 * (1 + throughStrands(t * dust.ratio[k]!));
     }
     if (!(whole > 0)) return;
     const up = seen.map((v) => whole / v);
     for (let i = from; i < out.length; i++) out[i]!.lift = up as [number, number, number];
+  };
+  const youngAll = children.reduce((a, ch) => a + (ch.part === "ring" ? Math.max(0, partIn(ch.young, band).out) : 0), 0) || 1;
+  const line = opts.telescope ? TELESCOPE.line : 1;
+  /** Many small sources sharing `whole`, placed by the light `from`, kept between two radii. */
+  const scatter = (from: readonly Emit[], whole: number, count: number, width_rd: number, inward: number, ring: number, salt: number, rgb: Emit["rgb"], r0: number, r1: number) => {
+    const n = Math.round(count);
+    if (n < 1 || !(whole > 0)) {
+      if (whole > 0) for (const e of from.slice()) out.push({ ...e, out: whole / from.length, rgb });
+      return;
+    }
+    const sums: number[] = [];
+    let all = 0;
+    for (const e of from) sums.push((all += Math.max(0, e.out)));
+    const lot = (i: number, k: number) => keyed(seed + salt, ring * 8191 + i, k);
+    // Evenly through the shares of a dN/dL as L^-2 law: L = 1 / (1 - u (1 - 1/span)).
+    const l = Array.from({ length: n }, (_, i) => 1 / (1 - lot(i, 0) * (1 - 1 / S.cluster_span)));
+    const sum = l.reduce((a, v) => a + v, 0);
+    for (let i = 0; i < n; i++) {
+      const home = Math.floor(i / S.family);
+      const want = lot(home, 5) * all;
+      let a = 0;
+      let b = sums.length - 1;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        sums[m]! < want ? (a = m + 1) : (b = m);
+      }
+      const e = from[a]!;
+      // A Gaussian stray with the parent's own shape on the disc.
+      const g = S.stray * Math.sqrt(-2 * Math.log(1 - 0.999 * lot(home, 6)));
+      const t = 2 * Math.PI * lot(home, 7);
+      const near = S.family_rd * rd * Math.sqrt(-2 * Math.log(1 - 0.999 * lot(i, 2)));
+      const turn = 2 * Math.PI * lot(i, 3);
+      const sx = Math.sqrt(e.c[0]);
+      const k = e.c[3] / sx;
+      const x = e.x + g * Math.cos(t) * sx + near * Math.cos(turn);
+      const y = e.y + g * (Math.cos(t) * k + Math.sin(t) * Math.sqrt(Math.max(0, e.c[1] - k * k))) + near * Math.sin(turn);
+      // Back inside its own ring, so a ring's light stays in the ring.
+      const r = Math.hypot(x, y) || 1e-6;
+      const back = (Math.max(r0, Math.min(r1, r)) - inward) / r;
+      const f = back > 0 ? back : 1;
+      const w = width_rd * rd * Math.cbrt(l[i]!);
+      out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * (lot(i, 4) - 0.5), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
+    }
   };
   for (const ch of children) {
     if (ch.part !== "ring") continue;
@@ -392,7 +507,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       const crest = crestIn(dense, r0, r1);
       if (crest.length > 0 && c > 0) {
         const share = Math.min(0.8, (young ? S.young_arm : S.old_arm) * c) * (1 - laid);
-        const across = half * (young ? S.young_arm_width : 1);
+        const across = half * (young ? S.young_arm_width : 1.6);
         const cw = normalise(crest.map((p) => (young ? Math.pow(Math.max(0, 1 - S.clump_depth + S.clump_depth * 2 * cloud(p.x, p.y)), S.young_power) : 1) * brightnessAt(sc, p.r, p.phi) * ragged(p.x, p.y, p.r)));
         for (let i = 0; i < crest.length; i++) {
           const p = crest[i]!;
@@ -416,21 +531,29 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         if (!(share > 0)) continue;
         out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, hz), out: share * total, rgb });
       }
+      // Clusters: the young light just laid gives up a share of itself to many small bright ones, each placed at random
+      // where that light lies (so they follow the arms, the clouds and the marks) and strayed a little from it.
+      const from = young ? out.slice(firstPop) : [];
+      if (young) {
+        for (const e of from) e.out *= 1 - S.cluster_share;
+        // The youngest are the bluest and still together: what the clusters have over the rest in blue, the rest lacks.
+        const hot = band === "visible" ? bluer(rgb, S.cluster_blue) : rgb;
+        const rest = rgb.map((v, k) => (v - S.cluster_share * hot[k]!) / (1 - S.cluster_share)) as Emit["rgb"];
+        for (const e of from) e.rgb = rest;
+        scatter(from, S.cluster_share * total, S.clusters * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1);
+      }
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
-      // lies where its young light lies: each young emitter gains the same share of the glow, its colour the two
-      // lights mixed by lumens. Hα is the eye's only strong line here, so the arms' knots turn pink.
+      // lies where its young light lies: most in small separate knots just inside the crest, the rest spread as the
+      // young stars that have drifted are. Hα is the eye's only strong line here, so the knots are pink.
       const g = young && band === "visible" ? glowIn(ch.glow) : null;
       if (g) {
         disc += g.out;
         glowed += g.out;
-        const k = g.out / total;
-        for (let i = firstPop; i < out.length; i++) {
-          const e = out[i]!;
-          const add = e.out * k;
-          const sum = e.out + add;
-          e.rgb = [(e.out * e.rgb[0] + add * g.rgb[0]) / sum, (e.out * e.rgb[1] + add * g.rgb[1]) / sum, (e.out * e.rgb[2] + add * g.rgb[2]) / sum];
-          e.out = sum;
-        }
+        const each = ((1 - S.glow_knots) * g.out) / ((1 - S.cluster_share) * total);
+        for (const e of from) if (e.out > 0) out.push({ ...e, out: e.out * each, rgb: g.rgb, boost: line });
+        const n = out.length;
+        scatter(from, S.glow_knots * g.out, S.knots * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
+        for (let i = n; i < out.length; i++) out[i]!.boost = line;
       }
       lift(firstPop);
     }
@@ -482,6 +605,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   const shape = new Float32Array(6 * n);
   const lum = new Float64Array(n);
   let reach = 0;
+  const tint = opts.telescope && band === "visible" ? telescopeColour : (c: Emit["rgb"]) => c;
   for (let i = 0; i < n; i++) {
     const e = out[i]!;
     at.set([e.x, e.y, e.z], 3 * i);
@@ -495,7 +619,10 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     const sm = s * KPC_M;
     const i0 = e.out / (8 * Math.PI * Math.PI * sm * sm);
     const up = e.lift ?? [1, 1, 1];
-    rgb.set([e.rgb[0] * i0 * up[0], e.rgb[1] * i0 * up[1], e.rgb[2] * i0 * up[2]], 3 * i);
+    // A line is one filter's colour already.
+    const c3 = e.boost ? e.rgb : tint(e.rgb);
+    const b = i0 * (e.boost ?? 1);
+    rgb.set([c3[0] * b * up[0], c3[1] * b * up[1], c3[2] * b * up[2]], 3 * i);
     lum[i] = e.out;
     reach = Math.max(reach, Math.hypot(e.x, e.y, e.z) + 2 * s);
   }
@@ -519,6 +646,7 @@ function pitchOf(chart: GalaxyChart): number {
 }
 
 interface DustShape {
+  telescope: boolean;
   rd: number;
   seed: number;
   dense: [number, number][][];
@@ -536,7 +664,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   if (!d) return null;
   // What the node says of this band: a depth for each screen channel, one for the whole band, or nothing.
   const said = (d as Partial<Record<GalaxyBand, number | readonly [number, number, number]>>)[band] ?? 0;
-  const ratio: [number, number, number] = typeof said === "number" ? [said, said, said] : [...said];
+  const ratio: [number, number, number] = typeof said === "number" ? [said, said, said] : q.telescope ? [said[1] * TELESCOPE.dust[0], said[1], said[1] * TELESCOPE.dust[2]] : [...said];
   if (!(ratio[0] > 0)) return null;
   const { rd, seed } = q;
   const clouds: { x: number; y: number; z: number; c: Emit["c"]; area: number }[] = [];
@@ -601,7 +729,8 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   }
   const n = clouds.length;
   if (n === 0) return null;
-  const cloud: GalaxyDust = { at: new Float32Array(3 * n), sigma: new Float32Array(n), shape: new Float32Array(6 * n), depth: new Float32Array(3 * n), area: new Float64Array(n) };
+  const grain: DustGrain = { tile: { bytes: strandTile().bytes, size: STRAND_SIZE, top: STRANDS.top }, round: STRANDS.round, across: STRANDS.across, pitch, finer: STRANDS.finer, layings: STRANDS.layings };
+  const cloud: GalaxyDust = { grain, at: new Float32Array(3 * n), sigma: new Float32Array(n), shape: new Float32Array(6 * n), depth: new Float32Array(3 * n), area: new Float64Array(n) };
   // Binned by place, so the depth in front of a point sums only what is near it.
   const bin = 0.5 * rd;
   const bins = new Map<string, number[]>();
@@ -718,6 +847,8 @@ export function lightFacePicture(cloud: GalaxyLightCloud, width: number, outer_k
         for (let c = 0; c < 3; c++) deep[o + c]! += d.depth[3 * i + c]! * keep * g;
       });
     }
+  // The light through it, its dust in threads finer than a pixel here.
+  if (deep) for (let i = 0; i < deep.length; i++) deep[i] = throughStrands(deep[i]!);
   for (let i = 0; i < cloud.lum.length; i++) {
     const xx = Math.max(cloud.shape[6 * i]!, (0.5 * px) ** 2);
     const yy = Math.max(cloud.shape[6 * i + 1]!, (0.5 * px) ** 2);
@@ -727,7 +858,7 @@ export function lightFacePicture(cloud: GalaxyLightCloud, width: number, outer_k
     const keep = (cloud.sigma[i]! * cloud.sigma[i]!) / Math.sqrt(det);
     const behind = 0.5 - 0.5 * Math.tanh(cloud.at[3 * i + 2]! / 0.3);
     splat(cloud.at[3 * i]!, cloud.at[3 * i + 1]!, xx, yy, xy, det, (o, g) => {
-      for (let c = 0; c < 3; c++) lin[o + c]! += cloud.rgb[3 * i + c]! * keep * g * (deep ? 1 - behind + behind * Math.exp(-deep[o + c]!) : 1);
+      for (let c = 0; c < 3; c++) lin[o + c]! += cloud.rgb[3 * i + c]! * keep * g * (deep ? 1 - behind + behind * deep[o + c]! : 1);
     });
   }
   let hi = 0;

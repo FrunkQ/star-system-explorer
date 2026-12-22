@@ -9,7 +9,7 @@ import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraMode, type CameraSetting } from "./camera.ts";
-import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
+import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, TELESCOPE_LENS, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
 export type ViewStyle = (typeof VIEW_STYLES)[number];
@@ -136,6 +136,10 @@ export interface ViewControlsSpec {
   /** Whether True here shades worlds by the lens's relief (raised relief, design 3.0). Left out: it draws true slopes
    * only and offers no Relief control, so the control never promises what the picture does not do. */
   relief?: boolean;
+  /** The lens True opens on here in visible light, where that is not the eye: a galaxy is only ever seen through a
+   * telescope (Alex, 22 Dec 2026: "this is what people expect to see"). The eye is one press away, and a viewer who
+   * presses it keeps it at every such level (`ViewChoice.plain`). Left out: the eye. */
+  lens?: string;
   /** Whether its Wireframe draws the four looks (WF1, wire-look.ts). Left out: it does wherever it draws Wireframe. A
    * string: it draws Lines only, and why; the button neither cycles nor names a look there. */
   wireLooks?: Can;
@@ -170,6 +174,9 @@ export interface ViewChoice {
   /** The lens (LN1): how the picture is seen, an id from the one list (view-lens.ts) or the id of the carried `blend`.
    * Left out: the chart's own colours, which 3D and True show as the eye sees. */
   lens?: string;
+  /** At a level that opens on a lens of its own (`ViewControlsSpec.lens`), show the eye instead: the viewer pressed it
+   * there. Left out: the level's own lens. */
+  plain?: boolean;
   /** The lens last used under each entry of the band switch, so a press on a band comes back to it. */
   lenses?: Partial<Record<BandPick, string>>;
   /** Kept before LN1 (the Band switch): read, never written. A choice with a lens ignores it. */
@@ -226,7 +233,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -304,12 +311,14 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // The lens (LN1): the chosen one where this view can draw it in this style, else Visible's first that it can (the
   // chart's own colours on a chart, the eye elsewhere). Never another band under the chosen one's name.
   const chosen = chosenLens(choice);
-  const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && lensDrawn(l, style, drawable, compositeWhy);
+  const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && (l.id !== TELESCOPE_LENS || spec.lens === TELESCOPE_LENS) && lensDrawn(l, style, drawable, compositeWhy);
+  // The level's own lens (a telescope's, for a galaxy) in place of the eye, until the viewer asks for the eye there.
+  const own = !choice.plain && (chosen.id === SYMBOLS_LENS || chosen.id === EYE_LENS) ? viewLensById(spec.lens) : undefined;
   const plain = viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!;
   // Human eye sees visible light as a person does, whatever sensor was chosen (camera bar, Desk A: the eye holds the
   // sensor at Visible); the chosen one is kept for when the camera leaves the eye.
   const asEye = lensOn && choice.camera === "eye";
-  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : asEye ? viewLensById(EYE_LENS)! : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
+  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : asEye ? viewLensById(EYE_LENS)! : own && lensOk(own) ? own : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
   let layers: CompositeLayer[] = [];
   let composite = false;
   if (lensBand(lens) === COMPOSITE) {
@@ -391,7 +400,8 @@ export function pickLens(spec: ViewControlsSpec, choice: ViewChoice, band: BandP
   const current = band === shownBand ? o.lens.id : undefined;
   const id = nextLens(band, current, o.lensOk, { ...(choice.lenses ? { last: choice.lenses } : {}), ...(choice.blend ? { carried: choice.blend } : {}) });
   if (!id) return choice;
-  return withLens(choice, id);
+  // Coming back to Visible from another band is not asking for the eye: a level with a lens of its own shows that.
+  return withLens(choice, id, undefined, band === shownBand ? spec : undefined);
 }
 /** A choice with this lens, remembered as the last used in its band. The old band is dropped (the lens says it). */
 /** The Field switch: the magnetic field drawn round each world, on or off, in any style that draws it. */
@@ -402,9 +412,15 @@ export function withField(choice: ViewChoice, on: boolean): ViewChoice {
 /**
  * A choice with this lens, remembered as the last used in its band. The old band is dropped (the lens says it). A blend
  * of the viewer's own (or one carried from a card) goes with the choice whole (`blend`); any other lens drops it.
- * `carried` names a blend not on the list (the Sensors maker's draft, a card's).
+ * `carried` names a blend not on the list (the Sensors maker's draft, a card's). `spec`, the view it was picked in: at a
+ * level with a lens of its own, picking the eye there is kept as asking for the eye (`plain`), and picking that lens
+ * takes it back; the lens itself is the level's, so elsewhere the choice stays the eye.
  */
-export function withLens(choice: ViewChoice, id: string, carried?: ViewLens): ViewChoice {
+export function withLens(choice: ViewChoice, id: string, carried?: ViewLens, spec?: ViewControlsSpec): ViewChoice {
+  if (spec?.lens && (id === spec.lens || id === EYE_LENS)) {
+    const { plain: _p, ...c } = withLens(choice, EYE_LENS);
+    return id === EYE_LENS ? { ...c, plain: true } : c;
+  }
   const { band: _old, blend: _was, ...rest } = choice;
   const from = carried ?? choice.blend;
   const l = viewLensById(id, from);
@@ -471,6 +487,7 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(Array.isArray(v?.hudOn) && v.hudOn.every((x) => typeof x === "string") ? { hudOn: [...v.hudOn] } : {}),
       ...(typeof v?.lens === "string" && (v.lens === blend?.id || viewLenses().some((l) => l.id === v.lens)) ? { lens: v.lens, ...(blend && v.lens === blend.id ? { blend } : {}) } : (BAND_PICKS as readonly string[]).includes(String(v?.band)) ? { band: v!.band as BandPick } : {}),
       ...(readLenses(v?.lenses, blend) ? { lenses: readLenses(v?.lenses, blend)! } : {}),
+      ...(v?.plain === true ? { plain: true } : {}),
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
       ...(onStep(EV_STOPS, v?.ev) !== undefined ? { ev: onStep(EV_STOPS, v?.ev)! } : {}),
       ...(v?.camera === "eye" ? { camera: "eye" as const } : {}),
@@ -508,10 +525,10 @@ export const hudShows = (hud: boolean, layer: string): boolean => hud || !HUD_OV
 
 /** The lens part of a choice, kept for the device (LN1: one lens per device, following the viewer across levels and
  * desks until it is changed). */
-export type DeviceLens = Pick<ViewChoice, "lens" | "lenses" | "blend">;
+export type DeviceLens = Pick<ViewChoice, "lens" | "plain" | "lenses" | "blend">;
 export function deviceLens(c: ViewChoice): DeviceLens {
   const l = chosenLens(c);
-  return { lens: l.id, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend && c.blend.id === l.id ? { blend: keptBlend(c.blend) } : {}) };
+  return { lens: l.id, ...(c.plain ? { plain: true } : {}), ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend && c.blend.id === l.id ? { blend: keptBlend(c.blend) } : {}) };
 }
 /**
  * The device's kept lens (`lens`), read back. A device with none yet that kept the Light control's recipe
@@ -530,7 +547,7 @@ export function readDeviceLens(kept: string | null, oldView?: string | null, old
   const k = parse(kept);
   if (k) {
     const c = readViewChoice(JSON.stringify({ ...k, style: "chart", seen: "above" }));
-    return c.lens ? { lens: c.lens, ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend ? { blend: c.blend } : {}) } : undefined;
+    return c.lens ? { lens: c.lens, ...(c.plain ? { plain: true } : {}), ...(c.lenses ? { lenses: c.lenses } : {}), ...(c.blend ? { blend: c.blend } : {}) } : undefined;
   }
   const v = parse(oldView);
   const recipe = parse(oldLight)?.recipe;
@@ -543,6 +560,6 @@ export function readDeviceLens(kept: string | null, oldView?: string | null, old
 /** A recalled view choice with the device's lens laid over it (a recalled choice's own lens or old band gives way). */
 export function withDeviceLens(c: ViewChoice, lens: DeviceLens | undefined): ViewChoice {
   if (!lens?.lens) return c;
-  const { band: _old, blend: _was, ...rest } = c;
+  const { band: _old, blend: _was, plain: _p, ...rest } = c;
   return { ...rest, ...lens };
 }

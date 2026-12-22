@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GALAXY_SHAPES, dustOrder, galaxyLightCloud, lightFacePicture, type GalaxyDust } from "../src/galaxy-light.ts";
+import { GALAXY_SHAPES, TELESCOPE, dustOrder, galaxyLightCloud, lightFacePicture, telescopeColour, type GalaxyDust } from "../src/galaxy-light.ts";
+import { STRANDS, STRAND_SIZE, strandAt, strandTile, strandsAt, throughStrands } from "../src/galaxy-strands.ts";
 import type { GalaxyChart, GalaxyLight, GalaxyLightPart, LightPart } from "../../ui-contract/src/index.ts";
 
 // Test data, not physics: a disc of rings with old and young light, a bulge, one torn satellite's stream, two
@@ -104,7 +105,7 @@ test("the dark clouds hold exactly the rings' dust, and take back the light the 
     for (let i = 0; i < c.sigma.length; i++) {
       if (c.rgb[3 * i + k] === plain.rgb[3 * i + k]) continue; // The bulge and what lies outside the disc.
       const a = c.sigma[i]! ** 2;
-      seen += c.rgb[3 * i + k]! * a * 0.5 * (1 + Math.exp(-depthAt(d, c.at[3 * i]!, c.at[3 * i + 1]!, k)));
+      seen += c.rgb[3 * i + k]! * a * 0.5 * (1 + throughStrands(depthAt(d, c.at[3 * i]!, c.at[3 * i + 1]!, k)));
       given += plain.rgb[3 * i + k]! * a;
     }
     assert.ok(given > 0 && Math.abs(seen / given - 1) < 0.02, `channel ${k}: seen ${seen / given} of the kernel's light`);
@@ -135,6 +136,91 @@ test("a dark lane lies inside each arm, and clear disc between the clouds", () =
   between.sort((a, b) => a - b);
   assert.ok(between[90]! < 0.1, `a third of the way round is nearly clear: ${between[90]}`);
   assert.ok(between[285]! > 0.8, `and the darkest clouds are dark: ${between[285]}`);
+});
+
+test("the dust's threads move dust and never make it, lie along the arms and meet themselves round the disc", () => {
+  const { bytes, spread } = strandTile();
+  assert.equal(strandTile().bytes, bytes, "made once, one tile for every cloud");
+  const mean = (bytes.reduce((s, v) => s + v, 0) / bytes.length) * (STRANDS.top / 255);
+  assert.ok(Math.abs(mean - 1) < 2e-3, `the tile's mean is ${mean}`);
+  assert.ok(Math.abs(spread.reduce((s, v) => s + v, 0) / spread.length - 1) < 2e-3);
+  assert.ok(spread[15]! > 3 && spread[0]! < 0.4, `dark threads and clear gaps: ${spread}`);
+  // A gathered cloud lets more light by than an even one of the same dust.
+  assert.ok(throughStrands(1) > Math.exp(-1) * 1.1 && throughStrands(0) === 1);
+  // No seam: across the tile's own edge its dots differ no more than inside it.
+  const step = (a: number, b: number) => {
+    let t = 0;
+    for (let j = 0; j < STRAND_SIZE; j++) t += Math.abs(bytes[j * STRAND_SIZE + a]! - bytes[j * STRAND_SIZE + b]!);
+    return t / STRAND_SIZE;
+  };
+  let inside = 0;
+  for (let i = 0; i < 64; i++) inside += step(8 * i, 8 * i + 1) / 64;
+  assert.ok(step(STRAND_SIZE - 1, 0) < 1.6 * inside, `${step(STRAND_SIZE - 1, 0)} over the edge, ${inside} inside`);
+  // Round the back of the disc, where the angle jumps, the threads do not.
+  const pitch = 0.2;
+  for (const r of [2, 5, 9]) assert.ok(Math.abs(strandsAt(-r, 1e-7, pitch) - strandsAt(-r, -1e-7, pitch)) < 1e-3, `at ${r}`);
+  // Along a crest (r grows as e^(pitch φ)) only the tile's first axis moves.
+  const p = strandAt(3 * Math.cos(0.4), 3 * Math.sin(0.4), pitch);
+  const r2 = 3 * Math.exp(pitch * 0.5);
+  const q = strandAt(r2 * Math.cos(0.9), r2 * Math.sin(0.9), pitch);
+  assert.ok(Math.abs(q[1] - p[1]) < 1e-9 && Math.abs(q[0] - p[0]) > 0.3);
+});
+
+test("young stars are in clusters and lit gas in separate knots, bright ones few and faint ones many", () => {
+  const glowing = rings.map((r) => (r.part === "ring" ? { ...r, glow: { ionising_per_s: 1e52, power_w: r.young.seen_w, seen_w: 0.1 * r.young.seen_w, linear_srgb: [1, 0.03, 0.22] as [number, number, number], lines: [] } } : r));
+  const c = galaxyLightCloud(chartOf([]), { ...light().light, children: [...glowing, bulge] } as GalaxyLight);
+  // The knots: round compact emitters in the glow's own red (the spread glow is flat and far wider).
+  const compact = (i: number) => c.shape[6 * i] === c.shape[6 * i + 2] && c.sigma[i]! < 0.06 * 3;
+  const knots: number[] = [];
+  let glow = 0;
+  for (let i = 0; i < c.lum.length; i++) {
+    if (!(c.rgb[3 * i]! > 10 * c.rgb[3 * i + 1]!)) continue;
+    glow += c.lum[i]!;
+    if (compact(i)) knots.push(c.lum[i]!);
+  }
+  const held = knots.reduce((s, v) => s + v, 0);
+  assert.ok(knots.length > 2000, `${knots.length} knots`);
+  assert.ok(Math.abs(held / glow - GALAXY_SHAPES.glow_knots) < 1e-6, `knots hold ${held / glow} of the glow`);
+  knots.sort((a, b) => b - a);
+  const top = knots.slice(0, Math.round(knots.length / 20)).reduce((s, v) => s + v, 0) / held;
+  assert.ok(top > 0.25, `the brightest twentieth holds ${top}`);
+  // Near the arms, not spread over the disc evenly.
+  const crest = [spiral(0), spiral(Math.PI)].flat().map(([r, a]) => [r * Math.cos(a), r * Math.sin(a)]);
+  let near = 0;
+  let all = 0;
+  for (let i = 0; i < c.lum.length; i++) {
+    const [x, y] = [c.at[3 * i]!, c.at[3 * i + 1]!];
+    if (!compact(i) || Math.hypot(x, y) < 5 || Math.hypot(x, y) > 11) continue;
+    all += c.lum[i]!;
+    if (crest.some(([a, b]) => Math.hypot(a! - x, b! - y) < 0.3 * 3)) near += c.lum[i]!;
+  }
+  assert.ok(near / all > 0.5, `${near / all} of the small sources' light is by a crest`);
+});
+
+test("telescope colours change the picture and never the light the meter reads", () => {
+  const lit = { ...dusty(), children: rings.map((r) => (r.part === "ring" ? { ...r, glow: { ionising_per_s: 1e52, power_w: r.young.seen_w, seen_w: 0.02 * r.young.seen_w, linear_srgb: [1, 0.03, 0.22] as [number, number, number], lines: [] } } : r)) } as GalaxyLight;
+  const eye = galaxyLightCloud(chartOf([]), lit);
+  const tel = galaxyLightCloud(chartOf([]), lit, "visible", { telescope: true });
+  assert.deepEqual(tel.lum, eye.lum);
+  assert.deepEqual(tel.at, eye.at);
+  let checked = 0;
+  for (let i = 0; i < eye.lum.length; i++) {
+    if (!(eye.rgb[3 * i]! > 10 * eye.rgb[3 * i + 1]!)) continue;
+    assert.ok(Math.abs(tel.rgb[3 * i + 1]! / eye.rgb[3 * i + 1]! / TELESCOPE.line - 1) < 0.02, "the hydrogen line stands its filter's ratio stronger");
+    checked++;
+  }
+  assert.ok(checked > 1000);
+  // Warm light warmer, hot light bluer, sunlight white, brightness kept.
+  const y = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  const old = telescopeColour([1, 0.7, 0.45]);
+  const hot = telescopeColour([0.6, 0.75, 1]);
+  const sun = telescopeColour([1, 0.9, TELESCOPE.white]);
+  assert.ok(old[0] / old[2] > 1 / 0.45 && hot[2] / hot[0] > 1 / 0.6);
+  for (const v of sun) assert.ok(Math.abs(v - 1) < 1e-9);
+  for (const v of [old, hot, sun]) assert.ok(Math.abs(y(v) - 1) < 1e-9);
+  assert.ok(tel.dust!.depth[0]! / tel.dust!.depth[1]! < eye.dust!.depth[0]! / eye.dust!.depth[1]!, "dust reddens more across wider filters");
+  // Other bands are one filter already.
+  assert.deepEqual(galaxyLightCloud(chartOf([]), lit, "infrared", { telescope: true }).rgb, galaxyLightCloud(chartOf([]), lit, "infrared").rgb);
 });
 
 test("light and dust are put in order along a way every line of sight runs against", () => {

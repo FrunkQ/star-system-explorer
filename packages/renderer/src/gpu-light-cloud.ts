@@ -9,9 +9,9 @@
 //
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, Object3D, Points, Sprite } from "three";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
-import { atan, attribute, dot, exp, float, length, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, tanh, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, tanh, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 
 /**
@@ -43,6 +43,25 @@ export interface DustCloud {
   shape: Float32Array;
   /** Optical depth in r, g and b through the middle of a round cloud of width sigma. */
   depth: Float32Array;
+  /** Fine threads inside the clouds, far smaller than they are; none: each cloud smooth. */
+  grain?: DustGrain | null;
+}
+
+/**
+ * Detail inside dark clouds, by shader (one render engine design 28.8, 28.9): one small tile that repeats, shared by
+ * every cloud, multiplies their depth dot by dot, and is laid again finer as the camera nears. Its mean is 1, so dust
+ * only moves. It is laid flat round the cloud's own z axis: `round` tiles to a turn, `across` between one turn of a
+ * spiral of this pitch (d ln r / d angle) and the next. All numbers are the caller's.
+ */
+export interface DustGrain {
+  /** A square of one byte a dot, `size` on a side, 255 standing for `top` times the mean. One object is one texture. */
+  tile: { bytes: Uint8Array; size: number; top: number };
+  round: number;
+  across: number;
+  pitch: number;
+  /** Each finer laying is this many times smaller (whole), and how many there are. */
+  finer: number;
+  layings: number;
 }
 
 export interface LightCloud {
@@ -105,6 +124,7 @@ interface Built {
   uToward: { value: Vector3 };
   uHalf: { value: number };
   uAlpha: { value: number };
+  uEye: { value: Vector3 };
 }
 
 export interface LightClouds {
@@ -115,6 +135,22 @@ export interface LightClouds {
 
 export function makeLightClouds(): LightClouds {
   const built = new Map<string, Built>();
+  // One texture a tile, however many clouds share it.
+  const tiles = new Map<Uint8Array, DataTexture>();
+  const tileOf = (t: DustGrain["tile"]) => {
+    let x = tiles.get(t.bytes);
+    if (!x) {
+      x = new DataTexture(t.bytes as Uint8Array<ArrayBuffer>, t.size, t.size, RedFormat, UnsignedByteType);
+      x.wrapS = x.wrapT = RepeatWrapping;
+      x.magFilter = LinearFilter;
+      x.minFilter = LinearMipmapLinearFilter;
+      x.generateMipmaps = true;
+      x.unpackAlignment = 1;
+      x.needsUpdate = true;
+      tiles.set(t.bytes, x);
+    }
+    return x;
+  };
   const build = (c: LightCloud): Built => {
     const uScale = uniform(1);
     const uPoint = uniform(1);
@@ -133,6 +169,7 @@ export function makeLightClouds(): LightClouds {
     const uToward = uniform(new Vector3(0, 0, 1));
     const uHalf = uniform(1);
     const uAlpha = uniform(1);
+    const uEye = uniform(new Vector3());
     // The layer this sprite draws: each sprite its own, one material between them.
     const uLayer = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { layer?: number } | undefined)?.layer ?? 0);
     const along = (at: Node<"vec3">) => tanh(dot(at, uToward).div(uHalf)).mul(0.5).add(0.5).mul(DUST_LAYERS - 1);
@@ -185,6 +222,35 @@ export function makeLightClouds(): LightClouds {
     const pixAt = (at: Node<"vec3">) =>
       // A pixel's width at this depth: narrower axes are drawn this wide, their light (or dust) kept.
       max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9)).mul(uPix).mul(0.7).div(uSize);
+
+    /** How thick the threads are here over the mean: where this line of sight crosses the cloud's own flat middle. */
+    const threads = (g: DustGrain, height: Node<"float">, wide: Node<"float">): Node<"float"> => {
+      const mv = modelViewMatrix as unknown as { [i: number]: { xyz: Node<"vec3"> } };
+      // From the eye to this dot of the sprite, in the cloud's own axes and units.
+      const ray = vec3(dot(mv[0]!.xyz, positionView), dot(mv[1]!.xyz, positionView), dot(mv[2]!.xyz, positionView)).div(uSize.mul(uSize)).toVar();
+      const far = length(ray).toVar();
+      const dz = select(ray.z.lessThan(0), ray.z.min(-1e-9), ray.z.max(1e-9));
+      const slack = wide.div(max(far, float(1e-9)));
+      const t = float(1).add(clamp(height.sub(uEye.z).div(dz).sub(1), slack.negate(), slack));
+      const p = uEye.add(ray.mul(t)).toVar();
+      const r = max(length(p.xy), float(1e-6)).toVar();
+      const TURN = 2 * Math.PI;
+      const phi = atan(p.y, p.x).div(TURN);
+      const spiral = log(r).div(TURN * g.pitch);
+      // Off the flat middle (seen edge on) the height counts too, so the threads stand up out of the plane.
+      const up = p.z.sub(height).div(r.mul(TURN)).mul(2);
+      const at = vec2(phi.add(up).mul(g.round), spiral.sub(phi).add(up).mul(g.across)).toVar();
+      // The tile's dots to a pixel, worked out (not differenced: the angle jumps where it comes round).
+      const steep = Math.max(g.round, g.across / Math.abs(g.pitch));
+      const level = log2(max(far.mul(t).mul(uPix).div(uSize).mul(steep * g.tile.size).div(r.mul(TURN)), float(1e-6))).toVar();
+      const tex = tileOf(g.tile);
+      let out: Node<"float"> = float(1);
+      for (let k = 0; k < g.layings; k++) {
+        const f = g.finer ** k;
+        out = out.mul(texture(tex, at.mul(f).add(0.37 * k)).level(max(level.add(Math.log2(f)), float(0))).r.mul(g.tile.top));
+      }
+      return out;
+    };
 
     let glow: Sprite[] = [];
     let dust: Sprite[] = [];
@@ -249,7 +315,8 @@ export function makeLightClouds(): LightClouds {
       const inside = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1));
       const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside));
       // A cloud of light fading out takes its dust's hold on what is behind with it.
-      const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).negate());
+      const grain = dark.grain ? threads(dark.grain, varying(at.z), varying(major)) : float(1);
+      const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).mul(grain).negate());
       m.colorNode = vec4(mix(vec3(1, 1, 1), through, uAlpha), float(1));
       dust = sprites(geo, m, nd, Array.from({ length: DUST_LAYERS - 1 }, (_, k) => k + 0.5));
     }
@@ -265,7 +332,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uEye };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -292,6 +359,7 @@ export function makeLightClouds(): LightClouds {
         b.uSize.value = Math.max(1e-30, c.size ?? 1);
         if (c.order) (b.uToward.value.set(...c.order.toward), (b.uHalf.value = Math.max(1e-30, c.order.half)));
         b.uAlpha.value = a;
+        b.uEye.value.set(...c.origin);
         for (const o of [...b.glow, ...b.dust, b.stars]) {
           if (!o) continue;
           o.position.set(-c.origin[0], -c.origin[1], -c.origin[2]);
@@ -307,6 +375,8 @@ export function makeLightClouds(): LightClouds {
     dispose() {
       built.forEach(drop);
       built.clear();
+      for (const t of tiles.values()) t.dispose();
+      tiles.clear();
     },
   };
 }

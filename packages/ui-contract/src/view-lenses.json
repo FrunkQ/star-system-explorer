@@ -18,6 +18,47 @@
    "why": "A chart is a diagram: its colours are its key. Choose another lens to paint each mark by its light."
   },
   {
+   "id": "telescope",
+   "name": "Telescope",
+   "mode": "camera",
+   "layers": [
+    {
+     "source": {
+      "from_m": 7e-07,
+      "to_m": 9.6e-07
+     },
+     "colour": "#ff0000",
+     "label": "Near-infrared filter (F814W) as red"
+    },
+    {
+     "source": {
+      "from_m": 4.6e-07,
+      "to_m": 6.2e-07
+     },
+     "colour": "#00ff00",
+     "label": "Yellow-green filter (F555W) as green"
+    },
+    {
+     "source": {
+      "from_m": 3.6e-07,
+      "to_m": 4.9e-07
+     },
+     "colour": "#0000ff",
+     "label": "Blue filter (F435W) as blue"
+    },
+    {
+     "source": {
+      "from_m": 6.545e-07,
+      "to_m": 6.623e-07
+     },
+     "colour": "#ff0838",
+     "label": "Hydrogen's red line (F658N), added in its own colour"
+    }
+   ],
+   "legend": "A galaxy as Hubble photographs it: broad blue, green and near-infrared filters, with hydrogen's red glow taken through its own narrow filter and added. Real light, stronger colour than the eye sees.",
+   "why": "This is how nearly every picture of a galaxy you have seen was made. The hydrogen filter lets through one line and little starlight, so clouds lit by new stars stand out pink. To an eye beside it the same galaxy is grey and the pink is all but gone: press Visible again for that."
+  },
+  {
    "id": "eye",
    "name": "Eye",
    "mode": "eye",

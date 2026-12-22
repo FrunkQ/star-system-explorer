@@ -21,7 +21,7 @@
   import SensorPanel from "./SensorPanel.svelte";
   import HudFields from "./HudFields.svelte";
   import { opensFrom } from "./motion.ts";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -116,7 +116,7 @@
   // ---- The sensor: one stepper along the spectrum, its name opening the panel ----
   const prev = $derived(set.mode === "eye" ? null : sensorStep(o.lens, -1, o.lensOk));
   const next = $derived(set.mode === "eye" ? null : sensorStep(o.lens, 1, o.lensOk));
-  const stepTo = (id: string | null) => id && onchange(withLens(choice, id));
+  const stepTo = (id: string | null) => id && onchange(withLens(choice, id, undefined, lensBand(o.lens) === "visible" ? spec : undefined));
   const sensorWord = $derived(o.fieldOn ? "Magnetic field" : sensorName(o.lens));
 
   // ---- What the postcard would carry, said in one line ----
