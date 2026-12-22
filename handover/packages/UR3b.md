@@ -21,6 +21,10 @@ that split and pass the camera, is in UR3c.md, the same pull request.
 - A lens, "Telescope" (`view-lenses.json`): Hubble's broad blue, green and near-infrared filters, and hydrogen's line
   through its own. A view says it opens on it (`ViewControlsSpec.lens`), and it is offered only there: the galaxy.
 - The eye is one press away (Visible again, or See as the eye), is kept for that level, and changes no other level.
+- **Each level remembers its own lens** (Alex, 22 Dec 2026: "each level may have a different lens default - will be good
+  if they are remembered by level"). `levelLens` in `view-controls.ts`: the lens last chosen at that level, on any desk,
+  else its default (`ViewControlsSpec.lens`, or the eye). Until now one lens followed the viewer everywhere. A blend put
+  on the view in the Workshop, which has no level, is taken by the next level opened.
 - The meter, the shutter and the words about brightness still read the eye's light.
 - Left for UR4: Galaxies nearby, where the other galaxies are type pictures in the eye's colours.
 

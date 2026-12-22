@@ -46,7 +46,17 @@ try {
     await gm.locator(`[data-galaxy-band='${id}']`).waitFor({ timeout: 20000 });
     await shot(gm, `v9t-galaxy-true-${id}`);
   }
+  // Each level keeps its own lens (Alex, 22 Dec 2026): radio here is not radio at the system, and is still here on return.
+  const sensor = (id) => gm.waitForFunction((want) => document.querySelector("[data-camera-bar]")?.getAttribute("data-sensor") === want, id, { timeout: 20000 });
+  await sensor("radio");
+  await drive(gm, "scale", { scale: "system" });
+  await sensor("eye");
+  await drive(gm, "scale", { scale: "galaxy" });
+  await sensor("radio");
+  await about.click();
+  await gm.locator("[data-galaxy-band='radio']").waitFor({ timeout: 20000 });
   await view(gm, "Lens", "Visible");
+  await sensor("telescope");
   await view(gm, "Seen from", "Edge-on");
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
   await shot(gm, "v9t-galaxy-true-edge");

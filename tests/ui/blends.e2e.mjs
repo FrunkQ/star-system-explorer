@@ -90,13 +90,13 @@ try {
 
   // The choice carries it whole, as a postcard does: the view choice this device keeps, opened on another device that
   // has never had the blend, still draws it.
-  const kept = await gm.evaluate(() => ({ view: localStorage.getItem("sse4.view"), lens: localStorage.getItem("sse4.lens") }));
-  assert.match(kept.lens, /"blend":\{"id":"blend-test-glow"/, "the device's kept lens carries the record");
+  const kept = await gm.evaluate(() => ({ view: localStorage.getItem("sse4.view"), lens: localStorage.getItem("sse4.lens.system") }));
+  assert.match(kept.lens, /"blend":\{"id":"blend-test-glow"/, "the level's kept lens carries the record");
   const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await other.addInitScript((k) => {
     if (!sessionStorage.getItem("seeded")) {
       localStorage.setItem("sse4.view", k.view);
-      localStorage.setItem("sse4.lens", k.lens);
+      localStorage.setItem("sse4.lens.system", k.lens);
       sessionStorage.setItem("seeded", "1");
     }
   }, kept);

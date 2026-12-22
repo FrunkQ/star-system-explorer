@@ -1,12 +1,12 @@
 // LN1 (one lens design): one record, one list, one control. The Light control's recipes and Composite's presets are
 // one list of lenses; each lives under one entry of the band switch; pressing the lit one again steps through that
-// band's lenses; the lens is kept in the view choice and one per device; a view never shows a lens it cannot draw
+// band's lenses; the lens is kept in the view choice and one per level; a view never shows a lens it cannot draw
 // under that lens's name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkLightRecipe } from "../src/light.ts";
 import { checkViewLens, lensBand, lensFromOld, lensHonesty, lensRecipe, lensesInBand, viewLenses, withViewLenses, type ViewLens } from "../src/view-lens.ts";
-import { choiceBand, chosenLens, deviceLens, pickLens, readDeviceLens, readViewChoice, viewOptions, withDeviceLens, withLens, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
+import { choiceBand, chosenLens, deviceLens, LENS_PICKED, levelLens, levelLensKey, pickLens, readDeviceLens, readViewChoice, viewOptions, withDeviceLens, withLens, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
 import { blendLenses } from "../src/view-lens.ts";
 
 const ALL: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true } };
@@ -119,7 +119,7 @@ test("the lens is kept in the view choice; choices kept before LN1 read as the l
   assert.equal(readDeviceLens(null, null, null), undefined);
 });
 
-test("one lens per device: it follows the viewer across levels and desks", () => {
+test("a kept lens is laid over whichever view choice is recalled, and nothing else moves", () => {
   const picked = withLens(at("true"), "xray");
   const kept = JSON.stringify(deviceLens(picked));
   // Another desk's or level's recalled choice, with its own old band, takes the device's lens.
@@ -128,6 +128,26 @@ test("one lens per device: it follows the viewer across levels and desks", () =>
   assert.equal(recalled.band, undefined, "the old band gives way");
   assert.equal(recalled.style, "chart", "only the lens is laid over");
   assert.deepEqual(withDeviceLens(at("chart"), undefined), at("chart"));
+});
+
+test("each level keeps its own lens: one level's choice never shows at another, and a Workshop pick goes to the next opened", () => {
+  const kept: Record<string, string> = {};
+  const load = (k: string) => kept[k] ?? null;
+  const keep = (level: string, c: ViewChoice) => (kept[levelLensKey(level)] = JSON.stringify(deviceLens(c)));
+  const GAL: ViewControlsSpec = { ...ALL, lens: "telescope" };
+  const opens = (level: string, spec: ViewControlsSpec) => viewOptions(spec, withDeviceLens(at("true", { lens: "xray" }), levelLens(load, level))).lens.id;
+  // Nothing chosen yet: each level's default, whatever the recalled view choice was last seen through.
+  assert.equal(opens("galaxy", GAL), "telescope");
+  assert.equal(opens("system", ALL), "eye");
+  // Infrared at the system stays there, and the eye asked for at the galaxy stays there.
+  keep("system", withLens(at("true"), "mid-ir"));
+  keep("galaxy", withLens(at("true"), "eye", undefined, GAL));
+  assert.equal(opens("system", ALL), "mid-ir");
+  assert.equal(opens("galaxy", GAL), "eye");
+  assert.equal(opens("world", ALL), "eye", "a level never visited is not told of the system's");
+  // Picked in the Workshop: the next level opened takes it.
+  kept[LENS_PICKED] = JSON.stringify(deviceLens(withLens(at("true"), "xray")));
+  assert.equal(opens("system", ALL), "xray");
 });
 
 test("a pack adds lenses to the one list; one that fails its check is refused with the reason", () => {

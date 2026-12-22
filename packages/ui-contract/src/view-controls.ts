@@ -523,8 +523,8 @@ export const HUD_OVERLAY_LAYERS: readonly string[] = ["grid", "unsurveyed", "dis
 /** Whether a lens layer is drawn under this HUD choice. */
 export const hudShows = (hud: boolean, layer: string): boolean => hud || !HUD_OVERLAY_LAYERS.includes(layer);
 
-/** The lens part of a choice, kept for the device (LN1: one lens per device, following the viewer across levels and
- * desks until it is changed). */
+/** The lens part of a choice, kept for each level (Alex, 22 Dec 2026: "each level may have a different lens default...
+ * will be good if they are remembered by level"; until then one lens followed the viewer everywhere). */
 export type DeviceLens = Pick<ViewChoice, "lens" | "plain" | "lenses" | "blend">;
 export function deviceLens(c: ViewChoice): DeviceLens {
   const l = chosenLens(c);
@@ -558,6 +558,18 @@ export function readDeviceLens(kept: string | null, oldView?: string | null, old
   return { lens: id };
 }
 /** A recalled view choice with the device's lens laid over it (a recalled choice's own lens or old band gives way). */
+/** The key a level's lens is kept under, the same on every desk. */
+export const levelLensKey = (level: string): string => `lens.${level}`;
+/** The key of a lens picked where there is no level (the Workshop's Sensors maker): the next level opened takes it. */
+export const LENS_PICKED = "lens";
+/**
+ * The lens a level opens on: one just picked in the Workshop, else the one last chosen at this level, else the level's
+ * own default (`ViewControlsSpec.lens`, or the eye), never what was chosen at another level. `load` is the shell's
+ * `loadPref`.
+ */
+export function levelLens(load: (key: string) => string | null, level: string): DeviceLens {
+  return readDeviceLens(load(LENS_PICKED)) ?? readDeviceLens(load(levelLensKey(level))) ?? { lens: DEFAULT_LENS };
+}
 export function withDeviceLens(c: ViewChoice, lens: DeviceLens | undefined): ViewChoice {
   if (!lens?.lens) return c;
   const { band: _old, blend: _was, plain: _p, ...rest } = c;

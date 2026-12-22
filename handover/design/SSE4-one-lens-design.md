@@ -359,7 +359,7 @@ Wireframe looks (WF1) should be built on the same view-choice pattern at the sam
    band", and the line under the picture says how finely it was drawn. Recommend yes.
 4. **A postcard shows whatever is on screen**, in any style and any lens, HUD as it stands; True with HUD off is just
    the usual case. Recommend yes. (The other choice: a postcard is always True with HUD off, whatever is on screen.)
-5. **The lens follows you** across levels and desks until you change it, one per device, always named under the
+5. (Replaced 22 Dec 2026, Alex: "each level may have a different lens default - will be good if they are remembered by level": each level opens on its own default and remembers what was last chosen there; packages/UR3b.md.) **The lens follows you** across levels and desks until you change it, one per device, always named under the
    picture. Recommend yes. (The other choice: remembered per desk and level, as Band is now.)
 6. **ANSWERED by Alex, 30 Nov 2026:** "Take a POSTCARD. Postcards are the only picture (and metadata) carrier." One
    "Take a postcard" on every view; no separate photograph; Save as PNG on the card. Section 3.8 is written to it.
