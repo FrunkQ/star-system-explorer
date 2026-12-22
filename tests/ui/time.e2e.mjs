@@ -7,7 +7,7 @@
 // campaign's now survives a reload; a date typed on the readout looks there, forwards or back, and says what it
 // understood as it is typed. On a phone the ruler fits its width.
 // On the Play desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
-// (nothing until the kernel's happenings op), and "Jump to a date…" says where it lands before it moves the campaign.
+// (nothing until the kernel's happenings op), its shuttle plans ahead without moving the campaign (UF5), and "Jump to a date…" says where it lands before it moves the campaign.
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -153,6 +153,23 @@ try {
       }
       assert.equal(await clock.locator("[data-due-none]").innerText(), "Nothing due");
       await shot("5-run-clock");
+
+      // Planning ahead (UF5): held forwards, the shuttle winds what is looked at and leaves the campaign where it is;
+      // Back to now returns. There is no way back past now.
+      const planned = clock.locator("[data-ahead-date]");
+      const shuttle = await clock.locator("[data-ahead-shuttle]").boundingBox();
+      const saved = await page.locator("[data-state-hash]").getAttribute("data-state-hash");
+      assert.equal(await planned.count(), 0, "looking at now");
+      await page.mouse.move(shuttle.x + 8, shuttle.y + shuttle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(shuttle.x + shuttle.width - 3, shuttle.y + shuttle.height / 2, { steps: 4 });
+      await page.waitForFunction(() => /Looking at Year [2-9]/.test(document.querySelector("[data-ahead-date]")?.textContent ?? ""), null, { timeout: 20000 });
+      await page.mouse.up();
+      assert.equal(await clockDate(), before, "the campaign has not moved");
+      assert.equal(await page.locator("[data-state-hash]").getAttribute("data-state-hash"), saved, "nothing was written");
+      await shot("5b-plan-ahead");
+      await clock.locator("[data-back-to-now]").click();
+      await planned.waitFor({ state: "detached" });
 
       // Jump to a date…: Cancel moves nothing; a jump of 2 weeks lands 14 days on, at the same hour.
       // After the reload the "Reopened the campaign" note sits over the clock on a phone: put it away first.

@@ -312,6 +312,15 @@ export interface PlayerContext {
   control_set?: import("./atlas/controlset.ts").ControlSet;
   /** What the GM sent this screen now (seat.ts `Shown`), or null. Read it in an effect: it changes. */
   shown?(): import("./seat.ts").Shown | null;
+  /**
+   * Set on the part that is the picture of the one frame (UF5, seat-frame.ts): it fills the frame, and hands over its
+   * words, scale and Home here instead of printing them on itself; null when it goes. Absent: the part is a box on a page.
+   */
+  frame?(fill: import("./seat-frame.ts").SeatFill | null): void;
+  /** In the frame with no other parts beside it, so its own card may be the info panel. */
+  own_card?: boolean;
+  /** The view this seat chose with the frame's chips (at Adjust and above), or null for the one that was sent. */
+  view?(): import("./view-controls.ts").ViewChoice | null;
 }
 
 export interface ViewHandle<S = SystemScene> {

@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { PLAYER_THEMES, ALL_THEMES } from "../../packages/skins/player/src/index.ts";
 import { resolveTheme } from "../../packages/skins/chart-room/src/index.ts";
 import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
+import { openCard, seatMore } from "./nav.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -30,7 +31,10 @@ try {
         const page = await browser.newPage({ viewport });
         collectErrors(page, errors, theme.id);
         await page.goto(url);
-        await page.locator("[data-view='sse.view.card'] article").waitFor();
+        await page.locator("main.grid .area").first().waitFor();
+        // On a phone the card is a sheet that waits for its tab (UF5); the theme is in More.
+        if (form === "phone") await openCard(page);
+        await seatMore(page);
         await page.getByLabel("Theme").selectOption(theme.id);
         await page.waitForFunction((id) => document.documentElement.dataset.theme === id, theme.id);
         const card = page.locator("[data-view='sse.view.card'] article");
@@ -71,6 +75,7 @@ try {
     const quiet = await ctx.newPage();
     await quiet.goto(url);
     await quiet.locator("[data-view='sse.view.card'] article").waitFor();
+    await seatMore(quiet);
     await quiet.getByLabel("Theme").selectOption("phosphor");
     await quiet.waitForFunction(() => document.querySelectorAll("[data-filter]").length > 0);
     assert.deepEqual(await quiet.locator("[data-filter]").evaluateAll((els) => els.map((e) => e.dataset.filter)), ["scanlines", "vignette"]);

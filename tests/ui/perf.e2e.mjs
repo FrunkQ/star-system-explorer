@@ -7,7 +7,7 @@
 // scroll; in the Night chart it draws with the night tokens. The players' page has the same switch (PF1b).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, seatMore } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -107,8 +107,9 @@ try {
     const p = await context.newPage();
     const errors = collectErrors(p);
     await p.goto(base + "players.html");
-    await p.locator("[data-view='sse.view.card'] article").waitFor({ timeout: 30000 });
+    await p.locator("main.grid .area").first().waitFor({ timeout: 30000 });
     assert.equal(await card(p).count(), 0, "players: off by default");
+    await seatMore(p);
     await p.locator("[data-perf-switch]").check();
     await card(p).waitFor();
     await p.waitForSelector('[data-perf] [data-chunk="drawing"]', { timeout: 20000 });
@@ -116,6 +117,7 @@ try {
     const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 0, `players phone overflows by ${over} px`);
     await card(p).getByTitle("Switch the readout off").click();
+    await seatMore(p);
     assert.equal(await p.locator("[data-perf-switch]").isChecked(), false, "× and the switch agree");
     assert.deepEqual(errors, []);
     await context.close();

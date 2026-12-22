@@ -34,6 +34,18 @@
       }
     },
     {
+      "id": "open-card",
+      "size": "phone",
+      "caption": "On a phone the landmarks wait behind this name, so the map has the screen.",
+      "target": {
+        "css": "[data-panel-tab]"
+      },
+      "turn": "Your turn: press Where to land.",
+      "done": {
+        "shows": "[data-info-panel]"
+      }
+    },
+    {
       "id": "site",
       "caption": "Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.",
       "target": {

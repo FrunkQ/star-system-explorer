@@ -10,7 +10,7 @@
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
-  import { CompositeStack, InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt } from "../../../renderer/src/index.ts";
   import { constant, frameDate, partShows, type FrameMark, announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
@@ -162,12 +162,14 @@
 
   // The one frame (UF1): the card opens on a pick and closes to a tab; the frame is handed the words, the scale, the
   // time and Home through the workspace.
-  let cardOpen = $state(true);
+  let cardOpen = $state(!onPhone());
   let picW = $state(0);
   let picH = $state(0);
+  // The card opens on a pick. On a phone it is a sheet over the picture, so only a press opens it, never the level's own
+  // first pick.
   $effect(() => {
     void picked;
-    cardOpen = true;
+    if (!onPhone()) cardOpen = true;
   });
   // Metres one pixel spans on the face-on chart: the square drawing sits in the picture's shorter side. A turned disc's
   // camera says nothing of its scale yet, so there is no bar there.
@@ -210,7 +212,7 @@
         : null,
       home: () => {
         if (chart) picked = ringAt(chart.rings, chart.sun_radius_kpc);
-        cardOpen = true;
+        cardOpen = !onPhone();
       },
     };
   });
@@ -311,7 +313,7 @@
           {:else}
           <svg viewBox="0 0 {W} {W}" role="img" aria-label="The galaxy face-on at {gyr(chart.at_gyr)}: {chart.rings.length} rings shaded by {LAYER_WORDS[layer].label.toLowerCase()}, {chart.arms.length} arms, the green band{green?.habitable ? ` from ${green.habitable[0].toFixed(1)} to ${green.habitable[1].toFixed(1)} kpc` : ' absent'}">
             {#each chart.rings as g, i (i)}
-              <circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => (picked = i)} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>
+              <circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => ((picked = i), (cardOpen = true))} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>
             {/each}
             {#if green?.habitable}
               <circle class="green" cx={f.cx} cy={f.cy} r={((green.habitable[0] + green.habitable[1]) / 2) * f.k} stroke-width={(green.habitable[1] - green.habitable[0]) * f.k} />
@@ -601,19 +603,6 @@
   .picture > .note {
     padding: 24px 24px 24px 80px;
   }
-  .card-at {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  .card-at > :global(*) {
-    pointer-events: auto;
-  }
   .pickers {
     display: flex;
     flex-direction: column;
@@ -628,20 +617,6 @@
   }
   .card-at section {
     margin-top: 10px;
-  }
-  @media (max-width: 760px) {
-    .gal {
-      position: static;
-    }
-    .picture {
-      position: relative;
-      height: 62dvh;
-    }
-    .card-at {
-      position: static;
-      display: block;
-      padding: 12px;
-    }
   }
   label {
     display: inline-flex;

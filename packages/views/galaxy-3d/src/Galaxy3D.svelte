@@ -438,6 +438,12 @@
     display: flex;
     gap: 0;
   }
+  /* On a phone the card's tab has the corner. */
+  @media (max-width: 760px) {
+    .zoom {
+      top: 64px;
+    }
+  }
   .zoom button {
     font: inherit;
     width: 32px;

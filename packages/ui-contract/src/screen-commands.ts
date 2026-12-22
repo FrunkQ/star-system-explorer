@@ -86,6 +86,8 @@ export interface ScreenSeat {
   focus(what: "ruler" | "chart"): void;
   /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
   lookAtDate(when: string): Ran;
+  /** Look ahead of the campaign's now by whole seconds, 0 to come back to it; the campaign does not move. */
+  planAhead(seconds: number): void;
   openFind(): void;
   openJourney(): void;
   // Desk, depth, lens, look.
@@ -280,6 +282,13 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     // Play keeps the campaign's one now, which only moves forward there (the clock's steps and Jump to a date).
     why: (st) => (st.desk === "run" ? "On the Play desk the campaign only moves forward: use the clock's Jump to a date, or look at another date from Explore" : null),
     run: (s, a) => s.lookAtDate(str(a, "when")),
+  },
+  {
+    id: "plan_ahead",
+    words: "On the Play desk, look ahead of the campaign's now without moving it (planning a trip); 0 comes back to now. Players' screens stay at now.",
+    args: [{ name: "seconds", kind: "number", words: "How far past the campaign's now to look, in seconds; 0 for now." }],
+    why: (st) => (st.desk !== "run" ? "Planning ahead is on the Play desk; elsewhere, look at a date" : null),
+    run: (s, a) => s.planAhead(Math.max(0, Math.round(a.seconds as number))),
   },
   { id: "focus_chart", words: "Put the keyboard on the chart.", args: [], keys: [{ key: "c" }], run: (s) => s.focus("chart") },
   { id: "find", words: "Open Find on the place line.", args: [], keys: [{ key: "/" }], run: (s) => s.openFind() },

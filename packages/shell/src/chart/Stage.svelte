@@ -211,6 +211,7 @@
     z-index: 3;
   }
   .wordsline {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -231,29 +232,43 @@
   .refining {
     color: var(--sse-accent-ink);
   }
-  /* A phone (UF5 makes the sheets): the picture keeps most of the screen and the card follows it in the page. */
+  /* A phone (UF5; design 17.9): the same frame, whole on the screen. The picture takes what the bar, this line and the
+     time leave; the rail, the card and the chips are sheets over its foot, so nothing is in the page below it. */
   @media (max-width: 760px) {
     .stage.framed {
       display: flex;
     }
-    .framed .picture {
-      flex: none;
-      height: auto;
-      overflow: visible;
-    }
     .stage.framed[data-framed] .area-chart {
-      position: relative;
-      inset: auto;
+      position: absolute;
+      inset: 0;
       height: auto;
+      padding: 0;
       border-bottom: 0;
     }
     .stage.framed[data-framed] .area-chart .fill {
       position: relative;
-      height: auto;
+      height: 100%;
       overflow: visible;
     }
+    .rail-at {
+      position: static;
+    }
+    .rail-at :global([data-rail-tab]) {
+      position: absolute;
+      left: 0;
+      top: 12px;
+      z-index: 4;
+    }
+    .framed .undo-note {
+      left: 12px;
+      top: 64px;
+    }
+    .wordsline {
+      padding: 4px 10px;
+    }
     .words {
-      white-space: normal;
+      flex-basis: 100%;
+      font-size: 12px;
     }
   }
   .branch-stamp {

@@ -3,11 +3,12 @@
 //   node tests/ui/players.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // Checks: the five player views draw the kernel's live scenes for the
 // everyone audience before and after the GM's Scanned tap (stand-in control); unknown facts keep their placeholders; selection is shared; the
-// table sorts; keyboard reaches the chart; no sideways scroll on a phone.
+// table sorts; the screen is the one frame (UF5); keyboard reaches the chart; no sideways scroll on a phone.
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, collectErrors, serve } from "./harness.mjs";
+import { openCard } from "./nav.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -64,16 +65,41 @@ try {
       mkdirSync(screens, { recursive: true });
       await page.screenshot({ path: `${screens}/players-desktop.png`, fullPage: true });
     }
+
+    // The one frame (UF5): the eight levels read only, with only the level in view named; the picture fills what the
+    // card leaves; the rail, one line of words, and no way to move time.
+    const levels = page.locator("[data-seat-levels]");
+    assert.equal(await levels.locator("[data-level]").count(), 8);
+    assert.equal(await text(levels.locator("[data-current] h1")), "Kestrel");
+    assert.equal(await levels.locator("button, a").count(), 0, "a player's level line is read, not pressed");
+    assert.match(await text(page.locator("[data-frame-words]")), /Kestrel: the worlds you know/);
+    const picture = await page.locator("[data-seat-picture=framed]").boundingBox();
+    assert.ok(picture.width >= 1438 && picture.height >= 700, `the picture is the screen (${picture.width} by ${picture.height})`);
+    assert.equal(await page.locator("[data-frame-rail] button:disabled").count(), 3, "Measure and Postcards say they wait, and the flat chart has one view, so Home does too");
+    assert.equal(await page.locator("[data-frame-chips]").count(), 0, "the flat chart has one view, so no chips");
+    // In 3D the player's own view is on the chips, and Home rings it home.
+    await page.goto(`${url}?screen=players.bridge-3d.screen.json`);
+    await page.locator("[data-seat-picture=framed]").waitFor({ timeout: 30000 });
+    assert.equal(await page.locator("[data-frame-rail] button:disabled").count(), 2, "Home is live in 3D");
+    const from = page.locator('[data-frame-chip="Seen from"]');
+    await from.click();
+    await page.getByRole("group", { name: "Seen from", exact: true }).getByRole("button", { name: "Above" }).click();
+    await page.waitForFunction(() => /Above/.test(document.querySelector('[data-frame-chip="Seen from"]')?.textContent ?? ""));
     await page.close();
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     collectErrors(phone, errors);
     await phone.goto(url);
+    await phone.locator("[data-view='sse.view.chart']").waitFor();
+    assert.equal(await phone.locator("[data-view='sse.view.card']").count(), 0, "on a phone the card waits, so the chart is seen");
+    await openCard(phone);
     await phone.locator("[data-view='sse.view.card'] article").waitFor();
     await phone.getByRole("button", { name: "Scanned" }).click();
     await phone.waitForTimeout(200);
     const w = await phone.evaluate(() => document.scrollingElement.scrollWidth);
     assert.ok(w <= 390, `player screen scrolls sideways on a phone (${w}px)`);
+    const h = await phone.evaluate(() => document.scrollingElement.scrollHeight);
+    assert.ok(h <= 845, `player screen is the phone's screen, not a page (${h}px)`);
     if (screens && name === "chromium") await phone.screenshot({ path: `${screens}/players-phone.png`, fullPage: true });
     await browser.close();
     assert.deepEqual(errors, [], "no page errors");

@@ -249,6 +249,14 @@ test("the table describes itself as data, every command unsettled", () => {
   assert.equal(desk.args[0]!.kind, "explore | build | run");
 });
 
+test("plan_ahead looks past the campaign's now on Play only, and never before it", async () => {
+  const { seat, calls } = fakeSeat({ desk: "run" });
+  assert.deepEqual(await driveCommand(seat, "plan_ahead", { seconds: 86_400 }), { status: "done" });
+  assert.deepEqual(await driveCommand(seat, "plan_ahead", { seconds: -60 }), { status: "done" });
+  assert.deepEqual(calls, ["planAhead(86400)", "planAhead(0)"]);
+  assert.equal((await driveCommand(fakeSeat().seat, "plan_ahead", { seconds: 60 })).status, "refused", "Explore looks at a date instead");
+});
+
 test("date looks at a typed date on Explore and Edit; Play keeps its forward-only now and says where to go", async () => {
   for (const desk of ["explore", "build"] as const) {
     const { seat, calls } = fakeSeat({ desk });

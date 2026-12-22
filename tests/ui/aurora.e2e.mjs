@@ -8,7 +8,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, view, pinClock } from "./nav.mjs";
+import { go, openCard, view, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
@@ -35,6 +35,7 @@ try {
     const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await view(gm, "View style", "True");
     // Earth's air has the kernel's own lines now (MF9 part 2b), so no stand-in is borrowed.
+    await openCard(gm, 30000); // on a phone the card waits behind its name (UF5)
     await gm.waitForSelector("[data-badge]", { timeout: 30000 });
     await gm.locator("[data-badge]").click();
     await gm.waitForFunction(() => /^Aurora:/.test(document.querySelector("[data-aurora-note]")?.textContent ?? ""), null, { timeout: 30000 });
@@ -59,6 +60,7 @@ try {
     await pick("Mars");
     await go(gm, "body");
     await view(gm, "View style", "True");
+    await openCard(gm, 30000);
     await gm.waitForSelector("[data-badge]", { timeout: 30000 });
     await gm.waitForTimeout(1500);
     assert.equal(await gm.locator("[data-aurora-stand-in]").count(), 0, "Mars borrows no oxygen colours");

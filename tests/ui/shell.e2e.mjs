@@ -363,7 +363,12 @@ try {
             const card = document.querySelector("section[aria-label='Tarn']");
             const field = [...(card?.querySelectorAll(".field") ?? [])].find((f) => /^surface/i.test(f.textContent.trim()));
             if (field) {
-              const y = field.offsetTop - card.offsetTop;
+              // While the card opens (its part grows in) both are placed from that part, so the offsets are exact; once it is
+              // still they are placed from the page, where two rounded offsets can differ by a pixel from one: then the
+              // distance is measured, and rounded once.
+              let opening = false;
+              for (let e = card; e; e = e.parentElement) opening ||= e.getAnimations().length > 0;
+              const y = opening ? field.offsetTop - card.offsetTop : Math.round(field.getBoundingClientRect().top - card.getBoundingClientRect().top);
               if (at.at(-1) !== y) at.push(y);
             }
             requestAnimationFrame(look);

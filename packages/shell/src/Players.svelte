@@ -6,13 +6,17 @@
   the composer handed over on this device, and the Bridge is the default.
   Joined to a GM (`?join=<room>`, V4) the page runs its own kernel for the
   table's seat, replays the GM's events and stays in step by state hash; when
-  the GM goes quiet it shows the last state read-only under a banner. Opened
+  the GM goes quiet it shows the last state read-only under a banner. The page
+  is the one frame (UF5, players/SeatFrame.svelte); a stream's clean output and
+  a tabletop's embed are the picture alone. Opened
   on its own, the page hosts a local kernel with the campaign's stack and
   recorded facts, and its Scanned control stands in for the GM's button.
 -->
 <script lang="ts">
   import FillScreen from "./FillScreen.svelte";
+  import SeatFrame from "./players/SeatFrame.svelte";
   import Journey from "./journey/Journey.svelte";
+  import { DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -27,7 +31,7 @@
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
   import { themeCss } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES, PLAYER_THEMES, filterLayers } from "../../skins/player/src/index.ts";
-  import { FilterChain, Segmented, opensFrom } from "../../chart-grammar/src/index.ts";
+  import { FilterChain, Segmented, onPhone, opensFrom } from "../../chart-grammar/src/index.ts";
   import { PartyShipCard } from "../../views/manifest/src/index.ts";
   import { deliver, deliverOut } from "../../chart-grammar/src/deliver.ts";
   import { resolveDelivery, type DeliveryPlan } from "../../ui-contract/src/index.ts";
@@ -102,6 +106,8 @@
   let shown = $state<Shown | undefined>(undefined);
   // The party's ship (the landing run-through): the table always knows where it is, whatever screen is up.
   let party = $state.raw<PartyShip | null>(null);
+  // The campaign's date as the GM's machine words it. A sealed screen is only told when its scene changes, so it shows none.
+  let clockWords = $state("");
   let partyOpen = $state(false);
   // The session the party's ship card reads through, once this screen's kernel is up (none on a sealed screen).
   let cardSession = $state.raw<ViewSession | null>(null);
@@ -321,6 +327,7 @@
         cardSession = session;
         shown = shownFor(replica);
         party = partyOf(replica.party());
+        clockWords = replica.clockWords();
         perfEdge = s.device();
         layoutKey = layoutNow();
         void useScreen(s).then(refresh).catch((e) => (sceneErrors = [String(e)]));
@@ -338,6 +345,7 @@
         if (mine && mine.kit !== seatKit) seatKit = mine.kit;
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
         if (JSON.stringify(mine?.live ?? null) !== JSON.stringify(live ?? null)) live = mine?.live;
+        clockWords = replica.clockWords();
         const ship = partyOf(replica.party());
         if (JSON.stringify(ship) !== JSON.stringify(party)) party = ship;
         const sent = shownFor(replica);
@@ -526,6 +534,29 @@
   const dayWords = (d: number) => (d < 2 ? `${Math.round(d * 24)} hours` : d < 400 ? `${Math.round(d)} days` : `${sayNumber(d / 365.25, 0, { decimals: 1 })} years`);
   const star = $derived(scene ? scene.subjects.find((s) => s.address === scene!.scope) : undefined);
 
+  // The one frame (UF5): what the picture hands over, the view this seat chose with the chips (until the GM sends
+  // another), and the names the level line may print, all from this seat's own scene or the send itself.
+  let fill = $state.raw<SeatFill | null>(null);
+  let seatView = $state.raw<ViewChoice | null>(null);
+  // The parts beside the picture: open at a desk, a sheet that waits for a press on a phone.
+  let panelOpen = $state(!onPhone());
+  $effect(() => {
+    void sendKey;
+    seatView = null;
+  });
+  const choice = $derived(seatView ?? (fill?.controls ? (fill.view ?? DEFAULT_VIEW) : null));
+  const standBy = $derived(!!shown && "off" in shown);
+  const level = $derived(seatLevel(shown));
+  const chosen = $derived(scene && selection && selection !== scene.scope ? scene.subjects.find((x) => x.address === selection) : undefined);
+  const canAsk = $derived(joined && mayAsk && !watching && !readOnly);
+  // The panel's heading: the thing in focus as this seat knows it, else the screen's own name.
+  const panelHead = $derived({ kind: screenDoc?.label ?? "", name: target ? subjectName(target) : (screenDoc?.label ?? "") });
+  const levelNames = $derived({
+    system: star ? subjectName(star) : null,
+    world: watching?.label ?? (chosen ? subjectName(chosen) : null),
+    ground: watching?.site.label || null,
+  });
+
   // The tabletop bridge: tell the allowed tabletop the view is ready and what is in focus; take its "focus this" asks for subjects this seat already sees.
   let bridge = $state<EmbedBridge | null>(null);
   $effect(() => {
@@ -552,44 +583,84 @@
 </script>
 
 <div class="page" class:bare class:clean class:clear={clearGround} style={rootFx} data-embed={embed.mode} data-clean={clean ? "" : undefined}>
-  {#if !bare}
-  <header class="bar">
-    {#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}
-    <h1>{shown && "off" in shown ? "Stand by" : star ? subjectName(star) : "System"}</h1>
-    <span class="kicker">{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}</span>
-    {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
-    <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
-    {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} /></div>{/if}
-    <span class="spacer"></span>
-    {#if !screenDoc?.data_view && !joined}
-    <Segmented
-      label="Sensor data"
-      value={which}
-      options={[
-        { value: "before", label: "Long range" },
-        { value: "after", label: "Scanned" },
-      ]}
-      onchange={(v) => setSensor(v)}
-    />
-    {/if}
-    {#if !kitLook}<label class="pick">Theme
-      <select bind:value={theme} title={themeDoc.description}>{#each PLAYER_THEMES as t (t.id)}<option value={t.id}>{t.name}</option>{/each}</select>
-    </label>{/if}
-    <label class="pick">Symbols
-      <select bind:value={symbology}>{#each SHIPPED as d (d.id)}<option value={d.id}>{d.name}</option>{/each}</select>
-    </label>
-    {#if themeDoc.filters?.length}<label class="pick"><input type="checkbox" bind:checked={effects} /> Screen effects</label>{/if}
-    <label class="pick" title="Time this device, for the minimum spec; nothing is sent"><input type="checkbox" bind:checked={perfOn} data-perf-switch /> Performance</label>
-    {#if joined && link.state !== "live"}
-      <div class="banner" role="status" aria-label="Game master" data-link={link.state}>
-        {#if link.state === "joining"}{say(words.joining)}
-        {:else if link.state === "resync"}Catching up with the game master ({link.reason})…
-        {:else if link.state === "offline"}{say(words.away)}
-        {:else if link.state === "reload"}<strong>{link.reason}</strong> <button type="button" onclick={() => location.reload()}>Reload</button>{/if}
-      </div>
-    {/if}
-  </header>
+  {#if bare}
+    {@render stage()}
+  {:else}
+    <SeatFrame at={level} names={levelNames} {standBy} {fill} words={screenDoc?.label ?? ""} kicker="{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}" {freedom} {choice} onchoice={(c) => (seatView = c)} date={clockWords} notes={steeredNotes}>
+      {#snippet lead()}{#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}{/snippet}
+      {#snippet ship()}
+        {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
+        <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
+        {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} /></div>{/if}
+      {/snippet}
+      {#snippet banner()}
+        {#if joined && link.state !== "live"}
+          <div class="banner" role="status" aria-label="Game master" data-link={link.state}>
+            {#if link.state === "joining"}{say(words.joining)}
+            {:else if link.state === "resync"}Catching up with the game master ({link.reason})…
+            {:else if link.state === "offline"}{say(words.away)}
+            {:else if link.state === "reload"}<strong>{link.reason}</strong> <button type="button" onclick={() => location.reload()}>Reload</button>{/if}
+          </div>
+        {/if}
+      {/snippet}
+      {#snippet menu()}
+        {#if !kitLook}<label class="pick">Theme
+          <select bind:value={theme} title={themeDoc.description}>{#each PLAYER_THEMES as t (t.id)}<option value={t.id}>{t.name}</option>{/each}</select>
+        </label>{/if}
+        <label class="pick">Symbols
+          <select bind:value={symbology}>{#each SHIPPED as d (d.id)}<option value={d.id}>{d.name}</option>{/each}</select>
+        </label>
+        {#if themeDoc.filters?.length}<label class="pick"><input type="checkbox" bind:checked={effects} /> Screen effects</label>{/if}
+        <label class="pick" title="Time this device, for the minimum spec; nothing is sent"><input type="checkbox" bind:checked={perfOn} data-perf-switch /> Performance</label>
+      {/snippet}
+      {#snippet controls()}
+        {#if !screenDoc?.data_view && !joined}
+        <Segmented
+          label="Sensor data"
+          value={which}
+          options={[
+            { value: "before", label: "Long range" },
+            { value: "after", label: "Scanned" },
+          ]}
+          onchange={(v) => setSensor(v)}
+        />
+        {/if}
+      {/snippet}
+      {#snippet sound()}
+        {#if scene}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
+      {/snippet}
+      {@render stage()}
+    </SeatFrame>
   {/if}
+  {#if travelling && travelSent}
+    {#if travelWay && cardSession}
+      {#key travelId}<Journey session={granted(cardSession)} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
+    {:else}
+      <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
+    {/if}
+  {/if}
+  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {audience} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
+</div>
+
+{#snippet steeredNotes()}
+  {#if readOnly && !clean}<p class="steered" data-steered data-freedom-said={freedom}>{FREEDOM_WORDS.watch}: the game master has this screen</p>{/if}
+  {#if withheld && !clean}<p class="steered" data-photo-withheld>A photograph of the {withheld} went to other screens; this one shows what it can draw for you.</p>{/if}
+{/snippet}
+
+{#snippet askGm()}
+  <section class="ask" aria-label="Ask the game master">
+    <form onsubmit={(e) => (e.preventDefault(), askName())}>
+      <label>Suggest a name for {target ? subjectName(target) : "the body in focus"} <input type="text" bind:value={ask} maxlength="40" disabled={link.state !== "live" || !target} /></label>
+      <button type="submit" disabled={link.state !== "live" || !target || !ask.trim()}>Ask the game master</button>
+    </form>
+    {#if askError}<p class="err">{askError}</p>{/if}
+    {#if mine.length}
+      <ul>{#each mine as r (r.id)}<li data-own-request={r.status}>{r.intent.kind === "set_value" ? `"${r.intent.value}"` : r.intent.kind}: {r.status === "waiting" ? "waiting for the game master" : r.status}{r.reason ? ` (${r.reason})` : ""}</li>{/each}</ul>
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet stage()}
   {#if embed.mode === "refused"}
     <main class="problem" role="alert"><h2>This view cannot be shown here</h2><p>{embed.reason}</p></main>
   {:else if shown && "off" in shown}
@@ -616,9 +687,8 @@
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom} inert={readOnly}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} bind:selection /></main>
-      {#if readOnly && !clean}<p class="steered" data-steered data-freedom-said={freedom}>{FREEDOM_WORDS.watch}: the game master has this screen</p>{/if}
-      {#if withheld && !clean}<p class="steered" data-photo-withheld>A photograph of the {withheld} went to other screens; this one shows what it can draw for you.</p>{/if}
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      {#if bare}{@render steeredNotes()}{/if}
     {/key}
     {#if sayWords && sayHidden !== sayWords}
       <!-- A Read aloud sent to screens (PB6, design 4.3): plain words on a card over the picture. The player may put it away; new words bring it back. -->
@@ -628,28 +698,8 @@
       </aside>
     {/if}
   {/if}
-  {#if joined && scene && mayAsk && !bare && !watching && !readOnly && !(shown && "off" in shown)}
-    <section class="ask" aria-label="Ask the game master">
-      <form onsubmit={(e) => (e.preventDefault(), askName())}>
-        <label>Suggest a name for {target ? subjectName(target) : "the body in focus"} <input type="text" bind:value={ask} maxlength="40" disabled={link.state !== "live" || !target} /></label>
-        <button type="submit" disabled={link.state !== "live" || !target || !ask.trim()}>Ask the game master</button>
-      </form>
-      {#if askError}<p class="err">{askError}</p>{/if}
-      {#if mine.length}
-        <ul>{#each mine as r (r.id)}<li data-own-request={r.status}>{r.intent.kind === "set_value" ? `"${r.intent.value}"` : r.intent.kind}: {r.status === "waiting" ? "waiting for the game master" : r.status}{r.reason ? ` (${r.reason})` : ""}</li>{/each}</ul>
-      {/if}
-    </section>
-  {/if}
-  {#if travelling && travelSent}
-    {#if travelWay && cardSession}
-      {#key travelId}<Journey session={granted(cardSession)} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
-    {:else}
-      <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
-    {/if}
-  {/if}
-  {#if scene && !bare}<div class="soundbar"><SoundControl scene={orbitScene(scene.scope, voicesFromPlayers(scene))} key="sound.players" /></div>{/if}
-  <footer class="status" hidden={bare} data-state-hash={stateHash} data-scene-hash={sceneHash} data-sealed={isSealed || undefined} data-seat={joined ? seatId : undefined} data-audience={audience} data-link={joined ? link.state : "local"} data-via={via}>Scene: live from {isSealed ? "the game master's machine (sealed seat: this screen holds no seed and runs no kernel)" : joined ? "this screen's kernel, in step with the game master" : "the kernel"} {via ? ` (via ${via === "relay" ? "the site's relay" : "this browser"})` : ""} for {seatLabel && seatId !== "table" ? `the seat ${seatLabel}, ` : ""}the {audience} audience{sceneHash ? ` · scene ${sceneHash.slice(0, 10)}` : ""}{stateHash ? ` · state ${stateHash.slice(0, 10)}` : ""} {joined ? "" : screenDoc?.data_view ? ` · fixed to the ${screenDoc.data_view} view by the screen document` : ` · the Scanned control stands in for the GM's button and taps it for ${target ? subjectName(target) : "the body in focus"}`}</footer>
-</div>
+{/snippet}
+
 <FillScreen />
 {#if perfOn}
   <PerfReadout kernel="" edge={perfEdge} onclose={() => (perfOn = false)} />
@@ -680,10 +730,12 @@
     outline: 2px solid var(--sse-focus);
     outline-offset: 2px;
   }
+  /* The one frame (UF5): the page is the screen, and nothing in it is below the fold. */
   .page {
-    min-height: 100dvh;
-    display: grid;
-    grid-template-rows: auto 1fr auto auto;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .brand {
     display: inline-flex;
@@ -700,7 +752,11 @@
     object-fit: contain;
   }
   .page.bare {
+    height: auto;
+    min-height: 100dvh;
+    display: grid;
     grid-template-rows: 1fr;
+    overflow: visible;
   }
   /* The clean output: a 16:9 picture, letterboxed in whatever window the stream gives it, no pointer. */
   .page.clean {
@@ -717,21 +773,6 @@
   :global(body.sse-clear-ground),
   :global(html:has(body.sse-clear-ground)) {
     background: transparent;
-  }
-  .bar {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 20px;
-    padding: 12px 24px;
-    border-bottom: var(--sse-line) solid var(--sse-ink);
-  }
-  h1 {
-    margin: 0;
-    font-family: var(--sse-font-display);
-    font-size: 26px;
-    font-weight: 600;
   }
   .ship {
     font: inherit;
@@ -771,17 +812,8 @@
   .alpha a {
     color: var(--sse-accent);
   }
-  .kicker {
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--sse-ink-muted);
-  }
-  .spacer {
-    flex: 1;
-  }
   .ask {
-    padding: 8px 24px 12px;
+    margin-top: 12px;
     font-size: 13px;
   }
   .ask form {
@@ -836,17 +868,35 @@
   .grid {
     padding: 20px 24px;
   }
+  /* In the frame a screen that keeps its own arrangement scrolls inside it; one picture fills it (ScreenRuntime). */
+  .page:not(.bare) main {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    min-height: 0;
+    overflow: auto;
+  }
+  .page:not(.bare) .say-card {
+    position: absolute;
+    bottom: 16px;
+  }
+  .page:not(.bare) .steered {
+    position: static;
+  }
   .soundbar {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 18px;
-    padding: 6px 24px 0;
     font-family: var(--sse-font-body);
     font-size: 12px;
     color: var(--sse-ink-muted);
   }
   .status {
-    padding: 8px 24px;
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 4px 12px;
     border-top: var(--sse-line) solid var(--sse-rule);
     font-family: var(--sse-font-mono);
     font-size: 11px;
@@ -945,9 +995,6 @@
     }
   }
   @media (max-width: 760px) {
-    .bar {
-      padding: 10px 12px;
-    }
     .grid {
       padding: 12px;
     }
