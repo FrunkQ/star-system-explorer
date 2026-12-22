@@ -11,6 +11,7 @@
 
 import { SKY_EYE, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
 import { dirIndex } from "./timelapse.ts";
+import { domeSample, type NebulaVeil } from "./sky-dome.ts";
 
 export type V3 = [number, number, number];
 
@@ -101,6 +102,8 @@ export interface Sky {
   truncated: boolean;
   counts: { mag: number; n: number }[];
   glow: { nside: number; bands: SkyGlowBand[] } | null;
+  /** The nebulae (sky-dome.ts `nebulaVeil`), once read, and the Sun's V magnitude from 1 au their light is a share of. */
+  nebulae?: { veil: NebulaVeil; v_sun: number } | null;
 }
 
 type RawStar = { address: string; dir: number[]; l_deg: number; b_deg: number; mag: number; teff_k?: number; components?: { teff_k: number }[]; distance_pc: number; light_time_yr: number; luminosity_lsun: number; class: number; double?: boolean; magnitudes?: { band: string; m_vega: number }[] };
@@ -219,6 +222,9 @@ export function pix2angRing(nside: number, p: number): { z: number; phi: number 
   const iphi = 4 * iring + 1 - (ip - 2 * iring * (iring - 1));
   return { z: -1 + (iring * iring) / (3 * nside * nside), phi: ((iphi - 0.5) * Math.PI) / (2 * iring) };
 }
+
+/** Square arcseconds in a steradian. */
+const ARCSEC2_PER_SR = (180 / Math.PI) ** 2 * 3600 ** 2;
 
 /** The glow pixel a galactic direction falls in. */
 export function glowPixel(nside: number, d: V3): number {
@@ -417,6 +423,12 @@ export function drawSky(out: { width: number; height: number; data: Uint8Clamped
     const gw = Math.ceil(W / step) + 1;
     const gh = Math.ceil(H / step) + 1;
     const grid = new Float32Array(gw * gh * 3);
+    // The nebulae's lines are the eye's band only: another band has no reading of them, so they are left out there.
+    const neb = trueColour ? sky.nebulae : null;
+    const veil = neb?.veil;
+    const toLevel = neb ? Math.pow(10, 0.4 * (white - neb.v_sun)) / (Math.PI * ARCSEC2_PER_SR) : 0;
+    const add: V3 = [0, 0, 0];
+    const thru: V3 = [1, 1, 1];
     for (let j = 0; j < gh; j++)
       for (let i = 0; i < gw; i++) {
         const d = v.unproject(i * step, j * step);
@@ -426,6 +438,17 @@ export function drawSky(out: { width: number; height: number; data: Uint8Clamped
         // Chromaticity has its brightest channel at one; rescale so the luminance is the level.
         const Y = 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
         for (let k = 0; k < 3; k++) grid[(j * gw + i) * 3 + k] = (rgb[k]! / Y) * level;
+        if (veil) {
+          domeSample({ width: veil.width, height: veil.height, data: veil.light }, d[0], d[1], d[2], add);
+          domeSample({ width: veil.width, height: veil.height, data: veil.through }, d[0], d[1], d[2], thru);
+          // The dome's light has a channel mean of its brightness; here luminance is the level.
+          const y = 0.2126 * add[0] + 0.7152 * add[1] + 0.0722 * add[2];
+          const s = y > 0 ? (((add[0] + add[1] + add[2]) / 3) * toLevel) / y : 0;
+          for (let k = 0; k < 3; k++) {
+            const q = (j * gw + i) * 3 + k;
+            grid[q] = grid[q]! * thru[k]! + add[k]! * s;
+          }
+        }
       }
     for (let y = 0; y < H; y++) {
       const gy = y / step;

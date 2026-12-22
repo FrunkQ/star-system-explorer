@@ -13,6 +13,7 @@
   import { B_CRIT, PICTURE_BANDS, brightest, discOf, discSubject, marksOf, type BendTable, type HoleView, type LightPathsRead, type PictureBand } from "../../../renderer/src/light-path.ts";
   import { galactic, holeSky, type HoleSkyStar } from "../../../renderer/src/hole-sky.ts";
   import { seenLights } from "../../../renderer/src/stars-behind.ts";
+  import { skyDome, type SkyDome } from "../../../renderer/src/sky-dome.ts";
   import type { HoleLayer, HolePicture, HoleSky } from "../../../renderer/src/gpu-light-path.ts";
   import { createStage, type Stage } from "../../../renderer/src/stage/stage.ts";
   import { orbitOfPose, poseOfOrbit } from "../../../renderer/src/stage/port.ts";
@@ -26,7 +27,7 @@
   const opts = $derived(viewOptions(BLACK_HOLE_CONTROLS, ws.view ?? DEFAULT_VIEW));
   const shown = $derived(opts.shown);
   const hud = $derived(shown.hud);
-  const long = $derived(shown.exposure !== "eye");
+  const long = $derived(shown.skyLight === "lifted");
 
   let paths = $state.raw<LightPathsRead[]>([]);
   let table = $state.raw<BendTable | null>(null);
@@ -96,14 +97,20 @@
   // The sky behind: the kernel's sky from this system's place (the Sun's when it has none), to the same depth as the
   // system's True (VP2). Read once; rays near the shadow are turned by tens of degrees, so the whole sky matters, and the
   // stars round the hole's direction are laid finer.
-  let stars = $state.raw<{ list: HoleSkyStar[]; place: string } | null>(null);
+  let stars = $state.raw<{ list: HoleSkyStar[]; place: string; dome: SkyDome | null } | null>(null);
   let skyWhy = $state("");
   $effect(() => {
     const sys = scene.system;
-    untrack(() =>
-      void skyStore.until(ctx.session, sys, SKY_LIMIT).then(
-        (k) => void (stars = { list: seenLights(k), place: k.from === "system" ? "this system's place" : "the Sun's place" }),
-        (e: Error) => void (skyWhy = `The stars behind could not be read: ${e.message}`),
+    // The stars whole first, then the band, the galaxies and the nebulae behind them as each comes (the same dome as
+    // True's, baked in galactic directions).
+    return untrack(() =>
+      skyStore.read(
+        ctx.session,
+        sys,
+        (k) => {
+          if (scene.system === sys && k.limit_mag >= SKY_LIMIT) stars = { list: seenLights(k), place: k.from === "system" ? "this system's place" : "the Sun's place", dome: skyDome(k, null) };
+        },
+        { dome: true, onError: (e) => void (stars || (skyWhy = `The stars behind could not be read: ${e}`)) },
       ),
     );
   });
@@ -112,7 +119,7 @@
     const st = stars;
     const back = h ? BACKDROPS[h.address] : undefined;
     if (!h || !st || !back) return null;
-    return holeSky(`${h.address}|${st.place}`, galactic(back.l_deg, back.b_deg), st.list, st.list, { size: 1024, half: Math.tan((back.cone_deg * Math.PI) / 180), wholeW: 1024 });
+    return holeSky(`${h.address}|${st.place}|${st.dome?.key ?? ""}|${shown.skyLight}`, galactic(back.l_deg, back.b_deg), st.list, st.list, { size: 1024, half: Math.tan((back.cone_deg * Math.PI) / 180), wholeW: 1024, dome: st.dome, light: shown.skyLight });
   });
   $effect(() => {
     const h = hole;
@@ -206,7 +213,7 @@
     // A fed hole waits for its disc table (baked by the kernel), so no frame is drawn without its disc.
     if (hole.feed && !disc) return;
     void [disc, view, layers, sky, orders, cw, ch, skyGainFor()];
-    said = `${hole.address}|${Math.round(view.tilt * 1e4)}|${layers.map((l) => l.band).join("+")}|${sky ? "sky" : "nosky"}`;
+    said = `${hole.address}|${Math.round(view.tilt * 1e4)}|${layers.map((l) => l.band).join("+")}|${sky ? `sky${stars?.dome?.nebula_share ? "+nebulae" : ""}` : "nosky"}`;
     left = 30;
     delete canvas.dataset.drawn;
     untrack(() => world)?.invalidate();

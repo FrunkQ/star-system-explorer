@@ -142,7 +142,7 @@ crates/sse-cosmos/src/galaxy_events.rs::aimed_along
 crates/sse-cosmos/src/galaxy_events.rs::events
 crates/sse-cosmos/src/galaxy_events.rs::place
 crates/sse-cosmos/src/galaxy_events.rs::rates_at
-crates/sse-cosmos/src/glow_mix.rs::light_points
+crates/sse-cosmos/src/glow_mix.rs::light_grid
 crates/sse-cosmos/src/haloes.rs::bin_table
 crates/sse-cosmos/src/haloes.rs::cell_from
 crates/sse-cosmos/src/haloes.rs::correa

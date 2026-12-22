@@ -196,10 +196,10 @@ pub(crate) fn sky_from_here(
         if o > 7 {
             return Err(err("bad_request", "part is an octant, 0 to 7"));
         }
-        if ask.galaxies || ask.nebulae {
+        if ask.galaxies {
             return Err(err(
                 "bad_request",
-                "part splits the stars only: ask galaxies and nebulae without it",
+                "part splits the stars and nebulae only: ask galaxies without it",
             ));
         }
     }
@@ -430,6 +430,7 @@ pub(crate) fn sky_from_here(
                 limit_mag: ask.limit_mag.min(crate::sky_nebulae::NEBULA_LIMIT_MAG),
                 radii_pc: &nebula_radii,
                 pc_m,
+                part: ask.part,
             },
         )?)
     } else {

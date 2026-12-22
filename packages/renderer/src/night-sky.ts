@@ -54,8 +54,7 @@ export function starsOverSite(o: {
   const raSun = ra(sun);
   const sign = o.retrograde ? -1 : 1;
   // The home star's light at the world as a share of the Sun's from 1 au (the reference the stars' shares are in).
-  const au = constant("au") / o.orbit_m;
-  const home = o.host_lsun * au * au;
+  const home = homeShare(o.host_lsun, o.orbit_m);
   const out: SiteStar[] = [];
   for (const s of o.stars) {
     const v = toSystem(o.frame as SystemFrame, s.dir) as V3;
@@ -65,6 +64,23 @@ export function starsOverSite(o: {
     out.push({ dir: sunDirection(o.lat_deg, hour, dec), light: [s.share[0] * k, s.share[1] * k, s.share[2] * k] });
   }
   return out;
+}
+
+/**
+ * The turn that takes a direction in the system's frame to the site's sky, as rows (site = turn · system): the same
+ * rule as each star's (`starsOverSite`), applied to the three axes, so the sky's dome (sky-dome.ts) sits exactly where
+ * its stars do.
+ */
+export function siteSkyTurn(o: Omit<Parameters<typeof starsOverSite>[0], "stars" | "frame" | "host_lsun" | "orbit_m">): [V3, V3, V3] {
+  const axes: V3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const at = starsOverSite({ ...o, stars: axes.map((dir) => ({ dir, share: [0, 0, 0] as V3 })), frame: { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, host_lsun: 1, orbit_m: constant("au") }).map((s) => s.dir);
+  return [0, 1, 2].map((r) => at.map((d) => d[r]!) as V3) as [V3, V3, V3];
+}
+
+/** The home star's light at a world as a share of the Sun's from 1 au: what turns the sky's shares into the site's. */
+export function homeShare(host_lsun: number, orbit_m: number): number {
+  const au = constant("au") / orbit_m;
+  return host_lsun * au * au;
 }
 
 /** How much brighter than the day the eye lets the night become (a dark-adapted eye gains about this much). */

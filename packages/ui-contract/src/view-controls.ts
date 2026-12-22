@@ -8,7 +8,7 @@ import { deviceMaxLayers, fitMix, type CompositeLayer } from "./composite.ts";
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
-import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraSetting } from "./camera.ts";
+import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraMode, type CameraSetting } from "./camera.ts";
 import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
@@ -36,6 +36,17 @@ export const WHY_NO_SKY = "The sky behind is drawn in True only, where the view 
  * two. "long" stays a look recipe's setting (passes.ts) and the words for a picture that was made at one. */
 export type ViewExposure = "long" | "eye";
 export const VIEW_EXPOSURES: readonly ViewExposure[] = ["long", "eye"];
+/**
+ * How the sky behind a sunlit world is lit in True (Alex, 22 Dec 2026: the starfield always there, "starfield shoudl
+ * always contain nebulae"). A sunlit world is some hundred million times brighter than the Milky Way, so at one
+ * exposure the space behind it is black. "lifted": Auto, the best-exposed view, gives the sky its own exposure, a
+ * composite that says so (`SKY_LIFT_SAYS`). "eye": Human eye, the sky at its real brightness in the eye's colours.
+ * "camera": Manual, the same real brightness in a camera's colours, brought out by a long shutter.
+ */
+export type SkyLight = "lifted" | "eye" | "camera";
+/** The sky's light for a camera mode (a postcard keeps its own; none kept is Auto). */
+export const skyLightOf = (mode: CameraMode | undefined): SkyLight => (mode === "eye" ? "eye" : mode === "manual" ? "camera" : "lifted");
+export const SKY_LIFT_SAYS = "The sky behind is lifted, a composite: Human eye shows it at its real brightness.";
 export const EXPOSURE_WORDS: Record<ViewExposure, string> = { long: "Long exposure", eye: "Eye" };
 /** The exposure amount in True (design 3.7): stops either side of what the exposure gives, each doubling or halving the light. */
 /** Compensation steps (camera.ts COMP_STEPS: thirds of a stop from −6 to +6). */
@@ -215,7 +226,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -331,7 +342,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" ? CAMERA_MODE_WORDS.eye : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief, wire, camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";

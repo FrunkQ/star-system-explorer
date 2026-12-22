@@ -8,19 +8,19 @@
 // view, RW17 part 3) turn the sky into the globe's frame, so a tilted world's sky is tilted and turns with its day.
 // A world with no spin model keeps the system frame's pole. Behind the stars, when the kept sky has its glow, lies
 // the same dome as True's (sky-dome.ts): the Milky Way's band and the galaxies, at the long exposure's own gain with
-// the sky's even level taken off (`longDome`, `domeGain`).
+// the sky's even level taken off (`domeFor`).
 //
 // One stand-in, in the fudge row "Space behind a globe": the field across the picture is FIELD_DEG, since the globe
 // is drawn with no perspective (an orthographic camera has no field of its own).
-import type { KeptSky } from "../../ui-contract/src/index.ts";
+import type { KeptSky, SkyLight } from "../../ui-contract/src/index.ts";
 import { LONG_CLIP, longGain, starsBehind } from "./stars-behind.ts";
-import { domeGain, longDome, skyDome } from "./sky-dome.ts";
+import { domeFor, domeSample, skyDome } from "./sky-dome.ts";
 import { viewRotation } from "./surface.ts";
 
 /** The angle across the picture's shorter side, degrees: a camera three radii out sees its globe about this wide. */
 export const FIELD_DEG = 40;
 
-/** The dome is sampled on a grid about this many blocks across, each block laid flat (it is soft: 0.7° a texel). */
+/** The dome is sampled on a grid about this many blocks across, blended between them (it is soft: 0.7° a texel). */
 const DOME_BLOCKS = 200;
 
 type Axes = readonly [readonly [number, number, number], readonly [number, number, number]] | null;
@@ -59,9 +59,11 @@ const enc = (c: number) => ENC[Math.round(Math.min(1, c) * ENC_N)]!;
 
 /**
  * Paint black space and the stars behind a globe turned to (`lon_deg`, `lat_deg`) into `out` (opaque). Returns how
- * many stars landed in the picture. `long` false draws them as the eye sees them (gain 1: almost none show).
+ * many stars landed in the picture. `light` says how the sky's light is shown (lifted by default; "eye" and "camera" at
+ * its real brightness, where beside a sunlit world almost none show), and `exposure` is the camera's brightness over
+ * the view's own, as the globe in front is drawn (camera.ts `exposureScale`).
  */
-export function paintSpaceBehind(out: { width: number; height: number; data: Uint8ClampedArray }, sky: KeptSky | null, lon_deg: number, lat_deg: number, opts: { long?: boolean; field_deg?: number; /** The world's longitude 0 and north pole in the system's frame. */ axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null } = {}): number {
+export function paintSpaceBehind(out: { width: number; height: number; data: Uint8ClampedArray }, sky: KeptSky | null, lon_deg: number, lat_deg: number, opts: { light?: SkyLight; exposure?: number; field_deg?: number; /** The world's longitude 0 and north pole in the system's frame. */ axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null } = {}): number {
   const { width: w, height: h, data } = out;
   data.fill(0);
   for (let o = 3; o < data.length; o += 4) data[o] = 255;
@@ -70,39 +72,47 @@ export function paintSpaceBehind(out: { width: number; height: number; data: Uin
   const field = ((opts.field_deg ?? FIELD_DEG) * Math.PI) / 180;
   const k = Math.min(w, h) / 2 / Math.tan(field / 2);
   const pixel = field / Math.min(w, h);
-  const gain = opts.long === false ? 1 : keptGain(share, pixel);
-  const cap = gain > 1 ? LONG_CLIP : Infinity;
+  const how = opts.light ?? "lifted";
+  const exposure = opts.exposure ?? 1;
+  const own = how === "lifted" ? keptGain(share, pixel) : 1;
+  const gain = own * exposure;
+  const cap = own > 1 ? LONG_CLIP * exposure : Infinity;
   const toPixel = (Math.PI / (pixel * pixel)) * gain;
   const view = viewRotation(lon_deg, lat_deg);
   const toWorld = worldFrame(opts.axes ?? null);
   const light = new Float32Array(w * h * 3);
-  // The dome first: each block of DOME_STEP pixels takes the dome's radiance in its centre's direction.
+  // The dome first.
   const glow = sky.glow ? skyDome(sky) : null;
   if (glow) {
-    const DOME_STEP = Math.max(1, Math.ceil(Math.max(w, h) / DOME_BLOCKS));
-    const d = opts.long === false ? glow : longDome(glow);
-    const dg = opts.long === false ? gain : domeGain(d, gain);
+    // The dome's radiance at the corners of a grid of `step` pixels, then blended across each block, so a nebula a few
+    // texels wide keeps its round edge.
+    const step = Math.max(1, Math.ceil(Math.max(w, h) / DOME_BLOCKS));
+    const { dome: d, dome_gain } = domeFor(glow, how, own);
+    const dg = dome_gain * exposure;
     const fromWorld = systemFrame(opts.axes ?? null);
-    for (let py = 0; py < h; py += DOME_STEP)
-      for (let px = 0; px < w; px += DOME_STEP) {
-        // The view's direction through this block, the camera looking along −z, into the world's then the system's frame.
-        const vx = (px + DOME_STEP / 2 - w / 2) / k;
-        const vy = -(py + DOME_STEP / 2 - h / 2) / k;
-        const [sx, sy, sz] = fromWorld(...view.toWorld(vx, vy, -1));
-        const r = Math.hypot(sx, sy, sz);
-        const theta = Math.acos(Math.max(-1, Math.min(1, sy / r)));
-        const phi = Math.atan2(sz, -sx);
-        const u = (phi / (2 * Math.PI) + 1) % 1;
-        const v = 1 - theta / Math.PI;
-        const o = (Math.min(d.height - 1, Math.floor(v * d.height)) * d.width + Math.min(d.width - 1, Math.floor(u * d.width))) * 4;
-        for (let by = py; by < Math.min(h, py + DOME_STEP); by++)
-          for (let bx = px; bx < Math.min(w, px + DOME_STEP); bx++) {
-            const q = (by * w + bx) * 3;
-            light[q] = d.data[o]! * dg;
-            light[q + 1] = d.data[o + 1]! * dg;
-            light[q + 2] = d.data[o + 2]! * dg;
-          }
+    const gw = Math.ceil(w / step) + 1;
+    const gh = Math.ceil(h / step) + 1;
+    const grid = new Float32Array(gw * gh * 3);
+    const rgb: [number, number, number] = [0, 0, 0];
+    for (let gy = 0; gy < gh; gy++)
+      for (let gx = 0; gx < gw; gx++) {
+        // The view's direction through this corner, the camera looking along −z, into the world's then the system's frame.
+        const [sx, sy, sz] = fromWorld(...view.toWorld((gx * step - w / 2) / k, -(gy * step - h / 2) / k, -1));
+        domeSample(d, sx, sy, sz, rgb);
+        grid.set(rgb, (gy * gw + gx) * 3);
       }
+    for (let py = 0; py < h; py++) {
+      const gy = Math.floor(py / step);
+      const ty = (py + 0.5) / step - gy;
+      for (let px = 0; px < w; px++) {
+        const gx = Math.floor(px / step);
+        const tx = (px + 0.5) / step - gx;
+        const g = (gy * gw + gx) * 3;
+        const u = g + gw * 3;
+        const q = (py * w + px) * 3;
+        for (let c = 0; c < 3; c++) light[q + c] = ((grid[g + c]! * (1 - tx) + grid[g + 3 + c]! * tx) * (1 - ty) + (grid[u + c]! * (1 - tx) + grid[u + 3 + c]! * tx) * ty) * dg;
+      }
+    }
   }
   let n = 0;
   for (let i = 0; i < dirs.length / 3; i++) {

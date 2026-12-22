@@ -9,6 +9,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { drawSky, narrateSky, pickStar, readKeptSky, skyCamera, SKY_POINTS_MAX, type Sky, type SkyStar } from "../../../renderer/src/sky.ts";
+  import { nebulaVeil, type NebulaVeil } from "../../../renderer/src/sky-dome.ts";
   import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
 
@@ -74,6 +75,17 @@
   $effect(() => {
     if (open) untrack(() => void load());
   });
+  // The nebulae, read last and laid in when they come (Alex, 22 Dec 2026: always in the starfield).
+  let veil = $state.raw<NebulaVeil | null>(null);
+  let vSun = 0;
+  $effect(() => {
+    const sys = scene.system;
+    if (!open) return;
+    return untrack(() => {
+      veil = null;
+      return skyStore.read(ctx.session, sys, (k) => void (scene.system === sys && k.nebulae && ((vSun = k.sun_mag["V"] ?? 0), (veil = nebulaVeil(k)))), { dome: true });
+    });
+  });
 
   $effect(() => {
     const cv = canvas;
@@ -84,7 +96,7 @@
     const g = cv.getContext("2d");
     if (!g) return;
     const img = g.createImageData(cv.width, cv.height);
-    const r = drawSky(img, s, c, { maxPoints: SKY_POINTS_MAX.canvas, glowStep: 3, band: bd });
+    const r = drawSky(img, veil ? { ...s, nebulae: { veil, v_sun: vSun } } : s, c, { maxPoints: SKY_POINTS_MAX.canvas, glowStep: 3, band: bd });
     g.putImageData(img, 0, 0);
     drawn = r.drawn;
     leftOut = r.leftOut;
@@ -131,7 +143,7 @@
     {#if sky}
       <p class="words" data-sky-words>{words}</p>
       <p class="note">
-        {band === "V" ? "Actual colour." : `Mapped: ${band} light shown in grey, with the exposure a camera for that band would use.`} Seen from {from}, in galactic coordinates (the Milky Way's plane runs across the middle; the centre is at the middle when the view is reset). Stars to magnitude {LIMIT}; the rest of their light is the glow. Not yet lined up with the planets above: the kernel does not yet say how this system is turned in the galaxy.
+        {band === "V" ? "Actual colour." : `Mapped: ${band} light shown in grey, with the exposure a camera for that band would use.`} Seen from {from}, in galactic coordinates (the Milky Way's plane runs across the middle; the centre is at the middle when the view is reset). Stars to magnitude {LIMIT}; the rest of their light is the glow{veil && band === "V" ? ", with the nebulae round hot young stars and dead ones" : ""}. Not yet lined up with the planets above: the kernel does not yet say how this system is turned in the galaxy.
       </p>
     {/if}
     {#if picked}
