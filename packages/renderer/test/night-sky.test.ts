@@ -1,7 +1,7 @@
 // The stars over a landing site (Land, night) turn round the same pole as the sun, and the eye opens up in the dark.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADAPT_RANGE, adaptedExposure, starsOverSite } from "../src/night-sky.ts";
+import { ADAPT_RANGE, adaptedExposure, nightSkyAlong, starsOverSite } from "../src/night-sky.ts";
 import { sunAt, sunDirection } from "../src/surface-sky.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
@@ -41,4 +41,17 @@ test("the eye keeps the day's exposure by day and opens up at night, no further 
   const night = adaptedExposure(6, { ...air, sun_z: -0.5 });
   assert.ok(dusk > 6 && night > dusk, `${dusk} ${night}`);
   assert.ok(night <= 6 * ADAPT_RANGE);
+});
+
+test("the meter counts the night sky it is pointed at: the dome where it is drawn, and the stars' mean", () => {
+  // A dome dark but for one half: the site's zenith is turned onto it.
+  const data = new Float32Array(16 * 8 * 4);
+  for (let j = 4; j < 8; j++) for (let i = 0; i < 16; i++) data.set([2, 3, 4, 1], (j * 16 + i) * 4);
+  const dome = { width: 16, height: 8, data };
+  // The dome's own up is its y axis; here the site's up (z) is laid on it.
+  const turn = [[1, 0, 0], [0, 0, -1], [0, 1, 0]] as [number, number, number][];
+  const L = nightSkyAlong(Math.PI * 0.5, { dome, turn, gain: 10 });
+  near(L([0, 0, 1]), 0.5 + 30, 1e-9);
+  near(L([0, 0, -1]), 0.5, 1e-9);
+  near(nightSkyAlong(Math.PI * 0.5, null)([0, 0, 1]), 0.5, 1e-12);
 });

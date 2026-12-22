@@ -2,7 +2,7 @@
 // the stars, with no light lost or counted twice, the band on the galactic plane and each galaxy where it is seen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cameraDome, domeFor, domeSample, nebulaVeil, DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
+import { cameraDome, domeFor, domeSample, nebulaVeil, DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, shareBeyond, skyDome, texelSr } from "../src/sky-dome.ts";
 import { drawSky, pix2angRing, skyCamera } from "../src/sky.ts";
 import { siteSkyTurn, starsOverSite } from "../src/night-sky.ts";
 import { holeSky } from "../src/hole-sky.ts";
@@ -85,7 +85,7 @@ test("a galaxy's light lands where it is seen and is kept whole", () => {
 });
 
 /** A dome with one nebula: the band 21 mag/arcsec² on the plane, a region at l 30°, b 0. */
-function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shell_a_v: number; glow?: number; haze?: number; shape?: string }) {
+function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shell_a_v: number; glow?: number; haze?: number; shape?: string; distance_pc?: number }) {
   const band = glowOf((b) => 21 + 6 * Math.abs(b));
   const dir = [Math.cos(0.5), Math.sin(0.5), 0];
   const neb = readNebulae(
@@ -93,6 +93,7 @@ function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shel
       {
         address: "n:1",
         dir,
+        distance_pc: n.distance_pc ?? 0,
         ...(n.shape ? { shape: n.shape } : {}),
         glow_radius_deg: n.glow_radius_deg,
         shell_radius_deg: n.shell_radius_deg,
@@ -140,24 +141,53 @@ test("Y5n2: a region too small for a texel still keeps its light", () => {
 test("Y5n2: a dusty shell dims the band behind it, most at its rim", () => {
   const { plain, d, dir } = withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 1 });
   assert.ok(domeLight(d) < domeLight(plain));
-  // Texels at the centre and near the rim: both dimmed, the rim more (a longer path through the wall).
-  const at = (off: number) => {
-    const t = [Math.cos(0.5 + off), Math.sin(0.5 + off), 0];
-    let best = -1;
-    let k = 0;
+  // What is left of the band in rings round the centre: less at the rim (a longer path through the wall), though its
+  // outline wanders inside the region's own radius, and nothing dimmed beyond that radius.
+  const left = (lo: number, hi: number) => {
+    let sum = 0;
+    let n = 0;
     for (let q = 0; q < d.width * d.height; q++) {
       const u = domeDir(((q % d.width) + 0.5) / d.width, (Math.floor(q / d.width) + 0.5) / d.height);
-      const c = u[0] * t[0]! + u[1] * t[1]! + u[2] * t[2]!;
-      if (c > best) ((best = c), (k = q));
+      const a = (Math.acos(Math.min(1, u[0] * dir[0]! + u[1] * dir[1]! + u[2] * dir[2]!)) * 180) / Math.PI;
+      if (a >= lo && a < hi) ((sum += d.data[q * 4 + 1]! / plain.data[q * 4 + 1]!), n++);
     }
-    return d.data[k * 4 + 1]! / plain.data[k * 4 + 1]!;
+    return sum / n;
   };
-  assert.ok(dir.length === 3);
-  const centre = at(0);
-  const rim = at((9 * Math.PI) / 180);
-  // Through both walls at the centre: 2 magnitudes, a sixth of the light.
-  assert.ok(Math.abs(centre - 10 ** -0.8) < 0.03, `${centre}`);
+  const centre = left(0, 2.5);
+  const rim = left(6, 8);
+  // Through both walls at the centre: 2 magnitudes, a sixth of the light, give or take its wisps.
+  assert.ok(Math.abs(centre - 10 ** -0.8) < 0.08, `${centre}`);
   assert.ok(rim < centre, `${rim} ${centre}`);
+  assert.equal(left(10.5, 15), 1);
+});
+
+test("a cloud's dust hides only the light beyond it: the farther the cloud, the more still shows in front", () => {
+  assert.equal(shareBeyond(0), 1);
+  // 1.8 magnitudes a kiloparsec: beyond 1 kpc a fifth of the band's light is left to hide.
+  assert.ok(Math.abs(shareBeyond(1000) - 10 ** (-0.4 * 1.8)) < 1e-12);
+  const near = domeLight(withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 5, distance_pc: 50 }).d);
+  const far = domeLight(withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 5, distance_pc: 2000 }).d);
+  assert.ok(far > near, `${far} ${near}`);
+});
+
+test("a small region is a soft round spot, never a square: its light falls off evenly all round", () => {
+  const { plain, d, dir } = withNebula({ glow_radius_deg: 0.3, shell_radius_deg: 0.3, shell_a_v: 0, glow: 2 });
+  const rgb: [number, number, number] = [0, 0, 0];
+  const at = (deg: number, turn: number) => {
+    const r = (deg * Math.PI) / 180;
+    const east = [-Math.sin(0.5), Math.cos(0.5), 0];
+    const v = [0, 1, 2].map((k) => dir[k]! * Math.cos(r) + (east[k]! * Math.cos(turn) + (k === 2 ? Math.sin(turn) : 0)) * Math.sin(r));
+    domeSample(d, v[0]!, v[1]!, v[2]!, rgb);
+    const got = rgb[1];
+    domeSample(plain, v[0]!, v[1]!, v[2]!, rgb);
+    return got - rgb[1];
+  };
+  // A texel here is 1.4 degrees: halfway down the spot, its light along eight ways round agrees within a third of the middle's.
+  const round = Array.from({ length: 8 }, (_, i) => at(1.2, (i * Math.PI) / 4));
+  const middle = at(0, 0);
+  assert.ok(Math.min(...round) > 0, `${round}`);
+  assert.ok(Math.max(...round) < middle, `${round} ${middle}`);
+  assert.ok(Math.max(...round) - Math.min(...round) < middle / 3, `${round.map((x) => (x / middle).toFixed(2))}`);
 });
 
 test("Y5n3: a remnant's glow is a shell, brightest at its rim, and its light is kept whole", () => {
@@ -175,7 +205,7 @@ test("Y5n3: a remnant's glow is a shell, brightest at its rim, and its light is 
     }
     return sum / n;
   };
-  assert.ok(ring(8, 9.5) > 1.5 * ring(0, 4), `${ring(8, 9.5)} ${ring(0, 4)}`);
+  assert.ok(ring(6, 7.5) > 1.5 * ring(0, 4), `${ring(6, 7.5)} ${ring(0, 4)}`);
 });
 
 test("Y5n3: a planetary nebula far smaller than a texel still keeps its light", () => {

@@ -20,7 +20,13 @@ import { viewRotation } from "./surface.ts";
 /** The angle across the picture's shorter side, degrees: a camera three radii out sees its globe about this wide. */
 export const FIELD_DEG = 40;
 
-/** The dome is sampled on a grid about this many blocks across, blended between them (it is soft: 0.7° a texel). */
+/**
+ * A star's square is one pixel in a picture about this many pixels across its shorter side, two at twice that: on a
+ * dense screen, or a large postcard shown smaller, single-pixel stars all but vanished (seen on the PC, 22 Dec 2026).
+ */
+const STAR_ACROSS = 600;
+
+/** The dome is sampled on a grid about this many blocks across, blended between them (it is soft: 0.35° a texel). */
 const DOME_BLOCKS = 200;
 
 type Axes = readonly [readonly [number, number, number], readonly [number, number, number]] | null;
@@ -51,11 +57,24 @@ function keptGain(share: Float32Array, pixel: number): number {
 
 /** sRGB encoding of linear 0..1, by a table (every pixel of the dome is lit). */
 const ENC_N = 4096;
-const ENC = Uint8ClampedArray.from({ length: ENC_N + 1 }, (_, i) => {
+const ENC = Float32Array.from({ length: ENC_N + 1 }, (_, i) => {
   const c = i / ENC_N;
-  return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+  return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 });
-const enc = (c: number) => ENC[Math.round(Math.min(1, c) * ENC_N)]!;
+/** The table between its entries (the band is a few dozen of them deep), 0..255 and not yet rounded. */
+const enc = (c: number) => {
+  const x = Math.min(1, c) * ENC_N;
+  const i = Math.min(ENC_N - 1, Math.floor(x));
+  return ENC[i]! + (ENC[i + 1]! - ENC[i]!) * (x - i);
+};
+/**
+ * A pixel's rounding offset, −0.5 to 0.5: the sky's soft light spans only a few of the screen's levels, and rounded
+ * plainly it showed their steps as bands (seen on the PC, 22 Dec 2026). The same pixel always rounds the same way.
+ */
+const dither = (px: number, py: number) => {
+  const v = 52.9829189 * ((0.06711056 * px + 0.00583715 * py) % 1);
+  return v - Math.floor(v) - 0.5;
+};
 
 /**
  * Paint black space and the stars behind a globe turned to (`lon_deg`, `lat_deg`) into `out` (opaque). Returns how
@@ -71,7 +90,8 @@ export function paintSpaceBehind(out: { width: number; height: number; data: Uin
   const { dirs, share } = starsBehind(sky);
   const field = ((opts.field_deg ?? FIELD_DEG) * Math.PI) / 180;
   const k = Math.min(w, h) / 2 / Math.tan(field / 2);
-  const pixel = field / Math.min(w, h);
+  const dot = Math.max(1, Math.round(Math.min(w, h) / STAR_ACROSS));
+  const pixel = (field / Math.min(w, h)) * dot;
   const how = opts.light ?? "lifted";
   const exposure = opts.exposure ?? 1;
   const own = how === "lifted" ? keptGain(share, pixel) : 1;
@@ -123,15 +143,22 @@ export function paintSpaceBehind(out: { width: number; height: number; data: Uin
     const px = Math.floor(w / 2 + (x / -z) * k);
     const py = Math.floor(h / 2 - (y / -z) * k);
     if (px < 0 || py < 0 || px >= w || py >= h) continue;
-    const o = (py * w + px) * 3;
-    for (let c = 0; c < 3; c++) light[o + c] = light[o + c]! + Math.min(cap, share[i * 3 + c]! * toPixel);
+    // Its light over its square, so a denser picture shows the same star, not a smaller one.
+    for (let dy = 0; dy < dot && py + dy < h; dy++)
+      for (let dx = 0; dx < dot && px + dx < w; dx++) {
+        const o = ((py + dy) * w + px + dx) * 3;
+        for (let c = 0; c < 3; c++) light[o + c] = light[o + c]! + Math.min(cap, share[i * 3 + c]! * toPixel);
+      }
     n++;
   }
   for (let p = 0, o = 0; p < light.length; p += 3, o += 4) {
     if (!(light[p]! + light[p + 1]! + light[p + 2]! > 0)) continue;
-    data[o] = enc(Math.min(1, light[p]!));
-    data[o + 1] = enc(Math.min(1, light[p + 1]!));
-    data[o + 2] = enc(Math.min(1, light[p + 2]!));
+    const at = p / 3;
+    const nudge = dither(at % w, Math.floor(at / w));
+    // A clamped array rounds to the nearest level itself.
+    data[o] = enc(light[p]!) + nudge;
+    data[o + 1] = enc(light[p + 1]!) + nudge;
+    data[o + 2] = enc(light[p + 2]!) + nudge;
   }
   return n;
 }

@@ -44,6 +44,27 @@ Auto".
 - The card's globe (`TrueGlobe`) cut its own sky away: its far plane stood at 100 radii, the stars and dome at 8,000 to
   9,000. So no star had ever shown there. The far plane now stands past them.
 
+## Second pass: what the PC's RTX 4070 showed (22 Dec, after PR 1276)
+
+The first pass was looked at on software WebGL2 only. On the PC (WebGPU, two device pixels a point):
+
+- **Looking up at night was pure white.** The ground's light meter (`adaptedExposureView`) knew the sun's sky and the
+  lit ground but not the new dome, so a look at nothing else opened Auto about 3,000 times too far. It now counts the
+  night sky along each look (`nightSkyAlong`: the dome as drawn, and the stars' mean), dimmed by the air. Nights are
+  darker for it, and nebulae keep their colour.
+- **Hard-edged blocks on the ground.** The dome's place was held by a blank 1 by 1 texture with a data texture's own
+  unblended sampler. WebGL2 takes the new texture's sampler; WebGPU kept the first, so every texel was a square. Shown
+  in a small three.js page on WebGPU in software: unblended blank, a hard step; blended blank, a ramp.
+- **Nebulae as squares and dark blots.** Most are a degree or less across, one or two texels of a 512-wide dome. The
+  dome is 1,024 wide; a region too small to shape is a soft round spot (its light and its dust's hidden light kept
+  whole); a larger one has a ragged outline and threads (decoration, from its seed). A cloud's dust hid the whole band,
+  even what lies in front of it: it now hides the share beyond its distance (`shareBeyond`, 1.8 mag/kpc).
+- **Banding** in the sky behind a globe: rounded with a fixed dither now.
+- **Postcard and dense-screen stars too faint:** each was one pixel whatever the picture's size; now a square that
+  grows with it.
+- The bake is faster though four times the size (Node, cloud: 575 ms to 290 ms): the shapes are worked once for the
+  eye and the camera, and gas that gives no light is no longer walked (some reached over half the sky).
+
 ## Known gaps
 
 - The galaxies' read is still one call of about 4 s, so a ground read can wait that long behind it, once a place.
@@ -54,5 +75,6 @@ Auto".
 ## Checked
 
 Browser tests on software GL: window, surface, black-hole, body-pictures, globe, postcards, system3d, aurora. Looked at:
-System True, Body in Auto and Human eye, the card's globe, the ground at night, the Window, a starved black hole. Not
-looked at on a real GPU, nor on a phone.
+System True, Body in Auto and Human eye, the card's globe, the ground at night, the Window, a starved black hole. The
+second pass: the ground level and looking up, the world, its card and a postcard, in software; the PC is looked at again once merged. Not
+looked at on a phone.

@@ -296,6 +296,19 @@ test("camera meter (9 Dec 2026): an airless world at noon, half black sky, half 
   assert.ok(starlit > 0.02 * grey && starlit < grey, `starlit ground at ${(starlit / grey).toFixed(3)} × grey`);
 });
 
+test("camera meter: looking up on a moonless night, the sky itself sets the exposure (the PC's white screen, 22 Dec 2026)", () => {
+  const ga = groundAir(null, 3.39e6);
+  const up: ViewSample[] = [0.5, 0.7, 0.9, 1].map((z) => ({ d: [Math.sqrt(1 - z * z), 0, z], hit: null }));
+  const lux = 1.3e5;
+  // A sky of 1e-4 cd/m² (the band's), per unit sunlight.
+  const L = 1e-4 / lux;
+  const grey = ((0.18 * Math.SQRT1_2) / Math.PI) * 6;
+  const uncounted = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, up, lux) * L;
+  const counted = adaptedExposureView(ga, 6, [0, 0, -1], 1.7, up, lux, undefined, 0, [], undefined, () => L) * L;
+  assert.ok(uncounted > 5 * grey, `the fault: ${uncounted / grey} × grey`);
+  assert.ok(counted > 0.02 * grey && counted < grey, `the night sky at ${counted / grey} × grey`);
+});
+
 test("camera meter: a lamp's pool counts by its share of the frame", async () => {
   const { meterLuminance } = await import("../src/camera.ts");
   assert.equal(meterLuminance([{ L: 1, w: 1 }, { L: 0, w: 1 }]), 0.5, "linear light, not logs");
