@@ -11,13 +11,14 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
+import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
 import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts";
@@ -25,7 +26,7 @@ import type { StandingMesh } from "./gpu-standing.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, clamp, sign, texture, varying } from "three/tsl";
+import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying } from "three/tsl";
 import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
@@ -118,6 +119,12 @@ export interface SurfaceFrame {
    * unit directions in the site's frame, and each star's light as a share of the home star's, times its colour.
    */
   stars?: { key: string; dirs: Float32Array; light: Float32Array };
+  /**
+   * True look: the sky's dome over the site (sky-dome.ts: the band, the galaxies and the nebulae), in the dome's own
+   * frame. `turn` takes a direction in that frame to the site's (night-sky.ts `siteSkyTurn`), `gain` its radiance to
+   * this drawing's units (the home star's light at the top of the air is 1), eased in with the stars.
+   */
+  skyDome?: { dome: Pick<SkyDome, "key" | "width" | "height" | "data">; turn: readonly (readonly [number, number, number])[]; gain: number };
   /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
   starSky?: [number, number, number];
   /** True look: the ground's mean reflectance round the site, for the light it bounces into shadows (LT2); absent: 0.18. */
@@ -364,6 +371,30 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The sky: a dome round the eye.
   /** Below this sine of elevation every ray ends on the near ground (3 degrees down meets it within 20 eye heights). */
   const DOME_GLOW_BELOW = -0.05;
+  // The band, the galaxies and the nebulae behind the air (GpuDraw.skyDome): one picture, read in its own frame, dimmed
+  // by the air along the line of sight as the stars are. Half floats hold it as a share of its brightest texel.
+  const blankDome = () => {
+    const t = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType);
+    t.needsUpdate = true;
+    return t;
+  };
+  let farTex = blankDome();
+  let farKey = "";
+  let farScale = 1;
+  const farNode = texture(farTex);
+  const uFarK = uniform(0);
+  const uFarX = uniform(new Vector3(1, 0, 0));
+  const uFarY = uniform(new Vector3(0, 1, 0));
+  const uFarZ = uniform(new Vector3(0, 0, 1));
+  const farSky = (d: Node<"vec3">): Node<"vec3"> => {
+    const x = dot(uFarX, d);
+    const y = dot(uFarY, d);
+    const z = dot(uFarZ, d);
+    // As three.js's sphere lays its UVs (sky-dome.ts `domeDir`).
+    const uv = vec2(fract(atan(z, x.negate()).div(2 * Math.PI)), float(1).sub(acos(clamp(y, -1, 1)).div(Math.PI)));
+    const T = transAt(uEyeZ, max(d.z, float(0.02)));
+    return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(select(d.z.lessThan(0), float(0), float(1)));
+  };
   const skyMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false });
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
@@ -377,7 +408,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = sky.add(sunL).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = sky.add(sunL).add(farSky(d)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -823,6 +854,29 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         starGeom.setAttribute("light", new BufferAttribute(f.stars.light, 3));
         starGeom.computeBoundingSphere();
       }
+      const far = isTrue ? f.skyDome : undefined;
+      if (far && far.dome.key !== farKey) {
+        farKey = far.dome.key;
+        const { data, width, height } = far.dome;
+        let top = 0;
+        for (let i = 0; i < data.length; i++) if ((i & 3) !== 3 && data[i]! > top) top = data[i]!;
+        farScale = top > 0 ? top : 1;
+        const half = new Uint16Array(data.length);
+        for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat((i & 3) === 3 ? 1 : data[i]! / farScale);
+        farTex.dispose();
+        farTex = new DataTexture(half, width, height, RGBAFormat, HalfFloatType);
+        farTex.magFilter = farTex.minFilter = LinearFilter;
+        farTex.wrapS = RepeatWrapping;
+        farTex.wrapT = ClampToEdgeWrapping;
+        farTex.needsUpdate = true;
+        farNode.value = farTex;
+      }
+      uFarK.value = far ? far.gain * farScale : 0;
+      if (far) {
+        // Site to dome: the turn's transpose, one row a dome axis.
+        const t = far.turn;
+        [uFarX, uFarY, uFarZ].forEach((u, c) => u.value.set(t[0]![c]!, t[1]![c]!, t[2]![c]!));
+      }
       const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
       uStarSky.value.set(sg[0]!, sg[1]!, sg[2]!);
       stars.visible = isTrue && !!f.stars;
@@ -875,7 +929,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       lander.dispose();
       shadow.dispose();
       dome.geometry.dispose();
-      for (const t of [tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();
+      for (const t of [farTex, tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();
       starGeom.dispose();
       auroraSky?.dispose();
       starMat.dispose();

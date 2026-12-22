@@ -53,7 +53,7 @@ test("as the eye sees (no long exposure) a first-magnitude star is far fainter t
   const s = sky([behind, [0, 0, 1], [0, 1, 0]], 4);
   const eye = img(65);
   const long = img(65);
-  paintSpaceBehind(eye, s, 0, 0, { long: false });
+  paintSpaceBehind(eye, s, 0, 0, { light: "eye" });
   paintSpaceBehind(long, s, 0, 0);
   const mid = (32 * 65 + 32) * 4;
   assert.ok(long.data[mid]! > eye.data[mid]!, `${long.data[mid]} > ${eye.data[mid]}`);
@@ -87,7 +87,7 @@ test("with the kept sky's glow, the band lies behind the stars at the long expos
   const eye = img(64);
   // Seen from below the south pole, the camera looks past the world into the bright north.
   paintSpaceBehind(long, s, 0, -60);
-  paintSpaceBehind(eye, s, 0, -60, { long: false });
+  paintSpaceBehind(eye, s, 0, -60, { light: "eye" });
   const sum = (o: ReturnType<typeof img>) => o.data.reduce((a, x, i) => (i % 4 === 3 ? a : a + x), 0);
   assert.ok(sum(long) > 1000, `the band shows at the long exposure (${sum(long)})`);
   assert.ok(sum(eye) < sum(long) / 10, "as the eye sees beside a sunlit world, it hardly shows");

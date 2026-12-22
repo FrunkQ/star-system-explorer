@@ -5,7 +5,7 @@
 // longer by 1 / cos of its angle to the shell, up to the chord at the limb, so the colours stack and brighten at the
 // edge of the world as real aurorae do from orbit. Daylight drowns them: a shell point in sunlight adds nothing.
 // The globe is unit-sized at the origin (rendering rule 3); shells carry the globe's turn.
-import { AdditiveBlending, DoubleSide, Group, Matrix3, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
+import { CustomBlending, DoubleSide, Group, Matrix3, Matrix4, Mesh, OneFactor, SphereGeometry, Vector3, ZeroFactor } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { abs, acos, clamp, cos, dot, exp, float, length, max, min, mix, normalize, positionLocal, positionWorld, select, sin, smoothstep, uniform, vec3, vec4 } from "three/tsl";
 import type { AuroraDraw } from "./aurora.ts";
@@ -45,7 +45,13 @@ export function makeAurora(): AuroraGpu {
     const uShift = uniform(0);
     const uBias = uniform(0);
     const mat = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
-    mat.blending = AdditiveBlending;
+    // Light added, and no cover: with plain additive blending each shell also wrote its alpha of 1, so on a clear
+    // canvas (the Body globe) its whole disc hid the sky behind as a black ring round the world.
+    mat.blending = CustomBlending;
+    mat.blendSrc = OneFactor;
+    mat.blendDst = OneFactor;
+    mat.blendSrcAlpha = ZeroFactor;
+    mat.blendDstAlpha = OneFactor;
     const p = normalize(positionLocal);
     // Midnight: away from the star, across the magnetic axis (aurora.ts `ringShare` is the processor twin).
     const sa = dot(uSunLocal, uAxis);

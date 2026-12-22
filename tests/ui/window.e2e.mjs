@@ -153,11 +153,15 @@ try {
       const skyMean = await mean();
       assert.ok(skyMean < 60 && skyMean > spaceMean + SKY_GAIN, `the stars and the glow brighten black space, and it stays night (${skyMean.toFixed(1)} against ${spaceMean.toFixed(1)})`);
       const words = await win.locator("[data-stars-behind-words]").innerText();
-      assert.match(words, /^[\d,]+ stars to magnitude [\d.]+( \(the kernel's list stops there, so some faint stars are missing\))? and the Milky Way's glow, in true colour\. This system's plane is drawn at random/, words);
+      assert.match(words, /^[\d,]+ stars to magnitude [\d.]+( \(the kernel's list stops there, so some faint stars are missing\))? and the Milky Way's glow( with its nebulae)?, in true colour\. This system's plane is drawn at random/, words);
       await win.locator("canvas[data-sky]").scrollIntoViewIfNeeded();
       await shot(gm, "y5-window-stars-behind");
       assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash, "the stars behind never change the state hash");
       console.log(`  stars behind: ${words.slice(0, 220)}`);
+      // Nebulae are always in the starfield (Alex, 22 Dec 2026): read last, behind everything else, and laid in when they come.
+      await gm.waitForSelector("[data-stars-behind=on][data-nebulae=on]", { timeout: 240000 });
+      assert.match(await win.locator("[data-stars-behind-words]").innerText(), /glow with its nebulae, in true colour/);
+      await shot(gm, "y5q-window-nebulae");
       await win.getByLabel("Stars behind").uncheck();
     }
 

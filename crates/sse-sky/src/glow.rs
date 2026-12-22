@@ -7,7 +7,7 @@
 //! light goes into the glow exactly when it lies beyond its class's radius,
 //! or inside it but fainter than the limit. The stars are not drawn here:
 //! each step reads the envelope's system density and the place's light mix
-//! (`Stars::light_points`, the count tree's own quadrature) and adds the
+//! (`Stars::light_grid`, the count tree's own quadrature) and adds the
 //! expected light of the members that pass that test.
 //!
 //! Transfer: I_λ = (1/4π) ∫ n(s) Σ L_λ e^(−τ_λ(s)) ds, with τ_λ from the
@@ -42,6 +42,9 @@ pub struct GlowSettings {
     pub far_pc: f64,
     /// Width of the radius bins the light mix is cached in, kpc.
     pub mix_bin_kpc: f64,
+    /// One eighth of the map (0 to 7, default all): that run of the pixels
+    /// in RING order, so a long read can be asked in eight short ones.
+    pub part: Option<u8>,
 }
 
 impl Default for GlowSettings {
@@ -52,6 +55,7 @@ impl Default for GlowSettings {
             near_pc: 1.0,
             far_pc: 30_000.0,
             mix_bin_kpc: 0.25,
+            part: None,
         }
     }
 }
@@ -62,7 +66,8 @@ pub struct GlowMap {
     pub bands: Vec<String>,
     /// Each class's walk radius the draw used, pc.
     pub radii_pc: Vec<f64>,
-    /// Per band, per pixel (RING order): I_λ at the band's effective
+    /// Per band, per pixel (RING order; the part's own when one was asked):
+    /// I_λ at the band's effective
     /// wavelength, W m⁻² m⁻¹ sr⁻¹.
     pub intensity: Vec<Vec<f64>>,
     /// Per pixel: dust in front, V magnitudes, out to the far end.
@@ -200,17 +205,29 @@ struct Mix {
     classes: Vec<ClassLight>,
 }
 
-fn mix_of(
+/// One quadrature point's light before any place weighs it.
+struct Lit {
+    /// Which point of the grid.
+    point: usize,
+    /// Absolute Vega magnitude in the limit band.
+    abs_mag: f64,
+    /// L_λ in each band, W/m a system.
+    light: Vec<f64>,
+}
+
+/// Every shining point's light, by class, brightest first: worked once a
+/// map, since only the points' weights change from place to place.
+fn lit_points(
     points: &[LightPoint],
     classes: usize,
     bands: &[&Passband],
     limit: &Passband,
     pc_m: f64,
-) -> Mix {
-    let mut per: Vec<Vec<(f64, Vec<f64>)>> = vec![vec![]; classes];
+) -> Vec<Vec<Lit>> {
+    let mut per: Vec<Vec<Lit>> = (0..classes).map(|_| vec![]).collect();
     let d10 = 10.0 * pc_m;
-    for q in points {
-        if q.luminosity_lsun <= 0.0 || q.teff_k <= 0.0 || q.weight <= 0.0 {
+    for (point, q) in points.iter().enumerate() {
+        if q.luminosity_lsun <= 0.0 || q.teff_k <= 0.0 {
             continue;
         }
         let t2 = q.teff_k * q.teff_k;
@@ -218,26 +235,38 @@ fn mix_of(
         // L_λ = 4π R² π B_λ(T).
         let l_at = |lam: f64| 4.0 * m::PI * r2 * m::PI * planck(lam, q.teff_k);
         let f10 = l_at(limit.effective_m) / (4.0 * m::PI * d10 * d10);
-        let abs = ab_magnitude(f10, limit.effective_m) - limit.ab_minus_vega;
-        let light: Vec<f64> = bands
-            .iter()
-            .map(|b| q.weight * l_at(b.effective_m))
-            .collect();
-        per[q.class.min(classes - 1)].push((abs, light));
+        per[q.class.min(classes - 1)].push(Lit {
+            point,
+            abs_mag: ab_magnitude(f10, limit.effective_m) - limit.ab_minus_vega,
+            light: bands.iter().map(|b| l_at(b.effective_m)).collect(),
+        });
     }
-    let classes = per
-        .into_iter()
-        .map(|mut v| {
-            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for v in per.iter_mut() {
+        v.sort_by(|a, b| a.abs_mag.total_cmp(&b.abs_mag));
+    }
+    per
+}
+
+/// The light mix of a place whose points weigh `weights`.
+fn mix_of(lit: &[Vec<Lit>], weights: &[f64], bands: usize) -> Mix {
+    let classes = lit
+        .iter()
+        .map(|all| {
+            let v: Vec<(&Lit, f64)> = all
+                .iter()
+                .map(|q| (q, weights.get(q.point).copied().unwrap_or(0.0)))
+                .filter(|(_, w)| *w > 0.0)
+                .collect();
             let n = v.len();
-            let mut faint = vec![vec![0.0; n + 1]; bands.len()];
+            let mut faint = vec![vec![0.0; n + 1]; bands];
             for k in (0..n).rev() {
+                let (q, w) = v[k];
                 for (b, f) in faint.iter_mut().enumerate() {
-                    f[k] = f[k + 1] + v[k].1[b];
+                    f[k] = f[k + 1] + w * q.light[b];
                 }
             }
             ClassLight {
-                abs_mag: v.into_iter().map(|e| e.0).collect(),
+                abs_mag: v.into_iter().map(|(q, _)| q.abs_mag).collect(),
                 faint,
             }
         })
@@ -266,6 +295,8 @@ pub fn glow(
     let radii = class_radii(st, sky, limit_mag, limit, pc_m, age_s);
     let classes = radii.len();
     let ax = sky_axes(observer_pc);
+    let grid = st.light_grid(age_s / MILLION_YEARS);
+    let lit = lit_points(&grid.points, classes, bands, limit, pc_m);
     let mixes: RefCell<BTreeMap<i64, Mix>> = RefCell::new(BTreeMap::new());
     let lim_ext = ccm_ratio(limit.effective_m, 3.1);
     let band_ext: Vec<f64> = bands
@@ -276,9 +307,15 @@ pub fn glow(
     let n = set.steps;
     let ln_ratio = m::ln(set.far_pc / set.near_pc);
     let edge = |k: usize| set.near_pc * m::exp(ln_ratio * k as f64 / n as f64);
-    let mut intensity = vec![vec![0.0; g.npix() as usize]; bands.len()];
-    let mut a_v_total = vec![0.0; g.npix() as usize];
-    for p in 0..g.npix() {
+    let pixels = match set.part {
+        Some(o) if o > 7 => return Err("part is an eighth of the map, 0 to 7".into()),
+        Some(o) => g.npix() * o as u64 / 8..g.npix() * (o as u64 + 1) / 8,
+        None => 0..g.npix(),
+    };
+    let held = (pixels.end - pixels.start) as usize;
+    let mut intensity = vec![Vec::with_capacity(held); bands.len()];
+    let mut a_v_total = Vec::with_capacity(held);
+    for p in pixels {
         let v = g.centre_vec(p);
         let mut d = [0.0; 3];
         for (i, di) in d.iter_mut().enumerate() {
@@ -310,8 +347,8 @@ pub fn glow(
             let bin = m::round(place.r_kpc / set.mix_bin_kpc) as i64;
             let mut cache = mixes.borrow_mut();
             let mix = cache.entry(bin).or_insert_with(|| {
-                let pts = st.light_points(bin as f64 * set.mix_bin_kpc, age_s / MILLION_YEARS);
-                mix_of(&pts, classes, bands, limit, pc_m)
+                let weights = st.light_weights(&grid, bin as f64 * set.mix_bin_kpc);
+                mix_of(&lit, &weights, bands.len())
             });
             // Faintest absolute magnitude still drawn at this distance.
             let m_star = limit_mag - 5.0 * m::log10(s / 10.0) - a_mid * lim_ext;
@@ -328,9 +365,9 @@ pub fn glow(
             }
         }
         for (b, acc) in sum.iter().enumerate() {
-            intensity[b][p as usize] = acc / (4.0 * m::PI * pc_m * pc_m);
+            intensity[b].push(acc / (4.0 * m::PI * pc_m * pc_m));
         }
-        a_v_total[p as usize] = a_v;
+        a_v_total.push(a_v);
     }
     Ok(GlowMap {
         nside: set.nside,
