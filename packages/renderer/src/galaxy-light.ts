@@ -89,16 +89,18 @@ export const GALAXY_SHAPES = {
   /** From the faintest to the brightest, and the widths of a middling one, in scale lengths: brighter is wider, by the
    * cube root of its light. */
   cluster_span: 200,
-  cluster_rd: 0.006,
+  cluster_rd: 0.0045,
   knot_rd: 0.0085,
   /** They come in families: this many to one, strewn this far about its middle (scale lengths). */
   family: 7,
   family_rd: 0.055,
   /** Of each family, how many clusters are seen as the dust they light and not as stars: our own choice. */
   veiled: 2,
+  /** How much more they gather where the young light is thickest: the power of its brightness over the mean. */
+  gather: 1,
   /** How far they stray from the crest (its half-widths), and how far inside it the knots lie, next to the lane they are
    * born in. */
-  stray: 1.1,
+  stray: 0.8,
   knot_in: 0.35,
   /** Scale heights, kpc: young stars, the old thin disc, and the thick disc the history built (Bland-Hawthorn and
    * Gerhard 2016). */
@@ -438,7 +440,10 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     }
     const sums: number[] = [];
     let all = 0;
-    for (const e of from) sums.push((all += Math.max(0, e.out)));
+    // Stars are born where the gas is thickest: the brighter the young light's place, the more than its share are there.
+    const thick = from.map((e) => e.out / Math.sqrt(Math.max(1e-12, e.c[0] * e.c[1] - e.c[3] * e.c[3])));
+    const mean = thick.reduce((a, v) => a + v, 0) / Math.max(1, thick.length) || 1;
+    from.forEach((e, i) => sums.push((all += Math.max(0, e.out) * (thick[i]! / mean) ** S.gather)));
     const lot = (i: number, k: number) => keyed(seed + salt, ring * 8191 + i, k);
     // Evenly through the shares of a dN/dL as L^-2 law: L = 1 / (1 - u (1 - 1/span)).
     const l = Array.from({ length: n }, (_, i) => 1 / (1 - lot(i, 0) * (1 - 1 / S.cluster_span)));

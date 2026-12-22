@@ -36,7 +36,24 @@ quarter of a mebibyte on each side, in that sum.
 
 Choosing the volumes took about 5 ms a frame (95 in 100 under 9 ms) in the cloud container's processor.
 
+## After the first pictures on the PC (RTX 4070, UR3b without the clouds)
+
+- Zooming in went nearly black: the meter fault above, mended here, and the Telescope lens's grey now rises as the disc
+  fills the frame.
+- Clusters and knots lay about like confetti: they now gather where the young light is brightest, so they follow the arms.
+- 16.7 ms a frame (the display's limit) for the whole galaxy and at an eighth of the distance; one 150 ms hitch.
+
+## Two red checks mended on the way
+
+- `light.e2e.mjs` walks every lens at a system: Telescope is a galaxy's alone, and the walk now says it never comes up.
+- `surface-map.e2e.mjs` pressed Map while the True ground was still sharpening. In software each frame takes 2 to 3 s and
+  a press waits about nine, so a slow runner passed 30 s (red on another branch too, 22 Dec). The view now says when the
+  ground is done (`data-ground-still`) and the test waits for it. The press's own limit is unchanged.
+
 ## Not built, or not right yet
+
+- A galaxy's middle is a hard white ball: too bright for the picture, and the kernel's bulge light is too blue.
+- Edge on, knots shine through the dust lane, and the body is a flat slab with little bulge.
 
 - The bright rim toward hot stars and shadows inside a cloud (28.8).
 - The old stars between the clouds stay a smooth haze close in: UR5 brings the stars themselves.

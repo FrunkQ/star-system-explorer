@@ -2,7 +2,7 @@
 
 Alex, 22 Dec 2026, with Hubble's NGC 4414 and M51 as the target: "was hoping for more like these: if right wavelengths
 enabled (they should be by default) as this is what people expect to see". Parts one and two of that; the third, clouds
-that split and pass the camera, is the next package.
+that split and pass the camera, is in UR3c.md, the same pull request.
 
 ## Detail
 
