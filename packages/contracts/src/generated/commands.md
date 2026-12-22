@@ -1336,7 +1336,7 @@ G1 to G4 for the galaxy chart (U6): one galaxy grown from the open universe's se
 
 ## `scene_node`
 
-UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. At `at_s` (default now), with `edits` previewed as the chart does. Read only.
+UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. `dust` says how much more or less of each screen channel and band a depth in V takes, so a picture can lay the rings' dust in front of their light; `dark` is its dark matter: the whole, the share in satellites and the smooth halo's profile. At `at_s` (default now), with `edits` previewed as the chart does. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `scene_noded`

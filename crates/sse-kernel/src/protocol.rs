@@ -2540,7 +2540,11 @@ pub enum Request {
     /// simple stellar population, behind its own dust; at `detail` 1 the
     /// parts too (rings young and old, the bulge, the streams, shells and
     /// mixed remains of what it tore apart), with the check that the parts
-    /// close on the galaxy's own history. At `at_s` (default now), with
+    /// close on the galaxy's own history. `dust` says how much more or less
+    /// of each screen channel and band a depth in V takes, so a picture can
+    /// lay the rings' dust in front of their light; `dark` is its dark
+    /// matter: the whole, the share in satellites and the smooth halo's
+    /// profile. At `at_s` (default now), with
     /// `edits` previewed as the chart does. Read only.
     #[op(
         medium,
@@ -6450,7 +6454,8 @@ pub enum Response {
         chart: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
-    /// shape_kpc, closure, units, references, children?}` (galaxy_light.rs).
+    /// shape_kpc, dust, dark, closure, units, references, children?}`
+    /// (galaxy_light.rs).
     SceneNoded {
         #[ts(type = "unknown")]
         node: serde_json::Value,

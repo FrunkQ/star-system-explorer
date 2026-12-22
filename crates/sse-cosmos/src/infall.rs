@@ -511,6 +511,10 @@ pub struct Fate {
     pub track: Vec<(f64, [f64; 3])>,
     /// Its stars kept (over those at infall) at each point of `track`.
     pub kept: Vec<f64>,
+    /// Its bound mass over that at infall at each point of `track` (UR3: the
+    /// dark part of a galaxy's node; not sent).
+    #[serde(skip)]
+    pub bound: Vec<f64>,
     /// Where it was every `path_gyr` (GH4 draws streams along it; not sent).
     #[serde(skip)]
     pub path: Vec<(f64, [f64; 3])>,
@@ -555,6 +559,13 @@ impl Fate {
         let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
         let kept = self.kept.get(i).copied().unwrap_or(self.stars_kept);
         (kept > 0.0).then_some((at, kept))
+    }
+
+    /// The share of its mass at infall still bound at `t`, over the same span
+    /// as `bound_at`, whether or not any star lights it.
+    pub fn bound_mass_at(&self, t: f64) -> f64 {
+        let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
+        self.bound.get(i).copied().unwrap_or(self.dark_kept)
     }
 }
 
@@ -688,6 +699,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         }
     };
     let mut kept = vec![1.0];
+    let mut bound_mass = vec![1.0];
     let mut next_slice = t + op.slice_gyr;
     let mut steps = 0u64;
     // The grip on its gas at its disc scale (Gunn and Gott): 2πG Σ_tot Σ_gas.
@@ -815,12 +827,14 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         if t >= next_slice {
             track.push((t, x));
             kept.push(k_now);
+            bound_mass.push(mass / m0);
             next_slice += op.slice_gyr;
         }
     }
     if track.last().is_some_and(|l| l.0 < t) {
         track.push((t, x));
         kept.push(kept_of(held, mass, disrupted.is_some()));
+        bound_mass.push(mass / m0);
     }
     let dark_kept = mass / m0;
     let stars_kept = if disrupted.is_some() {
@@ -872,6 +886,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         labels,
         track,
         kept,
+        bound: bound_mass,
         path,
         passes,
     }

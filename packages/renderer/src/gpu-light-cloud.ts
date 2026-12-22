@@ -9,9 +9,9 @@
 //
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
-import { AdditiveBlending, Vector3, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, Object3D, Points, Sprite } from "three";
-import { PointsNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
-import { atan, attribute, dot, exp, float, length, max, modelViewMatrix, positionLocal, positionView, select, sqrt, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Float32BufferAttribute, InstancedBufferAttribute, Object3D, Points, Sprite } from "three";
+import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
+import { atan, attribute, dot, exp, float, length, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, tanh, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 
 /**
@@ -23,6 +23,27 @@ export const CLOUD_REACH = 2.5;
 /** The eased Gaussian's middle over a plain one of the same whole light (1 / (1 − e^(−R²/2) (1 + R²/2))). */
 const EDGE = Math.exp(-(CLOUD_REACH * CLOUD_REACH) / 2);
 const KEEP = 1 / (1 - EDGE * (1 + (CLOUD_REACH * CLOUD_REACH) / 2));
+
+/**
+ * How many steps the light is put in from back to front when dark clouds lie among it (UR3): the light's layers, with
+ * one of the dark clouds' between each two. Even, so light and dust at one place share a boundary and half the light
+ * lies behind. Each emitter is shared between the two layers it lies between, so nothing jumps as the camera turns.
+ */
+export const DUST_LAYERS = 4;
+
+/**
+ * Dark clouds among the light (UR3; one render engine design section 5: "an absorbing kind, optical depth, for dust"):
+ * each a Gaussian of dust that takes light away from whatever is behind it, e^(-depth) in each channel, so blue goes
+ * before red. The same shapes and projection as the emitters.
+ */
+export interface DustCloud {
+  at: Float32Array;
+  sigma: Float32Array;
+  /** Covariance per cloud (xx yy zz xy xz yz), the light cloud's units². */
+  shape: Float32Array;
+  /** Optical depth in r, g and b through the middle of a round cloud of width sigma. */
+  depth: Float32Array;
+}
 
 export interface LightCloud {
   /** What the buffers are: a new key rebuilds them. */
@@ -59,13 +80,20 @@ export interface LightCloud {
   fade?: { centre: Vec3; radius: number; inside: number } | null;
   /** Optional weight per emitter (0..1, default 1), so a parent's summary and its children cross-dissolve one by one. */
   weight?: Float32Array;
+  /** Dark clouds among the emitters (part of what `key` names; needs `shape` and, each frame, `order`). */
+  dust?: DustCloud | null;
+  /** Which way is nearer (a unit direction, the cloud's axes) and over how far about the cloud's middle the light and
+   * the dark clouds are put in order. Any direction every line of sight runs against will do. */
+  order?: { toward: Vec3; half: number };
   /** Optional stable ids, emitters then points (a galaxy's halo address), so a level below can take the same one over. */
   ids?: readonly string[];
 }
 
 interface Built {
   key: string;
-  glow: Sprite | null;
+  /** The light, one a layer (one only with no dust), and the dark clouds between the layers. */
+  glow: Sprite[];
+  dust: Sprite[];
   stars: Points | null;
   uScale: { value: number };
   uPoint: { value: number };
@@ -74,6 +102,9 @@ interface Built {
   uFadeR: { value: number };
   uFadeIn: { value: number };
   uSize: { value: number };
+  uToward: { value: Vector3 };
+  uHalf: { value: number };
+  uAlpha: { value: number };
 }
 
 export interface LightClouds {
@@ -98,13 +129,70 @@ export function makeLightClouds(): LightClouds {
     // cloud's own units it is that over the size.
     const uSize = uniform(1);
 
-    let glow: Sprite | null = null;
-    const n = c.sigma.length;
-    if (n > 0) {
+    // Back to front, 0 to 1, along `order.toward` (dust among the light only).
+    const uToward = uniform(new Vector3(0, 0, 1));
+    const uHalf = uniform(1);
+    const uAlpha = uniform(1);
+    // The layer this sprite draws: each sprite its own, one material between them.
+    const uLayer = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { layer?: number } | undefined)?.layer ?? 0);
+    const along = (at: Node<"vec3">) => tanh(dot(at, uToward).div(uHalf)).mul(0.5).add(0.5).mul(DUST_LAYERS - 1);
+
+    /** Sprites of one kind, sharing one geometry and one material, one for each of `layers`. */
+    const sprites = (geo: BufferGeometry, m: SpriteNodeMaterial, count: number, layers: readonly number[]) =>
+      layers.map((layer) => {
+        const s = new Sprite(m as unknown as ConstructorParameters<typeof Sprite>[0]);
+        s.geometry = geo;
+        s.count = count;
+        s.frustumCulled = false;
+        s.userData.layer = layer;
+        // Every layer before anything else drawn see-through, back to front.
+        if (layers.length > 1) s.renderOrder = -1 + (layer + 1) / 100;
+        return s;
+      });
+    const square = () => {
       const geo = new BufferGeometry();
       geo.setAttribute("position", new Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
       geo.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
       geo.setIndex([0, 1, 2, 0, 2, 3]);
+      return geo;
+    };
+    /** A shaped Gaussian seen on the picture: its two widths there (a pixel at least) and its turn. */
+    const seen = (geo: BufferGeometry, shape: Float32Array, n: number, pix: Node<"float">) => {
+      geo.setAttribute("cloudDiag", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => shape[6 * Math.floor(k / 3) + (k % 3)]!), 3));
+      geo.setAttribute("cloudOff", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => shape[6 * Math.floor(k / 3) + 3 + (k % 3)]!), 3));
+      const dg = attribute("cloudDiag", "vec3");
+      const of = attribute("cloudOff", "vec3");
+      // The covariance seen on the picture: its parts along the view's right and up (the rows of the view's turn).
+      const mv = modelViewMatrix as unknown as { [i: number]: { x: Node<"float">; y: Node<"float"> } };
+      const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x);
+      const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y);
+      const times = (v: Node<"vec3">) =>
+        vec3(dg.x.mul(v.x).add(of.x.mul(v.y)).add(of.y.mul(v.z)), of.x.mul(v.x).add(dg.y.mul(v.y)).add(of.z.mul(v.z)), of.y.mul(v.x).add(of.z.mul(v.y)).add(dg.z.mul(v.z)));
+      const a = dot(r, times(r));
+      const b = dot(r, times(u));
+      const cc = dot(u, times(u));
+      const half = a.add(cc).mul(0.5);
+      const spread = sqrt(a.sub(cc).mul(0.5).pow(2).add(b.mul(b)));
+      const major = max(sqrt(max(half.add(spread), float(0))), pix);
+      const minor = max(sqrt(max(half.sub(spread), float(0))), pix);
+      return { major, minor, turn: atan(b.mul(2), a.sub(cc)).mul(0.5) };
+    };
+    // The eased Gaussian over the square (1 at its middle, before the easing's lift).
+    const bell = () => {
+      const q = uv().sub(0.5).mul(2 * CLOUD_REACH);
+      return max(exp(dot(q, q).mul(-0.5)).sub(EDGE), float(0)).mul(KEEP);
+    };
+    const pixAt = (at: Node<"vec3">) =>
+      // A pixel's width at this depth: narrower axes are drawn this wide, their light (or dust) kept.
+      max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9)).mul(uPix).mul(0.7).div(uSize);
+
+    let glow: Sprite[] = [];
+    let dust: Sprite[] = [];
+    const n = c.sigma.length;
+    const shaped = !!c.shape && c.shape.length === 6 * n;
+    const dark = shaped && c.dust && c.dust.sigma.length > 0 ? c.dust : null;
+    if (n > 0) {
+      const geo = square();
       geo.setAttribute("cloudAt", new InstancedBufferAttribute(c.at, 3));
       geo.setAttribute("cloudSigma", new InstancedBufferAttribute(c.sigma, 1));
       geo.setAttribute("cloudRgb", new InstancedBufferAttribute(c.rgb, 3));
@@ -112,46 +200,58 @@ export function makeLightClouds(): LightClouds {
       const m = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false });
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
-      const depth = max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9));
-      // A pixel's width at this depth: narrower axes are drawn this wide, their light kept.
-      const pix = depth.mul(uPix).mul(0.7).div(uSize);
-      const fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float"));
+      const pix = pixAt(at);
+      let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float"));
       m.positionNode = at;
-      if (c.shape && c.shape.length === 6 * n) {
-        geo.setAttribute("cloudDiag", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => c.shape![6 * Math.floor(k / 3) + (k % 3)]!), 3));
-        geo.setAttribute("cloudOff", new InstancedBufferAttribute(Float32Array.from({ length: 3 * n }, (_, k) => c.shape![6 * Math.floor(k / 3) + 3 + (k % 3)]!), 3));
-        const dg = attribute("cloudDiag", "vec3");
-        const of = attribute("cloudOff", "vec3");
-        // The covariance seen on the picture: its parts along the view's right and up (the rows of the view's turn).
-        const mv = modelViewMatrix as unknown as { [i: number]: { x: ReturnType<typeof float>; y: ReturnType<typeof float> } };
-        const r = vec3(mv[0]!.x, mv[1]!.x, mv[2]!.x);
-        const u = vec3(mv[0]!.y, mv[1]!.y, mv[2]!.y);
-        const times = (v: ReturnType<typeof vec3>) =>
-          vec3(dg.x.mul(v.x).add(of.x.mul(v.y)).add(of.y.mul(v.z)), of.x.mul(v.x).add(dg.y.mul(v.y)).add(of.z.mul(v.z)), of.y.mul(v.x).add(of.z.mul(v.y)).add(dg.z.mul(v.z)));
-        const a = dot(r, times(r));
-        const b = dot(r, times(u));
-        const cc = dot(u, times(u));
-        const half = a.add(cc).mul(0.5);
-        const spread = sqrt(a.sub(cc).mul(0.5).pow(2).add(b.mul(b)));
-        const major = max(sqrt(max(half.add(spread), float(0))), pix);
-        const minor = max(sqrt(max(half.sub(spread), float(0))), pix);
+      if (shaped) {
+        const { major, minor, turn } = seen(geo, c.shape!, n, pix);
+        let size = vec2(major, minor).mul(2 * CLOUD_REACH);
+        if (dark) {
+          // Its share in this layer; none: the square is folded away and costs no pixels.
+          const share = max(float(1).sub(along(at).sub(uLayer).abs()), float(0));
+          fade = fade.mul(share);
+          size = select(share.greaterThan(0), size, vec2(0, 0));
+        }
         // Its middle: the whole light over 2π √(det) of the seen covariance (a round one gives back rgb).
-        m.scaleNode = vec2(major, minor).mul(2 * CLOUD_REACH);
-        m.rotationNode = atan(b.mul(2), a.sub(cc)).mul(0.5);
+        m.scaleNode = size;
+        m.rotationNode = turn;
         const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(fade));
-        const q = uv().sub(0.5).mul(2 * CLOUD_REACH);
-        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(max(exp(dot(q, q).mul(-0.5)).sub(EDGE), float(0)).mul(KEEP)).mul(keep).mul(uScale), float(1));
+        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
       } else {
         const wide = max(sig, pix);
         const keep = varying(sig.div(wide).pow(2).mul(fade));
         m.scaleNode = vec2(wide.mul(2 * CLOUD_REACH));
-        const q = uv().sub(0.5).mul(2 * CLOUD_REACH);
-        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(max(exp(dot(q, q).mul(-0.5)).sub(EDGE), float(0)).mul(KEEP)).mul(keep).mul(uScale), float(1));
+        m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
       }
-      glow = new Sprite(m as unknown as ConstructorParameters<typeof Sprite>[0]);
-      glow.geometry = geo;
-      glow.count = n;
-      glow.frustumCulled = false;
+      glow = sprites(geo, m, n, dark ? Array.from({ length: DUST_LAYERS }, (_, k) => k) : [0]);
+    }
+    if (dark) {
+      const nd = dark.sigma.length;
+      const geo = square();
+      geo.setAttribute("cloudAt", new InstancedBufferAttribute(dark.at, 3));
+      geo.setAttribute("cloudSigma", new InstancedBufferAttribute(dark.sigma, 1));
+      geo.setAttribute("cloudDepth", new InstancedBufferAttribute(dark.depth, 3));
+      const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false });
+      // What is already drawn, times what gets through.
+      m.blending = CustomBlending;
+      m.blendSrc = ZeroFactor;
+      m.blendDst = SrcColorFactor;
+      m.blendSrcAlpha = ZeroFactor;
+      m.blendDstAlpha = OneFactor;
+      const at = attribute("cloudAt", "vec3");
+      const sig = attribute("cloudSigma", "float");
+      const { major, minor, turn } = seen(geo, dark.shape, nd, pixAt(at));
+      const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
+      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0));
+      m.positionNode = at;
+      m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
+      m.rotationNode = turn;
+      const inside = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1));
+      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside));
+      // A cloud of light fading out takes its dust's hold on what is behind with it.
+      const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).negate());
+      m.colorNode = vec4(mix(vec3(1, 1, 1), through, uAlpha), float(1));
+      dust = sprites(geo, m, nd, Array.from({ length: DUST_LAYERS - 1 }, (_, k) => k + 0.5));
     }
     let stars: Points | null = null;
     if (c.points && c.points_rgb && c.points.length) {
@@ -165,10 +265,10 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha };
   };
   const drop = (b: Built) => {
-    for (const o of [b.glow, b.stars]) {
+    for (const o of [b.glow[0], b.dust[0], b.stars]) {
       if (!o) continue;
       o.geometry.dispose();
       (o.material as { dispose(): void }).dispose();
@@ -190,7 +290,9 @@ export function makeLightClouds(): LightClouds {
         b.uFadeR.value = c.fade ? c.fade.radius : 0;
         b.uFadeIn.value = c.fade ? Math.max(0, Math.min(1, c.fade.inside)) : 1;
         b.uSize.value = Math.max(1e-30, c.size ?? 1);
-        for (const o of [b.glow, b.stars]) {
+        if (c.order) (b.uToward.value.set(...c.order.toward), (b.uHalf.value = Math.max(1e-30, c.order.half)));
+        b.uAlpha.value = a;
+        for (const o of [...b.glow, ...b.dust, b.stars]) {
           if (!o) continue;
           o.position.set(-c.origin[0], -c.origin[1], -c.origin[2]);
           o.scale.setScalar(c.size ?? 1);
