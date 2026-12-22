@@ -12,7 +12,7 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
 }
 
-fn address_of(k: &mut crate::Kernel, name: &str) -> String {
+pub(crate) fn address_of(k: &mut crate::Kernel, name: &str) -> String {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     r["facts"]
         .as_object()

@@ -453,8 +453,14 @@ impl Kernel {
 
     pub(crate) fn derive(
         &mut self,
-        args::Derive { flow, inputs, .. }: args::Derive,
+        args::Derive {
+            flow,
+            inputs,
+            world,
+            at_s,
+        }: args::Derive,
     ) -> Result<Response, Response> {
+        let given = self.world_given(world.as_ref(), at_s)?;
         let (stack, flows) = self
             .stack
             .as_ref()
@@ -462,13 +468,15 @@ impl Kernel {
         let f = flows
             .get(&flow)
             .ok_or_else(|| err("unknown_flow", format!("no flow {flow:?} in the stack")))?;
-        let ins = self.flow_inputs(f, &inputs, &stack.units)?;
+        let (ins, typed) = self.flow_inputs(f, &inputs, &stack.units, &given)?;
         let cx = Context {
             atoms: &self.atoms,
             kinds: &stack.kinds,
             units: &stack.units,
         };
-        let ev = f.eval(&cx, &ins).map_err(|e| err("eval", e.to_string()))?;
+        let ev = f
+            .eval_with(&cx, &ins, &typed, &sse_flow::Env::empty())
+            .map_err(|e| err("eval", e.to_string()))?;
         let pack = &stack.flows[&flow].pack;
         let values = f
             .published_kinds()
@@ -498,9 +506,14 @@ impl Kernel {
     pub(crate) fn explain(
         &mut self,
         args::Explain {
-            flow, inputs, kind, ..
+            flow,
+            inputs,
+            kind,
+            world,
+            at_s,
         }: args::Explain,
     ) -> Result<Response, Response> {
+        let given = self.world_given(world.as_ref(), at_s)?;
         let (stack, flows) = self
             .stack
             .as_ref()
@@ -508,13 +521,15 @@ impl Kernel {
         let f = flows
             .get(&flow)
             .ok_or_else(|| err("unknown_flow", format!("no flow {flow:?} in the stack")))?;
-        let ins = self.flow_inputs(f, &inputs, &stack.units)?;
+        let (ins, typed) = self.flow_inputs(f, &inputs, &stack.units, &given)?;
         let cx = Context {
             atoms: &self.atoms,
             kinds: &stack.kinds,
             units: &stack.units,
         };
-        let ev = f.eval(&cx, &ins).map_err(|e| err("eval", e.to_string()))?;
+        let ev = f
+            .eval_with(&cx, &ins, &typed, &sse_flow::Env::empty())
+            .map_err(|e| err("eval", e.to_string()))?;
         let x = ev
             .explain(&kind)
             .or_else(|| ev.explain_port(&kind))

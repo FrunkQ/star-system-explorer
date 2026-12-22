@@ -8,6 +8,74 @@
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
  "provides": {
+  "flows": [
+   {
+    "format": "sse.flow/1",
+    "id": "sse.base.world-climate",
+    "version": "1.1.0",
+    "hook": "world.climate",
+    "inputs": [
+     {"name": "conditions", "kind": "climate.conditions", "shape": "record"},
+     {"name": "key", "kind": "climate.key", "shape": "text"}
+    ],
+    "nodes": [
+     {"id": "heat", "atom": "sse.climate.energy_balance"},
+     {"id": "air", "atom": "sse.climate.circulation"},
+     {"id": "sea", "atom": "sse.climate.ocean_gyres"},
+     {"id": "year", "atom": "sse.climate.year"},
+     {"id": "ice", "atom": "sse.climate.lasting_ice"},
+     {"id": "wind", "atom": "sse.climate.ground_wind"},
+     {"id": "world", "atom": "sse.climate.read_world"},
+     {"id": "place", "atom": "sse.climate.read_latitude", "params": {"latitude": 0}}
+    ],
+    "wires": [
+     {"from": "in.conditions", "to": "heat.conditions"},
+     {"from": "in.conditions", "to": "air.conditions"},
+     {"from": "in.conditions", "to": "sea.conditions"},
+     {"from": "heat.seasons", "to": "sea.seasons"},
+     {"from": "in.conditions", "to": "year.conditions"},
+     {"from": "in.key", "to": "year.key"},
+     {"from": "heat.seasons", "to": "year.seasons"},
+     {"from": "heat.exchange", "to": "year.exchange"},
+     {"from": "air.circulation", "to": "year.circulation"},
+     {"from": "sea.ocean", "to": "year.ocean"},
+     {"from": "year.climate", "to": "ice.climate"},
+     {"from": "ice.climate", "to": "wind.climate"},
+     {"from": "wind.climate", "to": "world.climate"},
+     {"from": "wind.climate", "to": "place.climate"}
+    ],
+    "publishes": [
+     {"from": "world.mean", "kind": "climate.world_mean_temperature"},
+     {"from": "world.coldest", "kind": "climate.world_coldest_temperature"},
+     {"from": "world.warmest", "kind": "climate.world_warmest_temperature"},
+     {"from": "world.rain", "kind": "climate.world_mean_rain"},
+     {"from": "world.cloud", "kind": "climate.world_mean_cloud"},
+     {"from": "world.belts", "kind": "climate.world_wind_belts"},
+     {"from": "place.mean", "kind": "climate.latitude_mean_temperature"},
+     {"from": "place.coldest", "kind": "climate.latitude_coldest_temperature"},
+     {"from": "place.warmest", "kind": "climate.latitude_warmest_temperature"},
+     {"from": "place.rain", "kind": "climate.latitude_rain"},
+     {"from": "place.evaporation", "kind": "climate.latitude_evaporation"},
+     {"from": "place.cloud", "kind": "climate.latitude_cloud"},
+     {"from": "place.wind", "kind": "climate.latitude_wind_speed"}
+    ]
+   }
+  ],
+  "quantity_kinds": [
+   {"id": "climate.world_mean_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the surface's mean temperature over the year and the whole world"},
+   {"id": "climate.world_coldest_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the coldest season of the coldest band of latitude"},
+   {"id": "climate.world_warmest_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the warmest season of the warmest band of latitude"},
+   {"id": "climate.world_mean_rain", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "rain and snow over the whole world, as a depth of the world's own liquid in a given time"},
+   {"id": "climate.world_mean_cloud", "dim": [0, 0, 0, 0, 0, 0, 0], "range": null, "description": "the share of the sky under cloud, over the year and the whole world, 0 to 1"},
+   {"id": "climate.world_wind_belts", "dim": [0, 0, 0, 0, 0, 0, 0], "range": null, "description": "how many great wind belts each hemisphere has"},
+   {"id": "climate.latitude_mean_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the surface's mean temperature over the year at one latitude"},
+   {"id": "climate.latitude_coldest_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the surface's temperature in the coldest season at one latitude"},
+   {"id": "climate.latitude_warmest_temperature", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "the surface's temperature in the warmest season at one latitude"},
+   {"id": "climate.latitude_rain", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "rain and snow at one latitude, as a depth of the world's own liquid in a given time"},
+   {"id": "climate.latitude_evaporation", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "what dries off at one latitude, as a depth of the world's own liquid in a given time"},
+   {"id": "climate.latitude_cloud", "dim": [0, 0, 0, 0, 0, 0, 0], "range": null, "description": "the share of the sky under cloud at one latitude, 0 to 1"},
+   {"id": "climate.latitude_wind_speed", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "the mean wind speed ten metres above the ground at one latitude"}
+  ],
   "other": {
    "water_zone": {
     "about": "The liquid-water zone round a star (world histories design 2E; the system edit screen's strip): the starlight, in Earth's, at which an Earth-mass world with water tips into a runaway greenhouse (the inner edge) and at which a thick carbon-dioxide air can no longer keep it warm (the outer edge, maximum greenhouse). Each is S_eff = s_sun + a T + b T^2 + c T^3 + d T^4 with T the star's temperature less t_origin (the fit's own origin, in kelvin, as Kopparapu et al. write it; not the sheet's solar temperature), read at the nearer end of teff_k outside it. The kernel's star_zones turns each into a distance through the light door.",

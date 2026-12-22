@@ -1617,6 +1617,11 @@ impl<'r> NavAsk<'r> {
     }
 }
 
+/// What a world gives a flow, by input kind (RB7).
+pub(crate) type WorldGiven = BTreeMap<String, sse_flow::Val>;
+/// A flow's inputs: its numbers, and what a world gave it.
+type FlowGiven = (BTreeMap<String, InputValue>, WorldGiven);
+
 impl Kernel {
     pub fn new() -> Self {
         Kernel {
@@ -3234,10 +3239,26 @@ impl Kernel {
         flow: &Flow,
         inputs: &BTreeMap<String, InputSpec>,
         units: &sse_core::Units,
-    ) -> Result<BTreeMap<String, InputValue>, Response> {
+        world: &WorldGiven,
+    ) -> Result<FlowGiven, Response> {
         let mut out = BTreeMap::new();
+        let mut typed = BTreeMap::new();
         let kinds = &self.stack.as_ref().unwrap().0.kinds;
         for fi in &flow.doc.inputs {
+            if !fi.is_number() {
+                let v = world.get(&fi.kind).ok_or_else(|| {
+                    err(
+                        "missing_input",
+                        if sse_climate::stages::is_world_kind(&fi.kind) {
+                            format!("{} reads a world's climate: say which world", flow.doc.id)
+                        } else {
+                            format!("input {} ({}) can't be given here", fi.name, fi.kind)
+                        },
+                    )
+                })?;
+                typed.insert(fi.name.clone(), v.clone());
+                continue;
+            }
             let spec = inputs
                 .get(&fi.name)
                 .ok_or_else(|| err("missing_input", format!("input {} is required", fi.name)))?;
@@ -3253,7 +3274,45 @@ impl Kernel {
             let source = source_label(&spec.source).map_err(|e| err("bad_source", e))?;
             out.insert(fi.name.clone(), InputValue { q, source });
         }
-        Ok(out)
+        Ok((out, typed))
+    }
+
+    /// RB7: what a world gives a flow, by the kind of the input that asks
+    /// for it: its climate conditions, built by the one function the weather
+    /// reads (`body_conditions`), and the climate's name for that world and
+    /// date. No world: nothing.
+    pub(crate) fn world_given(
+        &mut self,
+        world: Option<&FlowWorld>,
+        at_s: Option<i64>,
+    ) -> Result<WorldGiven, Response> {
+        let Some(w) = world else {
+            return Ok(WorldGiven::new());
+        };
+        let (c, epoch_myr): (sse_climate::Conditions, f64) = match (&w.fixture, &w.system, &w.body)
+        {
+            (Some(f), None, None) => (weather::fixture(f)?, 0.0),
+            (None, Some(system), Some(body)) => {
+                let (c, epoch_myr, _, _) = self.body_conditions(system, body, at_s)?;
+                let c = serde_json::from_value(c).map_err(|e| err("internal", e.to_string()))?;
+                (c, epoch_myr)
+            }
+            _ => {
+                return Err(err(
+                    "bad_request",
+                    "a world is a system and one of its bodies, or a fixture",
+                ))
+            }
+        };
+        let key = sse_climate::climate::key(&c, sse_climate::climate::Level::Orbit, epoch_myr);
+        let c = sse_flow::Val::from_serde(&c).map_err(|e| err("internal", e))?;
+        Ok(BTreeMap::from([
+            (sse_climate::stages::CONDITIONS_KIND.to_string(), c),
+            (
+                sse_climate::stages::KEY_KIND.to_string(),
+                sse_flow::Val::Text(key),
+            ),
+        ]))
     }
 
     /// `scene`, outside `dispatch`, for ops that read a scene as part of

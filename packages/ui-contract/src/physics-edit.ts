@@ -4,6 +4,7 @@
 import type { Workspace } from "./view.ts";
 import type { DeriveRef } from "./session.ts";
 import type { SystemScene } from "./scene.ts";
+import type { FlowDoc } from "./physics.ts";
 
 /** Decline a request. Nothing changes in the physics. */
 export function declineRequest(ws: Workspace, id: string): void {
@@ -14,19 +15,32 @@ export function declineRequest(ws: Workspace, id: string): void {
 /**
  * Real inputs to show a flow with: the bench's own, else those of a derived
  * fact of the selected subject, else of the first subject the flow serves.
+ * A flow that reads a climate (RB7) is shown for a world instead: the selected
+ * planet or moon, else the first planet; the kernel fills in its conditions.
+ * A sample system is a picture the kernel holds no worlds for, so there Earth
+ * stands in, and says so.
  */
-export function benchRef(scene: SystemScene, ws: Workspace, flow: string): { ref: DeriveRef; label: string } | null {
+export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: FlowDoc): { ref: DeriveRef; label: string } | null {
   if (ws.bench?.flow === flow && ws.bench.ref) return { ref: ws.bench.ref, label: ws.bench.label ?? "" };
   const subjects = [...scene.subjects].sort((a, b) => Number(b.address === ws.selection) - Number(a.address === ws.selection));
   for (const s of subjects) {
     const f = s.facts.find((x) => x.why?.flow === flow);
     if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label };
   }
+  if (doc?.inputs.length && doc.inputs.every(givenByWorld)) {
+    if (scene.fixture) return { ref: { flow, inputs: {}, world: { fixture: "Earth" } }, label: "Earth, as an example" };
+    const w = subjects.find((s) => s.address === ws.selection && s.orbit && s.kind !== "star") ?? scene.subjects.find((s) => s.kind === "planet");
+    if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label };
+  }
   return null;
 }
+
+/** An input the kernel fills from a world (`climate.conditions`, `climate.key`), not a number anyone types. */
+export const givenByWorld = (i: { kind: string }): boolean => i.kind === "climate.conditions" || i.kind === "climate.key";
 
 /** Kernel validation text with its Rust debug forms turned into words ("Some((0.25, 0.67))" → "0.25 to 0.6667"). */
 export function readable(message: string): string {
   const n = (x: string) => String(Number(Number(x).toPrecision(4)));
+  if (/is not a surface body of/.test(message)) return "this world has no ground whose climate can be read";
   return message.replace(/Some\(\((-?[\d.e+-]+), (-?[\d.e+-]+)\)\)/g, (_, a: string, b: string) => `${n(a)} to ${n(b)}`);
 }

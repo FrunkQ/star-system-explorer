@@ -188,6 +188,7 @@ Run the stack's flow `flow` on `inputs` (each a value with an optional unit) and
 |---|---|---|---|
 | `flow` | text | required |  |
 | `inputs` | map | required |  |
+| `world` | FlowWorld | optional | RB7: the world a flow that reads a climate is asked for. Its inputs of kind `climate.conditions` and `climate.key` are filled from it, so `inputs` holds only the flow's numbers. |
 | `at_s` | date (universe seconds) | optional | DM6: the campaign date the blocks are asked at (seconds on the campaign clock). A constant with a history on the sheet is read at that date; with none, the date changes nothing. Left out, the campaign's now. |
 
 ## `explain`
@@ -203,6 +204,7 @@ How the stack's flow `flow` arrives at the quantity `kind` for `inputs`: the ste
 | `flow` | text | required |  |
 | `inputs` | map | required |  |
 | `kind` | text | required |  |
+| `world` | FlowWorld | optional | RB7: as `derive`. |
 | `at_s` | date (universe seconds) | optional | DM6: as `derive`. |
 
 ## `draw`
@@ -3143,6 +3145,7 @@ Add, remove and rewire the nodes of a physics flow, publish a kind from it, or s
 | `edits` | list of FlowEdit | required |  |
 | `boxes` | list of any JSON | optional |  |
 | `inputs` | map | optional |  |
+| `world` | FlowWorld | optional | RB7: as `derive`, read at the campaign's now. |
 
 ## `try_changes`
 
@@ -3157,6 +3160,7 @@ Check a whole change to the physics (`sse.changes/1` sets; block editing design 
 | `adopted` | list of ChangeSet | optional |  |
 | `draft` | ChangeSet | optional |  |
 | `inputs` | map | optional |  |
+| `world` | FlowWorld | optional | RB7: as `derive`, read at the campaign's now. |
 | `campaign` | any JSON | optional | The campaign's own pack as saved (`local.c-<campaign>`): the sets' physics is built into it. Absent: a pack `local.campaign`. |
 
 ## `atmosphere_advice`

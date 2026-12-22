@@ -14,11 +14,18 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | CB1 | Code blocks keep their working (locked; changed in a PR or a fork) | merged PR 1232 |
 | CB2 | The climate's stages as code blocks, the world-climate flow held to the kernel, Orac's code-block requests | merged PR 1234 |
 | CB3 | Side-by-side runner (Alex's pick, 17 Dec 15:09) | built (`packages/CB3-side-by-side.md`) |
-| RB4 | The 76 ledgered block copies (`packages/block-copies.txt`) run their blocks; five more Rust blocks are formulas; a padlock and a described page for the blocks that stay Rust | built (`packages/RB4-block-copies.md`): copies 0, Rust laws 1,019 to 981 |
-| RB7 | Climate stages usable in pack flows and the flow editor | proposed in RB4's log |
+| RB4 | The 76 ledgered block copies (`packages/block-copies.txt`) run their blocks; five more Rust blocks are formulas; a padlock and a described page for the blocks that stay Rust | merged, PR 1278 (`packages/RB4-block-copies.md`): copies 0, Rust laws 1,019 to 981 |
+| RB7 | Climate stages usable in pack flows and the flow editor | built (`packages/RB7-climate-in-flows.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |
 | RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
 
 Standing rule for every builder: a new law is a formula block run through `sse_physics` (one call: `run`; in a loop:
 `law` held once; over a map, a path or to a steady state: a repeat box). Plumbing (geometry, grids, noise, Kepler,
 n-body, a solver's stepping) is marked `// plumbing: <why>`. The ledger refuses anything else.
+
+## Editable blocks nothing uses yet
+
+Counted at RB4: 16 formula blocks run in no shipped flow and nowhere in the kernel. Each is to be wired in or removed.
+maxwell_response, stromgren_radius, balmer_alpha_power, shell_radius, remnant_radius, ice_shell_thickness,
+hydrostatic_pressure, core_mass_fraction, core_radius, dynamo_density, standard_gibbs_at_temperature, reaction_gibbs,
+weak_bend, melt.fraction, host_power_ceiling, oxidative_weathering.
