@@ -363,7 +363,7 @@
         {#each plan.path as e, i (i)}
           {#if !roomEntry(i)}
           {@const pic = layerShown(i) ? picture(i) : null}
-          <div class="layer" class:hidden={!layerShown(i)} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={pic ?? undefined}>
+          <div class="layer" class:hidden={!layerShown(i)} class:over-room={roomShows} style:--soft={roomShows ? `${Math.round(350 * (1 - layerOpacity(i))) / 10}%` : undefined} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={pic ?? undefined}>
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
@@ -514,6 +514,11 @@
     inset: 0;
     will-change: opacity;
     mix-blend-mode: plus-lighter;
+  }
+  /* Over the room's wider screen a layer has no frame to end at: its edges soften as it goes, so no square is seen. */
+  .layer.over-room {
+    mask-image: linear-gradient(to right, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent), linear-gradient(to bottom, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent);
+    mask-composite: intersect;
   }
   .layer.hidden {
     visibility: hidden;

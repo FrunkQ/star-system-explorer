@@ -11,5 +11,6 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR2b part 2: the line glow block; a galaxy's star-forming knots glow pink in hydrogen; one line colour in the renderer; comas, stream hot spots and winds on Light; star halos on the star's own item; `glows` removed. Belt haze and a star's own nebula wait (see log) | done (PR 1258) | packages/UR2.md |
 | UR3 one node store and one want list for the levels from the web to a galaxy, private caches deleted; a galaxy's dust as dark lanes and clouds in front of its light; the `dark` part on the galaxy `scene_node` for the dark matter lens | done (PR 1279) | packages/UR3.md |
 | UR3b a galaxy as Hubble shows one: threads in the dust, blue clusters, pink hydrogen knots; the Telescope lens, a galaxy's default, the eye one press away | done (this PR) | packages/UR3b.md |
-| UR3c soft volumes with a level of detail: clouds that split and sharpen as the camera nears them, with nebulae passing by; one drawer for every level, first used by the galaxy | done (this PR) | packages/UR3c.md |
+| UR3c soft volumes with a level of detail: clouds that split and sharpen as the camera nears them, with nebulae passing by; one drawer for every level, first used by the galaxy | merged with UR3b (PR 1287) | packages/UR3c.md |
+| UR3d what the first film on a real card showed, mended: the meter sees dust, smaller stars, no weave, no fur, no hard square at the fade | done (this PR) | packages/UR3d.md |
 | UR4 to UR9 | not started | |

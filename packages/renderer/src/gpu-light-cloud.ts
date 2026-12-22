@@ -337,7 +337,12 @@ export function makeLightClouds(): LightClouds {
       const p = ph.xyz.add(ray.sub(varying(at.sub(uEye))).mul(ph.w)).toVar();
       const block = blockOf(d.tile);
       let out: Node<"float"> = float(1);
-      for (let k = 0; k < d.layings; k++) out = out.mul(texture3D(block, p.mul(d.finer ** k).add(0.37 * k)).level(float(0)).r.mul(d.tile.top));
+      // Each laying is turned from the last, so the tile's own rows never lie along each other: they made a weave.
+      let q: Node<"vec3"> = p;
+      for (let k = 0; k < d.layings; k++) {
+        if (k) q = vec3(q.y.mul(0.8).add(q.z.mul(0.6)), q.x.mul(-0.8).add(q.y.mul(0.36)).sub(q.z.mul(0.48)), q.x.mul(-0.6).sub(q.y.mul(0.48)).add(q.z.mul(0.64))).toVar();
+        out = out.mul(texture3D(block, q.mul(d.finer ** k).add(0.37 * k)).level(float(0)).r.mul(d.tile.top));
+      }
       // No size in the tile: a smooth volume (a fog the eye is inside).
       return select(ph.w.greaterThan(0), out, float(1));
     };
@@ -368,7 +373,8 @@ export function makeLightClouds(): LightClouds {
         const f = g.finer ** k;
         out = out.mul(texture(tex, at.mul(f).add(0.37 * k)).level(max(level.add(Math.log2(f)), float(0))).r.mul(g.tile.top));
       }
-      return out;
+      // Seen along the plane a line of sight crosses many threads, so they even out (drawn whole, they stood up as fur).
+      return mix(float(1), out, smoothstep(float(0.04), float(0.35), ray.z.abs().div(max(far, float(1e-9)))).mul(0.75).add(0.25));
     };
 
     let glow: Sprite[] = [];
