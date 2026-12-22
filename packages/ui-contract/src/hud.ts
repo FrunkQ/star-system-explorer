@@ -21,6 +21,7 @@ const ALL: readonly Level[] = ["web", "filament", "nearby", "galaxy", "local", "
 const GALAXY_DOWN: readonly Level[] = ["galaxy", "local", "system", "world", "ground"];
 const CRAFT: readonly Level[] = ["local", "system", "world", "ground"];
 const NEAR_CRAFT: readonly Level[] = ["system", "world", "ground"];
+const WORLD_DOWN: readonly Level[] = ["world", "ground"];
 
 /**
  * The one list, in its one order (19.3, with the web's lenses of 18 Dec at the top levels). The ids the views already
@@ -41,6 +42,15 @@ export const HUD_ITEMS: readonly HudItem[] = [
   { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", can: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
   { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", can: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
   { id: "landing", label: "Landing", says: "The site marker, the verdict, slope and hazard tint, the path down and the height above the ground", levels: ["world", "ground"] },
+  // What the user needs to know down there (one render engine design 21.5, UF4), at the World and Ground or Depths levels.
+  { id: "outside", label: "Outside", says: "The air outside: its pressure, temperature, what it is, the wind, and whether it is safe to go out", levels: WORLD_DOWN },
+  { id: "hull", label: "Hull", says: "The followed craft's hull against the outside: pressure, heat and buffet as margins, or as the excess past each limit", levels: WORLD_DOWN },
+  { id: "depth", label: "Depth", says: "How high above or how far below a named level: the ground, the cloud tops or the one bar level", levels: WORLD_DOWN },
+  // The Aids (21.6, Alex 19 Dec 09:50, question 27): optional, off until ticked, drawn in the scene's own light.
+  { id: "range-markers", label: "Range markers", says: "Markers of known size at known ranges in the scene, fading with the real visibility, to read haze and distance by", startsOff: true, levels: WORLD_DOWN },
+  { id: "colour-card", label: "Colour card", says: "A card of known colours held in the picture and lit by the light there, with a lamp to compare", startsOff: true, levels: WORLD_DOWN },
+  { id: "light-meter", label: "Light meter", says: "The camera's light reading shown in the picture", startsOff: true, levels: WORLD_DOWN },
+  { id: "listen", label: "Listen", says: "What it sounds like there", startsOff: true, levels: WORLD_DOWN },
 ];
 
 /** The elements whose ticks the quick choices set: the names, and the lines (the grid and the paths). */

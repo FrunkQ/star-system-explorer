@@ -103,3 +103,14 @@ test("in the Workshop (no place) the levels keep the system on the chart", () =>
   assert.deepEqual(ls[5]!.place, { scale: "system", system: "u:kestrel/sys:sol" });
   assert.ok(ls.every((c) => !c.current));
 });
+
+test("on a world with no ground the last level reads Depths (21.2), once the view there says so; elsewhere Ground", () => {
+  const here: Place = { scale: "world", system: "", world: "b:5", screen: "surface" };
+  const steps = placeSteps(here, null, { system: "Sol" });
+  const giant = levelLine(here, steps, { system: "Sol", world: { address: "b:5", name: "Jupiter" }, depths: true });
+  assert.equal(giant[7]!.word, "Depths");
+  assert.equal(giant[7]!.level, "ground", "the same level, its word from the world");
+  assert.deepEqual(giant[7]!.place, { scale: "world", system: "", world: "b:5", screen: "surface" });
+  assert.equal(levelLine(here, steps, { system: "Sol", world: { address: "b:5", name: "Jupiter" } })[7]!.word, "Ground");
+  assert.ok(giant.slice(0, 7).every((c) => c.word !== "Depths"));
+});
