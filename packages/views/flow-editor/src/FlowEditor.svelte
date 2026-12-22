@@ -14,8 +14,10 @@
     draftParam,
     draftParamValue,
     flowColumns,
+    givenByWorld,
     paramText,
-    siText,
+    publishedText,
+    readable,
     tryDraft,
     type AtomInfo,
     type ChangesTried,
@@ -59,7 +61,7 @@
   const changedFromShipped = $derived(doc && shipped ? diffFlow(shipped, doc).params : []);
   const isBase = $derived(!!inForce && session.stack().base.some((p) => p.id === inForce.pack));
   const draftItems = $derived(JSON.stringify(ws.changes?.draft?.items ?? []));
-  const bench = $derived(benchRef(scene, ws, flow));
+  const bench = $derived(benchRef(scene, ws, flow, doc));
   const editable = $derived(ws.mode === "edit" && session.seat.authority === "gm");
 
   let selected = $state<string | null>(null);
@@ -70,6 +72,7 @@
 
   // Values now, and with the draft, for the bench's subject.
   let now = $state<Record<string, Derived> | null>(null);
+  let noValues = $state<string | null>(null);
   let preview = $state<ChangesTried | null>(null);
   let gen = 0;
   $effect(() => {
@@ -79,10 +82,15 @@
     const g = ++gen;
     if (!b) {
       now = null;
+      noValues = null;
       preview = null;
       return;
     }
-    session.derive(b.ref).then((r) => g === gen && (now = r.ok ? r.values : null));
+    session.derive(b.ref).then((r) => {
+      if (g !== gen) return;
+      now = r.ok ? r.values : null;
+      noValues = r.ok ? null : readable(r.message);
+    });
     if (d !== "[]") tryDraft(session, ws, b.ref).then((p) => g === gen && (preview = p.ok ? p.result : null));
     else preview = null;
   });
@@ -191,6 +199,7 @@
   const short = (atom: string) => atom.split(".").slice(-1)[0]!.replace(/_/g, " ");
   const UNIT: Record<string, string> = { l_sun: "L☉", m_sun: "M☉", au: "AU", gyr: "Gyr", one: "" };
   const inputText = (name: string) => {
+    if (doc?.inputs.some((i) => i.name === name && givenByWorld(i))) return bench ? "from the world" : "pick a world";
     const v = bench?.ref.inputs[name];
     const u = v?.unit ? (UNIT[v.unit] ?? v.unit) : "";
     return v ? `${num(v.value)}${u ? ` ${u}` : ""}` : "no value";
@@ -231,7 +240,7 @@
       {#if !isBase}<Stamp kind="changed-physics" title="Published by the campaign's own physics pack" />{/if}
     </div>
     <div class="for">
-      {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
+      {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
     </div>
   </header>
 
@@ -298,11 +307,12 @@
         {#each layout.pubs as p (p.kind)}
           {@const v = now?.[p.kind]}
           {@const a = after(p.kind)}
+          {@const said = v ? publishedText(p.kind, v) : null}
           <div class="chip pub" class:moved={a && v && a.value !== v.value} style="left: {p.x}px; top: {p.y}px; width: {PUB_W}px; height: {CHIP}px" data-kind={p.kind}>
             <span class="cap">{pretty(p.kind)}</span>
             <span class="val">
-              {#if v}{num(v.value)} {siText(v.dim)}{:else}…{/if}
-              {#if a && v && a.value !== v.value}<span class="to">→ {num(a.value)}</span>{/if}
+              {#if said}{num(said.value)} {said.unit}{:else}{noValues ? "no value" : "…"}{/if}
+              {#if a && v && a.value !== v.value}<span class="to">→ {num(publishedText(p.kind, { ...v, value: a.value }).value)}</span>{/if}
             </span>
           </div>
         {/each}

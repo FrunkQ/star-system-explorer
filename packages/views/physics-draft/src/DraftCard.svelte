@@ -45,7 +45,7 @@
   const draftKey = $derived(JSON.stringify(draft?.items ?? []));
   const proposed = $derived(ws.requests.filter((r) => r.status === "draft" && r.edits.length));
   const closed = $derived(ws.requests.filter((r) => r.status === "declined" || r.status === "superseded"));
-  const bench = $derived(ws.bench ? benchRef(scene, ws, ws.bench.flow) : null);
+  const bench = $derived(ws.bench ? benchRef(scene, ws, ws.bench.flow, session.flowDoc(ws.bench.flow)?.doc) : null);
   const subject = $derived(bench?.label.split(" · ")[0] ?? null);
 
   // The last answer stays on the card until the next one arrives (no flicker); Adopt is offered only on a fresh one.

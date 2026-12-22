@@ -1282,8 +1282,10 @@ impl Kernel {
             edits,
             boxes: drafts,
             inputs,
+            world,
         }: args::EditFlow,
     ) -> Result<Response, Response> {
+        let given = self.world_given(world.as_ref(), None)?;
         let (stack, flows) = self
             .stack
             .as_ref()
@@ -1341,7 +1343,8 @@ impl Kernel {
         };
         let mut values = vec![];
         if let (Some(after), Some(spec)) = (&compiled, &inputs) {
-            values = self.before_after(Some(in_force), &cx, after, &cx, spec, &reach_of)?;
+            values =
+                self.before_after(Some(in_force), &cx, after, &cx, (spec, &given), &reach_of)?;
         }
         Ok(Response::FlowEdited {
             ok: problems.is_empty() && checks.is_empty(),
@@ -1362,8 +1365,10 @@ impl Kernel {
             draft,
             inputs,
             campaign,
+            world,
         }: args::TryChanges,
     ) -> Result<Response, Response> {
+        let given = self.world_given(world.as_ref(), None)?;
         let (stack, _) = self
             .stack
             .as_ref()
@@ -1808,9 +1813,9 @@ impl Kernel {
         // said in its set's problems, and the values show the sets that apply.
         let inputs = inputs.unwrap_or_default();
         let applied = (flows, made, filled);
-        let values = match preview.map(|p| self.values_for(&base, &p, &inputs)) {
+        let values = match preview.map(|p| self.values_for(&base, &p, &inputs, &given)) {
             Some(Ok(v)) => v,
-            _ => self.values_for(&base, &applied, &inputs)?,
+            _ => self.values_for(&base, &applied, &inputs, &given)?,
         };
         Ok(Response::ChangesTried {
             ok: ok && pack_problems.is_empty(),
@@ -1833,6 +1838,7 @@ impl Kernel {
             BTreeMap<String, String>,
         ),
         inputs: &BTreeMap<String, BTreeMap<String, InputSpec>>,
+        given: &crate::WorldGiven,
     ) -> Result<Vec<FlowValues>, Response> {
         let (flows, made, filled) = state;
         let (stack, _) = self.stack.as_ref().expect("checked");
@@ -1898,7 +1904,14 @@ impl Kernel {
                 }
             };
             values.push(FlowValues {
-                values: self.before_after(Some(&before), &cx, &after, &cx_after, spec, &reach)?,
+                values: self.before_after(
+                    Some(&before),
+                    &cx,
+                    &after,
+                    &cx_after,
+                    (spec, given),
+                    &reach,
+                )?,
                 flow,
             });
         }
@@ -1953,13 +1966,15 @@ impl Kernel {
         cx_b: &Context,
         after: &Flow,
         cx_a: &Context,
-        spec: &BTreeMap<String, InputSpec>,
+        (spec, given): (&BTreeMap<String, InputSpec>, &crate::WorldGiven),
         reach: &dyn Fn(&str) -> String,
     ) -> Result<Vec<ValueChange>, Response> {
         let units = &self.stack.as_ref().expect("checked").0.units;
         let run = |f: &Flow, cx: &Context| -> Result<BTreeMap<String, (f64, String)>, Response> {
-            let ins = self.flow_inputs(f, spec, units)?;
-            let ev = f.eval(cx, &ins).map_err(|e| err("eval", e.to_string()))?;
+            let (ins, typed) = self.flow_inputs(f, spec, units, given)?;
+            let ev = f
+                .eval_with(cx, &ins, &typed, &sse_flow::Env::empty())
+                .map_err(|e| err("eval", e.to_string()))?;
             Ok(f.published_kinds()
                 .filter_map(|k| {
                     ev.published(k)

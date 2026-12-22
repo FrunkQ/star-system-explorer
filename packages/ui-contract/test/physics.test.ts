@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
-import { diffFlow, editFlow, flowColumns, providerOf, type PackDoc } from "../src/physics.ts";
+import { diffFlow, editFlow, flowColumns, providerOf, publishedText, type PackDoc } from "../src/physics.ts";
 import { benchRef, declineRequest } from "../src/physics-edit.ts";
 import { addTerm, adoptDraft, campaignPackId, campaignShell, changeNumber, confirmDeparture, draftForm, draftParam, draftParamValue, openRequest, previewRequest, tryDraft, undoLastSet } from "../src/changes.ts";
 import type { SystemScene } from "../src/scene.ts";
@@ -188,5 +188,44 @@ test("add a term (+c): a Number at 0 carries the output's unit and changes nothi
     assert.match(draftForm(ws, block)!.formula, /\) \+ c$/);
   } finally {
     await k.close();
+  }
+});
+
+test("RB7: a flow that reads a climate is shown for a world, and the kernel fills it in", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), scene.universe, [pack, json("packs/base-climate/pack.json")], k.scratch);
+    const flow = "sse.base.world-climate";
+    const doc = s.flowDoc(flow)!.doc;
+    const ws = freshWorkspace();
+    assert.equal(benchRef(scene, ws, flow), null, "without the flow's inputs nobody guesses a world");
+    const bench = benchRef(scene, ws, flow, doc)!;
+    assert.deepEqual(bench.ref.inputs, {});
+    assert.deepEqual(bench.ref.world, { fixture: "Earth" }, "a sample system has no worlds in the kernel: Earth stands in");
+    const real = benchRef({ ...scene, fixture: false }, ws, flow, doc)!;
+    assert.equal(real.ref.world!.system, scene.system);
+    ws.selection = TARN;
+    assert.equal(benchRef({ ...scene, fixture: false }, ws, flow, doc)!.ref.world!.body, TARN, "the selected world");
+    // A named fixture stands in for the world here: this kernel holds no system.
+    const at = async (fixture: string) => {
+      const r = await s.derive({ flow, inputs: {}, world: { fixture } });
+      assert.ok(r.ok, r.ok ? "" : r.message);
+      return r.values;
+    };
+    const earth = await at("Earth");
+    assert.ok(Math.abs(earth["climate.world_mean_temperature"]!.value - 288) < 3);
+    const rain = publishedText("climate.world_mean_rain", earth["climate.world_mean_rain"]!);
+    assert.equal(rain.unit, "m a year");
+    assert.ok(rain.value > 0.6 && rain.value < 1.5, String(rain.value));
+    // Drafting the latitude moves the numbers read there, on the same world.
+    draftParam(s, ws, flow, "place", "latitude", 80);
+    const t = await tryDraft(s, ws, { flow, inputs: {}, world: { fixture: "Earth" } });
+    assert.ok(t.ok, t.ok ? "" : t.message);
+    const v = t.result.values.find((x) => x.flow === flow)!.values.find((x) => x.kind === "climate.latitude_mean_temperature")!;
+    assert.ok(v.after! < v.before! - 20, "the far north is colder than the equator");
+    const none = await s.derive({ flow, inputs: {} });
+    assert.ok(!none.ok && /which world/.test(none.message));
+  } finally {
+    k.close?.();
   }
 });

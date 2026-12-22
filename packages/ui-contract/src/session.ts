@@ -115,6 +115,8 @@ export interface InputValue {
 export interface DeriveRef {
   flow: string;
   inputs: Record<string, InputValue>;
+  /** RB7: the world a flow that reads a climate is asked for. */
+  world?: NonNullable<Ask<"derive">["world"]>;
 }
 
 export interface Derived {
@@ -1180,7 +1182,7 @@ export class Session implements ViewSession {
       const p: Probe = {
         stack: () => info,
         async derive(ref) {
-          const r = await call(client, { op: "derive", flow: ref.flow, inputs: ref.inputs });
+          const r = await call(client, { op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
           return r.type === "derived" ? { ok: true as const, values: r.values as Record<string, Derived> } : { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
         },
         async nameSample(ask) {
@@ -1210,7 +1212,7 @@ export class Session implements ViewSession {
   }
 
   async derive(ref: DeriveRef) {
-    const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs });
+    const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
     if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1246,7 +1248,7 @@ export class Session implements ViewSession {
   }
 
   async explain(ref: DeriveRef, kind: string) {
-    const r = await this.#call({ op: "explain", flow: ref.flow, inputs: ref.inputs, kind });
+    const r = await this.#call({ op: "explain", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}), kind });
     if (r.type === "explanation") return { ok: true as const, explanation: { ...(r.explanation as Explanation), fictional: Boolean(r.fictional) } };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }

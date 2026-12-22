@@ -5,6 +5,7 @@
 // documents; until then the GM files them from the flow editor, and a
 // fixture stands in for Orac. Nothing here talks to the kernel: the session
 // validates and previews (Session.trial) and adoption is an intent.
+import { YEAR_S } from "./intent.ts";
 import type { Json } from "./json.ts";
 
 /** The parts of an `sse.flow/1` document the editor reads. Other fields are kept as they are. */
@@ -155,6 +156,12 @@ const NAMED_SI: Record<string, string> = {
   "kg m^-1 s^-2": "Pa",
   "1": "",
 };
+
+/** A published value to read: its number and unit. Rain and drying are said in metres a year, not metres a second. */
+export function publishedText(kind: string, v: { value: number; dim: string }): { value: number; unit: string } {
+  if (/^climate\..*(_rain|_evaporation)$/.test(kind)) return { value: v.value * Number(YEAR_S), unit: "m a year" };
+  return { value: v.value, unit: siText(v.dim) };
+}
 
 /** A kernel SI dimension string ("kg s^-3") as people read it ("W/m²"). */
 export function siText(dim: string): string {

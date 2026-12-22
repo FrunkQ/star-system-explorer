@@ -38,7 +38,7 @@ for reuse", "and understanding".
 Last digits only: `contract.jsonl` 3.5e-14 at most, `areas/landforms.jsonl` 1.3e-13, `areas/stars.jsonl` 1.4e-15;
 `surface.json` and `time.json` are hashes. Cause: a block multiplies in another order than its copy.
 
-## Climate stages in other flows (proposed as RB7)
+## Climate stages in other flows (built as RB7, `RB7-climate-in-flows.md`)
 
 A pack flow can already wire the six stages: it loads, its wires are type checked, and `edit_flow` accepts it, while the
 workings stay locked (`a_pack_flow_can_wire_the_climate_blocks`). It cannot yet give anything useful: nothing hands a flow

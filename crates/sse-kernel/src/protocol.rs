@@ -311,6 +311,23 @@ pub struct InputSpec {
     pub source: Option<String>,
 }
 
+/// RB7: the world a flow reads its climate conditions from: a body of a
+/// system in the open universe, or a weather fixture by its label.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(deny_unknown_fields)]
+pub struct FlowWorld {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub system: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fixture: Option<String>,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AuthoredEdit {
@@ -627,6 +644,12 @@ pub enum Request {
     Derive {
         flow: String,
         inputs: BTreeMap<String, InputSpec>,
+        /// RB7: the world a flow that reads a climate is asked for. Its
+        /// inputs of kind `climate.conditions` and `climate.key` are filled
+        /// from it, so `inputs` holds only the flow's numbers.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        world: Option<FlowWorld>,
         /// DM6: the campaign date the blocks are asked at (seconds on the
         /// campaign clock). A constant with a history on the sheet is read
         /// at that date; with none, the date changes nothing. Left out, the
@@ -642,6 +665,10 @@ pub enum Request {
         flow: String,
         inputs: BTreeMap<String, InputSpec>,
         kind: String,
+        /// RB7: as `derive`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        world: Option<FlowWorld>,
         /// DM6: as `derive`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
@@ -5624,6 +5651,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, InputSpec>>,
+        /// RB7: as `derive`, read at the campaign's now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        world: Option<FlowWorld>,
     },
     /// Check a whole change to the physics (`sse.changes/1` sets; block
     /// editing design 7.1). `adopted` are the sets already accepted, in
@@ -5656,6 +5687,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         inputs: Option<BTreeMap<String, BTreeMap<String, InputSpec>>>,
+        /// RB7: as `derive`, read at the campaign's now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        world: Option<FlowWorld>,
         /// The campaign's own pack as saved (`local.c-<campaign>`): the
         /// sets' physics is built into it. Absent: a pack `local.campaign`.
         #[serde(default)]

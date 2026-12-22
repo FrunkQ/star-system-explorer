@@ -68,6 +68,21 @@ pub(crate) fn rule_block() -> sse_weather::RuleBlock {
     (*sse_weather::rules::in_force()).clone()
 }
 
+/// A weather fixture's conditions, by its label.
+pub(crate) fn fixture(w: &str) -> Result<Conditions, Response> {
+    let all = sse_weather::scenario::fixtures();
+    let names: Vec<String> = all.iter().map(|f| f.conditions.label.clone()).collect();
+    all.into_iter()
+        .find(|f| f.conditions.label.eq_ignore_ascii_case(w))
+        .map(|f| f.conditions)
+        .ok_or_else(|| {
+            err(
+                "no_weather_world",
+                format!("no weather fixture {w}; try one of: {}", names.join(", ")),
+            )
+        })
+}
+
 pub(crate) fn weather(a: Ask) -> Out {
     let sources: sse_weather::aerosols::Sources = match a.sources {
         Some(v) => serde_json::from_value(v)
@@ -94,20 +109,7 @@ pub(crate) fn weather(a: Ask) -> Out {
     let c: Conditions = match (a.conditions, a.world.as_deref()) {
         (Some(v), _) => serde_json::from_value(v)
             .map_err(|e| err("bad_conditions", format!("not weather conditions: {e}")))?,
-        (None, Some(w)) => sse_weather::scenario::fixtures()
-            .into_iter()
-            .find(|f| f.conditions.label.eq_ignore_ascii_case(w))
-            .map(|f| f.conditions)
-            .ok_or_else(|| {
-                let names: Vec<String> = sse_weather::scenario::fixtures()
-                    .into_iter()
-                    .map(|f| f.conditions.label)
-                    .collect();
-                err(
-                    "no_weather_world",
-                    format!("no weather fixture {w}; try one of: {}", names.join(", ")),
-                )
-            })?,
+        (None, Some(w)) => fixture(w)?,
         (None, None) => {
             return Err(err(
                 "no_weather_world",

@@ -61,6 +61,11 @@ pub struct FlowInputDoc {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<Shape>,
 }
+impl FlowInputDoc {
+    pub fn is_number(&self) -> bool {
+        matches!(self.shape, None | Some(Shape::Number))
+    }
+}
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct WireDoc {

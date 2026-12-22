@@ -103,6 +103,7 @@ export async function tryDraft(session: ViewSession, ws: Workspace, ref?: Derive
       ...(draft && c.draft?.items.length ? { draft: c.draft as never } : {}),
       campaign: campaignShell(session) as never,
       ...(inputs ? { inputs: inputs as never } : {}),
+      ...(ref?.world ? { world: ref.world } : {}),
     });
   const all = await ask(true);
   // The kernel's values are before any set and after them all; the draft's effect is against the physics in force,

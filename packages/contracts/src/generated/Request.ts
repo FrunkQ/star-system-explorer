@@ -4,6 +4,7 @@ import type { BatchEdit } from "./BatchEdit";
 import type { BlockForm } from "./BlockForm";
 import type { ChangeSet } from "./ChangeSet";
 import type { FlowEdit } from "./FlowEdit";
+import type { FlowWorld } from "./FlowWorld";
 import type { FormationRequest } from "./FormationRequest";
 import type { GroundSite } from "./GroundSite";
 import type { HoldPoint } from "./HoldPoint";
@@ -44,12 +45,22 @@ rules?: { may_send?: string[]; auto_approve?: unknown[] }, } | { "op": "replay",
  */
 changes?: boolean, } | { "op": "state_hash", scope?: string, at_s: bigint, } | { "op": "derive", flow: string, inputs: { [key in string]: InputSpec }, 
 /**
+ * RB7: the world a flow that reads a climate is asked for. Its
+ * inputs of kind `climate.conditions` and `climate.key` are filled
+ * from it, so `inputs` holds only the flow's numbers.
+ */
+world?: FlowWorld, 
+/**
  * DM6: the campaign date the blocks are asked at (seconds on the
  * campaign clock). A constant with a history on the sheet is read
  * at that date; with none, the date changes nothing. Left out, the
  * campaign's now.
  */
 at_s?: bigint, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
+/**
+ * RB7: as `derive`.
+ */
+world?: FlowWorld, 
 /**
  * DM6: as `derive`.
  */
@@ -505,7 +516,15 @@ parent?: string,
 /**
  * Facts as words, for forms that read them (`colour`: `red`).
  */
-facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, } | { "op": "try_changes", adopted: Array<ChangeSet>, draft?: ChangeSet, inputs?: { [key in string]: { [key in string]: InputSpec } }, 
+facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, 
+/**
+ * RB7: as `derive`, read at the campaign's now.
+ */
+world?: FlowWorld, } | { "op": "try_changes", adopted: Array<ChangeSet>, draft?: ChangeSet, inputs?: { [key in string]: { [key in string]: InputSpec } }, 
+/**
+ * RB7: as `derive`, read at the campaign's now.
+ */
+world?: FlowWorld, 
 /**
  * The campaign's own pack as saved (`local.c-<campaign>`): the
  * sets' physics is built into it. Absent: a pack `local.campaign`.

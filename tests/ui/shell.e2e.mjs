@@ -253,6 +253,11 @@ try {
     await editor.getByRole("button", { name: "What this block does" }).click();
     assert.match(await page.locator("article[aria-label^='Code block']").innerText(), /bolometric luminosity of a star/);
     await blockPage.getByRole("button", { name: "← The flow" }).click();
+    // RB7: the climate's own flow, every block padlocked, given a world of this system and read as numbers.
+    await flowPick.selectOption("sse.base.world-climate");
+    await page.waitForFunction(() => /\d K/.test(document.querySelector(".chip.pub[data-kind='climate.world_mean_temperature'] .val")?.textContent ?? ""), null, { timeout: 30000 });
+    assert.equal(await editor.locator(".node").count(), await editor.locator(".node .padlock").count(), "every climate block is locked");
+    assert.match(await editor.locator(".chip.input").first().innerText(), /from the world/);
     await flowPick.selectOption(flowWas);
     await page.keyboard.press("p");
 
