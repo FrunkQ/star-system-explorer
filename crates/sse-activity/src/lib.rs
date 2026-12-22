@@ -5,7 +5,7 @@
 //! keyed events on the timeline, each with a light description and, for an
 //! ejection, a hit or miss on every planet by geometry.
 //!
-//! The scalar physics lives in `sse_atoms::activity` (editable blocks); this
+//! The scalar physics lives in the `sse.activity` blocks; this
 //! crate decides which apply, from conditions, never from a star "kind".
 //!
 //! Flares are a Poisson process thinned by the cycle, laid out in fixed time
@@ -14,7 +14,6 @@
 //! overlap, on every device.
 
 use serde::{Deserialize, Serialize};
-use sse_atoms::activity as act;
 use sse_core::draw::{Draws, Stream};
 use sse_core::math as m;
 use sse_core::quantity::consts::*;
@@ -23,6 +22,8 @@ use sse_core::{Address, Seed};
 use sse_flow::Reference;
 use sse_light::{LightDescription, Part};
 
+#[cfg(test)]
+mod block_reach_tests;
 pub mod prominence;
 pub mod pulse;
 #[cfg(test)]
@@ -39,6 +40,26 @@ const PALL81: &str = "Pallavicini, R. et al. 1981, Relations among stellar X-ray
 const SKUM72: &str = "Skumanich, A. 1972, Time scales for Ca II emission decay, rotational braking, and lithium depletion, ApJ 171, 565: rotation and Ca II emission fall as the inverse square root of age (so the spin period grows as its square root), calibrated on a Hyades age of 0.4 Gyr. doi:10.1086/151310";
 const SHIB13_T: &str = "Shibayama, T. et al. 2013, Superflares on solar-type stars observed with Kepler I, ApJS 209, 5: flare light as a 10 000 K black body. https://arxiv.org/abs/1308.1480";
 const YASHIRO06: &str = "Yashiro, S. et al. 2006, Different power-law indices in the frequency distributions of flares with and without coronal mass ejections, ApJ 650, L143: the share of flares with ejections rises with flare size, to nearly all of the largest. doi:10.1086/508876";
+
+/// The Sun's X-ray fraction (Judge et al. 2003, as used by Wright et al. 2011).
+pub const SUN_LOG_RX: f64 = -6.24;
+
+/// A one-answer block in force.
+fn run(id: &str, x: &[f64]) -> Result<f64, String> {
+    sse_physics::run(id, x).map(|v| v[0])
+}
+
+/// Convective turnover time, s. Outside 0.09 to 1.36 solar masses the fit is
+/// extrapolated; the caller says so.
+fn turnover(mass_kg: f64) -> Result<f64, String> {
+    run("sse.activity.convective_turnover_time", &[mass_kg])
+}
+
+/// Adiabatic sound speed of a monatomic ideal gas, m/s.
+fn sound_speed(t_k: f64, mu: f64) -> f64 {
+    let k = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+    m::sqrt(5.0 / 3.0 * k("k_B") * t_k / (mu * k("m_u")))
+}
 
 fn r(text: &str) -> Reference {
     Reference::parse(text)
@@ -69,10 +90,6 @@ pub struct Star {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Wright et al. 2011 parameters.
-    pub log_rx_sat: f64,
-    pub ro_sat: f64,
-    pub beta: f64,
     /// Cool enough to have a churning outer layer below this temperature (the Kraft break).
     pub convective_below_k: f64,
     /// Hot-star winds give L_X/L_bol = 1e-7 above this temperature.
@@ -91,8 +108,6 @@ pub struct Settings {
     /// Spot coverage of the Sun's mean, and the cap.
     pub sun_spot_coverage: f64,
     pub max_spot_coverage: f64,
-    /// Flare energy spread dN/dE ∝ E^−α.
-    pub flare_alpha: f64,
     /// Largest flare a star can have, J.
     pub max_flare_j: f64,
     /// Flare decay time at 10²⁵ J, s, and its growth with energy (τ ∝ E^0.39).
@@ -118,21 +133,11 @@ pub struct Settings {
     pub max_flares: usize,
     /// SG7: active regions.
     pub regions: regions::RegionSettings,
-    /// Surface convection blocks' parameters (`sse.convection.*`).
-    pub photosphere_mu: f64,
-    pub granule_factor: f64,
-    pub convective_v_sun: f64,
-    pub granule_life_k: f64,
-    pub supergranule_ratio: f64,
-    pub supergranule_flow_share: f64,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            log_rx_sat: -3.13,
-            ro_sat: 0.13,
-            beta: -2.70,
             convective_below_k: 6900.0,
             hot_wind_above_k: 10_000.0,
             hot_rx: 1e-7,
@@ -143,7 +148,6 @@ impl Default for Settings {
             cycle_amplitude: 0.7,
             sun_spot_coverage: 0.003,
             max_spot_coverage: 0.5,
-            flare_alpha: 2.0,
             max_flare_j: 1e29,
             decay_at_1e25_s: 600.0,
             decay_exponent: 0.39,
@@ -159,12 +163,6 @@ impl Default for Settings {
             active_latitude_deg: 30.0,
             max_flares: 2000,
             regions: regions::RegionSettings::default(),
-            photosphere_mu: 1.3,
-            granule_factor: 10.0,
-            convective_v_sun: 2000.0,
-            granule_life_k: 0.5,
-            supergranule_ratio: 25.0,
-            supergranule_flow_share: 0.2,
         }
     }
 }
@@ -249,8 +247,8 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
         }
         (_, Some(p)) => (p, "given"),
         _ => {
-            let tau = act::convective_turnover(s.mass_kg.clamp(0.09 * M_SUN, 1.36 * M_SUN));
-            let tau_sun = act::convective_turnover(M_SUN);
+            let tau = turnover(s.mass_kg.clamp(0.09 * M_SUN, 1.36 * M_SUN))?;
+            let tau_sun = turnover(M_SUN)?;
             let p = (26.09 * DAY * tau / tau_sun
                 * m::sqrt(s.age_s.max(0.0) / (4.57e9 * JULIAN_YEAR)))
             .max(set.birth_period_d * DAY);
@@ -261,7 +259,7 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
         }
     };
     let compact = s.radius_m < set.compact_below_rsun * R_SUN;
-    let convection = surface_convection(s, set);
+    let convection = surface_convection(s, set)?;
     if let Some(c) = &convection {
         why.push(surface_why(c, s));
         stand_ins.push("granules are ten pressure scale heights across and live half a crossing time; supergranules 25 granules across with flows a fifth of the granule speed; convective speed from flux with a fixed photospheric opacity (all fitted on the Sun)".into());
@@ -320,10 +318,10 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
                 .into(),
         );
     }
-    let tau = act::convective_turnover(s.mass_kg);
-    let ro = rotation_period_s / tau;
-    let rx = act::xray_fraction(ro, set.log_rx_sat, set.ro_sat, set.beta);
-    let regime = if ro <= set.ro_sat {
+    let tau = turnover(s.mass_kg)?;
+    let ro = run("sse.activity.rossby_number", &[rotation_period_s, tau])?;
+    let rx = run("sse.activity.xray_fraction", &[ro])?;
+    let regime = if ro <= sse_physics::setting("sse.activity.xray_fraction", "ro_sat")? {
         "saturated"
     } else if rx > 1e-4 {
         "active"
@@ -349,7 +347,7 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
     for x in refs_w11() {
         refs.push(x);
     }
-    let rx_sun = m::pow(10.0, act::SUN_LOG_RX);
+    let rx_sun = m::pow(10.0, SUN_LOG_RX);
     let spot = (set.sun_spot_coverage * m::sqrt(rx / rx_sun)).min(set.max_spot_coverage);
     stand_ins.push("regime words: active above 10⁻⁴ of the star's power in X-rays, moderate above 3×10⁻⁷, quiet below (labels only; the numbers carry the physics)".into());
     stand_ins.push("spot coverage scales as the square root of the X-ray fraction from the Sun's 0.3 %, capped at half the disc".into());
@@ -369,8 +367,11 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
         None
     } else {
         let active = rx > set.active_branch_above_rx;
-        let (a, n) = if active { (2.22, 1.28) } else { (1.488, 1.324) };
-        let p = act::cycle_period(rotation_period_s, a, n);
+        let p = if active {
+            run("sse.activity.cycle_period_active", &[rotation_period_s])?
+        } else {
+            run("sse.activity.cycle_period_inactive", &[rotation_period_s])?
+        };
         why.push(format!(
             "Its spots and flares wax and wane over a {:.1}-year cycle ({} branch).",
             p / JULIAN_YEAR,
@@ -397,35 +398,34 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
 
 /// Surface convection from the star's own temperature, gravity and size;
 /// `None` above the granulation boundary.
-pub fn surface_convection(s: &Star, set: &Settings) -> Option<Convection> {
-    use sse_atoms::convection as cv;
+pub fn surface_convection(s: &Star, set: &Settings) -> Result<Option<Convection>, String> {
     if s.teff_k >= set.convective_below_k {
-        return None;
+        return Ok(None);
     }
+    // The photosphere's mean molecular weight is the speed block's own setting.
+    let mu = sse_physics::setting("sse.convection.speed", "mu")?;
     let g = sse_core::quantity::consts::G * s.mass_kg / (s.radius_m * s.radius_m);
     // BE6c: block `sse.air.scale_height`.
-    let h = sse_physics::run(
+    let h = run(
         "sse.air.scale_height",
-        &[s.teff_k, set.photosphere_mu * sse_atoms::air::AMU, g],
-    )
-    .map(|v| v[0])
-    .unwrap_or(0.0);
-    let d = cv::granule_size(h, set.granule_factor);
-    let v = cv::convective_speed(s.teff_k, g, set.convective_v_sun, set.photosphere_mu);
-    let big = d * set.supergranule_ratio;
+        &[s.teff_k, mu * sse_atoms::air::AMU, g],
+    )?;
+    let d = run("sse.convection.granule_size", &[h])?;
+    let v = run("sse.convection.speed", &[s.teff_k, g])?;
+    let big = run("sse.convection.supergranule_size", &[d])?;
     let area = 4.0 * m::PI * s.radius_m * s.radius_m;
-    Some(Convection {
+    Ok(Some(Convection {
         surface_gravity_m_s2: g,
         pressure_scale_height_m: h,
         granule_size_m: d,
         speed_m_s: v,
-        sound_speed_m_s: cv::sound_speed(s.teff_k, set.photosphere_mu),
-        granule_lifetime_s: cv::cell_lifetime(d, v, set.granule_life_k),
+        sound_speed_m_s: sound_speed(s.teff_k, mu),
+        granule_lifetime_s: run("sse.convection.cell_lifetime", &[d, v])?,
         supergranule_size_m: big,
-        supergranule_lifetime_s: cv::cell_lifetime(big, v * set.supergranule_flow_share, 1.0),
+        supergranule_lifetime_s: run("sse.convection.supergranule_lifetime", &[big, v])?,
         granules_across: 2.0 * s.radius_m / d,
         network_cells: area / (big * big),
-    })
+    }))
 }
 
 fn span(t: f64) -> String {
@@ -496,25 +496,25 @@ pub struct Moment {
     pub flares_per_year_above_1e27_j: f64,
 }
 
-pub fn moment(a: &Activity, t: Instant, set: &Settings) -> Moment {
+pub fn moment(a: &Activity, t: Instant, set: &Settings) -> Result<Moment, String> {
     let f = cycle_factor(a, t, set);
     let lx = a.xray_w * f;
-    let rate = |e: f64| {
+    let rate = |e: f64| -> Result<f64, String> {
         if a.flares {
-            act::flare_rate_above(lx, e, act::FLARE_K, set.flare_alpha) * JULIAN_YEAR
+            Ok(run("sse.activity.flare_rate_above", &[lx, e])? * JULIAN_YEAR)
         } else {
-            0.0
+            Ok(0.0)
         }
     };
-    Moment {
+    Ok(Moment {
         at: t,
         at_s: t.since(Instant::ORIGIN),
         cycle_phase: a.cycle.as_ref().map(|c| cycle_turns(c, t)),
         xray_w: lx,
         spot_coverage: (a.spot_coverage * f).min(set.max_spot_coverage),
-        flares_per_year_above_1e25_j: rate(1e25),
-        flares_per_year_above_1e27_j: rate(1e27),
-    }
+        flares_per_year_above_1e25_j: rate(1e25)?,
+        flares_per_year_above_1e27_j: rate(1e27)?,
+    })
 }
 
 /// Something an ejection may hit: a planet on a circular orbit in the star's equator.
@@ -622,20 +622,34 @@ fn poisson(mu: f64, u: f64, cap: u64) -> u64 {
 
 /// Flare energy released per second by flares in [e_lo, e_hi):
 /// with N(>E) = C E^(1−α), the integral of E dN is (α−1) C ∫ E^(1−α) dE.
-fn energy_between(lx: f64, e_lo: f64, e_hi: f64, set: &Settings) -> f64 {
-    let a = set.flare_alpha;
-    let c = act::FLARE_K * lx / act::E_REF_J * m::pow(act::E_REF_J, a - 1.0);
-    if (a - 2.0).abs() < 1e-12 {
-        c * m::ln(e_hi / e_lo)
+/// C and α are read off the block's own rates at the two ends, so an edit to
+/// `sse.activity.flare_rate_above` is followed.
+fn energy_between(lx: f64, e_lo: f64, e_hi: f64) -> Result<f64, String> {
+    let a = flare_index(e_lo, e_hi)?;
+    // N(>e_lo) e_lo = C e_lo^(2−α), the scale of the integral.
+    let at = run("sse.activity.flare_rate_above", &[lx, e_lo])? * e_lo;
+    let r = m::ln(e_hi / e_lo);
+    Ok(if (a - 2.0).abs() < 1e-9 {
+        at * r
     } else {
-        (a - 1.0) * c * (m::pow(e_hi, 2.0 - a) - m::pow(e_lo, 2.0 - a)) / (2.0 - a)
-    }
+        (a - 1.0) * at * (m::exp((2.0 - a) * r) - 1.0) / (2.0 - a)
+    })
+}
+
+/// The energy spread's index α between two energies, dN/dE ∝ E^−α, as the
+/// flare block has it: N(>E) ∝ E^(1−α). The rates scale with X-rays alike at
+/// both ends, so any star's power gives the same index.
+fn flare_index(e_lo: f64, e_hi: f64) -> Result<f64, String> {
+    let at = |e: f64| run("sse.activity.flare_rate_above", &[1.0, e]);
+    let a = 1.0 - m::ln(at(e_hi)? / at(e_lo)?) / m::ln(e_hi / e_lo);
+    // The block's own index comes back with a rounding in its last digits.
+    Ok(m::round(a * 1e12) / 1e12)
 }
 
 /// Expected flares in [e_lo, e_hi) per second at mean X-ray power.
-fn decade_rate(lx: f64, e_lo: f64, e_hi: f64, set: &Settings) -> f64 {
-    act::flare_rate_above(lx, e_lo, act::FLARE_K, set.flare_alpha)
-        - act::flare_rate_above(lx, e_hi, act::FLARE_K, set.flare_alpha)
+fn decade_rate(lx: f64, e_lo: f64, e_hi: f64) -> Result<f64, String> {
+    Ok(run("sse.activity.flare_rate_above", &[lx, e_lo])?
+        - run("sse.activity.flare_rate_above", &[lx, e_hi])?)
 }
 
 /// Flares between `from` and `to` (ages) with at least `min_energy_j`.
@@ -707,13 +721,12 @@ pub fn flares(
             lx_max,
             edge_lo,
             m::pow(10.0, (decade + 1) as f64).min(set.max_flare_j),
-            set,
-        );
-        let expected = decade_rate(a.xray_w, e_lo, e_hi, set) * span_s;
+        )?;
+        let expected = decade_rate(a.xray_w, e_lo, e_hi)? * span_s;
         if out.flares.len() as f64 + expected > set.max_flares as f64 {
             // Summarise this decade and everything below.
-            out.summarised_count = decade_rate(a.xray_w, min_energy_j, e_hi, set) * span_s;
-            out.summarised_energy_j = energy_between(a.xray_w, min_energy_j, e_hi, set) * span_s;
+            out.summarised_count = decade_rate(a.xray_w, min_energy_j, e_hi)? * span_s;
+            out.summarised_energy_j = energy_between(a.xray_w, min_energy_j, e_hi)? * span_s;
             listed_above = e_hi;
             break;
         }
@@ -744,6 +757,9 @@ pub fn flares(
                 e_lo
             ));
         }
+        // Truncated power law within the decade: N(>E) ∝ E^(1−α).
+        let top = m::pow(10.0, (decade + 1) as f64).min(set.max_flare_j);
+        let g = 1.0 - flare_index(edge_lo, top)?;
         for b in b0..=b1 {
             let base = (b as u64).wrapping_mul(1024);
             let n = poisson(rate_max * bin, dr.unit(base + 1023), 126);
@@ -763,9 +779,6 @@ pub fn flares(
                 if dr.unit(i + 1) * peak > cycle_factor(a, t, set) {
                     continue;
                 }
-                // Truncated power law within the decade: N(>E) ∝ E^(1−α).
-                let top = m::pow(10.0, (decade + 1) as f64).min(set.max_flare_j);
-                let g = 1.0 - set.flare_alpha;
                 let u = dr.unit(i + 2);
                 let e = m::pow(
                     m::pow(edge_lo, g) + u * (m::pow(top, g) - m::pow(edge_lo, g)),

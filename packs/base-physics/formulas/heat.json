@@ -732,6 +732,198 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.heat.al26_planetesimal_heating",
+   "version": "1.0.1",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "al26_rel",
+     "letter": "a"
+    },
+    {
+     "port": "formation_time",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "energy",
+     "letter": "E"
+    },
+    {
+     "port": "water_kept",
+     "letter": "kept"
+    }
+   ],
+   "models": {
+    "Al": {
+     "value": 0.0086,
+     "grade": "measured",
+     "source": "the sheet's aluminium by mass in CI chondrites"
+    },
+    "share": {
+     "value": 5.25e-05,
+     "grade": "measured",
+     "source": "Kita et al. 2013, canonical 26Al/27Al at the Sun's birth"
+    },
+    "h": {
+     "value": 0.3583,
+     "grade": "measured",
+     "source": "Ruedas 2017, table 2, heat per kg of Al-26"
+    },
+    "half": {
+     "value": 22626799200000.0,
+     "grade": "measured",
+     "source": "Ruedas 2017, half-life 0.717 Myr"
+    }
+   },
+   "params": [
+    {
+     "param": "e_dry_start",
+     "letter": "E1",
+     "default": 600000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "Al-26 energy per kg at which hydrated minerals start losing water, J/kg"
+    },
+    {
+     "param": "e_dry",
+     "letter": "E2",
+     "default": 1800000.0,
+     "range": [
+      10000.0,
+      100000000.0
+     ],
+     "description": "Al-26 energy per kg at which the rock melts and outgasses, J/kg"
+    },
+    {
+     "param": "dry_residual",
+     "letter": "w",
+     "default": 0.1,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of water left in a fully melted planetesimal"
+    }
+   ],
+   "checks": [
+    {
+     "port": "al26_rel",
+     "min": 0,
+     "finite": true,
+     "says": "al26_rel must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Grimm, R. E. and McSween, H. Y. 1993, Science 259, 653: heliocentric zoning of the asteroid belt by aluminum-26 heating. doi:10.1126/science.259.5095.653",
+    "Lichtenberg, T. et al. 2019, Nature Astronomy 3, 307: a water budget dichotomy of rocky protoplanets from 26Al-heating. doi:10.1038/s41550-018-0688-5",
+    "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530: radioactive heat production of six geologically important nuclides (isotope abundances, half-lives, 26Al heat 0.3583 W/kg). doi:10.1002/2017GC006997",
+    "Kita, N. T. et al. 2013, Meteoritics and Planetary Science 48, 1383: 26Al-26Mg isotope systematics of the first solids in the early solar system (canonical 26Al/27Al about 5.2e-5). doi:10.1111/maps.12141"
+   ],
+   "shown": "E = H₀ · rel · τ · e^{-t/τ},  τ = 1.034 Myr;  kept = 1 → residual, log-linear from e_dry_start to e_dry",
+   "equation": {
+    "name": "Heat young rock gets from aluminium-26, and the water it keeps",
+    "formula": "tau = half / ln(2)\nE = Al * share * h * a * tau * exp(-(max(t, 0) / tau))\nkept = if E <= E1 then 1 else if E >= E2 then w else 1 - ln(E / E1) / ln(E2 / E1) * (1 - w)",
+    "inputs": {
+     "a": {
+      "kind": "inheritance.al26_rel",
+      "unit": "1",
+      "name": "aluminium-26 the star was born with, over the Sun's",
+      "valid": [
+       0,
+       100
+      ]
+     },
+     "t": {
+      "kind": "planetesimal.formation_time",
+      "unit": "s",
+      "name": "when the body forms, after the first solids",
+      "valid": [
+       0,
+       3155760000000000.0
+      ]
+     },
+     "Al": {
+      "kind": "model.ci_aluminium_share",
+      "unit": "1",
+      "name": "aluminium in primitive rock, by mass"
+     },
+     "share": {
+      "kind": "model.al26_share_at_birth",
+      "unit": "1",
+      "name": "aluminium-26 per aluminium at the Sun's birth"
+     },
+     "h": {
+      "kind": "model.al26_decay_heat",
+      "unit": "W/kg",
+      "name": "heat of a kilogram of aluminium-26"
+     },
+     "half": {
+      "kind": "model.al26_half_life",
+      "unit": "s",
+      "name": "half-life of aluminium-26"
+     },
+     "E1": {
+      "kind": "model.dry_start_energy",
+      "unit": "J/kg",
+      "name": "energy at which wet minerals start to dry"
+     },
+     "E2": {
+      "kind": "model.dry_energy",
+      "unit": "J/kg",
+      "name": "energy at which the rock melts"
+     },
+     "w": {
+      "kind": "model.dry_residual",
+      "unit": "1",
+      "name": "share of water a melted body keeps"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "planetesimal.al26_energy",
+      "unit": "J/kg",
+      "name": "aluminium-26 heat left in the rock"
+     },
+     "kept": {
+      "kind": "planetesimal.water_kept_fraction",
+      "unit": "1",
+      "name": "share of its water the body keeps",
+      "valid": [
+       0,
+       1
+      ]
+     }
+    },
+    "source": {
+     "text": "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530",
+     "doi": "10.1002/2017GC006997",
+     "where": "table 2; the drying is log-linear between the two energies (Lichtenberg et al. 2019)"
+    },
+    "explain": {
+     "curious": "In the first million years, short-lived aluminium-26 heated young asteroids from inside like a slow oven. Bodies that formed early melted and boiled off their water; those that formed a few million years later stayed cold and wet. How much Al-26 a star was born with may decide whether its rocky planets are dry or drowned.",
+     "science": "Adiabatic upper bound for a body larger than a few tens of kilometres: all the Al-26 energy left after its formation time stays in the rock. Starting heating is Al 0.86 wt% (CI chondrite) times canonical 26Al/27Al = 5.25e-5 times 0.358 W per kg of Al-26, about 1.6e-7 W/kg, scaled by the star's inheritance. Water loss is log-linear in energy between dehydration and melting."
+    },
+    "examples": [
+     {
+      "a": 1,
+      "t": 0,
+      "E": 5280830.456938546,
+      "kept": 0.1
+     },
+     {
+      "a": 1,
+      "t": 47300000000000.0,
+      "E": 1239985.5655259863,
+      "kept": 0.40531083341388785
+     }
+    ]
+   }
   }
  ]
 }

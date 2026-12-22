@@ -377,6 +377,16 @@ impl Kernel {
             if d.class == Some(sse_flow::BlockClass::Code) || self.physics.blocks().is_code(&d.id) {
                 let last = atoms.last_mut().expect("just pushed");
                 last["code"] = serde_json::json!(true);
+                // RB4: why it is locked, and what each port carries, for
+                // the block's page (a formula block names its own letters).
+                last["note"] = serde_json::json!(crate::block_maker::CODE_BLOCK_NOTE);
+                for (side, ports) in [("inputs", &d.inputs), ("outputs", &d.outputs)] {
+                    for (i, p) in ports.iter().enumerate() {
+                        if let Some(says) = crate::block_maker::kind_says(&p.kind) {
+                            last[side][i]["says"] = serde_json::json!(says);
+                        }
+                    }
+                }
             }
             if let Some(c) = d.class {
                 let last = atoms.last_mut().expect("just pushed");

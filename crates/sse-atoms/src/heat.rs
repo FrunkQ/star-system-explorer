@@ -13,15 +13,11 @@ use sse_flow::{Atom, AtomError, CostClass};
 const TS14: &str = "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press, section 4.5 and table 4.2 (isotope heating rates). doi:10.1017/CBO9780511843877";
 const FMM14: &str = "Frank, E. A., Meyer, B. S. and Mojzsis, S. J. 2014, Icarus 243, 274: a radiogenic heating evolution model for cosmochemically Earth-like exoplanets https://ui.adsabs.harvard.edu/abs/2014Icar..243..274F";
 const UJP15: &str = "Unterborn, C. T., Johnson, J. A. and Panero, W. R. 2015, ApJ 806, 139: thorium abundances in solar twins and analogs, implications for the habitability of extrasolar planetary systems https://ui.adsabs.harvard.edu/abs/2015ApJ...806..139U";
-const GM93: &str = "Grimm, R. E. and McSween, H. Y. 1993, Science 259, 653: heliocentric zoning of the asteroid belt by aluminum-26 heating. doi:10.1126/science.259.5095.653";
-const L19: &str = "Lichtenberg, T. et al. 2019, Nature Astronomy 3, 307: a water budget dichotomy of rocky protoplanets from 26Al-heating. doi:10.1038/s41550-018-0688-5";
 const R17: &str = "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530: radioactive heat production of six geologically important nuclides (isotope abundances, half-lives, 26Al heat 0.3583 W/kg). doi:10.1002/2017GC006997";
-const KITA13: &str = "Kita, N. T. et al. 2013, Meteoritics and Planetary Science 48, 1383: 26Al-26Mg isotope systematics of the first solids in the early solar system (canonical 26Al/27Al about 5.2e-5). doi:10.1111/maps.12141";
 
 /// Age of the Solar System (CAI condensation), Gyr. Connelly et al. 2012, Science 338, 651.
 pub const SOLAR_AGE_GYR: f64 = 4.567;
 const GYR: f64 = 1e9 * JULIAN_YEAR;
-const MYR: f64 = 1e6 * JULIAN_YEAR;
 const LN2: f64 = core::f64::consts::LN_2;
 
 /// One heat-producing isotope: share of its element by mass, heat per kg of the
@@ -110,15 +106,6 @@ fn budget() -> Vec<sse_flow::Param> {
     ]
 }
 
-/// Al-26 heating per kg of chondritic rock at CAI time zero, W/kg:
-/// Al by mass in CI chondrite × canonical 26Al/27Al at CAI time (Kita et al.
-/// 2013) × W per kg of Al-26 (Ruedas 2017, table 2), all from the sheet.
-pub const AL26_H0: f64 = sse_core::sheet::element_ci_mass_fraction::AL
-    * sse_core::sheet::isotope_share_at_sun_birth::AL26
-    * sse_core::sheet::isotope_decay_heat_w_per_kg::AL26;
-/// Al-26 mean life, Myr: the sheet's half-life over ln 2 (0.717 Myr half-life).
-pub const AL26_TAU_MYR: f64 = sse_core::sheet::isotope_half_life_s::AL26 / LN2 / MYR;
-
 fn rel(x: f64, what: &str) -> Result<f64, AtomError> {
     if x >= 0.0 && x.is_finite() {
         Ok(x)
@@ -181,47 +168,6 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
                     }
                 }
                 Ok(vec![0.5 * (lo + hi)])
-            },
-        }
-        .build(),
-        Def {
-            id: "sse.heat.al26_planetesimal_heating",
-            version: "1.0.1",
-            inputs: vec![
-                port("al26_rel", "inheritance.al26_rel", D::NONE, Some((0.0, 100.0))),
-                port("formation_time", "planetesimal.formation_time", D::TIME, Some((0.0, 100.0 * MYR))),
-            ],
-            outputs: vec![
-                port("energy", "planetesimal.al26_energy", dims::SPECIFIC_ENERGY, None),
-                port("water_kept", "planetesimal.water_kept_fraction", D::NONE, Some((0.0, 1.0))),
-            ],
-            params: vec![
-                param("e_dry_start", dims::SPECIFIC_ENERGY, 6.0e5, (1e4, 1e7), "Al-26 energy per kg at which hydrated minerals start losing water, J/kg"),
-                param("e_dry", dims::SPECIFIC_ENERGY, 1.8e6, (1e4, 1e8), "Al-26 energy per kg at which the rock melts and outgasses, J/kg"),
-                param("dry_residual", D::NONE, 0.1, (0.0, 1.0), "share of water left in a fully melted planetesimal"),
-            ],
-            cost: CostClass::Trivial,
-            references: &[GM93, L19, R17, KITA13],
-            curious: "In the first million years, short-lived aluminium-26 heated young asteroids from inside like a slow oven. Bodies that formed early melted and boiled off their water; those that formed a few million years later stayed cold and wet. How much Al-26 a star was born with may decide whether its rocky planets are dry or drowned.",
-            science: "Adiabatic upper bound for a body larger than a few tens of kilometres: all the Al-26 energy left after its formation time stays in the rock. Starting heating is Al 0.865 wt% (CI chondrite) times canonical 26Al/27Al = 5.25e-5 times 0.358 W per kg of Al-26, about 1.6e-7 W/kg, scaled by the star's inheritance. Water loss is log-linear in energy between dehydration and melting.",
-            formula: "E = H₀ · rel · τ · e^{-t/τ},  τ = 1.034 Myr;  kept = 1 → residual, log-linear from e_dry_start to e_dry",
-            f: |i, p| {
-                let r = rel(i[0], "al26_rel")?;
-                let tau = AL26_TAU_MYR * MYR;
-                let e = AL26_H0 * r * tau * m::exp(-i[1].max(0.0) / tau);
-                let (lo, hi, resid) = (p[0], p[1], p[2]);
-                if hi <= lo {
-                    return Err(AtomError("e_dry must exceed e_dry_start".into()));
-                }
-                let kept = if e <= lo {
-                    1.0
-                } else if e >= hi {
-                    resid
-                } else {
-                    let s = m::ln(e / lo) / m::ln(hi / lo);
-                    1.0 - s * (1.0 - resid)
-                };
-                Ok(vec![e, kept])
             },
         }
         .build(),

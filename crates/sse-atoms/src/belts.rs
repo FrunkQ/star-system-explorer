@@ -210,13 +210,6 @@ pub fn penetration_energy(column: f64) -> f64 {
     m::sqrt(lo * hi)
 }
 
-/// Share of a stopping electron's energy, `e_mev`, radiated as
-/// bremsstrahlung in a material of atomic number `z` (Koch and Motz 1959).
-pub fn radiation_yield(e_mev: f64, z: f64, k_per_mev: f64) -> f64 {
-    let x = k_per_mev * z * e_mev.max(0.0);
-    x / (1.0 + x)
-}
-
 /// Photon coefficients for a shield and for tissue behind it, cm²/g, at
 /// photon energies `energy_mev` (ascending).
 #[derive(Clone, Debug, PartialEq)]
@@ -253,11 +246,10 @@ impl Photons {
 }
 
 /// How bremsstrahlung is made and carried through a shield.
-#[derive(Clone, Debug, PartialEq)]
 pub struct Brems<'a> {
-    /// Atomic number of the shield and Koch and Motz's k, per MeV.
-    pub z: f64,
-    pub k_per_mev: f64,
+    /// Share of a stopping electron's energy (MeV) radiated in the shield:
+    /// the `sse.belts.radiation_yield` block, held by the caller.
+    pub radiated: &'a dyn Fn(f64) -> f64,
     /// Share of the photons sent inward, toward the dose point.
     pub inward_share: f64,
     pub photons: &'a Photons,
@@ -288,9 +280,7 @@ pub fn bremsstrahlung_dose(column: f64, j: &dyn Fn(f64) -> f64, b: &Brems) -> f6
             continue;
         }
         let range = electron_range(e_mev) * 0.1;
-        let made = radiation_yield(e_mev, b.z, b.k_per_mev)
-            * e_mev
-            * if range > x { x / range } else { 1.0 };
+        let made = (b.radiated)(e_mev) * e_mev * if range > x { x / range } else { 1.0 };
         let rest = x - 0.5 * range.min(x);
         let ln_k = m::ln(e_mev / 0.01);
         let mut s = 0.0;

@@ -149,7 +149,7 @@ pub fn long_life(
     target_myr: f64,
 ) -> Result<LongLife, String> {
     let spec = spec_from_run(run);
-    let aged = Ageing::new(settings, &spec)?.run(target_myr);
+    let aged = Ageing::new(settings, &spec)?.run(target_myr)?;
     let mut story: Vec<StoryLine> = run
         .history
         .events

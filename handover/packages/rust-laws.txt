@@ -1,10 +1,8 @@
 # Rust laws ledger (scripts/audit-rust-laws.py). It may only shrink.
 # path::function: physics maths in Rust that runs no block. Move the law into a block and run it
 # through sse_physics (or mark true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
-crates/sse-activity/src/lib.rs::activity
 crates/sse-activity/src/lib.rs::cycle_factor
 crates/sse-activity/src/lib.rs::direction
-crates/sse-activity/src/lib.rs::energy_between
 crates/sse-activity/src/lib.rs::flare
 crates/sse-activity/src/lib.rs::flares
 crates/sse-activity/src/lib.rs::poisson
@@ -16,22 +14,8 @@ crates/sse-activity/src/prominence.rs::radiance
 crates/sse-activity/src/pulse.rs::settle
 crates/sse-activity/src/pulse.rs::state_at
 crates/sse-activity/src/pulse.rs::swing
-crates/sse-activity/src/regions.rs::born_between
 crates/sse-activity/src/regions.rs::log_between
 crates/sse-activity/src/regions.rs::plan
-crates/sse-atoms/src/activity.rs::closed_corona_radius
-crates/sse-atoms/src/activity.rs::convective_turnover
-crates/sse-atoms/src/activity.rs::corona_base_density
-crates/sse-atoms/src/activity.rs::corona_temperature
-crates/sse-atoms/src/activity.rs::corotation_radius
-crates/sse-atoms/src/activity.rs::cycle_period
-crates/sse-atoms/src/activity.rs::differential_rotation
-crates/sse-atoms/src/activity.rs::flare_rate_above
-crates/sse-atoms/src/activity.rs::joy_tilt
-crates/sse-atoms/src/activity.rs::surface_field
-crates/sse-atoms/src/activity.rs::xray_fraction
-crates/sse-atoms/src/aurora.rs::footprint_latitude
-crates/sse-atoms/src/aurora.rs::hill_distance
 crates/sse-atoms/src/belts.rs::at
 crates/sse-atoms/src/belts.rs::at#2
 crates/sse-atoms/src/belts.rs::bremsstrahlung_dose
@@ -40,11 +24,7 @@ crates/sse-atoms/src/belts.rs::growth
 crates/sse-atoms/src/belts.rs::kp_normalisation
 crates/sse-atoms/src/belts.rs::penetration_energy
 crates/sse-atoms/src/belts.rs::resonant_kev
-crates/sse-atoms/src/binary.rs::kick_jump
-crates/sse-atoms/src/binary.rs::overflow_rate
 crates/sse-atoms/src/chem.rs::ln_quotient
-crates/sse-atoms/src/convection.rs::convective_speed
-crates/sse-atoms/src/convection.rs::sound_speed
 crates/sse-atoms/src/extinction.rs::ccm_ratio
 crates/sse-atoms/src/field.rs::induction_amplitude
 crates/sse-atoms/src/field.rs::ionopause_altitude
@@ -52,15 +32,8 @@ crates/sse-atoms/src/field.rs::shue_alpha
 crates/sse-atoms/src/field.rs::shue_radius
 crates/sse-atoms/src/field.rs::skin_depth
 crates/sse-atoms/src/field.rs::standoff_in_field
-crates/sse-atoms/src/heat.rs::atoms
 crates/sse-atoms/src/heat.rs::radiogenic_heating
-crates/sse-atoms/src/ice_ground.rs::open_loss_m
-crates/sse-atoms/src/ledger.rs::flow_speed
-crates/sse-atoms/src/ledger.rs::rossby
 crates/sse-atoms/src/light.rs::effective_temperature
-crates/sse-atoms/src/light.rs::magnetopause_radius
-crates/sse-atoms/src/magnetic.rs::dynamo_field_rms
-crates/sse-atoms/src/matter.rs::heavy_element_share
 crates/sse-atoms/src/melt.rs::zone
 crates/sse-atoms/src/mie.rs::mie
 crates/sse-atoms/src/mie.rs::mie_spread
@@ -75,18 +48,11 @@ crates/sse-atoms/src/oxygen.rs::joined_exponentials
 crates/sse-atoms/src/oxygen.rs::oxidative_weathering
 crates/sse-atoms/src/oxygen.rs::oxygen_after_weathering
 crates/sse-atoms/src/oxygen.rs::pyrite_weathering
-crates/sse-atoms/src/planet.rs::ck_radius_earth
 crates/sse-atoms/src/plasma.rs::between
 crates/sse-atoms/src/plasma.rs::pickup_speed
 crates/sse-atoms/src/redox.rs::outgassed_mix
 crates/sse-atoms/src/redox.rs::redox_iw
-crates/sse-atoms/src/shield.rs::air_dose
-crates/sse-atoms/src/shield.rs::cutoff_rigidity
-crates/sse-atoms/src/shield.rs::ground_share
-crates/sse-atoms/src/shield.rs::space_share
 crates/sse-atoms/src/water.rs::magma_ocean_water
-crates/sse-atoms/src/weathering.rs::factors
-crates/sse-atoms/src/weathering.rs::maturity
 crates/sse-climate/src/climate.rs::land_wind10_at
 crates/sse-climate/src/climate.rs::mean_of
 crates/sse-climate/src/climate.rs::sunlight
@@ -273,11 +239,9 @@ crates/sse-cosmos/src/web_light.rs::at
 crates/sse-cosmos/src/web_light.rs::half_mass_gyr
 crates/sse-cosmos/src/web_light.rs::new
 crates/sse-field/src/belts.rs::bands_of
-crates/sse-field/src/belts.rs::belts_of
 crates/sse-field/src/belts.rs::moon_grounds
 crates/sse-field/src/glow.rs::levels
 crates/sse-field/src/lib.rs::own_shields
-crates/sse-field/src/lib.rs::shield_of
 crates/sse-field/src/sol.rs::solar_system
 crates/sse-formation/src/accrete.rs::add_mass
 crates/sse-formation/src/accrete.rs::coalesce
@@ -716,13 +680,11 @@ crates/sse-surface/src/frames.rs::angle
 crates/sse-surface/src/frames.rs::ice_sheet
 crates/sse-surface/src/frames.rs::surface_frames
 crates/sse-surface/src/frames.rs::vent_of
-crates/sse-surface/src/giant_field.rs::giant_field
 crates/sse-surface/src/giant_field.rs::sigma_at
 crates/sse-surface/src/ground.rs::airless_swing
 crates/sse-surface/src/ground.rs::annual_skin_m
 crates/sse-surface/src/ground.rs::dip_dir_at
 crates/sse-surface/src/ground.rs::tile_centre
-crates/sse-surface/src/ice_ground.rs::ice_ground
 crates/sse-surface/src/impacts.rs::along
 crates/sse-surface/src/impacts.rs::covers
 crates/sse-surface/src/impacts.rs::crater

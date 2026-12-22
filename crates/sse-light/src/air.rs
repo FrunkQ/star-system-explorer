@@ -1,5 +1,5 @@
 //! Air optics for a planet's air (Rayleigh scattering), from the gas table
-//! in the light pack and the blocks in `sse_atoms::air`: cross-section,
+//! in the light pack and the `sse.air` blocks: cross-section,
 //! scattering per metre at the surface, column optical depth and scale
 //! height, at chosen wavelengths and across the visible slices. The
 //! renderer's sky reads this instead of its own table.
@@ -51,13 +51,18 @@ pub struct AirOptics {
 }
 
 /// n − 1 of a gas at λ, at Loschmidt density.
-fn refractivity(g: &GasDef, lambda_m: f64) -> f64 {
-    let air_now = a::air_refractivity(lambda_m) * a::N_LOSCHMIDT / a::N_S_288;
+fn refractivity(g: &GasDef, lambda_m: f64) -> Result<f64, String> {
+    let dry = |l: f64| -> Result<f64, String> {
+        Ok(
+            sse_physics::run("sse.air.dry_air_refractivity", &[l])?[0] * a::N_LOSCHMIDT
+                / a::N_S_288,
+        )
+    };
+    let air_now = dry(lambda_m)?;
     if g.dispersion == "peck-reeder" {
-        return air_now;
+        return Ok(air_now);
     }
-    let air_589 = a::air_refractivity(589.3e-9) * a::N_LOSCHMIDT / a::N_S_288;
-    g.refractivity_589 * air_now / air_589
+    Ok(g.refractivity_589 * air_now / dry(589.3e-9)?)
 }
 
 fn king(g: &GasDef, lambda_m: f64) -> f64 {
@@ -77,7 +82,7 @@ pub fn refractivity_of(air: &Air, lambda_m: f64, table: &LightTable) -> Result<f
             .iter()
             .find(|g| g.id == sh.gas)
             .ok_or_else(|| format!("unknown gas {}", sh.gas))?;
-        s += sh.fraction * refractivity(g, lambda_m);
+        s += sh.fraction * refractivity(g, lambda_m)?;
     }
     Ok(s)
 }
@@ -93,12 +98,15 @@ pub fn cross_section(air: &Air, lambda_m: f64, table: &LightTable) -> Result<f64
             .find(|g| g.id == sh.gas)
             .ok_or_else(|| format!("unknown gas {}", sh.gas))?;
         s += sh.fraction
-            * a::rayleigh_cross_section(
-                lambda_m,
-                refractivity(g, lambda_m),
-                a::N_LOSCHMIDT,
-                king(g, lambda_m),
-            );
+            * sse_physics::run(
+                "sse.air.rayleigh_cross_section",
+                &[
+                    lambda_m,
+                    refractivity(g, lambda_m)?,
+                    a::N_LOSCHMIDT,
+                    king(g, lambda_m),
+                ],
+            )?[0];
     }
     Ok(s)
 }
@@ -143,8 +151,11 @@ pub fn optics(air: &Air, wavelengths_m: &[f64], table: &LightTable) -> Result<Ai
         Ok(AtWavelength {
             wavelength_m: l,
             cross_section_m2: sigma,
-            beta_per_m: n * sigma,
-            tau: a::column_optical_depth(air.surface_pressure_pa, sigma, m_kg, air.gravity_m_s2),
+            beta_per_m: sse_physics::run("sse.air.scattering_coefficient", &[n, sigma])?[0],
+            tau: sse_physics::run(
+                "sse.air.column_optical_depth",
+                &[air.surface_pressure_pa, sigma, m_kg, air.gravity_m_s2],
+            )?[0],
         })
     };
     let at: Vec<AtWavelength> = wavelengths_m

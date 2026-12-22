@@ -29,6 +29,7 @@ export { default as HudFields } from "./HudFields.svelte";
 export { default as Overlays } from "./Overlays.svelte";
 export { default as Lenses } from "./Lenses.svelte";
 export { default as KnownEye } from "./KnownEye.svelte";
+export { default as Padlock } from "./Padlock.svelte";
 export { default as KnownTo } from "./KnownTo.svelte";
 export { default as Picker } from "./Picker.svelte";
 export { default as FrameSteps } from "./FrameSteps.svelte";

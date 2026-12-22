@@ -188,7 +188,7 @@ impl Model {
     /// Radius in Earth radii from mass and make-up.
     pub fn radius_re(&self, c: &Causes, flux_e: f64, age_gyr: f64) -> f64 {
         if c.gas >= 0.5 {
-            sse_atoms::planet::ck_radius_earth(c.mass_me)
+            sse_physics::sizes::radius_from_mass_earth(c.mass_me)
         } else {
             let core = c.mass_me * (1.0 - c.gas);
             let cmf = if c.metal + c.rock > 0.0 {

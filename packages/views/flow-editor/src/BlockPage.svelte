@@ -32,7 +32,9 @@
     type FlowDoc,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
+  import type { AtomInfo } from "../../../ui-contract/src/index.ts";
   import { Lenses } from "../../../chart-grammar/src/index.ts";
+  import CodeBlock from "./CodeBlock.svelte";
 
   let {
     ctx,
@@ -57,6 +59,16 @@
       return;
     }
     session.formOfBlock({ block: b }).then((r) => (shipped = r.ok ? { form: (r.result.form as BlockForm | undefined) ?? null, says: r.result.says, ...(r.result.pack ? { pack: r.result.pack } : {}) } : { form: null, says: [r.message] }));
+  });
+  // A block kept in Rust has no working to open: its page says what it is instead.
+  let code = $state<AtomInfo | null>(null);
+  $effect(() => {
+    const b = block;
+    code = null;
+    session.atoms?.([b]).then((r) => {
+      const a = r.ok ? r.atoms[0] : undefined;
+      if (b === block && a?.code) code = a;
+    });
   });
   const drafted = $derived.by(() => {
     void ws.revision;
@@ -334,11 +346,13 @@
     <span class="crumb">{doc.id} › {node}</span>
   </div>
 
-  {#if !shipped}
+  {#if code}
+    <div class="pad"><CodeBlock atom={code} /></div>
+  {:else if !shipped}
     <p class="muted pad" aria-live="polite">Opening the block…</p>
   {:else if !form}
     <div class="pad">
-      <p class="lead">This block cannot be opened as a formula yet.</p>
+      <p class="lead">This block cannot be opened as a formula.</p>
       <ul class="says">{#each shipped.says as s (s)}<li>{s}</li>{/each}</ul>
     </div>
   {:else}

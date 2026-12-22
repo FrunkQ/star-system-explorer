@@ -16,7 +16,6 @@ use crate::pair;
 use crate::secular::{Planet, Secular};
 use crate::star::{blackbody_rgb, colour_name, AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
-use sse_atoms::binary as bx;
 use sse_core::draw::Seed;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G};
@@ -351,15 +350,20 @@ impl<'a> Ageing<'a> {
     }
 
     /// Age the system from now to `target_myr` (star age).
-    pub fn run(&self, target_myr: f64) -> AgeingRun {
-        self.run_with(target_myr, &mut |_| true)
-            .expect("an uncancelled run finishes")
+    pub fn run(&self, target_myr: f64) -> Result<AgeingRun, String> {
+        self.run_with(target_myr, &mut |_| true)?
+            .ok_or_else(|| "the run stopped early".to_string())
     }
 
     /// As `run`, reporting the work done so far (deterministic work units,
     /// never wall clock) after every epoch step; `go` returning false
     /// cancels the run, which then returns `None` and leaves nothing behind.
-    pub fn run_with(&self, target_myr: f64, go: &mut dyn FnMut(u64) -> bool) -> Option<AgeingRun> {
+    /// A block that cannot answer stops the run with its reason.
+    pub fn run_with(
+        &self,
+        target_myr: f64,
+        go: &mut dyn FnMut(u64) -> bool,
+    ) -> Result<Option<AgeingRun>, String> {
         let s = self.settings;
         let t0 = self.spec.age_myr;
         let horizon = t0 + s.horizon_myr;
@@ -427,7 +431,7 @@ impl<'a> Ageing<'a> {
             // orbits widen as a·M stays constant (Jeans 1924).
             let collapse = ta < l.t_end && tb >= l.t_end && pair::collapses(l.phase_at(tb));
             if collapse {
-                let jumped = self.collapse(ma, mb, tb, &mut live);
+                let jumped = self.collapse(ma, mb, tb, &mut live)?;
                 run.events.extend(jumped);
             } else {
                 for lp in live.iter_mut().filter(|x| x.here()) {
@@ -691,24 +695,31 @@ impl<'a> Ageing<'a> {
             }
             run.snapshots.push(self.snapshot(tb, &live));
             if !go(run.work) {
-                return None;
+                return Ok(None);
             }
         }
         run.events
             .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
-        Some(run)
+        Ok(Some(run))
     }
 
     /// BX2: the star's core collapses at `t`, from `before` to `rem` solar
     /// masses at once, and the remnant is kicked; each planet feels the same
     /// loss and the kick (the other way) at its own drawn place on its orbit,
     /// and is kept on its new orbit or set loose. The events say what happened.
-    fn collapse(&self, before: f64, rem: f64, t: f64, live: &mut [Live]) -> Vec<TimeEvent> {
+    fn collapse(
+        &self,
+        before: f64,
+        rem: f64,
+        t: f64,
+        live: &mut [Live],
+    ) -> Result<Vec<TimeEvent>, String> {
         let s = self.settings;
         let seed = Seed::from_text(self.spec.seed.as_deref().unwrap_or("sse4"));
         let star = &self.spec.star_address;
         let what = self.star.line.phase_at(t);
         let d = pair::draws_on(&seed, star, KICK_STREAM);
+        let kick_law = pair::KickLaw::in_force()?;
         let sigma = s.pairs.kick_sigma_kms
             * 1e3
             * if what == Phase::BlackHole {
@@ -727,9 +738,9 @@ impl<'a> Ageing<'a> {
         let (mut kept, mut loose) = (0, 0);
         for lp in live.iter_mut().filter(|x| x.here()) {
             let pd = pair::draws_on(&seed, &lp.spec.address, KICK_STREAM);
-            let (r, vt, vr) = pair::place(lp.p.a, lp.p.e, before, pd.unit(0));
+            let at = pair::place(lp.p.a, lp.p.e, before, pd.unit(0));
             let kp = pair::kick_on(kick, 2.0 * m::PI * pd.unit(1), -1.0);
-            let (an, en) = bx::kick_jump(rem * pair::msun_kg(), r, vt, vr, kp);
+            let (an, en) = kick_law.jump(rem * pair::msun_kg(), at, kp)?;
             let (a0, e0) = (lp.p.a, lp.p.e);
             if an > 0.0 && en < 1.0 {
                 kept += 1;
@@ -796,7 +807,7 @@ impl<'a> Ageing<'a> {
         for e in out.iter_mut() {
             e.plausible_future = t > self.spec.age_myr + s.horizon_myr;
         }
-        out
+        Ok(out)
     }
 
     fn closest_pair(mass: f64, live: &[Live]) -> Option<(String, String, f64)> {

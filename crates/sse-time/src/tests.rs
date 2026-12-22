@@ -357,7 +357,7 @@ fn age_the_solar_system() {
     let st = scenario::settings();
     let sp = scenario::solar_system();
     let a = Ageing::new(&st, &sp).unwrap();
-    let r = a.run(a.star.line.t_end + 10_000.0);
+    let r = a.run(a.star.line.t_end + 10_000.0).unwrap();
     let kinds: Vec<&str> = r.events.iter().map(|e| e.kind.as_str()).collect();
     println!("{kinds:?}");
     for want in [
@@ -414,7 +414,7 @@ fn age_the_solar_system() {
         assert!(!w.written_back);
     }
     // Deterministic, work counted.
-    let r2 = a.run(a.star.line.t_end + 10_000.0);
+    let r2 = a.run(a.star.line.t_end + 10_000.0).unwrap();
     assert_eq!(r, r2);
     assert!(r.work > r.snapshots.len() as u64);
 }

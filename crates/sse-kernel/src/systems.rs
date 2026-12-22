@@ -1122,7 +1122,7 @@ pub(crate) fn read_activity(
             None => Instant::from_seconds_f64(it.star.age_s)
                 .map_err(|e| err("bad_activity", format!("star {n}: age: {e}")))?,
         };
-        let mo = moment(&a, age, &set);
+        let mo = moment(&a, age, &set).map_err(|e| err("bad_activity", e))?;
         let fl = match &window {
             Some(w) => Some(
                 flares(
@@ -1372,7 +1372,8 @@ pub(crate) fn pair_flow(
         age_myr,
         sse_time::flow::Around::of(&time.pair_settings()).map_err(|e| err("bad_pair", e))?,
         &feed_disc,
-    );
+    )
+    .map_err(|e| err("bad_pair", e))?;
     Ok(Response::PairFlowed {
         flows: serde_json::to_value(read).expect("plain data"),
     })

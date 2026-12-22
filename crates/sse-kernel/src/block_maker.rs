@@ -1159,6 +1159,20 @@ pub fn plain(m: &str) -> String {
     out
 }
 
+/// What a person is told about a code block (Alex, 22 Dec 2026: the blocks
+/// kept in Rust are "uneditable physics blocks", with an explanation).
+pub(crate) const CODE_BLOCK_NOTE: &str = "This is a code block: hard Rust code, kept that way for performance, so its working cannot be edited here. What it does, what it takes and what it gives are shown below. Its working changes only through a pull request or a fork.";
+
+/// What a quantity kind is, in words: the physics blocks' own table, then
+/// the climate records'.
+pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
+    sse_atoms::KIND_DESCRIPTIONS
+        .iter()
+        .chain(sse_climate::stages::PORT_SAYS)
+        .find(|(id, says)| *id == kind && !says.is_empty())
+        .map(|(_, says)| *says)
+}
+
 // ------------------------------------------------------------ the ops
 
 impl Kernel {
@@ -1177,9 +1191,15 @@ impl Kernel {
         });
         let base = self.base_physics.clone();
         let Some((pack, entry)) = base.formulas.get(&block) else {
-            let known = self.physics.blocks().get(&block).is_some();
-            let says = if known {
-                format!("{block}'s working is written in Rust, not as a formula, so it opens as a box from nothing with its ports: give it a new working in its place")
+            let code = self
+                .atoms
+                .get(&block)
+                .is_some_and(|a| a.decl().class == Some(sse_flow::BlockClass::Code))
+                || self.physics.blocks().is_code(&block);
+            let says = if code {
+                CODE_BLOCK_NOTE.to_string()
+            } else if self.atoms.get(&block).is_some() {
+                format!("{block} is not a formula, so there is no working to open")
             } else {
                 format!("there is no block {block} in the stack")
             };

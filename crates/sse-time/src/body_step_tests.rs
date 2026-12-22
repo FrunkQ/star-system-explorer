@@ -71,7 +71,7 @@ fn a_planet_set_loose_leaves_the_system_and_takes_its_moons() {
     let moon = format!("{jupiter}/body:0");
     sp.planets[0].moons = vec![moon.clone()];
     let a = Ageing::new(&st, &sp).unwrap();
-    let r = a.run(a.star.line.t_end + 1.0);
+    let r = a.run(a.star.line.t_end + 1.0).unwrap();
     let last = r.snapshots.last().unwrap();
     assert!(last.planets.iter().all(|p| p.unbound));
     let (set, _) = snapshot_facts(&sp, last).unwrap();

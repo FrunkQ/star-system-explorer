@@ -785,6 +785,29 @@ mod air_optics {
         }
     }
 
+    /// RB4: an edit to an air block reaches the sky's numbers; a Rust copy of
+    /// its sum would leave them where they were.
+    #[test]
+    fn an_edit_to_an_air_block_reaches_the_sky() {
+        let t = LightTable::base();
+        let air = earth(mix(&[("co2", 1.0)]));
+        let read = || format!("{:?}", optics(&air, &[550e-9], &t).unwrap().at);
+        for id in [
+            "sse.air.rayleigh_cross_section",
+            "sse.air.scattering_coefficient",
+            "sse.air.column_optical_depth",
+        ] {
+            let edited = sse_physics::probe::scaled(id, 1.1, read);
+            assert_ne!(read(), edited, "an edit to {id} does not reach");
+        }
+        // Dry air's own scattering follows the refractivity block (another
+        // gas is measured against it, so the same factor cancels there).
+        let dry = earth(mix(&[("air", 1.0)]));
+        let read = || format!("{:?}", optics(&dry, &[550e-9], &t).unwrap().at);
+        let edited = sse_physics::probe::scaled("sse.air.dry_air_refractivity", 1.1, read);
+        assert_ne!(read(), edited);
+    }
+
     /// The gases in V3 mixes all resolve, and scatter in the order of their
     /// refractivity squared: neon far below air, sulphur dioxide well above.
     #[test]

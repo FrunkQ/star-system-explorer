@@ -996,3 +996,26 @@ fn pl2_hot_ions_onto_moons() {
     let s = |m: &str| h.moons.iter().find(|x| x.moon == m).unwrap().survival;
     assert!(s("sol/mimas") < 0.2 && s("sol/dione") > 0.9);
 }
+
+/// RB4: an edit to a shield, belt or stand-off block reaches the reading. Each
+/// block's outputs are scaled and the answer must move; a Rust copy of the
+/// block's sum would leave it where it was.
+#[test]
+fn an_edit_to_a_field_block_reaches_the_reading() {
+    let set = sheet();
+    let mut e = body("earth", 6.371e6, 8.0e22, 1.0);
+    e.surface_gravity_m_s2 = 9.8;
+    e.orbits_m = vec![6.8e6];
+    let read_it = || format!("{:?}", read(&e, &set).unwrap());
+    for (id, by) in [
+        ("sse.light.magnetopause_radius", 1.1),
+        ("sse.shield.cutoff", 1.1),
+        ("sse.shield.space_share", 0.9),
+        ("sse.shield.ground_share", 0.9),
+        ("sse.shield.air_dose", 1.1),
+        ("sse.belts.radiation_yield", 1.1),
+    ] {
+        let edited = sse_physics::probe::scaled(id, by, read_it);
+        assert_ne!(read_it(), edited, "an edit to {id} does not reach");
+    }
+}

@@ -32,7 +32,7 @@ fn earth() -> &'static Survey {
     })
 }
 
-fn layers() -> &'static Layers {
+pub(crate) fn layers() -> &'static Layers {
     earth().atlas.layers().unwrap()
 }
 

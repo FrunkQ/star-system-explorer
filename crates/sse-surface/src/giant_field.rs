@@ -20,7 +20,6 @@
 //! ionic water, not hydrogen, is in the fudge register.
 
 use crate::{Body, Climate};
-use sse_atoms::ledger as lg;
 use sse_core::math as m;
 use sse_reference::Reference;
 use std::sync::OnceLock;
@@ -269,26 +268,17 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
         .map(|h| h.abs() * 3600.0)
         .filter(|x| *x > 0.0)
         .unwrap_or(s.core.spin_hours_default * 3600.0);
-    let (u, _) = lg::flow_speed(
-        flux,
-        g_top,
-        g.alpha,
-        density,
-        g.cp,
-        spin_s,
-        rt,
-        lg::FLOW_C,
-        lg::FLOW_B,
-    );
+    let run = |id: &str, x: &[f64]| sse_physics::run(id, x).ok();
+    let u = run(
+        "sse.dynamo.flow_speed",
+        &[flux, g_top, g.alpha, density, g.cp, spin_s, rt],
+    )?[0];
     let rho_mid = rho_at(top / 2.0).max(0.0);
     let sigma_mid = sigma_at(&rows, k * rho_mid * rho_mid);
-    let (rm, _) = lg::reynolds(u, rt, sigma_mid, sse_core::sheet::MU0);
-    let onset = lg::onset(rm, lg::ONSET_LO, lg::ONSET_HI);
-    let (_, spin_factor) = lg::rossby(spin_s, rt, u, lg::ROSSBY_SAT, lg::ROSSBY_SLOPE);
-    let field_t =
-        sse_atoms::magnetic::dynamo_field_rms(density, flux, s.core.field_c, s.core.field_f_ohm)
-            * onset
-            * spin_factor;
+    let rm = run("sse.dynamo.reynolds", &[u, rt, sigma_mid])?[0];
+    let onset = run("sse.dynamo.onset", &[rm])?[0];
+    let spin_factor = run("sse.dynamo.rossby", &[spin_s, rt, u])?[1];
+    let field_t = run("sse.magnetic.dynamo_field", &[density, flux])?[0] * onset * spin_factor;
     Some(GiantField {
         dynamo_top_m: rt,
         density,
@@ -302,18 +292,21 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
     })
 }
 
+/// The equatorial dipole field (T) at `r_m` from a dynamo of rms field
+/// `rms_t` and outer radius `top_m`, and its moment (A m²): the
+/// `sse.magnetic.surface_dipole` block.
+pub(crate) fn surface_dipole(rms_t: f64, top_m: f64, r_m: f64) -> Option<(f64, f64)> {
+    let v = sse_physics::run("sse.magnetic.surface_dipole", &[rms_t, top_m, r_m]).ok()?;
+    Some((v[0], v[1]))
+}
+
 /// The giant's field facts, as `core::field_facts` gives a rocky world's.
 pub fn field_facts(b: &Body) -> Option<Vec<(&'static str, f64)>> {
     let s = crate::settings();
     let gf = giant_field(b, &s, &GiantDynamo::default())?;
     let r = b.radius_earth * sse_core::sheet::R_EARTH_EQUATORIAL;
     let (b_eq, moment) = if gf.field_t > 0.0 && r > 0.0 {
-        sse_atoms::magnetic::surface_dipole(
-            gf.field_t,
-            gf.dynamo_top_m,
-            r,
-            sse_atoms::magnetic::DIPOLE_RATIO,
-        )
+        surface_dipole(gf.field_t, gf.dynamo_top_m, r)?
     } else {
         (0.0, 0.0)
     };

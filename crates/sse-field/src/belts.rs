@@ -22,8 +22,6 @@ const FILL_STEPS: usize = 16;
 /// The shield's photon data (`data/shielding.json`, NIST and Koch and Motz).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShieldData {
-    pub z: f64,
-    pub k_per_mev: f64,
     pub energy_mev: Vec<f64>,
     pub shield_mu_rho_cm2_g: Vec<f64>,
     pub tissue_mu_en_rho_cm2_g: Vec<f64>,
@@ -38,8 +36,6 @@ impl Default for ShieldData {
                 .unwrap_or_default()
         };
         ShieldData {
-            z: v["shield"]["z"].as_f64().unwrap_or(0.0),
-            k_per_mev: v["yield"]["k_per_mev"].as_f64().unwrap_or(0.0),
             energy_mev: list("energy_mev"),
             shield_mu_rho_cm2_g: list("shield_mu_rho_cm2_g"),
             tissue_mu_en_rho_cm2_g: list("tissue_mu_en_rho_cm2_g"),
@@ -422,9 +418,10 @@ pub(crate) fn belts_of(
         shield_mu_rho_cm2_g: bs.shield.shield_mu_rho_cm2_g.clone(),
         tissue_mu_en_rho_cm2_g: bs.shield.tissue_mu_en_rho_cm2_g.clone(),
     };
+    let radiated = sse_physics::law("sse.belts.radiation_yield").ok()?;
+    let radiated = |e_mev: f64| radiated.run1(&[e_mev]).unwrap_or(0.0);
     let brems = Brems {
-        z: bs.shield.z,
-        k_per_mev: bs.shield.k_per_mev,
+        radiated: &radiated,
         inward_share: bs.inward_share,
         photons: &photons,
         j_per_mev: 1e6 * q.charge_c,

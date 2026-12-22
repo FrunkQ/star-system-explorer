@@ -58,11 +58,11 @@ sheet crates/sse-nebula/src/lib.rs 2
 sheet crates/sse-small/src/figure.rs 3
 sheet crates/sse-small/src/member.rs 4
 sheet crates/sse-surface/src/climate.rs 3
-sheet crates/sse-surface/src/composition.rs 4
-sheet crates/sse-surface/src/core.rs 4
+sheet crates/sse-surface/src/composition.rs 2
+sheet crates/sse-surface/src/core.rs 3
 sheet crates/sse-surface/src/cover.rs 3
 sheet crates/sse-surface/src/frames.rs 1
-sheet crates/sse-surface/src/giant_field.rs 7
+sheet crates/sse-surface/src/giant_field.rs 6
 sheet crates/sse-surface/src/ice_ground.rs 2
 sheet crates/sse-surface/src/impacts.rs 2
 sheet crates/sse-surface/src/lib.rs 15
@@ -148,7 +148,6 @@ built-in crates/sse-sky/src/glow.rs 1
 built-in crates/sse-small/src/ring.rs 1
 built-in crates/sse-small/src/settings.rs 2
 built-in crates/sse-surface/src/caves.rs 1
-built-in crates/sse-surface/src/composition.rs 1
 built-in crates/sse-surface/src/core.rs 1
 built-in crates/sse-surface/src/ice_ground.rs 1
 built-in crates/sse-surface/src/tubes.rs 1

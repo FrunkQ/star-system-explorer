@@ -242,6 +242,18 @@ try {
     u3.block = { blockName, blockLines, badges };
     await blockPage.getByRole("button", { name: "← The flow" }).click();
     await editor.waitFor();
+    // RB4: a block kept in Rust wears a padlock in its corner, says why, and opens to be read; a formula block has none.
+    const flowPick = page.locator("#flow-pick");
+    const flowWas = await flowPick.inputValue();
+    await flowPick.selectOption("sse.base.star-main-sequence");
+    await editor.locator(".node .padlock").first().waitFor({ timeout: 15000 });
+    assert.equal(await editor.locator(".node", { hasText: "effective temperature" }).locator(".padlock").count(), 0, "a formula block is not locked");
+    await editor.getByRole("button", { name: "Node lum, ms luminosity, locked" }).click();
+    assert.match(await editor.locator(".locknote").innerText(), /hard Rust code, kept that way for performance/);
+    await editor.getByRole("button", { name: "What this block does" }).click();
+    assert.match(await page.locator("article[aria-label^='Code block']").innerText(), /bolometric luminosity of a star/);
+    await blockPage.getByRole("button", { name: "← The flow" }).click();
+    await flowPick.selectOption(flowWas);
     await page.keyboard.press("p");
 
     // Planet frame: a planet's moons orbit it, not the star (handover/rendering-rules.md).

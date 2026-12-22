@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use sse_chronicle::Chronicle;
 use sse_core::Address;
 use sse_formation::pipeline::SystemRun;
-use sse_surface::composition::{compose, Composition, Level, Reservoirs, Settings, Sheet};
+use sse_surface::composition::{compose, Composition, Level, Reservoirs, Sheet};
 use std::collections::BTreeMap;
 
 /// Where a resource can be taken from.
@@ -377,7 +377,6 @@ pub(crate) fn read(
     };
     let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
-    let settings = Settings::default();
     let ratio = crate::composition::star_ratio(run, sheet)?;
     let mut out = vec![];
     for b in &w.bodies {
@@ -391,11 +390,11 @@ pub(crate) fn read(
             .unwrap_or(crate::adopt::DEFAULT_Z);
         let c = compose(
             &rows,
-            &crate::composition::bulk_of(b, run, z),
+            &crate::composition::bulk_of(b, run, z)?,
             &ratio,
             Level::Survey,
-            &settings,
-        );
+        )
+        .map_err(|e| err("bad_physics", e))?;
         let stand_ins = vec![
             "deposits are part of the crust: survey_surface's holdings say how much of it is ore"
                 .to_string(),

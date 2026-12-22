@@ -59,7 +59,7 @@ fn show_streams() {
     for q in [0.1, 0.25, 0.5, 1.0] {
         let s = stream(q, 0.0, 0.0);
         let fit = 0.0488 * sse_core::math::pow(q, -0.464);
-        let rc = sse_atoms::binary::circularisation_radius(q, 1.0, s.l1);
+        let rc = sse_physics::run("sse.orbit.circularisation_radius", &[q, 1.0, s.l1]).unwrap()[0];
         println!(
             "q {q} l1 {:.4} closest {:.5} fit {fit:.5} rc {rc:.5} n {}",
             s.l1,

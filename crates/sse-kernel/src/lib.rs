@@ -44,6 +44,8 @@ mod caves;
 mod class_sample_tests;
 mod clock;
 #[cfg(test)]
+mod code_blocks_tests;
+#[cfg(test)]
 mod companion_worlds_tests;
 mod composition;
 #[cfg(test)]

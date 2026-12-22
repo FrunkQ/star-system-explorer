@@ -29,16 +29,3 @@ pub fn effective_temperature(insolation: f64, albedo: f64, internal_flux: f64) -
         (1.0 - albedo) * insolation / (4.0 * STEFAN_BOLTZMANN) + internal_flux / STEFAN_BOLTZMANN;
     m::sqrt(m::sqrt(t4.max(0.0)))
 }
-
-/// Magnetopause stand-off where the compressed dipole's pressure meets the
-/// wind's ram pressure: (2 B_eq(r))² / 2μ₀ = ρv², B_eq(r) = μ₀M / (4π r³).
-pub fn magnetopause_radius(moment: f64, density: f64, speed: f64) -> f64 {
-    let ram = density * speed * speed;
-    if moment <= 0.0 || ram <= 0.0 {
-        return 0.0;
-    }
-    m::pow(
-        MU0 * moment * moment / (8.0 * m::PI * m::PI * ram),
-        1.0 / 6.0,
-    )
-}

@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { DeriveRef, Explanation, ViewSession } from "../../../ui-contract/src/index.ts";
   import { roundTo } from "../../../ui-contract/src/index.ts";
-  import { Lenses, References, Stamp } from "../../../chart-grammar/src/index.ts";
+  import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
 
   let {
     session,
@@ -31,6 +31,15 @@
   $effect(() => {
     result = null;
     session.explain(why, kind).then((r) => (result = r));
+  });
+
+  // The block this value comes from, when it is kept in Rust: it wears a padlock and opens to be read, not changed.
+  const atomOf = (e: Explanation) => session.flowDoc(e.publisher.flow ?? "")?.doc.nodes.find((n) => n.id === e.publisher.node)?.atom;
+  let locked = $state(false);
+  $effect(() => {
+    const atom = result?.ok ? atomOf(result.explanation) : undefined;
+    locked = false;
+    if (atom && session.atoms) session.atoms([atom]).then((r) => (locked = r.ok && !!r.atoms[0]?.code && result?.ok === true && atomOf(result.explanation) === atom));
   });
 
   const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : String(roundTo(v, 4)));
@@ -96,7 +105,7 @@
       <p class="muted">Parameters: {Object.entries(e.params).map(([k, v]) => `${k} = ${v}`).join(", ")}</p>
     {/if}
     {#if onopenflow}
-      <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> · <button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "", true)}>Change this</button> <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
+      <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> · <button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "", true)}>{locked ? "What this block does" : "Change this"}</button>{#if locked}&nbsp;<Padlock size={11} />{/if} <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
     {/if}
     {#if e.references.length}
       <References refs={e.references} />

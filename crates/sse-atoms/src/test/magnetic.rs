@@ -80,7 +80,7 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             ],
             outputs: vec![conv.clone()],
             params: vec![
-                param("k", dims::CONDUCTIVITY, 130.0, (10.0, 300.0), "thermal conductivity of the liquid alloy (Pozzo et al. 2012 compute about 150; Konopkova et al. 2016 measured about 30 on solid iron, so only a hint for the liquid; until MP21's iron rows)"),
+                param("k", dims::CONDUCTIVITY, 75.0, (10.0, 300.0), "thermal conductivity of the liquid alloy: it decides how old Earth's dynamo can be (Pozzo et al. 2022: 75 to 81; Hsieh et al. 2025: about 73; older values run from 30, Konopkova et al. 2016 on solid iron, to 150, Pozzo et al. 2012; until MP21's iron rows)"),
                 param("alpha", dims::PER_KELVIN, 1.25e-5, (1e-6, 1e-4), "thermal expansivity of the liquid alloy"),
                 param("cp", dims::SPECIFIC_HEAT, 840.0, (300.0, 2000.0), "specific heat of the liquid alloy"),
             ],

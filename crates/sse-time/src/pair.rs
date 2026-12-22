@@ -56,7 +56,6 @@ use crate::binary::{common_envelope_separation, q_crit, BinaryRules};
 use crate::epoch::TimeEvent;
 use crate::star::{AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
-use sse_atoms::binary as bx;
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
 use sse_core::quantity::consts::*;
@@ -80,10 +79,6 @@ pub struct PairSettings {
     pub main_sequence_steps: u32,
     /// The accretor takes at most this many times its own mass over its thermal timescale.
     pub accretor_thermal_factor: f64,
-    /// `sse.orbit.overflow_rate`: the mass above which the rate stops growing, solar masses.
-    pub overflow_cap_msun: f64,
-    /// `sse.star.thermal_timescale`: the share of the binding energy.
-    pub thermal_share: f64,
     /// A main-sequence star is rebuilt at its new mass after this share changes.
     pub rebuild_share: f64,
     /// A donor's envelope below this share of its core is gone: it is stripped.
@@ -91,10 +86,6 @@ pub struct PairSettings {
     pub max_steps: u32,
     /// Rows kept: a new row when a mass or the separation moves by this share, or a phase changes.
     pub row_share: f64,
-    /// BX3 `sse.orbit.gw_decay`: Peters' factor (64/5).
-    pub gw_factor: f64,
-    /// BX3 `sse.star.magnetic_braking`: the braking strength in solar units.
-    pub braking_scale: f64,
     /// BX3: main-sequence stars between these masses (solar) have a convective
     /// envelope over a radiative core and brake; below the lower one a star is
     /// convective through and its field no longer brakes it (the period gap).
@@ -154,14 +145,10 @@ impl Default for PairSettings {
             transfer_step: 0.01,
             main_sequence_steps: 200,
             accretor_thermal_factor: 10.0,
-            overflow_cap_msun: 5.0,
-            thermal_share: 0.5,
             rebuild_share: 0.01,
             strip_share: 0.01,
             max_steps: 400_000,
             row_share: 0.02,
-            gw_factor: 12.8,
-            braking_scale: 5.83e-16,
             braking_mass_msun: [0.35, 1.25],
             lock_period_days: 10.0,
             driven_thermal_factor: 100.0,
@@ -613,22 +600,21 @@ impl Star {
     }
 
     /// Mass over its thermal timescale, solar masses a year.
-    fn thermal_rate(&self, t: f64, envelope_only: bool, share: f64) -> f64 {
+    fn thermal_rate(&self, t: f64, envelope_only: bool, laws: &PairLaws) -> Result<f64, String> {
         let n = self.now(t);
         let core = if envelope_only { n.core } else { 0.0 };
-        let tau = bx::thermal_timescale(
+        let tau = laws.thermal.run1(&[
             self.mass * msun_kg(),
             core * msun_kg(),
             n.radius_rsun * R_SUN,
             n.lum.max(1e-6) * L_SUN,
-            share,
-        ) / JULIAN_YEAR;
+        ])? / JULIAN_YEAR;
         let m = if envelope_only {
             self.mass - n.core
         } else {
             self.mass
         };
-        m.max(0.0) / tau.max(1.0)
+        Ok(m.max(0.0) / tau.max(1.0))
     }
 }
 
@@ -672,9 +658,10 @@ fn orbit_losses(
     s: &[Star; 2],
     t: f64,
     a: f64,
+    laws: &PairLaws,
     set: &PairSettings,
     braking: &mut bool,
-) -> (f64, f64) {
+) -> Result<(f64, f64), String> {
     let mut sides = [Side::default(); 2];
     for k in 0..2 {
         let n = s[k].now(t);
@@ -689,7 +676,7 @@ fn orbit_losses(
             },
         };
     }
-    orbit_loss_rates(&sides, a, set, braking)
+    orbit_loss_rates(&sides, a, laws, set, braking)
 }
 
 /// GP6: what the orbit's losses need of one star: its mass and radius (solar)
@@ -708,12 +695,13 @@ pub(crate) struct Side {
 pub(crate) fn orbit_loss_rates(
     s: &[Side; 2],
     a: f64,
+    laws: &PairLaws,
     set: &PairSettings,
     braking: &mut bool,
-) -> (f64, f64) {
+) -> Result<(f64, f64), String> {
     let (m1, m2) = (s[0].mass, s[1].mass);
     let ms = msun_kg();
-    let adot = bx::gw_decay(m1 * ms, m2 * ms, a * AU, set.gw_factor) / AU * JULIAN_YEAR;
+    let adot = laws.waves.run1(&[m1 * ms, m2 * ms, a * AU])? / AU * JULIAN_YEAR;
     let mut jdot = 0.0;
     let p_days = kepler_days(a, m1 + m2);
     *braking = false;
@@ -725,19 +713,15 @@ pub(crate) fn orbit_loss_rates(
             if env <= 0.0 || env >= side.mass {
                 continue;
             }
-            let si = bx::magnetic_braking(
-                side.mass * ms,
-                env * ms,
-                side.radius_rsun * R_SUN,
-                omega,
-                set.braking_scale,
-            );
+            let si =
+                laws.braking
+                    .run1(&[side.mass * ms, env * ms, side.radius_rsun * R_SUN, omega])?;
             // kg m2 s-2 to solar masses au2 per year, per year.
             jdot += si / (ms * AU * AU) * JULIAN_YEAR * JULIAN_YEAR;
             *braking = true;
         }
     }
-    (jdot, adot)
+    Ok((jdot, adot))
 }
 
 /// BX3 and GP6: a donor at radius `r0` (au) giving `dm` solar masses to a
@@ -806,23 +790,76 @@ pub fn phase_of(word: &str) -> Phase {
     .unwrap_or(MainSequence)
 }
 
-/// The blocks a fed white dwarf runs by, held for the stepper's loop: what it
-/// keeps of its gas and how it burns it, when its hydrogen layer goes off, and
-/// how bright that nova is.
-pub(crate) struct WhiteDwarfLaws {
+/// The blocks a pair runs by, held for the stepper's loop: how fast gas crosses
+/// and how fast a star can let it go; what drains the orbit; the jump at a
+/// death; what a compact star can swallow; and what a fed white dwarf keeps of
+/// its gas, when its hydrogen layer goes off and how bright that nova is.
+pub(crate) struct PairLaws {
+    overflow: sse_physics::Law,
+    thermal: sse_physics::Law,
+    waves: sse_physics::Law,
+    braking: sse_physics::Law,
+    kick: KickLaw,
+    eddington: sse_physics::Law,
     burning: sse_physics::Law,
     ignition: sse_physics::Law,
     peak: sse_physics::Law,
 }
 
-impl WhiteDwarfLaws {
+impl PairLaws {
     /// The blocks in force; take it inside the call that installed them.
     pub(crate) fn in_force() -> Result<Self, String> {
-        Ok(WhiteDwarfLaws {
+        Ok(PairLaws {
+            overflow: sse_physics::law("sse.orbit.overflow_rate")?,
+            thermal: sse_physics::law("sse.star.thermal_timescale")?,
+            waves: sse_physics::law("sse.orbit.gw_decay")?,
+            braking: sse_physics::law("sse.star.magnetic_braking")?,
+            kick: KickLaw::in_force()?,
+            eddington: sse_physics::law("sse.feed.eddington")?,
             burning: sse_physics::law("sse.star.white_dwarf_burning")?,
             ignition: sse_physics::law("sse.star.nova_ignition")?,
             peak: sse_physics::law("sse.star.nova_peak")?,
         })
+    }
+
+    /// Gas (kg/s) off a star of `mass` solar masses at `fill` times its lobe.
+    fn overflow_kg_s(&self, mass: f64, fill: f64) -> Result<f64, String> {
+        self.overflow.run1(&[mass * msun_kg(), fill])
+    }
+
+    /// The feeding rate (kg/s) at which a compact star's own light holds the gas off.
+    fn eddington_rate(&self, m_kg: f64, efficiency: f64) -> Result<f64, String> {
+        let mut out = [0.0; 2];
+        self.eddington.run_into(&[m_kg, efficiency], &mut out)?;
+        Ok(out[1])
+    }
+}
+
+/// BX2: the orbit's jump when one of two bodies loses mass at once and is
+/// kicked (`sse.orbit.kick_jump`), held for a loop over a dying star's planets.
+pub(crate) struct KickLaw(sse_physics::Law);
+
+impl KickLaw {
+    /// The block in force; take it inside the call that installed it.
+    pub(crate) fn in_force() -> Result<Self, String> {
+        sse_physics::law("sse.orbit.kick_jump").map(KickLaw)
+    }
+
+    /// `ma_kg` is the two's mass after, `r` the distance between them (m),
+    /// (`vt`, `vr`) the relative speed along the motion and outward just before,
+    /// `k` the kick along the motion, outward and out of the plane (m/s).
+    /// Gives the new semi-major axis (m, negative when they come apart) and
+    /// eccentricity.
+    pub(crate) fn jump(
+        &self,
+        ma_kg: f64,
+        (r, vt, vr): (f64, f64, f64),
+        k: [f64; 3],
+    ) -> Result<(f64, f64), String> {
+        let mut out = [0.0; 2];
+        self.0
+            .run_into(&[ma_kg, r, vt, vr, k[0], k[1], k[2]], &mut out)?;
+        Ok((out[0], out[1]))
     }
 }
 
@@ -835,7 +872,7 @@ pub(crate) fn compact_keeps(
     phase: Phase,
     mass_msun: f64,
     rate_kg_s: f64,
-    laws: &WhiteDwarfLaws,
+    laws: &PairLaws,
     set: &PairSettings,
 ) -> Result<f64, String> {
     let m_kg = mass_msun * msun_kg();
@@ -847,7 +884,7 @@ pub(crate) fn compact_keeps(
             } else {
                 G * m_kg / (set.neutron_star_radius_km * 1e3 * C * C)
             };
-            let (_, edd) = bx::eddington(m_kg, eta);
+            let edd = laws.eddington_rate(m_kg, eta)?;
             if rate_kg_s > 0.0 {
                 rate_kg_s.min(edd) / rate_kg_s
             } else {
@@ -922,17 +959,8 @@ pub fn giving_now(
         return Ok(none("The star sits inside its Roche lobe: no gas crosses."));
     }
     let (md, ma) = (d.mass_msun, acc.mass_msun);
-    let run = |id: &str, x: &[f64]| -> Result<f64, String> {
-        sse_physics::run(id, x)
-            .map(|v| v[0])
-            .map_err(|e| format!("{id}: {e}"))
-    };
-    // The overflow fit, its mass held to the fit's cap as the stepper holds it.
-    let over = run(
-        "sse.orbit.overflow_rate",
-        &[md.min(set.overflow_cap_msun) * msun_kg(), fill],
-    )? / msun_kg()
-        * JULIAN_YEAR;
+    let laws = PairLaws::in_force()?;
+    let over = laws.overflow_kg_s(md, fill)? / msun_kg() * JULIAN_YEAR;
     // Its thermal rate: all of it over its Kelvin-Helmholtz time, its light
     // from its size and surface temperature (no core is in its facts).
     let thermal = match d.teff_k.filter(|t| *t > 0.0 && d.radius_rsun > 0.0) {
@@ -942,10 +970,10 @@ pub fn giving_now(
                 * m::pow(d.radius_rsun * R_SUN, 2.0)
                 * STEFAN_BOLTZMANN
                 * m::pow(t, 4.0);
-            let tau = run(
-                "sse.star.thermal_timescale",
-                &[md * msun_kg(), 0.0, d.radius_rsun * R_SUN, lum],
-            )? / JULIAN_YEAR;
+            let tau = laws
+                .thermal
+                .run1(&[md * msun_kg(), 0.0, d.radius_rsun * R_SUN, lum])?
+                / JULIAN_YEAR;
             Some(md / tau.max(1.0))
         }
         None => None,
@@ -1001,7 +1029,7 @@ pub fn giving_now(
         },
     ];
     let mut braking = false;
-    let (jdot, adot) = orbit_loss_rates(&sides, a, set, &mut braking);
+    let (jdot, adot) = orbit_loss_rates(&sides, a, &laws, set, &mut braking)?;
     let mt = md + ma;
     let j = md * ma * m::sqrt(G_AU * a / mt);
     // A span short against the orbit's own time to drain (years).
@@ -1016,7 +1044,6 @@ pub fn giving_now(
         set.donor_radius_exponent
     };
     let compact = acc.phase.is_remnant();
-    let laws = WhiteDwarfLaws::in_force()?;
     let fill_after = |dm: f64| -> Result<f64, String> {
         let kept = if compact {
             let rate = dm * msun_kg() / (span * JULIAN_YEAR);
@@ -1139,7 +1166,7 @@ fn compact_takes(
     t: f64,
     dm: f64,
     step: f64,
-    laws: &WhiteDwarfLaws,
+    laws: &PairLaws,
     set: &PairSettings,
 ) -> Result<(f64, Accretion), String> {
     let secs = step * 1e6 * JULIAN_YEAR;
@@ -1198,7 +1225,7 @@ fn compact_takes(
     } else {
         G * m_kg / (set.neutron_star_radius_km * 1e3 * c2)
     };
-    let (_, edd) = bx::eddington(m_kg, eta);
+    let edd = laws.eddington_rate(m_kg, eta)?;
     let kept_rate = rate.min(edd);
     out.kind = "x_ray".into();
     out.kept_share = if rate > 0.0 { kept_rate / rate } else { 0.0 };
@@ -1335,7 +1362,7 @@ fn age_two(
     set: &PairSettings,
     seed: &Seed,
 ) -> Result<PairLine, String> {
-    let laws = WhiteDwarfLaws::in_force()?;
+    let laws = PairLaws::in_force()?;
     let mut s = [
         Star::new(a_addr, a_mass, z, star_set)?,
         Star::new(b_addr, b_mass, z, star_set)?,
@@ -1476,7 +1503,7 @@ fn age_two(
         if !merged && !apart {
             a *= m_before / m_after;
             // BX3: gravitational waves and magnetic braking draw the orbit in.
-            let (jdot, adot) = orbit_losses(&s, t1, a, set, &mut braking);
+            let (jdot, adot) = orbit_losses(&s, t1, a, &laws, set, &mut braking)?;
             let mt = s[0].mass + s[1].mass;
             let j = s[0].mass * s[1].mass * m::sqrt(G_AU * a / mt);
             let a0 = a;
@@ -1524,9 +1551,9 @@ fn age_two(
                     continue;
                 }
                 let pd = kick_draws(seed, &w.p.address);
-                let (r, vt, vr) = place(w.p.semi_major_axis_au, w.e, before, pd.unit(0));
+                let at = place(w.p.semi_major_axis_au, w.e, before, pd.unit(0));
                 let kp = kick_on(kick, 2.0 * m::PI * pd.unit(1), -1.0);
-                let (an, en) = bx::kick_jump(rem * msun_kg(), r, vt, vr, kp);
+                let (an, en) = laws.kick.jump(rem * msun_kg(), at, kp)?;
                 if an > 0.0 && en < 1.0 {
                     w.p.semi_major_axis_au = an / AU;
                     w.e = en;
@@ -1542,9 +1569,9 @@ fn age_two(
             if !merged && !apart {
                 let o = 1 - k;
                 let (mb, ma) = (before + s[o].mass, rem + s[o].mass);
-                let (r, vt, vr) = place(a, e, mb, d.unit(6));
+                let at = place(a, e, mb, d.unit(6));
                 let kp = kick_on(kick, 2.0 * m::PI * d.unit(7), 1.0);
-                let (an, en) = bx::kick_jump(ma * msun_kg(), r, vt, vr, kp);
+                let (an, en) = laws.kick.jump(ma * msun_kg(), at, kp)?;
                 numbers.insert("separation_before_au".into(), a);
                 numbers.insert("eccentricity_before".into(), e);
                 if an > 0.0 && en < 1.0 {
@@ -1868,17 +1895,15 @@ fn age_two(
                     donor = Some(di);
                     // The overflow rate, no faster than the envelope can adjust.
                     let fl = f[di];
-                    let over = bx::overflow_rate(md * msun_kg(), fl, set.overflow_cap_msun)
-                        / msun_kg()
-                        * JULIAN_YEAR;
-                    let thermal = s[di].thermal_rate(t1, true, set.thermal_share);
+                    let over = laws.overflow_kg_s(md, fl)? / msun_kg() * JULIAN_YEAR;
+                    let thermal = s[di].thermal_rate(t1, true, &laws)?;
                     let dwarf = degenerate(nd.phase);
                     let giant =
                         !dwarf && !matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
                     let rate = if giant {
                         over.min(thermal)
                     } else {
-                        over.min(s[di].thermal_rate(t1, false, set.thermal_share))
+                        over.min(s[di].thermal_rate(t1, false, &laws)?)
                     };
                     let envelope = givable(md, &nd);
                     let mut dm = (rate * step * 1e6).min(envelope);
@@ -1929,7 +1954,7 @@ fn age_two(
                         let thermal_cap = if dwarf {
                             f64::INFINITY
                         } else {
-                            s[di].thermal_rate(t1, false, set.thermal_share)
+                            s[di].thermal_rate(t1, false, &laws)?
                                 * set.driven_thermal_factor
                                 * step
                                 * 1e6
@@ -1965,7 +1990,7 @@ fn age_two(
                     } else if s[ai].remnant(t1) {
                         0.0
                     } else {
-                        s[ai].thermal_rate(t1, false, set.thermal_share)
+                        s[ai].thermal_rate(t1, false, &laws)?
                             * set.accretor_thermal_factor
                             * step
                             * 1e6

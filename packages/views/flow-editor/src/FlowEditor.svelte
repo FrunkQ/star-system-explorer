@@ -17,6 +17,7 @@
     paramText,
     siText,
     tryDraft,
+    type AtomInfo,
     type ChangesTried,
     type Derived,
     type Explanation,
@@ -25,7 +26,7 @@
     type SystemScene,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
-  import { Lenses, References, Stamp } from "../../../chart-grammar/src/index.ts";
+  import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -96,6 +97,13 @@
     const atom = node?.atom;
     openable = null;
     if (atom && session.formOfBlock) session.formOfBlock({ block: atom }).then((r) => node?.atom === atom && (openable = r.ok && r.result.form ? atom : null));
+  });
+  // The flow's blocks kept in Rust: they wear a padlock, and say why.
+  let locked = $state.raw<ReadonlyMap<string, AtomInfo>>(new Map());
+  const atomIds = $derived([...new Set(doc?.nodes.map((n) => n.atom) ?? [])].sort().join(" "));
+  $effect(() => {
+    const ids = atomIds;
+    if (ids && session.atoms) session.atoms(ids.split(" ")).then((r) => ids === atomIds && r.ok && (locked = new Map(r.atoms.filter((a) => a.code).map((a) => [a.id, a]))));
   });
   const blockOpen = $derived(ws.bench?.flow === flow && ws.bench.block ? ws.bench.block : null);
   const blockNode = $derived(doc?.nodes.find((n) => n.atom === blockOpen && (!ws.bench?.node || n.id === ws.bench.node)) ?? doc?.nodes.find((n) => n.atom === blockOpen));
@@ -247,10 +255,11 @@
         {/each}
         {#each layout.boxes as b (b.id)}
           <div class="node" class:sel={node?.id === b.id} style="left: {b.x}px; top: {b.y}px; width: {NODE_W}px; height: {b.h}px">
-            <button type="button" class="nhead" aria-pressed={node?.id === b.id} onclick={() => (selected = b.id)} aria-label="Node {b.id}, {short(b.atom)}">
+            <button type="button" class="nhead" aria-pressed={node?.id === b.id} onclick={() => (selected = b.id)} aria-label="Node {b.id}, {short(b.atom)}{locked.has(b.atom) ? ", locked" : ""}">
               <span class="nid">{b.id}</span>
               <span class="atom">{short(b.atom)}</span>
             </button>
+            {#if locked.has(b.atom)}<span class="lock"><Padlock /></span>{/if}
             <div class="ports">
               <ul class="ins">{#each b.ins as p (p)}<li>{p}</li>{/each}</ul>
               <ul class="outs">{#each b.outs as p (p)}<li>{p}</li>{/each}</ul>
@@ -307,8 +316,10 @@
           <span class="k">Explain</span>
           <span class="nid">{node.id}</span>
           <span class="atom">{node.atom}</span>
-          {#if openable === node.atom}<button type="button" class="change" onclick={() => openBlock(node)}>{editable ? "Change this block" : "Open this block"}</button>{/if}
+          {#if openable === node.atom}<button type="button" class="change" onclick={() => openBlock(node)}>{editable ? "Change this block" : "Open this block"}</button>
+          {:else if locked.has(node.atom)}<button type="button" class="change locked" onclick={() => openBlock(node)}><Padlock size={12} /> What this block does</button>{/if}
         </div>
+        {#if locked.get(node.atom)?.note}<p class="locknote">{locked.get(node.atom)!.note}</p>{/if}
         {#if explained}
           <p class="formula">{explained.formula_display}</p>
           <Lenses text={explained.lenses} bind:lens />
@@ -472,6 +483,22 @@
     font-family: var(--sse-font-display);
     font-size: 16px;
     line-height: 1.1;
+  }
+  .lock {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+  .locknote {
+    margin: 6px 0;
+    max-width: 78ch;
+    font-size: 12px;
+    color: var(--sse-ink-muted);
+  }
+  .change.locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .ports {
     display: flex;

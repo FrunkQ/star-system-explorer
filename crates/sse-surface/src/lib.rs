@@ -645,13 +645,7 @@ pub fn moment_factor(s: &core::CoreSettings, b: &Body) -> f64 {
             Climate::Fixed { then: Some(an), .. } => an.z,
             Climate::Fixed { then: None, .. } => sse_formation::hurley::Z_SUN,
         };
-        let share = sse_atoms::matter::heavy_element_share(
-            z,
-            mass,
-            sse_physics::constant_or_base("M_jup").unwrap_or(f64::NAN),
-            sse_atoms::matter::GIANT_METAL_COEFFICIENT,
-            sse_atoms::matter::GIANT_METAL_SLOPE,
-        );
+        let share = run("sse.composition.heavy_element_share", &[z, mass]);
         return run("sse.interior.inertia_giant", &[share]);
     }
     let rc = core::core_size(s, b).map_or(0.0, |c| c.rc);
@@ -1452,6 +1446,8 @@ fn fmt_num(v: f64) -> String {
 
 #[cfg(test)]
 mod atlas_tests;
+#[cfg(test)]
+mod block_reach_tests;
 #[cfg(test)]
 mod cave_rows_tests;
 #[cfg(test)]
