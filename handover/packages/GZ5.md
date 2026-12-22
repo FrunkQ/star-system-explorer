@@ -38,7 +38,7 @@ package GZ5 in section 13 (Stage B, after the kernel tie-up, before the zoom).
   blue knots by the True galaxy's own young-light share; Sersic bulge and disc, log-spiral arms, a bar, keyed
   lumps; fudge GZ-F14). Smaller ones are glowing points in their colour. Brightness on the page by absolute V.
   **Our own galaxy is its real face** from the kernel's galaxy chart (`galaxyFace`, the same picture Galaxy 3D's
-  True draws), laid in our disc's plane and turned with the view. HUD is off by default in True and brings back the
+  True draws), laid in our disc's plane and turned with the view. HUD was off by default in True (on since 22 Dec 2026, UR3d.md) and brings back the
   plane, stalks, names, rings, pairs and the edge. A chip says what is drawn and that it is visible light only.
 - **Free** (Seen from): drag the map to turn it about our disc's axis and tip it from above to edge-on
   (`turnOf`, `projectNearby` with a turn; starts at the Tilted view). Works in 3D and True.

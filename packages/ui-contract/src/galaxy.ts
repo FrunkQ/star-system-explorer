@@ -360,6 +360,13 @@ export const NAMED_HALOES: readonly { key: "home" | "dwarf" | "milky-way-like" |
   { key: "group", label: "A galaxy group's central" },
 ];
 
+/** What a galaxy's picture names (the HUD's Names): its centre, and the Sun's distance from it scaled to this disc,
+ * marked along the disc's first axis as the face-on chart marks it. */
+export const discNames = (sun_radius_kpc: number): { id: "centre" | "sun"; name: string; kpc: number }[] => [
+  { id: "centre", name: "Centre", kpc: 0 },
+  ...(sun_radius_kpc > 0 ? [{ id: "sun" as const, name: "The Sun's distance out", kpc: sun_radius_kpc }] : []),
+];
+
 export const MORPHOLOGY_WORDS: Record<string, string> = {
   dwarf: "dwarf",
   irregular: "irregular",

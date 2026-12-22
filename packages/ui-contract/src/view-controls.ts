@@ -162,7 +162,8 @@ export interface ViewChoice {
   seen: SeenFrom;
   /** Readable when left out (choices kept before the Scale switch). */
   scale?: ViewScale;
-  /** HUD on or off. Left out: off in True (a photograph), on in the diagrams; once chosen it holds in every style. */
+  /** HUD on or off. Left out: on in every style, so things are labelled (Alex, 22 Dec 2026); once chosen it holds in
+   * every style. A picture made from a view (a postcard's front) is without it unless it was chosen (`frontView`). */
   hud?: boolean;
   /** The HUD elements unticked (hud.ts `HUD_ITEMS` ids). Left out: every element ticked. Kept while the HUD
    * is off, so turning it on brings back the same set. */
@@ -290,7 +291,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // One HUD over every style (design 19): a view says once whether it has one.
   const hudWhy = spec.hud === true ? undefined : (spec.hud ?? "This view always shows its labels");
   const huds: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: HUD_WORDS[v], ...(hudWhy ? { unavailable: hudWhy } : {}) }));
-  const shownHud = hudWhy ? true : (choice.hud ?? style !== "true");
+  const shownHud = hudWhy ? true : (choice.hud ?? true);
   const single: ViewOption<ViewBand>[] = VIEW_BANDS.map((b) => {
     const c = spec.bands ? spec.bands[b] : b === "visible" ? true : undefined;
     const drawn = c === true ? undefined : (c ?? `${bandSaid(b)} is not drawn here yet`);

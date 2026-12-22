@@ -38,8 +38,7 @@ try {
     assert.ok((await ink()) > 50, "the star is drawn");
     await shot(gm, "v8-window");
     // HUD off (one set of controls, Alex 23 Nov): the lights alone, without the ecliptic or names; on brings them back.
-    // The window is a True view (1 Dec 2026), so it opens with the HUD off like any picture: put it on first.
-    await view(gm, "HUD", "On");
+    // It opens with the HUD on, as every view does (Alex, 22 Dec 2026).
     await gm.waitForSelector("[data-sky][data-hud=on]");
     await gm.waitForTimeout(150);
     const withHud = await ink();

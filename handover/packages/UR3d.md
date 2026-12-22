@@ -19,6 +19,33 @@ RTX 4070 (27b7b9ec) showed them passing, and these faults, all of them the same 
 - **A hard square as the galaxy fades to the system.** Over the chart room's wider screen a layer's edges soften as far as
   it has gone (`--soft`, Journey.svelte).
 
+## The second film (6ba883c3, before it merged)
+
+The weave and the dark spells were gone, but close in it was now too bright (a mean of 173 and 206 of 255), it swung by
+half as much again within a second, and it flashed: a veil gone in one frame, a cloud brightening in one. Causes:
+
+- **The meter read the clouds as they were before they split, and in the eye's light.** It now reads the near clouds as
+  they are drawn this frame (`MeteredNear`, with what the parents keep), and the light through the telescope's filters
+  (`taken`; `lum` stays the kernel's). Light and dust are shared between the two steps they lie between.
+- **A cloud a few parsecs wide went through the camera** and became the fog over the whole picture for some frames (dust
+  depth 0.1, 0.5, 0.9 in three). A small volume right at the eye now thins out and is let go (`NEAR.gone`, `thins`).
+- **A wide cloud level with the camera** was a flat veil over everything, cut off once its middle was behind. It thins
+  out over the last 0.6 of its width in depth instead (`aheadShare`, the shader's own rule).
+
+The largest change between two of 600 steps of the flight was 1.3 stops and is 0.1. In stills along two flights the mean
+is 72 to 99 from 3 kpc across to 0.05. As the disc fills the frame a telescope's grey goes all the way to middle grey.
+`near-flight.test.ts` flies through made-up clouds and is red without the thinning.
+
+## Labels on by default (Alex, 22 Dec 2026: "Maybe with HUD on by default so things are labelled")
+
+- Every view opens with the HUD on. Over True that is Names: no grid, no paths, and the web keeps its own light
+  (Structures would recolour it). A chart keeps its lines, which are how it reads. The first tick or quick choice writes
+  the choice down (`hudChosen`, hud.ts).
+- Each level keeps its own (`hud.<level>`, `withLevelHud`), on every desk, as its lens is.
+- A picture made from a view (a postcard's front) has labels only where the HUD was chosen (`frontView`).
+- The galaxy had no names to show. It now names its centre and the Sun's distance out, on the chart and over the picture
+  (`discNames`). Nothing on the web is named yet, nor on the globe, so their chip reads Off there until lines are asked for.
+
 ## Checks
 
 `cloud-meter.test.ts`: dust in front dims, dust behind does not; one bright nebula or black cloud moves the reading far
@@ -27,4 +54,7 @@ room has hard edges. Pictures: `sse4/handover-screens/UR3d-screens/`.
 
 ## Not right yet
 
-The hard white middle and the flat slab edge on (UR3c). Inside the clouds the PC ran at about 30 frames a second.
+The hard white middle and the flat slab edge on (UR3c). Inside the clouds the PC ran at about 30
+frames a second at 1920 by 1080: the card is the limit (28 of 29 ms are the clouds drawn one over another; a quarter of the
+pixels takes 6 ms). One stall of 0.4 s as the first near clouds come up. In the Grand Zoom the galaxy still reads as a soft
+square for the first half second of its fade, and it draws over the system screen's buttons and time strip.

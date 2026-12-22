@@ -13,7 +13,7 @@ import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
-import { GIVEN } from "./soft-volumes.ts";
+import { GIVEN, LEVEL } from "./soft-volumes.ts";
 
 /**
  * How far out each emitter is drawn, in its own widths (sigma). The Gaussian is eased to nothing there (its value at
@@ -217,6 +217,7 @@ export function makeLightClouds(): LightClouds {
       const parts: { name: string; size: number; src: Float32Array; every: number; from: number }[] = [];
       return {
         add(name: string, src: Float32Array, size: number, every = size, from = 0) {
+          if (parts.some((p) => p.name === name)) return;
           parts.push({ name, size, src, every, from });
         },
         lay(geo: BufferGeometry, n: number) {
@@ -319,6 +320,18 @@ export function makeLightClouds(): LightClouds {
       // A pixel's width at this depth: narrower axes are drawn this wide, their light (or dust) kept.
       max(modelViewMatrix.mul(vec4(at, 1)).z.negate(), float(1e-9)).mul(uPix).mul(0.7).div(uSize);
 
+    /**
+     * A Gaussian is drawn at its middle's depth, so as that comes level with the eye its flat square would lie over the
+     * whole picture as a veil, and go in one frame once it is behind. It thins out over the last of the way instead.
+     */
+    const ahead = (at: Node<"vec3">, wide: Node<"float">, rows: Packer, phase: Float32Array | undefined): Node<"float"> => {
+      const share = smoothstep(float(0), float(LEVEL), modelViewMatrix.mul(vec4(at, 1)).z.negate().div(uSize).div(max(wide, float(1e-9))));
+      if (!phase) return share;
+      rows.add("cloudPhase", phase, 4);
+      // The fog the eye is inside has no place of its own to be level with (near-volumes.ts FOG).
+      return select(attribute("cloudPhase", "vec4").w.lessThan(0), float(1), share);
+    };
+
     /** What a volume keeps for itself this near the eye: none left, its square is folded away. */
     const kept = (rows: Packer, g: GivesWay | null | undefined, ease: Node<"float">, at: Node<"vec3">): Node<"float"> => {
       if (!g) return float(1);
@@ -398,6 +411,7 @@ export function makeLightClouds(): LightClouds {
       if (shaped) {
         const { major, minor, turn } = seen(rows, c.shape!, pix);
         let size = vec2(major, minor).mul(2 * CLOUD_REACH);
+        fade = fade.mul(ahead(at, major, rows, c.phase));
         if (dark) {
           // Its share in this layer; none: the square is folded away and costs no pixels.
           const share = max(float(1).sub(along(at).sub(uLayer).abs()), float(0));
@@ -437,7 +451,7 @@ export function makeLightClouds(): LightClouds {
       const sig = attribute("cloudSigma", "float");
       const { major, minor, turn } = seen(rows, dark.shape, pixAt(at));
       const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
-      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0)).mul(kept(rows, dark.gives, uEaseDark, at));
+      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0)).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major, rows, dark.phase));
       m.positionNode = at;
       m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
       m.rotationNode = turn;

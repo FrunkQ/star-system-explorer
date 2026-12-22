@@ -5,7 +5,7 @@
 // HUD: it says once whether it has one (`ViewControlsSpec.hud`) and which elements it draws (`hudDraws`).
 // Presentation only: what is ticked is kept in the view choice (`hud`, `hudOff`, `hudOn`) and so on a postcard.
 import type { Level } from "./levels.ts";
-import { hudShows, type HudElement, type ViewChoice, type ViewControlsSpec } from "./view-controls.ts";
+import { hudShows, readViewChoice, type HudElement, type ViewChoice, type ViewControlsSpec } from "./view-controls.ts";
 
 /** One element of the one list, with the levels where it means something (19.3). */
 export interface HudItem extends HudElement {
@@ -57,6 +57,9 @@ export const HUD_ITEMS: readonly HudItem[] = [
 export const HUD_NAME_IDS: readonly string[] = ["names"];
 export const HUD_LINE_IDS: readonly string[] = ["scale", "orbits"];
 
+/** What waits to be asked for over True: the lines, and Structures, which recolours the light itself. */
+const NOT_OPENED_IN_TRUE: readonly string[] = [...HUD_LINE_IDS, "structure"];
+
 /** The HUD chip's quick choices, before the pick-list (19.2.3). `on` stands in where the view draws no names or lines. */
 export const HUD_PRESETS = ["off", "names", "lines", "on"] as const;
 export type HudPreset = (typeof HUD_PRESETS)[number];
@@ -78,13 +81,24 @@ export function hudList(spec: ViewControlsSpec, level: Level | null | undefined)
   return items.map((e) => hudItemHere(e, spec));
 }
 
+/**
+ * Whether the viewer has chosen anything about the HUD. Until they do, every view opens with it on, so things are
+ * labelled (Alex, 22 Dec 2026): over True as "Names", with no lines and the light as it is; a diagram keeps its lines,
+ * which are part of how it reads.
+ */
+export const hudChosen = (c: ViewChoice): boolean => c.hud !== undefined || !!c.hudOff || !!c.hudOn;
+const opensPlain = (c: ViewChoice): boolean => c.style === "true" && !hudChosen(c);
+
 /** Whether one element is ticked in the choice (an element that starts off is ticked only once the viewer ticks it). */
 export function hudTicked(e: HudElement, choice: ViewChoice): boolean {
+  if (opensPlain(choice) && NOT_OPENED_IN_TRUE.includes(e.id)) return false;
   return e.startsOff ? (choice.hudOn ?? []).includes(e.id) : !(choice.hudOff ?? []).includes(e.id);
 }
 
 /** The choice with one element ticked or unticked; the ticks are kept while the HUD is off. */
-export function withHudTick(choice: ViewChoice, id: string, on: boolean, startsOff = false): ViewChoice {
+export function withHudTick(from: ViewChoice, id: string, on: boolean, startsOff = false): ViewChoice {
+  // The first tick writes down what was showing, so ticking one element moves no other.
+  const choice: ViewChoice = opensPlain(from) ? { ...from, hud: true, hudOff: [...NOT_OPENED_IN_TRUE] } : from;
   const key = startsOff ? "hudOn" : "hudOff";
   const has = new Set(choice[key] ?? []);
   if (on !== startsOff) has.delete(id);
@@ -98,6 +112,21 @@ export function withHudTick(choice: ViewChoice, id: string, on: boolean, startsO
 export function hudOn(spec: ViewControlsSpec, choice: ViewChoice, hud: boolean, id: string): boolean {
   const item = HUD_ITEMS.find((e) => e.id === id);
   return hud && !!item && item.can === undefined && !!spec.hudDraws?.includes(id) && hudTicked(item, choice);
+}
+
+/** The key a level's HUD choice is kept under, the same on every desk (as its lens is, `levelLensKey`). */
+export const levelHudKey = (level: string): string => `hud.${level}`;
+/** What is kept of a level's HUD: on or off and the ticks. */
+export type DeviceHud = Pick<ViewChoice, "hud" | "hudOff" | "hudOn">;
+export function deviceHud(c: ViewChoice): DeviceHud {
+  return { ...(c.hud !== undefined ? { hud: c.hud } : {}), ...(c.hudOff ? { hudOff: c.hudOff } : {}), ...(c.hudOn ? { hudOn: c.hudOn } : {}) };
+}
+/** A recalled view choice with the level's own HUD laid over it: what was last chosen there, else as it opens. */
+export function withLevelHud(c: ViewChoice, load: (key: string) => string | null, level: string | null): ViewChoice {
+  if (!level) return c;
+  const { hud: _h, hudOff: _off, hudOn: _on, ...rest } = c;
+  const kept = load(levelHudKey(level));
+  return kept ? { ...rest, ...deviceHud(readViewChoice(kept)) } : rest;
 }
 
 /** The quick choices this list offers: Off, Names (where it draws names), Names and lines, or Off and On where it draws
@@ -120,6 +149,8 @@ export function hudPresetOf(choice: ViewChoice, shownHud: boolean, list: readonl
   const noneTicked = (xs: HudItem[]) => xs.every((e) => !hudTicked(e, choice));
   if (allTicked(names) && allTicked(lines)) return "lines";
   if (names.length && allTicked(names) && noneTicked(lines)) return "names";
+  // On, with nothing ticked that this view draws: nothing shows, so it reads Off.
+  if (noneTicked(drawn)) return "off";
   return null;
 }
 
