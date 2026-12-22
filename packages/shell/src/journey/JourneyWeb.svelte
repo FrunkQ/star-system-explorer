@@ -7,31 +7,23 @@
   import type { ViewSession as Session, WebCube as Cube, WebGalaxies as Galaxies } from "../../../ui-contract/src/index.ts";
   type HomeGalaxy = Extract<Awaited<ReturnType<Session["homeGalaxy"]>>, { ok: true }>["home"];
   type Reads = { home: HomeGalaxy; cube: Cube; galaxies: Galaxies } | string;
-  // One set of reads per session, shared by the web's layer and its backdrop (the kernel's answers are deterministic).
-  const reads = new WeakMap<Session, Promise<Reads>>();
   // The cube's side: twice the web's stop, so its edges never show while the journey rests there.
   const EXTENT_MPC = 200;
   const CUBE_N = 48;
-  function readWeb(s: Session): Promise<Reads> {
-    let r = reads.get(s);
-    if (!r) {
-      r = (async (): Promise<Reads> => {
-        const h = await s.homeGalaxy();
-        if (!h.ok) return `home galaxy: ${h.message}`;
-        const home = h.home;
-        const centre: [number, number, number] = [...home.position_mpc];
-        const c = await s.webCube({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N });
-        if (!c.ok) return `web cube: ${c.message}`;
-        if (!s.webGalaxies) return "this seat does not read the web's galaxies";
-        // The floor the web's own screen uses for a cube this big, but never above home, so home is lit in it.
-        const floor = Math.max(1e8, Math.min(1e11 * (EXTENT_MPC / 100) ** 3, home.mass_msun * 0.5));
-        const g = await s.webGalaxies({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N, galaxy_floor_msun: floor });
-        if (!g.ok) return `web galaxies: ${g.message}`;
-        return { home, cube: c.web, galaxies: g.web };
-      })();
-      reads.set(s, r);
-    }
-    return r;
+  // Kept by the session's node store (UR3): the web's layer, its backdrop and a second journey share one set of reads.
+  async function readWeb(s: Session): Promise<Reads> {
+    const h = await s.homeGalaxy();
+    if (!h.ok) return `home galaxy: ${h.message}`;
+    const home = h.home;
+    const centre: [number, number, number] = [...home.position_mpc];
+    const c = await s.webCube({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N });
+    if (!c.ok) return `web cube: ${c.message}`;
+    if (!s.webGalaxies) return "this seat does not read the web's galaxies";
+    // The floor the web's own screen uses for a cube this big, but never above home, so home is lit in it.
+    const floor = Math.max(1e8, Math.min(1e11 * (EXTENT_MPC / 100) ** 3, home.mass_msun * 0.5));
+    const g = await s.webGalaxies({ centre, extent_mpc: EXTENT_MPC, n: CUBE_N, galaxy_floor_msun: floor });
+    if (!g.ok) return `web galaxies: ${g.message}`;
+    return { home, cube: c.web, galaxies: g.web };
   }
 </script>
 

@@ -78,6 +78,8 @@ export * from "./settle.ts";
 export * from "./sky-store.ts";
 export * from "./picture-memory.ts";
 export * from "./kept-store.ts";
+export * from "./node-store.ts";
+export * from "./want-list.ts";
 export * from "./part-controls.ts";
 export * from "./freedom.ts";
 export * from "./players-reach.ts";

@@ -236,6 +236,33 @@ fn ring_births(d: &Disc, ring: usize, at: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// Dust's optical depth over its depth in V, by what a picture draws (UR3):
+/// for the screen's red, green and blue a white light's own loss in each
+/// through a thin veil, and at U and Ks. The curve is the same one that dims
+/// the rings' light (CCM 1989); X-rays and the 21 cm line pass.
+fn dust_ratios(eye: &Eye, g: &Grid) -> Result<serde_json::Value, Response> {
+    let linear = |light: &[f64]| -> Result<[f64; 3], Response> {
+        let x = sse_light::colour::colour_of(eye, light)
+            .map_err(|e| err("eval", e))?
+            .xyz;
+        Ok(eye
+            .xyz_to_linear_srgb
+            .map(|r| r[0] * x[0] + r[1] * x[1] + r[2] * x[2]))
+    };
+    let white = linear(&vec![1.0; g.eye_n])?;
+    let lost = linear(
+        &g.lam[..g.eye_n]
+            .iter()
+            .map(|l| ccm_ratio(*l, R_V))
+            .collect::<Vec<_>>(),
+    )?;
+    Ok(serde_json::json!({
+        "visible": [lost[0] / white[0], lost[1] / white[1], lost[2] / white[2]],
+        "infrared": ccm_ratio(g.ks_m, R_V),
+        "ultraviolet": ccm_ratio(g.u_m, R_V),
+    }))
+}
+
 /// The step of the ring's states at `at`.
 fn step_at(d: &Disc, at: f64) -> usize {
     let n = d.states.first().map_or(1, |s| s.len()).max(1);
@@ -261,6 +288,8 @@ pub(crate) struct LightAsk<'a> {
     pub stars: &'a sse_cosmos::stars::StarParams,
     pub return_fraction: f64,
     pub bulge_half_kpc: f64,
+    /// The halo with this galaxy in it, at the same date (DM4).
+    pub halo: &'a sse_cosmos::structure::Structure,
     pub detail: u32,
 }
 
@@ -412,11 +441,18 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     // galaxy's stars still bound, as their own light (no dust: a dwarf's
     // gas is thin). Each is a place: its address is its progenitor's.
     let mut sats_json = vec![];
+    // The dark part (UR3; dark matter lens design 4.5): each whole satellite
+    // still holds its own dark matter, lit or not, at the universe's mix.
+    let dark_share = a.halo.dark_msun / a.halo.m200_msun.max(1.0);
+    let mut starless_json = vec![];
+    let mut in_satellites = 0.0;
     if let Some(asm) = &g.assembled {
         for s in &asm.satellites {
             let Some((pos, kept)) = s.at(at) else {
                 continue;
             };
+            let dark = dark_share * s.mass_at(at).map_or(0.0, |x| x.1);
+            in_satellites += dark;
             let born: Vec<(f64, f64)> = s
                 .births
                 .iter()
@@ -425,6 +461,10 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
                 .collect();
             let stars = keep * born.iter().map(|b| b.1).sum::<f64>();
             if stars <= 0.0 {
+                starless_json.push(serde_json::json!({
+                    "part": "dark_satellite", "address": s.from,
+                    "at_kpc": pos, "dark_msun": dark,
+                }));
                 continue;
             }
             let p = Part {
@@ -436,7 +476,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             total.add(&p, 1.0);
             sats_json.push(serde_json::json!({
                 "part": "satellite", "address": s.from,
-                "at_kpc": pos, "half_kpc": s.half_kpc,
+                "at_kpc": pos, "half_kpc": s.half_kpc, "dark_msun": dark,
                 "light": p.json(&grid, eye)?,
             }));
         }
@@ -461,6 +501,19 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             &table,
             &glow_lines.iter().map(|(l, p)| (l.as_str(), *p)).collect::<Vec<_>>(),
         ).map_err(|e| err("eval", e))?),
+        "dust": dust_ratios(eye, &grid)?,
+        // Its dark matter: the whole inside r200, how it lies, and what of it
+        // sits in satellites still whole (take that out of the smooth halo).
+        "dark": {
+            "dark_msun": a.halo.dark_msun,
+            "in_satellites_msun": in_satellites,
+            "r200_kpc": a.halo.r200_kpc,
+            "profile": {
+                "alpha": a.halo.alpha, "beta": a.halo.beta, "gamma": a.halo.gamma,
+                "scale_kpc": a.halo.rs_kpc,
+                "at_scale_msun_kpc3": a.halo.dark_density(a.halo.rs_kpc),
+            },
+        },
         "shape_kpc": { "disc_scale": g.now.disc_kpc, "outer": outer, "bulge_half": a.bulge_half_kpc },
         "closure": {
             "parts_v": parts_bare,
@@ -482,6 +535,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
         children.push(serde_json::json!({ "part": "bulge", "half_kpc": a.bulge_half_kpc, "light": bp.json(&grid, eye)? }));
         children.extend(remains_json);
         children.extend(sats_json);
+        children.extend(starless_json);
         out["children"] = serde_json::Value::Array(children);
     }
     Ok(out)

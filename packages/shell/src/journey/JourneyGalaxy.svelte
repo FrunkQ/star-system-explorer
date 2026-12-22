@@ -8,26 +8,16 @@
 <script lang="ts" module>
   import type { GalaxyChart as Chart, ViewSession as Session } from "../../../ui-contract/src/index.ts";
   type Reads = { chart: Chart; place: { address: string; kpc: [number, number, number] } | null; note: string } | string;
-  // One set of reads per session and system (the kernel's answers are deterministic).
-  const reads = new WeakMap<Session, Map<string, Promise<Reads>>>();
-  function readGalaxy(s: Session, system: string): Promise<Reads> {
-    let m = reads.get(s);
-    if (!m) reads.set(s, (m = new Map()));
-    let r = m.get(system);
-    if (!r) {
-      r = (async (): Promise<Reads> => {
-        const [g, c] = await Promise.all([s.galaxyChart({ halo: "home" }), s.placeChain(system)]);
-        if (!g.ok) return `our galaxy: ${g.message}`;
-        // A system with no place in the galaxy (no star slot, GZ13): the journey stays at the galaxy's own view and says
-        // so, rather than inventing a place.
-        const rung = c.ok ? c.chain.rungs.find((x) => x.rung === "galaxy") : undefined;
-        if (!rung || rung.position.unit !== "kpc") return { chart: g.chart, place: null, note: `this system has no place in our galaxy (${c.ok ? "the place chain gives none" : c.message}), so the zoom stops at the whole galaxy` };
-        const [x, y, z] = rung.position.value;
-        return { chart: g.chart, place: { address: rung.target, kpc: [x, y, z] }, note: "" };
-      })();
-      m.set(system, r);
-    }
-    return r;
+  // Kept by the session's node store (UR3): a second journey reads nothing again.
+  async function readGalaxy(s: Session, system: string): Promise<Reads> {
+    const [g, c] = await Promise.all([s.galaxyChart({ halo: "home" }), s.placeChain(system)]);
+    if (!g.ok) return `our galaxy: ${g.message}`;
+    // A system with no place in the galaxy (no star slot, GZ13): the journey stays at the galaxy's own view and says
+    // so, rather than inventing a place.
+    const rung = c.ok ? c.chain.rungs.find((x) => x.rung === "galaxy") : undefined;
+    if (!rung || rung.position.unit !== "kpc") return { chart: g.chart, place: null, note: `this system has no place in our galaxy (${c.ok ? "the place chain gives none" : c.message}), so the zoom stops at the whole galaxy` };
+    const [x, y, z] = rung.position.value;
+    return { chart: g.chart, place: { address: rung.target, kpc: [x, y, z] }, note: "" };
   }
 </script>
 

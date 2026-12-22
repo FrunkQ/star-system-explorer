@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { galaxyLightCloud, lightFacePicture } from "../src/galaxy-light.ts";
+import { GALAXY_SHAPES, dustOrder, galaxyLightCloud, lightFacePicture, type GalaxyDust } from "../src/galaxy-light.ts";
 import type { GalaxyChart, GalaxyLight, GalaxyLightPart, LightPart } from "../../ui-contract/src/index.ts";
 
 // Test data, not physics: a disc of rings with old and young light, a bulge, one torn satellite's stream, two
@@ -36,7 +36,7 @@ const stream: GalaxyLightPart = {
     [22, 5, 3, 1, 1, 1, 0, 0, 0, 2e8],
   ],
 };
-const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, light: part(3e33, [1, 0.85, 0.7]) };
+const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, dark_msun: 1e9, light: part(3e33, [1, 0.85, 0.7]) };
 const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream, sat], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
 const spiral = (off: number) => Array.from({ length: 80 }, (_, i) => [1.5 * Math.exp(0.035 * i), off + 0.12 * i] as [number, number]);
 const chartOf = (marks: unknown[]) =>
@@ -69,6 +69,85 @@ test("the same chart and light give the same emitters", () => {
   const b = galaxyLightCloud(chartOf([]), light().light);
   assert.deepEqual(a.at, b.at);
   assert.deepEqual(a.rgb, b.rgb);
+});
+
+const DUST = { visible: [0.85, 1, 1.32], infrared: 0.12, ultraviolet: 1.6 } as const;
+const dusty = () => {
+  const l = light().light;
+  return { ...l, dust: DUST } as unknown as GalaxyLight;
+};
+/** The V depth of the whole dust layer straight down at a place, added up from the clouds as the GPU draws them. */
+const depthAt = (d: GalaxyDust, x: number, y: number, c = 1): number => {
+  let t = 0;
+  for (let i = 0; i < d.sigma.length; i++) {
+    const [xx, yy, xy] = [d.shape[6 * i]!, d.shape[6 * i + 1]!, d.shape[6 * i + 3]!];
+    const det = xx * yy - xy * xy;
+    const dx = x - d.at[3 * i]!;
+    const dy = y - d.at[3 * i + 1]!;
+    const q = (yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det;
+    if (q < 18) t += ((d.depth[3 * i + c]! * d.sigma[i]! ** 2) / Math.sqrt(det)) * Math.exp(-0.5 * q);
+  }
+  return t;
+};
+
+test("the dark clouds hold exactly the rings' dust, and take back the light the disc was lifted by", () => {
+  const plain = galaxyLightCloud(chartOf([]), light().light);
+  assert.equal(plain.dust, null, "a node that says nothing of dust has no dark clouds");
+  const c = galaxyLightCloud(chartOf([]), dusty());
+  const d = c.dust!;
+  const whole = rings.reduce((s, r) => (r.part === "ring" ? s + r.tau_v * Math.PI * (r.outer_kpc ** 2 - r.inner_kpc ** 2) : s), 0);
+  assert.ok(Math.abs(sum(d.area) / whole - 1) < 1e-9, `${sum(d.area)} kpc² of depth, the rings have ${whole}`);
+  // Half the disc's light lies behind the dust: what is left of each channel is what the kernel gave.
+  for (const k of [0, 2]) {
+    let seen = 0;
+    let given = 0;
+    for (let i = 0; i < c.sigma.length; i++) {
+      if (c.rgb[3 * i + k] === plain.rgb[3 * i + k]) continue; // The bulge and what lies outside the disc.
+      const a = c.sigma[i]! ** 2;
+      seen += c.rgb[3 * i + k]! * a * 0.5 * (1 + Math.exp(-depthAt(d, c.at[3 * i]!, c.at[3 * i + 1]!, k)));
+      given += plain.rgb[3 * i + k]! * a;
+    }
+    assert.ok(given > 0 && Math.abs(seen / given - 1) < 0.02, `channel ${k}: seen ${seen / given} of the kernel's light`);
+  }
+  assert.ok(d.depth[2]! > d.depth[0]!, "blue goes before red");
+});
+
+test("a dark lane lies inside each arm, and clear disc between the clouds", () => {
+  const d = galaxyLightCloud(chartOf([]), dusty()).dust!;
+  const beside = (f: number) => {
+    let t = 0;
+    let n = 0;
+    for (const arm of [spiral(0), spiral(Math.PI)])
+      for (const [r, phi] of arm) {
+        if (r < 3 || r > 10) continue;
+        const q = r + f * GALAXY_SHAPES.lane_rd * 3;
+        t += depthAt(d, q * Math.cos(phi), q * Math.sin(phi));
+        n++;
+      }
+    return t / n;
+  };
+  const lane = beside(-1);
+  const out = beside(1);
+  assert.ok(lane > 0.6, `the lane is twice the ring's even depth of 0.3 or more: ${lane}`);
+  assert.ok(lane > 2 * out, `inside the crest ${lane}, outside it ${out}`);
+  const between: number[] = [];
+  for (let i = 0; i < 300; i++) between.push(depthAt(d, 6 * Math.cos(i * 0.0209), 6 * Math.sin(i * 0.0209)));
+  between.sort((a, b) => a - b);
+  assert.ok(between[90]! < 0.1, `a third of the way round is nearly clear: ${between[90]}`);
+  assert.ok(between[285]! > 0.8, `and the darkest clouds are dark: ${between[285]}`);
+});
+
+test("light and dust are put in order along a way every line of sight runs against", () => {
+  for (const [eye, forward] of [
+    [[0, 0, 40], [0, 0, -1]],
+    [[30, 0, 20], [-0.83, 0, -0.55]],
+    [[40, 0, 0], [-1, 0, 0]],
+    [[0, -5, -30], [0, 0.16, 0.99]],
+  ] as [[number, number, number], [number, number, number]][]) {
+    const o = dustOrder(eye, forward, 3);
+    assert.ok(Math.abs(Math.hypot(...o.toward) - 1) < 1e-9 && o.half > 0);
+    assert.ok(o.toward[0] * forward[0] + o.toward[1] * forward[1] + o.toward[2] * forward[2] < -0.2, `from ${eye}: toward ${o.toward}`);
+  }
 });
 
 test("a disturbed history makes the outer disc ragged but keeps its light", () => {

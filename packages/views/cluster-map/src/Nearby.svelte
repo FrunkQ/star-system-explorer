@@ -15,21 +15,13 @@
   each swaps its type picture for its real face as the read finishes ("Histories read: 2 of 3"). Under HUD, the web's
   threads through the neighbourhood lie on our disc's plane, from the kernel's web slice through home.
 -->
-<script lang="ts" module>
-  // The sky read is several seconds of kernel work (39 web cells and 3,000 haloes' light), and the same for the same
-  // universe state: kept here by the state hash (which moves with every event, the date and "Make this home"), so
-  // coming back to this view, or turning to True, does not read it again. A few kept; a cache only.
-  const KEPT = 4;
-  const kept = new Map<string, import("../../../ui-contract/src/index.ts").NearbyRead>();
-</script>
-
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -139,25 +131,22 @@
       failed = null;
     });
     const plainFirst = untrack(() => coarse);
-    void s.stateHash().then(async (hash) => {
-      const had = kept.get(hash);
-      if (had) return void ((full = had), onread?.(true));
-      if (plainFirst) {
-        // The kernel keeps the neighbourhood it grew (GZ15c), so the lit read after this one costs only the light.
-        const d = await s.skyFromHere({ stars: false, galaxies: true, galaxy_light: false });
-        const got = d.ok ? readNearby(d.sky) : null;
-        if (got) ((plain = got), oncoarse?.(got.galaxies.length));
-      }
-      return s.skyFromHere({ stars: false, galaxies: true, limit_mag: 30, satellite_paths: true }).then((r) => {
-        if (!r.ok) return void ((failed = r.message), onread?.(false));
-        const got = readNearby(r.sky);
-        if (!got) return void ((failed = "the sky came back with no galaxies"), onread?.(false));
-        kept.set(hash, got);
-        if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-        full = got;
-        onread?.(true);
-      });
-    });
+    let on = true;
+    void (async () => {
+      // The kernel keeps the neighbourhood it grew (GZ15c), so the lit read after the plain one costs only the light.
+      // Both are kept by the session's node store: coming back, or turning to True, does not read the sky again.
+      const lit = await (plainFirst
+        ? s.nearby({ light: false }).then((d) => {
+            if (on && d.ok) ((plain = d.nearby), oncoarse?.(d.nearby.galaxies.length));
+            return s.nearby();
+          })
+        : s.nearby());
+      if (!on) return;
+      if (!lit.ok) return void ((failed = lit.message), onread?.(false));
+      full = lit.nearby;
+      onread?.(true);
+    })();
+    return () => void (on = false);
   });
 
   const S = 560;
@@ -253,8 +242,7 @@
     // The slider snaps to 0.01 Gyr steps from the first infall, so its last step may fall just short of the date.
     playT = read && v > read.t_gyr - 0.0101 ? null : v;
   };
-  // Closed: the faces still to read are let go (a closed map's reads queued in front of the next one's).
-  onDestroy(() => (raf(), fgen++));
+  onDestroy(() => raf());
   const shownPaths = $derived(read && R <= 2 ? read.paths : []);
   // While playing (or held at a past time) the satellites are drawn from their paths; at the sky's date they are the
   // sky's own galaxies, and the paths give only streams and the picked one's orbit.
@@ -359,22 +347,22 @@
   });
   const kpcPx = $derived((pxPerMpc / 1000) * (scale === "readable" ? factor : 1));
   const homeW = $derived(homeFace ? 2 * homeFace.outer_kpc * kpcPx : 0);
-  // GZ6 part 3: the biggest neighbours' real charts, read one at a time in the background and kept.
+  // GZ6 part 3: the biggest neighbours' real charts, read one at a time in the background.
   const wanted = $derived(read ? biggestNeighbours(read.galaxies, R) : []);
   let faces = $state<Record<string, Face | "failed">>({});
-  let fgen = 0;
+  // On the session's want list (UR3): the widest on the picture first, one at a time, behind everything a person waits
+  // on; a face let go (the reach changed, the map closed) before its turn is not read at all.
   $effect(() => {
     const todo = wanted.filter((g) => !untrack(() => faces)[g.address] && cellHalo(g.address));
-    if (!todo.length) return;
-    const gen = ++fgen;
-    void (async () => {
-      for (const g of todo) {
-        const c = cellHalo(g.address)!;
-        const r = await session.galaxyChart({ cell: c.cell, halo: c.halo }, { background: true });
-        if (gen !== fgen) return;
-        faces = { ...faces, [g.address]: r.ok ? faceOf(r.chart) : "failed" };
-      }
-    })();
+    const asks = todo.map((g) => {
+      const c = cellHalo(g.address)!;
+      const w = session.want(`face ${g.address}`, nearbyRadius(g, S, R, "real", 1), () => session.galaxyChart({ cell: c.cell, halo: c.halo }, { background: true }));
+      void w.answer.then((r) => {
+        if (r) faces = { ...faces, [g.address]: r.ok ? faceOf(r.chart) : "failed" };
+      });
+      return w;
+    });
+    return () => asks.forEach((w) => w.drop());
   });
   const faceFor = (a: string): Face | null => {
     const f = faces[a];
