@@ -64,3 +64,33 @@ fn a_code_block_says_it_cannot_be_edited_and_a_formula_block_opens() {
         "{r}"
     );
 }
+
+/// The climate's blocks can be wired in anyone's flow: a pack that carries
+/// one loads, and a wire of the wrong kind is refused by name.
+#[test]
+fn a_pack_flow_can_wire_the_climate_blocks() {
+    let base: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
+    let flow: serde_json::Value =
+        serde_json::from_str(include_str!("../../sse-climate/flows/world-climate.json")).unwrap();
+    let load = |mut flow: serde_json::Value| {
+        flow["id"] = "local.reuse.climate".into();
+        let mut pack = base.clone();
+        pack["id"] = "local.reuse".into();
+        pack["provides"] = serde_json::json!({ "flows": [flow] });
+        let ask = serde_json::json!({ "op": "load_stack", "packs": [base.clone(), pack] });
+        Kernel::new().handle_json(&ask.to_string())
+    };
+    let r = load(flow.clone());
+    assert!(
+        r.contains("stack_loaded") && r.contains("local.reuse.climate"),
+        "{r}"
+    );
+    let mut bad = flow;
+    bad["wires"][0]["from"] = "in.key".into();
+    let r = load(bad);
+    assert!(
+        r.contains("stack_rejected") && r.contains("text into record"),
+        "{r}"
+    );
+}

@@ -28,7 +28,9 @@ for reuse", "and understanding".
 - `sse.dynamo.convected_flux` showed a core conductivity of 130 W/m/K while the engine used 75 (HF7: Pozzo et al. 2022,
   Hsieh et al. 2025). The block says 75 now; no world moves.
 - Counted by id in the kernel and the shipped flows: of 424 formula blocks 400 run in the kernel, 8 in shipped flows and
-  16 nowhere yet (nebula sizes, two chemistry sums, core share and radius, a few others). They work in a flow; editing
+  16 nowhere yet (maxwell_response, stromgren_radius, balmer_alpha_power, shell_radius, remnant_radius, ice_shell_thickness,
+  hydrostatic_pressure, core_mass_fraction, core_radius, dynamo_density, standard_gibbs_at_temperature, reaction_gibbs,
+  weak_bend, melt.fraction, host_power_ceiling, oxidative_weathering). They work in a flow; editing
   them moves no world. Before this package 70 ran nowhere.
 
 ## Goldens
@@ -38,8 +40,8 @@ Last digits only: `contract.jsonl` 3.5e-14 at most, `areas/landforms.jsonl` 1.3e
 
 ## Climate stages in other flows (proposed as RB7)
 
-The kernel can already compile any flow that wires the six stages (typed ports; `stages_tests`). A pack or the editor
-cannot, for four reasons: a pack's kinds hold numbers only, so the stages' records are unknown to it; a flow publishes
-numbers only; nothing hands a flow a world's climate conditions; and the editor draws numbers only. RB7: the record kinds
-join the stack, a world's conditions become an input any flow may name, a "read a number from a climate" block, and
+A pack flow can already wire the six stages: it loads, its wires are type checked, and `edit_flow` accepts it, while the
+workings stay locked (`a_pack_flow_can_wire_the_climate_blocks`). It cannot yet give anything useful: nothing hands a flow
+a world's climate conditions (`derive` takes numbers), a flow publishes numbers only, and no block reads a number out of a
+climate record. RB7: a world's conditions become an input any flow may name, a "read a number from a climate" block, and
 `sse.base.world-climate` shown in the editor with its padlocks.
