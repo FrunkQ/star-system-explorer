@@ -59,8 +59,8 @@ function givesWay(kinds: readonly VolumeKind[]): GivesWay {
 }
 
 const BYTES = 4;
-/** Floats a volume takes in the buffers: place 3, width 1, value 3, weight 1, shape 6 (twice: as given and as sent), phase 4. */
-const FLOATS = 24;
+/** Floats a volume takes in the buffers: place 3, width 1, value 3, weight 1, shape 6, phase 4. */
+const FLOATS = 18;
 /** A split held: its volumes' numbers as the processor keeps them, 8 bytes each and their arrays' own. */
 const HELD_EACH = 200;
 
@@ -175,7 +175,8 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
     stats() {
       const sides = [glow, dark].filter((s) => s !== null);
       const held = sides.reduce((a, s) => a + s.lod.held * Math.max(...s.kinds.map((k) => k.look.children)), 0);
-      const each = FLOATS * BYTES * 2;
+      // As given, as packed to send, and on the card.
+      const each = FLOATS * BYTES * 3;
       return { glow: glow?.n ?? 0, dark: dark?.n ?? 0, held, bytes: sides.length * (most + 1) * each + held * HELD_EACH + detail.tile.bytes.length * 2, bytes_each: each };
     },
   };

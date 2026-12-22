@@ -28,7 +28,7 @@ and draw the cloud it returns after it.
 
 ## Memory
 
-192 bytes a live volume (96 in memory, 96 on the card). At most 1,200 glowing and 1,200 dark, with the splits kept: 2.6
+216 bytes a live volume (144 in memory: as given and as packed to send; 72 on the card). At most 1,200 glowing and 1,200 dark, with the splits kept: 2.6
 MiB at most over a zoom from 20 kpc to 20 pc across in three galaxies, whatever is flown through. The noise block is a
 quarter of a mebibyte on each side, in that sum.
 
@@ -59,6 +59,14 @@ Choosing the volumes took about 5 ms a frame (95 in 100 under 9 ms) in the cloud
 - The old stars between the clouds stay a smooth haze close in: UR5 brings the stars themselves.
 - Nebula colours are pinks, violets and oranges round the kernel's hydrogen colour. Oxygen's green needs its line from
   the kernel.
+
+## Black on a real card, mended (22 Dec 2026)
+
+The PC's RTX 4070 drew no galaxy at all at 0146797e: WebGPU allows 8 vertex buffers a pipeline and the giving-way clouds
+bound 9 or 10, one an attribute. WebGL2 allows 16, so a machine without a card never saw it. Everything an emitter
+carries now rides in one interleaved buffer (three in all), as the land's does since 11 Dec. `light-cloud-buffers.test.ts`
+counts them, seen red without the mend. Chromium with `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader` gives the
+same refusal in a container, so a pipeline can be checked there; its canvas could not be read back, so not a picture.
 
 ## Checks
 

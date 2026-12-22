@@ -72,7 +72,7 @@ test("memory is bounded by the budget, not by how many clouds there are", () => 
     assert.ok(s.glow <= 301 && s.dark <= 301, `${s.glow} and ${s.dark}`);
     assert.ok(s.bytes < 1.5e6, `${s.bytes} bytes`);
   }
-  assert.equal(near.stats().bytes_each, 192);
+  assert.equal(near.stats().bytes_each, 216);
   assert.ok(NEAR.layings <= 2, "each laying is another read a dot");
 });
 
