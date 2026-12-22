@@ -5,7 +5,7 @@
 // (a record, never a gate: Alex 2 Dec, speed targets are soft).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -92,7 +92,7 @@ try {
   console.log(`press to standing on the ground there: ${Date.now() - t1} ms (${landedAt} -> ${await attr(gm, "data-site")})`);
   assert.equal(await gm.locator("[data-descent-log]").count(), 0, "no descent is flown");
   // In True the finer ground round the eye is drawn too (the way down's data-arrived).
-  await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
+  await view(gm, "View style", "True");
   await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
   console.log(`press to finer ground drawn (True): ${Date.now() - t1} ms`);
   console.log((await gm.evaluate(() => globalThis.__hopLog)).join("\n"));

@@ -3101,6 +3101,7 @@
       canForward={navAt < navTop}
       back={navBack}
       forward={navForward}
+      depths={!!ws.frame?.depths}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}

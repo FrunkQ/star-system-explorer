@@ -8,13 +8,17 @@ import Surface from "./Surface.svelte";
  * Pick a landmark or press anywhere on the world's map; the kernel judges the site and flies a lander down
  * (`plan_descent`), with every danger shown and nothing refused; Land plays that descent as a flown camera, which
  * can be skipped; once down, walk or fly a low drone over the few kilometres the kernel knows to its fact floor,
- * under the world's own sky. Ground finer than the fact floor is decoration and says so.
+ * under the world's own sky. Ground finer than the fact floor is decoration and says so. The Ground level of the one
+ * frame (UF4): the GM's screen fills the frame's picture with the map or the ground, and the site's card is its info panel.
  */
 export const surface: ViewModule = {
   id: "sse.view.surface",
-  version: "0.1.0",
+  version: "0.2.0",
   tiers: ["canvas", "gpu-basic"],
   controls: SURFACE_CONTROLS,
+  // The one frame (UF4): the map and the ground fill the picture, the site's card is the info panel, the words and scale
+  // are the frame's; the time stays the campaign's clock.
+  frame: true,
   inputs: [{ event_kinds: ["authored.set", "adopt.v3", "adopt.formation", "time.aged"] }],
   params: [
     { name: "tier", type: "enum", default: "auto", options: ["auto", "gpu-basic", "canvas"], meaning: "Where the ground is drawn: auto lets this device choose; gpu-basic uses WebGPU or WebGL2; canvas draws the ground as lines of its profile.", cost_options: { "gpu-basic": "medium", canvas: "light" }, group: "behaviour" },
@@ -48,7 +52,7 @@ export const surface: ViewModule = {
  */
 export const playerSurface: ViewModule<PlayerScene, PlayerContext> = {
   id: "sse.view.surface",
-  version: "0.1.0",
+  version: "0.2.0",
   scene: "player",
   box: "fill",
   tiers: ["canvas", "gpu-basic"],

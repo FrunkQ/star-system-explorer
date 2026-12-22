@@ -10,7 +10,7 @@ import { type SeenFrom, type ViewControlsSpec } from "../../../ui-contract/src/i
  * (magnetic fields design 8 and 9: Mag replaces the picture, never overlays it). Composite (XO17) with Visible and Mag
  * shows the globe with the field's cut beside it. HUD (design 19.3, World): Grid and scale rings is the graticule, laid
  * over every style by the same tick; the world's place names and your places are on its planet map until the globe
- * carries labels (UR6); its moons' paths are In space; craft and landing come with UR8 and UF4. */
+ * carries labels (UR6); its moons' paths are In space; craft come with UR8; choosing a site and landing are the Ground level's (UF4). */
 export const BODY_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, true: true, wireframe: true },
   chartTurns: true,
@@ -25,7 +25,14 @@ export const BODY_CONTROLS: ViewControlsSpec = {
     tracks: "Craft round this world are drawn In space until craft join the one stage (UR8)",
     flight: "Craft round this world are drawn In space until craft join the one stage (UR8)",
     why: "Craft round this world are drawn In space until craft join the one stage (UR8)",
-    landing: "The landing marks come to the World and Ground levels with the ground in the frame (UF4); Land is in this level's list",
+    landing: "Choosing a site, its verdict and the path down are on the Ground level's map (Land); the globe carries no site marker until worlds join the one stage (UR6)",
+    outside: "The air outside is read where you stand: on the Ground level (Land), or in the Depths of a world with no ground",
+    hull: "A hull's margins come with a followed craft, from the flight door's dive course",
+    depth: "Height above the ground, or depth below the cloud tops, is read on the Ground level or in the Depths",
+    "range-markers": "The Aids are drawn in the scene's own light where you stand: they come with the views from inside a giant (FH10 to FH12)",
+    "colour-card": "The Aids are drawn in the scene's own light where you stand: they come with the views from inside a giant (FH10 to FH12)",
+    "light-meter": "The Aids are drawn in the scene's own light where you stand: they come with the views from inside a giant (FH10 to FH12)",
+    listen: "Sound comes with the audioscope, its own chip on the frame's line once it is built",
   },
   bands: { visible: true, infrared: "The globe is drawn in visible light for now", ultraviolet: "The globe is drawn in visible light for now", xray: "The globe is drawn in visible light for now", radio: "The globe is drawn in visible light for now", mag: true },
   steps: { visible: "full", mag: "mapped" },
