@@ -177,7 +177,9 @@ export type GalaxyLightPart =
   | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] }
   /** UR2b: a dwarf galaxy still whole round its host, where it was then (kpc, the host's frame), its stars' half-light
    * radius and its light; its address is its own place. */
-  | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart };
+  | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart; dark_msun: number }
+  /** UR3: a dark halo still whole round its host with too few stars to light it: its place and its dark matter, M☉. */
+  | { part: "dark_satellite"; address: string; at_kpc: [number, number, number]; dark_msun: number };
 
 /** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
 export interface GalaxyLight {
@@ -191,6 +193,15 @@ export interface GalaxyLight {
   summary: LightPart;
   /** The rings' gas glow, summed (UR2b part 2). */
   glow?: GasGlow;
+  /** Dust's optical depth over its V depth, in the screen's red, green and blue and at U and Ks (UR3); the rings carry
+   * their own V depth (`tau_v`). */
+  dust?: { visible: [number, number, number]; infrared: number; ultraviolet: number };
+  /**
+   * Its dark matter (UR3; the dark matter lens draws it, UR4): the whole inside r200, how much of that sits in
+   * satellites still whole (each says its own `dark_msun`), and the profile: density `at_scale_msun_kpc3` at
+   * `scale_kpc`, falling as (r/s)^-gamma (1 + (r/s)^alpha)^((gamma - beta)/alpha).
+   */
+  dark?: { dark_msun: number; in_satellites_msun: number; r200_kpc: number; profile: { alpha: number; beta: number; gamma: number; scale_kpc: number; at_scale_msun_kpc3: number } };
   shape_kpc: { disc_scale: number; outer: number; bulge_half: number };
   /** The parts' starlight before dust over the galaxy's own history's (section 6's closure). */
   closure: { parts_v: number; galaxy_v: number; share: number; says: string };

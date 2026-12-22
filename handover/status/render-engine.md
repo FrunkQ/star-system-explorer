@@ -8,5 +8,6 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR1 Light finished (shaped emitters, the web's glow shaped by its matter) | done (PR 1245); also in `cosmic-web.md` | packages/UR1.md |
 | UR2a the galaxy on Light: kernel `scene_node` (E1, galaxy part) with light by ring, bulge and remains in SI; Galaxy 3D True as one metered light cloud showing its history; Galaxies nearby faces from the same light | done (PR 1249, 19 Dec) | packages/UR2.md |
 | UR2b part 1: the galaxy's arms, bar and infrared mended after the PC's pictures; the dwarfs still whole round a galaxy in its light; `sheets` removed | done (PR 1254) | packages/UR2.md |
-| UR2b part 2: the line glow block; a galaxy's star-forming knots glow pink in hydrogen; one line colour in the renderer; comas, stream hot spots and winds on Light; star halos on the star's own item; `glows` removed. Belt haze and a star's own nebula wait (see log) | done (this PR) | packages/UR2.md |
-| UR3 to UR9 | not started | |
+| UR2b part 2: the line glow block; a galaxy's star-forming knots glow pink in hydrogen; one line colour in the renderer; comas, stream hot spots and winds on Light; star halos on the star's own item; `glows` removed. Belt haze and a star's own nebula wait (see log) | done (PR 1258) | packages/UR2.md |
+| UR3 one node store and one want list for the levels from the web to a galaxy, private caches deleted; a galaxy's dust as dark lanes and clouds in front of its light; the `dark` part on the galaxy `scene_node` for the dark matter lens | done (this PR) | packages/UR3.md |
+| UR4 to UR9 | not started | |

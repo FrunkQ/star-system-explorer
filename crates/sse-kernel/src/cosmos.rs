@@ -680,6 +680,14 @@ fn galaxy_light_of(
         &g.now,
         at_a,
     );
+    // Its dark matter then: the same halo and galaxy at the date asked.
+    let then = sse_cosmos::structure::Structure::new(
+        c,
+        &cp.galaxy.structure,
+        &|z| h.mass_at(z),
+        crate::galaxies::state_at(g, at),
+        c.scale_of_time(at).min(1.0),
+    );
     crate::galaxy_light::galaxy_node(crate::galaxy_light::LightAsk {
         g,
         d: &d,
@@ -690,6 +698,7 @@ fn galaxy_light_of(
         return_fraction: cp.rings.return_fraction,
         // Shen et al. 2003's half-light size, as the structure sized it.
         bulge_half_kpc: s.bulge_a_kpc / cp.galaxy.structure.hernquist_scale.max(1.0e-9),
+        halo: &then,
         detail,
     })
 }

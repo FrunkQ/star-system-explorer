@@ -71,6 +71,9 @@ export interface CalendarRead {
   shown?: string;
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
+import { readNearby } from "./galaxies-nearby.ts";
+import { NodeStore, nodeKey } from "./node-store.ts";
+import { WantLoader } from "./want-list.ts";
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
@@ -444,6 +447,16 @@ export interface ViewSession {
   windowView(ask: import("./window.ts").WindowAsk): Promise<{ ok: true; view: import("./window.ts").WindowView } | { ok: false; code: string; message: string }>;
   /** The universe's home galaxy, one of the web's own (GZ12, kernel `home_galaxy`). Read only; GM only. */
   homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
+  /**
+   * The galaxies nearby, as the kernel's sky from home knows them: several seconds of work, kept while the universe's
+   * state stays the same (UR3). `light: false` reads them without their light first: the same galaxies, sooner.
+   */
+  nearby(o?: { light?: boolean }): Promise<{ ok: true; nearby: import("./galaxies-nearby.ts").NearbyRead } | { ok: false; code: string; message: string }>;
+  /**
+   * Ask for something the picture would like next (UR3, want-list.ts): read one at a time, the highest `priority` first
+   * (its size on screen), and let go with `drop` when it stops mattering; `answer` is null if it never had its turn.
+   */
+  want<T>(id: string, priority: number, read: () => Promise<T>): { answer: Promise<T | null>; drop: () => void };
   /** "Make this home" (GZ12, kernel `set_home`): a catalogued halo's address, or null for the web's own choice. GM only. */
   setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
   /** A system's star slot (GZ13, kernel `star_slot`). Read only; GM only. */
@@ -865,6 +878,9 @@ export class Session implements ViewSession {
   readonly #askWatchers: ((asking: number) => void)[] = [];
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
   readonly #groundStages = new Map<string, "waiting" | "half">();
+  /** What the levels from the web down to a galaxy draw from, kept once (UR3, node-store.ts), and the loader of what they want next. */
+  readonly #nodes = new NodeStore();
+  readonly #loader = new WantLoader();
   /** How many worlds' ground is kept (`keepGround`). */
   #groundKeep = GROUND_KEEP;
   readonly seat: Readonly<Seat>;
@@ -1139,6 +1155,26 @@ export class Session implements ViewSession {
       r.then(tell, tell);
     }
     return r;
+  }
+
+  /**
+   * A read of one node of the picture (UR3): out of the one node store when it is kept under the state it rests on, else
+   * from the kernel, once. `on` names the scopes of state the answer can change with (none: only the pack stack).
+   * `behind` reads it ahead of need, in the picture lane. An urgent run's ask may be answered before a write already
+   * queued, so it is not filed.
+   */
+  #node<T extends { ok: boolean }>(kind: string, ask: object, on: readonly Scope[] | string, take: (r: Raw) => T, behind = false): Promise<T> {
+    const request = { op: kind, ...ask } as Json;
+    const once = () => this.#call(request).then(take);
+    const key = nodeKey(kind, ask);
+    const stamp = typeof on === "string" ? `${this.#stackHash}|${on}` : [this.stamp("stack"), ...on.map((s) => this.stamp(s))].join("|");
+    if (this.#urgentCall > 0) return Promise.resolve(this.#nodes.kept<T>(key, stamp) ?? once());
+    if (!behind) return this.#nodes.read(key, stamp, once);
+    return this.#nodes.ahead(key, stamp, () => call(this.#client, request).then(take), (turn) => this.#track(() => this.#picture(turn), true));
+  }
+
+  want<T>(id: string, priority: number, read: () => Promise<T>): { answer: Promise<T | null>; drop: () => void } {
+    return this.#loader.want(id, priority, read);
   }
 
   /** A sky read: behind every click, edit and world picture when it only feeds the backdrop (`#backdrop`), else in its turn. */
@@ -1883,6 +1919,24 @@ export class Session implements ViewSession {
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async nearby(o: { light?: boolean } = {}): Promise<{ ok: true; nearby: import("./galaxies-nearby.ts").NearbyRead } | { ok: false; code: string; message: string }> {
+    // Every galaxy's light and place at the campaign's date: it rests on the whole state, so it is filed by its hash.
+    const lit = { stars: false, galaxies: true, limit_mag: 30, satellite_paths: true };
+    // A write asked for meanwhile runs before this read: then the hash is of the state before it, and is not used alone.
+    const era = this.#era;
+    const hash = await this.stateHash();
+    const on = this.#era === era ? hash : `${hash}|${this.#era}`;
+    type Read = Awaited<ReturnType<ViewSession["nearby"]>>;
+    const take = (r: Raw): Read => {
+      if (r.type !== "sky") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+      const nearby = readNearby((r as unknown as { sky: Json }).sky);
+      return nearby ? { ok: true, nearby } : { ok: false, code: "no_galaxies", message: "the sky came back with no galaxies" };
+    };
+    // Without their light the same galaxies come sooner; when they are kept lit there is nothing sooner.
+    if (o.light === false && !this.#nodes.kept(nodeKey("sky_from_here", lit), `${this.#stackHash}|${on}`)) return this.#node("sky_from_here", { stars: false, galaxies: true, galaxy_light: false }, on, take);
+    return this.#node("sky_from_here", lit, on, take);
+  }
+
   async skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }> {
     const { behind, ...rest } = ask;
     const r = await this.#read({ op: "sky_glow", ...rest } as Json, !!behind);
@@ -2000,12 +2054,11 @@ export class Session implements ViewSession {
 
   async galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o: { light?: boolean; background?: boolean } = {}): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the galaxy's history is the game master's chart; players see it through data views" };
-    const r = await this.#galaxyRead({ op: "galaxy_chart", ...ask }, !!o.background);
-    if (r.type !== "galaxy_charted") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const chart = (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart;
+    const r = await this.#node("galaxy_chart", ask, ["sky", "system"], (r) => (r.type === "galaxy_charted" ? { ok: true as const, chart: (r as unknown as { chart: import("./galaxy.ts").GalaxyChart }).chart } : { ok: false as const, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }), !!o.background);
+    if (!r.ok) return r;
     // UR2: its light for True, unless the caller draws only the chart for now (it asks `galaxyLight` when True shows).
-    chart.light = o.light === false ? null : await this.#lightOf(chart, ask.edits, !!o.background);
-    return { ok: true, chart };
+    // The kept chart is shared, so the light goes on a copy.
+    return { ok: true, chart: { ...r.chart, light: o.light === false ? null : await this.#lightOf(r.chart, ask.edits, !!o.background) } };
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null> {
@@ -2013,26 +2066,22 @@ export class Session implements ViewSession {
   }
 
   /**
-   * A galaxy read in its turn, or in the picture lane when nobody is waiting on it. Read ahead in the normal lane, the
-   * neighbours' faces (a chart and its light each, about a second apiece on the software GPU machines) queued in front
-   * of the Grand Zoom opened again, and the galaxies nearby were not back within a minute (red on main from 19 Dec 2026).
+   * A galaxy's node of light. With its chart it is read in its turn, or in the picture lane when nobody is waiting on it:
+   * read ahead in the normal lane, the neighbours' faces (a chart and its light each, about a second apiece on the
+   * software GPU machines) queued in front of the Grand Zoom opened again, and the galaxies nearby were not back within
+   * a minute (red on main from 19 Dec 2026).
    */
-  #galaxyRead(request: Json, background: boolean): Promise<Raw> {
-    return background ? this.#track(() => this.#picture(() => call(this.#client, request)), true) : this.#call(request);
-  }
-
   async #lightOf(chart: import("./galaxy.ts").GalaxyChart, edits: import("./galaxy.ts").GalaxyAsk["edits"] | undefined, background: boolean): Promise<import("./galaxy.ts").GalaxyLight | null> {
     if (!this.#mayChart()) return null;
     // The node takes its date in whole seconds on the one time axis; the chart's now is the present itself.
     const at_s = chart.at_gyr < chart.now_gyr ? { at_s: Math.round(Number(PRESENT_S) * (chart.at_gyr / chart.now_gyr)) } : {};
-    const l = await this.#galaxyRead({ op: "scene_node", address: chart.halo, detail: 1, ...at_s, ...(edits ? { edits } : {}) } as Json, background);
-    return l.type === "scene_noded" ? (l as unknown as { node: import("./galaxy.ts").GalaxyLight }).node : null;
+    const l = await this.#node("scene_node", { address: chart.halo, detail: 1, ...at_s, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "scene_noded", node: (r as unknown as { node?: import("./galaxy.ts").GalaxyLight }).node ?? null }), background);
+    return l.ok ? l.node : null;
   }
 
   async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
-    const r = await this.#call({ op: "home_galaxy" });
-    return r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("home_galaxy", {}, ["sky", "system"], (r) => (r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
@@ -2073,20 +2122,17 @@ export class Session implements ViewSession {
 
   async placeChain(address: string, at?: { at_s?: number; lat_deg?: number; lon_deg?: number }): Promise<{ ok: true; chain: import("./galaxy.ts").PlaceChain } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the chain of places is worked out on the game master's machine" };
-    const r = await this.#call({ op: "place_chain", address, ...(at ?? {}) });
-    return r.type === "place_chain" ? { ok: true, chain: (r as unknown as { chain: import("./galaxy.ts").PlaceChain }).chain } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("place_chain", { address, ...(at ?? {}) }, ["sky", "system", "clock"], (r) => (r.type === "place_chain" ? { ok: true, chain: (r as unknown as { chain: import("./galaxy.ts").PlaceChain }).chain } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
-    const r = await this.#call({ op: "halo_cell", ...ask });
-    return r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("halo_cell", { ...ask }, ["sky"], (r) => (r.type === "halo_celled" ? { ok: true, cell: (r as unknown as { cell: import("./galaxy.ts").HaloCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async starCell(ask: { cell?: [number, number, number]; t_myr?: number }): Promise<{ ok: true; cell: import("./voyage.ts").StarCell } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
-    const r = await this.#call({ op: "star_cell", ...ask });
-    return r.type === "star_celled" ? { ok: true, cell: (r as unknown as { cell: import("./voyage.ts").StarCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("star_cell", { ...ask }, ["sky", "system"], (r) => (r.type === "star_celled" ? { ok: true, cell: (r as unknown as { cell: import("./voyage.ts").StarCell }).cell } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   /** Effect at range (RK12, kernel `effect_at_range`): what arrives, the reading, the odds, and the rings. */
@@ -2249,20 +2295,17 @@ export class Session implements ViewSession {
 
   async webSlice(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebSlice } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
-    const r = await this.#call({ op: "web_slice", ...ask });
-    return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebSlice }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("web_slice", { ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebSlice }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async webCube(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebCube } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
-    const r = await this.#call({ op: "web_slice", cube: true, ...ask });
-    return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebCube }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("web_slice", { cube: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebCube }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async webGalaxies(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
-    const r = await this.#call({ op: "web_slice", cube: true, haloes: true, ...ask });
-    return r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return this.#node("web_slice", { cube: true, haloes: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }> {

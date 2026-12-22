@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, basis, cloudMeter, createStage, galaxyLightCloud, galaxyLightWords, heightAt, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, galaxyLightWords, heightAt, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -348,7 +348,7 @@
     const key = read > 0 ? (shownBand === "visible" ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : AUTO_DIM_FLOOR) : 1;
     const scale = read > 0 ? (0.18 * key) / read : 1;
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
-    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }];
+    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, dust: c.c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }];
   }
   // Off True (or in a band the camera does not see) the meter has nothing to read.
   $effect(() => {

@@ -321,7 +321,11 @@ pub struct Satellite {
     /// The progenitor's address.
     pub from: String,
     pub fate: crate::infall::Fate,
+    /// Empty for a halo with too few stars to light it (`min_stars_msun`):
+    /// only its dark matter is there.
     pub births: Vec<Birth>,
+    /// Its whole mass when it fell in, solar masses.
+    pub infall_msun: f64,
     /// Half its stars' light lies inside this, kpc (1.68 disc scale lengths,
     /// an exponential disc's half-light radius).
     pub half_kpc: f64,
@@ -332,6 +336,13 @@ impl Satellite {
     /// share kept), at `t` on the galaxy's clock; none once it is gone.
     pub fn at(&self, t: f64) -> Option<([f64; 3], f64)> {
         self.fate.bound_at(t)
+    }
+
+    /// Where it was and the mass still bound to it at `t`, solar masses, dark
+    /// and ordinary together; none once it is gone.
+    pub fn mass_at(&self, t: f64) -> Option<([f64; 3], f64)> {
+        let (at, _) = self.fate.bound_at(t)?;
+        Some((at, self.infall_msun * self.fate.bound_mass_at(t)))
     }
 }
 
@@ -351,15 +362,16 @@ pub fn satellites(
             continue;
         }
         let stop = stop_of(f);
-        let births = births_of(mb, gp, rings, rp, seed, stop);
+        let mut births = births_of(mb, gp, rings, rp, seed, stop);
         if births.iter().map(|b| b.stars).sum::<f64>() < rp.min_stars_msun {
-            continue;
+            births.clear();
         }
         let half_kpc = 1.68 * crate::feed::state_at(&mb.galaxy, stop).disc_kpc.max(0.01);
         out.push(Satellite {
             from: mb.progenitor.address.clone(),
             fate: f.clone(),
             births,
+            infall_msun: mb.progenitor.mass_at_infall_msun,
             half_kpc,
         });
     }

@@ -4,6 +4,7 @@
 // sharpens in whichever view draws it, chosen or not, with nothing pressed.
 //
 // One shared note for the page: there is one kernel worker, so what matters is which world is largest on any screen.
+import { WantList, type Want } from "../../ui-contract/src/index.ts";
 import type { Vec3 } from "./frames.ts";
 
 export interface GroundWant {
@@ -21,27 +22,20 @@ export interface GroundWant {
   at: number;
 }
 
-const notes = new Map<string, GroundWant>();
-/** A note older than this is a world no longer drawn. */
-export const WANT_STALE_MS = 1500;
+// On the one want list (ui-contract want-list.ts): the wider the disc, the more it matters.
+const list = new WantList<GroundWant & Want>();
 
 /** Called by the drawing for each lit world with faces, every frame (cheap: one map write). */
 export function noteGroundWant(w: GroundWant): void {
-  notes.set(w.id, w);
+  list.note({ ...w, priority: w.disc_px });
 }
 
 /** The worlds drawn lately, with faces, that want finer ground than level 0, largest on screen first (the reader knows which of their tiles it holds). */
 export function groundWants(now = performance.now()): GroundWant[] {
-  const out: GroundWant[] = [];
-  for (const [id, w] of notes) {
-    if (now - w.at > WANT_STALE_MS) notes.delete(id);
-    else if (w.level > 0 && w.have >= 0) out.push(w);
-  }
-  return out.sort((a, b) => b.disc_px - a.disc_px || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return list.wanted(now).filter((w) => w.level > 0 && w.have >= 0);
 }
 
 /** How large a world is drawn now (0 when it is not drawn), for ordering the first reads. */
 export function drawnSize(id: string, now = performance.now()): number {
-  const w = notes.get(id);
-  return w && now - w.at <= WANT_STALE_MS ? w.disc_px : 0;
+  return list.get(id, now)?.disc_px ?? 0;
 }

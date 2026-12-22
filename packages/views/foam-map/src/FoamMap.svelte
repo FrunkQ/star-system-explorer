@@ -50,15 +50,9 @@
   // The camera's meter on the web's light in True (Web3D): auto's shutter and the eye's over it.
   let metered = $state<CameraMetered | null>(null);
   let cube = $state<WebCube | null>(null);
-  const keptCubes = new Map<string, WebCube>();
   async function cubeAt(e: string, s: number): Promise<WebCube | string> {
-    const key = `${e}:${s}`;
-    const k = keptCubes.get(key);
-    if (k) return k;
     const r = await ctx.session.webCube({ ...(s === STEPS.length - 1 ? {} : { t_gyr: STEPS[s]! }), extent_mpc: Number(e), n: CUBE_N });
-    if (!r.ok) return r.message;
-    keptCubes.set(key, r.web);
-    return r.web;
+    return r.ok ? r.web : r.message;
   }
   let cgen = 0;
   let cubeBusy = $state(false);
@@ -80,16 +74,10 @@
   // the smallest halo drawn grows with the volume, so the count stays near the same.
   const galaxyFloor = (e: string) => 1e11 * Math.max(1, (Number(e) / 100) ** 3);
   let galaxies = $state<WebGalaxies | null>(null);
-  const keptGalaxies = new Map<string, WebGalaxies>();
   async function galaxiesAt(e: string, s: number): Promise<WebGalaxies | string> {
-    const key = `${e}:${s}`;
-    const k = keptGalaxies.get(key);
-    if (k) return k;
     if (!ctx.session.webGalaxies) return "this seat does not read the web's galaxies";
     const r = await ctx.session.webGalaxies({ ...(s === STEPS.length - 1 ? {} : { t_gyr: STEPS[s]! }), extent_mpc: Number(e), n: CUBE_N, galaxy_floor_msun: galaxyFloor(e) });
-    if (!r.ok) return r.message;
-    keptGalaxies.set(key, r.web);
-    return r.web;
+    return r.ok ? r.web : r.message;
   }
   let ggen = 0;
   $effect(() => {
@@ -105,18 +93,11 @@
     });
   });
   const space = $derived(cube ? cubeShares(cube.volume) : null);
-  // Slices already grown, by extent and time step (deterministic, so safe to keep).
-  const kept = new Map<string, WebSlice>();
-
+  // Slices, cubes and galaxies already grown are kept by the session's node store (UR3).
   async function slice(e: string, s: number): Promise<WebSlice | string> {
-    const key = `${e}:${s}`;
-    const k = kept.get(key);
-    if (k) return k;
     const t = STEPS[s]!;
     const r = await ctx.session.webSlice({ ...(s === STEPS.length - 1 ? {} : { t_gyr: t }), extent_mpc: Number(e), n });
-    if (!r.ok) return r.message;
-    kept.set(key, r.web);
-    return r.web;
+    return r.ok ? r.web : r.message;
   }
 
   $effect(() => {

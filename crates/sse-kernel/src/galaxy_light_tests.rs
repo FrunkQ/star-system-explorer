@@ -4,6 +4,7 @@
 
 use crate::Kernel;
 use serde_json::{json, Value};
+use sse_core::math;
 
 fn open(seed: &str) -> Kernel {
     let mut k = Kernel::new();
@@ -54,6 +55,8 @@ fn the_summary_is_its_parts_and_the_parts_close_on_the_history() {
                 let r = at.iter().map(|x| f(x) * f(x)).sum::<f64>().sqrt();
                 assert!(r < 1000.0 && f(&c["half_kpc"]) > 0.0, "{c}");
             }
+            // A dark halo with no galaxy lit in it gives no light.
+            "dark_satellite" => assert!(c.get("light").is_none(), "{c}"),
             p => panic!("unknown part {p}"),
         }
     }
@@ -115,6 +118,69 @@ fn a_named_galaxy_and_a_summary_alone_agree_and_bad_asks_are_refused() {
         json!({"op":"scene_node","address":"home","detail":2}),
     );
     assert_eq!(deep["code"], "bad_request", "{deep}");
+}
+
+/// UR3: the galaxy's dark matter rides with its light. The whole is the
+/// universe's mix of the halo's mass, the profile adds up to it, satellites
+/// hold a part of it each, lit or not, and dust loses blue before red.
+#[test]
+fn the_dark_part_adds_up_and_dust_reddens() {
+    let mut k = open("g3");
+    let r = send(
+        &mut k,
+        json!({"op":"scene_node","address":"home","detail":1}),
+    );
+    let n = &r["node"];
+    let d = &n["dark"];
+    let (dark, r200) = (f(&d["dark_msun"]), f(&d["r200_kpc"]));
+    // A Milky-Way-like halo: about 1e12 suns inside about 200 kpc.
+    assert!((3.0e11..5.0e12).contains(&dark), "{d}");
+    assert!((130.0..350.0).contains(&r200), "{d}");
+    // The profile's own mass inside r200, summed here on a log grid.
+    let p = &d["profile"];
+    let (al, be, ga) = (f(&p["alpha"]), f(&p["beta"]), f(&p["gamma"]));
+    let (rs, rho_s) = (f(&p["scale_kpc"]), f(&p["at_scale_msun_kpc3"]));
+    let shape = |q: f64| math::pow(q, -ga) * math::pow(1.0 + math::pow(q, al), (ga - be) / al);
+    let steps = 4000;
+    let (l0, l1) = (math::ln(1.0e-5 * r200), math::ln(r200));
+    let dl = (l1 - l0) / f64::from(steps);
+    let whole: f64 = (0..steps)
+        .map(|i| {
+            let r = math::exp(l0 + dl * (f64::from(i) + 0.5));
+            4.0 * std::f64::consts::PI * r * r * r * rho_s * shape(r / rs) / shape(1.0) * dl
+        })
+        .sum();
+    assert!((whole / dark - 1.0).abs() < 0.02, "{whole:e} vs {dark:e}");
+    // Satellites: every whole one holds some; their sum is what is stated.
+    let (mut held, mut lit, mut unlit) = (0.0, 0, 0);
+    for c in n["children"].as_array().unwrap() {
+        match c["part"].as_str().unwrap() {
+            "satellite" => lit += 1,
+            "dark_satellite" => unlit += 1,
+            _ => continue,
+        }
+        assert!(f(&c["dark_msun"]) > 0.0, "{c}");
+        held += f(&c["dark_msun"]);
+    }
+    assert!(lit > 0 && unlit > 0, "{lit} lit, {unlit} unlit");
+    assert!((held / f(&d["in_satellites_msun"]) - 1.0).abs() < 1.0e-9);
+    assert!(held < 0.5 * dark, "{held:e} of {dark:e}");
+    let v = n["dust"]["visible"].as_array().unwrap();
+    assert!(
+        f(&v[2]) > f(&v[1]) && f(&v[1]) > f(&v[0]) && f(&v[0]) > f(&n["dust"]["infrared"]),
+        "{}",
+        n["dust"]
+    );
+    // Earlier the halo held less.
+    let early = send(
+        &mut k,
+        json!({"op":"scene_node","address":"home","at_s":126230400000000000_i64}),
+    );
+    assert!(f(&early["node"]["dark"]["dark_msun"]) < dark);
+    eprintln!(
+        "dark {dark:e} in {r200} kpc, {held:e} in {lit} lit and {unlit} unlit satellites; dust {}",
+        n["dust"]
+    );
 }
 
 /// UR2b part 2: the rings' star-forming knots glow in hydrogen through the
