@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, sharedTableSeat, tableSeat } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
-import { GmHost, PlayerReplica, memoryRoom, type Manifest, type ReplicaStatus } from "../src/p2p.ts";
+import { GmHost, MANIFEST_GAP_MS, PlayerReplica, memoryRoom, type Hub, type Manifest, type ReplicaStatus } from "../src/p2p.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import type { PartyShip } from "../src/party.ts";
@@ -29,6 +29,11 @@ async function until(f: () => boolean, what: string, ms = 4000) {
     await new Promise((r) => setTimeout(r, 10));
   }
   assert.fail(`timed out waiting for ${what}`);
+}
+
+/** A game with nothing sent yet: the GM's machine in the room, at the start of its clock. */
+async function plainHost(gm: Session, hub: Hub, packs: unknown[]): Promise<GmHost> {
+  return new GmHost(gm, hub, { run: "r", kernel: await gm.kernelVersion(), app: "a", universe, packs, opening_hash: await gm.stateHash(), clock_yr: 0 });
 }
 
 test("players replay the GM's events and agree by state hash; GM drop goes read-only; version mismatch reloads", async () => {
@@ -190,7 +195,7 @@ test("a player that diverges asks for a snapshot and rebuilds in step", async ()
     const gk = kernel();
     const gm = await Session.open(gk.client, gmSeat(), universe, [base], gk.scratch);
     const version = await gm.kernelVersion();
-    const host = new GmHost(gm, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs: [base], opening_hash: await gm.stateHash(), clock_yr: 0 });
+    const host = await plainHost(gm, room.hub("gm"), [base]);
     const open = async (m: Manifest) => {
       const k = kernel();
       return Session.open(k.client, tableSeat(), m.universe, m.packs, k.scratch);
@@ -217,6 +222,52 @@ test("a player that diverges asks for a snapshot and rebuilds in step", async ()
     assert.equal(await p.session!.stateHash(), await gm.stateHash());
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
+  }
+});
+
+test("a screen that asks again while it joins opens the universe once, and hears a hold straight after", async () => {
+  const kernels: ReturnType<typeof nodeKernel>[] = [];
+  const kernel = () => {
+    const k = nodeKernel();
+    kernels.push(k);
+    return k;
+  };
+  try {
+    const room = memoryRoom();
+    const gk = kernel();
+    const gm = await Session.open(gk.client, gmSeat(), universe, [base, playerData], gk.scratch);
+    const version = await gm.kernelVersion();
+    const host = await plainHost(gm, room.hub("gm"), [base, playerData]);
+    let opened = 0;
+    let letIn = () => {};
+    const slow = new Promise<void>((ok) => (letIn = ok));
+    const open = async (m: Manifest) => {
+      opened += 1;
+      await slow;
+      const k = kernel();
+      return Session.open(k.client, tableSeat(), m.universe, m.packs, k.scratch);
+    };
+    const p = new PlayerReplica(room.hub("p"), open, { kernel: version, app: "a", now: () => 0 });
+    p.join();
+    await until(() => opened === 1, "the first load");
+    // Still loading: the page asks again, as it does every 1.5 s, and each ask is answered (the GM's machine sends one
+    // screen at most a manifest a second, so the asks are spaced as the page's are).
+    const again = async () => {
+      p.join();
+      await new Promise((r) => setTimeout(r, MANIFEST_GAP_MS + 50));
+    };
+    await again();
+    await again();
+    assert.equal((await gm.send({ kind: "set_value", address: TARN, field: "a_au", value: 0.55, at_yr: 0 })).status, "applied");
+    await again(); // Answered with a longer log than the first.
+    host.setState({ shown: { off: true, card: "Back soon" } });
+    letIn();
+    await until(() => p.status.state === "live" && "off" in (p.shown() ?? {}), "the hold");
+    await settle();
+    assert.equal(opened, 1, "one load, however often it asked");
+    assert.equal(await p.session!.stateHash(), await gm.stateHash(), "and in step with the GM's edit");
+  } finally {
+    for (const k of kernels) await k.close();
   }
 });
 

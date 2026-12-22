@@ -904,6 +904,10 @@ export class PlayerReplica {
     if (m.t === "broken") return this.#session ? this.#resync(m.reason) : void (this.#hello && this.#hub.send(this.#hello));
     if (m.t === "manifest") {
       if (m.to !== this.#hub.id) return;
+      // A joining screen asks again until it is live, so a slow one is sent several manifests while it loads the first.
+      // One it is already in step with is not loaded again: each load opens the whole universe, and what the GM did
+      // next (a hold, 22 Dec 2026) waited over a minute behind them. A resync still loads what it asked for.
+      if (this.#session && m.manifest.run === this.#run && m.manifest.log.length <= this.#seq && this.#status.state !== "resync") return this.#heard();
       return this.#load(m.manifest);
     }
     if (!("run" in m) || m.run !== this.#run || !this.#session) return;
