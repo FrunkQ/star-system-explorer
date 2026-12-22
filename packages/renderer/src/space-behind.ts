@@ -26,8 +26,12 @@ export const FIELD_DEG = 40;
  */
 const STAR_ACROSS = 600;
 
-/** The dome is sampled on a grid about this many blocks across, blended between them (it is soft: 0.35° a texel). */
-const DOME_BLOCKS = 200;
+/**
+ * The dome is sampled on a grid this many blocks to one of its texels, blended between them. Set by angle, not by the
+ * picture's size: at a fixed count of blocks a wide picture stepped over whole texels, and round nebulae were drawn as
+ * squares (seen on the PC, 22 Dec 2026).
+ */
+const BLOCKS_PER_TEXEL = 2.5;
 
 type Axes = readonly [readonly [number, number, number], readonly [number, number, number]] | null;
 /** System frame to the world's own (x longitude 0, z north pole, y completing them); none: the system frame. */
@@ -106,9 +110,9 @@ export function paintSpaceBehind(out: { width: number; height: number; data: Uin
   if (glow) {
     // The dome's radiance at the corners of a grid of `step` pixels, then blended across each block, so a nebula a few
     // texels wide keeps its round edge.
-    const step = Math.max(1, Math.ceil(Math.max(w, h) / DOME_BLOCKS));
     const { dome: d, dome_gain } = domeFor(glow, how, own);
     const dg = dome_gain * exposure;
+    const step = Math.max(1, Math.floor((k * Math.PI) / d.height / BLOCKS_PER_TEXEL));
     const fromWorld = systemFrame(opts.axes ?? null);
     const gw = Math.ceil(w / step) + 1;
     const gh = Math.ceil(h / step) + 1;
