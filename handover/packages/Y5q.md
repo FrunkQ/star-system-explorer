@@ -65,6 +65,17 @@ The first pass was looked at on software WebGL2 only. On the PC (WebGPU, two dev
 - The bake is faster though four times the size (Node, cloud: 575 ms to 290 ms): the shapes are worked once for the
   eye and the camera, and gas that gives no light is no longer walked (some reached over half the sky).
 
+## Third pass: the second look on the PC
+
+The ground's night sky was good. From space, two faults were left:
+
+- **A square nebula at the globe's edge.** `paintSpaceBehind` sampled the dome on a grid of 200 blocks across the
+  picture, so a wide view stepped over whole texels. The grid now goes by angle, 2.5 blocks to a texel. My test
+  pictures had been too small to show it: check a painter at the size it is shown.
+- **A dark blot.** `longDome` takes the sky's even level off, and took it off the nebulae too, so a cloud that hides the
+  band and glows fainter than that level went black. The level now comes off the light behind only (`nebula_light`).
+  Such a cloud is still darker than a bright band, as real ones are, but shows its own blue light.
+
 ## Known gaps
 
 - The galaxies' read is still one call of about 4 s, so a ground read can wait that long behind it, once a place.

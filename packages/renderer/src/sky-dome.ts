@@ -47,6 +47,8 @@ export interface SkyDome {
    * when there are no nebulae: the long exposure then uses `data`.
    */
   camera?: Float32Array;
+  /** The nebulae's own share of `camera` (what they add, dimmed by the dust in front): `longDome` keeps it whole. */
+  nebula_light?: Float32Array;
   /** The light baked in, as a share of the Sun's from 1 au in V: the glow's, the galaxies' and the nebulae's. */
   glow_share: number;
   galaxy_share: number;
@@ -71,13 +73,14 @@ export function domeGain(d: Pick<SkyDome, "bright">, starGain: number): number {
 /** The share of the sky, by solid angle, whose level a long exposure takes as its black: the darkest tenth. */
 export const DOME_SKY_FLOOR = 0.1;
 /** What a view needs of a dome to draw it. */
-export type DrawnDome = Pick<SkyDome, "key" | "width" | "height" | "data" | "camera" | "bright">;
+export type DrawnDome = Pick<SkyDome, "key" | "width" | "height" | "data" | "camera" | "nebula_light" | "bright">;
 const longDomes = new WeakMap<object, SkyDome>();
 /**
  * The dome a long exposure draws: the sky's even level taken off first, as a sky photograph subtracts its background,
  * so the band and the galaxies stand on black and the stars show between them. Each colour's level is the one the
- * darkest `DOME_SKY_FLOOR` of the sky reaches. Presentation only (fudge row "The sky's dome behind True"): as the eye
- * sees, the whole glow is drawn.
+ * darkest `DOME_SKY_FLOOR` of the sky reaches. It comes off the light behind the nebulae, never off their own: a cloud
+ * whose dust hides the band shines fainter than the level, and was cut to a black hole. Presentation only (fudge row
+ * "The sky's dome behind True"): as the eye sees, the whole glow is drawn.
  */
 export function longDome<D extends DrawnDome>(d: D): D {
   const kept = longDomes.get(d);
@@ -86,11 +89,13 @@ export function longDome<D extends DrawnDome>(d: D): D {
   // A long exposure is a camera's: the nebulae in the camera recipe's colours (the band and galaxies are the same).
   const src = d.camera ?? d.data;
   const floor = [0, 1, 2].map((c) => level(src, w, h, c, DOME_SKY_FLOOR));
+  const own = d.nebula_light;
   const data = new Float32Array(src.length);
   for (let o = 0; o < data.length; o += 4) {
-    data[o] = Math.max(0, src[o]! - floor[0]!);
-    data[o + 1] = Math.max(0, src[o + 1]! - floor[1]!);
-    data[o + 2] = Math.max(0, src[o + 2]! - floor[2]!);
+    for (let c = 0; c < 3; c++) {
+      const n = own ? own[o + c]! : 0;
+      data[o + c] = Math.max(0, src[o + c]! - n - floor[c]!) + n;
+    }
     data[o + 3] = 1;
   }
   const out = { ...d, key: `${d.key}|long`, data, bright: brightest(data, w, h) };
@@ -310,13 +315,14 @@ export function skyDome(sky: KeptSky, frame: Frame | null = sky.frame, width: nu
   const galaxyShare = sky.galaxies ? splatGalaxies(sky, f, data, w, h, vSun) : 0;
   // The camera's copy first (the band and galaxies as baked so far), then each gets its own nebulae.
   const camera = sky.nebulae ? data.slice() : undefined;
-  const nebulaShare = camera ? splatNebulae(sky, f, [{ data }, { data: camera, camera: true }], w, h, vSun) : 0;
+  const nebula_light = camera ? new Float32Array(data.length) : undefined;
+  const nebulaShare = camera ? splatNebulae(sky, f, [{ data }, { data: camera, camera: true }, { data: nebula_light!, camera: true }], w, h, vSun) : 0;
   const dome: SkyDome = {
     key: `${sky.key}|${sky.galaxies ? "g" : "-"}${sky.nebulae ? "n" : "-"}|${fkey}`,
     width: w,
     height: h,
     data,
-    ...(camera ? { camera } : {}),
+    ...(camera ? { camera, nebula_light } : {}),
     glow_share: glowShare,
     galaxy_share: galaxyShare,
     nebula_share: nebulaShare,

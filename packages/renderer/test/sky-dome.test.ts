@@ -101,6 +101,7 @@ function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shel
         glow: n.glow === undefined ? null : { mag: n.glow, rgb: [0.8, 1.05, 1] },
         glow_camera: n.glow === undefined ? null : { mag: n.glow, rgb: [2, 0.7, 0.8] },
         haze: n.haze === undefined ? null : { mag: n.haze, rgb: [0.7, 1, 1.6] },
+        haze_camera: n.haze === undefined ? null : { mag: n.haze, rgb: [0.7, 1, 1.6] },
         seed: "00000000deadbeef",
       },
     ],
@@ -159,6 +160,18 @@ test("Y5n2: a dusty shell dims the band behind it, most at its rim", () => {
   assert.ok(Math.abs(centre - 10 ** -0.8) < 0.08, `${centre}`);
   assert.ok(rim < centre, `${rim} ${centre}`);
   assert.equal(left(10.5, 15), 1);
+});
+
+test("a long exposure takes the sky's level off what lies behind a nebula, never off its own light", () => {
+  // A cloud whose dust hides the whole band and whose own light is fainter than the sky's level: it must still show.
+  const { d, dir } = withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 20, haze: 6 });
+  const long = longDome(d);
+  const out: [number, number, number] = [0, 0, 0];
+  const own: [number, number, number] = [0, 0, 0];
+  domeSample(long, dir[0]!, dir[1]!, dir[2]!, out);
+  domeSample({ ...d, data: d.nebula_light! }, dir[0]!, dir[1]!, dir[2]!, own);
+  assert.ok(own[1] > 0);
+  assert.ok(out[1] >= own[1] * 0.999, `${out[1]} ${own[1]}`);
 });
 
 test("a cloud's dust hides only the light beyond it: the farther the cloud, the more still shows in front", () => {
