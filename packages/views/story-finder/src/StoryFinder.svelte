@@ -1,18 +1,20 @@
 <!--
   The story finder (U8). Sifters are data (starters.json here, and any a
-  pack brings); the kernel runs them over the whole campaign and returns
-  hits best first with their evidence. This view lists them, says why each
+  pack brings); the kernel runs them over the system in view and returns
+  hits best first with their evidence (never another system's: the chart
+  behind it could not show them). This view lists them, says why each
   matters, picks the subject on the chart and copies a brief for a
   storyteller. Presentation only.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { SIGNIFICANCE_PARTS, fieldWords, storyBrief, valueWords, type Json, type SifterDoc, type SiftResult, type StoryHit, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { SIGNIFICANCE_PARTS, evidenceWords, storyBrief, type FieldWords, type Json, type SifterDoc, type SiftResult, type StoryHit, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import starters from "./starters.json";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const minScore = untrack(() => Number(params.min_score ?? 0));
   const STARTERS = starters.sifters as SifterDoc[];
+  const WORDS = starters.words as Record<string, FieldWords>;
   const OFF_KEY = "sse4.story.off";
   function loadOff(): string[] {
     try {
@@ -46,11 +48,18 @@
   let result = $state<SiftResult | null>(null);
   let failed = $state<string | null>(null);
   let gen = 0;
+  // The system in view: a campaign holds several, and with no scope the kernel sifts them all (the sample campaign's
+  // ruins showed up in the Solar System, 29 Nov 2026).
+  const scope = $derived(scene.system);
+  const place = $derived(scene.title.replace(/^The /, "the "));
+  let sifted = "";
   $effect(() => {
     void ctx.workspace.revision;
     const list = STARTERS.filter((s) => !off.includes(s.id)).concat(ownSifter.s ? [ownSifter.s] : []);
     const g = ++gen;
-    ctx.session.sift({ sifters: list }).then((r) => {
+    const at = scope;
+    if (at !== sifted) ((sifted = at), (result = null), (failed = null), (open = null), (copied = null));
+    ctx.session.sift({ scope: at, sifters: list }).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((failed = r.message), (result = null));
       failed = null;
@@ -62,7 +71,7 @@
   const nameOf = (a: string) => scene.subjects.find((s) => s.address === a)?.label ?? a.split("/").at(-1) ?? a;
   let copied = $state<string | null>(null);
   async function copy(h: StoryHit, i: number) {
-    const text = storyBrief(h, nameOf);
+    const text = storyBrief(h, nameOf, WORDS);
     try {
       await navigator.clipboard.writeText(text);
       copied = `${i}`;
@@ -79,11 +88,11 @@
     <span class="stamp">GM only</span>
     <p class="lede" data-lede>
       {#if result}
-        {hits.length ? `${hits.length} ${hits.length === 1 ? "thing" : "things"} worth a story in this campaign, the one that matters most first.` : "Nothing the sifters look for is in this campaign yet."}
+        {hits.length ? `${hits.length} ${hits.length === 1 ? "thing" : "things"} worth a story in ${place}, the one that matters most first.` : `Nothing the sifters look for is in ${place} yet.`}
       {:else if failed}
         {failed}
       {:else}
-        Sifting the campaign…
+        Sifting {place}…
       {/if}
     </p>
   </header>
@@ -104,7 +113,8 @@
           </div>
           <ul class="ev">
             {#each h.evidence as e, k (k)}
-              <li>{e.address !== h.subject ? `${nameOf(e.address)}: ` : ""}{fieldWords(e.field)}: <strong>{valueWords(e.value)}</strong>{#if e.event}<span class="hint"> · set by event {e.event.slice(0, 8)}</span>{/if}</li>
+              {@const w = evidenceWords(e, WORDS)}
+              <li>{e.address !== h.subject ? `${nameOf(e.address)}: ` : ""}{w.label}: <strong>{w.text}</strong>{#if e.event}<span class="hint"> · set by event {e.event.slice(0, 8)}</span>{/if}</li>
             {/each}
           </ul>
           <div class="acts">
@@ -114,7 +124,7 @@
             <button type="button" class="link" onclick={() => (open = open === i ? null : i)}>{open === i ? "Hide" : "Show"} the brief</button>
             {#if copied === `${i}`}<span class="hint" role="status">Copied.</span>{/if}
           </div>
-          {#if open === i || copied === `${i}:shown`}<pre class="brief" data-brief-text>{storyBrief(h, nameOf)}</pre>{/if}
+          {#if open === i || copied === `${i}:shown`}<pre class="brief" data-brief-text>{storyBrief(h, nameOf, WORDS)}</pre>{/if}
         </article>
       {/each}
     </section>

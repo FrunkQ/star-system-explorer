@@ -79,6 +79,9 @@ export function parseLane(text: string, lanes: readonly ArrayBuffer[]): unknown 
   });
 }
 
+/** Runs of the benchmark before a device is taken to be in the lowest tier. */
+export const MEASURE_TRIES = 5;
+
 /** Typed client for a kernel behind a worker port. */
 export class KernelClient {
   private port: Port;
@@ -170,18 +173,27 @@ export class KernelClient {
   }
 
   /**
-   * Measure this device once in deterministic work units per second. The
-   * wall clock is read here, outside the kernel, and never enters a hash.
+   * Measure this device in deterministic work units per second. The wall
+   * clock is read here, outside the kernel, and never enters a hash.
+   *
+   * Other work on the machine can only make a run look slower, so a run that
+   * lands in the lowest tier is taken again, up to `MEASURE_TRIES` in all, and
+   * the fastest counts. One pause of a tenth of a second would otherwise make
+   * a good device "basic" for the whole session.
    */
   async measure(units = 20_000): Promise<Capability> {
     const info = await this.info();
-    const t0 = performance.now();
-    const r = await this.runJob({ kind: "benchmark", units }, { budget: units });
-    const seconds = Math.max((performance.now() - t0) / 1000, 1e-6);
-    if (r.type !== "job_done") throw new Error("benchmark failed");
-    const ups = units / seconds;
-    let best: TierDef = info.tiers[0]!;
-    for (const t of info.tiers) if (ups >= t.min_units_per_second) best = t;
+    const lowest = info.tiers[0]!;
+    let best = lowest;
+    let ups = 0;
+    for (let i = 0; i < MEASURE_TRIES && best === lowest; i++) {
+      const t0 = performance.now();
+      const r = await this.runJob({ kind: "benchmark", units }, { budget: units });
+      const seconds = Math.max((performance.now() - t0) / 1000, 1e-6);
+      if (r.type !== "job_done") throw new Error("benchmark failed");
+      ups = Math.max(ups, units / seconds);
+      for (const t of info.tiers) if (ups >= t.min_units_per_second) best = t;
+    }
     this.capability = { tier: best.tier, unitsPerSecond: ups, runsUpTo: best.runs_up_to };
     return this.capability;
   }

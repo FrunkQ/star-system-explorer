@@ -2397,7 +2397,7 @@
           return r.status === "applied" ? null : r.status === "refused" ? r.reason : `not applied (${r.status})`;
         } }),
         programTarget(s, ws),
-        sifterTarget(s, ws, factsAuthored.scope),
+        sifterTarget(s, ws, storyScope),
         boxTarget(s, ws),
         tableTarget(s, ws),
         substanceTarget(s, ws),
@@ -2436,12 +2436,14 @@
       },
     };
   });
+  // Stories, and the agents that tell them, read the system in view, not the shipped sample's.
+  const storyScope = $derived(scene.system || factsAuthored.scope);
   const STORY_STARTERS = storyStarters.sifters as unknown as SifterDoc[];
   // A3: Minerva reads one audience's scene (K9) and nothing else; the GM's scene is used only to check her text.
   const minervaHost = $derived.by((): MinervaHost | undefined => {
     const s = session;
     if (!s || !oracMay(s.seat)) return undefined;
-    const scope = factsAuthored.scope;
+    const scope = storyScope;
     return {
       audiences: () => (share?.state.plan.audiences ?? [{ id: "everyone", label: "Everyone" }]).map((a) => ({ id: a.id, label: a.label })),
       scene: async (audience) => {
