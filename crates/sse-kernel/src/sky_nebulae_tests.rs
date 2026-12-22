@@ -88,3 +88,33 @@ fn deaths_come_from_dying_stars_and_death_rates() {
         assert!(n["mag"].as_f64().unwrap() <= 10.0);
     }
 }
+
+/// The eight parts together list exactly the one read's nebulae, regions and
+/// deaths, each in one part.
+#[test]
+fn nebulae_in_eight_parts_are_the_nebulae_in_one() {
+    let mut k = crate::Kernel::new();
+    ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"g3","seed":"g3"}),
+    );
+    let whole = sky(&mut k, true)["nebulae"].as_array().unwrap().clone();
+    let mut all = vec![];
+    for part in 0..8 {
+        let r = ask(
+            &mut k,
+            serde_json::json!({"op":"sky_from_here","limit_mag":10,"stars":false,"galaxies":false,
+                "points":true,"bands":["B","V"],"nebulae":true,"part":part}),
+        );
+        assert_eq!(r["sky"]["part"], part, "{r}");
+        all.extend(r["sky"]["nebulae"].as_array().unwrap().clone());
+    }
+    all.sort_by(|a, b| {
+        a["mag"]
+            .as_f64()
+            .unwrap()
+            .total_cmp(&b["mag"].as_f64().unwrap())
+            .then_with(|| a["address"].as_str().cmp(&b["address"].as_str()))
+    });
+    assert_eq!(all, whole);
+}

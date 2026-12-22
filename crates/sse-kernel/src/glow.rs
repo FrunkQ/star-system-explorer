@@ -18,6 +18,7 @@ pub(crate) struct Ask<'a> {
     pub band: &'a str,
     pub bands: Vec<String>,
     pub nside: u64,
+    pub part: Option<u8>,
 }
 
 pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
@@ -54,6 +55,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         .unwrap_or_else(|| st.from_grid([st.env.sun_radius_kpc() * 1000.0, 0.0, 0.0], ask.t_myr));
     let set = GlowSettings {
         nside: ask.nside,
+        part: ask.part,
         ..GlowSettings::default()
     };
     let g = glow(
@@ -91,7 +93,7 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
             })
         })
         .collect();
-    Ok(serde_json::json!({
+    let mut out = serde_json::json!({
         "nside": g.nside,
         "order": "ring",
         "frame": "galactic l, b from the observer: l = 0 toward the galaxy's centre, b = 90 toward its north",
@@ -103,7 +105,11 @@ pub(crate) fn sky_glow(st: &Stars, sky: &SkyParams, ask: Ask) -> Out {
         "bands": out_bands,
         "a_v": g.a_v_total,
         "units": "intensity: I_λ at the band's effective wavelength, W m⁻² m⁻¹ sr⁻¹; mag_arcsec2: Vega magnitudes per square arcsecond",
-    }))
+    });
+    if let Some(o) = ask.part {
+        out["part"] = o.into();
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -247,6 +253,34 @@ mod tests {
         );
     }
 
+    /// The eight parts laid end to end are the one read's map, to the bit.
+    #[test]
+    fn the_glow_in_eight_parts_is_the_glow_in_one() {
+        let mut k = open();
+        let whole = ask(&mut k, r#"{"op":"sky_glow","nside":4,"bands":["V"]}"#);
+        let (mut mags, mut dust) = (vec![], vec![]);
+        for part in 0..8 {
+            let g = ask(
+                &mut k,
+                &format!(r#"{{"op":"sky_glow","nside":4,"bands":["V"],"part":{part}}}"#),
+            );
+            assert_eq!(g["glow"]["part"], part, "{g}");
+            mags.extend(
+                band(&g["glow"], "V")["mag_arcsec2"]
+                    .as_array()
+                    .unwrap()
+                    .clone(),
+            );
+            dust.extend(g["glow"]["a_v"].as_array().unwrap().clone());
+        }
+        assert_eq!(mags.len(), 192);
+        assert_eq!(
+            &mags,
+            band(&whole["glow"], "V")["mag_arcsec2"].as_array().unwrap()
+        );
+        assert_eq!(&dust, whole["glow"]["a_v"].as_array().unwrap());
+    }
+
     #[test]
     fn a_glow_ask_out_of_range_is_refused() {
         let mut k = open();
@@ -256,6 +290,7 @@ mod tests {
             r#"{"op":"sky_glow","band":"Q"}"#,
             r#"{"op":"sky_glow","nside":3}"#,
             r#"{"op":"sky_glow","nside":128}"#,
+            r#"{"op":"sky_glow","nside":8,"part":8}"#,
         ] {
             let r = ask(&mut k, q);
             assert_eq!(r["type"], "error", "{q}: {r}");

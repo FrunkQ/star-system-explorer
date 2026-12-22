@@ -3,7 +3,7 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyStore, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
+import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, SYSTEM_INSTRUMENT, choiceBand, frontView, globeOfPose, sceneFromResolved, skyLightOf, skyStore, type SkyLight, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -92,7 +92,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, false, where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
   return { ok: true, photo, lon, lat };
 }
 
@@ -100,18 +100,19 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
  * A true-colour globe's front in black space with the sky's stars behind it, as the Body screen draws it (Alex, 2 Dec;
  * renderer space-behind.ts), tilted by the world's own axes.
  */
-async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, long: boolean, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, withSky = true): Promise<void> {
+async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, light: SkyLight, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, withSky = true): Promise<void> {
   const fg = photo.canvas;
-  // The stars and the band behind them (the same dome as True's); a sky that cannot be read leaves black space, and so
+  // The stars and the band behind them (the same dome as True's), waited for whole, nebulae too, since a card is kept; a
+  // sky that cannot be read whole gives what was read of it, or black space, and so
   // does a card whose Sky is off (Alex, 4 Dec 2026).
-  const sky = withSky ? await skyStore.untilDome(ctx.session, system).catch(() => null) : null;
+  const sky = withSky ? await skyStore.untilDome(ctx.session, system).catch(() => skyStore.peek(ctx.session, system) ?? null) : null;
   const back = document.createElement("canvas");
   back.width = fg.width;
   back.height = fg.height;
   const g = back.getContext("2d");
   if (!g) return;
   const img = g.createImageData(back.width, back.height);
-  paintSpaceBehind(img, sky, lon, lat, { long, axes });
+  paintSpaceBehind(img, sky, lon, lat, { light, axes });
   g.putImageData(img, 0, 0);
   g.drawImage(fg, 0, 0);
   photo.canvas = back;

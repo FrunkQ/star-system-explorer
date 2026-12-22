@@ -376,12 +376,17 @@ fn collapses(
             let radii: Vec<f64> = (0..classes)
                 .map(|c| if c >= floor_class { r } else { 0.0 })
                 .collect();
-            st.sky_walk(&radii, ctx.ask.obs, t0.max(0.0) + 0.5 * p.frame_myr)
-                .map_err(|e| err("bad_request", e))?
-                .0
-                .into_iter()
-                .map(|f| f.system)
-                .collect()
+            st.sky_walk_part(
+                &radii,
+                ctx.ask.obs,
+                t0.max(0.0) + 0.5 * p.frame_myr,
+                ctx.ask.part,
+            )
+            .map_err(|e| err("bad_request", e))?
+            .0
+            .into_iter()
+            .map(|f| f.system)
+            .collect()
         };
         for s in found {
             let end = sse_cosmos::death::lone(s.mass_msun, s.feh);
@@ -633,6 +638,12 @@ fn from_rates(
     for i in -nb..=nb {
         for j in -nb..=nb {
             for k in -nb..=nb {
+                // In a read in parts each block goes to one octant round the
+                // observer's own.
+                let octant = (i >= 0) as u8 | ((j >= 0) as u8) << 1 | ((k >= 0) as u8) << 2;
+                if ctx.ask.part.is_some_and(|o| o != octant) {
+                    continue;
+                }
                 let b = [ob[0] + i, ob[1] + j, ob[2] + k];
                 let g = [
                     (b[0] as f64 + 0.5) * BLOCK_PC,

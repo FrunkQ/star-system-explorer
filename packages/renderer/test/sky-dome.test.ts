@@ -2,8 +2,11 @@
 // the stars, with no light lost or counted twice, the band on the galactic plane and each galaxy where it is seen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
-import { pix2angRing } from "../src/sky.ts";
+import { cameraDome, domeFor, domeSample, nebulaVeil, DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
+import { drawSky, pix2angRing, skyCamera } from "../src/sky.ts";
+import { siteSkyTurn, starsOverSite } from "../src/night-sky.ts";
+import { holeSky } from "../src/hole-sky.ts";
+import { paintSpaceBehind } from "../src/space-behind.ts";
 import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
 import { EYE_FADE_MS, readGalaxies, readNebulae, readPoints, SKY_PARTS, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
@@ -189,6 +192,37 @@ test("the dome eases in after the stars, and settles", () => {
   assert.equal(adaptingWeights(s, 2000 + EYE_FADE_MS).settled, true);
 });
 
+/** A glow of nside 1 (12 pixels, each as bright as its number), as the kernel answers one eighth of it. */
+const glowRun = (ask: Record<string, unknown>) => {
+  const o = Number(ask.part);
+  const all = Array.from({ length: 12 }, (_, i) => 20 + i);
+  return { nside: 1, bands: [{ band: "V", mag_arcsec2: all.slice(Math.floor((12 * o) / 8), Math.floor((12 * (o + 1)) / 8)) }] };
+};
+
+test("the glow and the nebulae are read in eighths, and put together whole: pixels in order, nebulae brightest first", async () => {
+  const nebulaParts: number[] = [];
+  const reader: SkyReader = {
+    universe: { id: "u", seed: "s" },
+    async skyFromHere(ask) {
+      if (ask.galaxies) return { ok: true, sky: { galaxies: [] } };
+      if (ask.nebulae) {
+        const o = Number(ask.part);
+        nebulaParts.push(o);
+        // Later parts hold the brighter ones; two in different parts are equally bright.
+        return { ok: true, sky: { nebulae: o === 1 ? [{ address: "b", dir: [1, 0, 0], mag: 5 }] : o === 2 ? [{ address: "a", dir: [1, 0, 0], mag: 5 }] : o === 7 ? [{ address: "z", dir: [0, 1, 0], mag: 2 }] : [] } };
+      }
+      return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
+    },
+    async skyGlow(ask) {
+      return { ok: true, glow: glowRun(ask) };
+    },
+  };
+  const k = await new SkyStore().untilDome(reader, "sys");
+  assert.deepEqual([...k.glow!.mag_arcsec2.V!], Array.from({ length: 12 }, (_, i) => 20 + i));
+  assert.deepEqual(nebulaParts, Array.from({ length: SKY_PARTS }, (_, i) => i));
+  assert.deepEqual(k.nebulae!.address, ["z", "a", "b"]);
+});
+
 test("the store reads the dome once, after the stars: the glow at the same place and limit, then the galaxies", async () => {
   const asks: string[] = [];
   const parts: number[] = [];
@@ -206,12 +240,13 @@ test("the store reads the dome once, after the stars: the glow at the same place
       return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: lim } };
     },
     async skyGlow(ask) {
-      asks.push(`glow ${ask.limit_mag} at ${JSON.stringify(ask.position_pc)}`);
-      return { ok: true, glow: { nside: 1, bands: [{ band: "V", mag_arcsec2: Array(12).fill(22) }] } };
+      if (ask.part === 0) asks.push(`glow ${ask.limit_mag} at ${JSON.stringify(ask.position_pc)}`);
+      return { ok: true, glow: glowRun(ask) };
     },
   };
   const store = new SkyStore();
-  const [a, b] = await Promise.all([store.untilDome(reader, "sys"), store.untilDome(reader, "sys")]);
+  const [a, b] = await Promise.all([0, 1].map(() => store.untilDome(reader, "sys", (k) => !!k.galaxies)));
+  assert.ok(a);
   assert.equal(a, b);
   assert.deepEqual(asks, ["stars 4", "stars 5.5", "stars 6.5", "glow 6.5 at [1,2,3]", "galaxies 10 stars:false"]);
   const eighths = Array.from({ length: SKY_PARTS }, (_, i) => i);
@@ -278,9 +313,9 @@ test("a place nobody listens for any more reads no further step and no dome (a c
       if (!ask.galaxies) await Promise.resolve().then(() => stop());
       return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
     },
-    async skyGlow() {
-      asks.push("glow");
-      return { ok: true, glow: { nside: 1, bands: [{ band: "V", mag_arcsec2: Array(12).fill(22) }] } };
+    async skyGlow(ask) {
+      if (ask.part === 0) asks.push("glow");
+      return { ok: true, glow: glowRun(ask) };
     },
   };
   const store = new SkyStore();
@@ -288,7 +323,81 @@ test("a place nobody listens for any more reads no further step and no dome (a c
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(asks, ["stars 4 behind:true"], "the first step, asked behind clicks; nothing after the view left");
   // A view that asks again picks up from what is kept.
-  const k = await store.untilDome(reader, "sys");
+  const k = await store.untilDome(reader, "sys", (k) => !!k.galaxies);
   assert.deepEqual(asks, ["stars 4 behind:true", "stars 5.5 behind:true", "stars 6.5 behind:true", "glow", "galaxies 10 behind:true"]);
   assert.ok(k.galaxies);
+});
+
+/** A dark sky with one round nebula of eye magnitude −5, 6 degrees in radius, toward l 30, b 0; no dust. */
+function oneNebula(shell_a_v = 0) {
+  const dir = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0];
+  const seen = { mag: -5, rgb: [1, 1, 1] };
+  const nebulae = readNebulae([{ address: "n:1", dir, glow_radius_deg: 6, shell_radius_deg: 8, shell_a_v, glow: seen, glow_camera: { mag: -5, rgb: [3, 0.5, 0.5] }, seed: "1" }], 0);
+  return { dir: dir as [number, number, number], kept: { ...sky(glowOf((b) => 23 + Math.abs(Math.sin(b)))), nebulae } as KeptSky };
+}
+
+test("a view that draws the glow itself (the Window) shows the nebula where it is, and its dust dims the glow", () => {
+  const { kept } = oneNebula(2);
+  const veil = nebulaVeil(kept)!;
+  assert.equal(nebulaVeil(kept), veil, "baked once a kept sky");
+  assert.equal(nebulaVeil(sky(glowOf(() => 24))), null, "none until they are read");
+  const flat = (mu: number) => ({ nside: NSIDE, bands: ["B", "V"].map((band) => ({ band, mag_arcsec2: new Float32Array(NPIX).fill(mu), flux: new Float32Array(NPIX).fill(10 ** (-0.4 * mu)), whole_sky_mag: -5 })) });
+  const draw = (l: number, on: boolean, band = "V") => {
+    const out = { width: 32, height: 32, data: new Uint8ClampedArray(32 * 32 * 4) };
+    drawSky(out, { band: "V", limit_mag: 6, stars: [], truncated: false, counts: [], glow: flat(21), nebulae: on ? { veil, v_sun: V_SUN } : null }, skyCamera(l, 0, 4, 32), { band });
+    return out.data[(16 * 32 + 16) * 4 + 1]!;
+  };
+  assert.ok(draw(30, true) > draw(30, false) + 40, `the nebula shows (${draw(30, true)} against ${draw(30, false)})`);
+  assert.equal(draw(210, true), draw(210, false), "and nowhere else");
+  assert.equal(draw(30, true, "Ks"), draw(30, false, "Ks"), "no reading of it in the infrared, so none is drawn");
+  const t: [number, number, number] = [0, 0, 0];
+  domeSample({ ...veil, data: veil.through }, Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0, t);
+  assert.ok(t[1] > 0.005 && t[1] < 0.2, `4 magnitudes of dust lets a few hundredths through (${t[1]})`);
+});
+
+test("over a landing site the dome sits where its stars sit, by day, tilt, place and backward spin", () => {
+  for (const retrograde of [false, true])
+    for (const [tilt_deg, orbit_phase_deg, sun_hour_deg, lat_deg] of [[23, 70, 130, 51], [0, 0, 0, 0], [98, 200, -40, -30]] as const) {
+      const o = { tilt_deg, orbit_phase_deg, sun_hour_deg, lat_deg, retrograde };
+      const turn = siteSkyTurn(o);
+      const d: [number, number, number] = [0.48, -0.6, 0.64];
+      const [star] = starsOverSite({ ...o, stars: [{ dir: d, share: [1, 1, 1] }], frame: { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, host_lsun: 1, orbit_m: 1.5e11 });
+      turn.forEach((row, k) => assert.ok(Math.abs(row[0]! * d[0] + row[1]! * d[1] + row[2]! * d[2] - star!.dir[k]!) < 1e-9, `${JSON.stringify(o)} axis ${k}`));
+    }
+});
+
+test("behind a black hole the nebula lies in both pictures of the sky, toward where it is", () => {
+  const { kept, dir } = oneNebula();
+  const dome = skyDome(kept, null)!;
+  const { sky: hs } = holeSky("t", dir, [], [], { size: 32, half: 0.2, wholeW: 64, dome, light: "eye" });
+  const at = (a: Float32Array, w: number, x: number, y: number) => a[(y * w + x) * 4 + 1]!;
+  const want: [number, number, number] = [0, 0, 0];
+  domeSample(dome, ...dir, want);
+  assert.ok(Math.abs(at(hs.patch.data, 32, 16, 16) / want[1] - 1) < 0.2, "the patch's middle is the nebula");
+  assert.ok(at(hs.patch.data, 32, 16, 16) > 20 * at(hs.patch.data, 32, 0, 0), "and its corner, 15 degrees off, is not");
+  assert.ok(at(hs.whole.data, 64, 32, 16) > 20 * at(hs.whole.data, 64, 0, 16), "the whole sky has it ahead, not behind");
+});
+
+test("one rule for the sky's light: the eye's colours, a camera's, or lifted; black space behind a world follows it", () => {
+  const { kept } = oneNebula();
+  const d = skyDome(kept, null)!;
+  assert.equal(domeFor(d, "eye", 1).dome, d);
+  assert.equal(domeFor(d, "camera", 1).dome.data, d.camera);
+  assert.equal(cameraDome(d), cameraDome(d), "made once");
+  const up = domeFor(d, "lifted", 1);
+  assert.ok(up.dome_gain > 1000, `lifted far over its real brightness (${up.dome_gain})`);
+  // A star is needed for the picture to be painted at all.
+  const points = readPoints({ n: 1, address: ["s"], dir: [0, 0, 1], distance_pc: [10], light_time_yr: [33], teff_k: [6000], luminosity_lsun: [1], double: [false], pinned: [false], mag: { V: [1], B: [1.6] } });
+  const lit = (opts: Parameters<typeof paintSpaceBehind>[4]) => {
+    let best = 0;
+    for (let lon = 0; lon < 360; lon += 30) {
+      const out = { width: 40, height: 40, data: new Uint8ClampedArray(6400) };
+      paintSpaceBehind(out, { ...kept, points }, lon, 0, opts);
+      for (let i = 0; i < out.data.length; i += 4) best = Math.max(best, out.data[i]!);
+    }
+    return best;
+  };
+  assert.ok(lit({}) > 30, "Auto: the nebula shows behind the world");
+  assert.equal(lit({ light: "eye" }), 0, "Human eye: too faint beside a sunlit world");
+  assert.ok(lit({ light: "camera", exposure: 1e8 }) > 30, "Manual: a long enough shutter brings it out for real");
 });

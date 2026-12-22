@@ -787,6 +787,7 @@ impl Kernel {
             band,
             bands,
             nside,
+            part,
         }: args::SkyGlow,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -802,6 +803,7 @@ impl Kernel {
                     band: band.as_deref().unwrap_or("V"),
                     bands: bands.unwrap_or_default(),
                     nside: nside.unwrap_or(32),
+                    part,
                 },
             )
         })?;

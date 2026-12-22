@@ -14,7 +14,7 @@
 // and the galaxies: each region's dusty shell first dims what lies behind it, then its glow (a lit ball) and its blue
 // haze (light scattered off the shell, brightest at the rim) are added. Their light is kept whole; the wisps across
 // them come from each region's own seed and are decoration only.
-import { SKY_BLUE, SKY_EYE, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
+import { SKY_BLUE, SKY_EYE, tempFromBV, type KeptSky, type SkyLight } from "../../ui-contract/src/index.ts";
 import { glowSample, toSystem, toGalactic, type SystemFrame } from "./sky.ts";
 import { starTint } from "./stars-behind.ts";
 
@@ -66,6 +66,8 @@ export function domeGain(d: Pick<SkyDome, "bright">, starGain: number): number {
 
 /** The share of the sky, by solid angle, whose level a long exposure takes as its black: the darkest tenth. */
 export const DOME_SKY_FLOOR = 0.1;
+/** What a view needs of a dome to draw it. */
+export type DrawnDome = Pick<SkyDome, "key" | "width" | "height" | "data" | "camera" | "bright">;
 const longDomes = new WeakMap<object, SkyDome>();
 /**
  * The dome a long exposure draws: the sky's even level taken off first, as a sky photograph subtracts its background,
@@ -73,7 +75,7 @@ const longDomes = new WeakMap<object, SkyDome>();
  * darkest `DOME_SKY_FLOOR` of the sky reaches. Presentation only (fudge row "The sky's dome behind True"): as the eye
  * sees, the whole glow is drawn.
  */
-export function longDome<D extends Pick<SkyDome, "key" | "width" | "height" | "data" | "bright"> & { camera?: Float32Array }>(d: D): D {
+export function longDome<D extends DrawnDome>(d: D): D {
   const kept = longDomes.get(d);
   if (kept) return kept as unknown as D;
   const { width: w, height: h } = d;
@@ -90,6 +92,78 @@ export function longDome<D extends Pick<SkyDome, "key" | "width" | "height" | "d
   const out = { ...d, key: `${d.key}|long`, data, bright: brightest(data, w, h) };
   longDomes.set(d, out as unknown as SkyDome);
   return out;
+}
+
+const cameraDomes = new WeakMap<object, DrawnDome>();
+/** The dome through a camera at a real shutter time: the nebulae in the camera recipe's colours, nothing taken off. */
+export function cameraDome<D extends DrawnDome>(d: D): D {
+  if (!d.camera) return d;
+  let c = cameraDomes.get(d);
+  if (!c) cameraDomes.set(d, (c = { ...d, key: `${d.key}|camera`, data: d.camera }));
+  return c as D;
+}
+
+/**
+ * The dome a view draws, and its gain, for how its sky's light is shown (ui-contract `SkyLight`): the one rule for
+ * every True view. `star_gain` is the stars' own.
+ */
+export function domeFor<D extends DrawnDome>(d: D, light: SkyLight, star_gain: number): { dome: D; dome_gain: number } {
+  if (light === "lifted") {
+    const dome = longDome(d);
+    return { dome, dome_gain: domeGain(dome, star_gain) };
+  }
+  return { dome: light === "camera" ? cameraDome(d) : d, dome_gain: star_gain };
+}
+
+/** The dome's radiance along a direction in its own frame (any length), blended between texels, into `out`. */
+export function domeSample(d: Pick<SkyDome, "width" | "height" | "data">, x: number, y: number, z: number, out: [number, number, number]): void {
+  const { width: w, height: h, data } = d;
+  const r = Math.hypot(x, y, z) || 1;
+  const fx = ((Math.atan2(z, -x) / (2 * Math.PI) + 1) % 1) * w - 0.5;
+  const fy = Math.max(0, Math.min(h - 1, (1 - Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI) * h - 0.5));
+  const x0 = Math.floor(fx);
+  const y0 = Math.min(h - 2, Math.floor(fy));
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const i0 = (x0 + w) % w;
+  const i1 = (i0 + 1) % w;
+  const a = (y0 * w + i0) * 4;
+  const b = (y0 * w + i1) * 4;
+  const c = a + w * 4;
+  const e = b + w * 4;
+  for (let k = 0; k < 3; k++) out[k] = (data[a + k]! * (1 - tx) + data[b + k]! * tx) * (1 - ty) + (data[c + k]! * (1 - tx) + data[e + k]! * tx) * ty;
+}
+
+/**
+ * The nebulae alone, for a view that draws the glow itself (the Window and its sky panel, sky.ts `drawSky`): the light
+ * they add and the share of what lies behind that their dust lets through, each an equirectangular picture laid out as
+ * the dome's, in galactic directions. Null until the kept sky has its nebulae.
+ */
+export interface NebulaVeil {
+  width: number;
+  height: number;
+  /** Radiance in the dome's units (RGBA). */
+  light: Float32Array;
+  /** 0 to 1 per channel (RGBA). */
+  through: Float32Array;
+}
+const veils = new WeakMap<KeptSky, NebulaVeil>();
+export function nebulaVeil(sky: KeptSky, width: number = DOME_WIDTH): NebulaVeil | null {
+  const vSun = sky.sun_mag[SKY_EYE];
+  if (!sky.nebulae || vSun === undefined) return null;
+  const hit = veils.get(sky);
+  if (hit?.width === width) return hit;
+  const f = SQUARE as SystemFrame;
+  const height = width / 2;
+  // The bake is linear in what lies behind (out = in · through + light), so black gives the light and white the rest.
+  const light = new Float32Array(width * height * 4);
+  const through = new Float32Array(width * height * 4).fill(1);
+  splatNebulae(sky, f, light, width, height, vSun, false);
+  splatNebulae(sky, f, through, width, height, vSun, false);
+  for (let i = 0; i < through.length; i++) through[i] = Math.max(0, Math.min(1, through[i]! - light[i]!));
+  const veil = { width, height, light, through };
+  veils.set(sky, veil);
+  return veil;
 }
 
 /** The level one colour channel reaches over the darkest `share` of the sky, by solid angle. */

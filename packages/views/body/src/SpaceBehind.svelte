@@ -2,13 +2,13 @@
   Black space with the sky's stars behind a world's globe (Alex, 2 Dec: black space instead of cream paper on the Body
   screen, the side globe and postcards). The stars are the one sky store's, lit as True's are, and turn with the globe
   (renderer space-behind.ts). The sky is read only once the globe has drawn (`ready`), so it never holds up the world's
-  own picture; a place already kept shows at once. The band and galaxies come in behind the stars when their read
+  own picture; a place already kept shows at once. The band, galaxies and nebulae come in behind the stars when their read
   lands; the world's own axes tilt and turn its sky. Presentation only: nothing here is pressed.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { paintSpaceBehind } from "../../../renderer/src/index.ts";
-  import { skyStore, type KeptSky, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { skyStore, type KeptSky, type SkyLight, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -19,7 +19,8 @@
     width,
     height,
     ready = true,
-    long = true,
+    light = "lifted",
+    exposure = 1,
     axes = null,
     stars = true,
   }: {
@@ -33,8 +34,10 @@
     width?: number;
     height?: number;
     ready?: boolean;
-    /** False: as the eye sees beside a sunlit world, the stars fade as they really do. */
-    long?: boolean;
+    /** How the sky's light is shown (view-controls.ts `SkyLight`): lifted, or at its real brightness beside the world. */
+    light?: SkyLight;
+    /** The camera's brightness over the view's own exposure, as the globe in front is drawn. */
+    exposure?: number;
     /** The world's longitude 0 and north pole in the system's frame (scene `orbit.axes`): its sky tilts and turns with it. */
     axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null;
     /** The view's Sky switch (Alex, 4 Dec 2026): off leaves black space, with no stars or galaxy glow. */
@@ -56,11 +59,11 @@
     const go = ready;
     return untrack(() => {
       const kept = sys ? skyStore.peek(ctx.session, sys) : undefined;
-      if (kept?.observer === sys && kept.galaxies) return void (sky = kept);
+      if (kept?.observer === sys && kept.nebulae) return void (sky = kept);
       if (kept?.observer === sys) sky = kept;
       else sky = null;
       if (!sys || !go) return;
-      // Brightest stars first, then the glow and galaxies for the band behind them (the same dome as True's).
+      // Brightest stars first, then the glow, galaxies and nebulae behind them (the same dome as True's).
       return skyStore.read(ctx.session, sys, (k) => void (system === sys && (sky = k)), { dome: true });
     });
   });
@@ -105,7 +108,7 @@
     const g = c.getContext("2d");
     if (!g) return;
     const img = g.createImageData(nw, nh);
-    paintSpaceBehind(img, stars ? sky : null, lon, lat, { long, axes });
+    paintSpaceBehind(img, stars ? sky : null, lon, lat, { light, exposure, axes });
     g.putImageData(img, 0, 0);
     paintedAt = now;
     // What the last picture cost, for the walk's checks and a reader's eye.
@@ -122,7 +125,8 @@
     void px;
     void cssW;
     void cssH;
-    void long;
+    void light;
+    void exposure;
     void axes;
     void stars;
     const t = turn;
@@ -140,7 +144,7 @@
   });
 </script>
 
-<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} style:width="{cssW}px" style:height="{cssH}px"></canvas>
+<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} data-space-nebulae={sky?.nebulae && stars ? sky.nebulae.n : undefined} style:width="{cssW}px" style:height="{cssH}px"></canvas>
 
 <style>
   .space {

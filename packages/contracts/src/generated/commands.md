@@ -2836,7 +2836,7 @@ Y2 (night sky design 4.3): the stars seen from a place at a time down to a limit
 | `galaxy_reach_mpc` | number | optional | GZ15b: list galaxies out to this distance from home (Mpc), at most the sky's own reach (the default). Fewer halo cells are read, which is most of a first read's cost. |
 | `points` | true or false | optional | Y5b: the stars as columns for drawing (default false): `points` in place of `stars`, each column one number a star (address, galactic direction, distance, light time, temperature, luminosity, double or not, Vega magnitude per band), about a tenth of the bytes; with `sun_mag`, the Sun at 1 au in each band (the exposure's white), and `system_frame` when the observer is a system. |
 | `nebulae` | true or false | optional | Y5n1: the glowing regions round hot young stars too (default false), in `nebulae`, brightest first, with `nebula_walk`. Each is made from the stars that light it (sky nebulae design): where it is, how far, its glow and its blue haze as an eye magnitude and a linear colour, angular radii of the glow and of its dusty shell, the shell's V extinction, and why. |
-| `part` | integer | optional | One eighth of the stars (0 to 7, default all): those whose 10 pc cell's centre lies in octant `part` round the observer (bit 0 x, bit 1 y, bit 2 z at or past the observer's, in the star grid). The eight parts together list exactly the stars one ask lists, each in one part, so a long picture read is asked as eight short ones and a click or an edit never waits long behind it. Stars only: not with `galaxies` or `nebulae`; `counts` and `max_stars` apply to the part. |
+| `part` | integer | optional | One eighth of the stars, and of the `nebulae` (0 to 7, default all): those whose 10 pc cell's centre lies in octant `part` round the observer (bit 0 x, bit 1 y, bit 2 z at or past the observer's, in the star grid). The eight parts together list exactly the stars one ask lists, each in one part, so a long picture read is asked as eight short ones and a click or an edit never waits long behind it. A glowing region goes with its stars' cell, a death drawn from rates with its 200 pc block. Not with `galaxies`; `counts`, `max_stars` and `nebula_walk` apply to the part. |
 
 ## `sky_glow`
 
@@ -2854,6 +2854,7 @@ Y3: the glow of every star the sky draw does not show, as a HEALPix map (RING or
 | `band` | text | optional |  |
 | `bands` | list of text | optional |  |
 | `nside` | integer | optional |  |
+| `part` | integer | optional | One eighth of the map (0 to 7, default all): `mag_arcsec2`, `intensity` and `a_v` hold that run of the pixels in RING order, so a long picture read is asked as eight short ones and laid end to end. The whole-sky figures are the part's. |
 
 ## `plan_voyage`
 

@@ -5,8 +5,10 @@
 // brightness, with no rule of its own. Units as VP2 (stars-behind.ts `seenLights`): light as a share of the Sun's from
 // 1 au, from the kernel's magnitudes, so π · share / Ω is 1 for a star filling Ω as brightly as a white surface in the
 // Sun's light.
+import type { SkyLight } from "../../ui-contract/src/index.ts";
 import type { HoleSky } from "./gpu-light-path.ts";
 import type { SeenLight } from "./stars-behind.ts";
+import { domeFor, domeSample, type SkyDome } from "./sky-dome.ts";
 
 /** A star behind the hole: galactic unit direction and its light per channel (stars-behind.ts `seenLights`). */
 export type HoleSkyStar = SeenLight;
@@ -67,8 +69,11 @@ const shares = (stars: readonly HoleSkyStar[]): { d: V3; s: V3 }[] => stars.map(
  * and the whole sky `wholeW` by `wholeW / 2`. `fine` and `all` are star lists for each (a deep cone round the hole and
  * the bright whole sky); a star in both is laid into each once. Also the gain that fills the `n`th brightest star in
  * the patch to white at its own texel (a long exposure, VP2's rule).
+ *
+ * `dome` lays the band, the galaxies and the nebulae (sky-dome.ts, baked in galactic directions) under the stars.
+ * `light` says how it is shown: lifted, it carries its own share of the gain, since one gain is applied to the whole picture.
  */
-export function holeSky(key: string, toward: V3, fine: readonly HoleSkyStar[], all: readonly HoleSkyStar[], o: { size: number; half: number; wholeW: number; n?: number }): { sky: HoleSky; gain: number; stars: number } {
+export function holeSky(key: string, toward: V3, fine: readonly HoleSkyStar[], all: readonly HoleSkyStar[], o: { size: number; half: number; wholeW: number; n?: number; dome?: SkyDome | null; light?: SkyLight }): { sky: HoleSky; gain: number; stars: number } {
   const fr = skyFrame(toward);
   const n = o.size;
   const patch = new Float32Array(n * n * 4);
@@ -104,5 +109,27 @@ export function holeSky(key: string, toward: V3, fine: readonly HoleSkyStar[], a
   lum.sort((a, b) => b - a);
   const nth = lum[Math.min(o.n ?? 30, lum.length) - 1] ?? 0;
   const gain = nth > 0 ? Math.max(1, omegaPatch / (Math.PI * nth)) : 1;
+  if (o.dome) {
+    const how = o.light ?? "lifted";
+    const { dome, dome_gain } = domeFor(o.dome, how, how === "lifted" ? gain : 1);
+    const k = how === "lifted" ? dome_gain / gain : 1;
+    const c: V3 = [0, 0, 0];
+    const lay = (out: Float32Array, at: number, x: number, y: number, z: number) => {
+      // Camera frame (x right, y up, z ahead) to galactic.
+      domeSample(dome, fr.right[0] * x + fr.up[0] * y - fr.back[0] * z, fr.right[1] * x + fr.up[1] * y - fr.back[1] * z, fr.right[2] * x + fr.up[2] * y - fr.back[2] * z, c);
+      for (let q = 0; q < 3; q++) out[at + q] = out[at + q]! + c[q]! * k;
+      out[at + 3] = 1;
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) lay(patch, (j * n + i) * 4, (((i + 0.5) / n) * 2 - 1) * o.half, (((j + 0.5) / n) * 2 - 1) * o.half, 1);
+    for (let j = 0; j < H; j++) {
+      const lat = ((j + 0.5) / H - 0.5) * Math.PI;
+      const y = Math.sin(lat);
+      const r = Math.cos(lat);
+      for (let i = 0; i < W; i++) {
+        const lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI;
+        lay(whole, (j * W + i) * 4, r * Math.sin(lon), y, r * Math.cos(lon));
+      }
+    }
+  }
   return { sky: { key, patch: { data: patch, size: n, half: o.half }, whole: { data: whole, width: W, height: H } }, gain, stars: fine.length };
 }
