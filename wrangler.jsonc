@@ -24,14 +24,17 @@
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "SignalRoom" }]
   },
+  // Measured ground tiles (R2). Nothing reads the bucket yet. A deploy drops any binding this file doesn't list.
+  "r2_buckets": [{ "binding": "GROUND_TILES", "bucket_name": "sse4-ground-tiles" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SignalRoom"] }],
   "env": {
-    // Bindings are not inherited by an environment, so the room binding is repeated; name, assets and
+    // Bindings are not inherited by an environment, so the room and tile bindings are repeated; name, assets and
     // migrations are, and the name becomes star-system-explorer-production.
     "production": {
       "durable_objects": {
         "bindings": [{ "name": "ROOMS", "class_name": "SignalRoom" }]
-      }
+      },
+      "r2_buckets": [{ "binding": "GROUND_TILES", "bucket_name": "sse4-ground-tiles" }]
     }
   }
 }
