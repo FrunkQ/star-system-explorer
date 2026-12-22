@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import SkyBeyond from "./SkyBeyond.svelte";
-  import { drawSky, readKeptSky, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
+  import { drawSky, nebulaVeil, readKeptSky, type NebulaVeil, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
   import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, windowFroms, moonOffset, type Json, type Seen, type SystemScene, type ViewContext, type WindowView, nowFromPresent, seenFromPresent } from "../../../ui-contract/src/index.ts";
 
@@ -90,6 +90,17 @@
   let sky = $state<Sky | null>(null);
   let skyLoading = $state(false);
   let skyError = $state<string | null>(null);
+  // The nebulae (Alex, 22 Dec 2026: always in the starfield), read last and laid in when they come.
+  let veil = $state.raw<NebulaVeil | null>(null);
+  let vSun = 0;
+  $effect(() => {
+    const sys = scene.system;
+    if (!starsBehind) return;
+    return untrack(() => {
+      veil = null;
+      return skyStore.read(ctx.session, sys, (k) => void (scene.system === sys && k.nebulae && ((vSun = k.sun_mag["V"] ?? 0), (veil = nebulaVeil(k)))), { dome: true });
+    });
+  });
   const skyCache = new Map<string, Sky>();
   let skyGen = 0;
   const skyLimit = $derived(view ? Math.round(Math.min(view.sensor.limit_mag, SKY_CAP) * 10) / 10 : SKY_CAP);
@@ -188,7 +199,7 @@
     if (behind && v.frame) {
       // The sky first, through the Window's own camera; the system's lights go on top in light ink.
       const img = g.createImageData(SIZE, SIZE);
-      drawSky(img, behind, systemView(v.frame, (lo, la, m) => project(c, lo, la, m), (x, y) => unprojectCamera(c, x, y)), { maxPoints: SKY_POINTS_MAX.canvas, glowStep: 4 });
+      drawSky(img, veil ? { ...behind, nebulae: { veil, v_sun: vSun } } : behind, systemView(v.frame, (lo, la, m) => project(c, lo, la, m), (x, y) => unprojectCamera(c, x, y)), { maxPoints: SKY_POINTS_MAX.canvas, glowStep: 4 });
       g.putImageData(img, 0, 0);
     } else {
       g.fillStyle = ground;
@@ -317,12 +328,12 @@
         <button type="button" onclick={() => (zoom = Math.max(1, zoom / 2))} aria-label="Zoom out">−</button>
         <span class="hint">{angleWords(field)} across · ecliptic dashed · north up</span>
       </div>
-      <p class="behind" data-stars-behind={starsBehind ? (sky && view?.frame ? "on" : skyLoading ? "loading" : "waiting") : "off"}>
+      <p class="behind" data-nebulae={starsBehind && veil ? "on" : undefined} data-stars-behind={starsBehind ? (sky && view?.frame ? "on" : skyLoading ? "loading" : "waiting") : "off"}>
         {#if view?.frame}
           <label><input type="checkbox" bind:checked={starsBehind} /> Stars behind</label>
           {#if starsBehind}
             <span class="hint" data-stars-behind-words>
-              {skyLoading ? "Reading the sky…" : skyError ? skyError : sky ? `${sky.stars.length.toLocaleString("en-GB")} stars to magnitude ${skyLimit}${sky.truncated ? " (the kernel's list stops there, so some faint stars are missing)" : ""} and the Milky Way's glow, in true colour. This system's plane is ${view.frame.evidence === "measured" ? "measured" : "drawn at random (no measurement)"} against the galaxy: its pole at galactic l ${view.frame.pole_l_deg.toFixed(1)}°, b ${view.frame.pole_b_deg.toFixed(1)}°.${view.sensor.limit_mag > SKY_CAP ? ` The sensor reaches magnitude ${view.sensor.limit_mag}; stars past ${SKY_CAP} are in the glow for now.` : ""}` : ""}
+              {skyLoading ? "Reading the sky…" : skyError ? skyError : sky ? `${sky.stars.length.toLocaleString("en-GB")} stars to magnitude ${skyLimit}${sky.truncated ? " (the kernel's list stops there, so some faint stars are missing)" : ""} and the Milky Way's glow${veil ? " with its nebulae" : ""}, in true colour. This system's plane is ${view.frame.evidence === "measured" ? "measured" : "drawn at random (no measurement)"} against the galaxy: its pole at galactic l ${view.frame.pole_l_deg.toFixed(1)}°, b ${view.frame.pole_b_deg.toFixed(1)}°.${view.sensor.limit_mag > SKY_CAP ? ` The sensor reaches magnitude ${view.sensor.limit_mag}; stars past ${SKY_CAP} are in the glow for now.` : ""}` : ""}
             </span>
           {/if}
         {:else}

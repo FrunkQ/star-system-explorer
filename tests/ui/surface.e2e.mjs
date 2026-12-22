@@ -151,6 +151,10 @@ try {
     const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
     assert.ok(stars > 500, `stars over the site: ${stars}`);
     await shot(gm, "sl1-ground-true-night");
+    // The band, the galaxies and the nebulae come after the stars, behind everything else (Alex, 22 Dec 2026: nebulae always).
+    await gm.waitForSelector("[data-surface][data-nebulae]", { timeout: 240000 });
+    await gm.waitForTimeout(600);
+    await shot(gm, "y5q-ground-night-nebulae");
     // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
     // the exposure falls from the starlit night's, and the lamp is drawn.
     // One press each way, toggled in the page: the picture runs on (the sea moves) and software GL on the CI runners takes

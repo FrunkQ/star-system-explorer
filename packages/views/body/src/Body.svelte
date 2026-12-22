@@ -22,7 +22,7 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, hudOn, meteredAt } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
@@ -854,7 +854,8 @@
     if (!has) return `No surface for ${subject.label} yet. ${failed ?? "The kernel builds surfaces for systems in the campaign."}`;
     if (mapOpen) return `Map of ${subject.label}: its whole surface laid flat, with the overlays chosen on the map.`;
     const drawn = gs ? ` Drawn on ${tierWords[gs.tier] ?? gs.tier}${gs.badge.reduced ? `, ${gs.badge.short}` : ""}.` : "";
-    return `${summary}${drawn}`;
+    const lift = shownView.style === "true" && shownView.sky && shownView.skyLight === "lifted" ? ` ${SKY_LIFT_SAYS}` : "";
+    return `${summary}${drawn}${lift}`;
   });
   const goHome = () => {
     const s = shownView.seen;
@@ -877,7 +878,7 @@
       <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec), across the whole
            picture (UF3), centred on the globe: it runs on under the card, whose room is to the right. -->
       <div class="space-at" style:left="-{cardRoom}px" style:width="{picW + cardRoom}px">
-        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
+        <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} width={picW + cardRoom} height={picH} ready={(gs?.frames ?? 0) > 0} light={shownView.skyLight} exposure={exposureNow} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
       </div>
     {/if}
     <div class="centre" style:right="{cardRoom}px">

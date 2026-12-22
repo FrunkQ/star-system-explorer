@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { trueLook, starsBehind, skyDome, longDome, domeGain, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
+  import { trueLook, starsBehind, skyDome, domeFor, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
@@ -39,6 +39,8 @@
   const REST_FRAMES = 8;
   /** The camera's field, radians, and how much of it the globe spans. */
   const FOV = 0.5;
+  // Past the sky's stars and dome (gpu.ts lays them 8,000 to 9,000 units out): a nearer far plane cut them all away.
+  const SKY_FAR = 1e4;
   const FILL = 0.9;
 
   const key = $derived(`${scene.system}|${address}`);
@@ -87,7 +89,7 @@
     return untrack(() => {
       const kept = skyStore.peek(ctx.session, sys);
       if (kept?.observer === sys) sky = kept;
-      if (!go || (kept?.observer === sys && kept.galaxies)) return;
+      if (!go || (kept?.observer === sys && kept.nebulae)) return;
       return skyStore.read(ctx.session, sys, (k) => void (scene.system === sys && (sky = k)), { dome: true });
     });
   });
@@ -96,8 +98,7 @@
     const base = { key: `${sky.key}|${sky.points.n}`, ...starsBehind(sky) };
     const gain = longGain(base.share, FOV / size);
     const dome = sky.glow ? skyDome(sky) : null;
-    const d = dome ? longDome(dome) : null;
-    return { ...base, gain, ...(d ? { dome: d, dome_gain: domeGain(d, gain) } : {}) };
+    return { ...base, gain, ...(dome ? domeFor(dome, "lifted", gain) : {}) };
   });
 
   let canvas = $state<HTMLCanvasElement | undefined>();
@@ -157,7 +158,7 @@
     };
     return {
       scene: { look: "true", items: [item], rings: [], ground: "black", light: { from: sunFrom }, finish: { glare: false }, ...(stars ? { stars } : {}) },
-      camera: { forward: [-cam[0], -cam[1], -cam[2]], up: [upRaw[0] / ul, upRaw[1] / ul, upRaw[2] / ul], fovY: FOV, near: 0.05, far: 100 * reach },
+      camera: { forward: [-cam[0], -cam[1], -cam[2]], up: [upRaw[0] / ul, upRaw[1] / ul, upRaw[2] / ul], fovY: FOV, near: dist / 2, far: SKY_FAR },
     };
   }
   // A new turn, look, sky or light draws again, then sharpens at rest.

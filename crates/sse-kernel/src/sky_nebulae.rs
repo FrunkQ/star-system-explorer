@@ -40,6 +40,8 @@ pub(crate) struct Ask<'a> {
     /// Each class's walk radius, pc (the star draw's).
     pub radii_pc: &'a [f64],
     pub pc_m: f64,
+    /// One octant round the observer (`Stars::octant_of`), or all.
+    pub part: Option<u8>,
 }
 
 /// The eye magnitude of `l_lsun` of sunlight seen from `au`: its light at
@@ -96,7 +98,7 @@ pub(crate) fn nebulae_seen(
         })
         .collect();
     let (found, _, reads) = st
-        .sky_walk(&radii, ask.obs, ask.t_myr)
+        .sky_walk_part(&radii, ask.obs, ask.t_myr, ask.part)
         .map_err(|e| err("bad_request", e))?;
     let first: Vec<_> = found
         .iter()
@@ -109,7 +111,8 @@ pub(crate) fn nebulae_seen(
         .map(|f| f.system.clone())
         .collect();
     let yr = JULIAN_YEAR;
-    // Group the young hot stars by cell and birth: one region each.
+    // Group the young hot stars by cell and birth: one region each. A group
+    // never crosses a cell, so a read in parts has each region whole in one.
     // Each member with its date of light and its state then (worked once:
     // a star's state is the costly part).
     type Member = (sse_cosmos::stars::StarSystem, sse_cosmos::stars::SystemAt);

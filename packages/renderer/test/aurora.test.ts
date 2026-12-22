@@ -277,3 +277,15 @@ test("the wind's oval sits toward midnight and is three times brighter there tha
   for (let k = 0; k < 360; k++) sum += 1 + 0.5 * Math.cos((k * Math.PI) / 180);
   assert.ok(Math.abs(sum / 360 - 1) < 1e-12);
 });
+
+test("the shells add light and never cover: a clear canvas stays clear round the globe", async () => {
+  const { makeAurora } = await import("../src/gpu-aurora.ts");
+  const { OneFactor, ZeroFactor } = await import("three");
+  const a = makeAurora();
+  assert.ok(a.group.children.length > 0);
+  for (const m of a.group.children) {
+    const mat = (m as unknown as { material: { blendSrc: number; blendDst: number; blendSrcAlpha: number; blendDstAlpha: number } }).material;
+    assert.deepEqual([mat.blendSrc, mat.blendDst, mat.blendSrcAlpha, mat.blendDstAlpha], [OneFactor, OneFactor, ZeroFactor, OneFactor]);
+  }
+  a.dispose();
+});

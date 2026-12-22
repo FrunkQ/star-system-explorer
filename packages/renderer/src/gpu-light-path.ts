@@ -66,12 +66,14 @@ export interface HolePicture {
   dispose(): void;
 }
 
-const half = (a: Float32Array) => {
+const half = (a: Float32Array, k = 1) => {
   const out = new Uint16Array(a.length);
-  for (let i = 0; i < a.length; i++) out[i] = DataUtils.toHalfFloat(Math.min(65000, a[i]!));
+  for (let i = 0; i < a.length; i++) out[i] = DataUtils.toHalfFloat(Math.min(65000, a[i]! * k));
   return out;
 };
 
+/** What the sky's brightest texel is stored as (half floats end at 65,504). */
+const SKY_TOP = 6e4;
 const LAYERS = PICTURE_BANDS.length;
 
 
@@ -102,6 +104,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
   let patchTex: DataTexture = blank();
   let wholeTex: DataTexture = blank();
   let skyKey = "";
+  let skyScale = 1;
 
   const uD = uniform(1000);
   const uTilt = uniform(1.2);
@@ -289,8 +292,13 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
       patchTex.dispose();
       wholeTex.dispose();
       if (f.sky) {
-        patchTex = new DataTexture(half(f.sky.patch.data), f.sky.patch.size, f.sky.patch.size, RGBAFormat, HalfFloatType);
-        wholeTex = new DataTexture(half(f.sky.whole.data), f.sky.whole.width, f.sky.whole.height, RGBAFormat, HalfFloatType);
+        // Laid up to the top of the half floats' range: the band and the nebulae are far under their smallest step beside
+        // the brightest star, and the gain takes the lift back off.
+        let max = 0;
+        for (const a of [f.sky.patch.data, f.sky.whole.data]) for (let i = 0; i < a.length; i++) if ((i & 3) !== 3 && a[i]! > max) max = a[i]!;
+        skyScale = max > 0 ? SKY_TOP / max : 1;
+        patchTex = new DataTexture(half(f.sky.patch.data, skyScale), f.sky.patch.size, f.sky.patch.size, RGBAFormat, HalfFloatType);
+        wholeTex = new DataTexture(half(f.sky.whole.data, skyScale), f.sky.whole.width, f.sky.whole.height, RGBAFormat, HalfFloatType);
         for (const t of [patchTex, wholeTex]) {
           t.magFilter = t.minFilter = LinearFilter;
           t.wrapT = ClampToEdgeWrapping;
@@ -320,7 +328,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
       uTurning.value = f.view.turning;
       uAspect.value = w / h;
       uOrders.value = f.orders;
-      uSkyGain.value = f.sky ? f.skyGain : 0;
+      uSkyGain.value = f.sky ? f.skyGain / skyScale : 0;
       if (f.disc) {
         uDisc.value.set(f.disc.rIn, f.disc.rOut, 1);
       } else uDisc.value.set(6, 6, 0);

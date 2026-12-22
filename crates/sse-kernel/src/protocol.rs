@@ -5117,14 +5117,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         nebulae: Option<bool>,
-        /// One eighth of the stars (0 to 7, default all): those whose 10 pc
+        /// One eighth of the stars, and of the `nebulae` (0 to 7, default
+        /// all): those whose 10 pc
         /// cell's centre lies in octant `part` round the observer (bit 0 x,
         /// bit 1 y, bit 2 z at or past the observer's, in the star grid).
         /// The eight parts together list exactly the stars one ask lists,
         /// each in one part, so a long picture read is asked as eight short
-        /// ones and a click or an edit never waits long behind it. Stars
-        /// only: not with `galaxies` or `nebulae`; `counts` and `max_stars`
-        /// apply to the part.
+        /// ones and a click or an edit never waits long behind it. A glowing
+        /// region goes with its stars' cell, a death drawn from rates with
+        /// its 200 pc block. Not with `galaxies`; `counts`, `max_stars` and
+        /// `nebula_walk` apply to the part.
         #[serde(default)]
         #[ts(optional)]
         part: Option<u8>,
@@ -5162,6 +5164,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         nside: Option<u64>,
+        /// One eighth of the map (0 to 7, default all): `mag_arcsec2`,
+        /// `intensity` and `a_v` hold that run of the pixels in RING order,
+        /// so a long picture read is asked as eight short ones and laid end
+        /// to end. The whole-sky figures are the part's.
+        #[serde(default)]
+        #[ts(optional)]
+        part: Option<u8>,
     },
     /// Voyages between stars (V8 part 3): the cheapest chain of legs for one
     /// ship from a star system `from` to `to`, or with no `to` the nearest

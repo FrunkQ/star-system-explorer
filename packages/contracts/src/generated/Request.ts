@@ -467,16 +467,25 @@ points?: boolean,
  */
 nebulae?: boolean, 
 /**
- * One eighth of the stars (0 to 7, default all): those whose 10 pc
+ * One eighth of the stars, and of the `nebulae` (0 to 7, default
+ * all): those whose 10 pc
  * cell's centre lies in octant `part` round the observer (bit 0 x,
  * bit 1 y, bit 2 z at or past the observer's, in the star grid).
  * The eight parts together list exactly the stars one ask lists,
  * each in one part, so a long picture read is asked as eight short
- * ones and a click or an edit never waits long behind it. Stars
- * only: not with `galaxies` or `nebulae`; `counts` and `max_stars`
- * apply to the part.
+ * ones and a click or an edit never waits long behind it. A glowing
+ * region goes with its stars' cell, a death drawn from rates with
+ * its 200 pc block. Not with `galaxies`; `counts`, `max_stars` and
+ * `nebula_walk` apply to the part.
  */
-part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
+part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, 
+/**
+ * One eighth of the map (0 to 7, default all): `mag_arcsec2`,
+ * `intensity` and `a_v` hold that run of the pixels in RING order,
+ * so a long picture read is asked as eight short ones and laid end
+ * to end. The whole-sky figures are the part's.
+ */
+part?: number, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
 /**
  * In-system voyages (part 3b): give one of a NAV `fixture`, an
  * inline `nav` system or an adopted `system` (read at `at_s`, with

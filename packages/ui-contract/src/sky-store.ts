@@ -25,9 +25,9 @@ export const SKY_STEPS = [4, 5.5, 6.5] as const;
 /** The deepest sky the store reads: everything fainter is the glow's (`sky_glow` at the same limit). */
 export const SKY_LIMIT = SKY_STEPS[SKY_STEPS.length - 1]!;
 /**
- * Each star step is asked in this many parts (`sky_from_here`'s `part`, the octants round the observer), each one short
- * picture read behind every click and edit, then merged brightest first. The parts together are exactly the one read's
- * stars, so a click or an edit waits for one part at most, never a whole step (the naked-eye step is about 10 s in one
+ * Each star step, the glow and the nebulae are each asked in this many parts (`part`: for stars and nebulae the
+ * octants round the observer, for the glow a run of its pixels), each one short picture read behind every click and
+ * edit, then put together. The parts are exactly the one read's sky, so a click or an edit waits for one part at most, never a whole step (the naked-eye step is about 10 s in one
  * read in the cloud; an edit queued behind it, walk "body pictures", 5 Dec).
  */
 export const SKY_PARTS = 8;
@@ -233,7 +233,7 @@ export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms:
 }
 
 type Seen = { mag: number; rgb: number[] } | null | undefined;
-type RawNebula = { address: string; dir: number[]; shape?: string; distance_pc?: number; phase?: string; age_myr?: number; glow_radius_deg?: number; glow?: Seen; shell_radius_deg?: number; shell_a_v?: number; haze?: Seen; glow_camera?: Seen; haze_camera?: Seen; seed?: string; why?: string[] };
+type RawNebula = { address: string; dir: number[]; mag?: number; shape?: string; distance_pc?: number; phase?: string; age_myr?: number; glow_radius_deg?: number; glow?: Seen; shell_radius_deg?: number; shell_a_v?: number; haze?: Seen; glow_camera?: Seen; haze_camera?: Seen; seed?: string; why?: string[] };
 
 /** The kernel's nebula list as columns. */
 export function readNebulae(list: RawNebula[], at_ms: number): KeptNebulae {
@@ -357,8 +357,8 @@ export class SkyStore {
     this.#reading.set(key, p);
   }
 
-  /** The sky from a place with its dome (glow, then galaxies). */
-  untilDome(r: SkyReader, observer: string | null, has: (k: KeptSky) => boolean = (k) => !!k.galaxies): Promise<KeptSky> {
+  /** The whole sky from a place: stars, glow, galaxies and nebulae (or as much of the dome as `has` asks for). */
+  untilDome(r: SkyReader, observer: string | null, has: (k: KeptSky) => boolean = (k) => !!k.nebulae): Promise<KeptSky> {
     return new Promise((ok, no) => {
       let done = false;
       let stop: (() => void) | undefined;
@@ -408,19 +408,23 @@ export class SkyStore {
     const have = this.#kept.get(key);
     if (!have || (have.galaxies && have.nebulae) || !r.skyGlow) return;
     if (have.from === "sun" && observer !== null) {
-      const sun = await this.untilDome(r, null);
+      const sun = await this.untilDome(r, null, (k) => !!k.galaxies);
       this.#keep(key, { ...(this.#kept.get(key) ?? have), glow: sun.glow!, galaxies: sun.galaxies!, ...(sun.nebulae ? { nebulae: sun.nebulae } : {}) });
       if (sun.nebulae || !this.#heard(key)) return;
-      const withNebulae = await this.untilDome(r, null, (k) => !!k.nebulae);
+      const withNebulae = await this.untilDome(r, null);
       return this.#keep(key, { ...(this.#kept.get(key) ?? have), nebulae: withNebulae.nebulae! });
     }
     const bands = [SKY_BLUE, SKY_EYE];
     let kept = have;
     if (!kept.glow) {
-      const g = await r.skyGlow({ behind: true, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
-      if (!g.ok) throw new Error(g.message);
-      const raw = g.glow as { nside: number; bands: { band: string; mag_arcsec2: number[] }[] };
-      const glow: KeptGlow = { nside: raw.nside, mag_arcsec2: Object.fromEntries(raw.bands.map((b) => [b.band, Float32Array.from(b.mag_arcsec2)])), at_ms: now() };
+      // Each part is the next run of the map's pixels, so the parts are laid end to end.
+      const runs: { nside: number; bands: { band: string; mag_arcsec2: number[] }[] }[] = [];
+      for (let part = 0; part < SKY_PARTS; part++) {
+        const g = await r.skyGlow({ behind: true, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE, part });
+        if (!g.ok) throw new Error(g.message);
+        runs.push(g.glow as (typeof runs)[number]);
+      }
+      const glow: KeptGlow = { nside: runs[0]!.nside, mag_arcsec2: Object.fromEntries(runs[0]!.bands.map((b, i) => [b.band, Float32Array.from(runs.flatMap((g) => g.bands[i]!.mag_arcsec2))])), at_ms: now() };
       kept = { ...(this.#kept.get(key) ?? kept), glow };
       kept.bytes = bytesOf(kept.points) + domeBytes(kept);
       this.#keep(key, kept);
@@ -437,9 +441,14 @@ export class SkyStore {
     // Y5n2: the glowing regions last, on their own read (about as long as the naked-eye stars'), so the band and
     // galaxies are not held back for them; the dome is baked again when they come.
     if (!this.#heard(key)) return;
-    const n = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true });
-    if (!n.ok) throw new Error(n.message);
-    const nebulae = ((n.sky as { nebulae?: RawNebula[] }).nebulae ?? []).filter((x) => Array.isArray(x.dir));
+    const nebulae: RawNebula[] = [];
+    for (let part = 0; part < SKY_PARTS; part++) {
+      const n = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true, part });
+      if (!n.ok) throw new Error(n.message);
+      nebulae.push(...((n.sky as { nebulae?: RawNebula[] }).nebulae ?? []).filter((x) => Array.isArray(x.dir)));
+    }
+    // Brightest first, then by address: the kernel's own order in one read.
+    nebulae.sort((a, b) => (a.mag ?? 99) - (b.mag ?? 99) || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
     kept = { ...(this.#kept.get(key) ?? kept), nebulae: readNebulae(nebulae, now()) };
     kept.bytes = bytesOf(kept.points) + domeBytes(kept);
     this.#keep(key, kept);
