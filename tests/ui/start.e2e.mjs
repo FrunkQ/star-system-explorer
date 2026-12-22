@@ -28,9 +28,9 @@ try {
     for (const d of ["sol", "carry", "grow", "bring", "chart"]) assert.equal(await sheet.locator(`[data-door="${d}"]`).count(), 1, `door ${d}`);
     assert.match(await sheet.locator('[data-door="carry"]').innerText(), /sample campaign/);
     const verbs = await sheet.locator(".atlas li").count();
-    assert.equal(verbs, 9, "the new ten, with Find tonight's story held until Stories reads the Solar System (GW3)");
-    for (const [d, n] of [["edit", 2], ["play", 3], ["explore", 4]]) assert.equal(await sheet.locator(`[data-atlas-desk="${d}"] li`).count(), n, `${d} holds ${n}`);
-    assert.equal(await sheet.locator("[data-atlas-walk]").count(), 9, "every option walks on its first press");
+    assert.equal(verbs, 10, "the new ten");
+    for (const [d, n] of [["edit", 2], ["play", 4], ["explore", 4]]) assert.equal(await sheet.locator(`[data-atlas-desk="${d}"] li`).count(), n, `${d} holds ${n}`);
+    assert.equal(await sheet.locator("[data-atlas-walk]").count(), 10, "every option walks on its first press");
     assert.match(await sheet.locator('[data-door="sol"]').innerText(), /Open the Solar System\s+Start here/i);
     await gm.waitForSelector('[data-door="grow"]:not([disabled])', { timeout: 20000 });
     if (vp === "phone") {

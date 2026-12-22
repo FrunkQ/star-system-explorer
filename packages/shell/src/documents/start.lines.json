@@ -1,6 +1,6 @@
 {
  "schema": "sse.start-lines/0",
- "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: ten verbs grouped by desk (Edit, Play, Explore), each with the guided walk (`walk`, documents/walks/) that runs on its first press; after that it opens the real thing, with Walk me through it beside it. Honesty pass of 29 Nov 2026 (GW3): lines that open a feature open its guided walk; l7 and l15 wait for Stories to read the Solar System's own facts (stories-sol); l22, l25 and l13 reworded to what the app does; l28 now opens the Build a world walk; l33 waits for examples.",
+ "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: ten verbs grouped by desk (Edit, Play, Explore), each with the guided walk (`walk`, documents/walks/) that runs on its first press; after that it opens the real thing, with Walk me through it beside it. Honesty pass of 29 Nov 2026 (GW3): lines that open a feature open its guided walk; l7 and l15 say what Stories finds in the Solar System (22 Dec 2026); l22, l25 and l13 reworded to what the app does; l28 now opens the Build a world walk; l33 waits for examples.",
  "lines": [
   {
    "id": "l1",
@@ -68,15 +68,12 @@
   {
    "id": "l7",
    "headline": "Find tonight's story.",
-   "sentence": "Ask for the places worth a session: a world about to lose its oceans, a moon nobody has surveyed.",
+   "sentence": "Ask for the places worth a session: a world that turns backwards, a moon going round the wrong way.",
    "opens": {
-    "screen": "stories"
+    "walk": "find-a-story"
    },
    "weight": "common",
-   "audience": "table",
-   "needs": [
-    "stories-sol"
-   ]
+   "audience": "table"
   },
   {
    "id": "l8",
@@ -160,15 +157,12 @@
   {
    "id": "l15",
    "headline": "The universe is weirder than anything you would invent.",
-   "sentence": "Tar seas, moons heated from inside, stars that swallow their planets. They turn up without being asked.",
+   "sentence": "Moons heated from inside, air that presses like the deep sea, worlds lying on their sides. The Solar System has them all.",
    "opens": {
-    "screen": "stories"
+    "walk": "find-a-story"
    },
    "weight": "common",
-   "audience": "world",
-   "needs": [
-    "stories-sol"
-   ]
+   "audience": "world"
   },
   {
    "id": "l16",
@@ -514,14 +508,12 @@
   },
   {
    "verb": "Find tonight's story",
-   "hint": "What is unusual in this campaign, and why",
+   "hint": "What is unusual in this system, and why",
    "desk": "play",
    "opens": {
     "screen": "stories"
    },
-   "needs": [
-    "stories-sol"
-   ]
+   "walk": "find-a-story"
   },
   {
    "verb": "Land on a world",

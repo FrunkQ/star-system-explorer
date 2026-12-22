@@ -1,0 +1,59 @@
+{
+  "schema": "sse.guide/1",
+  "id": "find-a-story",
+  "title": "Find tonight's story",
+  "summary": "What is unusual in this system, and why it matters",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "list",
+      "caption": "Stories looks through a system's own facts for what is worth a session. It is one of the ways of looking at the system, in its list.",
+      "target": {
+        "css": "nav.place [data-level-open]"
+      },
+      "turn": "Your turn: press the name of the level you are at.",
+      "done": {
+        "shows": "[data-level-list]"
+      }
+    },
+    {
+      "id": "stories",
+      "caption": "Stories, in the system's list.",
+      "target": {
+        "css": "[data-level-list] [data-go=\"stories\"]"
+      },
+      "turn": "Your turn: open Stories.",
+      "done": {
+        "screen": "stories"
+      }
+    },
+    {
+      "id": "brief",
+      "caption": "What matters most comes first, each with the facts behind it. A brief sets one out for whoever tells the story.",
+      "target": {
+        "css": ".story [data-hit] .acts .link"
+      },
+      "turn": "Your turn: press Show the brief.",
+      "done": {
+        "shows": "[data-brief-text]"
+      }
+    },
+    {
+      "id": "pick",
+      "caption": "Each one is a real place in the system.",
+      "target": {
+        "css": ".story [data-hit] [data-pick]"
+      },
+      "turn": "Your turn: press Pick on the chart.",
+      "done": {
+        "selected": true
+      }
+    }
+  ],
+  "end": "The list on this page says what it looks for: turn any of it off, or add your own. Rumours and secrets you write on a world turn up here too."
+}

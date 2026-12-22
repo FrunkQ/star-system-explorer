@@ -4,7 +4,8 @@
 // danger where people live on Tarn comes first, with its evidence; the
 // rumour on body 4 is found; turning a sifter off removes its hits; a pasted
 // sifter of the GM's own adds hits; a hit picks its subject and shows a
-// brief. Night chart and phone too.
+// brief. Night chart and phone too. Then the Solar System: its stories come
+// from its own facts, with none of Kestrel's (they showed there until 22 Dec 2026).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -70,6 +71,25 @@ try {
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 1, `no sideways scroll on a phone (${over}px over)`);
     await shot(phone, "u8-stories-phone", true);
+
+    // The Solar System, entered into the same campaign: its own stories, on its own worlds, in units a person reads.
+    await gm.keyboard.press("Escape");
+    await more(gm, "Start sheet");
+    await gm.locator('[data-door="sol"]').click();
+    await gm.waitForFunction(() => /Solar System/.test(document.querySelector(".place")?.textContent ?? ""), null, { timeout: 60000 });
+    await go(gm, "stories");
+    await story.locator("[data-hit='world.backwards']").waitFor({ timeout: 60000 });
+    const sol = await story.locator("[data-hit]").evaluateAll((hs) => hs.map((h) => [h.getAttribute("data-hit"), h.querySelector(".where")?.textContent]));
+    const has = (id, where) => assert.ok(sol.some(([i, w]) => i === id && w === where), `${id} at ${where}: ${JSON.stringify(sol)}`);
+    has("world.backwards", "Venus");
+    has("world.on-its-side", "Uranus");
+    has("world.wrong-way-round", "Triton");
+    has("world.heated-inside", "Io");
+    has("world.frozen-air", "Titan");
+    assert.ok(sol.every(([id]) => id.startsWith("world.")), `nothing of the sample campaign's: ${JSON.stringify(sol)}`);
+    assert.match(await story.locator("[data-lede]").innerText(), /worth a story in the Solar System/);
+    assert.match(await story.locator("[data-hit='world.crushing-air']").innerText(), /Air pressure at the ground: 92 bar/);
+    await shot(gm, "u8-stories-sol");
 
     assert.deepEqual(errors, []);
     await browser.close();

@@ -113,7 +113,7 @@ export const SIFTERS_PACK = "campaign.sifters";
 export function sifterTarget(session: ViewSession, ws: Workspace, scope: string): OracTarget<{ doc: SifterDoc; hits: StoryHit[]; added: PackDoc[] }> {
   return {
     kind: "sifter",
-    what: "A sifter for the story finder: a pattern over facts (or events) that marks something worth a story, and how much a hit matters. SSE runs it once over the campaign before you see it. Read a shipped one first (need sifter:<id>).",
+    what: "A sifter for the story finder: a pattern over facts (or events) that marks something worth a story, and how much a hit matters. SSE runs it once over the system in view before you see it. Read a shipped one first (need sifter:<id>).",
     form: [
       '{"id": "<lower-case.id>", "label": "<what a hit is, in a few words>", "applies_to": ["body" | "star" | ...], "pattern": {"match": "facts", "when": <condition>}, "significance": {"persistence": {"from": "fixed", "s": <seconds it lasts>}, "reach": {"from": "fixed", "n": <how many it touches>}, "reversibility": <0 to 1>}}',
       CONDITIONS,
@@ -135,7 +135,7 @@ export function sifterTarget(session: ViewSession, ws: Workspace, scope: string)
       if (!t.ok) return { problems: t.issues.length ? t.issues : [t.report] };
       return { problems: [], value: { doc: d, hits: r.result.hits.filter((h) => h.sifter === d.id), added } };
     },
-    summary: ({ doc, hits }) => `${doc.label}: ${hits.length ? `${hits.length} ${hits.length === 1 ? "hit" : "hits"} in the campaign now` : "no hits in the campaign yet"}. Accept adds it to the campaign's sifters, for the story finder and Minerva.`,
+    summary: ({ doc, hits }) => `${doc.label}: ${hits.length ? `${hits.length} ${hits.length === 1 ? "hit" : "hits"} in this system now` : "no hits in this system yet"}. Accept adds it to the campaign's sifters, for the story finder and Minerva.`,
     async accept({ added }) {
       const r = await stackPacks(session, ws, added);
       return r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "waiting for approval";

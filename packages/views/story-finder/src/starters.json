@@ -1,6 +1,15 @@
 {
   "schema": "sse.sifters/0",
-  "note": "Starter sifters for the story finder (U8): plain data, meant to be edited and added to (by the GM or Orac). Each is a pattern over facts or events and how much a hit matters: how long it lasts, how far it reaches, how hard it is to undo, and how rare it is under its parent's cloud.",
+  "note": "Starter sifters for the story finder (U8): plain data, meant to be edited and added to (by the GM or Orac). Each is a pattern over facts or events and how much a hit matters: how long it lasts, how far it reaches, how hard it is to undo, and how rare it is under its parent's cloud. The `world` ones read a world's own physics, so any system has stories, authored or not (the Solar System's come from its catalogue). Their lines are the world hooks pack's where it has one: tilt past 120 degrees turns backwards, 60 to 120 lies on its side, 50 bar crushes, an orbit of eccentricity 0.2 is wild. The rest: an orbit tilted past 90 degrees goes backwards; 1 W/m2 of heat from inside is over ten times Earth's, on a world of up to ten Earth masses (giants all glow a little); frozen air is a bar or more at 120 K or colder (round numbers; Titan has 1.5 bar at 94 K). `words` says how the facts these read are written.",
+  "words": {
+    "body.obliquity": { "label": "Axial tilt", "scale": 0.017453292519943295, "unit": "°", "digits": 4 },
+    "orbit.inclination": { "label": "Orbit's tilt", "scale": 0.017453292519943295, "unit": "°", "digits": 4 },
+    "orbit.eccentricity": { "label": "Orbit's eccentricity", "digits": 2 },
+    "atmosphere.surface_pressure": { "label": "Air pressure at the ground", "scale": 100000, "unit": "bar", "digits": 3 },
+    "planet.surface_temperature": { "label": "Mean temperature", "unit": "K", "digits": 3 },
+    "interior.heat_flow": { "label": "Heat from inside", "unit": "W/m²", "digits": 3 },
+    "body.mass": { "label": "Mass", "scale": { "sheet": "constants/M_earth" }, "unit": "× Earth", "digits": 2 }
+  },
   "sifters": [
     { "id": "story.star-turns", "label": "A star changing, and its worlds with it",
       "pattern": { "match": "event", "kind": "evolve.transition", "field": "star.phase" },
@@ -25,6 +34,27 @@
       "significance": { "persistence": { "from": "fixed", "yr": 100 }, "reach": { "from": "fixed", "n": 100 }, "reversibility": 0.5 } },
     { "id": "story.ending", "label": "Something ending within a century",
       "pattern": { "match": "facts", "when": { "if": "within", "field": "life.ends", "from_s": 0, "to_s": 3155760000 } },
-      "significance": { "persistence": { "from": "life-remaining" }, "reach": { "from": "descendants" }, "reversibility": 0.0 } }
+      "significance": { "persistence": { "from": "life-remaining" }, "reach": { "from": "descendants" }, "reversibility": 0.0 } },
+    { "id": "world.backwards", "label": "A world that turns backwards", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": {"if": "range", "field": "body.obliquity", "min": 2.0943951023931953} },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.on-its-side", "label": "A world lying on its side", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": {"if": "range", "field": "body.obliquity", "min": 1.0471975511965976, "max": 2.0943951023931953} },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.wrong-way-round", "label": "Going round the wrong way: a captive, perhaps", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": {"if": "range", "field": "orbit.inclination", "min": 1.5707963267948966} },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.crushing-air", "label": "Air that presses like the deep sea", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": {"if": "range", "field": "atmosphere.surface_pressure", "min": 5000000.0} },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.heated-inside", "label": "A world heated from inside", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": { "if": "all", "of": [ {"if": "range", "field": "interior.heat_flow", "min": 1}, {"if": "range", "field": "body.mass", "max": 6e+25} ] } },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.frozen-air", "label": "Thick air over deep-frozen ground", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": { "if": "all", "of": [ {"if": "range", "field": "atmosphere.surface_pressure", "min": 1e5}, {"if": "range", "field": "planet.surface_temperature", "max": 120} ] } },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } },
+    { "id": "world.wild-orbit", "label": "A wild orbit, near then far", "applies_to": ["body"],
+      "pattern": { "match": "facts", "when": {"if": "range", "field": "orbit.eccentricity", "min": 0.2} },
+      "significance": { "persistence": { "from": "fixed", "yr": 1e6 }, "reach": { "from": "fixed", "n": 1 }, "reversibility": 0.1 } }
   ]
 }
