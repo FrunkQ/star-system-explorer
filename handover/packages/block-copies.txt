@@ -69,12 +69,6 @@ sse.shield.cutoff crates/sse-field/src/lib.rs
 sse.shield.ground_share crates/sse-field/src/lib.rs
 sse.shield.space_share crates/sse-field/src/lib.rs
 sse.star.magnetic_braking crates/sse-time/src/pair.rs
-sse.star.nova_ignition crates/sse-atoms/src/binary.rs
-sse.star.nova_ignition crates/sse-time/src/pair.rs
-sse.star.nova_peak crates/sse-atoms/src/binary.rs
-sse.star.nova_peak crates/sse-time/src/pair.rs
-sse.star.white_dwarf_burning crates/sse-atoms/src/binary.rs
-sse.star.white_dwarf_burning crates/sse-time/src/pair.rs
 sse.surface.ice_share_from_density crates/sse-atoms/src/ice_ground.rs
 sse.surface.ice_share_from_density crates/sse-surface/src/ice_ground.rs
 sse.surface.open_ice_loss crates/sse-atoms/src/ice_ground.rs

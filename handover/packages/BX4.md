@@ -10,7 +10,7 @@ Thread "Draw binary mass transfer and flares" (29 Nov 2026), track BX (`handover
 | `sse.star.nova_peak` | Peak absolute magnitude −8.3 − 10 log(M/M☉), the days to fade three magnitudes 51.3 (M/M☉)^−½ ((M/M_Ch)^−⅔ − (M/M_Ch)^⅔)^{3/2}, and the peak's light (IAU zero point) | Livio 1992 |
 | `sse.star.white_dwarf_burning` | What a white dwarf keeps: nothing below half of Ṁ_cr = 0.75e-6 (M/M☉ − 0.40) M☉/yr (novae), all up to Ṁ_cr (steady burning), Ṁ_cr/Ṁ above (a wind) | Hachisu, Kato and Nomoto 1996; Nomoto et al. 2007; Yaron et al. 2005 |
 
-Rust copies in `sse_atoms::binary` (`nova_ignition`, `nova_peak`, `white_dwarf_burning`), held to the blocks by `nova_blocks_match_their_sums` and `white_dwarf_burning_block_matches_its_sum`. Those tests also check absolutely: the layer's weight over its area is the ignition pressure; Livio's −8.3 at one solar mass and 15.6 days; a 1.0 solar mass white dwarf burns steadily from 2.25e-7 to 4.5e-7 M☉/yr and keeps half at 9e-7. At these values a 1.35 solar mass white dwarf fed 1e-7 M☉/yr goes off every 20 years or so, as RS Ophiuchi does.
+The pair stepper runs these three blocks, held for its loop (`WhiteDwarfLaws` in `pair.rs`), so an edit to a block reaches the novae. Until 22 Dec 2026 it ran Rust copies of them in `sse_atoms::binary`; those are deleted (see "Off private Rust" below). Tests check the blocks absolutely: the layer's weight over its area is the ignition pressure; Livio's −8.3 at one solar mass and 15.6 days; a 1.0 solar mass white dwarf burns steadily from 2.25e-7 to 4.5e-7 M☉/yr and keeps half at 9e-7. At these values a 1.35 solar mass white dwarf fed 1e-7 M☉/yr goes off every 20 years or so, as RS Ophiuchi does.
 
 New kinds: `nova.ignition_mass`, `nova.recurrence_time`, `nova.peak_magnitude`, `nova.decline_time`, `nova.peak_luminosity`, `nova.kept_share`, `nova.regime`.
 
@@ -44,7 +44,7 @@ Between two rows the white dwarf fills its layer at that row's rate and goes off
 
 ## Checks
 
-- `cargo test -p sse-atoms nova white_dwarf_burning`.
+- `cargo test -p sse-atoms nova` and `cargo test -p sse-atoms white_dwarf_burning`.
 - `cargo test -p sse-time pair_tests`:
   - `a_fed_white_dwarf_flares_grows_and_explodes` (seen red without the wiring, and without the type Ia);
   - `novae_on_a_cataclysmic_variable_and_x_rays_from_a_black_hole` (absolute: the X-ray light is no more than the Eddington luminosity);
@@ -60,3 +60,13 @@ Fudge row: `docs/fudges/0300-.../sse-time-pair-rs-accretors-bx4-novae-and-x-rays
 - Nova pictures (the star close-up and the system view): next.
 - Retention by rate and mass from model grids; a hot white dwarf's radius; helium novae; dwarf novae (disc instability) and X-ray transients.
 - Novae for systems the flash layer has not aged: a population read (how many cataclysmic variables a region holds) waits on the binary fraction joining the stars.
+
+## Off private Rust (22 Dec 2026)
+
+Thread "Move novae off private Rust code". Alex, 22 Dec 11:19 UTC: "3 Yes", to "Novae moved off the private Rust code".
+
+- Deleted from `sse_atoms::binary`: `nova_ignition`, `nova_peak`, `white_dwarf_burning` and their shipped numbers. `compact_keeps`, `compact_takes` and `giving_now` run the blocks in force; a block that fails now stops the read with its reason.
+- Ten pairs print the same life stories before and after. The core golden did not move. In the `pairs` area golden six recurrence times moved by their last digit (1 part in 10^16), because the block multiplies R⁴ in another order; blessed, and the generator epoch raised by `2026-12-22-novae-by-their-blocks`.
+- `an_edit_to_a_nova_block_reaches_the_novae` ages one pair under edited blocks: twice the ignition pressure doubles every recurrence and layer, a peak a magnitude brighter shows in every nova, and a steady band with no floor leaves no novae. Seen red on the Rust copies.
+- Ledgers: block copies 82 to 76 pairs, Rust laws 1,020 to 1,019.
+- Still Rust: the pair stepper's other copies in the same file (Eddington rate, overflow rate, thermal timescale, gravitational wave decay, magnetic braking, kick jump) and the disc's two (`circularisation_radius`, `hot_spot`); they belong to RB4. The type Ia mass and "below the band nothing is kept" are as they were.

@@ -695,6 +695,102 @@ fn novae_on_a_cataclysmic_variable_and_x_rays_from_a_black_hole() {
     assert!(x.numbers["kept_share"] <= 1.0);
 }
 
+/// The novae run by their blocks: a pack whose nova blocks carry other
+/// numbers changes the novae of an aged pair. Twice the ignition pressure
+/// gathers twice the layer and takes twice as long; a peak a magnitude
+/// brighter is so in every nova; and with the steady band's floor taken to
+/// zero nothing the white dwarf is fed is slow enough to go off at all.
+#[test]
+fn an_edit_to_a_nova_block_reaches_the_novae() {
+    let base: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packs/base-physics/pack.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    // Set a named number (`models`) of a formula block, wherever the pack holds
+    // it, with a worked example of the edited sum (each is run on load).
+    fn set(
+        v: &mut serde_json::Value,
+        id: &str,
+        name: &str,
+        to: f64,
+        example: &serde_json::Value,
+    ) -> usize {
+        match v {
+            serde_json::Value::Object(o) => {
+                if o.get("id").and_then(|i| i.as_str()) == Some(id) && o.contains_key("models") {
+                    o["models"][name]["value"] = to.into();
+                    o["equation"]["examples"] = serde_json::json!([example]);
+                    return 1;
+                }
+                o.values_mut().map(|v| set(v, id, name, to, example)).sum()
+            }
+            serde_json::Value::Array(a) => {
+                a.iter_mut().map(|v| set(v, id, name, to, example)).sum()
+            }
+            _ => 0,
+        }
+    }
+    let aged = |edits: &[(&str, &str, f64, serde_json::Value)]| {
+        let mut pack = base.clone();
+        for (id, name, to, example) in edits {
+            assert_eq!(
+                set(&mut pack["provides"]["formulas"], id, name, *to, example),
+                1
+            );
+        }
+        let pack = sse_pack::PackManifest::from_json(&pack.to_string()).unwrap();
+        let physics = std::sync::Arc::new(sse_physics::Physics::build(
+            &[pack],
+            None,
+            std::sync::Arc::default(),
+            std::sync::Arc::default(),
+        ));
+        sse_physics::with(&physics, physics.constants(), || {
+            two(2.0, 0.4, 1.0, 0.0, 1360.0, &[])
+        })
+    };
+    let novae = |l: &PairLine| -> Vec<Accretion> {
+        l.rows
+            .iter()
+            .filter_map(|r| r.accretion.clone())
+            .filter(|a| a.kind == "novae")
+            .collect()
+    };
+    let shipped = novae(&two(2.0, 0.4, 1.0, 0.0, 1360.0, &[]));
+    assert!(!shipped.is_empty());
+    let edited = novae(&aged(&[
+        (
+            "sse.star.nova_ignition",
+            "Pc",
+            4e18,
+            serde_json::json!({"M": 1.6e30, "R": 8.5e6, "Md": 3e15, "dM": 2.4570831399966393e27, "trec": 8.190277133322131e11}),
+        ),
+        (
+            "sse.star.nova_peak",
+            "a",
+            -9.3,
+            serde_json::json!({"M": 1.2e30, "Mb": -7.106753358394151, "t3": 7329758.168123094, "Lp": 2.097353552689299e+31}),
+        ),
+    ]));
+    assert_eq!(shipped.len(), edited.len());
+    for (s, e) in shipped.iter().zip(&edited) {
+        assert!((e.recurrence_yr / s.recurrence_yr - 2.0).abs() < 1e-9);
+        assert!((e.ignition_msun / s.ignition_msun - 2.0).abs() < 1e-9);
+        assert!((e.peak_magnitude - s.peak_magnitude + 1.0).abs() < 1e-9);
+    }
+    let none = aged(&[(
+        "sse.star.white_dwarf_burning",
+        "s",
+        0.0,
+        serde_json::json!({"M": 1.6e30, "Md": 1e14, "eta": 1, "regime": 1}),
+    )]);
+    assert!(novae(&none).is_empty());
+}
+
 /// BX4: the novae of a pair read between two ages: the spans with their
 /// recurrence, the first few dated, and how many in all.
 #[test]
