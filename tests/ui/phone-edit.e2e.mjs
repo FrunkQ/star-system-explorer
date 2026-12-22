@@ -12,7 +12,7 @@
 // - the landing buttons stop a finger's margin above the ruler;
 // - a tap during a walk's demonstration reaches the control.
 import assert from "node:assert/strict";
-import { desk, pinClock, view } from "./nav.mjs";
+import { desk, pinClock, view, openCard } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -113,8 +113,8 @@ try {
     assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), named.name, `a tap on ${named.name}'s name picks ${named.name}: ${JSON.stringify(named)}`);
     await small.close();
   }
-  // The landing site on a phone: scrolled to, the times of day and Land are above the stuck ruler, where a press
-  // reaches them (the wide screen's offset under its view controls once pushed them under it).
+  // The landing site on a phone (UF5): the site's card is a sheet over the foot of the map, opened by its tab. Scrolled
+  // to inside it, the times of day and Land are above the ruler, where a press reaches them.
   {
     const lc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const lp = await lc.newPage();
@@ -124,6 +124,7 @@ try {
     await lp.waitForTimeout(2000);
     await lp.locator(MARS).first().click({ button: "right", force: true });
     await lp.locator('[data-action="land"]').first().click();
+    await openCard(lp, 90000);
     await lp.waitForSelector("[data-landmark-row]", { timeout: 90000 });
     await lp.locator("[data-landmark-row]").first().click();
     await lp.waitForSelector("[data-land]", { timeout: 60000 });

@@ -73,6 +73,8 @@ export interface Manifest {
   /** State hash after the last entry (or after opening, with no entries). */
   state_hash: string;
   clock_yr: number;
+  /** The campaign's date in its own calendar, worded on the GM's machine (UF5): players read it, and never move it. */
+  clock_words?: string;
   data_views: string[];
   /** The seats this screen may know of: its own (V5: what it may ask for; the table is "table"). */
   seats: Seat[];
@@ -95,7 +97,7 @@ export type Wire =
   | { t: "manifest"; to: string; manifest: Manifest }
   | { t: "event"; run: string; to?: string; entry: LogEntry }
   /** Session state for screens: the clock, the data views granted, and (V10) the seats when the GM changes them. */
-  | { t: "state"; run: string; to?: string; clock_yr: number; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
+  | { t: "state"; run: string; to?: string; clock_yr: number; clock_words?: string; data_views: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }
   | { t: "beat"; run: string; seq: number; state_hash: string }
   | { t: "snapshot"; from: string; to?: string }
   | { t: "bye"; run: string }
@@ -454,7 +456,7 @@ export class GmHost {
   /** Requests being judged in the kernel just now (from, id), so a repeat is not judged twice. */
   readonly #judging = new Set<string>();
   #hub: Hub | null = null;
-  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
+  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "clock_words" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
   /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
   #reopenings = 0;
   #screens: Record<string, Shown> = {};
@@ -464,6 +466,7 @@ export class GmHost {
   readonly #log: LogEntry[] = [];
   #opening_hash: string;
   #clock: number;
+  #clockWords = "";
   #views: string[];
   /** Each screen in the room and the seat the GM's machine joined it as (never what a later message names). */
   readonly #players = new Map<string, string>();
@@ -641,19 +644,20 @@ export class GmHost {
   manifest(peer?: string): Manifest {
     const you = peer === undefined ? undefined : (this.#players.get(peer) ?? "table");
     const log = you === undefined ? structuredClone(this.#log) : this.#log.map((e) => this.#entryFor(e, you));
-    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
+    return { ...structuredClone(this.#base), log, state_hash: this.#hash(), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), data_views: [...this.#views], seats: this.#seatsFor(you), ...(you !== undefined ? { you } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(this.#party !== undefined ? { party: structuredClone(this.#party) } : {}), ...(Object.keys(this.#screens).length ? { screens: structuredClone(this.#screens) } : {}), ...(this.#layouts.length ? { layouts: structuredClone(this.#layouts) } : {}) };
   }
 
   /** The session clock, the data views players' screens may use, (V10) the seats and what the table is shown. */
-  setState(s: { clock_yr?: number; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }) {
+  setState(s: { clock_yr?: number; clock_words?: string; data_views?: string[]; seats?: Seat[]; shown?: Shown; party?: Json | null; screens?: Record<string, Shown>; layouts?: Json[] }) {
     if (s.screens) this.#screens = structuredClone(s.screens);
     if (s.layouts) this.#layouts = structuredClone(s.layouts);
     if (s.clock_yr !== undefined) this.#clock = s.clock_yr;
+    if (s.clock_words !== undefined) this.#clockWords = s.clock_words;
     if (s.data_views) this.#views = [...s.data_views];
     if (s.seats) this.#seats.splice(0, this.#seats.length, ...structuredClone(s.seats));
     if (s.shown) this.#shown = structuredClone(s.shown);
     if (s.party !== undefined) this.#party = s.party === null ? undefined : structuredClone(s.party);
-    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
+    const state = (seats?: Seat[], to?: string): Wire => ({ t: "state", run: this.#base.run, ...(to ? { to } : {}), clock_yr: this.#clock, ...(this.#clockWords ? { clock_words: this.#clockWords } : {}), data_views: [...this.#views], ...(seats ? { seats } : {}), ...(this.#shown ? { shown: structuredClone(this.#shown) } : {}), ...(s.party !== undefined ? { party: s.party === null ? null : structuredClone(s.party) } : {}), ...(s.screens ? { screens: structuredClone(this.#screens) } : {}), ...(s.layouts ? { layouts: structuredClone(this.#layouts) } : {}) });
     // New seats go to each screen as its own seat only; anything else goes to the room at once.
     if (!s.seats) return this.#hub?.send(state());
     for (const [peer, seat] of this.#players) this.#hub?.send(state(this.#seatsFor(seat), peer));
@@ -759,6 +763,7 @@ export class PlayerReplica {
   #seq = 0;
   #hash = "";
   #clock = 0;
+  #clockWords = "";
   #lastHeard = 0;
   #status: ReplicaStatus = { state: "joining" };
   #queue: Promise<void> = Promise.resolve();
@@ -777,6 +782,11 @@ export class PlayerReplica {
   onSession: (s: Session) => void = () => {};
   /** The state moved (an event or the clock): views should refresh. */
   onUpdate: () => void = () => {};
+
+  /** The campaign's date as the GM's machine words it; empty when it has not said. */
+  clockWords(): string {
+    return this.#clockWords;
+  }
 
   constructor(hub: Hub, open: (m: Manifest) => Promise<Session>, opts: { kernel: string; app: string; now: () => number; offlineAfterMs?: number }) {
     this.#hub = hub;
@@ -937,6 +947,7 @@ export class PlayerReplica {
       this.onUpdate();
     } else if (m.t === "state") {
       this.#clock = m.clock_yr;
+      this.#clockWords = m.clock_words ?? "";
       this.#session[GRANT_VIEWS](m.data_views);
       if (m.seats) this.#seats = structuredClone(m.seats);
       if (m.shown) this.#shown = structuredClone(m.shown);
@@ -983,6 +994,7 @@ export class PlayerReplica {
     this.#seq = man.log.length;
     this.#hash = hash;
     this.#clock = man.clock_yr;
+    this.#clockWords = man.clock_words ?? "";
     this.#seats = structuredClone(man.seats);
     this.#shown = man.shown ? structuredClone(man.shown) : undefined;
     this.#party = man.party === undefined ? undefined : structuredClone(man.party);

@@ -10,11 +10,14 @@
   the camera or the lens gains reaches here with it. A pose about a world this screen cannot place (not known, or its
   size not known) is refused by the port and the screen keeps its own framing, saying why. The lens is drawn only by
   True, which this screen does not draw yet: it says which lens the GM sent.
+
+  In the one frame (UF5) the player may choose their own view with the frame's chips where the dial gives them that
+  (Adjust and above); it stands until the GM sends another, and the frame prints the words.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { subjectName, viewOptions, type PlayerContext, type PlayerScene, type ViewPort } from "../../../ui-contract/src/index.ts";
-  import { SYSTEM_CHART_CONTROLS } from "../../system-chart/src/controls.ts";
+  import { subjectName, viewOptions, type PlayerContext, type PlayerScene, type ViewChoice, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { SEAT_SYSTEM_CONTROLS, SYSTEM_CHART_CONTROLS } from "../../system-chart/src/controls.ts";
   import System3D from "./System3D.svelte";
   import { fromPlayerScene } from "./bodies.ts";
 
@@ -27,7 +30,14 @@
     return s && "scope" in s ? s : null;
   });
   // The sent view choice as the GM's chart resolves it; nothing sent, the stage's own defaults.
-  const viewed = $derived(sent?.view ? viewOptions(SYSTEM_CHART_CONTROLS, sent.view) : null);
+  const own = $derived(ctx.view?.() ?? null);
+  const viewed = $derived(own ? viewOptions(SEAT_SYSTEM_CONTROLS, own) : sent?.view ? viewOptions(SYSTEM_CHART_CONTROLS, sent.view) : null);
+  // Before anything is sent or chosen the stage is turned freely: the chips say so.
+  const FREE: ViewChoice = { style: "3d", seen: "free", scale: "readable", hud: true };
+  const SPREAD = "positions round each ring are spread for display";
+  $effect(() => {
+    ctx.frame?.({ words: `${star ? subjectName(star) : "The system"} in 3D, by the distances you know; ${SPREAD}.`, controls: SEAT_SYSTEM_CONTROLS, view: sent?.view ?? FREE });
+  });
   const shownView = $derived(viewed?.shown ?? null);
   // A lens other than the eye's: True draws it, and this screen draws no True yet.
   const lensNote = $derived(viewed && viewed.lensOn && viewed.lens.mode !== "symbols" && viewed.lens.mode !== "eye" ? `Sent seen through ${viewed.lens.name}; this screen draws what the eye sees.` : "");

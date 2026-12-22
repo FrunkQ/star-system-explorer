@@ -32,7 +32,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
-  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
@@ -54,17 +54,17 @@
   const hud = $derived(watching ? true : shown.hud);
   /**
    * One element of the one HUD list (design 19.3, UF4), ticked one by one over every style. A seat draws everything the
-   * GM's screen would, as before (its own HUD comes with the players' frame, UF5).
+   * GM's screen would: it follows the landing and has no chips of its own here.
    */
   const el = (id: string): boolean => watching || hudOn(SURFACE_CONTROLS, ctx!.workspace.view ?? DEFAULT_VIEW, shown.hud, id);
-  // The one frame (UF4): the GM's Ground level fills the frame's picture, its site card is the info panel and its words
-  // and scale are the frame's. A seat's screen keeps its own page until the players' frame (UF5).
-  const framed = !watching;
+  // The one frame (UF4): the Ground level fills the frame's picture, its site card is the info panel and its words and
+  // scale are the frame's. A seat's screen is in it too (UF5) wherever its host hands the part a frame.
+  const framed = untrack(() => !watching || !!follow?.frame);
   let picW = $state(0);
   let picH = $state(0);
-  let cardOpen = $state(true);
+  let cardOpen = $state(!onPhone());
   /** The card's room on the right when it is open beside the picture (InfoPanel is at most 360 px, 12 px in). */
-  const cardRoom = $derived(framed && cardOpen && picW >= 900 ? 384 : 0);
+  const cardRoom = $derived(framed && (!watching || follow?.own_card) && cardOpen && picW >= 900 ? 384 : 0);
   // The party's ship (party.ts) is offered first as the lander when it is at this world.
   const party = $derived(watching ? null : (ctx!.workspace.party ?? null));
   const partyHere = $derived(party && subject && party.at === subject.address ? party : null);
@@ -317,8 +317,13 @@
     const lon = -180 + (360 * (e.clientX - r.left)) / r.width;
     const lat = 90 - (180 * (e.clientY - r.top)) / r.height;
     site = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, label: "" };
+    cardOpen = true;
   }
-  const pickLandmark = (l: Landmark) => void (!watching && (site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name }));
+  const pickLandmark = (l: Landmark) => {
+    if (watching) return;
+    site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
+    cardOpen = true;
+  };
   const worst = $derived(plan ? (plan.hazards.some((h) => h.level === "danger") ? "danger" : plan.hazards.some((h) => h.level === "caution") ? "caution" : "ok") : "");
   const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "N" : "S"}`;
   const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "E" : "W"}`;
@@ -1842,8 +1847,12 @@
   // ── The one frame (UF4): the words line, the scale bar, Home, the Depths, and the campaign's own clock ────────────
   const choosing = $derived(phase === "choose" || phase === "loading");
   const grounded = $derived(phase === "flying" || phase === "down");
+  // On a phone the site's card is a sheet over the picture: it goes once the way down begins, so the landing is seen.
+  $effect(() => {
+    if (grounded) untrack(() => onPhone() && (cardOpen = false));
+  });
   /** The world's map drawn as large as the picture allows beside the card (it is twice as wide as it is high). */
-  const mapPx = $derived(framed && picW > 0 && picH > 0 ? Math.max(240, Math.min(picW - cardRoom - 96, 2 * (picH - 64))) : 0);
+  const mapPx = $derived(framed && picW > 0 && picH > 0 ? Math.max(240, Math.min(picW - cardRoom - (onPhone() ? 24 : 96), 2 * (picH - 64))) : 0);
   /**
    * The scale bar. On the world's map: the equator's length over the map's width (an equal-angle map holds that scale
    * along the equator only, and the words say so). On the ground: metres a pixel where the middle of the picture meets
@@ -1876,7 +1885,7 @@
     if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;
     if (!tiles) return `Reading ${subject.label}'s surface…`;
     if (choosing) {
-      const where = site ? `${site.label || "This spot"}, ${fmtLat(site.lat)}, ${fmtLon(site.lon)}: ${plan ? (DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict) : planning ? "planning the descent" : "chosen"}.` : `Where to land on ${subject.label}: pick a landmark, or press anywhere on the map.`;
+      const where = site ? `${site.label || "This spot"}, ${fmtLat(site.lat)}, ${fmtLon(site.lon)}: ${plan ? (DESCENT_VERDICT_WORDS[plan.verdict] ?? plan.verdict) : planning ? "planning the descent" : "chosen"}.` : watching ? `The game master is choosing where to land on ${subject.label}.` : `Where to land on ${subject.label}: pick a landmark, or press anywhere on the map.`;
       return `${where} The scale holds along the equator.`;
     }
     const at = site ? `${site.label ? `${site.label}, ` : ""}${fmtLat(site.lat)}, ${fmtLon(site.lon)}` : subject.label;
@@ -1888,11 +1897,14 @@
     walk = { ...walk, yaw: Math.PI / 2, pitch: -0.05 };
   };
   $effect(() => {
-    if (!framed || !ctx) return;
+    if (!framed) return;
+    if (watching) return follow!.frame!({ words: show ? frameWords : "Waiting for the game master to send a landing.", refining: phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx });
+    if (!ctx) return;
     ctx.workspace.frame = { words: frameWords, refining: planning || phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx, time: null, campaignClock: true, ...(phase === "down" ? { home: goHome } : {}), ...(inside ? { depths: true } : {}) };
   });
   $effect(() => () => {
     if (framed && ctx) ctx.workspace.frame = null;
+    if (watching) follow?.frame?.(null);
   });
   const cardKind = $derived(grounded ? (phase === "flying" ? "Landing" : "On the ground") : "Landing site");
 </script>
@@ -2055,13 +2067,13 @@
     </div>
   {/if}
   </div>
-  {#if framed && subject && subject.kind !== "star" && !inside && !failed && tiles}
+  {#if framed && (!watching || follow?.own_card) && subject && subject.kind !== "star" && !inside && !failed && tiles}
     <!-- The site's card (UF4): where to land and its verdict, then, once down, the hour and how the ground is drawn. -->
     <div class="card-at">
       <InfoPanel kind={cardKind} name={site?.label || (grounded ? subject.label : `Where to land on ${subject.label}`)} open={cardOpen} onopen={(o) => (cardOpen = o)}>
         {@render siteCard()}
         {#if grounded}
-          <section class="times" data-times>{@render hourControls()}</section>
+          {#if !watching}<section class="times" data-times>{@render hourControls()}</section>{/if}
           {@render groundNote()}
         {/if}
       </InfoPanel>
@@ -2140,46 +2152,18 @@
     width: max-content;
     max-width: calc(100% - 200px);
   }
-  .card-at {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
-    z-index: 2;
-  }
-  .card-at > :global(*) {
-    pointer-events: auto;
-  }
   .card-at .verdict,
   .card-at .times,
   .card-at .note {
     margin-top: 10px;
   }
-  /* A phone (UF5 makes the sheets): the picture keeps most of the screen and the card follows it in the page. */
   @media (max-width: 760px) {
-    .surface.framed {
-      position: static;
-    }
-    .framed .picture {
-      position: relative;
-      height: 62dvh;
-    }
     .framed .choose,
     .framed .arriving {
       padding: 12px;
     }
     .framed .walk {
       max-width: calc(100% - 24px);
-    }
-    /* The frame's scale bar sits at the page's foot on a phone: the card ends clear of it, so Land is never under it. */
-    .card-at {
-      position: static;
-      display: block;
-      padding: 12px 12px 48px;
     }
   }
   .choose {
@@ -2191,6 +2175,11 @@
   @media (max-width: 760px) {
     .choose {
       grid-template-columns: 1fr;
+    }
+    /* The map lies above the site's sheet, clear of the tabs. */
+    .framed .choose {
+      align-content: start;
+      padding-top: 64px;
     }
   }
   .arriving {

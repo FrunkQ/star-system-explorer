@@ -1688,7 +1688,7 @@
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
-    if (share?.state.link) share.setClock(campaignYr);
+    if (share?.state.link) share.setClock(campaignYr, dateWords(ws.time!.now_s, clockCalendar, true));
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
   // campaign shifted to another system's present); play and the Play desk's clock set its rate.
@@ -1717,6 +1717,12 @@
     const r = await drive("date", { when });
     return r.status === "refused" ? r.why : null;
   };
+  /** Planning ahead on Play (UF5, design 17.5): the time looked at moves, never the campaign, and stops with the star's life. */
+  function planAhead(seconds: number) {
+    const s = ws.time!.now_s + BigInt(seconds);
+    const last = atAge(ws.birth_s ?? PRESENT_S, scene.span_yr[1]);
+    ws.setClock?.(lookAt(ws.time!, s > last ? last : s));
+  }
   /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
@@ -2831,6 +2837,7 @@
     togglePhysics: () => (ws.screen = ws.screen === "physics" ? "system" : "physics"),
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     lookAtDate,
+    planAhead,
     openFind: () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
     openJourney,
     travel,
@@ -3219,7 +3226,7 @@
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
-        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
+        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} viewing={ws.time!.view_s} onlook={(s) => void drive("plan_ahead", { seconds: Number(s - ws.time!.now_s) })} /></div>
       {/if}
       <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
@@ -4069,8 +4076,36 @@
     }
     /* On a phone the level line is its own row under the bar, scrolling sideways (17.9; on Play, with Out and In: the
        stepper, three desks design section 8). */
+    /* A level in the one frame (UF5) is the whole screen, never a page to scroll: the picture takes what is left. */
     .app[data-framed]:not([data-filled]) {
-      grid-template-rows: auto auto auto auto auto;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .app[data-framed]:not([data-filled]) > :global(*) {
+      flex: none;
+    }
+    .app[data-framed]:not([data-filled]) > .middle {
+      display: grid;
+      flex: 1 1 0;
+      min-height: 0;
+    }
+    .app[data-framed] .ruler-side {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      white-space: nowrap;
+    }
+    .app[data-framed] .ruler-side > :global(*) {
+      flex: none;
+      flex-wrap: nowrap;
+    }
+    .app[data-framed] .status {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
     .app > .bar {
       flex-wrap: wrap;

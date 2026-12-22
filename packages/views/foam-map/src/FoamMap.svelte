@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
@@ -246,7 +246,7 @@
 
   // The one frame (UF2): the picture fills the stage and the card lies over its right edge; the frame is handed the
   // words, the scale, the time and Home through the workspace.
-  let cardOpen = $state(true);
+  let cardOpen = $state(!onPhone());
   let picW = $state(0);
   let picH = $state(0);
   // The flat slice sits square in the picture's shorter side; its side is the slice's.
@@ -284,7 +284,7 @@
       },
       home: () => {
         step = STEPS.length - 1;
-        cardOpen = true;
+        cardOpen = !onPhone();
       },
     };
   });
@@ -430,19 +430,6 @@
     vector-effect: non-scaling-stroke;
     stroke-opacity: 0.45;
   }
-  .card-at {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  .card-at > :global(*) {
-    pointer-events: auto;
-  }
   .seg {
     display: flex;
     flex-wrap: wrap;
@@ -503,19 +490,5 @@
   }
   p {
     margin: 0;
-  }
-  @media (max-width: 760px) {
-    .foam {
-      position: static;
-    }
-    .picture {
-      position: relative;
-      height: 62dvh;
-    }
-    .card-at {
-      position: static;
-      display: block;
-      padding: 12px;
-    }
   }
 </style>

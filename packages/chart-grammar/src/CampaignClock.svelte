@@ -8,6 +8,9 @@
   "Go to then". "Jump to a date…" opens the ordinary jump with a dialog that says where it lands and what it passes
   over. Both read the kernel's `happenings` reply (`ui-contract/src/due.ts`, package TP6), handed in by the shell;
   until that op exists the line says "Nothing due" and the dialog says nothing is marked on the way.
+  Planning ahead (UF5, one render engine design 17.5): the sprung shuttle after the steps winds the time looked at, not
+  the campaign: forward only, about a day, a month or a year a second by how far it is pushed, stopping where it is let
+  go. The players' screens stay at the campaign's now, and "Back to now" is one press.
   Presentation only: every step, every tick of Run ▸ and every jump is handed to `onstep` with the new campaign time,
   in whole seconds on the session clock's axis (TP3), so a jump of 14 days lands on the same minute at any age.
 -->
@@ -15,7 +18,7 @@
   import { untrack } from "svelte";
   import { motionMs } from "./motion.ts";
   import { DAY_S, YEAR_S, dateWords, defaultCalendar, spanWords, steps, type Calendar } from "./calendar.ts";
-  import { NO_HAPPENINGS, clockYears, passedWords, type DueTick, type Happenings } from "../../ui-contract/src/index.ts";
+  import { AHEAD_RATES, NO_HAPPENINGS, clockYears, lookAhead, shuttleNotch, passedWords, type DueTick, type Happenings } from "../../ui-contract/src/index.ts";
 
   let {
     campaignNow,
@@ -26,6 +29,8 @@
     passing,
     onstep,
     onrate,
+    viewing,
+    onlook,
   }: {
     /** The campaign's now, whole seconds on the session clock's axis (`sse.clock/2`'s `now_s`). */
     campaignNow: bigint;
@@ -42,6 +47,10 @@
     onstep?: (s: bigint) => void;
     /** How fast time passes while Run ▸ runs, campaign seconds per real second (0 when stopped): the picture's clock (CLK1) runs at it. */
     onrate?: (s_per_s: number) => void;
+    /** The time looked at; the campaign's now when nothing is planned. */
+    viewing?: bigint;
+    /** Look at another time; the campaign's now stays. Absent: no planning ahead here. */
+    onlook?: (s: bigint) => void;
   } = $props();
 
   const nowYr = $derived(clockYears(campaignNow));
@@ -89,6 +98,39 @@
 
   const words = $derived(dateWords(campaignNow, cal, moving));
 
+  // Planning ahead: wound a few times a second, the picture's clock running at the same rate between, as Run ▸ does.
+  const ahead = $derived(viewing !== undefined && viewing > campaignNow ? viewing : null);
+  let push = $state(0);
+  const notch = $derived(Math.max(0, shuttleNotch(push)));
+  let track: HTMLElement | undefined = $state();
+  const WIND_MS = 100;
+  $effect(() => {
+    const n = notch;
+    if (n === 0 || !onlook) return;
+    running = false;
+    const from = untrack(() => ({ now_s: campaignNow, view_s: viewing ?? campaignNow }));
+    const t0 = performance.now();
+    untrack(() => onrate?.(Number(AHEAD_RATES[n - 1])));
+    const id = setInterval(() => onlook?.(lookAhead(from, n, performance.now() - t0)), WIND_MS);
+    return () => {
+      clearInterval(id);
+      untrack(() => onrate?.(0));
+    };
+  });
+  function wind(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement;
+    if (e.type === "pointerdown") el.setPointerCapture(e.pointerId);
+    if (!track || !el.hasPointerCapture(e.pointerId)) return;
+    const r = track.getBoundingClientRect();
+    push = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  }
+  function windKey(e: KeyboardEvent) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    if (!e.repeat) push = Math.max(0, Math.min(1, push + (e.key === "ArrowRight" ? 1 : -1) / 3));
+  }
+  const letGo = () => (push = 0);
+
   // The due line. A tick pressed offers "Go to then", whole seconds on.
   let picked: DueTick | null = $state(null);
   const toYr = (s: bigint) => Number(s) / YEAR_S;
@@ -119,6 +161,16 @@
       {#each chips as s, i (s.id)}
         <button type="button" class="chip" class:rest={i > 0} data-clock-step={s.id} onclick={() => onstep?.(campaignNow + toS(s.yr))} title="Move the campaign on {spanWords(s.yr, cal)}; players' screens follow">+ 1 {s.label}</button>
       {/each}
+      {#if onlook}
+        <span class="ahead" class:rest={ahead === null} data-plan-ahead={ahead === null ? "" : "ahead"}>
+          <span class="due-label">Plan ahead</span>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex (the slider takes the arrow keys) -->
+          <span class="shuttle" bind:this={track} role="slider" tabindex="0" aria-label="Plan ahead: push to look further on, let go to stop there" aria-valuemin={0} aria-valuemax={3} aria-valuenow={notch} aria-valuetext={["still", "about a day a second", "about a month a second", "a year a second"][notch]} title="Push to look ahead, about a day, a month or a year a second; let go and it stops there. The campaign and the players' screens stay at now." onpointerdown={wind} onpointermove={wind} onpointerup={letGo} onpointercancel={letGo} onkeydown={windKey} onkeyup={letGo} onblur={letGo} data-ahead-shuttle={notch}>
+            <span aria-hidden="true">› » ⋙</span><span class="knob" style:left="{10 + push * 80}%" aria-hidden="true"></span>
+          </span>
+          {#if ahead !== null}<span class="looking" data-ahead-date>Looking at {dateWords(ahead, cal, true)}</span><button type="button" class="chip on" data-back-to-now onclick={() => onlook?.(campaignNow)}>Back to now</button>{/if}
+        </span>
+      {/if}
       <button type="button" class="chip more" aria-expanded={rest} data-clock-more onclick={() => (rest = !rest)} title={rest ? "Fewer clock controls" : "More clock controls: the other steps, Run, what is due and Jump to a date"}>{rest ? "×" : "…"}</button>
       <span class="run rest">
         <button type="button" class="chip" class:on={running} aria-pressed={running} data-clock-run onclick={() => (running = !running)} title={running ? "Stop the clock" : "Let time pass in the campaign"}>{running ? "Stop ❚❚" : "Run ▸"}</button>
@@ -230,6 +282,44 @@
     gap: 6px;
     margin-left: 8px;
   }
+  .ahead {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--sse-ink-muted);
+  }
+  .looking {
+    font-family: var(--sse-font-display);
+    font-size: 15px;
+    color: var(--sse-ink);
+  }
+  .shuttle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 30px;
+    box-sizing: border-box;
+    letter-spacing: 0.4em;
+    border: var(--sse-line) solid var(--sse-ink);
+    border-radius: 15px;
+    touch-action: none;
+    user-select: none;
+    cursor: ew-resize;
+  }
+  .knob {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 22px;
+    margin: -11px 0 0 -6px;
+    border-radius: 6px;
+    background: var(--sse-ink);
+    pointer-events: none;
+  }
   .due {
     display: inline-flex;
     align-items: center;
@@ -332,7 +422,8 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    .chip {
+    .chip,
+    .shuttle {
       min-height: 44px;
     }
     .clock:not([data-rest]) .rest {

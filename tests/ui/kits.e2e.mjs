@@ -6,7 +6,7 @@
 // palette chosen on the card recolours the screen. Desktop and phone sizes.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk } from "./nav.mjs";
+import { desk, openCard } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens } = cli();
@@ -63,6 +63,12 @@ try {
     await rc.locator("[data-role-kit]").selectOption(k.id);
     if (k.palette) await rc.locator(`[data-role-palette="${k.palette}"]`).click();
     for (const [n, p] of [["desktop", desktop], ["phone", phone]]) {
+      // The Atlas is a card beside the picture: on a phone, a sheet its tab opens (UF5), and it stays open from kit to kit.
+      // The Guide is a page of its own, with no picture for a card to sit beside.
+      if (n === "phone" && k.set !== "guide") {
+        await p.waitForFunction((look) => document.documentElement.dataset.theme === look, k.look, { timeout: 20000 });
+        await openCard(p);
+      }
       const atlas = p.locator(`[data-player-atlas="${k.edition}"][data-kit-set="${k.set}"]`);
       await atlas.waitFor({ timeout: 20000 });
       assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), k.look, `${k.id} ${n}: the kit's look`);

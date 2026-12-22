@@ -1,7 +1,7 @@
 // The session clock, sse.clock/2 (TP3): whole seconds everywhere, years only read from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAt, makeNow, reopenAt, stepBy } from "../src/clock.ts";
+import { AHEAD_RATES, CLOCK_SCHEMA, ageYears, atAge, clockElapsed, clockFromSave, clockPace, clockRate, clockSaved, clockStarting, clockYears, fromYears, lookAhead, lookAt, makeNow, reopenAt, stepBy } from "../src/clock.ts";
 import { PRESENT_S, fromPresent, sincePresent } from "../src/present.ts";
 import { YEAR_S } from "../src/intent.ts";
 
@@ -13,6 +13,18 @@ test("a jump of exactly 14 days from a star's age lands on the same second of th
   const c = stepBy(clockStarting(AGE + 2n * DAY + 99n * 60n), 14n * DAY);
   assert.equal(c.now_s - AGE, 16n * DAY + 99n * 60n);
   assert.equal(c.view_s, c.now_s);
+});
+
+test("planning ahead winds at a day, a month or a year a second, and never looks back past now (UF5)", () => {
+  const now = AGE + 5n * DAY;
+  const c = { now_s: now, view_s: now };
+  assert.equal(lookAhead(c, 1, 1000), now + DAY);
+  assert.equal(lookAhead(c, 2, 1000), now + 30n * DAY);
+  assert.equal(lookAhead(c, 3, 2000), now + 2n * YEAR_S);
+  assert.equal(lookAhead(c, 9, 1000), now + AHEAD_RATES[2], "a year a second is the most");
+  assert.equal(lookAhead(c, -2, 1000), now, "no way back");
+  assert.equal(lookAhead({ now_s: now, view_s: now - DAY }, 1, 0), now, "a time looked at before now starts from now");
+  assert.equal(lookAhead({ now_s: now, view_s: now + DAY }, 1, 500), now + DAY + DAY / 2n, "it goes on from where it was let go");
 });
 
 test("one-second steps stay distinct at the universe's present", () => {

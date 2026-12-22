@@ -25,7 +25,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { InfoPanel } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
@@ -404,14 +404,19 @@
     });
   });
   const planeT = $derived(`translate(${px(centre.x)} ${px(centre.fy)}) scale(1 ${Math.max(0.001, cosTilt)}) rotate(${px(-turn.yaw_deg)})`);
-  const choose = (g: NearGalaxy) => (picked = picked === g.address ? null : g.address);
+  const choose = (g: NearGalaxy) => {
+    picked = picked === g.address ? null : g.address;
+    if (picked) cardOpen = true;
+  };
 
   // The one frame (UF2): the card opens on a pick and closes to a tab; the words, the scale and the satellites' time go
   // to the frame. The scale is the page's only where it is seen from straight above (a tilted page has no one scale).
-  let cardOpen = $state(true);
+  let cardOpen = $state(!onPhone());
+  // The card opens on a pick. On a phone it is a sheet over the picture, so only a press opens it, never the level's own
+  // first pick.
   $effect(() => {
     void picked;
-    cardOpen = true;
+    if (!onPhone()) cardOpen = true;
   });
   let mapW = $state(0);
   let mapH = $state(0);
@@ -736,39 +741,11 @@
   .near.framed > .note {
     padding: 24px 24px 24px 80px;
   }
-  .card-at {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  .card-at > :global(*) {
-    pointer-events: auto;
-  }
   .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     margin: 8px 0;
-  }
-  @media (max-width: 760px) {
-    .near.framed {
-      position: static;
-    }
-    .near.framed .split,
-    .near.framed .map {
-      position: relative;
-      height: 62dvh;
-    }
-    .card-at {
-      position: static;
-      display: block;
-      padding: 12px;
-    }
   }
   /* On a journey: only the picture, filling the square the player gives it. */
   .near.journey,

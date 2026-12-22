@@ -61,6 +61,20 @@ export function lookAt(c: SessionClock, view_s: bigint): SessionClock {
   return { ...c, view_s };
 }
 
+/**
+ * Planning ahead on the Play desk (one render engine design 17.5): the shuttle's three rates, slowest first, universe
+ * seconds a second: about a day, a month and a year. A year a second is the most, and there is no way back past now.
+ */
+export const AHEAD_RATES: readonly [bigint, bigint, bigint] = [86_400n, 30n * 86_400n, YEAR_S];
+
+/** Where a wind ahead has got to: from the time looked at, at the notch's rate for so many milliseconds. A time looked at
+ * before the campaign's now starts from now: Play only looks ahead. */
+export function lookAhead(c: Pick<SessionClock, "now_s" | "view_s">, notch: number, ms: number): bigint {
+  const from = c.view_s > c.now_s ? c.view_s : c.now_s;
+  const rate = notch > 0 ? AHEAD_RATES[Math.min(3, Math.round(notch)) - 1]! : 0n;
+  return from + (rate * BigInt(Math.max(0, Math.round(ms)))) / 1000n;
+}
+
 /** Move the campaign's now to a date ("Make this now"); what is being looked at stays. */
 export function makeNow(c: SessionClock, now_s: bigint): SessionClock {
   return { ...c, now_s };

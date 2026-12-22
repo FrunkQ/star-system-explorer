@@ -1,7 +1,8 @@
 <!-- The frame's info panel (track UF1; one render engine design 14.11 and 17.9): the card of the one selected thing, in
      the chart style, over the right of the picture. It opens on a selection and closes to a small name tab, so the
      picture has the width; the tab opens it again. Its kind is a small line above its name; its sections follow. A
-     level's view fills it; the frame decides where it is and how it opens. -->
+     level's view fills it; the panel decides where it is and how it opens: over the right edge of the picture, or, on
+     a phone, as a sheet from the foot of the picture (17.9), which leaves the top of the picture in sight. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
@@ -21,6 +22,7 @@
   } = $props();
 </script>
 
+<div class="at" class:open>
 {#if open}
   <aside class="panel" aria-label={name} data-info-panel data-chart-overlay>
     <header>
@@ -35,8 +37,23 @@
 {:else}
   <button type="button" class="tab" data-panel-tab data-chart-overlay title="Open its card" onclick={() => onopen(true)}>{name} ‹</button>
 {/if}
+</div>
 
 <style>
+  .at {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+  .at > * {
+    pointer-events: auto;
+  }
   .panel {
     width: min(360px, calc(100vw - 32px));
     max-height: 100%;
@@ -93,5 +110,41 @@
     border: var(--sse-line) solid var(--sse-ink-muted);
     border-radius: var(--sse-radius);
     cursor: pointer;
+  }
+  /* A phone: closed, a name tab in the picture's top corner; open, a sheet from its foot, over the rail's tab and the
+     scale bar. The page itself never grows, so the chips and the time under the picture stay where they are. */
+  @media (max-width: 760px) {
+    .tab {
+      max-width: 60vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .at.open {
+      z-index: 6;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      justify-content: flex-end;
+    }
+    .panel {
+      width: 100%;
+      max-height: 66%;
+      border-width: var(--sse-line) 0 0;
+      border-radius: 0;
+      background: var(--sse-ground);
+      box-shadow: 0 -6px 18px rgb(0 0 0 / 0.14);
+      overscroll-behavior: contain;
+      scroll-padding: 60px 0 16px;
+    }
+    header {
+      position: sticky;
+      top: -10px;
+      z-index: 1;
+      margin: -10px -12px 6px;
+      padding: 8px 12px 6px;
+      background: var(--sse-ground);
+      border-bottom: var(--sse-line) solid var(--sse-rule);
+    }
   }
 </style>

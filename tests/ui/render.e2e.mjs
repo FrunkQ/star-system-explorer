@@ -13,7 +13,7 @@
 import "./chart-first.mjs";
 import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more, view } from "./nav.mjs";
+import { go, more, openCard, view } from "./nav.mjs";
 import { chromium, firefox, webkit, devices, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
@@ -67,6 +67,7 @@ async function openEarth(page) {
 
 const globe = (p) => p.locator("[data-body] [data-tier]");
 async function drawOn(page, tier) {
+  await openCard(page); // on a phone the card waits behind its name (UF5)
   const sel = page.getByLabel("Draw on");
   if (!(await sel.isVisible().catch(() => false))) await page.locator("[data-badge]").click();
   await sel.selectOption(tier);

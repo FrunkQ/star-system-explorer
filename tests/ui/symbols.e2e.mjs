@@ -8,7 +8,7 @@
 // symbols under their theme (no colour under the one-colour theme).
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { desk, go, more } from "./nav.mjs";
+import { desk, go, more, seatMore } from "./nav.mjs";
 import { ALL_THEMES } from "../../packages/skins/player/src/index.ts";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
@@ -134,6 +134,7 @@ try {
     await players.getByRole("group", { name: "Sensor data" }).getByRole("button", { name: "Scanned" }).click();
     const pmark = () => players.locator(".pchart [role=button][aria-label^='Tarn'] [data-mark]").getAttribute("data-mark");
     await players.waitForFunction(() => /band/.test(document.querySelector(".pchart [role=button][aria-label^='Tarn'] [data-mark]")?.getAttribute("data-mark") ?? ""));
+    await seatMore(players);
     await players.getByLabel("Symbols").selectOption({ label: "Colour-coded" });
     await players.getByLabel("Theme").selectOption("chart");
     assert.match(await pmark(), /#[0-9A-F]{6}/i, "colour under a full-colour theme");
