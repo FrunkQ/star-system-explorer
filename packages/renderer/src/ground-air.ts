@@ -533,9 +533,9 @@ export { adaptedKey };
  * by the shared tables; ground lit by the sun through the air, by the sky table, by any lamp (`lampAt`, lux per unit
  * sunlight), and seen through the air) and maps it to the adapted key above, against grey
  * level ground (0.18) under a 45° sun mapped to `day`. Without the star's illuminance (`lux`, per unit sunlight) the
- * key stays at day. Capped at a camera's range (camera.ts AUTO_RANGE).
+ * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -550,6 +550,12 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
     if (!l.hit) {
       skyRadiance(ga, z0, l.d, sun, S, 12);
       L = S[1]!;
+      // The night sky behind the air (`skyAt`: the band, the nebulae and the stars' mean, as drawn). Without it a look up
+      // on a moonless night met nothing at all, and Auto opened until the sky it had not counted was white (22 Dec 2026).
+      if (skyAt && l.d[2]! > 0) {
+        sunThrough(ga, z0, l.d[2]!, T);
+        L += skyAt(l.d) * T[1]!;
+      }
     } else {
       const h = l.hit;
       const muS = sun[2]!;

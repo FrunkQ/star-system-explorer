@@ -5,6 +5,7 @@
 import { constant } from "../../ui-contract/src/index.ts";
 import { skyRadiance, sunDirection, sunTransmittance } from "./surface-sky.ts";
 import { toSystem, type SystemFrame } from "./sky.ts";
+import { domeSample, type SkyDome } from "./sky-dome.ts";
 
 type V3 = [number, number, number];
 
@@ -75,6 +76,24 @@ export function siteSkyTurn(o: Omit<Parameters<typeof starsOverSite>[0], "stars"
   const axes: V3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const at = starsOverSite({ ...o, stars: axes.map((dir) => ({ dir, share: [0, 0, 0] as V3 })), frame: { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }, host_lsun: 1, orbit_m: constant("au") }).map((s) => s.dir);
   return [0, 1, 2].map((r) => at.map((d) => d[r]!) as V3) as [V3, V3, V3];
+}
+
+/**
+ * The night sky's own light along a direction over the site, before the air, per unit of the home star's light: what
+ * the camera's meter counts of a sky it is pointed at (green, as the meter reads). The drawn stars count as their mean
+ * over the sky (`on_ground`, their light on level ground, over π), and the dome (sky-dome.ts) as it is drawn there, by
+ * its turn and gain. Without a dome yet, `on_ground` alone, which then holds the whole sky's estimate.
+ */
+export function nightSkyAlong(on_ground: number, sky: { dome: Pick<SkyDome, "width" | "height" | "data">; turn: readonly (readonly [number, number, number])[]; gain: number } | null | undefined): (d: readonly number[]) => number {
+  const stars = on_ground / Math.PI;
+  if (!sky) return () => stars;
+  const { dome, turn: t, gain } = sky;
+  const rgb: [number, number, number] = [0, 0, 0];
+  return (d) => {
+    // Site to dome: the turn's transpose.
+    domeSample(dome, t[0]![0] * d[0]! + t[1]![0] * d[1]! + t[2]![0] * d[2]!, t[0]![1] * d[0]! + t[1]![1] * d[1]! + t[2]![1] * d[2]!, t[0]![2] * d[0]! + t[1]![2] * d[1]! + t[2]![2] * d[2]!, rgb);
+    return stars + rgb[1] * gain;
+  };
 }
 
 /** The home star's light at a world as a share of the Sun's from 1 au: what turns the sky's shares into the site's. */

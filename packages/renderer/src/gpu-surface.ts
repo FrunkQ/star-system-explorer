@@ -373,9 +373,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const DOME_GLOW_BELOW = -0.05;
   // The band, the galaxies and the nebulae behind the air (GpuDraw.skyDome): one picture, read in its own frame, dimmed
   // by the air along the line of sight as the stars are. Half floats hold it as a share of its brightest texel.
+  // The blank one is blended as the real one is: WebGPU keeps the sampler of the first picture bound, and a data texture's
+  // own is unblended, which drew every texel of the sky as a hard square there (seen on the PC, 22 Dec 2026).
+  const blended = (t: DataTexture) => {
+    t.magFilter = t.minFilter = LinearFilter;
+    t.wrapS = RepeatWrapping;
+    t.wrapT = ClampToEdgeWrapping;
+    t.needsUpdate = true;
+  };
   const blankDome = () => {
     const t = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType);
-    t.needsUpdate = true;
+    blended(t);
     return t;
   };
   let farTex = blankDome();
@@ -865,10 +873,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat((i & 3) === 3 ? 1 : data[i]! / farScale);
         farTex.dispose();
         farTex = new DataTexture(half, width, height, RGBAFormat, HalfFloatType);
-        farTex.magFilter = farTex.minFilter = LinearFilter;
-        farTex.wrapS = RepeatWrapping;
-        farTex.wrapT = ClampToEdgeWrapping;
-        farTex.needsUpdate = true;
+        blended(farTex);
         farNode.value = farTex;
       }
       uFarK.value = far ? far.gain * farScale : 0;

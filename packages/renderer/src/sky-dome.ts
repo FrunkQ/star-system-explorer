@@ -25,11 +25,15 @@ const SQUARE: Frame = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
 /** Square arcseconds in a steradian. */
 const ARCSEC2_PER_SR = (180 / Math.PI) ** 2 * 3600 ** 2;
 
-/** The glow is sampled every this many texels and laid between them (its own pixels are about 5 texels across). */
-const GLOW_STEP = 4;
+/** The glow is sampled at this many places round the sky and laid between them (its own pixels are 3.7 degrees across). */
+const GLOW_ACROSS = 128;
 
-/** The dome's width in texels: 512 by 256, 0.7 degrees a texel (1 MB on the GPU in half floats; the band is soft). */
-export const DOME_WIDTH = 512;
+/**
+ * The dome's width in texels: 1024 by 512, 0.35 degrees a texel (4 MB on the GPU in half floats). The band is soft and
+ * would do with half that; most nebulae are a degree or less across, and at 0.7 degrees a texel they were drawn as
+ * squares (seen on the PC, 22 Dec 2026).
+ */
+export const DOME_WIDTH = 1024;
 
 export interface SkyDome {
   key: string;
@@ -158,8 +162,7 @@ export function nebulaVeil(sky: KeptSky, width: number = DOME_WIDTH): NebulaVeil
   // The bake is linear in what lies behind (out = in · through + light), so black gives the light and white the rest.
   const light = new Float32Array(width * height * 4);
   const through = new Float32Array(width * height * 4).fill(1);
-  splatNebulae(sky, f, light, width, height, vSun, false);
-  splatNebulae(sky, f, through, width, height, vSun, false);
+  splatNebulae(sky, f, [{ data: light }, { data: through }], width, height, vSun);
   for (let i = 0; i < through.length; i++) through[i] = Math.max(0, Math.min(1, through[i]! - light[i]!));
   const veil = { width, height, light, through };
   veils.set(sky, veil);
@@ -262,9 +265,9 @@ export function skyDome(sky: KeptSky, frame: Frame | null = sky.frame, width: nu
   if (gv) {
     const lv = Float32Array.from(gv, (m) => toRad(m, vSun));
     const lb = gb ? Float32Array.from(gb, (m) => toRad(m, bSun)) : null;
-    // The glow's pixels are 3.7 degrees across (nside 16), so it is sampled on a grid GLOW_STEP texels apart and laid
-    // between by bilinear steps: a sixteenth of the lookups (the bake took a fifth of a second in Node, more in a page).
-    const S = GLOW_STEP;
+    // The glow's pixels are 3.7 degrees across (nside 16), so it is sampled on a grid GLOW_ACROSS wide and laid between
+    // by bilinear steps: a small share of the lookups (the bake took a fifth of a second in Node, more in a page).
+    const S = Math.max(1, w / GLOW_ACROSS);
     const gw = w / S + 1;
     const gh = h / S + 1;
     const grid = new Float32Array(gw * gh * 3);
@@ -307,8 +310,7 @@ export function skyDome(sky: KeptSky, frame: Frame | null = sky.frame, width: nu
   const galaxyShare = sky.galaxies ? splatGalaxies(sky, f, data, w, h, vSun) : 0;
   // The camera's copy first (the band and galaxies as baked so far), then each gets its own nebulae.
   const camera = sky.nebulae ? data.slice() : undefined;
-  if (camera) splatNebulae(sky, f, camera, w, h, vSun, true);
-  const nebulaShare = sky.nebulae ? splatNebulae(sky, f, data, w, h, vSun, false) : 0;
+  const nebulaShare = camera ? splatNebulae(sky, f, [{ data }, { data: camera, camera: true }], w, h, vSun) : 0;
   const dome: SkyDome = {
     key: `${sky.key}|${sky.galaxies ? "g" : "-"}${sky.nebulae ? "n" : "-"}|${fkey}`,
     width: w,
@@ -441,11 +443,53 @@ function meanOne(rgb: Float32Array, n: number): [number, number, number] {
 }
 
 /**
- * Each region from the kernel's list: its shell's dust dims what is already baked (the band and the galaxies behind
- * it), then its glow and haze are added, each normalised over the texels it lands on so its light is kept whole.
- * A shell smaller than a texel dims only the share of the texel it covers. Returns the light added.
+ * The share of the band's light that comes from beyond a distance, along a sight line in the galaxy's disc: starlight
+ * and dust spread evenly dim the far part by e^(-kd), so a cloud's dust hides only that share and the stars in front of
+ * it still glow. k is the solar neighbourhood's mean 1.8 mag/kpc in V (Whittet 2003, Dust in the Galactic Environment).
+ * An estimate for every place and direction (fudge row "A region's haze and dark rim").
  */
-function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: number, h: number, vSun: number, camera: boolean): number {
+const DISC_MAG_PER_PC = 1.8e-3;
+export const shareBeyond = (distance_pc: number): number => Math.exp((-DISC_MAG_PER_PC * Math.max(0, distance_pc)) / MAG_PER_TAU);
+
+/** A region narrower than this many texels in radius is drawn as a soft round spot: its shape cannot be shown. */
+const SPOT_TEXELS = 3;
+/** From this many texels in radius a region shows its whole structure; between the two it fades in. */
+const SHAPE_TEXELS = 6;
+/** A soft round spot that reaches nothing at q = 1. */
+const spot = (q: number): number => (q < 1 ? Math.exp(-3 * q * q) * (1 - q * q) ** 2 : 0);
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** How far a region's outline wanders from a circle, as a share of its radius: a glow's, and a shell's, whose swept
+ * front keeps its rim (decoration, from its seed). */
+const OUTLINE = 0.45;
+const SHELL_OUTLINE = 0.15;
+/** Where a point stands in a region with a ragged outline: 1 at the edge, which lies within the region's own radius. */
+function ragged(x: number, y: number, q: number, seed: number, outline: number): number {
+  const n = 0.5 * noise(x * 1.9 + 3.1, y * 1.9, seed + 41) + 0.3 * noise(x * 4.3, y * 4.3 + 5.7, seed + 42) + 0.2 * noise(x * 9.1 + 1.3, y * 9.1, seed + 43);
+  return q * (1 + 2 * outline * Math.max(0, n - 0.2));
+}
+/**
+ * Threads of brighter gas over the wisps: ridges of two octaves of noise, their places bent by a third and each turned
+ * off the noise's own lattice, whose lines showed as a grid. Decoration, as the wisps are.
+ */
+function threads(x: number, y: number, seed: number): number {
+  const bx = x + 1.1 * (noise(x * 0.9 + 5.3, y * 0.9, seed + 61) - 0.5);
+  const by = y + 1.1 * (noise(x * 0.9, y * 0.9 + 8.7, seed + 62) - 0.5);
+  const a = 1 - Math.abs(2 * noise(0.86 * bx + 0.51 * by, 0.86 * by - 0.51 * bx + 2.9, seed + 51) - 1);
+  const b = 1 - Math.abs(2 * noise(2.1 * bx - 1.7 * by + 4.1, 2.1 * by + 1.7 * bx, seed + 52) - 1);
+  return wisps(x, y, seed) * (0.35 + 0.9 * a * a * (0.4 + 0.9 * b * b));
+}
+
+/**
+ * Each region from the kernel's list: its shell's dust dims what is already baked and lies beyond it (`shareBeyond` of
+ * the band and the galaxies), then its glow and haze are added, each normalised over the texels it lands on so its
+ * light is kept whole. Its outline and wisps are decoration. A region too small for the dome to shape is a soft round
+ * spot, its dust hiding as much light as its own face does. The shapes are worked once and laid into every `into` (the
+ * eye's and the camera's differ only in light and colour). Returns the eye's light added.
+ */
+function splatNebulae(sky: KeptSky, f: SystemFrame, into: readonly { data: Float32Array; camera?: boolean }[], w: number, h: number, vSun: number): number {
   const nb = sky.nebulae!;
   const texel = Math.PI / h;
   let total = 0;
@@ -453,25 +497,30 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numbe
   const glowW: number[] = [];
   const hazeW: number[] = [];
   const dims: number[] = [];
+  const spots: number[] = [];
   const deg = Math.PI / 180;
+  const shareOf = (mag: number) => (mag < 90 ? 10 ** (-0.4 * (mag - vSun)) : 0);
   for (let n = 0; n < nb.n; n++) {
     const dg: V3 = [nb.dir[n * 3]!, nb.dir[n * 3 + 1]!, nb.dir[n * 3 + 2]!];
     const d = toSystem(f, dg);
     const north = toSystem(f, tangent(dg, [0, 0, 1]) ?? tangent(dg, [1, 0, 0])!);
     const east = cross(north, d);
     const rShell = nb.shell_radius_deg[n]! * deg;
-    const rGlow = nb.glow_radius_deg[n]! * deg;
     const tauWall = nb.shell_a_v[n]! / MAG_PER_TAU;
-    const gMag = (camera ? nb.glow_camera_mag : nb.glow_mag)[n]!;
-    const hMag = (camera ? nb.haze_camera_mag : nb.haze_mag)[n]!;
-    const glowShare = gMag < 90 ? 10 ** (-0.4 * (gMag - vSun)) : 0;
-    const hazeShare = hMag < 90 ? 10 ** (-0.4 * (hMag - vSun)) : 0;
+    const glows = nb.glow_mag[n]! < 90 || nb.glow_camera_mag[n]! < 90;
+    const hazes = nb.haze_mag[n]! < 90 || nb.haze_camera_mag[n]! < 90;
     const seed = nb.seed[n]! | 0;
     const shellGlow = nb.glow_shell?.[n] === 1;
-    // Never narrower than about a texel, so a small region still lands on one.
-    const gR = Math.max(rGlow, 0.8 * texel);
-    const sR = Math.max(rShell, 0.8 * texel);
-    const reach = Math.max(gR, sR) * 1.05;
+    const gR = Math.max(nb.glow_radius_deg[n]! * deg, SPOT_TEXELS * texel);
+    const sR = Math.max(rShell, SPOT_TEXELS * texel);
+    const gShape = smooth(SPOT_TEXELS, SHAPE_TEXELS, gR / texel);
+    const sShape = smooth(SPOT_TEXELS, SHAPE_TEXELS, sR / texel);
+    // Only as far as something is drawn: many regions' gas is dark, and reaches over half the sky.
+    const reach = Math.max(glows ? gR : 0, hazes || tauWall > 0 ? sR : 0);
+    if (!(reach > 0)) continue;
+    const beyond = shareBeyond(nb.distance_pc[n]!);
+    // A spot's dust: as much light hidden as the shell's own face hides (4 walls' worth, its volume over its face).
+    const hides = Math.PI * rShell * rShell * (1 - Math.exp(-4 * tauWall));
     const theta = Math.acos(Math.max(-1, Math.min(1, d[1])));
     const phi = Math.atan2(d[2], -d[0]);
     const j0 = Math.max(0, Math.floor(((Math.PI - theta - reach) / Math.PI) * h));
@@ -483,8 +532,10 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numbe
     glowW.length = 0;
     hazeW.length = 0;
     dims.length = 0;
+    spots.length = 0;
     let gSum = 0;
     let hSum = 0;
+    let spotSum = 0;
     for (let j = j0; j <= j1; j++) {
       const sr = texelSr(j, w, h);
       for (let k = 0; k < Math.min(wide, w); k++) {
@@ -496,49 +547,65 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numbe
         const y = dot(t, north) / along;
         const p = Math.hypot(x, y);
         if (p > reach) continue;
+        let gw = 0;
         const gq = p / gR;
-        const sq = p / sR;
-        // A ball glows most through its middle; a thin shell (a planetary nebula, a remnant's front) at its rim.
-        const depth = shellGlow ? shellPath(gq) : Math.sqrt(1 - gq * gq);
-        const gw = glowShare > 0 && gq < 1 ? depth * wisps((x / gR) * 2.5, (y / gR) * 2.5, seed) * sr : 0;
-        const hw = hazeShare > 0 && sq < 1 ? shellPath(sq) * wisps((x / sR) * 3, (y / sR) * 3, seed + 11) * sr : 0;
-        // Dust: the shell's optical depth along this sight line, through both walls; a shell under a texel dims
-        // only the share of the texel it covers, by its mean depth (4 walls' worth, the shell's volume over its face).
-        let dim = 1;
-        if (tauWall > 0 && sq < 1) {
-          // The dust in wisps too (decoration: the mean depth is the kernel's).
-          dim = rShell >= texel ? Math.exp((-tauWall * shellPath(sq) * wisps((x / sR) * 3, (y / sR) * 3, seed + 23)) / SHELL_DEPTH) : 1 - Math.min(1, (Math.PI * rShell * rShell) / sr) * (1 - Math.exp(-4 * tauWall));
+        if (glows && gq < 1) {
+          gw = (1 - gShape) * spot(gq);
+          if (gShape > 0) {
+            const q = ragged(x / gR, y / gR, gq, seed, shellGlow ? SHELL_OUTLINE : OUTLINE);
+            // A ball glows most through its middle; a thin shell (a planetary nebula, a remnant's front) at its rim.
+            if (q < 1) gw += gShape * (shellGlow ? shellPath(q) : Math.sqrt(1 - q * q)) * (1 - smooth(shellGlow ? 0.82 : 0.15, 1, q)) * (1 - smooth(0.85, 1, gq)) * threads((x / gR) * 2.5, (y / gR) * 2.5, seed);
+          }
+          gw *= sr;
         }
-        if (gw <= 0 && hw <= 0 && dim >= 1) continue;
+        let hw = 0;
+        // Dust: the shell's optical depth along this sight line, through both walls.
+        let hidden = 0;
+        const sq = p / sR;
+        if (sq < 1) {
+          const round = (1 - sShape) * spot(sq);
+          let path = 0;
+          if (sShape > 0) {
+            const q = ragged(x / sR, y / sR, sq, seed + 7, SHELL_OUTLINE);
+            if (q < 1) path = shellPath(q) * (1 - smooth(0.82, 1, q)) * (1 - smooth(0.85, 1, sq));
+          }
+          if (hazes) hw = (round + (path > 0 ? sShape * path * threads((x / sR) * 3, (y / sR) * 3, seed + 11) : 0)) * sr;
+          if (tauWall > 0) {
+            // The dust in wisps too (decoration: the mean depth is the kernel's).
+            if (path > 0) hidden = sShape * (1 - Math.exp((-tauWall * path * wisps((x / sR) * 3, (y / sR) * 3, seed + 23)) / SHELL_DEPTH));
+            spotSum += spot(sq) * sr;
+          }
+        }
+        if (gw <= 0 && hw <= 0 && hidden <= 0 && !(tauWall > 0 && sq < 1)) continue;
         cells.push(j * w + i);
         glowW.push(gw);
         hazeW.push(hw);
-        dims.push(dim);
+        dims.push(hidden);
+        spots.push(tauWall > 0 ? spot(sq) : 0);
         gSum += gw;
         hSum += hw;
       }
     }
-    // A shell under a texel lands on one texel only.
-    if (rShell < texel && cells.length > 1) {
-      let best = 0;
-      let bestW = -1;
-      for (let c = 0; c < cells.length; c++) if (1 - dims[c]! > bestW) ((bestW = 1 - dims[c]!), (best = c));
-      for (let c = 0; c < cells.length; c++) if (c !== best) dims[c] = 1;
+    // What the dust leaves of the light behind: the shaped part, and the spot's share now that its sum is known.
+    const each = spotSum > 0 ? ((1 - sShape) * hides) / spotSum : 0;
+    for (let c = 0; c < dims.length; c++) dims[c] = 1 - beyond * Math.min(1, dims[c]! + each * spots[c]!);
+    for (const { data, camera } of into) {
+      const glowShare = shareOf((camera ? nb.glow_camera_mag : nb.glow_mag)[n]!);
+      const hazeShare = shareOf((camera ? nb.haze_camera_mag : nb.haze_mag)[n]!);
+      // The kernel's colours are of unit luminance; the stars' tints (and so the dome's) have a channel mean of 1.
+      const gr = meanOne(camera ? nb.glow_camera_rgb : nb.glow_rgb, n);
+      const hr = meanOne(camera ? nb.haze_camera_rgb : nb.haze_rgb, n);
+      for (let c = 0; c < cells.length; c++) {
+        const sr = texelSr(Math.floor(cells[c]! / w), w, h);
+        const o = cells[c]! * 4;
+        const g = gSum > 0 ? (Math.PI * glowShare * glowW[c]!) / gSum / sr : 0;
+        const hz = hSum > 0 ? (Math.PI * hazeShare * hazeW[c]!) / hSum / sr : 0;
+        for (let k = 0; k < 3; k++) data[o + k] = data[o + k]! * dims[c]! + g * gr[k]! + hz * hr[k]!;
+        data[o + 3] = 1;
+      }
     }
-    // The kernel's colours are of unit luminance; the stars' tints (and so the dome's) have a channel mean of 1.
-    const gr = meanOne(camera ? nb.glow_camera_rgb : nb.glow_rgb, n);
-    const hr = meanOne(camera ? nb.haze_camera_rgb : nb.haze_rgb, n);
-    for (let c = 0; c < cells.length; c++) {
-      const row = Math.floor(cells[c]! / w);
-      const sr = texelSr(row, w, h);
-      const o = cells[c]! * 4;
-      const g = gSum > 0 ? (Math.PI * glowShare * glowW[c]!) / gSum / sr : 0;
-      const hz = hSum > 0 ? (Math.PI * hazeShare * hazeW[c]!) / hSum / sr : 0;
-      for (let k = 0; k < 3; k++) data[o + k] = data[o + k]! * dims[c]! + g * gr[k]! + hz * hr[k]!;
-      data[o + 3] = 1;
-    }
-    if (gSum > 0) total += glowShare;
-    if (hSum > 0) total += hazeShare;
+    if (gSum > 0) total += shareOf(nb.glow_mag[n]!);
+    if (hSum > 0) total += shareOf(nb.haze_mag[n]!);
   }
   return total;
 }
