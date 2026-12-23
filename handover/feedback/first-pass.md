@@ -137,6 +137,13 @@ Examples of the register:
 - Follow that repository's own rules: SSE4 `CLAUDE.md` and `handover/START-HERE.md` (merge with every cloud check
   green on the head and "PC GPU" not red; it need not have run yet); SSE3 `CLAUDE.md` (its own worktree off `origin/beta`, version bump,
   changelog line); Explorers its own `CLAUDE.md`.
+- **Tars merges his own small fixes** (Alex, 23 Dec 2026: "yes to all", to the coordinator's "Tars merges its own small
+  green fixes from now on"). Once the checks above are green and there is no conflict, the run that opened the pull
+  request merges it, without asking. The schedule's stored prompt still says "never merge"; it was written before this
+  answer, and a thread cannot edit it. Only for a small fix this loop made: never red, never another thread's pull
+  request, never SSE3 `beta` to production, and anything larger than small still waits for Alex.
+- SSE3 fixes merge into `beta`, which is not its default branch, so GitHub does not close the report: Tars closes it
+  once the beta site has deployed.
 - The pull request says `Fixes FrunkQ/<repo>#<n>` for each report, so merging closes it. Any thread that fixes a
   report does the same, so the next run finds it (section 1, step 3) whoever made the fix.
 - **Thank the reporter and say what it was** (Alex, 17 Dec 2026). When a report closes by a merged fix, label it
