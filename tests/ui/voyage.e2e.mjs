@@ -9,6 +9,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, orbitsInALine, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -24,7 +25,7 @@ try {
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "voyages");
-    // The map (the place picker's default picture) draws the course the flight computer shows, flat and in True, and a
+    // The map (the place picker's default picture) draws the course the flight computer shows, flat and in True (3D in the cloud), and a
     // press there picks a world without framing it, so the course stays in view (FL3: the trailer filmed none).
     await gm.locator("[data-pick-map] path.course[data-course]").waitFor({ timeout: 60000 });
     await orbitsInALine(gm);
@@ -34,7 +35,7 @@ try {
       collectErrors(tp, errors);
       await startAt(tp, base);
       await tp.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-      await view(tp, "View style", "True");
+      await view(tp, "View style", TRUE ? "True" : "3D");
       await go(tp, "voyages");
       const map3d = tp.locator("[data-pick-map] [aria-roledescription='3D chart']");
       await tp.locator("[data-pick-map] [aria-roledescription='3D chart'][data-course]").waitFor({ timeout: 60000 });

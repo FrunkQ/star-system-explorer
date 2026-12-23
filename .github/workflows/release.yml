@@ -3,8 +3,9 @@ name: release
 # (Worker star-system-explorer-production, starsystemx.com from the cutover) is built by Cloudflare from the `release`
 # branch, and only this workflow moves it.
 # A release is a v4.x.y tag (for example v4.0.0-alpha.1), pushed or made with a GitHub release, on Alex's word.
-# It goes out only if the tagged commit is on main and a ci run on main for that very commit passed. Pointing
-# `release` at an older tag rolls production back. This workflow builds and tests nothing itself: ci.yml does that.
+# It goes out only if the tagged commit is on main, a ci run on main for that very commit passed, and Alex's PC passed its
+# True tests on it (the commit status "PC GPU"; the cloud never tests True, 22 Dec 2026). Pointing `release` at an older
+# tag rolls production back; a commit already released is not asked for the PC's pass again. This workflow builds and tests nothing itself: ci.yml does that.
 on:
   push:
     tags: ['v4.*']
@@ -12,6 +13,7 @@ on:
 permissions:
   contents: write
   actions: read
+  statuses: read
 
 concurrency:
   group: release
@@ -50,6 +52,21 @@ jobs:
           echo "$runs"
           if [ "$(echo "$runs" | jq '[.[] | select(.conclusion == "success")] | length')" = "0" ]; then
             echo "::error::no passing ci run on main for $SHA. Release a commit whose main run went green (each main run tests only the newest head)."
+            exit 1
+          fi
+      - name: the PC passed its True tests on this very commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          if git fetch -q origin release && git merge-base --is-ancestor "$SHA" FETCH_HEAD; then
+            echo "$SHA was released before: rolling back"; exit 0
+          fi
+          state=$(gh api "repos/${{ github.repository }}/commits/$SHA/status?per_page=100" --jq '[.statuses[] | select(.context == "PC GPU")][0].state // "none"')
+          echo "PC GPU on $SHA: $state"
+          if [ "$state" != "success" ]; then
+            echo "::error::True is not passed on the PC for $SHA (PC GPU: $state). Wait for the PC's run on main, or release a commit it has passed."
             exit 1
           fi
       - name: move the release branch to the tag

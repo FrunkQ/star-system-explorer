@@ -10,6 +10,9 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { cameraBox, go, view } from "./nav.mjs";
 import { chromium, devices, cli, collectErrors, serve, shooter } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const { screens } = cli();
 const server = await serve();

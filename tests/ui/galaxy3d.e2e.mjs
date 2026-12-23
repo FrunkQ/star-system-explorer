@@ -7,6 +7,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -31,38 +32,40 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-tier"), null, { timeout: 20000 });
   assert.equal(await g3d.getAttribute("data-look"), "3d");
   await shot(gm, "v9t-galaxy-3d");
-  // True: the galaxy in light; each band says what it maps.
-  await style("True").click();
-  await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-look") === "true");
   const tier = await g3d.getAttribute("data-tier");
-  // The notes say what each band maps; they fold behind About this picture, and one press opens them (7 Dec 2026).
-  assert.equal(await g3d.locator(".note").evaluate((n) => getComputedStyle(n).display), "none", "the notes start folded");
-  const about = g3d.locator("[data-chart-notes-open]");
-  await about.click();
-  await gm.locator("[data-galaxy-band='visible']").waitFor({ timeout: 20000 });
-  await shot(gm, "v9t-galaxy-true-visible");
-  for (const [b, id] of [["Infrared", "infrared"], ["Ultraviolet", "ultraviolet"], ["X-ray", "xray"], ["Radio", "radio"]]) {
-    await view(gm, "Lens", b);
-    await gm.locator(`[data-galaxy-band='${id}']`).waitFor({ timeout: 20000 });
-    await shot(gm, `v9t-galaxy-true-${id}`);
+  if (TRUE) {
+    // True: the galaxy in light; each band says what it maps.
+    await style("True").click();
+    await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-look") === "true");
+    // The notes say what each band maps; they fold behind About this picture, and one press opens them (7 Dec 2026).
+    assert.equal(await g3d.locator(".note").evaluate((n) => getComputedStyle(n).display), "none", "the notes start folded");
+    const about = g3d.locator("[data-chart-notes-open]");
+    await about.click();
+    await gm.locator("[data-galaxy-band='visible']").waitFor({ timeout: 20000 });
+    await shot(gm, "v9t-galaxy-true-visible");
+    for (const [b, id] of [["Infrared", "infrared"], ["Ultraviolet", "ultraviolet"], ["X-ray", "xray"], ["Radio", "radio"]]) {
+      await view(gm, "Lens", b);
+      await gm.locator(`[data-galaxy-band='${id}']`).waitFor({ timeout: 20000 });
+      await shot(gm, `v9t-galaxy-true-${id}`);
+    }
+    // Each level keeps its own lens (Alex, 22 Dec 2026): radio here is not radio at the system, and is still here on return.
+    const sensor = (id) => gm.waitForFunction((want) => document.querySelector("[data-camera-bar]")?.getAttribute("data-sensor") === want, id, { timeout: 20000 });
+    await sensor("radio");
+    await drive(gm, "scale", { scale: "system" });
+    await sensor("eye");
+    await drive(gm, "scale", { scale: "galaxy" });
+    await sensor("radio");
+    await about.click();
+    await gm.locator("[data-galaxy-band='radio']").waitFor({ timeout: 20000 });
+    await view(gm, "Lens", "Visible");
+    await sensor("telescope");
+    await view(gm, "Seen from", "Edge-on");
+    await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
+    await shot(gm, "v9t-galaxy-true-edge");
+    await view(gm, "Seen from", "Above");
+    await about.click();
+    assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
   }
-  // Each level keeps its own lens (Alex, 22 Dec 2026): radio here is not radio at the system, and is still here on return.
-  const sensor = (id) => gm.waitForFunction((want) => document.querySelector("[data-camera-bar]")?.getAttribute("data-sensor") === want, id, { timeout: 20000 });
-  await sensor("radio");
-  await drive(gm, "scale", { scale: "system" });
-  await sensor("eye");
-  await drive(gm, "scale", { scale: "galaxy" });
-  await sensor("radio");
-  await about.click();
-  await gm.locator("[data-galaxy-band='radio']").waitFor({ timeout: 20000 });
-  await view(gm, "Lens", "Visible");
-  await sensor("telescope");
-  await view(gm, "Seen from", "Edge-on");
-  await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
-  await shot(gm, "v9t-galaxy-true-edge");
-  await view(gm, "Seen from", "Above");
-  await about.click();
-  assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
   // The HUD opens on, so things are labelled (Alex, 22 Dec 2026), and each level keeps its own.
   assert.deepEqual(await g3d.locator("[data-galaxy-name]").allTextContents(), ["Centre", "The Sun's distance out"]);
   await view(gm, "HUD", "Off");
@@ -72,7 +75,7 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-hud") === "on", null, { timeout: 20000 });
   await drive(gm, "scale", { scale: "galaxy" });
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off", null, { timeout: 20000 });
-  await shot(gm, "v9t-galaxy-true-above-hud-off");
+  await shot(gm, `v9t-galaxy-${TRUE ? "true" : "3d"}-above-hud-off`);
   // Back to Chart: the diagram, its scars and edge-on strip as before.
   await style("Chart").click();
   await gm.locator(".gal [data-ring]").first().waitFor();

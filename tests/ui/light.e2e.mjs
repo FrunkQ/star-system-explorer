@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { lensBand, lensRecipe, TELESCOPE_LENS, viewLenses } from "../../packages/ui-contract/src/view-lens.ts";
 import { VIEW_BAND_WORDS } from "../../packages/ui-contract/src/view-controls.ts";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -46,72 +47,74 @@ try {
     assert.equal(await lensGroup().count(), 0, "the chart has no Lens: it is True's alone");
     const before = await starMark();
     const h0 = await hash();
-    // True: the Lens is there.
-    await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-style") === "true");
-    // A press on a band, pressed again until the lens is the one asked for (LN1: the lit band steps through its lenses).
-    const lens = async (r) => {
-      for (let i = 0; i < 8 && (await vc.getAttribute("data-view-lens")) !== r.id; i++) {
-        await view(gm, "Lens", VIEW_BAND_WORDS[r.band]);
-        await gm.waitForTimeout(60);
-        assert.notEqual(await vc.getAttribute("data-view-lens"), TELESCOPE_LENS, "a system has no telescope lens");
+    if (TRUE) {
+      // True: the Lens is there.
+      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
+      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-style") === "true");
+      // A press on a band, pressed again until the lens is the one asked for (LN1: the lit band steps through its lenses).
+      const lens = async (r) => {
+        for (let i = 0; i < 8 && (await vc.getAttribute("data-view-lens")) !== r.id; i++) {
+          await view(gm, "Lens", VIEW_BAND_WORDS[r.band]);
+          await gm.waitForTimeout(60);
+          assert.notEqual(await vc.getAttribute("data-view-lens"), TELESCOPE_LENS, "a system has no telescope lens");
+        }
+        assert.equal(await vc.getAttribute("data-view-lens"), r.id, `${r.id}: reached by pressing ${r.band}`);
+      };
+      const panel = gm.getByRole("group", { name: "What the colours mean" });
+      for (const r of recipes) {
+        await lens(r);
+        assert.equal(await vc.getAttribute("data-band"), r.band);
+        await control.waitFor();
+        assert.equal(await control.getAttribute("data-light"), r.id);
+        const chip = control.locator("[data-legend-chip]");
+        assert.match(await chip.innerText(), /colour/i, `${r.id}: the chip says what kind of colour`);
+        assert.match(await chip.innerText(), /stubbed spectra/i, `${r.id}: stubbed spectra are marked`);
+        await control.getByRole("button", { name: /^Colours:/ }).click();
+        assert.ok((await panel.innerText()).includes(r.legend.slice(0, 30)), `${r.id}: legend shown`);
+        await gm.keyboard.press("Escape");
+        await panel.waitFor({ state: "detached" });
+        assert.equal(await hash(), h0, `${r.id}: the state hash does not move`);
+        if (r.id === "eye" || r.id === "mid-ir") await shot(gm, `ln1-gm-true-${r.id}`);
       }
-      assert.equal(await vc.getAttribute("data-view-lens"), r.id, `${r.id}: reached by pressing ${r.band}`);
-    };
-    const panel = gm.getByRole("group", { name: "What the colours mean" });
-    for (const r of recipes) {
-      await lens(r);
-      assert.equal(await vc.getAttribute("data-band"), r.band);
-      await control.waitFor();
-      assert.equal(await control.getAttribute("data-light"), r.id);
-      const chip = control.locator("[data-legend-chip]");
-      assert.match(await chip.innerText(), /colour/i, `${r.id}: the chip says what kind of colour`);
-      assert.match(await chip.innerText(), /stubbed spectra/i, `${r.id}: stubbed spectra are marked`);
+      // Both corner panels open above their own button and close on ×, a press elsewhere and Escape (Alex, 23 Nov).
+      for (const [cls, name, button] of [["light", "What the colours mean", /^Colours:/], ["sound", "Sound", /Sound/]]) {
+        const c = gm.locator(`.ruler-side .${cls}`);
+        const toggle = c.getByRole("button", { name: button });
+        const group = gm.getByRole("group", { name });
+        await toggle.click();
+        const [p, t] = [await group.boundingBox(), await toggle.boundingBox()];
+        assert.ok(p.y + p.height <= t.y, `${name}: the panel sits above its button (${p.y + p.height} > ${t.y})`);
+        await group.locator("[data-panel-close]").click();
+        await group.waitFor({ state: "detached" });
+        await toggle.click();
+        await gm.mouse.click(400, 300);
+        await group.waitFor({ state: "detached" });
+        await toggle.click();
+        await gm.keyboard.press("Escape");
+        await group.waitFor({ state: "detached" });
+        await toggle.click();
+        await toggle.click();
+        await group.waitFor({ state: "detached" });
+      }
+      assert.equal(await hash(), h0, "opening and closing the panels changes nothing");
+      // Why per body.
       await control.getByRole("button", { name: /^Colours:/ }).click();
-      assert.ok((await panel.innerText()).includes(r.legend.slice(0, 30)), `${r.id}: legend shown`);
+      await panel.getByRole("button", { name: "Why is Tarn this colour?" }).click();
+      assert.match(await panel.locator(".why").innerText(), /Stubbed/);
       await gm.keyboard.press("Escape");
-      await panel.waitFor({ state: "detached" });
-      assert.equal(await hash(), h0, `${r.id}: the state hash does not move`);
-      if (r.id === "eye" || r.id === "mid-ir") await shot(gm, `ln1-gm-true-${r.id}`);
-    }
-    // Both corner panels open above their own button and close on ×, a press elsewhere and Escape (Alex, 23 Nov).
-    for (const [cls, name, button] of [["light", "What the colours mean", /^Colours:/], ["sound", "Sound", /Sound/]]) {
-      const c = gm.locator(`.ruler-side .${cls}`);
-      const toggle = c.getByRole("button", { name: button });
-      const group = gm.getByRole("group", { name });
-      await toggle.click();
-      const [p, t] = [await group.boundingBox(), await toggle.boundingBox()];
-      assert.ok(p.y + p.height <= t.y, `${name}: the panel sits above its button (${p.y + p.height} > ${t.y})`);
-      await group.locator("[data-panel-close]").click();
-      await group.waitFor({ state: "detached" });
-      await toggle.click();
-      await gm.mouse.click(400, 300);
-      await group.waitFor({ state: "detached" });
-      await toggle.click();
-      await gm.keyboard.press("Escape");
-      await group.waitFor({ state: "detached" });
-      await toggle.click();
-      await toggle.click();
-      await group.waitFor({ state: "detached" });
-    }
-    assert.equal(await hash(), h0, "opening and closing the panels changes nothing");
-    // Why per body.
-    await control.getByRole("button", { name: /^Colours:/ }).click();
-    await panel.getByRole("button", { name: "Why is Tarn this colour?" }).click();
-    assert.match(await panel.locator(".why").innerText(), /Stubbed/);
-    await gm.keyboard.press("Escape");
 
-    // Kept on this device across a reload, and back with True after the chart.
-    await lens({ id: "mid-ir", band: "infrared" });
-    await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "Chart" }).click();
-    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "symbols");
-    assert.equal(await starMark(), before, "the chart's marks are the symbology exactly");
-    assert.equal(await control.count(), 0, "no legend chip on the chart");
-    await gm.reload();
-    await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
-    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "mid-ir");
-    assert.equal(await control.getAttribute("data-light"), "mid-ir");
+      // Kept on this device across a reload, and back with True after the chart.
+      await lens({ id: "mid-ir", band: "infrared" });
+      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "Chart" }).click();
+      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "symbols");
+      assert.equal(await starMark(), before, "the chart's marks are the symbology exactly");
+      assert.equal(await control.count(), 0, "no legend chip on the chart");
+      await gm.reload();
+      await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+      await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
+      await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-view-lens") === "mid-ir");
+      assert.equal(await control.getAttribute("data-light"), "mid-ir");
+    }
 
     // Players: their chart is illustrative, so no Lens and no legend chip.
     const pl = await ctx.newPage();
@@ -122,7 +125,7 @@ try {
     assert.equal(await pl.locator(".soundbar .light").count(), 0);
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`PASS ${name}: no Lens on the chart; ${recipes.length} lenses reached in True through the one Lens control (press again to step), each with a legend and honesty label; state hash unmoved; kept for the device and back with True; no Lens on the players' chart`);
+    console.log(`PASS ${name}: no Lens on the chart; ${TRUE ? `${recipes.length} lenses reached in True through the one Lens control (press again to step), each with a legend and honesty label; state hash unmoved; kept for the device and back with True; ` : ""}no Lens on the players' chart`);
   }
 } finally {
   server.kill();

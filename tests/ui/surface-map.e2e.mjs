@@ -7,6 +7,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -91,15 +92,17 @@ try {
   }, landedAt, { timeout: 30000 });
   console.log(`press to standing on the ground there: ${Date.now() - t1} ms (${landedAt} -> ${await attr(gm, "data-site")})`);
   assert.equal(await gm.locator("[data-descent-log]").count(), 0, "no descent is flown");
-  // In True the finer ground round the eye is drawn too (the way down's data-arrived).
-  await view(gm, "View style", "True");
-  await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
-  console.log(`press to finer ground drawn (True): ${Date.now() - t1} ms`);
-  console.log((await gm.evaluate(() => globalThis.__hopLog)).join("\n"));
-  // It goes on sharpening for a while, a frame at a time. On a graphics card nobody notices; drawn in software each frame
-  // takes seconds, and a press waits several of them, so the next press waits for the ground to be done.
-  await gm.waitForSelector("[data-surface][data-ground-still]", { timeout: 120000 });
-  console.log(`press to the ground done sharpening: ${Date.now() - t1} ms`);
+  if (TRUE) {
+    // In True the finer ground round the eye is drawn too (the way down's data-arrived).
+    await view(gm, "View style", "True");
+    await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
+    console.log(`press to finer ground drawn (True): ${Date.now() - t1} ms`);
+    console.log((await gm.evaluate(() => globalThis.__hopLog)).join("\n"));
+    // It goes on sharpening for a while, a frame at a time. On a graphics card nobody notices; drawn in software each frame
+    // takes seconds, and a press waits several of them, so the next press waits for the ground to be done.
+    await gm.waitForSelector("[data-surface][data-ground-still]", { timeout: 120000 });
+    console.log(`press to the ground done sharpening: ${Date.now() - t1} ms`);
+  }
   // Back to a place already seen: the tiles are kept, so it is quick.
   await gm.locator("[data-map-open]").click();
   await gm.locator("[data-map-world]").click();

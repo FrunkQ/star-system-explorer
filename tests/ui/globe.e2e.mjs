@@ -10,6 +10,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view, chooseWorld } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -159,7 +160,7 @@ try {
     // The giants in True wear their colour seen from above (the kernel's seen_rgb, laid on as a face over the grey cloud
     // deck the tiles hold): Jupiter warm, Neptune blue, never the tiles' grey. Step C's world layer baked True's picture
     // from the tiles and drew all four giants grey (7 Dec 2026). The face arrives after the tiles, so it is waited for.
-    {
+    if (TRUE) {
       const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
       collectErrors(sol, errors);
       await startAt(sol, base, "sol", { timeout: 30000 });
@@ -195,7 +196,7 @@ try {
     // "Reading surfaces" is still under way; each press is made where the world is drawn now (the camera flies in on a
     // press and back out on "‹ Sun"), and the next waits for the camera to rest. The speed of the answer is not
     // checked here (CI draws in software, and speed targets are never a gate); that it comes, on the right world, is.
-    {
+    if (TRUE) {
       const sol = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
       sol.on("pageerror", (e) => errors.push(e.message));
       await sol.goto(base);

@@ -5,6 +5,9 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, collectErrors, serve, shooter } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const screens = process.env.SCREENS ?? "";
 const server = await serve();

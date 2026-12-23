@@ -8,6 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 import { chromium, serve } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const dir = mkdtempSync(join(tmpdir(), "stirred-gpu-"));
 await build({ root: "tests/ui/stirred-gpu", base: "./", logLevel: "warn", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });

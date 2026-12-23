@@ -1,0 +1,39 @@
+{
+  "about": "The tests Alex's PC runs, whole, on its real GPU (Alex, 22 Dec 2026). `whole`: about True from end to end, so never in ci.yml. `part`: also in ci.yml, which skips their True parts. Checked by pc-true.test.ts.",
+  "whole": [
+    "aurora",
+    "black-hole",
+    "blends",
+    "composite",
+    "earth-spin",
+    "in-space",
+    "journey",
+    "postcards",
+    "ship-builder",
+    "star-gallery",
+    "stirred-gpu",
+    "travelogue-play"
+  ],
+  "part": [
+    "body-pictures",
+    "cluster",
+    "compare",
+    "foam",
+    "free-camera",
+    "fresh",
+    "galaxy3d",
+    "globe",
+    "light",
+    "local-galaxy",
+    "mag",
+    "phone-edit",
+    "reference",
+    "render",
+    "run-through",
+    "surface",
+    "surface-map",
+    "system3d",
+    "view-controls",
+    "voyage"
+  ]
+}

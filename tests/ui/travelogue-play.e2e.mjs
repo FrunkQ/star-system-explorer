@@ -7,6 +7,9 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { chromium, cli, collectErrors, drive, serve, shooter, startAt } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const { screens } = cli();
 const server = await serve();

@@ -8,6 +8,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { depth, go, more, view, pinClock } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -100,10 +101,12 @@ try {
       await gm.waitForFunction(() => Number(document.querySelector("[data-mag-worlds]")?.getAttribute("data-mag-worlds")) >= 5, null, { timeout: 20000 });
       assert.match(await note.innerText(), /worlds' magnetic fields from the kernel's facts/);
       await shot(gm, "v10e-system-mag-3d-night-desk");
-      await gm.getByRole("button", { name: "True", exact: true }).click();
-      await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
-      await gm.waitForFunction(() => /true size/.test(document.querySelector("[data-true-band='mag']")?.textContent ?? ""), null, { timeout: 20000 });
-      await shot(gm, "v10e-system-mag-true-real-night-desk");
+      if (TRUE) {
+        await gm.getByRole("button", { name: "True", exact: true }).click();
+        await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
+        await gm.waitForFunction(() => /true size/.test(document.querySelector("[data-true-band='mag']")?.textContent ?? ""), null, { timeout: 20000 });
+        await shot(gm, "v10e-system-mag-true-real-night-desk");
+      }
     }
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "reading the field writes nothing");
     assert.deepEqual(errors, []);

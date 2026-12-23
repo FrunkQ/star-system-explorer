@@ -9,6 +9,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -131,83 +132,85 @@ try {
     assert.equal(await gm.locator("[data-surface]").getAttribute("data-walk"), after, "a drag never walks");
 
     // Every look draws.
-    await style(gm, "True");
-    await gm.waitForSelector("[data-surface][data-look='true']");
-    // VP4 part 2b: True is placed on the land-true recipe (tier|level|rest|frames). This site has a moving sea, so the
-    // view never rests here (sharpening at rest is checked on the finish itself, enlarge.e2e).
-    await gm.waitForSelector("[data-surface] canvas[data-quality^='gpu-']", { timeout: 30000 });
-    // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
-    await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
-    assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
-    // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
-    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
-    assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
-    await gm.waitForTimeout(800);
-    await shot(gm, "sl1-ground-true");
-    // The one HUD over True (19.2): the same elements as over Chart, each with its own tick in the HUD chip's list.
-    await view(gm, "HUD", "Names and lines");
-    await gm.waitForSelector("[data-surface-hud]");
-    for (const id of ["scale", "depth", "outside"]) assert.equal(await gm.locator(`[data-surface-hud] [data-hud-el="${id}"]`).count(), 1, `${id} drawn over True`);
-    const tick = async (id, on) => {
-      const box = gm.locator(`[data-chip-tray] [data-hud-element="${id}"]`);
-      if (!(await box.count())) await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
-      await box.waitFor({ timeout: 5000 });
-      if ((await box.isChecked()) !== on) await box.click();
-      await gm.waitForFunction(([i, v]) => document.querySelector(`[data-chip-tray] [data-hud-element="${i}"]`)?.checked === v, [id, on], { timeout: 5000 });
-      await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
-      await gm.locator("[data-chip-tray]").waitFor({ state: "detached", timeout: 5000 });
-    };
-    await tick("outside", false);
-    await gm.waitForFunction(() => !document.querySelector('[data-surface-hud] [data-hud-el="outside"]'), null, { timeout: 5000 });
-    assert.equal(await gm.locator('[data-surface-hud] [data-hud-el="scale"]').count(), 1, "the other elements stay");
-    await tick("outside", true);
-    await gm.waitForSelector('[data-surface-hud] [data-hud-el="outside"]', { timeout: 5000 });
-    await gm.waitForTimeout(400);
-    await shot(gm, "sl1-ground-true-hud");
-    await view(gm, "HUD", "Off");
-    await gm.waitForSelector("[data-surface-hud]", { state: "detached", timeout: 5000 });
-    await gm.locator("[data-hour]").fill("-5.5");
-    await gm.waitForTimeout(500);
-    await shot(gm, "sl1-ground-true-morning");
-    // Night: the stars come out over the site and the eye opens up to see them (SL-night).
-    await gm.waitForSelector("[data-surface]:not([data-stars='0'])", { timeout: 20000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
-    let darkest = { at: 0, exposure: 0 };
-    for (let h = -12; h <= 12; h += 2) {
-      // The slider is in the world's local hours (LR2).
-      await gm.locator("[data-hour]").fill(String(h));
-      await gm.waitForTimeout(150);
-      const e = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
-      if (e > darkest.exposure) darkest = { at: h, exposure: e };
+    if (TRUE) {
+      await style(gm, "True");
+      await gm.waitForSelector("[data-surface][data-look='true']");
+      // VP4 part 2b: True is placed on the land-true recipe (tier|level|rest|frames). This site has a moving sea, so the
+      // view never rests here (sharpening at rest is checked on the finish itself, enlarge.e2e).
+      await gm.waitForSelector("[data-surface] canvas[data-quality^='gpu-']", { timeout: 30000 });
+      // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
+      await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
+      assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
+      // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
+      await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
+      assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
+      await gm.waitForTimeout(800);
+      await shot(gm, "sl1-ground-true");
+      // The one HUD over True (19.2): the same elements as over Chart, each with its own tick in the HUD chip's list.
+      await view(gm, "HUD", "Names and lines");
+      await gm.waitForSelector("[data-surface-hud]");
+      for (const id of ["scale", "depth", "outside"]) assert.equal(await gm.locator(`[data-surface-hud] [data-hud-el="${id}"]`).count(), 1, `${id} drawn over True`);
+      const tick = async (id, on) => {
+        const box = gm.locator(`[data-chip-tray] [data-hud-element="${id}"]`);
+        if (!(await box.count())) await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
+        await box.waitFor({ timeout: 5000 });
+        if ((await box.isChecked()) !== on) await box.click();
+        await gm.waitForFunction(([i, v]) => document.querySelector(`[data-chip-tray] [data-hud-element="${i}"]`)?.checked === v, [id, on], { timeout: 5000 });
+        await gm.locator('[data-frame-chips] [data-frame-chip="HUD"]').click();
+        await gm.locator("[data-chip-tray]").waitFor({ state: "detached", timeout: 5000 });
+      };
+      await tick("outside", false);
+      await gm.waitForFunction(() => !document.querySelector('[data-surface-hud] [data-hud-el="outside"]'), null, { timeout: 5000 });
+      assert.equal(await gm.locator('[data-surface-hud] [data-hud-el="scale"]').count(), 1, "the other elements stay");
+      await tick("outside", true);
+      await gm.waitForSelector('[data-surface-hud] [data-hud-el="outside"]', { timeout: 5000 });
+      await gm.waitForTimeout(400);
+      await shot(gm, "sl1-ground-true-hud");
+      await view(gm, "HUD", "Off");
+      await gm.waitForSelector("[data-surface-hud]", { state: "detached", timeout: 5000 });
+      await gm.locator("[data-hour]").fill("-5.5");
+      await gm.waitForTimeout(500);
+      await shot(gm, "sl1-ground-true-morning");
+      // Night: the stars come out over the site and the eye opens up to see them (SL-night).
+      await gm.waitForSelector("[data-surface]:not([data-stars='0'])", { timeout: 20000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
+      let darkest = { at: 0, exposure: 0 };
+      for (let h = -12; h <= 12; h += 2) {
+        // The slider is in the world's local hours (LR2).
+        await gm.locator("[data-hour]").fill(String(h));
+        await gm.waitForTimeout(150);
+        const e = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
+        if (e > darkest.exposure) darkest = { at: h, exposure: e };
+      }
+      assert.ok(darkest.exposure > 600, `the eye opens up at night: exposure ${darkest.exposure}`);
+      await gm.locator("[data-hour]").fill(String(darkest.at));
+      await gm.waitForTimeout(600);
+      // The sky arrives in steps, its faint stars last: 242 at first, 5064 some 15 s later on a fast machine (15 Dec 2026).
+      await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-stars")) > 500, null, { timeout: 60000 }).catch(() => {});
+      const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
+      assert.ok(stars > 500, `stars over the site: ${stars}`);
+      await shot(gm, "sl1-ground-true-night");
+      // The band, the galaxies and the nebulae come after the stars, behind everything else (Alex, 22 Dec 2026: nebulae always).
+      await gm.waitForSelector("[data-surface][data-nebulae]", { timeout: 240000 });
+      await gm.waitForTimeout(600);
+      await shot(gm, "y5q-ground-night-nebulae");
+      // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
+      // the exposure falls from the starlit night's, and the lamp is drawn.
+      // One press each way, toggled in the page: the picture runs on (the sea moves) and software GL on the CI runners takes
+      // seconds a frame, which Playwright's check() waits on many times over.
+      const carry = (on) => gm.locator("[data-carry-lamp]").evaluate((el, v) => { if (el.checked !== v) el.click(); }, on);
+      await carry(true);
+      // Software GL on the CI runners draws a True frame in seconds, so wait for the frame that takes up the lamp.
+      await gm.waitForSelector("[data-surface][data-lamps-drawn='1']", { timeout: 60000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
+      await gm.waitForTimeout(600);
+      const lit = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
+      assert.ok(lit < darkest.exposure, `the eye settles on the lamp-lit ground: exposure ${lit} after ${darkest.exposure}`);
+      await shot(gm, "lt1-ground-true-night-lamp");
+      await carry(false);
+      await gm.locator("[data-hour]").fill("-5.25");
+      await gm.locator("[data-drone]").check();
+      await gm.waitForTimeout(500);
+      await shot(gm, "sl1-ground-true-drone");
     }
-    assert.ok(darkest.exposure > 600, `the eye opens up at night: exposure ${darkest.exposure}`);
-    await gm.locator("[data-hour]").fill(String(darkest.at));
-    await gm.waitForTimeout(600);
-    // The sky arrives in steps, its faint stars last: 242 at first, 5064 some 15 s later on a fast machine (15 Dec 2026).
-    await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-stars")) > 500, null, { timeout: 60000 }).catch(() => {});
-    const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
-    assert.ok(stars > 500, `stars over the site: ${stars}`);
-    await shot(gm, "sl1-ground-true-night");
-    // The band, the galaxies and the nebulae come after the stars, behind everything else (Alex, 22 Dec 2026: nebulae always).
-    await gm.waitForSelector("[data-surface][data-nebulae]", { timeout: 240000 });
-    await gm.waitForTimeout(600);
-    await shot(gm, "y5q-ground-night-nebulae");
-    // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
-    // the exposure falls from the starlit night's, and the lamp is drawn.
-    // One press each way, toggled in the page: the picture runs on (the sea moves) and software GL on the CI runners takes
-    // seconds a frame, which Playwright's check() waits on many times over.
-    const carry = (on) => gm.locator("[data-carry-lamp]").evaluate((el, v) => { if (el.checked !== v) el.click(); }, on);
-    await carry(true);
-    // Software GL on the CI runners draws a True frame in seconds, so wait for the frame that takes up the lamp.
-    await gm.waitForSelector("[data-surface][data-lamps-drawn='1']", { timeout: 60000 }).catch(async (e) => { console.log(await gm.locator("[data-surface]").evaluateAll((l) => l.map((x) => x.outerHTML.slice(0, 600)))); throw e; });
-    await gm.waitForTimeout(600);
-    const lit = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
-    assert.ok(lit < darkest.exposure, `the eye settles on the lamp-lit ground: exposure ${lit} after ${darkest.exposure}`);
-    await shot(gm, "lt1-ground-true-night-lamp");
-    await carry(false);
-    await gm.locator("[data-hour]").fill("-5.25");
-    await gm.locator("[data-drone]").check();
-    await gm.waitForTimeout(500);
-    await shot(gm, "sl1-ground-true-drone");
     await style(gm, "Wireframe");
     await gm.waitForSelector("[data-surface][data-look='wireframe']");
     await gm.waitForTimeout(500);

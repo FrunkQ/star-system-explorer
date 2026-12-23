@@ -10,6 +10,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -61,33 +62,35 @@ try {
   assert.equal(await bar.locator("[data-shutter-button]").count(), 1, "a chart keeps the shutter");
   assert.equal(await bar.locator("[data-sensor-open], [data-dial], [data-bar-more]").count(), 0, "and no camera");
   assert.equal(await vc.getByRole("group", { name: "Lens" }).count(), 0, "no Lens on the view controls");
-  // True: Auto opens small, the shutter and a line of what it would take; More opens the dials and the sensor.
-  await style.getByRole("button", { name: "True" }).click();
-  await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera-bar") === "camera");
-  assert.equal(await bar.getAttribute("data-bar-size"), "small");
-  await bar.locator("[data-bar-more]").click();
-  assert.equal(await bar.locator('[data-dial="shutter"]').count(), 1, "the shutter dial");
-  assert.equal(await bar.locator('[data-dial="comp"]').count(), 1, "the compensation dial");
-  assert.equal(await bar.locator("[data-sensor-open]").innerText().then((t) => /Visible/.test(t)), true, "the sensor reads Visible");
-  await bar.locator("[data-sensor-open]").click();
-  const band = gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens" });
-  assert.deepEqual((await band.locator("button").allInnerTexts()).slice(0, 5), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio"]);
-  assert.equal(await gm.locator("[data-spectrum] [data-spectrum-take]").count(), 1, "Visible's light laid on the spectrum");
-  await shot(gm, "cb1-sensor-panel");
-  await gm.keyboard.press("Escape");
-  await band.waitFor({ state: "detached" });
-  assert.equal(await bar.locator("[data-sensor-open]").evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the sensor");
-  await bar.locator("[data-bar-hud]").click();
-  assert.equal(await gm.locator("[data-hud-fields]").getByRole("group", { name: "HUD", exact: true }).count(), 1);
-  assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 2), ["names", "orbits"]);
-  await shot(gm, "cb1-hud-box");
-  await gm.keyboard.press("Escape");
-  // The shutter keeps a postcard and the view stays in front (it no longer jumps to the wall).
-  await bar.locator("[data-shutter-button]").click();
-  assert.match(await gm.locator("[data-postcard-taken]").innerText(), /Postcard kept/);
-  assert.equal(await gm.locator("main.stage").getAttribute("data-screen"), "system", "the shutter stays on the view");
-  assert.notEqual(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), "", "the campaign is still open");
-  await style.getByRole("button", { name: "Chart" }).click();
+  if (TRUE) {
+    // True: Auto opens small, the shutter and a line of what it would take; More opens the dials and the sensor.
+    await style.getByRole("button", { name: "True" }).click();
+    await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera-bar") === "camera");
+    assert.equal(await bar.getAttribute("data-bar-size"), "small");
+    await bar.locator("[data-bar-more]").click();
+    assert.equal(await bar.locator('[data-dial="shutter"]').count(), 1, "the shutter dial");
+    assert.equal(await bar.locator('[data-dial="comp"]').count(), 1, "the compensation dial");
+    assert.equal(await bar.locator("[data-sensor-open]").innerText().then((t) => /Visible/.test(t)), true, "the sensor reads Visible");
+    await bar.locator("[data-sensor-open]").click();
+    const band = gm.locator("[data-sensor-box]").getByRole("group", { name: "Lens" });
+    assert.deepEqual((await band.locator("button").allInnerTexts()).slice(0, 5), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio"]);
+    assert.equal(await gm.locator("[data-spectrum] [data-spectrum-take]").count(), 1, "Visible's light laid on the spectrum");
+    await shot(gm, "cb1-sensor-panel");
+    await gm.keyboard.press("Escape");
+    await band.waitFor({ state: "detached" });
+    assert.equal(await bar.locator("[data-sensor-open]").evaluate((e) => e === document.activeElement), true, "Escape gives the keyboard back to the sensor");
+    await bar.locator("[data-bar-hud]").click();
+    assert.equal(await gm.locator("[data-hud-fields]").getByRole("group", { name: "HUD", exact: true }).count(), 1);
+    assert.deepEqual((await gm.locator("[data-hud-fields] [data-hud-element]").evaluateAll((x) => x.map((e) => e.dataset.hudElement))).slice(0, 2), ["names", "orbits"]);
+    await shot(gm, "cb1-hud-box");
+    await gm.keyboard.press("Escape");
+    // The shutter keeps a postcard and the view stays in front (it no longer jumps to the wall).
+    await bar.locator("[data-shutter-button]").click();
+    assert.match(await gm.locator("[data-postcard-taken]").innerText(), /Postcard kept/);
+    assert.equal(await gm.locator("main.stage").getAttribute("data-screen"), "system", "the shutter stays on the view");
+    assert.notEqual(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), "", "the campaign is still open");
+    await style.getByRole("button", { name: "Chart" }).click();
+  }
   await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
   // The bar is one row on a wide screen.
   const rows = new Set(await vc.locator(":scope > .field").evaluateAll((fs) => fs.map((f) => Math.round(f.getBoundingClientRect().bottom / 8))));

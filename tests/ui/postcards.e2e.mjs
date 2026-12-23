@@ -12,6 +12,9 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 // A 24 by 24 grey thumbnail of a canvas, 0 to 1, for comparing two drawings of the same picture.
 const thumb = (c) => {
