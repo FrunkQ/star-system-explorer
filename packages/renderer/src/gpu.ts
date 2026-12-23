@@ -10,6 +10,7 @@ import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalV
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
+import { cardTime } from "./card-time.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import { makeLightClouds, type LightCloud } from "./gpu-light-cloud.ts";
 import { openDevice } from "./stage/device.ts";
@@ -283,7 +284,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     renderer
       .resolveTimestampsAsync("render")
       .then((d) => {
-        if (typeof d === "number" && d > 0) gpuMs = d / n;
+        gpuMs = cardTime(renderer, d, n) ?? gpuMs;
       })
       .catch(() => undefined)
       .finally(() => (resolving = false));

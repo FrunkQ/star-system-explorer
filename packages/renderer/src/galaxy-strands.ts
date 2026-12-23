@@ -14,7 +14,7 @@ export const STRAND_SIZE = 512;
 export const STRANDS = {
   /** How many tiles fit round the disc, and how many between one crest's turn and its next (whole numbers, so the tile
    * meets itself): together they set how drawn out the threads are. */
-  round: 5,
+  round: 7,
   across: 3,
   /** Each finer laying is this many times smaller than the one before (whole), and how many layings there are. */
   finer: 5,
@@ -23,7 +23,7 @@ export const STRANDS = {
   coarse: 6,
   octaves: 6,
   /** How far the threads are bent by slower noise (share of a tile), and how sharply dust gathers into them. */
-  bend: 0.11,
+  bend: 0.17,
   gather: 1.25,
   /** The thickest thread over the mean (what 255 stands for in the tile's bytes). */
   top: 8,
