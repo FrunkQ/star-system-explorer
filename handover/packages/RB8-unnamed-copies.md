@@ -40,7 +40,7 @@ machine, everything else within the noise; the postcards walk 137 s against 141 
 ## The checker
 
 `scripts/audit-block-copies.py --unnamed` suspects a function that has a block's name or its rare numbers and never runs
-it. Each suspect was read; the innocent are in `block-lookalikes.txt` with why. It fails on a new suspect and on a stale
+it. It runs in `check.sh` and on every pull request (Alex, 23 Dec: yes). Each suspect was read; the innocent are in `block-lookalikes.txt` with why. It fails on a new suspect and on a stale
 line. Still not seen: an unnamed copy with a name of its own and no rare number, and maths in TypeScript or a shader.
 
 ## Goldens

@@ -48,3 +48,17 @@ The GPU check's bounds were a quarter pixel for every read and 2 km for the firs
 
 - The mixed face and the horizon fields come from JB3; the runner takes the mixed face as `stirFace`'s fourth argument once `mixed-face.ts` exists, and true-air.ts's hook passes it (that thread's file).
 - Whether the runner uses the 512-wide path grid on some devices (the design's tier question) is left until the side-by-side with the shader folds (JB6).
+
+## One wind a draw (23 Dec 2026)
+
+- `globe.e2e` went red on the PC on every pull request and on main: the carrying's shader held a whole Runge-Kutta step, so
+  the wind was written out four times (17,800 lines), and Chromium on Windows took 92 s to build it on WebGL2. A page closed
+  while it was building stopped every other page of that browser from drawing until the build was done.
+- Each draw now takes one wind, a quarter of a step, and keeps the place, the winds summed so far and the last wind in
+  float textures: 4,972 lines. The sums are the same: `stirred-gpu.e2e` gives the same worst distances as before (0.22 and
+  77.87 km, 0.31 and 316.02 km on SwiftShader). There are four times as many draws, each a quarter of the work.
+- A draw writes two float targets at most. Three (48 bytes a pixel) work on WebGL2, but WebGPU allows 32 unless asked for
+  more, and Chrome refused them. The cloud has no WebGPU, so try any change here in a real Chrome.
+- Two outputs that share a wind get it written out once each (three times in the first try). Work both out in one function
+  and hand the second over in a `property`.
+- The restart draw and the "steps a draw" option are gone: the count of steps done is a uniform, the same for every pixel.
