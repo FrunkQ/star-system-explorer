@@ -1,0 +1,24 @@
+{
+  "schema": "sse.render-recipe/1",
+  "id": "galaxy-true",
+  "name": "Galaxy in True",
+  "family": "galaxy-true",
+  "description": "A galaxy's light, gas and dust as soft clouds laid over one another, then the shared finish. Nearly all its cost is filling pixels, and nearly all of it is soft, so what a slow or a busy device gives up first is the size it is drawn at (UR3e).",
+  "scene": "system",
+  "tiers": ["still", "gpu-high", "gpu-basic"],
+  "passes": [
+    { "id": "bodies", "pass": "true-bodies", "tiers": ["still", "gpu-high", "gpu-basic"] },
+    { "id": "finish", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 0.5 }, "tiers": ["gpu-high"] },
+    { "id": "finish-basic", "pass": "true-finish", "params": { "glare_rungs": 3, "glare_scale": 0.25 }, "tiers": ["gpu-basic"] },
+    { "id": "finish-still", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 1 }, "tiers": ["still"] }
+  ],
+  "degrade": [
+    { "render_scale": 0.85, "says": "Drawn at a little under full resolution." },
+    { "render_scale": 0.7, "says": "Drawn at seven-tenths resolution, enlarged." },
+    { "render_scale": 0.6, "says": "Drawn at three-fifths resolution, enlarged." },
+    { "tier": "gpu-basic", "tiers": ["gpu-high"], "says": "Dropped to Light." },
+    { "render_scale": 0.5, "says": "Drawn at half resolution, enlarged." },
+    { "set": { "pass": "finish-basic", "param": "glare_rungs", "value": 2 }, "tiers": ["gpu-basic"], "says": "The glare reaches less far." }
+  ],
+  "lift": "Stopping lets the view sharpen; a smaller window or a faster device lifts it while moving."
+}

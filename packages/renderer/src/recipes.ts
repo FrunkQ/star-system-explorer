@@ -5,6 +5,7 @@ import surveyRelief from "./recipes/survey-relief.json";
 import surveyContours from "./recipes/survey-contours.json";
 import trueColour from "./recipes/true-colour.json";
 import systemTrue from "./recipes/system-true.json";
+import galaxyTrue from "./recipes/galaxy-true.json";
 import landTrue from "./recipes/land-true.json";
 import type { RecipeDoc } from "./recipe.ts";
 
@@ -15,3 +16,6 @@ export const SYSTEM_TRUE = systemTrue as RecipeDoc;
 
 /** The recipe for Land in True (VP4 part 2b): the finish and the drawing size; the ground's detail is the ladder's. */
 export const LAND_TRUE = landTrue as RecipeDoc;
+
+/** The recipe for a galaxy in True (UR3e): the finish, and the drawing size before anything else. */
+export const GALAXY_TRUE = galaxyTrue as RecipeDoc;

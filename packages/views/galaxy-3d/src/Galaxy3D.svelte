@@ -11,7 +11,7 @@
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
   import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
+  import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -195,6 +195,8 @@
       pixelRatio: () => 1,
       backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
       rest: 0,
+      // Its cost is the card's, which the work handed to it does not show: the governor learns the card's own time.
+      timing: true,
       frame,
       paint2d,
       // The one camera controller (renderer stage/control.ts) on the focusable box: drag turns (with a mouse the choice
@@ -334,13 +336,15 @@
 
   /**
    * The finish for this frame: the camera's exposure, and the quality controller's glare and drawing size (the
-   * system-true recipe, as System True and the web are).
+   * galaxy-true recipe).
    */
   function finishOf(f: StageFrame): NonNullable<StageScene["finish"]> {
     const q = f.quality;
     const fin = q?.params["finish"] ?? {};
     return {
       exposure,
+      // A telescope's picture is printed with its bright core held back, so the disc and the middle both show.
+      ...(telescope && shownBand === "visible" ? { stretch: TELESCOPE.stretch } : {}),
       ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
       ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
       ...(q ? { render_scale: q.render_scale } : {}),
@@ -349,7 +353,7 @@
   // True's light runs under the quality controller (VP4): on a slow device it draws smaller and enlarges.
   $effect(() => {
     const on = isTrue && !wire;
-    untrack(() => stage?.setQuality(on ? { recipe: SYSTEM_TRUE, source: "render.galaxy" } : null));
+    untrack(() => stage?.setQuality(on ? { recipe: GALAXY_TRUE, source: "render.galaxy" } : null));
   });
 
   // What the meter last read (cd/m², or the band's power per steradian): told upward when it moves a tenth of a stop.
@@ -373,8 +377,8 @@
     // A telescope's exposure is as long as its picture needs, not what a dark-adapted eye makes of it: as the disc comes
     // to fill the frame (no black sky left to keep black) its grey goes back to middle grey.
     const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
-    const fills = telescope && shownBand === "visible" ? Math.min(1, (chart.disc_kpc / Math.max(across, 1e-6)) ** 2) : 0;
-    const scale = read > 0 ? (0.18 * key ** (1 - fills)) / read : 1;
+    const fills = telescope && shownBand === "visible" ? Math.min(1, ((2.5 * chart.disc_kpc) / Math.max(across, 1e-6)) ** 2) : 0;
+    const scale = read > 0 ? (0.18 * (1 + 0.4 * fills) * key ** (1 - fills)) / read : 1;
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;

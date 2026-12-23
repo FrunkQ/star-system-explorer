@@ -11,6 +11,7 @@ import type { Tier } from "../../ui-contract/src/index.ts";
 import { HeatWatch, type Capabilities, type ProbeResult, type QualityChoice } from "../src/probe.ts";
 
 const SYSTEM_TRUE: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/system-true.json", import.meta.url), "utf8"));
+const GALAXY_TRUE: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/galaxy-true.json", import.meta.url), "utf8"));
 const PIXELS = 1600 * 900;
 const caps: Capabilities = { backend: "webgl2", compute: false, half_float: true, textures_3d: true, max_texture: 8192, timestamps: false, memory_gb: 8, screen_px: PIXELS, pixel_ratio: 1, reduced_motion: false, save_data: false, adapter: "test" };
 
@@ -169,4 +170,11 @@ test("the screen's refresh from animation frames: the lower quartile and its spr
   assert.equal(judgedBudget(16.7, { interval_ms: 8.3, jitter_ms: 0.3 }), 16.7);
   assert.ok(Math.abs(judgedBudget(16.7, { interval_ms: 18.18, jitter_ms: 0.3 }) - 18.48) < 1e-9);
   assert.equal(judgedBudget(16.7, null), 16.7);
+});
+
+test("a galaxy too heavy for the card is drawn smaller first, and keeps its glare and tier", () => {
+  assert.deepEqual(checkRecipe(GALAXY_TRUE, LIBRARY).errors, []);
+  const two = plan(GALAXY_TRUE, LIBRARY, "gpu-high", 2);
+  assert.equal(two.render_scale, 0.7);
+  assert.equal(two.tier, "gpu-high");
 });

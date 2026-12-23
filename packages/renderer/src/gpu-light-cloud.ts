@@ -31,6 +31,8 @@ const KEEP = 1 / (1 - EDGE * (1 + (CLOUD_REACH * CLOUD_REACH) / 2));
  * lies behind; enough of them that a disc seen edge on hides its own middle. Each emitter is shared between the two layers it lies between, so nothing jumps as the camera turns.
  */
 export const DUST_LAYERS = 10;
+/** The share of the way between two layers over which a volume passes from one to the other. */
+const HANDED = 0.25;
 
 /**
  * Dark clouds among the light (UR3; one render engine design section 5: "an absorbing kind, optical depth, for dust"):
@@ -271,6 +273,12 @@ export function makeLightClouds(): LightClouds {
     const uLayer = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { layer?: number } | undefined)?.layer ?? 0);
     const along = (at: Node<"vec3">) => tanh(dot(at, uToward).div(uHalf)).mul(0.5).add(0.5).mul(DUST_LAYERS - 1);
 
+    /**
+     * How much of a volume this layer draws: whole in its own, handed to the next over the last `HANDED` of the way
+     * between them. Shared evenly all the way, every volume was drawn twice, and drawing them is nearly all the cost.
+     */
+    const handed = (place: Node<"float">) => clamp(float(0.5).sub(place.sub(uLayer).abs()).div(HANDED).add(0.5), float(0), float(1));
+
     /** Sprites of one kind, sharing one geometry and one material, one for each of `layers`. */
     const sprites = (geo: BufferGeometry, m: SpriteNodeMaterial, count: number, layers: readonly number[]) =>
       layers.map((layer) => {
@@ -414,7 +422,7 @@ export function makeLightClouds(): LightClouds {
         fade = fade.mul(ahead(at, major, rows, c.phase));
         if (dark) {
           // Its share in this layer; none: the square is folded away and costs no pixels.
-          const share = max(float(1).sub(along(at).sub(uLayer).abs()), float(0));
+          const share = handed(along(at));
           fade = fade.mul(share);
         }
         if (dark || c.gives) size = select(fade.greaterThan(0), size, vec2(0, 0));
@@ -451,7 +459,7 @@ export function makeLightClouds(): LightClouds {
       const sig = attribute("cloudSigma", "float");
       const { major, minor, turn } = seen(rows, dark.shape, pixAt(at));
       const place = max(float(0.5), along(at)).min(DUST_LAYERS - 1.5);
-      const share = max(float(1).sub(place.sub(uLayer).abs()), float(0)).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major, rows, dark.phase));
+      const share = handed(place).mul(kept(rows, dark.gives, uEaseDark, at)).mul(ahead(at, major, rows, dark.phase));
       m.positionNode = at;
       m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
       m.rotationNode = turn;

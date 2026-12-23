@@ -297,3 +297,22 @@ test("each ring's gas glow adds exactly its light where the young stars lie, in 
   // Infrared ignores it.
   assert.ok(Math.abs(sum(galaxyLightCloud(chartOf([]), lit, "infrared").lum) / sum(galaxyLightCloud(chartOf([]), light().light, "infrared").lum) - 1) < 1e-12);
 });
+
+test("a disc's light falls off with height as a thin bright middle and faint wings, not as one bell's slab", () => {
+  const c = galaxyLightCloud(chartOf([]), light().light);
+  // The old light between the crests: the light's own height profile, summed over the emitters on the disc's plane.
+  let all = 0;
+  let var2 = 0;
+  let var4 = 0;
+  for (let i = 0; i < c.lum.length; i++) {
+    const r = Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!);
+    if (!(r > 2 && r < 16) || c.at[3 * i + 2] !== 0) continue;
+    const v = c.shape[6 * i + 2]!;
+    all += c.lum[i]!;
+    var2 += c.lum[i]! * v;
+    var4 += c.lum[i]! * 3 * v * v;
+  }
+  // A bell's kurtosis is 3 and a falling exponential's is 6 (its far wings are cut short here).
+  const kurtosis = var4 / all / (var2 / all) ** 2;
+  assert.ok(kurtosis > 3.8 && kurtosis < 6.5, `kurtosis ${kurtosis}`);
+});

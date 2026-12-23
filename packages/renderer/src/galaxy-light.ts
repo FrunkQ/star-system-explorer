@@ -328,6 +328,16 @@ function keyed(seed: number, i: number, k: number): number {
 }
 
 /**
+ * How high one part of a disc stands, of a disc whose light (or dust) falls off by e in each `scale` of height: a
+ * falling exponential is a sum of bells whose variances themselves fall off exponentially (Andrews and Mallows 1974),
+ * so each part draws its own bell. Edge on the disc then has a bright thin middle and faint wide wings, not one bell's
+ * flat slab. No part is thinner than a third of the scale, where single ones would show.
+ */
+function standing(scale: number, draw: number): number {
+  return scale * Math.max(1 / 3, Math.sqrt(-2 * Math.log(1 - 0.88 * draw)));
+}
+
+/**
  * A space telescope's picture in place of the eye's (Alex, 22 Dec 2026: "right wavelengths enabled (they should be by
  * default) as this is what people expect to see"). Only what its filters do, and none of it moves light about:
  * - `line`: hydrogen's red line has its own narrow filter, and that exposure is laid over the broad ones at the same
@@ -340,7 +350,7 @@ function keyed(seed: number, i: number, k: number): number {
  *   pictures are commonly balanced.
  * - `dust`: what dust takes in those filters over what it takes in green (Cardelli, Clayton and Mathis 1989).
  */
-export const TELESCOPE = { line: 15, filters_um: [0.814, 0.555, 0.435], eye_um: [0.61, 0.45], white: 0.8, dust: [0.6, 1, 1.32] } as const;
+export const TELESCOPE = { line: 15, filters_um: [0.814, 0.555, 0.435], eye_um: [0.61, 0.45], white: 1, dust: [0.6, 1, 1.32], stretch: 0.2 } as const;
 
 /** Starlight's colour through the telescope's three filters, at a luminance of 1. */
 export function telescopeColour(c: readonly [number, number, number]): [number, number, number] {
@@ -475,7 +485,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       const back = (Math.max(r0, Math.min(r1, r)) - inward) / r;
       const f = back > 0 ? back : 1;
       const w = width_rd * rd * Math.cbrt(l[i]!);
-      out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * (lot(i, 4) - 0.5), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
+      const high = 2 * lot(i, 4) - 1;
+      out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
     }
   };
   for (const ch of children) {
@@ -535,6 +546,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         }
       }
       const hz = young ? S.young_kpc : S.thin_kpc * (1 - thick) + S.thick_kpc * thick;
+      let drawn = 0;
+      const tall = () => standing(hz, keyed(seed + (young ? 81 : 82), ch.index, drawn++));
       // The crests: each crest point in this ring takes an even part of the ring's arm share (young light broken into
       // knots by the clouds), as an emitter drawn out along the crest and as wide as it across.
       let laid = knotShare;
@@ -545,7 +558,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const cw = normalise(crest.map((p) => (young ? Math.pow(Math.max(0, 1 - S.clump_depth + S.clump_depth * 2 * cloud(p.x, p.y)), S.young_power) : 1) * brightnessAt(sc, p.r, p.phi) * ragged(p.x, p.y, p.r)));
         for (let i = 0; i < crest.length; i++) {
           const p = crest[i]!;
-          out.push({ x: p.x, y: p.y, z: heightAt(sc, p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, hz), out: share * cw[i]! * total, rgb });
+          out.push({ x: p.x, y: p.y, z: heightAt(sc, p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, tall()), out: share * cw[i]! * total, rgb });
         }
         laid += share;
       }
@@ -563,7 +576,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const q = cells[i]!;
         const share = w[i]! * (1 - laid);
         if (!(share > 0)) continue;
-        out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, hz), out: share * total, rgb });
+        out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, tall()), out: share * total, rgb });
       }
       // Clusters: the young light just laid gives up a share of itself to many small bright ones, each placed at random
       // where that light lies (so they follow the arms, the clouds and the marks) and strayed a little from it.
@@ -731,7 +744,9 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     return [(pitch * x - y) / r / l, (pitch * y + x) / r / l];
   };
   // Each cloud is long along the arms and narrow across, overlapping its neighbours.
-  const strand = (x: number, y: number, cell: number) => alongCov(...along(x, y), S.dust_long * cell, S.dust_narrow * cell, S.dust_kpc);
+  const strand = (x: number, y: number, cell: number) => alongCov(...along(x, y), S.dust_long * cell, S.dust_narrow * cell, standing(S.dust_kpc, keyed(seed + 84, clouds.length, 0)));
+  /** A cloud's own height: off the disc's middle by up to its layer's, so the lane is ragged edge on. */
+  const lifted = (r: number, phi: number) => q.height(r, phi) + S.dust_kpc * (2 * keyed(seed + 85, clouds.length, 0) - 1);
   const steps = [-1, -0.6, -0.2, 0.2, 0.6, 1];
   const cloudy = (x: number, y: number) => {
     const [tx, ty] = along(x, y);
@@ -750,7 +765,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const share = lane.length ? Math.min(0.8, S.lane_share * chart.arm_contrast) : 0;
     const across = S.lane_width_rd * rd;
     const lw = normalise(lane.map((p) => (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
-    lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: q.height(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, S.dust_kpc), area: whole * share * lw[i]! }));
+    lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
     const cell = S.dust_cell_rd * rd;
     const nr = Math.max(1, Math.round((b - a) / cell));
     const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; w: number }[] = [];
@@ -769,7 +784,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const mean = cells.reduce((s, p) => s + p.w, 0) / cells.length;
     const full = cells.filter((p) => p.w >= 0.05 * mean);
     const w = normalise(full.map((p) => p.w));
-    full.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: q.height(p.r, p.phi), c: strand(p.x, p.y, cell), area: whole * (1 - share) * w[i]! }));
+    full.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: strand(p.x, p.y, cell), area: whole * (1 - share) * w[i]! }));
   }
   const n = clouds.length;
   if (n === 0) return null;
