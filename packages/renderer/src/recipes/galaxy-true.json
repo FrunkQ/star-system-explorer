@@ -3,9 +3,10 @@
   "id": "galaxy-true",
   "name": "Galaxy in True",
   "family": "galaxy-true",
-  "description": "A galaxy's light, gas and dust as soft clouds laid over one another, then the shared finish. Nearly all its cost is filling pixels, and nearly all of it is soft, so what a slow or a busy device gives up first is the size it is drawn at (UR3e).",
+  "description": "A galaxy's light, gas and dust as soft clouds laid over one another, then the shared finish. Nearly all its cost is filling pixels, and nearly all of it is soft, so what a slow or a busy device gives up first is the size it is drawn at, on Light too: 50 frames a second drawn small before 30 drawn whole (UR3e).",
   "scene": "system",
   "tiers": ["still", "gpu-high", "gpu-basic"],
+  "budget_ms": { "gpu-basic": 20 },
   "passes": [
     { "id": "bodies", "pass": "true-bodies", "tiers": ["still", "gpu-high", "gpu-basic"] },
     { "id": "finish", "pass": "true-finish", "params": { "glare_rungs": 6, "glare_scale": 0.5 }, "tiers": ["gpu-high"] },

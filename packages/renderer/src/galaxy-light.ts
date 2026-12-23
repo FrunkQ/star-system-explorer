@@ -851,6 +851,8 @@ export function dustOrder(eye: Vec3, forward: Vec3, disc_kpc: number): { toward:
 const METER_RAYS = [7, 5] as const;
 const METER_NEAR = 0.12;
 const METER_NEAR_DARK = 0.04;
+/** The one way of reading gives over to the other while a cloud comes this many times nearer, done at the width above. */
+const METER_OVER = 1.6;
 /** The steps in distance the meter puts dust before or behind light in: so many, each twice as far as the last. */
 const METER_STEPS = 16;
 const METER_FIRST = 0.002;
@@ -946,22 +948,32 @@ export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forwar
     return d > -reach && Math.sqrt(Math.max(0, d2 - d * d)) - Math.max(0, d) * wide < reach * Math.hypot(1, wide);
   };
   const widest = (S: Float32Array | undefined, o: number, s: number) => (S ? Math.sqrt(S[o]! + S[o + 1]! + S[o + 2]!) : s);
-  let far = 0;
+  const far = new Float64Array(METER_STEPS);
+  /** How far one this wide, this far off, has come over from the far reading to the near one (0 to 1). */
+  const over = (s: number, d2: number, from: number) => Math.max(0, Math.min(1, 1 + Math.log(s / from / Math.sqrt(Math.max(d2, 1e-30))) / Math.log(METER_OVER)));
   /** What a volume that gives way keeps for itself at this distance (the shader's own rule). */
   const kept = (g: GivesWay | null | undefined, i: number, d2: number) => (g && g.within[i]! > 0 ? keptShare(g.within[i]! / g.ease / Math.sqrt(Math.max(d2, 1e-30)), { from: 1 }) : 1);
   /** One emitter, from its middle's place about the eye. */
   const emitter = (x: number, y: number, z: number, d2: number, s: number, shape: Float32Array | undefined, i: number, lum: number, drawnWhole = false) => {
-    if (d2 > (s * s) / (METER_NEAR * METER_NEAR)) {
-      // Far: all its light comes from its middle, let in evenly as that crosses the frame's edge.
+    const lines = over(s, d2, METER_NEAR);
+    if (lines < 1) {
+      // Far: all its light comes from its middle, let in evenly as that crosses the frame's edge. It is put at its own
+      // distance among the dust: put behind all of it, a cloud's light leapt up as it came near enough for the lines.
       const d = x * f[0] + y * f[1] + z * f[2];
-      if (d <= 0) return;
-      const across = 0.5 + (d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) / (4 * s);
-      const over = 0.5 + (d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2])) / (4 * s);
-      if (across > 0 && over > 0) far += (Math.min(1, across) * Math.min(1, over) * lum) / d2;
-    } else if (inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape ?? null, 6 * i, s, x, y, z, lum / (2 * Math.PI), light, drawnWhole);
+      const wide = 0.5 + (d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) / (4 * s);
+      const high = 0.5 + (d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2])) / (4 * s);
+      if (d > 0 && wide > 0 && high > 0) {
+        const o = step(Math.sqrt(d2));
+        const got = ((1 - lines) * Math.min(1, wide) * Math.min(1, high) * lum) / d2;
+        far[Math.floor(o)]! += got * (1 - (o % 1));
+        far[Math.floor(o) + 1]! += got * (o % 1);
+      }
+    }
+    if (lines > 0 && inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape ?? null, 6 * i, s, x, y, z, (lines * lum) / (2 * Math.PI), light, drawnWhole);
   };
   const darken = (x: number, y: number, z: number, d2: number, s: number, shape: Float32Array, i: number, amount: number, drawnWhole = false) => {
-    if (d2 <= (s * s) / (METER_NEAR_DARK * METER_NEAR_DARK) && inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape, 6 * i, s, x, y, z, amount * s * s, depth, drawnWhole);
+    const lines = over(s, d2, METER_NEAR_DARK);
+    if (lines > 0 && inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape, 6 * i, s, x, y, z, lines * amount * s * s, depth, drawnWhole);
   };
   for (let i = 0; i < w.lum.length; i++) {
     const x = w.at[3 * i]! - eye[0];
@@ -1008,10 +1020,10 @@ export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forwar
   let sum = 0;
   for (let q = 0; q < n; q++) {
     // From the furthest step to the eye: half of a step's own dust stands before its own light.
-    let seen = far / omega;
+    let seen = 0;
     for (let k = METER_STEPS - 1; k >= 0; k--) {
       const t = Math.exp(-0.5 * depth[q * METER_STEPS + k]!);
-      seen = (seen * t + light[q * METER_STEPS + k]!) * t;
+      seen = (seen * t + light[q * METER_STEPS + k]! + far[k]! / omega) * t;
     }
     sum += seen ** METER_MEAN;
   }
