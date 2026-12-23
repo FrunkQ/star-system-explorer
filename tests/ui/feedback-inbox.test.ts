@@ -2,7 +2,7 @@
 // parked, quiet "needs info" reports closed, and away mode.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUTO_AWAY_NOTICE, LIMITS, awayState, loopChecks, pickForRun, quietToClose } from "../../scripts/feedback/inbox-lib.mjs";
+import { AUTO_AWAY_NOTICE, LIMITS, awayState, isUnread, loopChecks, pickForRun, quietToClose } from "../../scripts/feedback/inbox-lib.mjs";
 
 const NOW = "2026-12-20T12:00:00Z";
 const OLD = "2020-01-01T00:00:00Z";
@@ -86,4 +86,11 @@ test("comments GitHub counts but hides, after Tars's last word, still count as a
 test("nothing after Tars's last word is quiet", () => {
   const t = { repo: "r", number: 9, status: 200, state: "closed", total: 2, updated_at: "2026-12-18T04:53:25Z", comments: [said("someone", "2026-12-17T00:00:00Z"), said(BOT, "2026-12-18T04:53:23Z")] };
   assert.deepEqual(loopChecks({ tracked: [t], bot: BOT }), { vanished: [], replies: [] });
+});
+
+test("a report opened without the form, and so without a label, is still read", () => {
+  assert.equal(isUnread([]), true);
+  assert.equal(isUnread(["new", "bug"]), true);
+  assert.equal(isUnread(["bug", "waiting for Alex"]), false);
+  assert.equal(isUnread(["away"]), false);
 });
