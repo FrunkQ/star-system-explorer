@@ -172,6 +172,10 @@ try {
     "earth-globe": () => level(app, "world"),
     ground: async () => {
       await level(app, "ground");
+      await app.locator("[data-landmark-row^='peak']").first().click({ timeout: 60000 });
+      await app.locator("[data-land]").click({ timeout: 30000 });
+      await app.locator("[data-skip]").click({ timeout: 30000 });
+      await app.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
       await view(app, "View style", "True").catch(() => {});
     },
     galaxy: async () => {

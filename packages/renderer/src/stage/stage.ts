@@ -124,8 +124,9 @@ export interface StageOptions {
    * arrives through `setLayer`, and `drawLayer` draws each frame on the renderer the stage has sized.
    */
   layer?: Omit<DeviceAsk, "alpha" | "timing">;
-  /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing drawn. */
-  drawLayer?(f: StageFrame, rest: RestStep | null): boolean;
+  /** A layer stage's frame: draw on the renderer (already sized to `f`); `rest` set while sharpening. False: nothing
+   * drawn; "part" and "held" as `Gpu.draw`'s: the frame waits on shaders, and is asked for again as they are ready. */
+  drawLayer?(f: StageFrame, rest: RestStep | null): boolean | "part" | "held";
   /** A layer stage with no GPU: the plain picture (the ground's lines). Absent, `fallback` "paint" draws nothing. */
   paintPlain?(g: CanvasRenderingContext2D, f: StageFrame): void;
   /** A layer stage: this picture sharpens at rest through its own finish (`drawLayer` gets each rest step). */
@@ -221,6 +222,9 @@ export function createStage(o: StageOptions): Stage {
   let disposed = false;
   let held = false;
   let gpu: Gpu | null = null;
+  // The last frame waits on shaders being built in the background (builds.ts): it is drawn again as each is ready, and
+  // the picture is not at rest until it is whole.
+  let late = false;
   // A layer stage's renderer and its scene (step D).
   const layered = !o.frame;
   let device: Device | null = null;
@@ -366,7 +370,7 @@ export function createStage(o: StageOptions): Stage {
     if (disposed) return true;
     if (frames === 0) return false;
     if (level === "rough") return true;
-    if (o.busy?.()) return false;
+    if (late || o.busy?.()) return false;
     if (level === "proper") return true;
     if (travel || running()) return false;
     // At rest: sharpened where the picture sharpens, else drawn and still.
@@ -424,7 +428,7 @@ export function createStage(o: StageOptions): Stage {
       if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
       if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
       const finish = scene.finish ? { ...scene.finish, ...(!layerMode() ? { accumulate: k ?? 0 } : {}) } : undefined;
-      gpu.draw({
+      const came = gpu.draw({
         ...scene,
         forward: camera.forward,
         up: camera.up,
@@ -437,7 +441,9 @@ export function createStage(o: StageOptions): Stage {
         ...(camera.centre ? { centre: camera.centre } : {}),
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
-      });
+      }, "stand-in");
+      late = came !== "drawn";
+      if (came === "held") return false;
     } else if (backend === "canvas2d" && (canvas2d || big2d)) {
       const into = big2d ?? canvas2d!;
       if (into.width !== f.width) into.width = f.width;
@@ -468,7 +474,10 @@ export function createStage(o: StageOptions): Stage {
       }
       if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
       if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
-      if (!scene || !o.drawLayer?.(f, step)) return false;
+      if (!scene) return false;
+      const came = o.drawLayer?.(f, step) ?? false;
+      late = came === "held" || came === "part";
+      if (came === false || came === "held") return false;
     } else if (backend === "canvas2d" && canvas2d && o.paintPlain) {
       if (canvas2d.width !== f.width) canvas2d.width = f.width;
       if (canvas2d.height !== f.height) canvas2d.height = f.height;
@@ -561,7 +570,7 @@ export function createStage(o: StageOptions): Stage {
 
   function scheduleRest() {
     stopRest();
-    if (disposed || held || !(scene_has_finish() || layerMode())) return;
+    if (disposed || held || late || !(scene_has_finish() || layerMode())) return;
     const r = rest();
     if (!run || layerMode()) {
       const want = restFramesWanted();
@@ -676,8 +685,12 @@ export function createStage(o: StageOptions): Stage {
     canvas ??= makeCanvas("gpu");
     if (canvas2d) canvas2d.style.display = "none";
     const c = canvas;
-    void import("./device.ts")
-      .then(({ openDevice }) => openDevice(c, { ...o.layer, alpha: !!o.clear, timing: !!o.timing }))
+    void Promise.all([import("./device.ts"), import("./builds.ts")])
+      .then(async ([{ openDevice }, { buildsOf }]) => {
+        const d = await openDevice(c, { ...o.layer, alpha: !!o.clear, timing: !!o.timing });
+        if (d) buildsOf(d.renderer).onready(() => late && invalidate());
+        return d;
+      })
       .then(async (d) => {
         if (disposed) return void d?.renderer.dispose();
         if (!d) return useCanvas("no GPU path on this device");
@@ -701,6 +714,7 @@ export function createStage(o: StageOptions): Stage {
         if (disposed) return void g?.dispose();
         if (!g) return useCanvas("no GPU path on this device");
         gpu = g;
+        g.builds.onready(() => late && invalidate());
         backend = g.backend;
         reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
         await startQuality();

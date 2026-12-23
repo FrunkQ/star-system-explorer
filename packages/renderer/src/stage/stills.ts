@@ -111,7 +111,7 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
   const g = out.getContext("2d", { willReadFrequently: !!o.shows })!;
   const most = Math.max(1, Math.min(32, Math.round(o.frames ?? 8)));
   const one = (k: number) => {
-    gpu.draw({
+    const came = gpu.draw({
       ...scene,
       forward: camera.forward,
       up: camera.up,
@@ -125,14 +125,19 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       ...(camera.centre ? { centre: camera.centre } : {}),
       ...(scene.finish ? { finish: { ...scene.finish, accumulate: k } } : {}),
       ...(k > 0 ? { jitter: restJitter(k) } : {}),
-    });
+    }, "whole");
+    if (came !== "drawn") return false;
     // Kept in the same task as the draw, while the canvas still holds it: the finish's mean so far. Without the
     // finish (a chart's look) the mean is kept here instead: each jittered frame laid on at its share.
     if (scene.finish || k === 0) g.clearRect(at.x, at.y, w, h);
     g.globalAlpha = scene.finish ? 1 : 1 / (k + 1);
     g.drawImage(gl, 0, 0, gl.width, gl.height, at.x, at.y, w, h);
     g.globalAlpha = 1;
+    return true;
   };
+  // Its shaders are built in the background first (builds.ts), so no tab waits on a still; one drawn before they are
+  // ready is drawn again.
+  while (!one(0)) await gpu.builds.idle();
   let lit = true;
   if (o.shows) {
     const warm = o.warm_ms ?? 15_000;

@@ -62,7 +62,8 @@ export interface HoleFrame {
 
 export interface HolePicture {
   readonly backend: "webgpu" | "webgl2";
-  draw(f: HoleFrame): void;
+  /** False: its shaders are still being built in the background (stage/builds.ts), and the canvas is as it was. */
+  draw(f: HoleFrame): boolean;
   dispose(): void;
 }
 
@@ -348,7 +349,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
         }
         else uCol[k]!.value.set(0, 0, 0);
       });
-      finish.render(scene, camera, { exposure: 1, pixel_deg: (2 * Math.atan(f.view.half / f.view.distance) * 180) / Math.PI / h, glare: false, render_scale: f.renderScale ?? 1 });
+      return finish.render(scene, camera, { late: () => "hold", exposure: 1, pixel_deg: (2 * Math.atan(f.view.half / f.view.distance) * 180) / Math.PI / h, glare: false, render_scale: f.renderScale ?? 1 });
     },
     dispose() {
       finish.dispose();
