@@ -363,6 +363,7 @@ pub fn envelope_golden() -> serde_json::Value {
         address: addr,
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     };
     let r0 = e.sun_radius_kpc();
     let places: Vec<serde_json::Value> = [
@@ -439,6 +440,7 @@ pub fn stars_golden() -> serde_json::Value {
         address: addr,
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     };
     let st = crate::stars::Stars {
         env: &e,

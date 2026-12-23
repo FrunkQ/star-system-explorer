@@ -15,6 +15,7 @@ fn env<'a>(g: &'a Galaxy, d: &'a Disc) -> GalaxyEnvelope<'a> {
         address: Address::universe("g4").unwrap(),
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     }
 }
 
@@ -164,7 +165,13 @@ fn solar_neighbourhood_now() {
         .fold((f64::MAX, 0.0f64), |(lo, hi), l| {
             (lo.min(l.arm), hi.max(l.arm))
         });
-    assert!(arm.0 < 0.6 && arm.1 > 1.4, "arm contrast {arm:?}");
+    // GA1: as much more as this disc's own arms give it, and it has arms.
+    let own = e.arm_history().at(13.8).contrast;
+    assert!(own > 0.1, "a Milky-Way-like disc has arms: {own}");
+    assert!(
+        (arm.0 - (1.0 - own)).abs() < 0.02 && (arm.1 - (1.0 + own)).abs() < 0.02,
+        "arm contrast {arm:?} against {own}"
+    );
 }
 
 #[test]
@@ -287,14 +294,13 @@ fn arms_trail_the_disc_turning() {
     let (c, w) = world();
     let (g, d) = milky_way_like(&c, &w);
     let e = env(&g, &d);
-    let p = &e.params;
-    let rd = g.now.disc_kpc.max(0.1);
-    let tan_pitch = sse_core::math::tan(p.pitch_deg * sse_core::math::PI / 180.0);
+    let own = e.arm_history().at(13.8);
+    let (rd, tan_pitch) = (g.now.disc_kpc.max(0.1), own.tan_pitch);
     let t = 13.8;
     // The crest's phi at a radius: the azimuth (of 720) where the arm term peaks,
     // searched within half an arm spacing of the inner crest.
     let crest = |r: f64, near: f64| {
-        let span = sse_core::math::PI / f64::from(p.arms.max(1));
+        let span = sse_core::math::PI / f64::from(own.count);
         (0..=720)
             .map(|i| near - span + 2.0 * span * f64::from(i) / 720.0)
             .max_by(|a, b| {

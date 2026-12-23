@@ -169,11 +169,11 @@ mod tests {
         let plane_out = mag_at(g, "V", 90.0, 3.0);
         let centre = mag_at(g, "V", 0.0, -6.0);
         let anti = mag_at(g, "V", 180.0, -6.0);
-        // With the arms trailing (24 Nov) the Sun sits between the two arms
-        // of the fixed pattern, so the near disc's young stars are thin and
-        // the plane reads about 0.8 magnitudes brighter than the pole; the
-        // measured sky has 2 to 3 (Leinert et al. 1998), helped by the Local
-        // Arm the two-arm pattern lacks (docs/fudges.md, envelope.rs arms).
+        // Whether a home sits in an arm or between two is chance: between
+        // them the near disc's young stars are thin and the plane reads less
+        // bright against the pole than the 2 to 3 magnitudes measured
+        // (Leinert et al. 1998), helped by the Local Arm that smooth arms
+        // lack (docs/fudges.md, envelope.rs arms).
         // Loosened from 1.0 on 24 Nov (PR 463, log packages/GH3-leading-arm.md):
         // restore 1.0 when the Local Arm lands (recommended to Alex).
         assert!(plane_out < pole - 0.5, "plane {plane_out} pole {pole}");

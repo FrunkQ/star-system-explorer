@@ -760,10 +760,11 @@ impl Events<'_> {
     /// When the site's path enters and leaves spiral arms.
     pub fn arm_crossings(&self, s: &SitePath, from_myr: f64, to_myr: f64) -> Vec<Hit> {
         let step = self.params.arm_step_myr;
-        let e = &self.env.params;
+        let least = self.env.params.arm_least;
         let inside = |t: f64| {
+            let contrast = self.env.arm_history().contrast(t / 1000.0);
             let a = self.env.arm(&self.place(self.site_at(s, t), t));
-            (a - 1.0) / e.arm_contrast.max(1.0e-9) > self.params.arm_cos
+            contrast >= least && a - 1.0 > self.params.arm_cos * contrast
         };
         let mut out = vec![];
         let k0 = m::floor(from_myr / step) as i64;
@@ -1030,6 +1031,7 @@ pub fn run_manifest(
             address: addr.clone(),
             remains: Default::default(),
             texture: Default::default(),
+            arms: Default::default(),
         };
         let ev = Events {
             env: &env,

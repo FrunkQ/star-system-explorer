@@ -155,9 +155,8 @@ impl Events<'_> {
     fn box_rates(&self, lo: [f64; 3], hi: [f64; 3], t: f64) -> [f64; 3] {
         let e = &self.env.params;
         let ext = (hi[0] - lo[0]).max(hi[1] - lo[1]);
-        // A box wider than about one arm spacing averages the arm and the texture
-        // away: sample the rings' surface rates alone on a kiloparsec lattice; a
-        // smaller box feels both, on a lattice a quarter of a kiloparsec apart.
+        // A big box is sampled eight to a side, a smaller one a quarter of a
+        // kiloparsec apart.
         let big = ext > self.params.tree_arm_pc;
         // The texture's lattice is `texture_cell_pc` across: a box more than four
         // cells wide samples it too thinly to weigh it, so only smaller ones do (a
@@ -174,6 +173,10 @@ impl Events<'_> {
         let (nx, ny) = (n(0), n(1));
         let (dx, dy) = ((hi[0] - lo[0]) / nx as f64, (hi[1] - lo[1]) / ny as f64);
         let zmid = 0.5 * (lo[2] + hi[2]);
+        // A point feels the arms only where the lattice is fine enough to tell
+        // one from the next; elsewhere they average away.
+        let arms = self.env.arm_history().at(t / 1000.0);
+        let step = dx.max(dy) / 1000.0;
         let (mut cc, mut ia) = (0.0, 0.0);
         for i in 0..nx {
             for j in 0..ny {
@@ -184,7 +187,8 @@ impl Events<'_> {
                 ];
                 let p = self.place(g, t);
                 let s = self.env.surface(p.r_kpc, p.t_gyr);
-                let arm = if big { 1.0 } else { self.env.arm(&p) };
+                let seen = 4.0 * step <= self.env.arm_spacing(&arms, p.r_kpc);
+                let arm = if seen { self.env.arm(&p) } else { 1.0 };
                 let tex = if fine { self.env.texture(&p) } else { 1.0 };
                 cc += s.cc_rate * arm * tex;
                 ia += s.ia_rate;
@@ -353,7 +357,10 @@ impl Events<'_> {
             }
         }
         let tex_cap = m::pow(10.0, 3.0 * e.texture_sigma_dex.max(0.0));
-        let bound = [smax[0] * (1.0 + e.arm_contrast.abs()) * tex_cap, smax[1]];
+        let bound = [
+            smax[0] * (1.0 + self.env.arm_history().contrast(tg)) * tex_cap,
+            smax[1],
+        ];
         let leaf = index(ti, si, 99);
         for j in 0..n {
             let u = |q: u64| d.unit(index(leaf, j, q));

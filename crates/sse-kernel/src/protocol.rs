@@ -6492,7 +6492,8 @@ pub enum Response {
     },
     /// `galaxy_chart`: `{halo, key, halo_mass_msun, morphology, barred,
     /// t_start_gyr, now_gyr, at_gyr, now, history, active_nuclei,
-    /// sun_radius_kpc, rings, core_collapse_per_century, ia_per_century,
+    /// sun_radius_kpc, disc_kpc, arms (its own, may be empty), arm_contrast,
+    /// arm_pitch_deg, bar_half_kpc, bar_angle_deg, rings, core_collapse_per_century, ia_per_century,
     /// green_bands, epochs, place, rotation_curve {structure, points, at_sun,
     /// dark_density_at_sun_msun_pc3, v_max_kms, r_v_max_kpc}, model}`.
     GalaxyCharted {

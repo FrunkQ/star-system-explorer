@@ -74,6 +74,7 @@ fn env<'a>(s: &Setup, g: &'a Galaxy, d: &'a Disc) -> GalaxyEnvelope<'a> {
         address: s.halo.address.parse().unwrap(),
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     }
 }
 

@@ -4,8 +4,9 @@ kernel (crates/sse-kernel/src/galaxy_light.rs) sums each ring's, bulge's and
 torn satellite's star formation history through the simple stellar
 population the sky already uses, and runs these blocks for what the stars'
 light meets on its way out (dust), and for the light that is not starlight
-(X-ray binaries, the hydrogen line); and the block the home star's place is
-found by (crates/sse-cosmos/src/envelope.rs, GZ12b). Run from the repository root:
+(X-ray binaries, the hydrogen line); the block the home star's place is
+found by (crates/sse-cosmos/src/envelope.rs, GZ12b); and the blocks each
+galaxy's spiral arms are worked out with (crates/sse-cosmos/src/arms.rs, GA1). Run from the repository root:
 python3 scripts/build-galaxy-light-blocks.py"""
 import json, math
 
@@ -29,6 +30,17 @@ FIELD58 = "Field, G. B. 1958, Proceedings of the IRE 46, 240: excitation of the 
 MPH15 = "McKee, C. F., Parravano, A. and Hollenbach, D. J. 2015, ApJ 814, 13: stars, gas and dark matter in the solar neighbourhood; 33.4 ± 3 M☉ pc⁻² of stars and remnants round the Sun. doi:10.1088/0004-637X/814/1/13"
 GON23 = "Gontcharov, G. A. et al. 2023, Astronomy Letters 49: new interstellar extinction maps based on Gaia and other sky surveys; the median V dimming from the Sun out through the whole dust half-layer at high latitudes is 0.12 ± 0.06 magnitudes. doi:10.1134/S1063773723110026"
 WEN66 = "Wiese, W. L., Smith, M. W. and Glennon, B. M. 1966, Atomic Transition Probabilities I, NSRDS-NBS 4: A10 = 2.8843e-15 s⁻¹ for the 21 cm line. https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds4.pdf"
+
+MK14 = "Michikoshi, S. and Kokubo, E. 2014, ApJ 787, 174: pitch angle of galactic spiral arms; the most amplified wave has tan θ = (κ/Ω)/(3.5 Γ) with Γ the shear, the winding seen in N-body discs. doi:10.1088/0004-637X/787/2/174"
+MK16 = "Michikoshi, S. and Kokubo, E. 2016, ApJ 821, 35: swing amplification of galactic spiral arms, phase synchronization of stellar epicycle motion; the wavelength most amplified goes as (Ω/κ)² of the critical one. doi:10.3847/0004-637X/821/1/35"
+DON15 = "D'Onghia, E. 2015, ApJL 808, L8: disk-stability constraints on the number of arms in spiral galaxies; m = κ²R/(2πGΣX), X = 1.5 to 2. doi:10.1088/2041-8205/808/1/L8"
+FUJ11 = "Fujii, M. S., Baba, J., Saitoh, T. R., Makino, J., Kokubo, E. and Wada, K. 2011, ApJ 730, 109: the dynamics of spiral arms in pure stellar disks; arms grow to a height set by Q and heat the disc at a rate that goes as their height squared. doi:10.1088/0004-637X/730/2/109"
+RF13 = "Romeo, A. B. and Falstad, N. 2013, MNRAS 433, 1389: a simple and accurate approximation for the Q stability parameter in multicomponent and realistically thick discs. doi:10.1093/mnras/stt809"
+BER10 = "Bershady, M. A. et al. 2010, ApJ 716, 234: the DiskMass Survey II; σ_z² = k π G Σ h with k = 1.5 for an exponential disc, and σ_z/σ_R = 0.6. doi:10.1088/0004-637X/716/1/234"
+LER08 = "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
+MAC99 = "Mac Low, M.-M. 1999, ApJ 524, 169: the energy dissipation rate of supersonic, magnetohydrodynamic turbulence in molecular clouds; turbulence dies in about a crossing time. doi:10.1086/307784"
+SC84 = "Sellwood, J. A. and Carlberg, R. G. 1984, ApJ 282, 61: spiral instabilities provoked by accretion and star formation; arms heat a disc and fade unless something cools it. doi:10.1086/162176"
+MEI21 = "Meidt, S. E. et al. 2021, ApJ 913, 113: the organization of cloud-scale gas density structure; the gas's arm contrast is the old stars' to a power of 3 to 4. doi:10.3847/1538-4357/abf35b"
 
 
 def inp(p, l):
@@ -220,9 +232,163 @@ atoms.append(atom(
     "The usual chi-squared: each difference is counted in its own error, so what is known well counts for more than what is known roughly. From the midplane, half of the disc's dust lies on the way out, and an optical depth of ln 10 / 2.5 is one magnitude.",
     ex))
 
+# 7. to 10. A galaxy's spiral arms (GA1).
+G_N = 6.6743e-11  # CODATA 2018, as the sheet
+KPC = 3.0856775814913673e19
+GYR = 1e9 * YR
+
+
+def pattern(R, v, sl, S, X0=4.0, Kw=3.5, G=G_N):
+    b = 2 * (1 + max(-0.5, min(sl, 0.9)))
+    ka = math.sqrt(b) * v / R
+    return ka, ka * ka * R * b / (2 * math.pi * G * S * X0), math.sqrt(b) / (Kw * (2 - b / 2))
+
+
+ex = []
+for (r, v, sl, sd) in [(5.72, 220.0, 0.0, 120.0), (9.0, 170.0, 0.1, 40.0), (3.0, 90.0, 0.5, 30.0), (7.0, 250.0, -0.3, 200.0)]:
+    a_ = (r * KPC, v * 1e3, sl, sd * PER_PC2)
+    k_, m_, w_ = pattern(*a_)
+    ex.append(dict(R=a_[0], v=a_[1], sl=sl, S=a_[3], X0=4.0, Kw=3.5, ka=k_, m=m_, w=w_))
+atoms.append(atom(
+    "sse.galaxy.arm_pattern",
+    [("galaxy.radius", "R"), ("galaxy.circular_speed", "v"), ("galaxy.speed_slope", "sl"), ("galaxy.disc_surface_density", "S")],
+    [("galaxy.epicycle_rate", "ka"), ("galaxy.arm_number", "m"), ("galaxy.arm_pitch_tangent", "w")],
+    [par("swing_wavelength", "X0", 4.0, [3.0, 4.4], "the wave that swings up most, over the disc's critical wavelength, times (κ/Ω)²: 2 for a flat rotation curve (D'Onghia 2015; Fujii et al. 2011)"),
+     par("swing_winding", "Kw", 3.5, [3.0, 4.0], "how far shear has wound the wave when it peaks, κt (Michikoshi and Kokubo 2014)")],
+    [MK14, MK16, DON15, FUJ11],
+    "κ = Ω √(2(1 + s)); m = κ² R / (2πGΣ X), X = 4 (Ω/κ)²; tan θ = (κ/Ω) / (3.5 Γ), Γ = 1 − s",
+    "How many spiral arms a galaxy's disc makes and how tightly they wind",
+    "b = 2 * (1 + max(-1 / 2, min(sl, 9 / 10)))\nka = sqrt(b) * v / R\nm = ka * ka * R * b / (2 * pi * G * S * X0)\nw = sqrt(b) / (Kw * (2 - b / 2))",
+    {"R": {"kind": "galaxy.radius", "unit": "m", "name": "distance from the galaxy's centre"},
+     "v": {"kind": "galaxy.circular_speed", "unit": "m s-1", "name": "speed of a circular orbit there"},
+     "sl": {"kind": "galaxy.speed_slope", "unit": "1", "name": "how the speed changes with distance: 0 is a flat rotation curve, 1 a disc that turns as one piece"},
+     "S": {"kind": "galaxy.disc_surface_density", "unit": "kg m-2", "name": "stars and gas on each square metre of the disc"},
+     "X0": {"kind": "model.swing_wavelength", "unit": "1", "name": "most amplified wavelength over the critical one, times (κ/Ω)²"},
+     "Kw": {"kind": "model.swing_winding", "unit": "1", "name": "winding of the wave at its peak"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"ka": {"kind": "galaxy.epicycle_rate", "unit": "s-1", "name": "how fast a star swings in and out about its orbit"},
+     "m": {"kind": "galaxy.arm_number", "unit": "1", "name": "number of arms, before rounding"},
+     "w": {"kind": "galaxy.arm_pitch_tangent", "unit": "1", "name": "tangent of the arms' pitch angle"}},
+    {"text": "Michikoshi and Kokubo 2014, ApJ 787, 174; D'Onghia 2015, ApJL 808, L8", "doi": "10.1088/0004-637X/787/2/174", "where": "the pitch of the most amplified wave; the number of arms"},
+    "A disc turns faster near its middle, so any clump is drawn out into a curve. For a moment the curve turns at the same pace as the stars swinging in and out, and the clump's pull gathers them: an arm. A heavy disc gathers stars from far apart and makes two wide arms; a light one makes many thin ones.",
+    "Swing amplification. The critical wavelength is 4π²GΣ/κ²; the wave that grows most is about two of them long round a disc with a flat rotation curve, and (Ω/κ)² shorter or longer in others. Shear Γ = 1 − d ln v/d ln R winds the arm, and it is strongest once κt has reached about 3.5. The slope is held between −½ (all the mass inside) and 0.9 (near a solid body, where nothing shears).",
+    ex, constants={"G": "sheet/G"}))
+
+
+def speed(S, h, kz=1.5, al=0.6, G=G_N):
+    return math.sqrt(kz * math.pi * G * S * h) / al
+
+
+ex = [dict(S=s_ * PER_PC2, h=h_ * KPC, kz=1.5, al=0.6, sR=speed(s_ * PER_PC2, h_ * KPC)) for (s_, h_) in [(50.0, 0.3), (120.0, 0.3), (120.0, 0.9)]]
+atoms.append(atom(
+    "sse.galaxy.disc_random_speed",
+    [("galaxy.disc_surface_density", "S"), ("galaxy.disc_height", "h")],
+    [("galaxy.star_random_speed", "sR")],
+    [par("profile", "kz", 1.5, [1.5, 2.0], "how the stars thin out upwards: 1.5 for an exponential disc (Bershady et al. 2010)"),
+     par("flattening", "al", 0.6, [0.5, 0.7], "random speed up and down over in and out (Bershady et al. 2010)")],
+    [BER10],
+    "σ_R = √(1.5 π G Σ h) / 0.6",
+    "How fast a disc's stars wander in and out, from how thick the disc is",
+    "sR = sqrt(kz * pi * G * S * h) / al",
+    {"S": {"kind": "galaxy.disc_surface_density", "unit": "kg m-2", "name": "stars and gas on each square metre of the disc"},
+     "h": {"kind": "galaxy.disc_height", "unit": "m", "name": "scale height of these stars"},
+     "kz": {"kind": "model.profile", "unit": "1", "name": "shape of the disc's profile upwards"},
+     "al": {"kind": "model.flattening", "unit": "1", "name": "random speed up and down over in and out"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"sR": {"kind": "galaxy.star_random_speed", "unit": "m s-1", "name": "random speed of these stars, in and out"}},
+    {"text": "Bershady et al. 2010, ApJ 716, 234", "doi": "10.1088/0004-637X/716/1/234", "where": "σ_z² = k π G Σ h and σ_z/σ_R"},
+    "A disc of stars is as thick as its stars' own wandering makes it: the faster they move up and down, the further they climb before the disc pulls them back. So a disc's thickness tells how restless its stars are.",
+    "Vertical balance of an exponential sheet, σ_z² = 1.5 π G Σ h, with the vertical to radial ratio measured in nearby discs, 0.6.",
+    ex, constants={"G": "sheet/G"}))
+
+
+def q_disc(Sa, Sb, Sg, sa, sb, ka, sg=1.1e4, Ts=1.22, Tg=1.5, G=G_N):
+    c = [(Sa / (Ts * sa), sa), (Sb / (Ts * sb), sb), (Sg / (Tg * sg), sg)]
+    sm = max(c, key=lambda x: x[0])[1]
+    return ka / (math.pi * G * sum(2 * sm * s_ / (sm ** 2 + s_ ** 2) * p_ for p_, s_ in c))
+
+
+ex = []
+for (a_, b_, g_, sa, sb, k_) in [(60.0, 10.0, 20.0, 45.0, 78.0, 45.0), (5.0, 60.0, 0.1, 40.0, 70.0, 60.0), (8.0, 1.0, 12.0, 18.0, 31.0, 35.0)]:
+    x = dict(Sa=a_ * PER_PC2, Sb=b_ * PER_PC2, Sg=g_ * PER_PC2, sa=sa * 1e3, sb=sb * 1e3, ka=k_ * 1e3 / KPC)
+    ex.append(dict(x, sg=1.1e4, Ts=1.22, Tg=1.5, Q=q_disc(**x)))
+atoms.append(atom(
+    "sse.galaxy.disc_stability",
+    [("galaxy.thin_star_surface_density", "Sa"), ("galaxy.thick_star_surface_density", "Sb"), ("galaxy.gas_surface_density", "Sg"),
+     ("galaxy.thin_star_random_speed", "sa"), ("galaxy.thick_star_random_speed", "sb"), ("galaxy.epicycle_rate", "ka")],
+    [("galaxy.disc_stability", "Q")],
+    [par("gas_speed", "sg", 1.1e4, [6.0e3, 1.5e4], "random speed of the cold gas, m/s (Leroy et al. 2008: about 11 km/s)"),
+     par("star_thickness", "Ts", 1.22, [1.0, 1.5], "how much a star layer's thickness steadies it: 0.8 + 0.7 σ_z/σ_R at σ_z/σ_R = 0.6 (Romeo and Falstad 2013)"),
+     par("gas_thickness", "Tg", 1.5, [1.0, 1.5], "the same for gas, whose random motion is alike in every direction (Romeo and Falstad 2013)")],
+    [RF13, LER08],
+    "1/Q = Σ_i W_i / (T_i Q_i), Q_i = κσ_i/(πGΣ_i), W_i = 2σ_mσ_i/(σ_m² + σ_i²), m the least stable layer",
+    "How steady a galaxy's disc is against its own pull",
+    "pa = Sa / (Ts * sa)\npb = Sb / (Ts * sb)\npg = Sg / (Tg * sg)\ns = if pa >= pb and pa >= pg then sa else if pb >= pg then sb else sg\nt = pa * sa / (s * s + sa * sa) + pb * sb / (s * s + sb * sb) + pg * sg / (s * s + sg * sg)\nQ = ka / (2 * pi * G * s * t)",
+    {"Sa": {"kind": "galaxy.thin_star_surface_density", "unit": "kg m-2", "name": "thin disc's stars on each square metre"},
+     "Sb": {"kind": "galaxy.thick_star_surface_density", "unit": "kg m-2", "name": "thick disc's stars on each square metre"},
+     "Sg": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas on each square metre"},
+     "sa": {"kind": "galaxy.thin_star_random_speed", "unit": "m s-1", "name": "random speed of the thin disc's stars"},
+     "sb": {"kind": "galaxy.thick_star_random_speed", "unit": "m s-1", "name": "random speed of the thick disc's stars"},
+     "ka": {"kind": "galaxy.epicycle_rate", "unit": "s-1", "name": "how fast a star swings in and out about its orbit"},
+     "sg": {"kind": "model.gas_speed", "unit": "m s-1", "name": "random speed of the cold gas"},
+     "Ts": {"kind": "model.star_thickness", "unit": "1", "name": "steadying by a star layer's thickness"},
+     "Tg": {"kind": "model.gas_thickness", "unit": "1", "name": "steadying by the gas layer's thickness"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"Q": {"kind": "galaxy.disc_stability", "unit": "1", "name": "stability: below 1 the disc falls into clumps, above about 2 its own pull hardly shapes it"}},
+    {"text": "Romeo and Falstad 2013, MNRAS 433, 1389", "doi": "10.1093/mnras/stt809", "where": "Q of a disc of several thick layers"},
+    "A disc's own gravity tries to gather it into clumps, and the wandering of its stars and gas smooths them out again. A disc with slow stars or plenty of cold gas is easily stirred into arms. One whose stars rush about in every direction is not.",
+    "Toomre's Q for each layer, joined by Romeo and Falstad's rule: the least stable layer counts in full and the others by how near their random speeds are to its own; thickness weakens the pull by T.",
+    ex, constants={"G": "sheet/G"}))
+
+
+def arm_height(Q, n, u, f, Sg, S, Om, M, a0=0.35, aq=0.075, kr=0.34, sg=1.1e4, pw=3.5, G=G_N):
+    top = max(0.0, a0 - aq * max(Q, 1.0) ** 2)
+    keep = kr * u * n * (u * f + 3 * math.pi * G * sg * Sg) / (G * G * M * S * Om)
+    s_ = top * math.sqrt(keep / (top * top + keep)) if top * top + keep > 0 else 0.0
+    return math.tanh(pw / 2 * math.log((1 + s_) / (1 - s_)))
+
+
+ex = []
+for (Q_, n_, u_, f_, g_, S_, om_, M_) in [(1.6, 2.0, 80.0, 0.12, 15.0, 100.0, 40.0, 5e10), (1.3, 2.0, 70.0, 0.0, 0.0, 90.0, 45.0, 4e10), (3.0, 4.0, 60.0, 0.1, 10.0, 40.0, 30.0, 2e10), (0.8, 3.0, 40.0, 0.3, 40.0, 70.0, 30.0, 1e10)]:
+    x = dict(Q=Q_, n=n_, u=(u_ * 1e3) ** 2, f=f_ / GYR, Sg=g_ * PER_PC2, S=S_ * PER_PC2, Om=om_ * 1e3 / KPC, M=M_ * MSUN)
+    ex.append(dict(x, a0=0.35, aq=0.075, kr=0.34, sg=1.1e4, pw=3.5, A=arm_height(**x)))
+atoms.append(atom(
+    "sse.galaxy.arm_contrast",
+    [("galaxy.disc_stability", "Q"), ("galaxy.arm_count", "n"), ("galaxy.star_random_energy", "u"), ("galaxy.specific_star_formation", "f"),
+     ("galaxy.gas_surface_density", "Sg"), ("galaxy.disc_surface_density", "S"), ("galaxy.orbit_rate", "Om"), ("galaxy.disc_mass", "M")],
+    [("galaxy.arm_contrast", "A")],
+    [par("height_at_rest", "a0", 0.35, [0.3, 0.4], "arm height Q would allow at Q = 0 (Fujii et al. 2011: a tenth of 3.5, their fit to N-body discs)"),
+     par("height_lost_to_q", "aq", 0.075, [0.06, 0.09], "arm height lost per Q² (Fujii et al. 2011: a tenth of 0.75)"),
+     par("relaxation", "kr", 0.34, [0.3, 0.4], "the relaxation time's number (Binney and Tremaine 2008, eq. 7.106), with a Coulomb logarithm of 1 as Fujii et al. 2011 find"),
+     par("gas_speed", "sg", 1.1e4, [6.0e3, 1.5e4], "random speed of the cold gas, m/s (Leroy et al. 2008: about 11 km/s)"),
+     par("gas_response", "pw", 3.5, [3.0, 4.0], "the power by which the gas's arm contrast exceeds the stars' (Meidt et al. 2021: 3 to 4)")],
+    [FUJ11, SC84, MAC99, LER08, MEI21],
+    "s_Q = 0.35 − 0.075 Q²; s_c² = 0.34 u n (u f + 3πGσ_gΣ_g) / (G² M Σ Ω); s = s_Q s_c / √(s_Q² + s_c²); A = tanh(3.5 artanh s)",
+    "How strong a galaxy's spiral arms are",
+    "q = max(Q, 1)\ntop = max(0, a0 - aq * q * q)\nkeep = kr * u * n * (u * f + 3 * pi * G * sg * Sg) / (G * G * M * S * Om)\nd = top * top + keep\ns = if d <= 0 then 0 else top * sqrt(keep / d)\nA = tanh(pw / 2 * ln((1 + s) / (1 - s)))",
+    {"Q": {"kind": "galaxy.disc_stability", "unit": "1", "name": "how steady the disc is against its own pull"},
+     "n": {"kind": "galaxy.arm_count", "unit": "1", "name": "number of arms"},
+     "u": {"kind": "galaxy.star_random_energy", "unit": "m2 s-2", "name": "mean square of the stars' random speed, all directions"},
+     "f": {"kind": "galaxy.specific_star_formation", "unit": "s-1", "name": "new stars each second, as a share of the disc"},
+     "Sg": {"kind": "galaxy.gas_surface_density", "unit": "kg m-2", "name": "gas on each square metre"},
+     "S": {"kind": "galaxy.disc_surface_density", "unit": "kg m-2", "name": "stars and gas on each square metre of the disc"},
+     "Om": {"kind": "galaxy.orbit_rate", "unit": "s-1", "name": "how fast the disc turns there"},
+     "M": {"kind": "galaxy.disc_mass", "unit": "kg", "name": "mass of the whole disc, stars and gas"},
+     "a0": {"kind": "model.height_at_rest", "unit": "1", "name": "arm height at Q = 0"},
+     "aq": {"kind": "model.height_lost_to_q", "unit": "1", "name": "arm height lost per Q²"},
+     "kr": {"kind": "model.relaxation", "unit": "1", "name": "relaxation time's number"},
+     "sg": {"kind": "model.gas_speed", "unit": "m s-1", "name": "random speed of the cold gas"},
+     "pw": {"kind": "model.gas_response", "unit": "1", "name": "power by which gas answers the stars' arms"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"A": {"kind": "galaxy.arm_contrast", "unit": "1", "name": "arm contrast in gas and new stars: 0 is a smooth disc, 1 has nothing between the arms"}},
+    {"text": "Fujii et al. 2011, ApJ 730, 109; Meidt et al. 2021, ApJ 913, 113", "doi": "10.1088/0004-637X/730/2/109", "where": "section 3.3, the greatest height for a given Q, and section 3.2, heating by arms; the gas's contrast against the stars'"},
+    "Arms stir the stars they pass, and stirred stars make weaker arms. So a disc keeps its spiral only while something calms it: cold gas, which loses its motion when clouds collide, and the new stars born from it. When the gas runs out the arms fade, and a galaxy is left smooth.",
+    "Two limits joined. The height the disc's Q allows is Fujii et al.'s fit to N-body discs. The height that can last is where the arms' heating, which goes as height squared, equals the cooling by star birth (each new star starts cold) and by the gas's turbulence, which dies in a crossing time (Mac Low 1999). Gas and star formation then answer the stars' arms by a power of 3.5.",
+    ex, constants={"G": "sheet/G"}))
+
 p = 'packs/base-physics/formulas/galaxy.json'
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), and how a home star's place is judged (GZ12b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("ok", len(atoms))

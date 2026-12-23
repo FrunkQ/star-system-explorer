@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `galaxy_chart` `bar_half_kpc`, `bar_angle_deg` (GA1) | A bar reaches half a scale length and points at the start of the first arm, which is what the picture drew before; the kernel now says so itself, because a barred galaxy can have no arms | The kernel flags a bar but works out no bar; real bars reach further, about one to one and a half scale lengths | Bar length and turning from the disc's own instability, with bar growth (audit `bulge-shares-2026-12-23`) | stand-in, GA1 (23 Dec 2026) |

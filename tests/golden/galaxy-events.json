@@ -2,17 +2,17 @@
   "after": {
     "black_hole": 42181815.546306476,
     "bulge_fraction": 0.4949465922046178,
-    "exposure_digest": "5ed2574ddd562f66095e9eb8ff936faa27953f3c5fc677014ad65f6107b103ad",
+    "exposure_digest": "40d86c2966ed03b0d3c30f58443e6e61d0de0388b12ed85ef65d59ca53fc7a4f",
     "galaxy_digest": "e67c525d5dc7b77b3aea1209aafc4c2636d413c45d00fa0dca82c5433918f30c",
-    "harmful": 3,
+    "harmful": 5,
     "hits": {
       "active_nucleus": 1,
-      "arm_entry": 1,
-      "arm_exit": 1,
-      "core_collapse": 248,
+      "arm_entry": 2,
+      "arm_exit": 2,
+      "core_collapse": 256,
       "encounter": 201,
       "merger": 1,
-      "type_ia": 15
+      "type_ia": 14
     },
     "morphology": "disc",
     "sfr": 2.331969737488325,
@@ -22,15 +22,15 @@
   "before": {
     "black_hole": 31315684.993900683,
     "bulge_fraction": 0.18179003695160165,
-    "exposure_digest": "21d3fd6f939cbe42c205d061b625c40db8e3b272993e64d1d32b58aa27c97a00",
+    "exposure_digest": "389b8f773c1299c11a03743841a81b8ade6af8c04d1baa43c6ae95e1be9492b7",
     "galaxy_digest": "9add599d8856809f2f5c91dfa6607a4a1e9a55017c5d4b72438ed1fffdc5762b",
     "harmful": 4,
     "hits": {
-      "arm_entry": 1,
-      "arm_exit": 1,
-      "core_collapse": 263,
+      "arm_entry": 3,
+      "arm_exit": 2,
+      "core_collapse": 277,
       "encounter": 201,
-      "type_ia": 17
+      "type_ia": 16
     },
     "morphology": "barred",
     "sfr": 2.728842517512415,
@@ -63,7 +63,7 @@
       "max_change": 0.533122086863607
     }
   ],
-  "chronicle_head": "d2bf1f6ca915e9c5faa8675b487ce775bfbc31d0ed67b25b97f0aa423f8ba10b",
+  "chronicle_head": "94d54d4f5d78d23295ea37e55cb12b87d3d3f6c6e423b727f4e4b4baa04d49f2",
   "edit_from_gyr": 9.0,
   "edits": [
     {
