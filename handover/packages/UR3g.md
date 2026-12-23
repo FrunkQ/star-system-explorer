@@ -13,6 +13,7 @@ exposure setting used and on what".
 - **It says so.** The bar reads "Composite photo · 3 exposures"; its Exposures box lists each with shutter, iris, ISO and how
   much longer than the galaxy's (`exposureRows`). About this picture says the same. A kind too thin to show even at the
   longest exposure is left out of the list.
+- On a phone the box lies over the dials, so the picture stays in sight.
 - Picking it draws the camera back to 40 scale lengths, unless it is further off; a postcard keeps its own framing.
 
 - **Each can be switched off** (Alex: "toggle them by clicking on them to just see the main galaxy"). Everything is on to
@@ -20,6 +21,8 @@ exposure setting used and on what".
 - **The telescope each needs** (Alex: "show the telescope needed - its kinda cool"): `mirrorFor`, photon counting against a
   dark sky over one night, in words people know ("one like Hubble's"). It is the least that could do it: scattered light is
   not counted.
+
+Also fixed: any change of the view (the HUD, a lens) put the galaxy's camera back at its start.
 
 Next, not here: the same for a bright star and its planets (Alex, same day); any view turns the mode on with `multi`.
 

@@ -20,7 +20,7 @@
 import type { Vec3 } from "./frames.ts";
 import { galaxyLight, webParcelPlaces, type WebCubeData, type WebGalaxyData } from "./web-cube.ts";
 import { lampRgb, luminousEfficacy } from "./lights.ts";
-import { constant, sayNumber } from "../../ui-contract/src/index.ts";
+import { constant, longTimeWords } from "../../ui-contract/src/index.ts";
 
 export const WEB_GLOW = {
   /**
@@ -170,19 +170,4 @@ export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3;
   return lux / omega;
 }
 
-/** A shutter time in words a person can hold: "1/60 s", "40 s", "3 hours", "25 years", "4 million years". */
-export function longTimeWords(t: number): string {
-  if (!(t > 0) || !Number.isFinite(t)) return "forever";
-  if (t < 1) return `1/${Math.round(1 / t)} s`;
-  const n = (x: number) => sayNumber(x, 2);
-  if (t < 60) return `${n(t)} s`;
-  const day = constant("day");
-  const year = constant("yr_julian");
-  if (t < 3600) return `${n(t / 60)} minutes`;
-  if (t < day) return `${n(t / 3600)} hours`;
-  if (t < year) return `${n(t / day)} days`;
-  const y = t / year;
-  if (y < 1e6) return `${n(y)} years`;
-  if (y < 1e9) return `${n(y / 1e6)} million years`;
-  return `${n(y / 1e9)} billion years`;
-}
+export { longTimeWords };

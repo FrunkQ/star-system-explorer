@@ -460,7 +460,7 @@
   data-band={isTrue ? shownBand : "chart"}
   data-seen={seen}
   data-hud={hud ? "on" : "off"}
-  data-galaxy-dist={dist.toFixed(1)}
+  data-galaxy-dist={Math.round(dist * 10) / 10}
   data-warped={warped ? "yes" : "no"}
   data-journey={journey ? "" : undefined}
 >

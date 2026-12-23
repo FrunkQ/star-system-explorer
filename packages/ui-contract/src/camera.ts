@@ -16,6 +16,8 @@
 // sensor noise, so a dial for them would only repeat the shutter's work (and a real camera's aperture and ISO change
 // the picture in ways we do not draw). Exposure here is one number per frame, the renderer's `exposure`.
 
+import { sayNumber } from "./figures.ts";
+import { constant } from "./sheet.ts";
 /** How the camera is set: an eye adapted to the scene; auto meters every frame for the best exposure; manual holds the
  * shutter time the viewer chose; multi lays several exposures into one picture, all picked by the meter: the bright
  * thing at auto's, and each kind of faint thing round it at a longer one (Alex, 23 Dec 2026). */
@@ -252,4 +254,21 @@ export function telescopeWords(m: number): string {
   const size = m < 1 ? `${Math.max(1, Math.round(m * 100))} cm` : `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)} m`;
   const like = m < 0.12 ? "a small telescope" : m < 0.5 ? "a back-garden telescope" : m < 1.5 ? "a university telescope" : m < 3 ? "one like Hubble's" : m < 7 ? "one like Webb's" : m < 11 ? "one of the world's largest" : "one like the giants being built";
   return `${size} mirror, ${like}`;
+}
+
+/** A shutter time in words a person can hold: "1/60 s", "40 s", "3 hours", "25 years", "4 million years". */
+export function longTimeWords(t: number): string {
+  if (!(t > 0) || !Number.isFinite(t)) return "forever";
+  if (t < 1) return `1/${Math.round(1 / t)} s`;
+  const n = (x: number) => sayNumber(x, 2);
+  if (t < 60) return `${n(t)} s`;
+  const day = constant("day");
+  const year = constant("yr_julian");
+  if (t < 3600) return `${n(t / 60)} minutes`;
+  if (t < day) return `${n(t / 3600)} hours`;
+  if (t < year) return `${n(t / day)} days`;
+  const y = t / year;
+  if (y < 1e6) return `${n(y)} years`;
+  if (y < 1e9) return `${n(y / 1e6)} million years`;
+  return `${n(y / 1e9)} billion years`;
 }

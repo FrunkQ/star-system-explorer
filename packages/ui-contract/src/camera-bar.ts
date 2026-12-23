@@ -14,7 +14,7 @@
 // - When the picture is brighter than an eye would see it, the bar says by how much (Alex 11 Dec 00:56: "we are always
 //   long exposure... we need to say so"), with a way to see it as the eye does.
 // Presentation only: nothing here reaches the session or the state hash.
-import { CAMERA_F, CAMERA_ISO, shutterWords, CAMERA_MODE_WORDS, SHUTTER_STEPS, exposureScale, mirrorFor, settingsFor, shutterInUse, telescopeWords, type CameraMetered, type CameraSetting } from "./camera.ts";
+import { CAMERA_F, CAMERA_ISO, CAMERA_MODE_WORDS, SHUTTER_STEPS, exposureScale, mirrorFor, settingsFor, shutterInUse, telescopeWords, type CameraMetered, type CameraSetting } from "./camera.ts";
 import { ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS } from "./free-camera.ts";
 import { EYE_LENS, lensViewBands, viewLensById, viewSpan, type ViewLens } from "./view-lens.ts";
 import { BANDS, LINES } from "./light.ts";
@@ -96,14 +96,6 @@ export function longerWords(times: number): string {
   if (times < 1.5) return "at the same exposure";
   const round = 10 ** Math.max(0, Math.floor(Math.log10(times)) - 1);
   return `about ${String(Math.round(times / round) * round).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} times longer`;
-}
-/** How long an exposure runs, in the words people use for it: "30 s", "9 h", "12 days", "6.2 years". */
-export function runsWords(t: number): string {
-  const days = t / 86400;
-  if (!(days >= 2)) return shutterWords(t);
-  if (days < 730) return `${days < 10 ? Math.round(days * 10) / 10 : Math.round(days)} days`;
-  const years = days / 365.25;
-  return `${years < 10 ? Math.round(years * 10) / 10 : Math.round(years).toLocaleString("en-GB")} years`;
 }
 /** What the bar says of a picture made of several exposures (mode "multi"), or null in any other. */
 export function multiNote(set: CameraSetting, metered: CameraMetered | null | undefined, hidden: readonly string[] = []): string | null {

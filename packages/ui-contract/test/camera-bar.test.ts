@@ -2,7 +2,7 @@
 // beyond a phone, the sensor stepper along the spectrum, and the light each lens takes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMERA_PARTS, LENS_STOPS_MM, SENSOR_STEPS, barKind, barOpens, dialWindow, exposureRows, mirrorFor, multiNote, telescopeWords, lensSpans, lensStops, longNote, nearestStop, partsFor, runsWords, sensorAt, sensorName, sensorStep, shutterStops, shutterWords, spectrumAt, stopsOverEye, viewLensById, viewOptions, type ViewControlsSpec } from "../src/index.ts";
+import { CAMERA_PARTS, LENS_STOPS_MM, SENSOR_STEPS, barKind, barOpens, dialWindow, exposureRows, mirrorFor, multiNote, telescopeWords, lensSpans, lensStops, longNote, nearestStop, partsFor, sensorAt, sensorName, sensorStep, shutterStops, shutterWords, spectrumAt, stopsOverEye, viewLensById, viewOptions, type ViewControlsSpec } from "../src/index.ts";
 
 test("every view style has the shutter; a chart has only its HUD list besides; a drawing has no exposure, mode or sensor", () => {
   assert.equal(barKind("true"), "camera");
@@ -110,7 +110,6 @@ test("a composite lists each exposure, what it was for, how much longer it ran a
   assert.equal(rows[0]!.shutter_s, 2);
   // The time runs on at the same iris and sensitivity, so the two compare.
   assert.deepEqual([rows[1]!.shutter_s, rows[1]!.f, rows[1]!.iso], [5264, 8, 100]);
-  assert.deepEqual([2, 5264, 1.9 * 86400, 12 * 86400, 2.3e8].map(runsWords), ["2 s", "1.5 h", "45.6 h", "12 days", "7.3 years"]);
   assert.ok(rows.every((r) => r.telescope.length > 5));
   assert.equal(exposureRows({ ...multi, comp_ev: 1 }, metered)[0]!.shutter_s, 4, "compensation moves them all");
   assert.equal(multiNote(multi, metered), "Composite photo \u00b7 3 exposures");

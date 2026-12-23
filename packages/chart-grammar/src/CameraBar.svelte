@@ -21,7 +21,7 @@
   import SensorPanel from "./SensorPanel.svelte";
   import HudFields from "./HudFields.svelte";
   import { opensFrom } from "./motion.ts";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, exposureRows, fWords, focalForFov, isoWords, lensStops, longNote, multiNote, nearestShutter, nearestStop, partsFor, pupilFor, runsWords, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, exposureRows, fWords, focalForFov, isoWords, lensStops, longNote, multiNote, nearestShutter, nearestStop, partsFor, pupilFor, longTimeWords, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -214,7 +214,7 @@
       {#each exposures as x (x.id)}
         <button type="button" class="exp" role="switch" aria-checked={shownIn(x.id)} title={shownIn(x.id) ? "Press to leave it out of the picture" : "Press to put it back"} onclick={() => flip(x.id)} data-exposure={x.id}>
           <strong>{x.what}<i>{shownIn(x.id) ? "On" : "Off"}</i></strong>
-          <span class="set">{runsWords(x.shutter_s)} · {fWords(x.f)} · {isoWords(x.iso)}</span>
+          <span class="set">{longTimeWords(x.shutter_s)} · {fWords(x.f)} · {isoWords(x.iso)}</span>
           <span>{x.says.charAt(0).toUpperCase() + x.says.slice(1)}</span>
           <span data-exposure-telescope>{x.telescope}</span>
         </button>
@@ -535,6 +535,7 @@
   }
   .long button {
     height: 30px;
+    white-space: nowrap;
     padding: 0 10px;
     border: 0;
     border-left: 1px solid var(--cb-beyond);
@@ -668,6 +669,17 @@
     }
     .shot {
       white-space: normal;
+    }
+    /* A narrow bar: the note's words over its buttons, and the exposures laid over the dials, so the picture shows. */
+    .long {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 32px;
+      padding: 4px 0 0 10px;
+      gap: 4px 8px;
+    }
+    .cbar:not(.down) .pop.exposures {
+      bottom: 0;
     }
   }
 </style>
