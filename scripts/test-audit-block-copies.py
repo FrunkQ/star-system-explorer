@@ -86,6 +86,29 @@ def main():
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 1 and "LEDGER GREW" in out, "a grown ledger goes red against the base", out)
 
+    # --unnamed: a copy that never names its block, by its name or its numbers.
+    with tempfile.TemporaryDirectory() as root:
+        area = {"id": "sse.x.shell_area", "equation": {"formula": "A = 12.566 * r * r"}}
+        write(root, "packs/base-x/formulas/x.json", json.dumps({"atoms": [area]}))
+        reviewed = "reviewed.txt"
+        write(root, reviewed, "")
+        look = ("--unnamed", "--lookalikes", reviewed)
+        write(root, "crates/a/src/lib.rs", 'fn f(r: f64) -> f64 { sse_physics::run("sse.x.shell_area", &[r]).unwrap()[0] }\n')
+        code, out = run(root, *look)
+        expect(code == 0, "running the block is no suspect", out)
+        write(root, "crates/a/src/lib.rs", "pub fn shell_area_m2(r: f64) -> f64 { 4.0 * PI * r * r }\n")
+        code, out = run(root, *look)
+        expect(code == 1 and "looks like sse.x.shell_area (same name)" in out, "a copy with its block's name goes red", out)
+        write(root, "crates/a/src/lib.rs", "const K: f64 = 1.0;\nconst FOUR_PI: f64 = 12.566;\nfn skin(r: f64) -> f64 { FOUR_PI * r * r }\n")
+        code, out = run(root, *look)
+        expect(code == 1 and "numbers 12.566" in out, "a copy with its block's number goes red", out)
+        write(root, reviewed, "crates/a/src/lib.rs::skin sse.x.shell_area another thing\n")
+        code, out = run(root, *look)
+        expect(code == 0, "a reviewed suspect passes", out)
+        write(root, "crates/a/src/lib.rs", "")
+        code, out = run(root, *look)
+        expect(code == 1 and "STALE" in out, "a reviewed line that matches nothing goes red", out)
+
     for f in fails:
         print("FAIL:", f, file=sys.stderr)
     if fails:

@@ -35,8 +35,9 @@ ABOUT = ("Physics blocks whose maths is a formula (ND3b): each keeps its id, por
 
 
 def block(id_, name, shown, formula, inputs, outputs, source, refs, curious, science, examples,
-          params=(), constants=None, positive=(), version="1.0.0"):
-    letters_in = [k for k in inputs if not (constants and k in constants) and k not in {p[1] for p in params}]
+          params=(), constants=None, positive=(), version="1.0.0", models=None):
+    letters_in = [k for k in inputs if not (constants and k in constants) and not (models and k in models)
+                  and k not in {p[1] for p in params}]
     a = {
         "id": id_,
         "version": version,
@@ -44,6 +45,7 @@ def block(id_, name, shown, formula, inputs, outputs, source, refs, curious, sci
         "inputs": [{"port": inputs[k][3], "letter": k} for k in letters_in],
         "outputs": [{"port": outputs[k][3], "letter": k} for k in outputs],
         "constants": dict(constants or {}),
+        **({"models": models} if models else {}),
         "params": [{"param": p[0], "letter": p[1], "default": p[2], "range": p[3], "description": p[4]}
                    for p in params],
         "positive": [{"port": inputs[k][3], "says": inputs[k][2]} for k in positive],
@@ -105,19 +107,20 @@ blocks = []
 
 # ------------------------------------------------------------ melt fraction
 def melt_fraction(T, Ts, Tl, L, c, beta=1.0):
-    f = (T - Ts) / (Tl - Ts + L / c)
+    f = (T - Ts) / (max(Tl - Ts, 1.0) + L / c)
     return min(max(f, 0.0), 1.0) ** beta
 
 blocks.append(block(
     "sse.melt.fraction", "How much of a rock has melted",
     "F = clamp((T − T_sol) / (T_liq − T_sol + L/c), 0, 1)^β",
-    "F = clamp((T - Ts) / (Tl - Ts + L / c), 0, 1) ^ be",
+    "F = clamp((T - Ts) / (max(Tl - Ts, gap) + L / c), 0, 1) ^ be",
     {"T": ("interior.parcel_temperature", "K", "temperature of the rock", "temperature"),
      "Ts": ("melt.solidus_temperature", "K", "where the rock starts to melt at this depth (solidus)", "solidus"),
      "Tl": ("melt.liquidus_temperature", "K", "where the rock is wholly molten at this depth (liquidus)", "liquidus"),
      "L": ("range.latent_fusion", "J kg-1", "heat it takes to melt a kilogram (latent heat of fusion)", "latent_heat"),
      "c": ("layer.specific_heat", "J kg-1 K-1", "heat it takes to warm a kilogram by one kelvin", "heat_capacity"),
-     "be": ("model.melt_fraction_exponent", "1", "how the melt share grows between solidus and liquidus (1: in a straight line)", "")},
+     "be": ("model.melt_fraction_exponent", "1", "how the melt share grows between solidus and liquidus (1: in a straight line)", ""),
+     "gap": ("model.least_melting_range", "K", "least span between starting to melt and wholly molten", "")},
     {"F": ("melt.fraction", "1", "share of the rock that is molten", "fraction")},
     {"text": "Morschhauser, A., Grott, M. and Breuer, D. 2011, Icarus 212, 541", "doi": "10.1016/j.icarus.2010.12.028",
      "where": "the linear melt fraction between solidus and liquidus used in parametrised Mars models; the latent term from Katz et al. 2003"},
@@ -127,6 +130,7 @@ blocks.append(block(
     [ex({"T": 1900.0, "Ts": 1700.0, "Tl": 2100.0, "L": 4.0e5, "c": 1200.0}, {"F": melt_fraction(1900.0, 1700.0, 2100.0, 4.0e5, 1200.0)}),
      ex({"T": 1600.0, "Ts": 1700.0, "Tl": 2100.0, "L": 4.0e5, "c": 1200.0}, {"F": 0.0})],
     params=[("exponent", "be", 1.0, [1.0, 2.0], "how the melt share grows between solidus and liquidus: 1 in a straight line (Morschhauser et al. 2011), about 1.5 (Katz et al. 2003)")],
+    models={"gap": {"value": 1.0, "grade": "assumed", "source": "guard: where depletion lifts the solidus to the liquidus, the rock melts over 1 K, not at a stroke"}},
     positive=["c"]))
 
 # ------------------------------------------------------- lid base temperature
@@ -464,7 +468,7 @@ blocks.append(block(
      "where": "the Andrade compliance J = 1/μ − i/(ηω) + μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), in the homogeneous incompressible body's Love number (Efroimsky 2012); Γ(1+α) by Stirling's series from Γ(α+3), good to a part in 10⁶"},
     [CASTILLO, EFROIMSKY, HENNING],
     "Rock is not only springy and runny: it also creeps slowly in between, the way a shelf sags under books. That slow creep turns a little of every tide into heat, even when the rock is far too stiff to flow, so cold worlds warm a little and warm ones a lot more than the simplest model says.",
-    "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is the Maxwell block sse.tides.maxwell_response exactly. A layered world needs the layered block.",
+    "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is a Maxwell body exactly. A layered world needs the layered block.",
     [ex({"mu": 6.5e10, "eta": 1.0e19, "rho": 3530.0, "g": 1.796, "R": 1821600.0, "w": 4.11e-5, "al": 0.3}, {"ki": an[0], "kr": an[1]}),
      ex({"mu": 6.5e10, "eta": 1.0e13, "rho": 3530.0, "g": 1.796, "R": 1821600.0, "w": 4.11e-5, "al": 0.3, "s": 0.0}, {"ki": an0[0], "kr": an0[1]})],
     params=[("transient_creep", "s", 1.0, [0.0, 1.0], "the rock's slow (Andrade) creep: 1 on, 0 off, which gives the Maxwell body")],

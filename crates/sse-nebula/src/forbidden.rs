@@ -120,7 +120,7 @@ pub fn add_forbidden_lines_with(
     };
     // Electrons from hydrogen and once-ionised helium.
     let n_e = n_h * (1.0 + per_hydrogen("he")?);
-    let volume = recombinations / (nb::ALPHA_B * n_h * n_h);
+    let volume = recombinations / (crate::alpha_b()? * n_h * n_h);
     let h_edge_ev = nb::E_ION_H / ev;
     let depth = |f: f64| match layout {
         Layout::Sphere => m::cbrt(f),

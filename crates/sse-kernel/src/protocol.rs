@@ -6239,8 +6239,10 @@ pub enum Response {
         kept: bool,
     },
     /// `read_light_paths`: each of `paths` is `sse_light::paths::LightPaths`;
-    /// `bend_table`, when asked, is `{ hash, rows, cols, row_length, flat }`
-    /// with `flat` as `sse_gravity::BendTable::flat` lays it out.
+    /// `bend_table`, when asked, is `{ hash, rows, cols, row_length,
+    /// far_bend, flat }` with `flat` as `sse_gravity::BendTable::flat` lays it
+    /// out; past its edge a ray is turned by `far_bend` / b, b in
+    /// gravitational radii (the block `sse.gravity.weak_bend`).
     LightPathsRead {
         source: String,
         #[ts(type = "unknown[]")]

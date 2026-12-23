@@ -46,7 +46,7 @@ test("rows never mix across √27, and the weak bender takes over past 64 gravit
   assert.equal(rowOfB(B_CRIT - 1e-9)! < 128, true);
   assert.equal(rowOfB(B_CRIT + 1e-9), 128);
   assert.equal(rowOfB(64.0001), null);
-  const t: BendTable = { hash: "", rows: 256, cols: 256, row_length: 260, flat: new Float64Array(256 * 260) };
+  const t: BendTable = { hash: "", rows: 256, cols: 256, row_length: 260, far_bend: 4, flat: new Float64Array(256 * 260) };
   assert.equal(turnOf(t, 4), null, "swallowed");
   assert.equal(turnOf(t, 100), 4 / 100, "4 r_g / b");
   for (const e of block("gravity.json", "sse.gravity.weak_bend")) if (e.alpha !== undefined) assert.ok(Math.abs(turnOf(t, e.b! / e.rg!)! - e.alpha) < 1e-9 * Math.max(1, e.alpha) || e.b! / e.rg! <= 64);
@@ -82,6 +82,9 @@ test("the picture repeats the kernel: its rays land where the kernel's traced po
     const r = await s.readLightPaths({ fixture: "black-holes", table: true });
     assert.ok(r.ok, JSON.stringify(r));
     const table = r.bend_table as unknown as BendTable;
+    assert.equal(table.far_bend, 4, "4 GM / c² b past the table");
+    // Past the table the kernel hands over the weak-field block's own bend: every worked example, to its printed digits.
+    for (const e of block("gravity.json", "sse.gravity.weak_bend")) if (e.alpha !== undefined && e.b! / e.rg! > 64) assert.ok(Math.abs(turnOf(table, e.b! / e.rg!)! / e.alpha - 1) < 1e-6, `${turnOf(table, e.b! / e.rg!)} against ${e.alpha}`);
     const paths = r.paths as unknown as (LightPathsRead & { table: { hash: string } })[];
     // X1 and Cygnus X-1 (the pack's showcase pairs, GP4), the quasar and the starved nucleus.
     assert.equal(paths.length, 4);

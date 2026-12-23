@@ -56,7 +56,7 @@ fn a_new_region_is_its_stromgren_sphere_in_the_clump() {
         .unwrap()
         .unwrap();
     assert_eq!(r.phase, "embedded");
-    let want = nb::stromgren_radius(r.q_s, set.clump_h_m3);
+    let want = crate::stromgren_m(r.q_s, set.clump_h_m3).unwrap();
     assert!((r.glow_radius_m / want - 1.0).abs() < 1e-3);
     // A late O star in 10³ cm⁻³ gas ionises under a parsec.
     assert!(r.glow_radius_m / PC_M < 1.0, "{}", r.glow_radius_m / PC_M);
@@ -172,7 +172,7 @@ fn a_remnant_is_dark_until_its_shock_turns_radiative_then_glows_red() {
     let p = blast(1e6);
     let seed = Seed::from_text("y5n3");
     let s = SnrSettings::default();
-    let on = radiative_from_s(&p);
+    let on = radiative_from_s(&p).unwrap();
     // Cioffi et al. 1988: about 1.3 × 10⁴ years into 1 hydrogen per cm³.
     assert!((on / YEAR_S - 1.33e4).abs() < 200.0, "{}", on / YEAR_S);
     let young = supernova_remnant(&seed, &p, &s, 0.5 * on).unwrap().unwrap();

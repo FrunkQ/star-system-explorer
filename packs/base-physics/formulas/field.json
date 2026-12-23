@@ -5,7 +5,7 @@
  "atoms": [
   {
    "id": "sse.field.ionopause_altitude",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -17,12 +17,8 @@
      "letter": "H"
     },
     {
-     "port": "density",
-     "letter": "rho"
-    },
-    {
-     "port": "speed",
-     "letter": "v"
+     "port": "outside_pressure",
+     "letter": "q"
     }
    ],
    "outputs": [
@@ -40,7 +36,7 @@
       0.01,
       100.0
      ],
-     "description": "air pressure at the boundary over the wind's ram pressure (stand-in for the ionosphere's share)"
+     "description": "air pressure at the boundary over the pressure outside (stand-in for the ionosphere's share)"
     }
    ],
    "positive": [
@@ -53,10 +49,10 @@
     "Brace, L. H. and Kliore, A. J. 1991, The structure of the Venus ionosphere, Space Sci. Rev. 55, 81: the ionopause sits where the ionosphere's pressure balances the solar wind's, a few hundred km up on Venus. doi:10.1007/BF00177136",
     "Luhmann, J. G. and Cravens, T. E. 1991, Magnetic fields in the ionosphere of Venus, Space Sci. Rev. 55, 201: induced magnetospheres of unmagnetised bodies with air. doi:10.1007/BF00177137"
    ],
-   "shown": "h = H ln(P₀ / (k ρ v²))",
+   "shown": "h = H ln(P₀ / (k p_out))",
    "equation": {
-    "name": "Height where a world's air holds off the wind",
-    "formula": "P0 = max(P, 0)\nram = max(rho, 0) * v * v\nh = if P0 <= 0 or ram <= 0 then 0 else max(H * ln(P0 / (k * ram)), 0)",
+    "name": "Height where a world's air holds off what presses on it",
+    "formula": "P0 = max(P, 0)\nh = if P0 <= 0 or q <= 0 then 0 else max(H * ln(P0 / (k * q)), 0)",
     "inputs": {
      "P": {
       "kind": "atmosphere.surface_pressure",
@@ -68,20 +64,15 @@
       "unit": "m",
       "name": "height over which the pressure falls to a third"
      },
-     "rho": {
-      "kind": "wind.density",
-      "unit": "kg m-3",
-      "name": "density of the wind"
-     },
-     "v": {
-      "kind": "wind.speed",
-      "unit": "m/s",
-      "name": "speed of the wind"
+     "q": {
+      "kind": "field.outside_pressure",
+      "unit": "Pa",
+      "name": "pressure from outside: the wind's push, or a host's field and plasma"
      },
      "k": {
       "kind": "model.ionopause_pressure_share",
       "unit": "1",
-      "name": "air pressure at the boundary over the wind's push"
+      "name": "air pressure at the boundary over the pressure outside"
      }
     },
     "outputs": {
@@ -98,14 +89,13 @@
     },
     "explain": {
      "curious": "A world with air but no magnetic field still holds the wind off: the wind lights up the top of its air and pushes against that. Venus and Mars do this a few hundred kilometres up.",
-     "science": "The wind's ram pressure meets the upper atmosphere's pressure in an isothermal column. A stand-in for the ionospheric pressure balance, which needs the ionosphere's own profile."
+     "science": "The pressure outside (the wind's ram pressure ρv², or for a moon inside its planet's bubble the field's B²/2μ₀ and the plasma's) meets the upper atmosphere's pressure in an isothermal column. A stand-in for the ionospheric pressure balance, which needs the ionosphere's own profile."
     },
     "examples": [
      {
       "P": 9200000.0,
       "H": 16000.0,
-      "rho": 2e-20,
-      "v": 440000.0,
+      "q": 3.872e-09,
       "k": 1.0,
       "h": 566467.3393528216
      }
@@ -114,16 +104,16 @@
   },
   {
    "id": "sse.field.shue_flaring",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
-     "port": "density",
-     "letter": "rho"
+     "port": "ram_pressure",
+     "letter": "q"
     },
     {
-     "port": "speed",
-     "letter": "v"
+     "port": "north_south_field",
+     "letter": "B"
     }
    ],
    "outputs": [
@@ -133,11 +123,6 @@
     }
    ],
    "models": {
-    "nT": {
-     "value": 1e-09,
-     "grade": "derived",
-     "source": "definition"
-    },
     "per_nT": {
      "value": 1000000000.0,
      "grade": "derived",
@@ -169,40 +154,23 @@
      "source": "Shue et al. 1998 eq. 11"
     }
    },
-   "params": [
-    {
-     "param": "bz_nt",
-     "letter": "bz",
-     "default": 0.0,
-     "range": [
-      -50.0,
-      50.0
-     ],
-     "description": "north-south field in the wind, nT (southward negative)"
-    }
-   ],
    "references": [
     "Shue, J.-H. et al. 1998, Magnetopause location under extreme solar wind conditions, J. Geophys. Res. 103, 17691: r = r₀ (2 / (1 + cos θ))^α, α = (0.58 − 0.007 B_z)(1 + 0.024 ln P_dyn), B_z in nT, P_dyn in nPa. doi:10.1029/98JA01103"
    ],
    "shown": "α = (0.58 − 0.007 B_z)(1 + 0.024 ln P_dyn)",
    "equation": {
     "name": "How the magnetic boundary flares behind a world",
-    "formula": "ram = max(rho, 0) * v * v\nbt = bz * nT\np = max(ram * per_nPa, floor)\nalpha = (a0 - a1 * bt * per_nT) * (1 + a2 * ln(p))",
+    "formula": "p = max(q * per_nPa, floor)\nalpha = (a0 - a1 * B * per_nT) * (1 + a2 * ln(p))",
     "inputs": {
-     "rho": {
-      "kind": "wind.density",
-      "unit": "kg m-3",
-      "name": "density of the wind"
+     "q": {
+      "kind": "field.outside_pressure",
+      "unit": "Pa",
+      "name": "the wind's push (ram pressure, density times speed squared)"
      },
-     "v": {
-      "kind": "wind.speed",
-      "unit": "m/s",
-      "name": "speed of the wind"
-     },
-     "nT": {
-      "kind": "model.nanotesla",
+     "B": {
+      "kind": "wind.north_south_field",
       "unit": "T",
-      "name": "one nanotesla"
+      "name": "north-south field in the wind (northward positive)"
      },
      "per_nT": {
       "kind": "model.per_nanotesla",
@@ -233,11 +201,6 @@
       "kind": "model.shue_a2",
       "unit": "1",
       "name": "flaring change with wind pressure"
-     },
-     "bz": {
-      "kind": "model.wind_bz_nt",
-      "unit": "1",
-      "name": "north-south field in the wind, nT"
      }
     },
     "outputs": {
@@ -258,10 +221,14 @@
     },
     "examples": [
      {
-      "rho": 1.2e-20,
-      "v": 400000.0,
-      "bz": 0.0,
+      "q": 1.92e-09,
+      "B": 0.0,
       "alpha": 0.5890803665896724
+     },
+     {
+      "q": 1.92e-09,
+      "B": -5e-09,
+      "alpha": 0.6246283197459459
      }
     ]
    }
@@ -350,7 +317,7 @@
   },
   {
    "id": "sse.induction.response",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -374,6 +341,10 @@
     {
      "port": "amplitude",
      "letter": "A"
+    },
+    {
+     "port": "skin_depth",
+     "letter": "delta"
     }
    ],
    "constants": {
@@ -396,7 +367,7 @@
    "shown": "A = κ / √(1 + κ²),  κ = μ₀ σ ω r min(h, δ) / 3,  δ = √(2 / μ₀σω)",
    "equation": {
     "name": "How strongly a buried ocean answers a changing field",
-    "formula": "s = max(sigma, 0)\nd = max(h, 0)\nomega = 2 * pi / T\nhs = min(d, sqrt(2 / (mu0 * s * omega)))\nk = mu0 * s * omega * r * hs / 3\nA = if s <= 0 or d <= 0 or T <= 0 then 0 else k / sqrt(1 + k * k)",
+    "formula": "s = max(sigma, 0)\nd = max(h, 0)\nomega = 2 * pi / T\ndelta = sqrt(2 / (mu0 * max(s, s_min) * omega))\nhs = min(d, delta)\nk = mu0 * s * omega * r * hs / 3\nA = if s <= 0 or d <= 0 then 0 else k / sqrt(1 + k * k)",
     "inputs": {
      "sigma": {
       "kind": "layer.electrical_conductivity",
@@ -422,6 +393,11 @@
       "kind": "constant.mu0",
       "unit": "N A-2",
       "name": "magnetic constant"
+     },
+     "s_min": {
+      "kind": "model.smallest_conductivity",
+      "unit": "m-3 kg-1 s3 A2",
+      "name": "smallest conductivity used for the skin depth"
      }
     },
     "outputs": {
@@ -429,6 +405,11 @@
       "kind": "induction.amplitude",
       "unit": "1",
       "name": "share of the change the layer answers back"
+     },
+     "delta": {
+      "kind": "induction.skin_depth",
+      "unit": "m",
+      "name": "depth a changing field reaches into the layer"
      }
     },
     "source": {
@@ -446,9 +427,17 @@
       "h": 100000.0,
       "r": 1500000.0,
       "T": 35000.0,
-      "A": 0.9983919591054508
+      "A": 0.9983919591054508,
+      "delta": 56779.00880968515
      }
     ]
+   },
+   "models": {
+    "s_min": {
+     "value": 1e-30,
+     "grade": "assumed",
+     "source": "guard: a layer that does not conduct has a skin depth too large to matter, not an infinite one"
+    }
    }
   }
  ]

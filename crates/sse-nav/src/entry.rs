@@ -257,8 +257,13 @@ impl Air {
         self.pressure_pa * self.molar_kg / (R_GAS * self.temperature_k.max(1.0))
     }
     pub fn scale_height(&self, g: f64) -> f64 {
-        self.scale_height_m
-            .unwrap_or(R_GAS * self.temperature_k / (self.molar_kg.max(1e-4) * g.max(1e-6)))
+        self.scale_height_m.unwrap_or_else(|| {
+            let molecule_kg = self.molar_kg.max(1e-4)
+                / sse_physics::constant_or_base("N_A").expect("sheet row N_A");
+            let x = [self.temperature_k.max(1.0), molecule_kg, g.max(1e-6)];
+            let id = "sse.air.scale_height";
+            sse_physics::run(id, &x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
+        })
     }
 }
 

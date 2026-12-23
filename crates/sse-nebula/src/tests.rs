@@ -133,10 +133,10 @@ fn star_forming_glow_lasts_as_long_as_its_hot_stars() {
 #[test]
 fn counts_follow_rates_times_lifetimes() {
     let s = SnrSettings::default();
-    let (cc1, ia1) = expected_remnants(10.0, 2.0, 1e6, 1e6, &s);
-    let (cc2, ia2) = expected_remnants(20.0, 4.0, 1e6, 1e6, &s);
+    let (cc1, ia1) = expected_remnants(10.0, 2.0, 1e6, 1e6, &s).unwrap();
+    let (cc2, ia2) = expected_remnants(20.0, 4.0, 1e6, 1e6, &s).unwrap();
     assert!((cc2 / cc1 - 2.0).abs() < 1e-12 && (ia2 / ia1 - 2.0).abs() < 1e-12);
-    let life = remnant_fades_after(&snr(true, 1.0), &s);
+    let life = remnant_fades_after(&snr(true, 1.0), &s).unwrap();
     assert!((cc1 - 10.0 * 1e6 * life / (1e9 * YEAR_S)).abs() < 1e-9 * cc1);
 }
 
@@ -189,4 +189,29 @@ fn the_suns_nebula() {
     assert_eq!(n.cause.source, d.star);
     assert_eq!(n.cause.at_s, d.died_at_s);
     assert_eq!(n.lighting, vec![d.star.clone()]);
+}
+
+/// RB8: the glow's sums are blocks, so an edit to one moves the cloud.
+#[test]
+fn an_edit_to_a_nebula_block_reaches_the_cloud() {
+    use sse_physics::probe::scaled;
+    let ring_now = || {
+        let p = ring(false);
+        let at = p.died_at_s + 5000.0 * YEAR_S;
+        format!(
+            "{:?}",
+            planetary_nebula(&seed(), &p, &PnSettings::default(), at).unwrap()
+        )
+    };
+    for id in ["sse.nebula.shell_radius", "sse.nebula.balmer_alpha_power"] {
+        assert_ne!(ring_now(), scaled(id, 1.1, ring_now), "{id}");
+    }
+    let lit = || stromgren_m(1e49, 1e8).unwrap();
+    assert!((scaled("sse.nebula.stromgren_radius", 1.1, lit) / lit() - 1.1).abs() < 1e-12);
+    let blast = || {
+        let b = Blast::in_force().unwrap();
+        b.motion(&snr(true, 1e6), 1000.0 * YEAR_S).unwrap().0
+    };
+    let edited = scaled("sse.nebula.remnant_radius", 1.0 + 1e-9, blast);
+    assert_ne!(blast(), edited);
 }

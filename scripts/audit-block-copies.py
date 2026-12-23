@@ -21,10 +21,19 @@ the reason in its comment.
 A pair counts only when no file runs the block at all: a file that merely
 points at a block run elsewhere is not a copy.
 
-Blind spots, said plainly: a copy that never names its block is not seen, and
-neither is a second Rust writing of a block the kernel does run (the Roche
-lobe, written three more times). Review catches those; the white dwarf, pair
-and composition copies all name theirs.
+Unnamed copies (RB8): the pairs above are only copies that name their block.
+`--unnamed` looks for the ones that do not, and for a second Rust writing of
+a block that does run, by two signs: a function called what a block is called
+(`shell_radius_m` and `sse.nebula.shell_radius`; a unit on the end is
+dropped), or a function holding a block's rare numbers (two of three digits
+or more, or one of four). Such a function is only a suspect: each one read and
+found innocent is listed with why in `handover/packages/block-lookalikes.txt`,
+and `--unnamed` fails on a suspect not listed there and on a line there that
+no longer matches anything.
+
+Blind spots, said plainly: an unnamed copy with a name of its own and no rare
+number is still not seen (a Kepler period called something else), and neither
+is maths in TypeScript or a shader (the far light bend, found by hand).
 
 Not scanned: test files (`*_tests.rs`, `tests.rs`, `tests/`, `test/`,
 `benches/`, `examples/`) and inline `#[cfg(test)] mod ... { }` blocks; the
@@ -44,6 +53,9 @@ Usage:
                                                  converting copies; refuses a
                                                  new pair
   scripts/audit-block-copies.py --write-ledger   write it from scratch (once)
+  scripts/audit-block-copies.py --unnamed        suspects that name no block:
+                                                 fails on one not reviewed
+  --lookalikes FILE  the reviewed suspects (default handover/packages/block-lookalikes.txt)
   --ledger FILE   the ledger (default handover/packages/block-copies.txt)
   --root DIR      scan DIR instead of the repo (tests)
 
@@ -51,6 +63,7 @@ To convert a copy: call the block through `sse_physics::run(id, inputs)`
 (or a flow), delete the Rust maths and its equality test, then `--shrink`.
 Exit codes: 0 pass, 1 fail, 2 could not run. Textual: no build, deterministic.
 """
+import collections
 import glob
 import json
 import os
@@ -60,6 +73,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join("handover", "packages", "block-copies.txt")
+LOOKALIKES = os.path.join("handover", "packages", "block-lookalikes.txt")
 SKIP = ["crates/sse-atoms/src/formulas.rs", "crates/sse-atoms/src/reach.rs"]
 # Calls that run a block given its id as the first argument.
 RUNNERS = [
@@ -75,6 +89,8 @@ RUNNERS = [
     "law",
     # RB2: a stage's `held(id)` closure over sse_physics::law (cover.rs, ocean_cover.rs, ocean.rs).
     "held",
+    # RB8: a code block built as a loop over this block (sse-atoms/src/loops.rs).
+    "build_loop",
 ]
 HEADER = (
     "# Block copies ledger (scripts/audit-block-copies.py). It may only shrink.\n"
@@ -168,6 +184,145 @@ def scan(root):
     return {k: v for k, v in maybe.items() if k[0] not in ran}
 
 
+FN = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)")
+NUMBER = re.compile(r"(?<![\w.])(\d[\d_]*\.?\d*(?:e[+-]?\d+)?)(?:_?f64)?(?![\w.])", re.I)
+# The crates that work the blocks themselves, not physics.
+MACHINERY = {"sse-core", "sse-formula", "sse-flow", "sse-logic"}
+# Numbers every law may use: units, reference states, round figures.
+COMMON = {365.25, 273.15, 298.15, 86400.0, 149597870700.0, 9.81, 1.4142}
+# Units and small words a function's name may end with.
+ENDINGS = set("m k w pa s kg au km msun gyr yr kms m2 m3 bar at of for the block".split())
+
+
+def digits(x):
+    return len(f"{x:.12e}".split("e")[0].replace(".", "").rstrip("0"))
+
+
+def rare(values):
+    """The numbers of three digits or more, to six figures."""
+    out = set()
+    for v in values:
+        try:
+            v = abs(float(str(v).replace("_", "")))
+        except ValueError:
+            continue
+        if v and digits(v) >= 3:
+            out.add(float(f"{v:.6g}"))
+    return out - COMMON
+
+
+def stem(name):
+    parts = name.split("_")
+    while len(parts) > 1 and parts[-1] in ENDINGS:
+        parts.pop()
+    return "_".join(parts)
+
+
+def functions(text):
+    """(name, line, body) of each function outside tests, comments and the
+    text inside quotes dropped from the numbers' view later."""
+    lines = list(lines_outside_tests(text))
+    i = 0
+    while i < len(lines):
+        m = FN.match(lines[i][1])
+        if not m:
+            i += 1
+            continue
+        depth, opened, j, body = 0, False, i, []
+        while j < len(lines):
+            q = lines[j][1].split("//")[0]
+            body.append(q)
+            depth += q.count("{") - q.count("}")
+            opened = opened or "{" in q
+            if (opened and depth <= 0) or (not opened and q.rstrip().endswith(";")):
+                break
+            j += 1
+        yield m.group(1), lines[i][0], "\n".join(body)
+        i = j + 1
+
+
+def unnamed(root):
+    """[(path, line, function, block, sign)] for every function that looks like
+    a formula block it does not name."""
+    numbers = {}
+    for f in sorted(glob.glob(os.path.join(root, "packs", "*", "formulas", "*.json"))):
+        with open(f, encoding="utf-8") as fh:
+            for a in json.load(fh).get("atoms", []):
+                found = rare(NUMBER.findall((a.get("equation") or {}).get("formula", "")))
+                found |= rare(m.get("value") for m in (a.get("models") or {}).values())
+                found |= rare(p.get("default") for p in a.get("params") or [])
+                numbers[a["id"]] = found
+    seen = collections.Counter(x for n in numbers.values() for x in n)
+    by_name = collections.defaultdict(list)
+    for b in numbers:
+        by_name[stem(b.split(".")[-1])].append(b)
+    files, consts = [], collections.defaultdict(dict)
+    for path in sorted(glob.glob(os.path.join(root, "crates", "**", "*.rs"), recursive=True)):
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        crate = rel.split("/")[1]
+        if is_test_file(rel) or crate in MACHINERY or rel in SKIP:
+            continue
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        files.append((rel, crate, text))
+        for m in re.finditer(r"const\s+([A-Z][A-Z0-9_]+)\s*:\s*[^=]+=\s*([^;]+);", text):
+            consts[crate][m.group(1)] = rare(NUMBER.findall(re.sub(r'"[^"]*"', "", m.group(2))))
+    out = []
+    for rel, crate, text in files:
+        for name, line, body in functions(text):
+            have = rare(NUMBER.findall(re.sub(r'"[^"]*"', "", body)))
+            for c in sorted(set(re.findall(r"\b[A-Z][A-Z0-9_]{2,}\b", body))):
+                have |= consts[crate].get(c, set())
+            same = set(by_name.get(stem(name), []))
+            for b in sorted(numbers):
+                if f'"{b}"' in body:
+                    continue
+                shared = numbers[b] & have
+                if b in same:
+                    out.append((rel, line, name, b, "same name"))
+                elif len(shared) >= 2 or any(digits(x) >= 4 and seen[x] <= 3 for x in shared):
+                    out.append((rel, line, name, b, "numbers " + ", ".join(f"{x:g}" for x in sorted(shared))))
+    return out
+
+
+def check_unnamed(root, path):
+    """0 when every suspect has been read (its line in `path` says why it is
+    no copy) and every line there still matches one."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        print(f"cannot read the reviewed suspects: {e}", file=sys.stderr)
+        return 2
+    reviewed = {}
+    for line in text.split("\n"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split(None, 2)
+        if len(parts) != 3 or "::" not in parts[0]:
+            print(f"bad line (path::function block why): {line!r}", file=sys.stderr)
+            return 2
+        reviewed[(parts[0], parts[1])] = parts[2]
+    used, bad = set(), []
+    suspects = unnamed(root)
+    for rel, line, name, b, sign in suspects:
+        keys = [(f"{rel}::{name}", b), (f"{rel}::*", "*")]
+        hit = [k for k in keys if k in reviewed]
+        used.update(hit)
+        if not hit:
+            bad.append(
+                f"UNNAMED COPY? {rel}:{line} fn {name} looks like {b} ({sign}) and never names it. If it works the "
+                "same thing out, run the block through sse_physics::run instead. If not, add "
+                f"`{rel}::{name} {b} <why>` to {os.path.relpath(path, root)}."
+            )
+    for k in sorted(set(reviewed) - used):
+        bad.append(f"STALE {k[0]} {k[1]}: matches no suspect any more; take the line out of {os.path.relpath(path, root)}.")
+    for x in bad:
+        print(x, file=sys.stderr)
+    print(f"look-alikes: {len(suspects)} suspects, {len(reviewed)} lines reviewed")
+    return 1 if bad else 0
+
+
 def read_ledger(text):
     out = set()
     for line in text.split("\n"):
@@ -188,10 +343,11 @@ def ledger_text(pairs):
 def main(argv):
     args = argv[1:]
     root, ledger, base, mode = ROOT, None, None, "summary"
+    lookalikes = LOOKALIKES
     i = 0
     while i < len(args):
         a = args[i]
-        if a in ("--root", "--ledger", "--base"):
+        if a in ("--root", "--ledger", "--base", "--lookalikes"):
             if i + 1 >= len(args):
                 print(f"{a} needs a value", file=sys.stderr)
                 return 2
@@ -200,16 +356,20 @@ def main(argv):
                 root = v
             elif a == "--ledger":
                 ledger = v
+            elif a == "--lookalikes":
+                lookalikes = v
             else:
                 base = v
             i += 2
             continue
-        if a in ("--list", "--check", "--shrink", "--write-ledger"):
+        if a in ("--list", "--check", "--shrink", "--write-ledger", "--unnamed"):
             mode = a[2:]
         else:
             print(f"unknown argument {a}", file=sys.stderr)
             return 2
         i += 1
+    if mode == "unnamed":
+        return check_unnamed(root, os.path.join(root, lookalikes))
     ledger_rel = ledger or LEDGER
     ledger_path = ledger_rel if os.path.isabs(ledger_rel) else os.path.join(root, ledger_rel)
     found = scan(root)

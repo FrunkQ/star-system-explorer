@@ -37,10 +37,10 @@ pub fn photorespiration(o: f64, a: f64) -> f64 {
 }
 
 /// Organic carbon buried, mol a year (each mole leaves one O2), from
-/// production `prod_g_yr` (g C a year), carbon's molar mass (g/mol), the
+/// production `prod_g` (g C a year), carbon's molar mass (g/mol), the
 /// buried share at today's air, and the factor the air puts on it.
-pub fn organic_burial(prod_g_yr: f64, m_c_g: f64, fraction: f64, factor: f64) -> f64 {
-    fraction * prod_g_yr / m_c_g * factor
+pub fn organic_burial(prod_g: f64, m_c_g: f64, fraction: f64, factor: f64) -> f64 {
+    fraction * prod_g / m_c_g * factor
 }
 
 /// Diffusion-limited hydrogen escape, mol H2 a year, and its O2

@@ -372,16 +372,24 @@ pub(crate) fn read_light_paths(
         let p = sse_light::paths::read(a, light).map_err(|e| bad(format!("body {i}: {e}")))?;
         paths.push(serde_json::to_value(p).expect("plain data"));
     }
-    let bend_table = table.then(|| {
+    let bend_table = if table {
         let t = sse_gravity::scenario::table();
-        serde_json::json!({
+        // Past the table's edge light bends by the weak-field block; its
+        // answer there times that distance is the k of k / b.
+        let edge = sse_gravity::bend::B_MAX;
+        let far = sse_physics::run("sse.gravity.weak_bend", &[1.0, edge])
+            .map_err(|e| bad(format!("far bend: {e}")))?[0];
+        Some(serde_json::json!({
             "hash": t.hash().hex(),
             "rows": sse_gravity::bend::ROWS,
             "cols": sse_gravity::bend::COLS,
             "row_length": sse_gravity::bend::COLS + 4,
+            "far_bend": far * edge,
             "flat": t.flat(),
-        })
-    });
+        }))
+    } else {
+        None
+    };
     Ok(Response::LightPathsRead {
         source,
         paths,

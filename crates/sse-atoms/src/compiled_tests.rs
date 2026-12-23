@@ -69,3 +69,42 @@ fn compiled_matches_the_walk() {
     // Absolute, not a ratio: every base formula ran many cases.
     assert!(runs > 5000, "only {runs} cases ran");
 }
+
+/// RB8: a formula asked at many places at once gives each place the bits it
+/// gives when asked there alone, and the first refusal in the same words.
+#[test]
+fn many_matches_one_at_a_time() {
+    use sse_flow::Atom;
+    let (mut lists, mut built) = (0, 0);
+    for a in formulas::loaded() {
+        let d = a.decl();
+        let settings: Vec<f64> = d.params.iter().map(|p| p.default).collect();
+        built += usize::from(sse_formula::many::Many::new(a.parsed()).is_some());
+        // Every place near one, then lists that cross guards and refusals.
+        for spread in [0.01, 3.0] {
+            let n = 150;
+            let columns: Vec<Vec<f64>> = (0..d.inputs.len())
+                .map(|k| {
+                    let at = |i: usize| ((i * (k + 3) * 7919) % 101) as f64 / 101.0 - 0.3;
+                    (0..n).map(|i| 1.0 + spread * at(i)).collect()
+                })
+                .collect();
+            let mut inputs: Vec<&[f64]> = columns.iter().map(|c| c.as_slice()).collect();
+            if let Some(l) = inputs.last_mut() {
+                *l = &l[..1];
+            }
+            let mut out = vec![0.0; n];
+            let many = a.eval_many(&inputs, &settings, &mut out);
+            let one: Result<Vec<u64>, _> = (0..n)
+                .map(|i| {
+                    let x: Vec<f64> = inputs.iter().map(|l| *l.get(i).unwrap_or(&l[0])).collect();
+                    a.eval(&x, &settings).map(|v| v[0].to_bits())
+                })
+                .collect();
+            let many = many.map(|()| out.iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+            assert_eq!(many, one, "{} spread {spread}", d.id);
+            lists += 1;
+        }
+    }
+    assert!(lists > 800 && built > 100, "{lists} lists, {built} built");
+}

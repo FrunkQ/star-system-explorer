@@ -16,6 +16,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | CB3 | Side-by-side runner (Alex's pick, 17 Dec 15:09) | built (`packages/CB3-side-by-side.md`) |
 | RB4 | The 76 ledgered block copies (`packages/block-copies.txt`) run their blocks; five more Rust blocks are formulas; a padlock and a described page for the blocks that stay Rust | merged, PR 1278 (`packages/RB4-block-copies.md`): copies 0, Rust laws 1,019 to 981 |
 | RB7 | Climate stages usable in pack flows and the flow editor | built (`packages/RB7-climate-in-flows.md`) |
+| RB8 | Copies that never named their block: 9 blocks and further copies run; 2 forgotten blocks wired in; 5 superseded blocks removed; `audit-block-copies.py --unnamed` | built (`packages/RB8-unnamed-copies.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws, giant vortices | after RB4 |
 | RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
 
@@ -23,9 +24,8 @@ Standing rule for every builder: a new law is a formula block run through `sse_p
 `law` held once; over a map, a path or to a steady state: a repeat box). Plumbing (geometry, grids, noise, Kepler,
 n-body, a solver's stepping) is marked `// plumbing: <why>`. The ledger refuses anything else.
 
-## Editable blocks nothing uses yet
+## Every formula block is run
 
-Counted at RB4: 16 formula blocks run in no shipped flow and nowhere in the kernel. Each is to be wired in or removed.
-maxwell_response, stromgren_radius, balmer_alpha_power, shell_radius, remnant_radius, ice_shell_thickness,
-hydrostatic_pressure, core_mass_fraction, core_radius, dynamo_density, standard_gibbs_at_temperature, reaction_gibbs,
-weak_bend, melt.fraction, host_power_ceiling, oxidative_weathering.
+RB4 counted 16 formula blocks that ran nowhere and called them unused. That was wrong: 9 were copied in Rust that never
+named them, which its checker could not see. RB8 made the engine run those 9, wired in 2 that had been forgotten
+(`sse.interior.core_mass_fraction`, `sse.tides.host_power_ceiling`) and removed 5 that better blocks had replaced.

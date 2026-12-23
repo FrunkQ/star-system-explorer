@@ -41,6 +41,8 @@ export interface BendTable {
   rows: number;
   cols: number;
   row_length: number;
+  /** Past the table's edge a ray turns by this over b (the block sse.gravity.weak_bend, worked by the kernel). */
+  far_bend: number;
   flat: ArrayLike<number>;
 }
 
@@ -131,11 +133,11 @@ export function uAt(t: BendTable, b: number, phi: number): number | null {
 
 /**
  * How far an escaping ray of impact parameter `b` is turned: the table's turn inside 64 r_g (between rows, as the
- * cells are), 4 / b beyond (the weak bender). Null for a ray that is swallowed.
+ * cells are), the weak-field block's bend beyond. Null for a ray that is swallowed.
  */
 export function turnOf(t: BendTable, b: number): number | null {
   if (b < B_CRIT) return null;
-  if (b > B_MAX) return 4 / b;
+  if (b > B_MAX) return t.far_bend / b;
   const [i0, i1, fr] = rowPair(rowOfB(b)!);
   const a = t.flat[i0 * ROW_LENGTH + 3]!;
   return a + (t.flat[i1 * ROW_LENGTH + 3]! - a) * fr;

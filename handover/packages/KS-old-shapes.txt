@@ -2,8 +2,6 @@
 # kind  file  sites. years: a date or span in years, move it to seconds on the one time axis.
 # bodies: a body's own mass and radius struct, move it to SI facts (the one body view).
 # Then run `python3 scripts/audit-old-shapes.py --shrink`. Never add a line.
-years crates/sse-atoms/src/heat.rs 6
-years crates/sse-atoms/src/oxygen.rs 2
 years crates/sse-atoms/src/test/heat.rs 6
 years crates/sse-climate/examples/bands.rs 2
 years crates/sse-climate/examples/water.rs 7

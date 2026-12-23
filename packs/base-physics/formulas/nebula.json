@@ -5,7 +5,7 @@
  "atoms": [
   {
    "id": "sse.nebula.stromgren_radius",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -23,13 +23,18 @@
      "letter": "R"
     }
    ],
-   "models": {
-    "alpha_B": {
-     "value": 2.59e-19,
-     "grade": "measured",
-     "source": "Osterbrock and Ferland 2006, table 2.1"
+   "params": [
+    {
+     "param": "alpha_b",
+     "letter": "alpha_B",
+     "default": 2.59e-19,
+     "range": [
+      1e-20,
+      1e-18
+     ],
+     "description": "case B recombination coefficient of hydrogen at 10⁴ K, m³/s (Osterbrock and Ferland 2006, table 2.1); every glowing cloud, shell and sky bound reads it here"
     }
-   },
+   ],
    "checks": [
     {
      "port": "q",
@@ -96,7 +101,7 @@
   },
   {
    "id": "sse.nebula.balmer_alpha_power",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -112,14 +117,12 @@
    ],
    "constants": {
     "h": "sheet/h",
-    "c": "sheet/c"
+    "c": "sheet/c",
+    "R_inf": "sheet/R_inf",
+    "m_p": "sheet/m_p",
+    "m_e": "sheet/m_e"
    },
    "models": {
-    "lambda_Ha": {
-     "value": 6.5628e-07,
-     "grade": "measured",
-     "source": "Osterbrock and Ferland 2006, table 4.2"
-    },
     "share": {
      "value": 0.45,
      "grade": "derived",
@@ -140,7 +143,7 @@
    "shown": "L(Hα) = 0.45 hν(Hα) × recombinations per second",
    "equation": {
     "name": "Red glow of hydrogen recombining",
-    "formula": "E_Ha = h * c / lambda_Ha\nP = share * E_Ha * N",
+    "formula": "E_ion = R_inf * h * c * m_p / (m_p + m_e)\nE_Ha = E_ion * (1/4 - 1/9)\nP = share * E_Ha * N",
     "inputs": {
      "N": {
       "kind": "nebula.recombination_rate",
@@ -157,10 +160,20 @@
       "unit": "m/s",
       "name": "speed of light"
      },
-     "lambda_Ha": {
-      "kind": "model.h_alpha_wavelength",
-      "unit": "m",
-      "name": "wavelength of red hydrogen light"
+     "R_inf": {
+      "kind": "constant.R_inf",
+      "unit": "m-1",
+      "name": "Rydberg constant"
+     },
+     "m_p": {
+      "kind": "constant.m_p",
+      "unit": "kg",
+      "name": "mass of a proton"
+     },
+     "m_e": {
+      "kind": "constant.m_e",
+      "unit": "kg",
+      "name": "mass of an electron"
      },
      "share": {
       "kind": "model.h_alpha_per_recombination",
@@ -182,12 +195,12 @@
     },
     "explain": {
      "curious": "Each time an electron falls back onto a proton it cascades down the energy ladder, and nearly half the time one step gives out the red light of hydrogen alpha. That is why glowing nebulae are red.",
-     "science": "Case B at 10⁴ K: 0.45 Hα photons per recombination, so L(Hα) = 1.37×10⁻¹⁹ W per recombination per second. For an ionisation-bounded nebula the recombination rate equals the ionising photon rate."
+     "science": "Hα is the step from hydrogen's third level to its second, E_ion (1/4 − 1/9), 656.47 nm in vacuum. Case B at 10⁴ K: 0.45 Hα photons per recombination, so L(Hα) = 1.36×10⁻¹⁹ W per recombination per second. For an ionisation-bounded nebula the recombination rate equals the ionising photon rate."
     },
     "examples": [
      {
       "N": 1e+49,
-      "P": 1.362072035894767e+30
+      "P": 1.361678632328782e+30
      }
     ]
    }
@@ -272,7 +285,7 @@
   },
   {
    "id": "sse.nebula.remnant_radius",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -296,22 +309,31 @@
     {
      "port": "radius",
      "letter": "R"
+    },
+    {
+     "port": "speed",
+     "letter": "V"
+    },
+    {
+     "port": "phase",
+     "letter": "stage"
     }
    ],
    "constants": {
     "yr": "sheet/yr_julian",
-    "pc": "sheet/pc"
+    "pc": "sheet/pc",
+    "m_u": "sheet/m_u"
    },
    "models": {
-    "mu_H": {
-     "value": 1.4,
-     "grade": "derived",
-     "source": "solar mix, Osterbrock and Ferland 2006"
-    },
-    "m_H": {
-     "value": 1.6735e-27,
+    "X_H": {
+     "value": 0.7041772139526112,
      "grade": "measured",
-     "source": "CODATA 2018"
+     "source": "hydrogen's share of the protosolar mixture by mass, from the data sheet's element abundances"
+    },
+    "A_H": {
+     "value": 1.008,
+     "grade": "measured",
+     "source": "standard atomic weight of hydrogen, the data sheet's element row"
     },
     "E51": {
      "value": 1e+44,
@@ -360,10 +382,10 @@
     "Sedov, L. I. 1959, Similarity and Dimensional Methods in Mechanics, Academic Press; Taylor, G. I. 1950, The formation of a blast wave by a very intense explosion, Proc. R. Soc. A 201, 159 (ξ = 1.1517 for γ = 5/3). doi:10.1098/rspa.1950.0049",
     "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10). doi:10.1086/166834"
    ],
-   "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3",
+   "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3;  speed dR/dt",
    "equation": {
-    "name": "How big a supernova's blast wave has grown",
-    "formula": "rho = mu_H * m_H * n\nv = sqrt(2 * E / M)\nr_free = v * t\nr_sweep = cbrt(3 * M / (4 * pi * rho))\ne51 = E / E51\nn_cc = n * cc\nt_pds = c_pds * yr * e51 ^ (3/14) * n_cc ^ (-4/7)\nr_sedov = max(xi * (E * t * t / rho) ^ (1/5), r_sweep)\nr_pds = 14 * pc * e51 ^ (2/7) * n_cc ^ (-3/7)\nR = if r_free < r_sweep then r_free else if t < t_pds then r_sedov else r_pds * (4 * t / (3 * t_pds) - 1/3) ^ (3/10)",
+    "name": "How big and how fast a supernova's blast wave is",
+    "formula": "rho = A_H * m_u / X_H * n\nv_free = sqrt(2 * E / M)\nr_free = v_free * t\nr_sweep = cbrt(3 * M / (4 * pi * rho))\ne51 = E / E51\nn_cc = n * cc\nt_pds = c_pds * yr * e51 ^ (3/14) * n_cc ^ (-4/7)\nr_sedov = max(xi * (E * t * t / rho) ^ (1/5), r_sweep)\nr_pds = 14 * pc * e51 ^ (2/7) * n_cc ^ (-3/7)\nx = 4 * t / (3 * t_pds) - 1/3\nR = if r_free < r_sweep then r_free else if t < t_pds then r_sedov else r_pds * x ^ (3/10)\nV = if r_free < r_sweep then v_free else 2/5 * R / (if t < t_pds then t else t_pds * x)\nstage = if r_free < r_sweep then 0 else if t < t_pds then 1 else 2",
     "inputs": {
      "E": {
       "kind": "event.explosion_energy",
@@ -395,16 +417,6 @@
       "unit": "m",
       "name": "one parsec"
      },
-     "mu_H": {
-      "kind": "model.mean_mass_per_hydrogen",
-      "unit": "1",
-      "name": "mass per hydrogen atom, with helium"
-     },
-     "m_H": {
-      "kind": "model.hydrogen_atom_mass",
-      "unit": "kg",
-      "name": "mass of a hydrogen atom"
-     },
      "E51": {
       "kind": "model.foe",
       "unit": "J",
@@ -424,6 +436,21 @@
       "kind": "model.sedov_xi",
       "unit": "1",
       "name": "Sedov-Taylor constant for γ = 5/3"
+     },
+     "m_u": {
+      "kind": "constant.m_u",
+      "unit": "kg",
+      "name": "atomic mass unit"
+     },
+     "X_H": {
+      "kind": "model.hydrogen_mass_share",
+      "unit": "1",
+      "name": "hydrogen's share of the gas by mass"
+     },
+     "A_H": {
+      "kind": "model.hydrogen_atomic_weight",
+      "unit": "1",
+      "name": "atomic weight of hydrogen"
      }
     },
     "outputs": {
@@ -431,6 +458,16 @@
       "kind": "nebula.shell_radius",
       "unit": "m",
       "name": "radius of the shock"
+     },
+     "V": {
+      "kind": "nebula.expansion_speed",
+      "unit": "m/s",
+      "name": "speed of the shock"
+     },
+     "stage": {
+      "kind": "nebula.remnant_phase",
+      "unit": "1",
+      "name": "phase: 0 coasting, 1 blast wave, 2 snowplough"
      }
     },
     "source": {
@@ -448,7 +485,9 @@
       "M": 2e+31,
       "n": 1000000.0,
       "t": 315000000000.0,
-      "R": 3.861115897705292e+17
+      "R": 3.849976299684291e+17,
+      "V": 488885.87932498934,
+      "stage": 1.0
      }
     ]
    }

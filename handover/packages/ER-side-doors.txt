@@ -49,7 +49,7 @@ sheet crates/sse-light/src/lib.rs 3
 sheet crates/sse-light/src/observe.rs 1
 sheet crates/sse-nav/src/entry.rs 1
 sheet crates/sse-nav/src/ftl.rs 2
-sheet crates/sse-nav/src/hazards.rs 3
+sheet crates/sse-nav/src/hazards.rs 2
 sheet crates/sse-nav/src/lib.rs 3
 sheet crates/sse-nav/src/sky.rs 1
 sheet crates/sse-nav/src/voyage.rs 4
@@ -65,7 +65,7 @@ sheet crates/sse-surface/src/frames.rs 1
 sheet crates/sse-surface/src/giant_field.rs 6
 sheet crates/sse-surface/src/ice_ground.rs 2
 sheet crates/sse-surface/src/impacts.rs 2
-sheet crates/sse-surface/src/lib.rs 15
+sheet crates/sse-surface/src/lib.rs 12
 sheet crates/sse-surface/src/plumes.rs 5
 sheet crates/sse-surface/src/regimes.rs 1
 sheet crates/sse-surface/src/wear.rs 3

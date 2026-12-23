@@ -1,5 +1,6 @@
 //! Shared building blocks for atom definitions.
 
+use crate::loops::{Loop, LoopFn};
 use sse_core::Dimension as D;
 use sse_flow::{Atom, AtomDecl, AtomError, CostClass, Param, Port};
 
@@ -66,30 +67,50 @@ pub struct Def {
 
 impl Def {
     pub fn build(self) -> Box<dyn Atom> {
+        let f = self.f;
         Box::new(FnAtom {
-            decl: AtomDecl {
-                id: self.id.into(),
-                version: self.version.into(),
-                inputs: self.inputs,
-                outputs: self.outputs,
-                params: self.params,
-                cost_class: self.cost,
-                references: self
-                    .references
-                    .iter()
-                    .map(|s| sse_flow::Reference::parse(s))
-                    .collect(),
-                explain: sse_flow::decl::ExplainText {
-                    curious: self.curious.into(),
-                    science: self.science.into(),
-                    formula: self.formula.into(),
-                },
-                class: None,
-                dims: None,
-            },
-            f: self.f,
+            decl: self.face(),
+            f,
         })
     }
+    /// Built as a loop over another block (`crate::loops`); its own `f` is
+    /// never called.
+    pub fn build_loop(self, law_id: &'static str, f: LoopFn) -> Loop {
+        Loop {
+            decl: self.face(),
+            law_id,
+            law: None,
+            f,
+            last: None,
+        }
+    }
+    fn face(self) -> AtomDecl {
+        AtomDecl {
+            id: self.id.into(),
+            version: self.version.into(),
+            inputs: self.inputs,
+            outputs: self.outputs,
+            params: self.params,
+            cost_class: self.cost,
+            references: self
+                .references
+                .iter()
+                .map(|s| sse_flow::Reference::parse(s))
+                .collect(),
+            explain: sse_flow::decl::ExplainText {
+                curious: self.curious.into(),
+                science: self.science.into(),
+                formula: self.formula.into(),
+            },
+            class: None,
+            dims: None,
+        }
+    }
+}
+
+/// The `f` of a block built with [`Def::build_loop`], which has its own.
+pub fn looped(_: &[f64], _: &[f64]) -> Result<Vec<f64>, AtomError> {
+    Err(AtomError("this block runs as a loop".into()))
 }
 
 /// Error unless `x` is strictly positive.

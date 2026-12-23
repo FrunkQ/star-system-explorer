@@ -256,6 +256,7 @@ pub(crate) fn plan(
             &bound_densities(n_lo * m::exp(-2.0), n_max),
             &SnrSettings::default(),
         )
+        .map_err(|e| err("bad_nebula", e))?
     } else {
         vec![]
     };
@@ -587,7 +588,8 @@ fn from_rates(
     let mut ia_rows: Vec<Vec<f64>> = vec![];
     for q in 0..=q_of(n_max) {
         let top = m::pow(10.0, q as f64 / 4.0);
-        let gas = with_fades(&ia, &bound_densities(top * 0.1, top), &snr);
+        let gas = with_fades(&ia, &bound_densities(top * 0.1, top), &snr)
+            .map_err(|e| err("bad_nebula", e))?;
         let mut row = vec![];
         for back in 0..100_000i64 {
             let age_s = ((back - 1).max(0) as f64 * IA_BIN_YR) * yr;
@@ -688,6 +690,7 @@ fn from_rates(
                     ) / yr
                         * (0.5 * (pn_set.speed_km_s[0] + pn_set.speed_km_s[1]))
                         / pn_set.speed_km_s[0];
+                    let alpha_b = sse_nebula::alpha_b().map_err(|e| err("bad_nebula", e))?;
                     let last = m::floor(now_yr / PN_BIN_YR) as i64;
                     let first = (m::floor((now_yr - life_yr) / PN_BIN_YR) as i64).max(0);
                     for bin in first..=last {
@@ -709,7 +712,7 @@ fn from_rates(
                                 c.envelope_msun * pn_set.shell_share * sse_nebula::MSUN_KG
                                     / (sse_atoms::nebula::MU_H * sse_atoms::nebula::M_H);
                             let held = if r_min > 0.0 {
-                                sse_atoms::nebula::ALPHA_B * shell_h * shell_h
+                                alpha_b * shell_h * shell_h
                                     / (4.0 * m::PI * pn_set.thickness * r_min * r_min * r_min)
                             } else {
                                 f64::INFINITY

@@ -403,9 +403,16 @@ pub fn helium_star_mass(l: f64) -> f64 {
     m::exp(0.5 * (lo + hi))
 }
 
-/// Effective temperature from luminosity and radius (solar units).
+/// Effective temperature, K, from luminosity and radius in solar units (the
+/// `sse.star.effective_temperature` block); 0 for a star that gives no light.
 pub fn teff(l: f64, r: f64) -> f64 {
-    TEFF_SUN * m::pow(l / (r * r), 0.25)
+    if l <= 0.0 || r <= 0.0 {
+        return 0.0;
+    }
+    let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or_else(|| panic!("no {id}"));
+    let id = "sse.star.effective_temperature";
+    let x = [l * sheet("L_sun"), r * sheet("R_sun")];
+    sse_physics::run(id, &x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
 }
 
 /// A white dwarf's radius (solar radii) from its mass (solar): the

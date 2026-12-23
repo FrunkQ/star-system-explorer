@@ -410,18 +410,19 @@ pub fn assess(
 /// How far a body's radiation belts reach, in its radii, or `None` when it
 /// holds none. With a known dipole moment M the magnetopause stands where the
 /// compressed dipole's pressure meets the wind's, (2B)²/2μ₀ = p with
-/// B = μ₀M/4πr³ (Chapman and Ferraro 1931; Earth about 10 radii); belts need
+/// B = μ₀M/4πr³ (the `sse.field.standoff_in_field` block with the wind's
+/// pressure outside and no field; Earth about 10 radii); belts need
 /// room above the body, so a standoff under `belt_min_standoff_radii` (Mercury
 /// at about 1.5) holds none. With no moment known, the mass fallback applies.
 /// MF0 stop-gap: MF7 computes belts with their sources, limits and sweepers.
 pub fn belt_reach_radii(b: &NavBody, rs: &crate::RadiationSettings) -> Option<f64> {
-    const MU0: f64 = sse_core::sheet::MU0;
     match b.magnetic_moment_a_m2 {
         Some(mom) if mom > 0.0 && b.radius_m > 0.0 => {
             let a = b.a_au.max(1e-3);
             let p = rs.wind_pressure_1au_pa / (a * a);
-            let r3 = MU0 * mom / (4.0 * m::PI * m::sqrt(MU0 * p / 2.0));
-            let standoff = m::cbrt(r3) / b.radius_m;
+            let id = "sse.field.standoff_in_field";
+            let nose = sse_physics::run(id, &[mom, 0.0, p]).unwrap_or_else(|e| panic!("{id}: {e}"));
+            let standoff = nose[0] / b.radius_m;
             (standoff >= rs.belt_min_standoff_radii).then(|| standoff.min(rs.belt_radii))
         }
         Some(_) => None,

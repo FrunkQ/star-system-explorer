@@ -193,6 +193,7 @@ pub(crate) fn tide_budgets(
         }
         // Each moon's push, rate and angular momentum.
         let mut push = vec![];
+        let mut ceilings = vec![];
         for mo in &ms {
             let w = if mo.retrograde { -spin } else { spin };
             // The tide the moon raises on its host flexes it at twice the
@@ -203,6 +204,17 @@ pub(crate) fn tide_budgets(
                     sse_surface::own_tide(&es, hb, 2.0 * (spin - n_moon).abs()).1
                 })
             });
+            // The most heat the host's spin can feed the moon while they stay
+            // in step (melt design 4.5); a giant's own waves may beat it.
+            ceilings.push(
+                sse_physics::run(
+                    "sse.tides.host_power_ceiling",
+                    &[n_moon, kq, mo.mass, rh, mo.a],
+                )
+                .ok()
+                .map(|o| o[0])
+                .filter(|_| !mo.retrograde),
+            );
             let Ok(o) = sse_physics::run("sse.tides.host_torque", &[kq, mo.mass, rh, mh, mo.a, w])
             else {
                 push.push(None);
@@ -290,6 +302,7 @@ pub(crate) fn tide_budgets(
                     .collect(),
                 set_heat_w: set_heat,
                 host_feed_w: set_heat * share,
+                host_ceiling_w: ceilings[i].filter(|_| response != "resonance locking"),
                 heat_w: heat_now,
                 model_heat_w: mo.model,
                 rounding_time_gyr: rounding,

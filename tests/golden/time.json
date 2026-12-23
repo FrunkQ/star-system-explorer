@@ -1,6 +1,6 @@
 {
   "chronicle_events": 156,
-  "chronicle_head": "14880bcd1dfbef0b6d4543586ee38f2b4d8a8756c69eb5474325d37c6273c49d",
+  "chronicle_head": "79d973af10879c767cc45b0d1ffcfc281f66871e29359a2c06623a5b67402e1e",
   "events": [
     [
       484308792536407200,
@@ -47,7 +47,7 @@
       ]
     ],
     [
-      693812372713336800,
+      693812373912525600,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
@@ -62,35 +62,35 @@
       ]
     ],
     [
-      709465364049103200,
+      709465391819791200,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
       ]
     ],
     [
-      730325709200865600,
+      730325772379180800,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
       ]
     ],
     [
-      763522275499646400,
+      763522395039835200,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
       ]
     ],
     [
-      811658769154675200,
+      811658970397490400,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
       ]
     ],
     [
-      973352930382403200,
+      973353406081665600,
       "cooling_colour",
       [
         "u:sol/sys:0/star:0"
@@ -106,8 +106,8 @@
       144
     ]
   ],
-  "manifest": "2fa5378b63386657e0bc9ffe5b4943771784cb52ae65f867e00cd3f53fcd1492",
-  "run_digest": "66e7a2aa381dacf26b82a41b2f4e9571e37611ddf85ae56bb04ffdfe5eb2bc5f",
+  "manifest": "d7580cc7c5f70ec7dddd4c3a2b338b70a8b61f9453df12a5aac6209e570a5eea",
+  "run_digest": "1be9c38018d7f988d0d403666ebfa3003883396ea40d610c0376ec32a1aeb885",
   "windows": [
     [
       11053.796134460601,

@@ -9,7 +9,6 @@ quiet check_block # drafts and checks a box: reads the blocks, kinds and units i
 quiet form_of_block # opens a block's formula entry as a form: the pack's text and its own numbers as written, never a number in force
 still class_sample
 quiet designs # lists the ship designs recorded
-still describe_star
 still elements_in
 still expects
 still formation_record

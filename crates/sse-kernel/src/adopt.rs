@@ -1473,9 +1473,13 @@ pub(crate) fn bodies_from_facts(
             mass_earth,
             radius_earth: radius / R_EARTH,
             // A measured core share (catalogued or typed) wins; else K3's typed
-            // makeup sets it, as the metal's share of the whole; else Earth's
+            // makeup sets it, as the metal's share of the whole; else its
+            // own mass and size, where the rocky-world law holds; else Earth's
             // share of the rock (an icy moon's ice is taken off below).
-            core_mass_fraction: measured_core.unwrap_or_else(|| core_of_makeup(r).unwrap_or(0.32)),
+            core_mass_fraction: measured_core
+                .or_else(|| core_of_makeup(r))
+                .or_else(|| core_from_density(mass_earth * M_EARTH_KG, radius, water))
+                .unwrap_or(0.32),
             water_fraction: water.unwrap_or(0.0),
             water_from_density: water.is_none(),
             // A moon's sunlight is its planet's distance from the star (HV2c).
@@ -1683,6 +1687,22 @@ fn core_of_makeup(r: &BTreeMap<String, Value>) -> Option<f64> {
     } else {
         cmf_solid
     })
+}
+
+/// A dry rocky world's core share from its own mass (kg) and radius (m): the
+/// block `sse.interior.core_mass_fraction`. None outside the masses the law
+/// was fitted on (1 to 8 Earths, Zeng et al. 2016), for a world known to hold
+/// water, and where the answer is no core at all or more than iron and rock
+/// can give (its size then comes from ice, gas or a wrong measurement).
+fn core_from_density(mass_kg: f64, radius_m: f64, water: Option<f64>) -> Option<f64> {
+    const FITTED_EARTHS: std::ops::RangeInclusive<f64> = 1.0..=8.0;
+    const CORE_SHARES: std::ops::RangeInclusive<f64> = 0.0..=0.8;
+    let earths = mass_kg / sse_physics::constant_or_base("M_earth")?;
+    if !FITTED_EARTHS.contains(&earths) || water.is_some_and(|w| w > 0.0) {
+        return None;
+    }
+    let f = sse_physics::run("sse.interior.core_mass_fraction", &[mass_kg, radius_m]).ok()?[0];
+    CORE_SHARES.contains(&f).then_some(f)
 }
 
 /// A star's luminosity, W, from its radius (m) and effective temperature
@@ -3222,4 +3242,25 @@ pub(crate) fn drawn_tilt_deg(seed: &Seed, address: &Address) -> f64 {
     let d = sse_core::draw::Draws::new(*seed, address.clone(), stream);
     let u = d.unit(0).clamp(0.0, 1.0 - f64::EPSILON);
     (TILT_SPREAD_DEG * m::sqrt(-2.0 * m::ln(1.0 - u))).min(90.0)
+}
+
+#[cfg(test)]
+mod core_share_tests {
+    use super::*;
+
+    /// RB8: a rocky world with a mass and a radius says how big its core is.
+    #[test]
+    fn a_measured_density_gives_the_core_share() {
+        let (m, r) = (
+            sse_physics::constant_or_base("M_earth").unwrap(),
+            sse_physics::constant_or_base("R_earth_mean").unwrap(),
+        );
+        let earth = core_from_density(m, r, None).unwrap();
+        assert!((earth - 0.32).abs() < 0.08, "Earth's core share {earth}");
+        let dense = core_from_density(m, 0.95 * r, None).unwrap();
+        assert!(dense > earth, "a denser world has more iron: {dense}");
+        assert!(core_from_density(m, r, Some(0.1)).is_none(), "wet");
+        assert!(core_from_density(0.1 * m, 0.5 * r, None).is_none(), "Mars");
+        assert!(core_from_density(m, 1.6 * r, None).is_none(), "puffy");
+    }
 }

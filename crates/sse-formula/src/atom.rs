@@ -180,6 +180,9 @@ pub struct FormulaAtom {
     /// Ports that must be above zero, with their names.
     positive: Vec<(usize, String)>,
     checks: Vec<(usize, Option<usize>, Check)>,
+    /// The formula for many places at once, built when first asked for;
+    /// none for one that has a choice in it.
+    many: std::sync::OnceLock<Option<std::sync::Arc<crate::many::Many>>>,
 }
 
 fn port(p: &PortEntry, spec: &PortSpec, dim: sse_core::Dimension, scale: f64) -> Port {
@@ -382,6 +385,7 @@ impl FormulaAtom {
             out,
             positive,
             checks,
+            many: std::sync::OnceLock::new(),
         })
     }
 
@@ -500,5 +504,49 @@ impl Atom for FormulaAtom {
         }
         let (mut x, mut nums) = ([0.0_f64; MAX_SLOTS], [0.0_f64; MAX_SLOTS]);
         self.eval_with(inputs, params, &mut x, &mut nums, out)
+    }
+    fn eval_many(
+        &self,
+        inputs: &[&[f64]],
+        params: &[f64],
+        out: &mut [f64],
+    ) -> Result<(), AtomError> {
+        let at = |list: &[f64], i: usize| if list.len() == 1 { list[0] } else { list[i] };
+        let one_at_a_time = |out: &mut [f64]| {
+            let mut x: Vec<f64> = inputs.iter().map(|l| l[0]).collect();
+            for (i, o) in out.iter_mut().enumerate() {
+                for (x, l) in x.iter_mut().zip(inputs) {
+                    *x = at(l, i);
+                }
+                *o = self.eval(&x, params)?[0];
+            }
+            Ok(())
+        };
+        let Some(many) = self
+            .many
+            .get_or_init(|| crate::many::Many::new(&self.parsed).map(std::sync::Arc::new))
+        else {
+            return one_at_a_time(out);
+        };
+        // A block with checks of its own is asked place by place, as is one
+        // with an input it refuses.
+        let refused = |k: usize| inputs[k].iter().any(|x| x.is_nan() || *x <= 0.0);
+        if !self.checks.is_empty() || self.positive.iter().any(|(k, _)| refused(*k)) {
+            return one_at_a_time(out);
+        }
+        let done = many.run(out, |k, from, column| match &self.from[k] {
+            From::Port(p) if inputs[*p].len() > 1 => {
+                column.copy_from_slice(&inputs[*p][from..from + column.len()]);
+            }
+            From::Port(p) => column.fill(inputs[*p][0]),
+            From::Constant(c) => column.fill(c()),
+            From::Sheet(v) => column.fill(*v),
+            From::Param(p) => column.fill(params[*p]),
+        });
+        // A refusal is worded by the block asked at the place that caused it.
+        match done {
+            Some(()) => Ok(()),
+            None => one_at_a_time(out),
+        }
     }
 }

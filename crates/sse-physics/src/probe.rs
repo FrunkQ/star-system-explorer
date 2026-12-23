@@ -57,6 +57,7 @@ impl Blocks {
     fn with_swapped(&self, id: &str, atom: Arc<dyn Atom>, why: &str) -> Blocks {
         let mut by_id = self.by_id.clone();
         by_id.insert(id.to_string(), atom);
+        crate::blocks::run_laws_in_force(&mut by_id, Some(id));
         Blocks {
             by_id,
             edits: self.edits.clone(),

@@ -11,10 +11,29 @@ use crate::disc::{Group, GROUPS};
 use crate::hurley::Fits;
 use crate::lifeline::LifeLine;
 use serde::{Deserialize, Serialize};
-use sse_atoms::redox as rx;
 use sse_core::math as m;
 use sse_core::sheet::{atomic_weight as aw, molar_mass as mm};
 use sse_core::Address;
+
+fn run(id: &str, inputs: &[f64]) -> Vec<f64> {
+    sse_physics::run(id, inputs).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+/// How oxidised a world's mantle is, log10 units against iron-wüstite, from
+/// its core's share of the rock and metal and the carbon free to smelt FeO
+/// back to metal (the `sse.interior.redox_iw` block).
+pub fn mantle_redox_iw(core_mass_fraction: f64, free_carbon: f64) -> f64 {
+    run(
+        "sse.interior.redox_iw",
+        &[
+            core_mass_fraction,
+            free_carbon,
+            aw::FE / 1000.0,
+            mm::FEO,
+            aw::C / 1000.0,
+        ],
+    )[0]
+}
 
 pub const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
 pub const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
@@ -386,22 +405,19 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     } else {
         0.0
     };
-    let (redox_iw, _) = rx::redox_iw(
-        cmf,
-        free_carbon,
-        aw::FE / 1000.0,
-        mm::FEO,
-        aw::C / 1000.0,
-        &rx::REDOX,
-    );
+    let redox_iw = mantle_redox_iw(cmf, free_carbon);
     let gas_pa = (surface_water_kg + co2_kg) * grav / (4.0 * m::PI * r_m * r_m);
-    let outgas = rx::outgassed_mix(
-        redox_iw,
-        surface_water_kg / mm::H2O,
-        co2_kg / mm::CO2,
-        gas_pa,
-        &rx::OUTGAS,
-    );
+    let outgas: [f64; 5] = run(
+        "sse.atmosphere.outgassed_mix",
+        &[
+            redox_iw,
+            surface_water_kg / mm::H2O,
+            co2_kg / mm::CO2,
+            gas_pa,
+        ],
+    )
+    .try_into()
+    .expect("five gases");
 
     let h = |kind: &str, value: f64| {
         let (_, unit, read_by) = HAND_OFF_KINDS

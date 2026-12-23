@@ -184,6 +184,24 @@ fn value(ex: &[Expr], e: usize) -> Option<Value> {
                         number(op, &[x])
                     })
                 }
+                // Two and three letters (max, clamp) make no list: a block
+                // run in a kernel loop is asked millions of times.
+                2 => {
+                    let mut args = args.into_iter();
+                    let (a, b) = (args.next()?, args.next()?);
+                    Box::new(move |c| {
+                        let v = [a(c)?, b(c)?];
+                        number(op, &v)
+                    })
+                }
+                3 => {
+                    let mut args = args.into_iter();
+                    let (a, b, d) = (args.next()?, args.next()?, args.next()?);
+                    Box::new(move |c| {
+                        let v = [a(c)?, b(c)?, d(c)?];
+                        number(op, &v)
+                    })
+                }
                 _ => Box::new(move |c| {
                     let mut v = Vec::with_capacity(args.len());
                     for a in &args {

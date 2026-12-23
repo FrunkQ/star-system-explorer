@@ -36,6 +36,13 @@
     }
    ],
    "constants": {},
+   "models": {
+    "gap": {
+     "value": 1.0,
+     "grade": "assumed",
+     "source": "guard: where depletion lifts the solidus to the liquidus, the rock melts over 1 K, not at a stroke"
+    }
+   },
    "params": [
     {
      "param": "exponent",
@@ -62,7 +69,7 @@
    "shown": "F = clamp((T − T_sol) / (T_liq − T_sol + L/c), 0, 1)^β",
    "equation": {
     "name": "How much of a rock has melted",
-    "formula": "F = clamp((T - Ts) / (Tl - Ts + L / c), 0, 1) ^ be",
+    "formula": "F = clamp((T - Ts) / (max(Tl - Ts, gap) + L / c), 0, 1) ^ be",
     "inputs": {
      "T": {
       "kind": "interior.parcel_temperature",
@@ -93,6 +100,11 @@
       "kind": "model.melt_fraction_exponent",
       "unit": "1",
       "name": "how the melt share grows between solidus and liquidus (1: in a straight line)"
+     },
+     "gap": {
+      "kind": "model.least_melting_range",
+      "unit": "K",
+      "name": "least span between starting to melt and wholly molten"
      }
     },
     "outputs": {
@@ -1708,7 +1720,7 @@
     },
     "explain": {
      "curious": "Rock is not only springy and runny: it also creeps slowly in between, the way a shelf sags under books. That slow creep turns a little of every tide into heat, even when the rock is far too stiff to flow, so cold worlds warm a little and warm ones a lot more than the simplest model says.",
-     "science": "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is the Maxwell block sse.tides.maxwell_response exactly. A layered world needs the layered block."
+     "science": "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is a Maxwell body exactly. A layered world needs the layered block."
     },
     "examples": [
      {
