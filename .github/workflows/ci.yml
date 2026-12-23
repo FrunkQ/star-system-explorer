@@ -83,6 +83,8 @@ jobs:
         run: |
           python3 scripts/test-audit-block-copies.py
           python3 scripts/audit-block-copies.py --check --base HEAD^1
+      - name: no Rust that looks like a formula block it never names (reviewed list handover/packages/block-lookalikes.txt)
+        run: python3 scripts/audit-block-copies.py --unnamed
       - name: no new physics laws written in Rust (rust-laws ledger, may only shrink)
         run: |
           python3 scripts/test-audit-rust-laws.py
