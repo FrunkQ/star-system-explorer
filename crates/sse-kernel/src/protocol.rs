@@ -6186,6 +6186,9 @@ pub enum Response {
     FlowStarts {
         points: Vec<StartPointRow>,
         flows: Vec<FlowStartsRow>,
+        /// The fact an input of a kind reads by itself in a chain of one's
+        /// own, where it is not the kind's own name (CT2).
+        reads_as: BTreeMap<String, String>,
     },
     OwnChains {
         rows: Vec<OwnRow>,

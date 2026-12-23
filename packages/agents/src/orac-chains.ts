@@ -2,8 +2,7 @@
 // one block, started at one of the kernel's start points for every thing of a kind, optionally only where a condition
 // over its facts holds. The check is the kernel's (`try_changes`, the same the Draft card runs); accepting opens it as
 // the draft on the Physics screen, where the GM reads it, tries it and adopts it like any change they draft.
-import { CHAIN_THINGS, campaignShell, chainId, chainItems, draftChain, type ChainAsk, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
-import type { FlowStartsRead } from "../../ui-contract/src/session.ts";
+import { CHAIN_THINGS, campaignShell, chainId, chainItems, draftChain, type ChainAsk, type FlowStartsRead, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
 import type { Entry, OracTarget } from "./orac.ts";
 import { CONDITIONS } from "./orac-rules.ts";
 

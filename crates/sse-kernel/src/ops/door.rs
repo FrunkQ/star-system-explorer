@@ -644,6 +644,10 @@ impl Kernel {
         }
         let said = FactWords(self.facts());
         Ok(Response::FlowStarts {
+            reads_as: crate::own_chains::READS_AS
+                .iter()
+                .map(|(kind, fact)| (kind.to_string(), fact.to_string()))
+                .collect(),
             points: starts::TABLE
                 .iter()
                 .map(|p| StartPointRow {

@@ -276,10 +276,35 @@ pub(crate) fn shipped_and_nudged() -> (Vec<Value>, Vec<Value>) {
     (base, edited)
 }
 
+fn own_chain() -> Value {
+    json!({
+        "format": "sse.pack/2", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0",
+        "provides": {
+            "quantity_kinds": [{"id": "local.leaving.v_esc", "dim": [1, 0, -1, 0, 0, 0, 0], "description": "escape speed"}],
+            "flows": [{
+                "format": "sse.flow/1", "id": "local.leaving", "version": "0.1.0", "hook": "local.leaving",
+                "starts": ["world.resolved"], "attach": {"to": "planet"},
+                "inputs": [{"name": "mass", "kind": "body.mass"}, {"name": "radius", "kind": "body.radius"}],
+                "nodes": [{"id": "law", "atom": "sse.planet.escape_velocity"}],
+                "wires": [{"from": "in.mass", "to": "law.mass"}, {"from": "in.radius", "to": "law.radius"}],
+                "publishes": [{"from": "law.v_esc", "kind": "local.leaving.v_esc"}],
+                "tests": []
+            }]
+        }
+    })
+}
+
 fn findings() -> (BTreeMap<String, bool>, BTreeSet<String>) {
     let (base, edited) = shipped_and_nudged();
-    let a = run_areas(&base);
-    let b = run_areas(&edited);
+    // CT2: a chain of the campaign's own, so `own_chains` has one to run.
+    let with_chain = |stack: Vec<Value>| {
+        let stack = [stack, vec![own_chain()]].concat();
+        load_ok(&stack).unwrap_or_else(|e| panic!("the stack loads with a chain: {e:?}"));
+        stack
+    };
+    let a = run_areas(&with_chain(base));
+    let b = run_areas(&with_chain(edited));
     assert_eq!(a.len(), b.len());
     let mut moved: BTreeMap<String, bool> = BTreeMap::new();
     for ((_, op, x), (_, _, y)) in a.iter().zip(&b) {

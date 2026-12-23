@@ -60,6 +60,7 @@
       ],
       "ops": [
        "look_ahead",
+       "own_chains",
        "commit_look_ahead"
       ],
       "how": "The epoch stepper (sse-time epoch.rs) on a look-ahead branch, kept only on a yes. Mass loss is slow beside the orbits, so the orbits follow the star (section 7): the march's own time is its driver's."

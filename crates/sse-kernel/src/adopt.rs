@@ -2683,12 +2683,11 @@ pub(crate) fn body_result(
 fn work_out_facts(
     s: &sse_surface::SurfaceSettings,
     seed: &Seed,
-    (source, spec): (&str, Option<&SystemSpec>),
-    (bodies, envelopes): (&[sse_surface::Body], &[sse_surface::SurfaceEnvelope]),
-    facts: &mut Facts,
-    (shift_gyr, measured_myr): (f64, Option<f64>),
+    w: &mut Worlds,
+    envelopes: &[sse_surface::SurfaceEnvelope],
     run: Option<&SystemRun>,
 ) -> Option<sse_small::dust::Dust> {
+    let Worlds { bodies, facts, .. } = w;
     // MF2: every world with an iron core publishes its field facts from the
     // ledger, unless the record already holds them.
     for (b, e) in bodies.iter().zip(envelopes) {
@@ -2702,7 +2701,7 @@ fn work_out_facts(
     // MF3 part 1: a magnetised world's dipole tilt. Nothing predicts it, so
     // it is drawn from the body's address (Rayleigh, spread of the dipolar
     // planets' measured tilts), and said to be.
-    for b in bodies {
+    for b in bodies.iter() {
         let row = facts.entry(b.address.clone()).or_default();
         let on = row
             .get("body.magnetic_moment")
@@ -2729,11 +2728,13 @@ fn work_out_facts(
     }
     // TP11: read at another date than the one its facts hold, a system's
     // star and worlds are read there too, not left at the catalogue's values.
-    if shift_gyr != 0.0 && source != "formation" {
-        if let (Some(sp), Some(then)) = (spec, measured_myr) {
-            aged_at(facts, bodies, sp, then, shift_gyr, s);
-        }
-    }
+    w.aged_to_date(s);
+    let Worlds {
+        spec,
+        bodies,
+        facts,
+        ..
+    } = w;
     // Every star's formal class at the date read (sse_formation::spectral):
     // a label read off its temperature, mass, radius and phase, never read
     // back by physics. Kept facts of the same name (an authored class) win.
@@ -2753,11 +2754,23 @@ fn work_out_facts(
     }
     // TX3: the system's meteoroid dust, by distance from the star, and
     // what reaches each world. Read after the star is aged to the date.
-    let dust = crate::dust::system_dust(run, spec, facts, bodies);
+    let dust = crate::dust::system_dust(run, spec.as_ref(), facts, bodies);
     if let Some(d) = &dust {
         crate::dust::world_facts(d, facts, bodies);
     }
     dust
+}
+
+impl Worlds {
+    /// TP11: read at another date than the one its facts hold, a system's
+    /// star and worlds are read there too.
+    fn aged_to_date(&mut self, s: &sse_surface::SurfaceSettings) {
+        if self.shift_gyr != 0.0 && self.source != "formation" {
+            if let (Some(sp), Some(then)) = (&self.spec, self.measured_myr) {
+                aged_at(&mut self.facts, &self.bodies, sp, then, self.shift_gyr, s);
+            }
+        }
+    }
 }
 
 /// CT2: the facts of a system's stars and worlds as [`resolved_system`]
@@ -2772,15 +2785,7 @@ pub(crate) fn facts_worked_out(
     let s = sse_surface::settings();
     let mut w = worlds_at(ch, system, at_s, run, &s)?;
     let envelopes = envelopes_of(&s, &w.bodies);
-    work_out_facts(
-        &s,
-        seed,
-        (w.source, w.spec.as_ref()),
-        (&w.bodies, &envelopes),
-        &mut w.facts,
-        (w.shift_gyr, w.measured_myr),
-        run,
-    );
+    work_out_facts(&s, seed, &mut w, &envelopes, run);
     Ok(w.facts)
 }
 
@@ -2801,29 +2806,31 @@ pub(crate) fn resolved_system(
         ));
     }
     let s = sse_surface::settings();
-    let Worlds {
-        source,
-        spec,
-        bodies,
-        mut facts,
-        at_s,
-        shift_gyr,
-        measured_myr,
-    } = worlds_at(ch, system, at_s, run, &s)?;
-    let season_spec = spec.clone();
+    let mut w = worlds_at(ch, system, at_s, run, &s)?;
     // PQ0: a read for tiles alone answers with the tiles and refusals only.
     // The full answer below also builds every world's facts and surface
     // record (about 7 MB of reply on the sample Sol) before its first tile.
     // The tiles are the same either way: a tile reads the world's envelope,
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
-    let envelopes = envelopes_of(&s, &bodies);
+    let envelopes = envelopes_of(&s, &w.bodies);
+    let dust = if ask.only {
+        w.aged_to_date(&s);
+        None
+    } else {
+        work_out_facts(&s, seed, &mut w, &envelopes, run)
+    };
+    let Worlds {
+        source,
+        spec,
+        bodies,
+        facts,
+        at_s,
+        shift_gyr,
+        ..
+    } = w;
+    let season_spec = spec.clone();
     if ask.only {
-        if shift_gyr != 0.0 && source != "formation" {
-            if let (Some(sp), Some(then)) = (&spec, measured_myr) {
-                aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
-            }
-        }
         let year_ma = year_phases(&facts, system, at_s, spec.as_ref(), tiles, seed);
         let mut out_tiles = vec![];
         let mut refused = vec![];
@@ -2858,15 +2865,6 @@ pub(crate) fn resolved_system(
             dust: None,
         });
     }
-    let dust = work_out_facts(
-        &s,
-        seed,
-        (source, spec.as_ref()),
-        (&bodies, &envelopes),
-        &mut facts,
-        (shift_gyr, measured_myr),
-        run,
-    );
     let mut out_tiles = vec![];
     let mut refused = vec![];
     // PQ15: each world's phase of the year on the asked date, so snow, frost

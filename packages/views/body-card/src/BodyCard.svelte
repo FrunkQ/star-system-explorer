@@ -153,7 +153,7 @@
   // "As players see it": the card turns into theirs, with the GM's honesty stamps over it.
   const through = $derived(asPlayers(L) && ws.lensScene ? ws.lensScene : null);
   // CT2: what the campaign's own physics chains gave this world.
-  const own = $derived(subject && !through && ctx.session.seat.authority === "gm" ? ownValues(ownRowsOf(ws, subject.address)) : []);
+  const own = $derived(subject && !through && ctx.session.seat.authority === "gm" ? ownValues(ownRowsOf(ws, subject.address), subject.kind) : []);
   const theirs = $derived(through && subject ? (subject === primaryOf(scene) ? through.scope : subject.address) : null);
   let vocab = $state<Vocab | null>(null);
   $effect(() => {

@@ -163,7 +163,31 @@ fn bare(fact: &str) -> &str {
 
 /// The fact each number input of an attached chain reads.
 fn read_by<'a>(a: &'a AttachDoc, input: &'a FlowInputDoc) -> &'a str {
-    a.reads.get(&input.name).unwrap_or(&input.kind)
+    a.reads
+        .get(&input.name)
+        .map_or_else(|| reads_as(&input.kind), String::as_str)
+}
+
+/// Kinds a flow asks for that a thing's facts hold under another name, or
+/// that are the fact of what it circles: what such an input reads unless the
+/// chain says otherwise.
+pub const READS_AS: &[(&str, &str)] = &[
+    (
+        "model.moment_of_inertia_factor",
+        "body.moment_of_inertia_factor",
+    ),
+    ("orbit.host_mass", "parent.body.mass"),
+    ("planet.bond_albedo", "body.albedo"),
+    ("star.age", "system.age"),
+    ("star.luminosity", "parent.star.luminosity"),
+    ("star.mass", "body.mass"),
+];
+
+fn reads_as(kind: &str) -> &str {
+    READS_AS
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map_or(kind, |(_, fact)| fact)
 }
 
 /// Attach a chain to a start point and a kind of thing, and say so in

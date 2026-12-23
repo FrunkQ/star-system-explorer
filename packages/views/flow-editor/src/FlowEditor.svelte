@@ -35,7 +35,7 @@
     type SystemScene,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
-  import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendar, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
+  import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
   import StartsForm from "./StartsForm.svelte";
 
@@ -122,8 +122,8 @@
   const points = $derived(starts ? startsWhen(starts, flow) : []);
   const kernelDirect = $derived(!!starts?.flows.find((f) => f.flow === flow)?.kernel_direct);
   const last = $derived(starts ? lastRan(starts, flow) : null);
-  const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendar(ws.campaign_epoch_yr ?? ws.campaign_now_yr ?? ws.now_yr));
-  const lastWords = $derived(last ? dateWords(ageYears(last.at_s, ws.birth_s ?? PRESENT_S), calendar) : null);
+  const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : ws.time ? defaultCalendarAt(ws.time.epoch_s, ws.birth_s ?? null) : null);
+  const lastWords = $derived(last && calendar ? dateWords(ageYears(last.at_s, ws.birth_s ?? PRESENT_S), calendar) : null);
 
   // CT2: a chain of the campaign's own: why it does not start for the world on the bench, and the form that says what
   // starts one (a new one from this flow or a block of it, or this one's own start).
@@ -300,7 +300,7 @@
         <button type="button" class="run" onclick={() => ctx.runFlow?.(flow)}>Run now for this world</button>
       {/if}
     </div>
-    {#if making && starts}{#key making}<StartsForm from={making} chain={making.chain} points={starts.points} onput={(a) => ctx.startChain?.(a)} onclose={() => (making = null)} />{/key}{/if}
+    {#if making && starts}{#key making}<StartsForm from={making} chain={making.chain} {starts} onput={(a) => ctx.startChain?.(a)} onclose={() => (making = null)} />{/key}{/if}
     <div class="for">
       {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
     </div>
@@ -419,7 +419,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    padding: 14px 24px 10px 88px;
+    padding: 14px 404px 10px 88px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
   }
   .title {

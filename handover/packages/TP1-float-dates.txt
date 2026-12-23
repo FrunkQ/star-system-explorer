@@ -72,7 +72,7 @@
 3 packages/shell/src/workspace.svelte.ts
 2 packages/ui-contract/src/bookmark.ts
 3 packages/ui-contract/src/campaign.ts
-3 packages/ui-contract/src/derivation.ts
+1 packages/ui-contract/src/derivation.ts
 10 packages/ui-contract/src/edit.ts
 2 packages/ui-contract/src/fate.ts
 7 packages/ui-contract/src/make.ts

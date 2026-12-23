@@ -145,7 +145,7 @@ fn a_start_that_cannot_happen_is_refused() {
         assert!(says(&r).contains(want), "{start}: {}", says(&r));
     }
     let mut s = set("page.built", "planet");
-    s["items"][0]["chain"]["from"] = json!("sse.base.planet-climate");
+    s["items"][0]["chain"]["from"] = json!("sse.base.planetesimal-water");
     let r = tried(&mut k, &s);
     assert!(says(&r).contains("say which fact feeds it"), "{r}");
     // One the kernel ships is never attached itself.
@@ -171,4 +171,40 @@ fn with_no_chain_of_ones_own_nothing_runs() {
         run(&mut k, "page.built"),
         json!({"type": "own_chains", "rows": []})
     );
+}
+
+/// A copy of the star's own flow and of the climate's need nothing said: each
+/// input reads the fact that holds it, under whatever name that has.
+#[test]
+fn a_copy_of_a_shipped_flow_finds_its_facts_by_itself() {
+    for (from, to) in [
+        ("sse.base.star-main-sequence", "star"),
+        ("sse.base.planet-climate", "planet"),
+        ("sse.base.orbit-basics", "moon"),
+        ("sse.base.body-shape", "world"),
+    ] {
+        let set = json!({"said": "Mine", "by": "gm", "items": [
+            {"make": "chain", "chain": {"id": "local.mine", "from": from}},
+            {"attach": "local.mine", "to": to}
+        ]});
+        let r = tried(&mut kernel(), &set);
+        assert_eq!(r["ok"], true, "{from}: {}", says(&r));
+    }
+    // Absolute: a star like the Sun gives about one Sun's light.
+    let mut k = with(&json!({"said": "Mine", "by": "gm", "items": [
+        {"make": "chain", "chain": {"id": "local.sun", "from": "sse.base.star-main-sequence"}},
+        {"attach": "local.sun", "to": "star"}
+    ]}));
+    let r = send(
+        &mut k,
+        json!({"op": "own_chains", "start": "page.built", "at_s": 1000, "things": [
+            {"thing": "u:t/sys:x/star:a", "kind": "star", "facts": {
+                "body.mass": {"value": 1.0, "unit": "m_sun"},
+                "star.metallicity_z": {"value": 0.0142},
+                "system.age": {"value": 4.57, "unit": "gyr"}}}]}),
+    );
+    let l = r["rows"][0]["values"]["local.sun.luminosity"]["value"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("{r}"));
+    assert!((l / 3.828e26 - 1.0).abs() < 0.15, "{l}");
 }

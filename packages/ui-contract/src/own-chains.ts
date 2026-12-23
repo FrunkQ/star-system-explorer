@@ -8,8 +8,7 @@ import type { OwnRow } from "../../contracts/src/generated/OwnRow.ts";
 import type { OwnThing } from "../../contracts/src/generated/OwnThing.ts";
 import { draftOf, setDraft } from "./changes.ts";
 import { PAGE_BUILT } from "./flow-starts.ts";
-import { sayNumber } from "./figures.ts";
-import { publishedText, type FlowDoc } from "./physics.ts";
+import { publishedSaid, type FlowDoc } from "./physics.ts";
 import type { AtomInfo, ViewSession } from "./session.ts";
 import type { Workspace } from "./view.ts";
 
@@ -54,13 +53,12 @@ export interface OwnValue {
   label: string;
   text: string;
 }
-export function ownValues(rows: readonly OwnRow[]): OwnValue[] {
+export function ownValues(rows: readonly OwnRow[], cls?: string): OwnValue[] {
   return rows.flatMap((r) =>
     Object.entries(r.values).flatMap(([kind, v]) => {
       if (!v) return [];
-      const said = publishedText(kind, v);
       const label = kind.split(".").pop()!.replace(/_/g, " ");
-      return [{ flow: r.flow, kind, label: label[0]!.toUpperCase() + label.slice(1), text: `${sayNumber(said.value, 4)}${said.unit && said.unit !== "1" ? ` ${said.unit}` : ""}` }];
+      return [{ flow: r.flow, kind, label: label[0]!.toUpperCase() + label.slice(1), text: publishedSaid(kind, v, cls) }];
     }),
   );
 }
@@ -108,8 +106,8 @@ export function draftChain(ws: Workspace, a: ChainAsk): void {
 export const numberFacts = (): { id: string; words: string }[] =>
   Object.entries(FACTS).flatMap(([id, f]) => (f.shape === "number" && !id.includes("*") && f.stability !== "internal" ? [{ id, words: f.describes }] : []));
 
-/** A chain's inputs with the fact each would read by itself: null where a person must say. */
-export function inputsToFeed(from: Pick<FlowDoc, "inputs" | "attach"> | Pick<AtomInfo, "inputs">): { name: string; reads: string | null }[] {
+/** A chain's inputs with the fact each reads by itself (`readsAs` from the kernel's `flow_starts`): null where a person must say. */
+export function inputsToFeed(from: Pick<FlowDoc, "inputs" | "attach"> | Pick<AtomInfo, "inputs">, readsAs: Record<string, string | undefined> = {}): { name: string; reads: string | null }[] {
   const said = "attach" in from ? (from.attach?.reads ?? {}) : {};
-  return from.inputs.map((i) => ({ name: i.name, reads: said[i.name] ?? (i.kind in FACTS ? i.kind : null) }));
+  return from.inputs.map((i) => ({ name: i.name, reads: said[i.name] ?? readsAs[i.kind] ?? (i.kind in FACTS ? i.kind : null) }));
 }

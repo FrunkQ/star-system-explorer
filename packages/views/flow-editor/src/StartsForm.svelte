@@ -6,7 +6,7 @@
 <script lang="ts">
   import { CHAIN_THINGS, chainId, inputsToFeed, numberFacts, type AtomInfo, type ChainAsk, type FlowDoc, type FlowStartsRead } from "../../../ui-contract/src/index.ts";
 
-  let { from, chain, points, onput, onclose }: { from: { id: string; feeds: Pick<FlowDoc, "inputs" | "attach"> | Pick<AtomInfo, "inputs"> }; chain?: FlowDoc; points: FlowStartsRead["points"]; onput: (a: ChainAsk) => void; onclose: () => void } = $props();
+  let { from, chain, starts: read, onput, onclose }: { from: { id: string; feeds: Pick<FlowDoc, "inputs" | "attach"> | Pick<AtomInfo, "inputs"> }; chain?: FlowDoc; starts: FlowStartsRead; onput: (a: ChainAsk) => void; onclose: () => void } = $props();
 
   const first = (d: FlowDoc | undefined) => {
     const s = d?.starts?.[0];
@@ -20,7 +20,7 @@
   // svelte-ignore state_referenced_locally
   let to = $state(chain?.attach?.to ?? "any");
   // svelte-ignore state_referenced_locally
-  let feeds = $state(inputsToFeed(from.feeds).map((f) => ({ name: f.name, reads: f.reads ?? "" })));
+  let feeds = $state(inputsToFeed(from.feeds, read.reads_as).map((f) => ({ name: f.name, reads: f.reads ?? "" })));
   const facts = numberFacts();
   const missing = $derived(feeds.filter((f) => !f.reads.trim()).map((f) => f.name));
 
@@ -32,7 +32,7 @@
 
 <form class="starts-form" aria-label="What starts this chain" onsubmit={(e) => (e.preventDefault(), missing.length || put())}>
   {#if !chain}<label>Call it <input bind:value={name} data-chain-name autocomplete="off" spellcheck="false" /></label>{/if}
-  <label>Starts <select bind:value={starts} data-chain-starts>{#each points.filter((p) => p.own) as p (p.id)}<option value={p.id}>{p.words}</option>{/each}</select></label>
+  <label>Starts <select bind:value={starts} data-chain-starts>{#each read.points.filter((p) => p.own) as p (p.id)}<option value={p.id}>{p.words}</option>{/each}</select></label>
   <label>For <select bind:value={to} data-chain-to>{#each CHAIN_THINGS as [id, words] (id)}<option value={id}>{words}</option>{/each}</select></label>
   {#each feeds as f (f.name)}
     <label>{f.name.replace(/_/g, " ")} reads <input bind:value={f.reads} list="chain-facts" data-chain-reads={f.name} placeholder="pick a fact" autocomplete="off" spellcheck="false" /></label>
@@ -69,7 +69,8 @@
   button {
     font: inherit;
     font-size: 13px;
-    min-height: 32px;
+    box-sizing: border-box;
+    height: 36px;
     padding: 2px 8px;
     border: var(--sse-line) solid var(--sse-ink);
     background: var(--sse-ground-raised);

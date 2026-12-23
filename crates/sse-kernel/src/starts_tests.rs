@@ -100,6 +100,43 @@ fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     assert_eq!(ran(&packs), want);
 }
 
+fn flow_mut<'a>(packs: &'a mut [J], id: &str) -> &'a mut J {
+    packs
+        .iter_mut()
+        .filter_map(|p| p["provides"].get_mut("flows")?.as_array_mut())
+        .flatten()
+        .find(|f| f["id"] == id)
+        .unwrap()
+}
+
+/// The check above catches a false declaration, and a start whose condition
+/// never holds is honoured by its caller: the flow does not run and the
+/// caller carries on without its values.
+#[test]
+fn a_false_declaration_is_caught_and_a_condition_that_never_holds_stops_the_flow() {
+    let never = json!({"if": "range", "field": "body.mass", "below": 0.0});
+    let mut packs = packs();
+    // Nothing runs moon-tides when a light is asked for.
+    flow_mut(&mut packs, "sse.base.moon-tides")["starts"] = json!(["light.asked"]);
+    for (id, at) in [
+        ("sse.base.planet-heat", "system.formed"),
+        ("sse.base-light.body-emission", "light.asked"),
+    ] {
+        flow_mut(&mut packs, id)["starts"] = json!([{"at": at, "when": never}]);
+    }
+    let (want, ran) = (declared(&packs), ran(&packs));
+    let missed: Vec<&str> = want.difference(&ran).map(|(_, f)| f.as_str()).collect();
+    assert_eq!(
+        missed,
+        [
+            "sse.base-light.body-emission",
+            "sse.base.moon-tides",
+            "sse.base.planet-heat"
+        ]
+    );
+    assert!(ran.is_subset(&want), "{ran:?}");
+}
+
 /// A run made for a start point the flow does not declare is refused by
 /// name, and a flow that declares a point there is none of does not load.
 #[test]
