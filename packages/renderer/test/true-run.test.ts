@@ -178,3 +178,19 @@ test("a galaxy too heavy for the card is drawn smaller first, and keeps its glar
   assert.equal(two.render_scale, 0.7);
   assert.equal(two.tier, "gpu-high");
 });
+
+test("lowered for the visit by three steps down, a galaxy is drawn no larger than it was", async () => {
+  const d = stub(0.5);
+  const r = new TrueRun({ recipe: GALAXY_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.galaxy", device: d });
+  await r.place();
+  assert.equal(r.settings().tier, "gpu-high");
+  let t = 0;
+  for (let i = 0; i < 200 && d.heatCeiling() === null; i++) r.frame(22, (t += 22));
+  const before = r.settings().render_scale;
+  await new Promise((res) => setTimeout(res, 0));
+  await r.place();
+  assert.equal(r.settings().tier, "gpu-basic");
+  assert.equal(before, 0.6);
+  assert.equal(r.settings().render_scale, 0.6);
+  assert.equal(r.budget_ms, 20, "Light gives up size to stay smooth here, not frames");
+});

@@ -85,6 +85,8 @@ export class TrueRun {
   #plan: Plan;
   #unsub: () => void;
   #disposed = false;
+  /** The heat watch has just lowered the ceiling: the next placement starts no larger than what is drawn now. */
+  #lowered = false;
   readonly rest = new RestClock({ frames: 0 });
 
   constructor(o: TrueRunOptions) {
@@ -125,10 +127,19 @@ export class TrueRun {
     if (!o.recipe.tiers.includes(tier)) tier = o.recipe.tiers.find((t) => t !== "still") ?? tier;
     const changed = tier !== this.#tier;
     this.#tier = tier;
-    if (changed || this.#gov.max !== maxLevel(o.recipe, tier)) this.#gov = this.#newGovernor();
+    if (changed || this.#gov.max !== maxLevel(o.recipe, tier)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
+    this.#lowered = false;
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
     o.onChange?.();
+  }
+
+  /** The richest level of this tier drawn no larger than this. A lower tier entered at its top drew the whole view again,
+   * at a slower tier's budget: the step meant to spare the device gave it twice the pixels (UR3e, on Alex's PC). */
+  #noLarger(scale: number): number {
+    const max = maxLevel(this.#o.recipe, this.#tier);
+    for (let l = 0; l < max; l++) if (plan(this.#o.recipe, this.#o.library, this.#tier, l).render_scale <= scale) return l;
+    return max;
   }
 
   #replan() {
@@ -190,7 +201,10 @@ export class TrueRun {
     const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(plan(this.#o.recipe, this.#o.library, this.#tier, lv), this.#o.library, this.#o.pixels) * ratio));
     if (!move) return false;
     this.#replan();
-    if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) void this.place();
+    if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) {
+      this.#lowered = true;
+      void this.place();
+    }
     this.#o.onChange?.();
     return true;
   }
