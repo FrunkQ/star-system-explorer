@@ -316,3 +316,24 @@ test("a disc's light falls off with height as a thin bright middle and faint win
   const kurtosis = var4 / all / (var2 / all) ** 2;
   assert.ok(kurtosis > 3.8 && kurtosis < 6.5, `kurtosis ${kurtosis}`);
 });
+
+test("a heated galaxy keeps its thin disc and has a faint thick one through it, so the bulge stands out edge on", () => {
+  const chart = { ...chartOf([{ kind: "thick_disc", caused_by: "sat", began_gyr: 5, strength: 0.4, fades_gyr: null, shape: {} }]), now: { stars: 1.3e10, bulge: 3e9 } } as unknown as GalaxyChart;
+  chart.assembly!.thick_disc_msun = 4e9;
+  const c = galaxyLightCloud(chart, light().light);
+  // The disc's light at a height over that at its middle, away from the bulge.
+  const at = (z: number) => {
+    let s = 0;
+    for (let i = 0; i < c.lum.length; i++) {
+      const r = Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!);
+      if (r > 2 && r < 16 && c.at[3 * i + 2] === 0) s += (c.lum[i]! * Math.exp((-0.5 * z * z) / c.shape[6 * i + 2]!)) / Math.sqrt(c.shape[6 * i + 2]!);
+    }
+    return s;
+  };
+  // Six parts in ten fall off by e in 0.3 kpc and four in 0.9 (young light aside): little is left a kiloparsec up, but at
+  // two it is the thick disc's. One disc of the mean height has more at one and next to nothing at two.
+  const up = at(1) / at(0);
+  assert.ok(up > 0.03 && up < 0.11, `${up} of the light a kiloparsec up`);
+  assert.ok(at(2) / at(0) > 0.01, `and the thick disc is there: ${at(2) / at(0)} at two`);
+  assert.ok(at(1) / at(2) < 7, `falling slowly up there: ${at(1) / at(2)}`);
+});

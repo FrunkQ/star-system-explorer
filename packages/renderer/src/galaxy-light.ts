@@ -387,7 +387,12 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   const cloud = (x: number, y: number) => 0.5 * cloudNoise(seed, x, y, clumps[0]!) + 0.3 * cloudNoise(seed + 1, x, y, clumps[1]!) + 0.2 * cloudNoise(seed + 2, x, y, clumps[2]!);
   // How disturbed the history leaves the disc now: the live marks' union.
   const disturbed = 1 - sc.live.reduce((a, l) => a * (1 - Math.min(1, l.strength)), 1);
-  const thick = Math.min(1, sc.thick);
+  // The share of the old disc's stars that its history heated into a thick disc: the kernel's own tally of their mass
+  // where the chart has it, else the mark's strength. Their light is taken in the same share (older stars give a little
+  // less, so this is on the thick side).
+  const discStars = (chart.now?.stars ?? 0) - (chart.now?.bulge ?? 0);
+  const thickMass = chart.assembly?.thick_disc_msun;
+  const thick = Math.min(1, sc.thick > 0 && thickMass !== undefined && discStars > 0 ? thickMass / discStars : sc.thick);
   /** Past `ragged_from_rd` a disturbed disc is broken up, arms and all: mean-keeping, holes where the noise is low and
    * the light heaped where it is high. */
   const ragged = (x: number, y: number, r: number) => {
@@ -545,12 +550,17 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
           knotShare = 0.6;
         }
       }
-      const hz = young ? S.young_kpc : S.thin_kpc * (1 - thick) + S.thick_kpc * thick;
       let drawn = 0;
       // Heights in turn, not at random: neighbours along the ring then have every height between them, and edge on no
       // column of tall ones stands up out of the disc.
       const first = keyed(seed + (young ? 81 : 82), ch.index, 0);
-      const tall = () => standing(hz, (first + 0.6180339887 * drawn++) % 1);
+      // Thin disc and thick disc are two peoples, each with its own height: one disc of the heights' mean was a fat slab
+      // that hid the bulge edge on (UR3f). Which of the two a part belongs to is taken in turn as well, by its own step.
+      const tall = () => {
+        const k = drawn++;
+        const inThick = !young && (first + 0.4142135624 * k) % 1 < thick;
+        return standing(young ? S.young_kpc : inThick ? S.thick_kpc : S.thin_kpc, (first + 0.6180339887 * k) % 1);
+      };
       // The crests: each crest point in this ring takes an even part of the ring's arm share (young light broken into
       // knots by the clouds), as an emitter drawn out along the crest and as wide as it across.
       let laid = knotShare;
@@ -571,7 +581,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const share = S.bar_share * (1 - laid);
         const tx = Math.cos(bar.angle);
         const ty = Math.sin(bar.angle);
-        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, hz), out: 0.5 * share * total, rgb });
+        for (const [h, part] of [[S.thin_kpc, 1 - thick], [S.thick_kpc, thick]] as const)
+          if (part > 0) for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, h), out: 0.5 * part * share * total, rgb });
         laid += share;
       }
       const w = normalise(cells.map((q) => q.w));

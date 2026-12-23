@@ -13,5 +13,6 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR3b a galaxy as Hubble shows one: threads in the dust, blue clusters, pink hydrogen knots; the Telescope lens, a galaxy's default, the eye one press away | done (this PR) | packages/UR3b.md |
 | UR3c soft volumes with a level of detail: clouds that split and sharpen as the camera nears them, with nebulae passing by; one drawer for every level, first used by the galaxy | merged with UR3b (PR 1287) | packages/UR3c.md |
 | UR3d what the first film on a real card showed, mended: the meter sees dust, smaller stars, no weave, no fur, no hard square at the fade; steady brightness with no flashes; the HUD on by default, kept by level | merged (PR 1288) | packages/UR3d.md |
-| UR3e a galaxy's core, its edge-on look and its speed: the core printed as telescope pictures are, light and dust falling off with height, each cloud drawn about once instead of twice, and the drawing size following the card's own time | done (this PR) | packages/UR3e.md |
+| UR3e a galaxy's core, its edge-on look and its speed: the core printed as telescope pictures are, light and dust falling off with height, each cloud drawn about once instead of twice, and the drawing size following the card's own time | merged (PRs 1291 and 1292) | packages/UR3e.md |
+| UR3f the bulge edge on: a thin disc and a faint thick one in the kernel's own share, not one slab of their mean height | done (this PR) | packages/UR3f.md |
 | UR4 to UR9 | not started | |
