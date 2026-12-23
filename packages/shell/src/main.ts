@@ -10,9 +10,11 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { tactileDialogs } from "../../chart-grammar/src/motion.ts";
 import { pictureTime } from "../../ui-contract/src/index.ts";
+import { prepareTrueWhenQuiet } from "../../renderer/src/stage/warm-page.ts";
 
 mount(App, { target: document.getElementById("app")! });
 tactileDialogs();
+prepareTrueWhenQuiet();
 
 // Scripts that film the screen (the Grand Zoom, a test that needs an exact frame) hold and step the one picture time
 // here (CLK4): `ssePictureTime.hold()`, then `await ssePictureTime.step(1000 / 60)` and a capture, again and again.

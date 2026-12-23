@@ -20,6 +20,8 @@ export interface Builds {
   end(): ReadonlySet<Object3D>;
   /** Pipelines still being built. */
   readonly pending: number;
+  /** Whether this device builds in the background at all; false: `begin` changes nothing. */
+  readonly later: boolean;
   /** Called each time a pipeline is ready. Returns how to stop. */
   onready(cb: () => void): () => void;
   /** Resolves once nothing is being built. */
@@ -44,12 +46,19 @@ interface Made {
 const known = new WeakMap<WebGPURenderer, Builds>();
 const NONE: ReadonlySet<Object3D> = new Set();
 
+/** Whether a renderer's shaders can be built in the background: not on a software device, nor by a WebGL2 that has no way to say when a program is done. */
+export function buildsLater(renderer: WebGPURenderer): boolean {
+  if (softwareDevice(renderer)) return false;
+  const gl = (renderer.backend as { gl?: WebGL2RenderingContext }).gl;
+  return !gl || !!gl.getExtension("KHR_parallel_shader_compile");
+}
+
 /** The renderer's background builder (one a renderer; the renderer must be initialised). */
 export function buildsOf(renderer: WebGPURenderer): Builds {
   const had = known.get(renderer);
   if (had) return had;
   const inside = renderer as unknown as Insides;
-  const inLine = softwareDevice(renderer);
+  const inLine = !buildsLater(renderer);
   const building = new Set<object>();
   const listeners = new Set<() => void>();
   let waiting: (() => void)[] = [];
@@ -99,6 +108,7 @@ export function buildsOf(renderer: WebGPURenderer): Builds {
     get pending() {
       return building.size;
     },
+    later: !inLine,
     onready(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);

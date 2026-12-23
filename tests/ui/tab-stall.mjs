@@ -2,12 +2,14 @@
 // job: a speed is never a gate here. Run it on a machine with a graphics card, before and after a change to how True
 // builds its shaders:
 //   node tests/ui/tab-stall.mjs [--channel chrome] [--dist <folder>] [--only jupiter,ground] [--again]
-//     [--out <file.json>] [--keep <pipelines.json>]
+//     [--prepared] [--out <file.json>] [--keep <pipelines.json>]
 //
 // All pages of a browser share its one graphics process, so a shader built there in line holds every tab. A second page
 // counts its own frames while the first is pressed through True's levels; each step says the longest gap between frames
 // in both, the pipelines built in line (they hold the graphics process) and in the background, and the shaders' lines.
 // `--again` walks the journey a second time in a fresh page, so what the browser's own store of shaders saves is seen;
+// `--prepared` first waits, on the chart, until the page has prepared True ahead (renderer stage/warm.ts), as it does for
+// someone who reads the chart for half a minute before pressing True;
 // `--keep` writes the twelve longest WebGPU pipelines, to be built by themselves.
 import { writeFileSync } from "node:fs";
 import { chromium, drive, serve } from "./harness.mjs";
@@ -164,6 +166,7 @@ try {
       await app.locator('[data-door="sol"]').click({ timeout: 30000 });
       await app.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 60000 });
     },
+    ...(argv.includes("--prepared") ? { prepare: () => app.waitForFunction(() => document.documentElement.dataset.truePrepared !== undefined, null, { timeout: 120000 }).then(async () => console.log("prepared:", await app.evaluate(() => document.documentElement.dataset.truePrepared))) } : {}),
     system: () => view(app, "View style", "True"),
     jupiter: () => choose("Jupiter"),
     "jupiter-globe": () => level(app, "world"),
@@ -189,7 +192,7 @@ try {
     },
   };
   const journey = async (tag = "") => {
-    for (const [name, act] of Object.entries(steps)) if (!only || only.includes(name) || name === "open" || name === "system") await step(name + tag, act);
+    for (const [name, act] of Object.entries(steps)) if (!only || only.includes(name) || name === "open" || name === "prepare" || name === "system") await step(name + tag, act);
     if (arg("--keep") && !tag) writeFileSync(arg("--keep"), JSON.stringify(await app.evaluate(() => globalThis.__stall.kept)));
     // Closing the page: what it was still building is waited for by every other page.
     await other.evaluate(() => void (globalThis.__stall.gaps = []));
