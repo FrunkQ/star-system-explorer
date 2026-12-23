@@ -6,7 +6,7 @@ import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
-import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
@@ -488,7 +488,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
       worn.add(b.material);
-      shadeOf(it.id).wear(b.material, cubeTexture(b.colour.texture, normalize(positionLocal)).w);
+      shadeOf(it.id).wear(b.material, b.wet);
     }
     return b.material;
   };

@@ -225,6 +225,15 @@ export function createStage(o: StageOptions): Stage {
   // The last frame waits on shaders being built in the background (builds.ts): it is drawn again as each is ready, and
   // the picture is not at rest until it is whole.
   let late = false;
+  // It was a frame at rest: the same rest frame is drawn again. Taken as a move instead, the picture would leave rest,
+  // draw at the moving tier, come to rest and wait on the still tier's shaders once more, without end.
+  let lateRest = false;
+  const onBuilt = () => {
+    if (!late || disposed) return;
+    if (!lateRest) return invalidate();
+    if (restFrame || restTimer) return;
+    restFrame = pageFrame(restStep);
+  };
   // A layer stage's renderer and its scene (step D).
   const layered = !o.frame;
   let device: Device | null = null;
@@ -513,6 +522,7 @@ export function createStage(o: StageOptions): Stage {
     const period = runningSince === null || afterRest || pictureTime.held() ? 0 : wall - runningSince;
     runningSince = null;
     rested = 0;
+    lateRest = false;
     const drew = drawOne(now, null);
     if (drew) {
       // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
@@ -597,6 +607,7 @@ export function createStage(o: StageOptions): Stage {
       checkSettled();
       return;
     }
+    lateRest = false;
     const t0 = performance.now();
     if (layerMode()) {
       // On the rest layer: a jittered frame on the GPU, or the 2D picture at twice the size, averaged over the live one.
@@ -611,7 +622,15 @@ export function createStage(o: StageOptions): Stage {
       }
       layer.cover(live);
       layer.add(big ?? live, step.k, live.width, live.height);
-    } else if (!drawOne(lastNow ?? pictureNow(), step)) return;
+    } else {
+      const drew = drawOne(lastNow ?? pictureNow(), step);
+      if (late) {
+        lateRest = true;
+        r.held();
+        return;
+      }
+      if (!drew) return;
+    }
     r.done(performance.now(), performance.now() - t0);
     if (r.state === "sharp" && layerMode()) layer?.show("sharp");
     markRest();
@@ -688,7 +707,7 @@ export function createStage(o: StageOptions): Stage {
     void Promise.all([import("./device.ts"), import("./builds.ts")])
       .then(async ([{ openDevice }, { buildsOf }]) => {
         const d = await openDevice(c, { ...o.layer, alpha: !!o.clear, timing: !!o.timing });
-        if (d) buildsOf(d.renderer).onready(() => late && invalidate());
+        if (d) buildsOf(d.renderer).onready(onBuilt);
         return d;
       })
       .then(async (d) => {
@@ -714,7 +733,7 @@ export function createStage(o: StageOptions): Stage {
         if (disposed) return void g?.dispose();
         if (!g) return useCanvas("no GPU path on this device");
         gpu = g;
-        g.builds.onready(() => late && invalidate());
+        g.builds.onready(onBuilt);
         backend = g.backend;
         reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)";
         await startQuality();

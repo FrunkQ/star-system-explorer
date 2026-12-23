@@ -96,6 +96,18 @@ export class RestClock {
     this.state = this.#frames > 0 ? "waiting" : "moving";
   }
 
+  /**
+   * The last frame handed out was not whole (its shaders are being built, stage/builds.ts): the mean starts again, at
+   * once when next asked, and the time until then says nothing of the device.
+   */
+  held(): void {
+    this.#since = -Infinity;
+    this.#k = 0;
+    this.#started = -1;
+    this.#lastStep = -1;
+    this.state = "waiting";
+  }
+
   #learn(ms: number): void {
     this.#learned = this.#fresh ? ms : Math.max(this.#learned, ms);
     this.#fresh = false;

@@ -160,3 +160,18 @@ test("after a slow refining frame the next waits as long as it took, and the wai
   f.next(REST_AFTER_MS + 16);
   assert.equal(f.dueIn(REST_AFTER_MS + 16), 0);
 });
+
+// A refining frame may ask for shaders the moving picture did not have; they are built in the background and the mean
+// waits for them (Jupiter's globe, 23 Dec 2026: counted as a move, rest and movement took turns without end).
+test("a refining frame held for its shaders: the mean starts again at once, and the wait is not learned as frame time", () => {
+  const c = new RestClock({ frames: 16 });
+  c.moved(0);
+  assert.equal(c.next(REST_AFTER_MS)?.k, 0);
+  c.held();
+  assert.equal(c.state, "waiting");
+  assert.equal(c.dueIn(REST_AFTER_MS + 2500), 0, "due as soon as the shaders are there");
+  assert.equal(c.next(REST_AFTER_MS + 2500)?.k, 0, "from the first frame again");
+  c.done(REST_AFTER_MS + 2505, 5);
+  assert.equal(c.next(REST_AFTER_MS + 2516)?.k, 1, "2.5 s of building is not a slow frame");
+  assert.equal(c.dueIn(REST_AFTER_MS + 2516), 0);
+});
