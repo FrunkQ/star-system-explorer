@@ -132,6 +132,102 @@ fn the_gm_can_make_another_galaxy_home_and_undo_it() {
     );
 }
 
+/// GZ12b: the home sits where the disc's stars and dust are the Sun's, in a
+/// compact galaxy, a median one and a wide one alike, so from every one the
+/// Milky Way is a band. By scale length alone the compact home
+/// ("campaign 34") had 105 solar masses of stars per pc^2 round it and 0.5
+/// magnitudes of dust overhead, and the wide one ("sky") 15 and 0.12.
+#[test]
+fn the_home_sits_among_stars_and_dust_like_the_suns() {
+    use sse_cosmos::envelope::{GalaxyEnvelope, Surroundings};
+    let dust = |gas_pc2: f64, feh: f64| {
+        // The dust to the pole, by the sky's own rule (`SkyParams`).
+        0.5 * gas_pc2 * sse_core::math::pow(10.0, feh)
+            / crate::cosmos::sky_params()
+                .ok()
+                .unwrap()
+                .gas_per_av_msun_pc2
+    };
+    for (id, seed) in [
+        ("kestrel", "kestrel reach campaign"),
+        ("compact", "campaign 34"),
+        ("sky", "sky"),
+        ("gz12", "gz12"),
+    ] {
+        let root = sse_core::Address::universe(id).unwrap();
+        let s = sse_core::Seed::from_text(seed);
+        let done = crate::cosmos::with_stars(&s, &root, &Default::default(), None, |st, now| {
+            let e: &GalaxyEnvelope = st.env;
+            let r = e.sun_radius_kpc();
+            let here = e.surface(r, now / 1000.0);
+            assert!(
+                (here.stars - 33.4).abs() < 6.0,
+                "{id}: {} solar masses of stars per pc^2 at {r} kpc",
+                here.stars
+            );
+            let pole = dust(here.gas, here.feh);
+            assert!(pole < 0.24, "{id}: {pole} magnitudes overhead at {r} kpc");
+            // Another wish is another place: a crowded one inside, a sparse one outside.
+            let like = |stars_pc2: f64| {
+                e.radius_like(&Surroundings {
+                    stars_pc2,
+                    ..Surroundings::default()
+                })
+            };
+            assert!(like(60.0) < r && r < like(10.0), "{id}: {r}");
+            Ok(())
+        });
+        assert!(done.is_ok(), "{id}");
+        let mut k = Kernel::new();
+        let open = serde_json::json!({"op": "open_universe", "id": id, "seed": seed});
+        k.handle_json(&open.to_string());
+        let g = ask(
+            &mut k,
+            r#"{"op":"sky_glow","limit_mag":6.5,"nside":8,"bands":["V"]}"#,
+        );
+        let mags = g["glow"]["bands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["band"] == "V")
+            .unwrap()["mag_arcsec2"]
+            .clone();
+        let grid = sse_sky::healpix::Grid::new(8).unwrap();
+        // The mean light round the sky at galactic latitude b, north and south.
+        let ring = |b: f64| {
+            let mut sum = 0.0;
+            for l in 0..36 {
+                for b in [b, -b] {
+                    let p = sse_sky::glow::pixel_of_lb(&grid, f64::from(l) * 10.0, b);
+                    let mag = mags[p as usize].as_f64().unwrap();
+                    sum += sse_core::math::pow(10.0, -0.4 * mag);
+                }
+            }
+            -2.5 * sse_core::math::log10(sum / 72.0)
+        };
+        let (band, pole) = (ring(10.0), ring(80.0));
+        assert!(
+            band < pole - 0.7,
+            "{id}: the band is {band} and the pole {pole}, V per square arcsecond"
+        );
+    }
+}
+
+/// GZ12b: a disc too wide and thin to have the Sun's surroundings anywhere
+/// still has a home out in the disc, not in its middle.
+#[test]
+fn a_wide_thin_galaxy_s_home_is_outside_its_bulge() {
+    let mut k = Kernel::new();
+    k.handle_json(r#"{"op":"open_universe","id":"wide","seed":"campaign 1"}"#);
+    let c = ask(&mut k, r#"{"op":"galaxy_chart"}"#)["chart"].clone();
+    let (r, rd) = (
+        c["sun_radius_kpc"].as_f64().unwrap(),
+        c["disc_kpc"].as_f64().unwrap(),
+    );
+    assert!(rd > 8.0, "no longer a wide disc: {rd}");
+    assert!(r >= rd && r < 3.0 * rd, "{r} kpc in a disc of {rd}");
+}
+
 /// What must hold for any universe's real default home (the coordinator's
 /// condition with the reference-galaxy calibration checks, 26 Nov): the
 /// wish's own bounds, a whole finite history with stars formed in it, and

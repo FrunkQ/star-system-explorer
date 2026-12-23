@@ -127,7 +127,14 @@ fn the_suns_neighbourhood_against_observation() {
     let n = all.len() as f64;
     let born: Vec<&StarState> = states.iter().filter(|s| s.phase != "unborn").collect();
     let ms: Vec<&&StarState> = born.iter().filter(|s| s.phase == "main sequence").collect();
-    let m_dwarfs = ms.iter().filter(|s| s.mass_msun < 0.6).count() as f64 / ms.len() as f64;
+    // The M dwarf share is read from about 2,900 stars, not 350: within 10 pc
+    // alone it scatters by 0.02 from place to place about its true 0.87.
+    let wide: Vec<StarState> = census(&st, sun, 20.0, now, &[])
+        .iter()
+        .map(|s| st.at(s, t).state)
+        .filter(|s| s.phase == "main sequence")
+        .collect();
+    let m_dwarfs = wide.iter().filter(|s| s.mass_msun < 0.6).count() as f64 / wide.len() as f64;
     let wd = born.iter().filter(|s| s.phase == "white dwarf").count() as f64 / born.len() as f64;
     let multiple = all.iter().filter(|s| !s.companions.is_empty()).count() as f64 / n;
     let mean_age = born.iter().map(|s| s.age_gyr).sum::<f64>() / born.len() as f64;

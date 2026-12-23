@@ -153,9 +153,7 @@ mod tests {
     /// Leinert et al. 1998, doi:10.1051/aas:1998105, table 32, 30 to 60 S10).
     #[test]
     fn the_glow_follows_the_galaxy_and_its_dust() {
-        // A Milky Way calibration check: on the median reference galaxy
-        // (GZ12; the web's real homes scatter, fudge register).
-        crate::cosmos::use_reference_home();
+        // On the universe's own home, placed by the Sun's surroundings (GZ12b).
         let mut k = open();
         let g = ask(
             &mut k,

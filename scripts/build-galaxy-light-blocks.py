@@ -4,7 +4,8 @@ kernel (crates/sse-kernel/src/galaxy_light.rs) sums each ring's, bulge's and
 torn satellite's star formation history through the simple stellar
 population the sky already uses, and runs these blocks for what the stars'
 light meets on its way out (dust), and for the light that is not starlight
-(X-ray binaries, the hydrogen line). Run from the repository root:
+(X-ray binaries, the hydrogen line); and the block the home star's place is
+found by (crates/sse-cosmos/src/envelope.rs, GZ12b). Run from the repository root:
 python3 scripts/build-galaxy-light-blocks.py"""
 import json, math
 
@@ -25,6 +26,8 @@ CF00 = "Charlot, S. and Fall, S. M. 2000, ApJ 539, 718: a simple model for the a
 MGS12 = "Mineo, S., Gilfanov, M. and Sunyaev, R. 2012, MNRAS 419, 2095: X-ray emission from star-forming galaxies I, high-mass X-ray binaries; L(0.5–8 keV) ≈ 2.6e39 erg/s per M☉/yr. doi:10.1111/j.1365-2966.2011.19862.x"
 G04 = "Gilfanov, M. 2004, MNRAS 349, 146: low-mass X-ray binaries as a stellar mass indicator for the host galaxy; L(2–10 keV) ≈ 8.0e28 erg/s per M☉ (about 1e29 over 0.5–8 keV). doi:10.1111/j.1468-4004.2004.45229.x"
 FIELD58 = "Field, G. B. 1958, Proceedings of the IRE 46, 240: excitation of the hydrogen 21-cm line; in a cloud whose spin temperature is far above 0.07 K three quarters of the atoms sit in the upper level. doi:10.1109/JRPROC.1958.286741"
+MPH15 = "McKee, C. F., Parravano, A. and Hollenbach, D. J. 2015, ApJ 814, 13: stars, gas and dark matter in the solar neighbourhood; 33.4 ± 3 M☉ pc⁻² of stars and remnants round the Sun. doi:10.1088/0004-637X/814/1/13"
+GON23 = "Gontcharov, G. A. et al. 2023, Astronomy Letters 49: new interstellar extinction maps based on Gaia and other sky surveys; the median V dimming from the Sun out through the whole dust half-layer at high latitudes is 0.12 ± 0.06 magnitudes. doi:10.1134/S1063773723110026"
 WEN66 = "Wiese, W. L., Smith, M. W. and Glennon, B. M. 1966, Atomic Transition Probabilities I, NSRDS-NBS 4: A10 = 2.8843e-15 s⁻¹ for the 21 cm line. https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds4.pdf"
 
 
@@ -186,9 +189,40 @@ atoms.append(atom(
     "In the optically thin limit with a spin temperature far above hν/k (0.07 K), three quarters of the atoms are in the upper hyperfine level, each emitting hν A₁₀. Molecular gas is counted as atomic here (a fudge row).",
     ex, constants={"h": "sheet/h"}))
 
+# 6. How far a place in a disc is from the surroundings wished for (GZ12b, the home star's place).
+def mismatch(S, Sw, eS, t, Aw, eA):
+    return ((S - Sw) / eS) ** 2 + ((t * 1.25 / LN10 - Aw) / eA) ** 2
+
+PER_PC2 = MSUN / 3.0856775814913673e16 ** 2
+wish = dict(Sw=33.4 * PER_PC2, eS=3.0 * PER_PC2, Aw=0.12, eA=0.06)
+ex = [dict(S=s * PER_PC2, t=t, **wish, q=mismatch(s * PER_PC2, t=t, **wish))
+      for (s, t) in [(33.4, 0.12 * LN10 / 1.25), (36.4, 0.4), (150.0, 1.6), (0.0, 0.0)]]
+atoms.append(atom(
+    "sse.galaxy.place_mismatch",
+    [("galaxy.star_surface_density", "S"), ("galaxy.wanted_star_surface_density", "Sw"),
+     ("galaxy.wanted_star_surface_density_error", "eS"), ("galaxy.dust_depth_v", "t"),
+     ("galaxy.wanted_pole_dimming", "Aw"), ("galaxy.wanted_pole_dimming_error", "eA")],
+    [("galaxy.place_mismatch", "q")],
+    [],
+    [MPH15, GON23],
+    "q = ((Σ★ − Σ★,w)/σ_Σ)² + ((A_pole − A_w)/σ_A)², A_pole = ½ τ_V × 2.5/ln 10",
+    "How unlike the wished surroundings a place in a galaxy is",
+    "q = ((S - Sw) / eS)^2 + ((t / 2 * 5 / 2 / ln(10) - Aw) / eA)^2",
+    {"S": {"kind": "galaxy.star_surface_density", "unit": "kg m-2", "name": "stars on each square metre of the disc here"},
+     "Sw": {"kind": "galaxy.wanted_star_surface_density", "unit": "kg m-2", "name": "stars on each square metre wished for"},
+     "eS": {"kind": "galaxy.wanted_star_surface_density_error", "unit": "kg m-2", "name": "error on the stars wished for"},
+     "t": {"kind": "galaxy.dust_depth_v", "unit": "1", "name": "dust's optical depth in V straight through the disc here"},
+     "Aw": {"kind": "galaxy.wanted_pole_dimming", "unit": "1", "name": "magnitudes of dimming in V straight up out of the disc wished for"},
+     "eA": {"kind": "galaxy.wanted_pole_dimming_error", "unit": "1", "name": "error on the dimming wished for"}},
+    {"q": {"kind": "galaxy.place_mismatch", "unit": "1", "name": "squared number of errors the place is off by: 0 is a match"}},
+    {"text": "McKee, Parravano and Hollenbach 2015, ApJ 814, 13; Gontcharov et al. 2023, Astronomy Letters 49", "doi": "10.1088/0004-637X/814/1/13", "where": "the stars (33.4 ± 3 solar masses per square parsec) and the dimming (0.12 ± 0.06 magnitudes) round the Sun that the shipped wish asks for; the measure is the usual sum of squared errors"},
+    "No two galaxies are alike, so the same distance from the centre can be a crowded, dusty place in one and an empty one in another. This compares a place's stars and dust with the ones wished for, so a home can be put where its night sky would look right.",
+    "The usual chi-squared: each difference is counted in its own error, so what is known well counts for more than what is known roughly. From the midplane, half of the disc's dust lies on the way out, and an optical depth of ln 10 / 2.5 is one magnitude.",
+    ex))
+
 p = 'packs/base-physics/formulas/galaxy.json'
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), and how a home star's place is judged (GZ12b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("ok", len(atoms))

@@ -1860,9 +1860,8 @@ mod tests {
 
     #[test]
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
-        // A Milky Way calibration check: on the median reference galaxy
-        // (GZ12; the web's real homes scatter, fudge register).
-        super::use_reference_home();
+        // On the universe's own home: its place is looked for by the Sun's
+        // surroundings (GZ12b), so the counts hold away from the reference galaxy.
         let mut k = open();
         let r = ask(
             &mut k,
