@@ -36,6 +36,7 @@
     marks: markLens = false,
     strands = null,
     strandHaloes = null,
+    onplace,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -80,6 +81,8 @@
      * on them once they are read. Null: the web's own light. */
     strands?: WebStrands | null;
     strandHaloes?: WebGalaxies | null;
+    /** The camera has slid and come to rest over this place (comoving Mpc, absolute): the strands round it are wanted. */
+    onplace?: (at: [number, number, number]) => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -123,6 +126,19 @@
   let yaw = $state(-0.6);
   let pitch = $state(0.45);
   let dist = $state(0);
+  // Where the camera's middle has slid to across the cube's plane, Mpc comoving from the cube's centre (Alex, 23 Dec 2026:
+  // "can you pan and tilt it and look around?"). Through the matter lens it goes anywhere, for strands are read round it;
+  // any other picture has only the cube, so it stays over that.
+  let pan = $state<[number, number]>([0, 0]);
+  const reach = $derived(strands && matter ? Infinity : half / shrink);
+  const slid = $derived<[number, number]>([Math.max(-reach, Math.min(reach, pan[0])), Math.max(-reach, Math.min(reach, pan[1]))]);
+  $effect(() => {
+    const to: [number, number, number] = [centre[0] + slid[0], centre[1] + slid[1], centre[2]];
+    if (!matter || aim) return;
+    const t = setTimeout(() => untrack(() => onplace)?.(to), 250);
+    return () => clearTimeout(t);
+  });
+  const slidMpc = $derived(Math.hypot(slid[0], slid[1]));
   // How far off each picture is framed: the whole cube, or through the matter lens its soft middle slice, filling the view.
   const framing = $derived(half * (matter ? 2.4 : 4.2));
   // A new cube size, or the lens going on or off, keeps the same view of it.
@@ -135,15 +151,15 @@
   $effect(() => {
     const s = seen;
     void reframe;
-    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.6), (dist = untrack(() => framing)));
+    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.6), (pan = [0, 0]), (dist = untrack(() => framing)));
   });
   const MIN = $derived(half * 0.3);
   const MAX = $derived(half * 10);
-  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan: [0, 0] }, f, { near: MIN, far: MAX }).dist);
+  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
   // Without a journey the camera orbits the cube's middle; on one it is wherever the journey puts it, about home.
   const centre = $derived<Vec3>([cube.volume.centre[0], cube.volume.centre[1], cube.volume.centre[2]]);
-  const lookAt = $derived<Vec3>(aim ? [aim.target[0] - centre[0], aim.target[1] - centre[1], aim.target[2] - centre[2]] : [0, 0, 0]);
-  const eye = $derived<Vec3>(aim ? [aim.eye[0] - centre[0], aim.eye[1] - centre[1], aim.eye[2] - centre[2]] : [dist * Math.cos(pitch) * Math.cos(yaw), dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
+  const lookAt = $derived<Vec3>(aim ? [aim.target[0] - centre[0], aim.target[1] - centre[1], aim.target[2] - centre[2]] : [slid[0] * shrink, slid[1] * shrink, 0]);
+  const eye = $derived<Vec3>(aim ? [aim.eye[0] - centre[0], aim.eye[1] - centre[1], aim.eye[2] - centre[2]] : [lookAt[0] + dist * Math.cos(pitch) * Math.cos(yaw), lookAt[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const FOV = WEB_CUBE_FOV;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
 
@@ -199,8 +215,8 @@
         toPose: (c) => (aim ? null : poseOfOrbit(c, camFrame())),
         fromPose: (p, now) => {
           if (aim) return "a journey is carrying this view's camera";
-          const c = orbitOfPose(p, camFrame(), limits);
-          return typeof c === "string" ? c : { ...now, ...c, pan: [0, 0] };
+          const c = orbitOfPose(p, camFrame(), limits, { slide: true });
+          return typeof c === "string" ? c : { ...now, ...c, pan: c.pan ?? [0, 0] };
         },
       },
       onstatus: (s) => {
@@ -355,10 +371,13 @@
   /** Dark matter and gas for this frame: each metered over the frame and put at its own grey, in a soft slice facing the eye. */
   function matterClouds(fw: Vec3, u: Vec3, f: StageFrame): LightCloud[] {
     const m = matter!;
-    const origin: Vec3 = [eye[0], eye[1], eye[2]];
+    // The strands lie about their own centre, which follows the camera; everything here is told from there.
+    const off = strands!.centre.map((c, i) => (c - centre[i]!) * shrink);
+    const from = (p: Vec3): Vec3 => [p[0] - off[0]!, p[1] - off[1]!, p[2] - off[2]!];
+    const origin = from(eye);
     const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
-    const slab = { at: lookAt, toward: fw, sigma: sliceDepth(strands!.extent) * shrink };
-    const view = { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
+    const slab = { at: from(lookAt), toward: fw, sigma: sliceDepth(strands!.extent) * shrink };
+    const view = { eye: origin, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
     const layer = (l: typeof m.dark, name: "dark" | "gas"): LightCloud => {
       const read = strandMeter(l, view, slab, Math.max(1, Math.floor(l.sigma.length / 40000)));
       columns[name] = read * 4 * Math.PI;
@@ -420,8 +439,8 @@
   // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts). The hand or the
   // port taking it stops the slow turn.
   const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
-  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
-  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (spinning = false));
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [slid[0] * shrink, slid[1] * shrink] });
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (pan = [o.pan[0] / shrink, o.pan[1] / shrink]), (spinning = false));
   /** A megaparsec in metres (IAU 2015 B2). */
   const MPC_M = 1e6 * constant("pc");
   const camFrame = () => ({ about: webId(cube.volume.extent), m_per_unit: MPC_M, fovY: FOV, frame: "still" as const });
@@ -448,6 +467,7 @@
   data-lens={matter ? "dark-matter" : lensed ? lens : undefined}
   data-strands={matter ? matter.parcels : undefined}
   data-strand-haloes={matter ? matter.haloes : undefined}
+  data-strand-centre={matter && strands ? strands.centre.map((c) => Math.round(c)).join(",") : undefined}
   data-lens-marks={lensed ? lensed.groups + lensed.clusters : undefined}
   data-marks={marked}
   data-spinning={spinning && !aim ? "yes" : "no"}
@@ -461,10 +481,11 @@
       <button type="button" aria-label={spinning ? "Stop turning" : "Turn slowly"} data-spin onclick={() => (spinning = !spinning)}>{spinning ? "❚❚" : "↻"}</button>
       <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
       <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
+      {#if slidMpc > cube.volume.extent * 0.02}<button type="button" data-web-home title="Back to the middle" onclick={() => (pan = [0, 0])}>{sayNumber(slidMpc * 3.2616, 2)} million light years out · Go back</button>{/if}
     </div>{/if}
     {#if !aim}<PictureNotes id="w3d-notes">
       <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
-      {#if matter && strands}<span data-matter-note>Dark matter and gas (mapped colours: neither gives light a camera could take). Blue is dark matter, as bright as its mass along the line of sight and paler where it is crowded; astronomers map it by how it bends the light behind it. Red, orange and white are gas, by its temperature from 100,000 K to over 100 million K, as bright as the mark it leaves on the oldest light (the Sunyaev-Zel'dovich effect). Each has an exposure of its own.</span><span>{sayNumber(matter.parcels, 6)} parcels moved by every size of structure down to {sayNumber(strands.finest_mpc, 2)} Mpc, each held once it had collapsed, and {sayNumber(matter.haloes, 6)} haloes{strandHaloes ? ` above ${sciMass(strandHaloes.galaxy_floor_msun)} solar masses` : " (still being read)"}. You see a soft slice about {sayNumber(2.5 * sliceDepth(strands.extent), 2)} Mpc deep. It is a sketch from the seed, not a simulation of gas: real gas clouds are blown wider by black holes.</span>{:else if isTrue && cloud && using === "gpu"}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, as points, each shining by its own stars; and the light of everything fainter, {Math.round((100 * cloud.glow_lsun) / Math.max(1, cloud.glow_lsun + cloud.listed_lsun))}% of the cube's (the universe's mean visible light per volume, Blanton et al. 2003, less the points'), as a glow shaped as its matter is (each parcel's starting cell as gravity has squeezed and stretched it: needles in filaments, discs in sheets), so a filament shines by its own column of stars.{La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m², a ${sayNumber(1.7e-4 / La, 2)}th of the darkest night sky on Earth: a camera at f/8 and ISO 100 would need a shutter of ${longTimeWords(autoShutter)}.` : ""}</span>{#if lensed && lens === "structure"}<span>Structures lens (mapped colours, the brightness kept): violet voids, teal sheets, amber filaments, red knots, each galaxy in the colour of the matter nearest it.{lensed.groups + lensed.clusters ? ` Pink hazes, each as wide as the halo inside which it is 200 times the critical density: ${sayNumber(lensed.clusters, 6)} clusters (haloes over 10¹⁴ solar masses) and ${sayNumber(lensed.groups, 6)} groups (over 10¹³).` : ""}</span>{:else if lensed && lens === "life"}<span>Life lens (mapped): brightness by the planets that could host life, not by light, and colour by how safe they are, green where supernovae leave nearly all, orange where they leave few. Each galaxy counts its stars, the share supernovae leave safe falling as it forms stars faster for its size (one half at the Milky Way's rate; Dayal et al. 2015), so quiet giant galaxies shine and busy small ones fade; the fainter galaxies round them share their neighbours' safety (galactic conformity, within 4 Mpc); {Math.round(100 * (lensed.faint_share ?? 0))}% lies in the galaxies too faint to list.</span>{/if}{:else if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
+      {#if matter && strands}<span data-matter-note>Dark matter and gas (mapped colours: neither gives light a camera could take). Blue is dark matter, as bright as its mass along the line of sight and paler where it is crowded; astronomers map it by how it bends the light behind it. Red, orange and white are gas, by its temperature from 100,000 K to over 100 million K, as bright as the mark it leaves on the oldest light (the Sunyaev-Zel'dovich effect). Each has an exposure of its own. Drag to turn and tilt; hold Shift, or use two fingers, to slide along the web, and the strands there are read as you arrive.{#if slidMpc > cube.volume.extent * 0.02} The figures in the card are for the cube round home, not for here.{/if}</span><span>{sayNumber(matter.parcels, 6)} parcels moved by every size of structure down to {sayNumber(strands.finest_mpc, 2)} Mpc, each held once it had collapsed, and {sayNumber(matter.haloes, 6)} haloes{strandHaloes ? ` above ${sciMass(strandHaloes.galaxy_floor_msun)} solar masses` : " (still being read)"}. You see a soft slice about {sayNumber(2.5 * sliceDepth(strands.extent), 2)} Mpc deep. It is a sketch from the seed, not a simulation of gas: real gas clouds are blown wider by black holes.</span>{:else if isTrue && cloud && using === "gpu"}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, as points, each shining by its own stars; and the light of everything fainter, {Math.round((100 * cloud.glow_lsun) / Math.max(1, cloud.glow_lsun + cloud.listed_lsun))}% of the cube's (the universe's mean visible light per volume, Blanton et al. 2003, less the points'), as a glow shaped as its matter is (each parcel's starting cell as gravity has squeezed and stretched it: needles in filaments, discs in sheets), so a filament shines by its own column of stars.{La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m², a ${sayNumber(1.7e-4 / La, 2)}th of the darkest night sky on Earth: a camera at f/8 and ISO 100 would need a shutter of ${longTimeWords(autoShutter)}.` : ""}</span>{#if lensed && lens === "structure"}<span>Structures lens (mapped colours, the brightness kept): violet voids, teal sheets, amber filaments, red knots, each galaxy in the colour of the matter nearest it.{lensed.groups + lensed.clusters ? ` Pink hazes, each as wide as the halo inside which it is 200 times the critical density: ${sayNumber(lensed.clusters, 6)} clusters (haloes over 10¹⁴ solar masses) and ${sayNumber(lensed.groups, 6)} groups (over 10¹³).` : ""}</span>{:else if lensed && lens === "life"}<span>Life lens (mapped): brightness by the planets that could host life, not by light, and colour by how safe they are, green where supernovae leave nearly all, orange where they leave few. Each galaxy counts its stars, the share supernovae leave safe falling as it forms stars faster for its size (one half at the Milky Way's rate; Dayal et al. 2015), so quiet giant galaxies shine and busy small ones fade; the fainter galaxies round them share their neighbours' safety (galactic conformity, within 4 Mpc); {Math.round(100 * (lensed.faint_share ?? 0))}% lies in the galaxies too faint to list.</span>{/if}{:else if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
     </PictureNotes>{/if}
   </div>
 </div>
@@ -524,5 +545,10 @@
     background: var(--sse-ground-raised);
     color: var(--sse-ink);
     cursor: pointer;
+  }
+  .zoom button[data-web-home] {
+    width: auto;
+    padding: 0 10px;
+    white-space: nowrap;
   }
 </style>
