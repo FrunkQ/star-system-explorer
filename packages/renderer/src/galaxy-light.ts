@@ -547,7 +547,10 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       }
       const hz = young ? S.young_kpc : S.thin_kpc * (1 - thick) + S.thick_kpc * thick;
       let drawn = 0;
-      const tall = () => standing(hz, keyed(seed + (young ? 81 : 82), ch.index, drawn++));
+      // Heights in turn, not at random: neighbours along the ring then have every height between them, and edge on no
+      // column of tall ones stands up out of the disc.
+      const first = keyed(seed + (young ? 81 : 82), ch.index, 0);
+      const tall = () => standing(hz, (first + 0.6180339887 * drawn++) % 1);
       // The crests: each crest point in this ring takes an even part of the ring's arm share (young light broken into
       // knots by the clouds), as an emitter drawn out along the crest and as wide as it across.
       let laid = knotShare;
@@ -576,7 +579,10 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const q = cells[i]!;
         const share = w[i]! * (1 - laid);
         if (!(share > 0)) continue;
-        out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, 0.6 * q.dr, 0.6 * q.r * q.dphi, tall()), out: share * total, rgb });
+        // Old stars that rise high also stray wide: a tall part is no narrower than its height's half.
+        const h = tall();
+        const least = young ? 0 : 0.6 * h;
+        out.push({ x: q.x, y: q.y, z: heightAt(sc, q.r, q.phi), c: discCov(q.phi, Math.max(least, 0.6 * q.dr), Math.max(least, 0.6 * q.r * q.dphi), h), out: share * total, rgb });
       }
       // Clusters: the young light just laid gives up a share of itself to many small bright ones, each placed at random
       // where that light lies (so they follow the arms, the clouds and the marks) and strayed a little from it.

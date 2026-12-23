@@ -27,7 +27,19 @@ the two layers it lies between; it is now whole in one and handed over in the la
 1.25 times instead of 2. The quality governor never stepped in, because the view did not ask for the card's own time and
 the work handed to it looks cheap: it now does, and `galaxy-true` gives up drawing size before anything else.
 
+## The film (7910ca1b8, RTX 4070, 1920 by 1080), and what it showed
+
+Median frame 18 ms on all three flights (the screen's own pace; it was 35.5 on two of them), 95th centile 18 to 36. Mean
+brightness from 3 kpc in 79 to 132 of 255 (was 77 to 151). Mended since:
+
+- **The governor was told a third of the card's time**, so it never stepped. three.js answers a timestamp read with the
+  last frame alone, and `gpu.ts` divided that by all the frames since the last read. `cardTime` sums what the pool holds.
+  Every True view that asks for timing is judged truly now, System included. `probe-gpu.ts` reads batches the same way;
+  whether it is caught out too has not been checked.
+- **Vertical streaks edge on.** Heights were drawn at random, so a few tall emitters side by side stood up as columns.
+  They are now taken in turn round the ring, and a tall part of the old disc is no narrower than 0.6 of its height.
+
 ## Checks
 
-`galaxy-light.test.ts`: the height profile (red with one height for all). `true-run.test.ts`: the recipe's order.
+`galaxy-light.test.ts`: the height profile (red with one height for all). `true-run.test.ts`: the recipe's order. `card-time.test.ts`: three pictures read together.
 Pictures and the PC film: `sse4/handover-screens/UR3e-screens/`.
