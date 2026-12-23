@@ -229,6 +229,18 @@ export function steps(c: Calendar): { id: string; label: string; yr: number }[] 
   ];
 }
 
+/** What a stepping control's "how many" box means: any amount above nothing; an empty or unusable one steps by one. */
+export const stepCount = (n: number | null | undefined): number => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 1);
+
+/** `n` of a step from `steps()` in words: "one month", "6 months", "3,000 years", "2 million years". */
+export function stepWords(step: { id: string; label: string }, n: number): string {
+  if (step.id === "kyr") return `${sayNumber(n * 1000, 0, { upTo: 2 })} years`;
+  const amount = sayNumber(n, 0, { upTo: 2 });
+  if (step.id === "myr") return `${n === 1 ? "one" : amount} million years`;
+  if (n === 1) return `one ${step.label}`;
+  return `${amount} ${step.label === "century" ? "centuries" : `${step.label}s`}`;
+}
+
 /**
  * Ticks for a window of the ruler. Over 10,000 years: the deep-time ticks.
  * Under that, calendar units: years, months (or a twelfth of the year),
