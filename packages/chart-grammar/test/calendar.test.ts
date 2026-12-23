@@ -1,7 +1,7 @@
 // U11: the calendar and the zooming ruler's arithmetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { YEAR_S, around, calendarTicks, checkCalendar, dateParts, dateWords, defaultCalendar, spanWords, steps, timeWords, zoom, type Calendar } from "../src/calendar.ts";
+import { YEAR_S, around, calendarTicks, checkCalendar, dateParts, dateWords, defaultCalendar, spanWords, stepCount, steps, stepWords, timeWords, zoom, type Calendar } from "../src/calendar.ts";
 
 const EPOCH = 4.61e9;
 const cal = defaultCalendar(EPOCH);
@@ -13,6 +13,20 @@ test("dates count from the campaign's start, to the hour, even 4.6 billion years
   assert.equal(dateWords(EPOCH + 365.25 * day, cal), "Year 2, day 1");
   assert.equal(dateParts(EPOCH - day, cal).year, 0, "the day before the start is in year 0");
   assert.equal(dateWords(EPOCH + 40 * day + (14 / 24) * day, cal, true), "Year 1, day 41, 14:00");
+});
+
+test("a step can be any number of a unit, said in the unit's own words (issue 1282)", () => {
+  const of = (id: string) => steps(cal).find((s) => s.id === id)!;
+  assert.equal(stepWords(of("day"), 1), "one day");
+  assert.equal(stepWords(of("month"), 6), "6 months");
+  assert.equal(stepWords(of("century"), 2), "2 centuries");
+  assert.equal(stepWords(of("kyr"), 1), "1,000 years");
+  assert.equal(stepWords(of("kyr"), 3), "3,000 years");
+  assert.equal(stepWords(of("myr"), 1), "one million years");
+  assert.equal(stepWords(of("myr"), 2), "2 million years");
+  assert.equal(stepWords(of("month"), 1.5), "1.5 months");
+  // An empty box, nothing, or less than nothing steps by one: never a dead or a backwards button.
+  assert.deepEqual([null, undefined, NaN, 0, -3, 6, 0.5].map(stepCount), [1, 1, 1, 1, 1, 6, 0.5]);
 });
 
 test("a pack calendar with months and a Traveller-style format", () => {
