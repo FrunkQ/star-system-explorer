@@ -1014,6 +1014,9 @@ pub fn run_manifest(
     let mut out = vec![];
     let mut galaxies = vec![];
     let mut clock = None;
+    // The site is one place, set by the galaxy as it was before the edits: an
+    // edit changes the disc, and with it where a Sun-like place would be.
+    let mut sun_kpc = None;
     for edits in [&[][..], &man.edits[..]] {
         let g = galaxy::evolve_with(&c, &cp.galaxy, &halo, edits);
         let clock_total = *clock.get_or_insert_with(|| crate::rings::inflow_clock(&g, &cp.rings));
@@ -1037,7 +1040,7 @@ pub fn run_manifest(
             params: cp.events.clone(),
             seed,
         };
-        let r = man.site_r_sun * env.sun_radius_kpc() * 1000.0;
+        let r = man.site_r_sun * *sun_kpc.get_or_insert_with(|| env.sun_radius_kpc()) * 1000.0;
         let x = [
             r * m::cos(man.site_phi),
             r * m::sin(man.site_phi),

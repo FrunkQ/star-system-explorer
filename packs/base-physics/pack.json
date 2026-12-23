@@ -53128,7 +53128,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), and how a home star's place is judged (GZ12b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -53699,6 +53699,143 @@
               "Asplund, M., Grevesse, N., Sauval, A. J. and Scott, P. 2009, ARA&A 47, 481: the chemical composition of the Sun; X = 0.7438 at the start. doi:10.1146/annurev.astro.46.060407.145222"
             ],
             "shown": "P = ¾ h ν A₁₀ × M X / m_H",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Aw": 0.12,
+                  "S": 0.06975113623237841,
+                  "Sw": 0.06975113623237841,
+                  "eA": 0.06,
+                  "eS": 0.0062650721166806955,
+                  "q": 0.0,
+                  "t": 0.2210481689274284,
+                  "tolerance": 1e-9
+                },
+                {
+                  "Aw": 0.12,
+                  "S": 0.0760162083490591,
+                  "Sw": 0.06975113623237841,
+                  "eA": 0.06,
+                  "eS": 0.0062650721166806955,
+                  "q": 3.621551784587014,
+                  "t": 0.4,
+                  "tolerance": 1e-9
+                },
+                {
+                  "Aw": 0.12,
+                  "S": 0.3132536058340348,
+                  "Sw": 0.06975113623237841,
+                  "eA": 0.06,
+                  "eS": 0.0062650721166806955,
+                  "q": 1666.2803990924708,
+                  "t": 1.6,
+                  "tolerance": 1e-9
+                },
+                {
+                  "Aw": 0.12,
+                  "S": 0.0,
+                  "Sw": 0.06975113623237841,
+                  "eA": 0.06,
+                  "eS": 0.0062650721166806955,
+                  "q": 127.95111111111115,
+                  "t": 0.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "No two galaxies are alike, so the same distance from the centre can be a crowded, dusty place in one and an empty one in another. This compares a place's stars and dust with the ones wished for, so a home can be put where its night sky would look right.",
+                "science": "The usual chi-squared: each difference is counted in its own error, so what is known well counts for more than what is known roughly. From the midplane, half of the disc's dust lies on the way out, and an optical depth of ln 10 / 2.5 is one magnitude."
+              },
+              "formula": "q = ((S - Sw) / eS)^2 + ((t / 2 * 5 / 2 / ln(10) - Aw) / eA)^2",
+              "inputs": {
+                "Aw": {
+                  "kind": "galaxy.wanted_pole_dimming",
+                  "name": "magnitudes of dimming in V straight up out of the disc wished for",
+                  "unit": "1"
+                },
+                "S": {
+                  "kind": "galaxy.star_surface_density",
+                  "name": "stars on each square metre of the disc here",
+                  "unit": "kg m-2"
+                },
+                "Sw": {
+                  "kind": "galaxy.wanted_star_surface_density",
+                  "name": "stars on each square metre wished for",
+                  "unit": "kg m-2"
+                },
+                "eA": {
+                  "kind": "galaxy.wanted_pole_dimming_error",
+                  "name": "error on the dimming wished for",
+                  "unit": "1"
+                },
+                "eS": {
+                  "kind": "galaxy.wanted_star_surface_density_error",
+                  "name": "error on the stars wished for",
+                  "unit": "kg m-2"
+                },
+                "t": {
+                  "kind": "galaxy.dust_depth_v",
+                  "name": "dust's optical depth in V straight through the disc here",
+                  "unit": "1"
+                }
+              },
+              "name": "How unlike the wished surroundings a place in a galaxy is",
+              "outputs": {
+                "q": {
+                  "kind": "galaxy.place_mismatch",
+                  "name": "squared number of errors the place is off by: 0 is a match",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/814/1/13",
+                "text": "McKee, Parravano and Hollenbach 2015, ApJ 814, 13; Gontcharov et al. 2023, Astronomy Letters 49",
+                "where": "the stars (33.4 ± 3 solar masses per square parsec) and the dimming (0.12 ± 0.06 magnitudes) round the Sun that the shipped wish asks for; the measure is the usual sum of squared errors"
+              }
+            },
+            "id": "sse.galaxy.place_mismatch",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "galaxy.star_surface_density"
+              },
+              {
+                "letter": "Sw",
+                "port": "galaxy.wanted_star_surface_density"
+              },
+              {
+                "letter": "eS",
+                "port": "galaxy.wanted_star_surface_density_error"
+              },
+              {
+                "letter": "t",
+                "port": "galaxy.dust_depth_v"
+              },
+              {
+                "letter": "Aw",
+                "port": "galaxy.wanted_pole_dimming"
+              },
+              {
+                "letter": "eA",
+                "port": "galaxy.wanted_pole_dimming_error"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "galaxy.place_mismatch"
+              }
+            ],
+            "params": [],
+            "references": [
+              "McKee, C. F., Parravano, A. and Hollenbach, D. J. 2015, ApJ 814, 13: stars, gas and dark matter in the solar neighbourhood; 33.4 ± 3 M☉ pc⁻² of stars and remnants round the Sun. doi:10.1088/0004-637X/814/1/13",
+              "Gontcharov, G. A. et al. 2023, Astronomy Letters 49: new interstellar extinction maps based on Gaia and other sky surveys; the median V dimming from the Sun out through the whole dust half-layer at high latitudes is 0.12 ± 0.06 magnitudes. doi:10.1134/S1063773723110026"
+            ],
+            "shown": "q = ((Σ★ − Σ★,w)/σ_Σ)² + ((A_pole − A_w)/σ_A)², A_pole = ½ τ_V × 2.5/ln 10",
             "version": "1.0.0"
           }
         ],
@@ -58216,6 +58353,20 @@
         "range": null
       },
       {
+        "description": "how unlike the wished stars and dust a place in a galaxy is, in squared errors: 0 is a match",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.place_mismatch",
+        "range": null
+      },
+      {
         "description": "age of a population of stars",
         "dim": [
           0,
@@ -58244,6 +58395,20 @@
         "range": null
       },
       {
+        "description": "mass of stars on each square metre of a galaxy's disc",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.star_surface_density",
+        "range": null
+      },
+      {
         "description": "mass in a galaxy's (or a part's) stars",
         "dim": [
           0,
@@ -58255,6 +58420,62 @@
           0
         ],
         "id": "galaxy.stellar_mass",
+        "range": null
+      },
+      {
+        "description": "magnitudes of dimming in V straight up out of the disc that a home's place is looked for by",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.wanted_pole_dimming",
+        "range": null
+      },
+      {
+        "description": "error on the dimming a home's place is looked for by",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.wanted_pole_dimming_error",
+        "range": null
+      },
+      {
+        "description": "mass of stars on each square metre of the disc that a home's place is looked for by",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.wanted_star_surface_density",
+        "range": null
+      },
+      {
+        "description": "error on the mass of stars a home's place is looked for by",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.wanted_star_surface_density_error",
         "range": null
       },
       {

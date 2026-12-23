@@ -68,6 +68,40 @@ pub struct EnvelopeParams {
     /// Active-nucleus dose: black hole mass gained in the last `agn_window_gyr`, per 1e6
     /// solar masses, times (1 kpc / R)^2.
     pub agn_window_gyr: f64,
+    /// GZ12b: the surroundings the home star's place is looked for by.
+    #[serde(default)]
+    pub surroundings: Surroundings,
+}
+
+/// What a home star's surroundings should be like: the disc's stars and dust
+/// there, each with its error. In any galaxy the home goes where the two
+/// together are fewest errors from these (`GalaxyEnvelope::sun_radius_kpc`).
+/// The default is what is measured round the Sun; another wish (a busy inner
+/// disc, a dark rim) is other numbers.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Surroundings {
+    /// Stars and their remnants straight through the disc, solar masses per
+    /// pc^2: 33.4 +- 3 (McKee, Parravano and Hollenbach 2015,
+    /// doi:10.1088/0004-637X/814/1/13).
+    pub stars_pc2: f64,
+    pub stars_error_pc2: f64,
+    /// V dimming by dust from the midplane straight out of the disc,
+    /// magnitudes: 0.12 +- 0.06, the median from the Sun out at high
+    /// latitudes (Gontcharov et al. 2023, doi:10.1134/S1063773723110026).
+    pub pole_a_v: f64,
+    pub pole_a_v_error: f64,
+}
+
+impl Default for Surroundings {
+    fn default() -> Self {
+        Surroundings {
+            stars_pc2: 33.4,
+            stars_error_pc2: 3.0,
+            pole_a_v: 0.12,
+            pole_a_v_error: 0.06,
+        }
+    }
 }
 
 impl Default for EnvelopeParams {
@@ -92,6 +126,7 @@ impl Default for EnvelopeParams {
             grb_per_msun: 1.6e-7,
             grb_z_crit: 0.3,
             agn_window_gyr: 1.0,
+            surroundings: Surroundings::default(),
         }
     }
 }
@@ -582,10 +617,85 @@ impl GalaxyEnvelope<'_> {
 }
 
 impl GalaxyEnvelope<'_> {
-    /// Radius scale against the Milky Way (R_d = 2.6 kpc), so "the Sun's radius" means
-    /// the same place in any disc: 8.2 kpc x R_d / 2.6.
+    /// The galaxy's present on its own clock, as `surface` takes it.
+    fn today(&self) -> f64 {
+        self.galaxy.now.t_gyr
+    }
+
+    /// The home star's distance from the centre (GZ12b): where this disc's
+    /// stars and dust today are together nearest the wished surroundings.
     pub fn sun_radius_kpc(&self) -> f64 {
-        8.2 * self.galaxy.now.disc_kpc / 2.6
+        self.radius_like(&self.params.surroundings)
+    }
+
+    /// The radius (kpc) in the disc today whose stars and dust are together
+    /// nearest `want`. The dust is `sse.galaxy.dust_depth` of the gas and
+    /// metals there, and how far a place is from the wish, in the wish's own
+    /// errors, is `sse.galaxy.place_mismatch`. Arms and texture are left out:
+    /// they pass over a place, and the home keeps its radius for good.
+    ///
+    /// Inside one scale length the bulge outweighs the disc, and the rings do
+    /// not hold its stars, so the search starts there (fudge F37b).
+    ///
+    /// The disc is linear between ring centres, so each ring gap is read at
+    /// eight radii and the best gap is then narrowed. A tie goes to the inner
+    /// radius.
+    pub fn radius_like(&self, want: &Surroundings) -> f64 {
+        const DUST: &str = "sse.galaxy.dust_depth";
+        const MISMATCH: &str = "sse.galaxy.place_mismatch";
+        const PARTS: usize = 8;
+        let law = |id: &str| sse_physics::law(id).unwrap_or_else(|e| panic!("{e}"));
+        let run = |l: &sse_physics::Law, x: &[f64]| l.run1(x).unwrap_or_else(|e| panic!("{e}"));
+        let (dust, mismatch) = (law(DUST), law(MISMATCH));
+        let pc = sse_core::sheet::PC;
+        let per_pc2 =
+            sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun") / (pc * pc);
+        let now = self.today();
+        let off = |r: f64| {
+            let s = self.surface(r, now);
+            let tau = run(&dust, &[s.gas * per_pc2, m::pow(10.0, s.feh)]);
+            run(
+                &mismatch,
+                &[
+                    s.stars * per_pc2,
+                    want.stars_pc2 * per_pc2,
+                    want.stars_error_pc2 * per_pc2,
+                    tau,
+                    want.pole_a_v,
+                    want.pole_a_v_error,
+                ],
+            )
+        };
+        let radii: Vec<f64> = self
+            .disc
+            .rings
+            .windows(2)
+            .flat_map(|g| {
+                let (a, b) = (g[0].radius_kpc, g[1].radius_kpc);
+                (0..PARTS).map(move |k| lerp(a, b, k as f64 / PARTS as f64))
+            })
+            .chain(self.disc.rings.last().map(|g| g.radius_kpc))
+            .filter(|r| *r >= self.galaxy.now.disc_kpc)
+            .collect();
+        let mut best = (0, f64::INFINITY);
+        for (i, r) in radii.iter().enumerate() {
+            let q = off(*r);
+            if q < best.1 {
+                best = (i, q);
+            }
+        }
+        // Narrow between the neighbours of the best radius read, by thirds.
+        let mut lo = radii[best.0.saturating_sub(1)];
+        let mut hi = radii[(best.0 + 1).min(radii.len() - 1)];
+        for _ in 0..40 {
+            let third = (hi - lo) / 3.0;
+            if off(lo + third) <= off(hi - third) {
+                hi -= third;
+            } else {
+                lo += third;
+            }
+        }
+        0.5 * (lo + hi)
     }
 
     /// The galaxy's circular speed (km/s) and its log slope at r, from its
@@ -621,7 +731,7 @@ impl GalaxyEnvelope<'_> {
     /// The enrichment clock tau is fitted so the Sun's ring matches at its birth (4.57 Gyr ago) and now.
     pub fn patch_model(&self, base: &crate::PatchModel) -> crate::PatchModel {
         let mut pm = base.clone();
-        let now = self.galaxy.now.t_gyr;
+        let now = self.today();
         let r0 = self.sun_radius_kpc();
         let s_now = self.surface(r0, now);
         let then = self.surface(r0, now - 4.57).feh;
