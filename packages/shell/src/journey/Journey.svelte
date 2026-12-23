@@ -251,6 +251,8 @@
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     return own(i);
   };
+  // A level part gone over the chart room: the room's names wait, or they would lie bunched up over the galaxy.
+  const through = $derived(roomShows && !!plan?.path.some((_, i) => !roomEntry(i) && layerShown(i) && layerOpacity(i) > 0));
   // Our galaxy is the galaxy level's to draw from the moment that level is on screen (handed over by address).
   const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
   const homeHanded = $derived(galaxyAt >= 0 && shown(galaxyAt));
@@ -331,7 +333,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" class:leaving class:roomy={roomShows} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving class:roomy={roomShows} class:through={through} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button
@@ -519,6 +521,9 @@
   .layer.over-room {
     mask-image: linear-gradient(to right, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent), linear-gradient(to bottom, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent);
     mask-composite: intersect;
+  }
+  :global(body:has(.journey.through) [data-body] .name) {
+    visibility: hidden;
   }
   .layer.hidden {
     visibility: hidden;

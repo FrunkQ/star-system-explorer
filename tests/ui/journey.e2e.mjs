@@ -180,6 +180,8 @@ try {
   for (const slotted of [false, true]) {
     const p3 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     p3.on("pageerror", (e) => errors.push(e.message));
+    // Once in True, where the system's names lie over its picture.
+    if (slotted) await p3.addInitScript(() => { try { localStorage.setItem("sse4.view", JSON.stringify({ style: "true", seen: "tilted", scale: "readable" })); } catch { /* no storage here */ } });
     const workers = [];
     p3.on("worker", (w) => workers.push(w));
     await p3.goto(base);
@@ -202,7 +204,7 @@ try {
     // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
     // marked roomy.)
     await p3.evaluate(() => {
-      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, roomSeen: false, square: 0, soft: 0 });
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0 });
       const note = () => {
         const p = document.querySelector("[data-journey-player]");
         if (!p) return;
@@ -214,7 +216,22 @@ try {
         // A level part faded over the room's wider screen: with its edges softened, or a hard square (22 Dec 2026).
         for (const l of p.classList.contains("roomy") ? p.querySelectorAll("[data-journey-layer]:not(.hidden)") : [])
           if (Number(l.style.opacity) < 0.9 && Number(l.style.opacity) > 0) getComputedStyle(l).maskImage.includes("gradient") && parseFloat(l.style.getPropertyValue("--soft")) > 3 ? seen.soft++ : seen.square++;
+        // The room's own names wait while a level fades over it, or they lie bunched up over the galaxy.
+        if (p.classList.contains("roomy") && [...p.querySelectorAll("[data-journey-layer]:not(.hidden)")].some((l) => Number(l.style.opacity) > 0.1))
+          for (const n of document.querySelectorAll("[data-body] .name")) (seen.names++, getComputedStyle(n).visibility === "visible" && seen.shown++);
       };
+      // How many names would be in sight without the rule, read once: the check below must have something to catch.
+      const bare = () => {
+        const p = document.querySelector("[data-journey-player]");
+        if (!p || seen.without) return;
+        if (p.classList.contains("through")) {
+          p.classList.remove("through");
+          seen.without = [...document.querySelectorAll("[data-body] .name")].filter((n) => getComputedStyle(n).visibility === "visible").length;
+          p.classList.add("through");
+        }
+        requestAnimationFrame(bare);
+      };
+      bare();
       new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
     });
     await p3.keyboard.press("Space");
@@ -222,7 +239,7 @@ try {
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
-    const { least, galaxyLeast, roomSeen, square } = await p3.evaluate(() => window.__zoom);
+    const { least, galaxyLeast, roomSeen, square, names, shown, without } = await p3.evaluate(() => window.__zoom);
     // The galaxy closes in to its floor, a few kiloparsecs across (about 9e19 m); without a place it stays whole (its
     // floor is half its stop, about 9e20 m). Either way it never draws closer than that (GZB1: no face blown to white).
     if (slotted) assert.ok(galaxyLeast <= 20 && galaxyLeast >= 19, `closed in to 1e${galaxyLeast} m`);
@@ -230,6 +247,8 @@ try {
     // Then on down through the chart room's System screen to the view in front (a planetary system, under 1e14 m).
     assert.ok(roomSeen, "carried on down through the chart room's own screen");
     assert.equal(square, 0, "no level is a hard square over the chart room as it fades");
+    if (slotted) assert.ok(names > 0 && without > 0, `names under the galaxy to hide: ${names}, ${without} in sight without the rule`);
+    assert.equal(shown, 0, "the system's names wait until the galaxy has faded");
     assert.ok(least <= 14, `ended on the system (1e${least} m)`);
     // Arrived: the player is gone and the chart room is on the system it was opened on.
     assert.ok(decodeURIComponent(await p3.evaluate(() => location.hash)).includes(sys), "the chart room is on the system");

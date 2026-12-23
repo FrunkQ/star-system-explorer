@@ -833,6 +833,8 @@ const METER_NEAR_DARK = 0.04;
 /** The steps in distance the meter puts dust before or behind light in: so many, each twice as far as the last. */
 const METER_STEPS = 16;
 const METER_FIRST = 0.002;
+/** The power the lines are averaged at: at a half, a black cloud over half the frame let the other half burn out. */
+const METER_MEAN = 0.7;
 
 /** What the meter reads: emitters and, if there are any, the dark clouds among them. */
 export interface Metered {
@@ -853,7 +855,7 @@ export type MeteredNear = Pick<LightCloud, "at" | "sigma" | "rgb" | "shape" | "w
  * the eye along lines of sight over the frame. `unit_m` is the cloud's unit in metres. Far emitters are read whole,
  * their light over the frame's solid angle; near an emitter, or inside it, its light comes from all round, so it is
  * read line by line. Near dark clouds dim what is behind them on each line, as they do in the picture. The lines are
- * put together by the mean of their square roots, squared: with an even picture that is its luminance, and neither one
+ * put together by a mean between that of their square roots and the plain one (`METER_MEAN`): with an even picture that is its luminance, and neither one
  * bright nebula nor one black cloud coming into the frame swings the whole picture.
  */
 export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }, near: MeteredNear | null = null): number {
@@ -982,7 +984,7 @@ export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forwar
         if (shows > 0) darken(x, y, z, x * x + y * y + z * z, nd.sigma[i]!, nd.shape, i, shows * nd.depth[3 * i + 1]! * (nd.weight?.[i] ?? 1), true);
       }
   }
-  let roots = 0;
+  let sum = 0;
   for (let q = 0; q < n; q++) {
     // From the furthest step to the eye: half of a step's own dust stands before its own light.
     let seen = far / omega;
@@ -990,9 +992,9 @@ export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forwar
       const t = Math.exp(-0.5 * depth[q * METER_STEPS + k]!);
       seen = (seen * t + light[q * METER_STEPS + k]!) * t;
     }
-    roots += Math.sqrt(seen);
+    sum += seen ** METER_MEAN;
   }
-  return (roots / n) ** 2 / (4 * Math.PI * unit_m * unit_m);
+  return (sum / n) ** (1 / METER_MEAN) / (4 * Math.PI * unit_m * unit_m);
 }
 
 /**

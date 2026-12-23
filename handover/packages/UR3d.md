@@ -36,6 +36,9 @@ The largest change between two of 600 steps of the flight was 1.3 stops and is 0
 is 72 to 99 from 3 kpc across to 0.05. As the disc fills the frame a telescope's grey goes all the way to middle grey.
 `near-flight.test.ts` flies through made-up clouds and is red without the thinning.
 
+The third film (ce322b61): no flashes, a mean of 85 to 122 and 77 to 151 from 3 kpc in, but beside a large black cloud a
+quarter of the frame still burnt out. The lines are now averaged at the power 0.7 rather than a half (`METER_MEAN`).
+
 ## Labels on by default (Alex, 22 Dec 2026: "Maybe with HUD on by default so things are labelled")
 
 - Every view opens with the HUD on. Over True that is Names: no grid, no paths, and the web keeps its own light
@@ -45,6 +48,8 @@ is 72 to 99 from 3 kpc across to 0.05. As the disc fills the frame a telescope's
 - A picture made from a view (a postcard's front) has labels only where the HUD was chosen (`frontView`).
 - The galaxy had no names to show. It now names its centre and the Sun's distance out, on the chart and over the picture
   (`discNames`). Nothing on the web is named yet, nor on the globe, so their chip reads Off there until lines are asked for.
+- While the galaxy fades over the system in the Grand Zoom the system's names wait; among the galaxies nearby no
+  satellite's name is laid over "Our galaxy".
 
 ## Checks
 

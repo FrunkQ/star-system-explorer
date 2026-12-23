@@ -485,9 +485,16 @@
     border-radius: 50%;
     background: currentColor;
   }
+  /* True: the name sits on a chip over black space, as in the system view. */
   .g3d.true-look .name {
-    color: #fff;
-    text-shadow: 0 0 3px #000, 0 0 3px #000;
+    transform: translate(8px, -50%);
+    padding: 0 4px;
+    background: var(--sse-ground);
+    text-shadow: none;
+  }
+  .g3d.true-look .name::before {
+    left: -10px;
+    background: var(--sse-ground);
   }
   .zoom {
     position: absolute;
