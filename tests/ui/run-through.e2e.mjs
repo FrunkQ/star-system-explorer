@@ -17,6 +17,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, pinClock, orbitsInALine } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -181,14 +182,16 @@ try {
     const tilt = Number((await pg.locator("[data-surface]").getAttribute("data-lander-rest")).split("|")[0]);
     assert.ok(Number.isFinite(tilt) && tilt >= 0 && tilt < 90, `Beowulf stands settled on the ground (tilt ${tilt}°)`);
   }
-  // The first True frame on the landed surface links its shaders on the page's thread: on CI's software GPU that held
-  // the page 25 s on the old draws and 32 to 35 s with a lava-tube rille by the site (its cave pieces add programs).
-  // Owner's word (Alex, 13 Dec 2026, cmsg_01GfHXPYo5jriztTyorb19BHQNaaKoJXrmLoj6d7a3eoSC): this one press waits 60 s;
-  // the freeze itself is a known fault (handover/status/across-tracks.md). On an RTX 4070 the press takes 3.4 to 4.6 s.
-  // The ground is in the one frame (UF4): True is pressed in the Style chip's tray, with the same wait on each press.
-  await gm.locator('[data-frame-chip="View style"]').click({ timeout: 60000 });
-  await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click({ timeout: 60000 });
-  await gm.waitForSelector("[data-surface][data-look='true']", { timeout: 60000 });
+  if (TRUE) {
+    // The first True frame on the landed surface links its shaders on the page's thread: on CI's software GPU that held
+    // the page 25 s on the old draws and 32 to 35 s with a lava-tube rille by the site (its cave pieces add programs).
+    // Owner's word (Alex, 13 Dec 2026, cmsg_01GfHXPYo5jriztTyorb19BHQNaaKoJXrmLoj6d7a3eoSC): this one press waits 60 s;
+    // the freeze itself is a known fault (handover/status/across-tracks.md). On an RTX 4070 the press takes 3.4 to 4.6 s.
+    // The ground is in the one frame (UF4): True is pressed in the Style chip's tray, with the same wait on each press.
+    await gm.locator('[data-frame-chip="View style"]').click({ timeout: 60000 });
+    await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click({ timeout: 60000 });
+    await gm.waitForSelector("[data-surface][data-look='true']", { timeout: 60000 });
+  }
   await gm.locator('[data-info-panel] [data-times] [data-time="night"]').click();
   await gm.waitForTimeout(400);
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");

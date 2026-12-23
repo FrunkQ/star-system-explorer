@@ -8,6 +8,9 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { way } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const { screens, engines } = cli();
 const server = await serve();

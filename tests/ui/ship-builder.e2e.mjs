@@ -8,6 +8,9 @@ import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk as chooseDesk, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const { screens } = cli();
 const server = await serve();

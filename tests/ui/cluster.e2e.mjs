@@ -11,6 +11,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, level, levelList, more, view } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -203,21 +204,25 @@ try {
     await shot(gm, "gz5-nearby-edge-real");
     await view(gm, "Scale", "Readable");
     await view(gm, "Seen from", "Tilted");
-    // GZ5 part 2: True, each galaxy a type picture in its own light, ours its real face; Free turns it by dragging.
-    await near.locator("[data-reach='group']").click();
-    await view(gm, "View style", "True");
-    await near.locator("[data-nearby-true]").waitFor({ timeout: 10000 });
-    await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture], .clu [data-real-face]").length > 0, null, { timeout: 60000 });
-    const typePictures = await near.locator("[data-type-picture], [data-real-face]").count();
-    await near.locator("[data-home-face]").waitFor({ timeout: 60000 });
-    await shot(gm, "gz5-nearby-true");
-    // GZ6 part 3: in the neighbourhood the three biggest neighbours' real charts are read in the background and
-    // their real faces replace their type pictures.
-    await near.locator("[data-reach='neighbourhood']").click();
-    await gm.waitForFunction(() => document.querySelector(".clu [data-histories-read]")?.getAttribute("data-histories-read") === "3", null, { timeout: 120000 });
-    const realFaces = await near.locator("[data-real-face]").count();
-    assert.ok(realFaces >= 1, `real faces drawn (${realFaces})`);
-    await shot(gm, "gz6-nearby-real-faces");
+    let trueNote = "";
+    if (TRUE) {
+      // GZ5 part 2: True, each galaxy a type picture in its own light, ours its real face; Free turns it by dragging.
+      await near.locator("[data-reach='group']").click();
+      await view(gm, "View style", "True");
+      await near.locator("[data-nearby-true]").waitFor({ timeout: 10000 });
+      await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture], .clu [data-real-face]").length > 0, null, { timeout: 60000 });
+      const typePictures = await near.locator("[data-type-picture], [data-real-face]").count();
+      await near.locator("[data-home-face]").waitFor({ timeout: 60000 });
+      await shot(gm, "gz5-nearby-true");
+      // GZ6 part 3: in the neighbourhood the three biggest neighbours' real charts are read in the background and
+      // their real faces replace their type pictures.
+      await near.locator("[data-reach='neighbourhood']").click();
+      await gm.waitForFunction(() => document.querySelector(".clu [data-histories-read]")?.getAttribute("data-histories-read") === "3", null, { timeout: 120000 });
+      const realFaces = await near.locator("[data-real-face]").count();
+      assert.ok(realFaces >= 1, `real faces drawn (${realFaces})`);
+      await shot(gm, "gz6-nearby-real-faces");
+      trueNote = `, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces`;
+    } else await view(gm, "View style", "Wireframe");
     await near.locator("[data-reach='group']").click();
     await view(gm, "Seen from", "Free");
     const map = near.locator("svg[data-nearby-turn]");
@@ -240,7 +245,7 @@ try {
     assert.equal(await styleSeen(), "chart tilted", "Chart turned in space");
     await view(gm, "Seen from", "Above");
     await gm.waitForFunction(() => document.querySelector(".clu[data-cluster-seen]")?.getAttribute("data-cluster-seen") === "above", null, { timeout: 10000 });
-    const nearbyNote = `galaxies nearby: ${inGroup} in the group, ${inHood} in the neighbourhood (${morphs.join(", ")}), ${pairsSeen} bound pairs, the group's edge at ${edgeMpc} Mpc, ${streamsNow} streams, Run and a typed date with ${midGhosts} satellites halfway, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces, web threads, Free turned to ${turned}`;
+    const nearbyNote = `galaxies nearby: ${inGroup} in the group, ${inHood} in the neighbourhood (${morphs.join(", ")}), ${pairsSeen} bound pairs, the group's edge at ${edgeMpc} Mpc, ${streamsNow} streams, Run and a typed date with ${midGhosts} satellites halfway, web threads${trueNote}, Free turned to ${turned}`;
 
     // Make this home (GZ12 set_home), on the Edit desk only, from Halo cells: another halo becomes home, and its cell takes the name.
     await desk(gm, "Edit");

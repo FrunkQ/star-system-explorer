@@ -9,6 +9,7 @@ import "./chart-first.mjs";
 import { view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, args, engines } = cli();
 const server = await serve();
@@ -94,82 +95,85 @@ try {
       const unfocused = await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x");
       await gm.keyboard.press("ArrowLeft");
       await gm.waitForFunction((b) => document.querySelector(`[aria-roledescription='3D chart'] [data-body='${"u:kestrel/sys:1/body:4"}']`)?.getAttribute("data-x") !== b, unfocused);
-      // True (V10a), one press from the chart: the same frame against space with the star in its own colour. The test
-      // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
-      // needs a GPU.
-      await gm.getByRole("button", { name: "True", exact: true }).click();
-      // True's notes (the star, the clock, the bands) are read where they live: behind About this picture.
-      await about.click();
-      await view.locator(".note.open").waitFor();
-      await gm.waitForFunction(() => /no surface|needs a GPU/.test(document.querySelector("[aria-roledescription='3D chart'] [data-true-note]")?.textContent ?? ""), null, { timeout: 60000 });
-      assert.equal(await view.getAttribute("data-look"), tier === "gpu" ? "true" : "plain", "True draws on the GPU tier; a device without one keeps the plain look");
-      // The living star (V10c): on the GPU tier the star is the kernel's, turning on its own clock.
-      if (tier === "gpu") {
-        // VP4 part 2b: True is placed and governed by the system-true recipe (tier|level|rest|frames on the canvas).
-        await gm.waitForFunction(() => /^(gpu-high|gpu-basic|gpu-ultra)\|\d+\|/.test(document.querySelector("[aria-roledescription='3D chart'] canvas.gpu")?.getAttribute("data-quality") ?? ""), null, { timeout: 30000 });
-        const live = view.locator("[data-star-live]");
-        await live.waitFor({ timeout: 30000 });
-        // CLK1: everything moves on the campaign's clock. Stopped, the star stands still and the note says so; played
-        // (a day a second), it turns on its own spin, and stopped again it holds.
-        const turn0 = await live.getAttribute("data-star-turn");
-        assert.match(await view.locator("[data-clock-rate]").innerText(), /clock is stopped, so the picture is still/);
-        await gm.waitForTimeout(600);
-        assert.equal(await live.getAttribute("data-star-turn"), turn0, "a stopped clock is a still picture");
-        await gm.locator('button[aria-label="Play"]').click();
-        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
-        assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
-        // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
-        // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
-        const turnAt = () => live.getAttribute("data-star-turn");
-        await gm.evaluate(() => globalThis.ssePictureTime.hold());
-        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
-        const held0 = await turnAt();
-        await gm.waitForTimeout(600);
-        assert.equal(await turnAt(), held0, "held, a playing picture stands still");
-        await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
-        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
-        const held1 = await turnAt();
-        await gm.evaluate(() => globalThis.ssePictureTime.step(0));
-        await gm.waitForTimeout(300);
-        assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
-        await gm.evaluate(() => globalThis.ssePictureTime.release());
-        await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
-        await gm.getByRole("button", { name: "Pause", exact: true }).click();
-        // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
-        assert.match(await live.innerText(), /glare/, "the glow says what it is");
-        assert.match(await live.innerText(), /flare/, "the flares are named");
-        await shot(gm, `sg-true-star-${mode}`);
-        // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat, and
-        // Radio each body as one brightness from its own light there (LN2's whole-body floor), the line saying so.
-        for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"], ["Radio", "whole"]]) {
-          await pick(gm, "Lens", b);
-          await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
+      if (TRUE) {
+        // True (V10a), one press from the chart: the same frame against space with the star in its own colour. The test
+        // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
+        // needs a GPU.
+        await gm.getByRole("button", { name: "True", exact: true }).click();
+        // True's notes (the star, the clock, the bands) are read where they live: behind About this picture.
+        await about.click();
+        await view.locator(".note.open").waitFor();
+        await gm.waitForFunction(() => /no surface|needs a GPU/.test(document.querySelector("[aria-roledescription='3D chart'] [data-true-note]")?.textContent ?? ""), null, { timeout: 60000 });
+        assert.equal(await view.getAttribute("data-look"), tier === "gpu" ? "true" : "plain", "True draws on the GPU tier; a device without one keeps the plain look");
+        // The living star (V10c): on the GPU tier the star is the kernel's, turning on its own clock.
+        if (tier === "gpu") {
+          // VP4 part 2b: True is placed and governed by the system-true recipe (tier|level|rest|frames on the canvas).
+          await gm.waitForFunction(() => /^(gpu-high|gpu-basic|gpu-ultra)\|\d+\|/.test(document.querySelector("[aria-roledescription='3D chart'] canvas.gpu")?.getAttribute("data-quality") ?? ""), null, { timeout: 30000 });
+          const live = view.locator("[data-star-live]");
+          await live.waitFor({ timeout: 30000 });
+          // CLK1: everything moves on the campaign's clock. Stopped, the star stands still and the note says so; played
+          // (a day a second), it turns on its own spin, and stopped again it holds.
+          const turn0 = await live.getAttribute("data-star-turn");
+          assert.match(await view.locator("[data-clock-rate]").innerText(), /clock is stopped, so the picture is still/);
+          await gm.waitForTimeout(600);
+          assert.equal(await live.getAttribute("data-star-turn"), turn0, "a stopped clock is a still picture");
+          await gm.locator('button[aria-label="Play"]').click();
+          await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
+          assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+          // CLK4: the picture time held stands the playing picture still; each step moves it on by exactly that much, and
+          // a step of nothing draws the same moment again (frame-exact capture for the Grand Zoom and films).
+          const turnAt = () => live.getAttribute("data-star-turn");
+          await gm.evaluate(() => globalThis.ssePictureTime.hold());
+          await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+          const held0 = await turnAt();
+          await gm.waitForTimeout(600);
+          assert.equal(await turnAt(), held0, "held, a playing picture stands still");
+          await gm.evaluate(() => globalThis.ssePictureTime.step(1000));
+          await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held0, { timeout: 10000 });
+          const held1 = await turnAt();
+          await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+          await gm.waitForTimeout(300);
+          assert.equal(await turnAt(), held1, "a step of nothing draws the same moment");
+          await gm.evaluate(() => globalThis.ssePictureTime.release());
+          await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, held1, { timeout: 10000 });
+          await gm.getByRole("button", { name: "Pause", exact: true }).click();
+          // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
+          assert.match(await live.innerText(), /glare/, "the glow says what it is");
+          assert.match(await live.innerText(), /flare/, "the flares are named");
+          await shot(gm, `sg-true-star-${mode}`);
+          // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat, and
+          // Radio each body as one brightness from its own light there (LN2's whole-body floor), the line saying so.
+          for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"], ["Radio", "whole"]]) {
+            await pick(gm, "Lens", b);
+            await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
+          }
+          assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
+          await shot(gm, `ln2-gm-true-radio-${mode}`);
+          await shot(gm, `v10d-gm-true-infrared-${mode}`);
+          // The camera (9 Dec 2026): compensation a stop up and back, True's alone like the Lens; auto's shutter from the meter.
+          // The camera bar's click-stop dials (CB1): turned a stop at a time with the arrow keys, as a hand would.
+          const dial = async (hook, i) => {
+            const bar = gm.locator("[data-camera-bar]").first();
+            if (!(await bar.locator(`[data-dial="${hook}"]`).count())) await bar.locator("[data-bar-more]").click();
+            const d = bar.locator(`[data-dial="${hook}"]`);
+            const at = Number(await d.getAttribute("data-dial-at"));
+            await d.locator("[role=slider]").focus();
+            for (let k = 0; k < Math.abs(i - at); k++) await gm.keyboard.press(i > at ? "ArrowRight" : "ArrowLeft");
+          };
+          await dial("comp", 21);
+          await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
+          assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-camera"), "auto");
+          await dial("comp", 18);
+          await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "0");
+          await pick(gm, "Lens", "Visible");
+          await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
         }
-        assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
-        await shot(gm, `ln2-gm-true-radio-${mode}`);
-        await shot(gm, `v10d-gm-true-infrared-${mode}`);
-        // The camera (9 Dec 2026): compensation a stop up and back, True's alone like the Lens; auto's shutter from the meter.
-        // The camera bar's click-stop dials (CB1): turned a stop at a time with the arrow keys, as a hand would.
-        const dial = async (hook, i) => {
-          const bar = gm.locator("[data-camera-bar]").first();
-          if (!(await bar.locator(`[data-dial="${hook}"]`).count())) await bar.locator("[data-bar-more]").click();
-          const d = bar.locator(`[data-dial="${hook}"]`);
-          const at = Number(await d.getAttribute("data-dial-at"));
-          await d.locator("[role=slider]").focus();
-          for (let k = 0; k < Math.abs(i - at); k++) await gm.keyboard.press(i > at ? "ArrowRight" : "ArrowLeft");
-        };
-        await dial("comp", 21);
-        await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
-        assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-camera"), "auto");
-        await dial("comp", 18);
-        await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "0");
-        await pick(gm, "Lens", "Visible");
-        await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
+        await shot(gm, `v10a-gm-true-${mode}`);
       }
-      await shot(gm, `v10a-gm-true-${mode}`);
       // Scale and HUD (Alex, 23 Nov): Real puts distances and sizes in proportion; HUD off in True by default, on
       // brings the orbit lines and names back.
-      assert.equal(await view.getAttribute("data-hud"), "off");
+      if (TRUE) assert.equal(await view.getAttribute("data-hud"), "off");
+      else await about.click();
       await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-scale") === "real");
       assert.match(await view.locator(".note").innerText(), /Real scale/);
@@ -221,7 +225,7 @@ try {
       await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Readable" }).click();
       // Close-up (Alex, 25 Nov): in True the camera comes down to a grazing orbit over a world (Readable draws it 0.55
       // across), and the HUD's switch leaves the camera where it is.
-      if (tier === "gpu") {
+      if (TRUE && tier === "gpu") {
         await view.locator(`[data-body='${VAULT}']`).click();
         await gm.waitForFunction((v) => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-frame") === v, VAULT);
         await gm.waitForTimeout(1100);
@@ -315,7 +319,7 @@ try {
       await shot(pl, `v6-players-3d-${mode}`);
       // PC2 part 2: a postcard of the system view draws its front live, in True from its camera (off screen, the
       // same view), and says how it was made on its back.
-      if (mode === "gpu" && name === "chromium") {
+      if (TRUE && mode === "gpu" && name === "chromium") {
         const card = { schema: "sse.postcard/1", id: "pc-vault", name: "Vault up close",
           bookmark: { schema: "sse.bookmark/2", id: "b-vault", name: "Vault up close", scope: "u:kestrel/sys:1", at_yr: 4.6e9, instrument: "sse.workspace.gm", view: { style: "true", seen: "free" }, selected: VAULT,
             pose: { about: VAULT, eye_dir: [0.6, -0.5, 0.62], eye_m: 2.4e8, up: [0, 0, 1], fov_deg: 45, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] } },

@@ -33,3 +33,9 @@ Design: one render engine design 14.5 (the ground into the frame), 17 (the frame
 - `docs/view-controls.md` regenerated.
 
 Left: the contour map and the landing marks on the globe (UR6, UR7); the Outside verdict (a physics block); Hull (a followed craft and the dive's course); the Aids drawn (FH10 to FH12); the Depths' own sounding in the three styles (V5); the players' page (UF5).
+
+## After merge: main's software-GPU job (22 Dec 2026)
+
+- Red on main after this PR: aurora:93 and run-through:192, then surface-map:100 in ui more. All three were the known across-tracks row "True's first frame holds the page on a software GPU". Nothing in the frame made frames slower: on matched local builds the picture size, the frame's words, the chips, the rail, the scale bar, filters and quality placement all made no difference.
+- What UF4 changed: the Style chip's tray sets `data-look` before the freeze, so the freeze fell on each test's next 30 s press. And aurora presses a fraction of the map, and the framed map has no offset, so it now lands at 63.86 N 10.10 E (was 63.64 N 10.32 E), by a lava-tube cave. The cave's solids are built again with each ground rebuild, which roughly doubles the hold there.
+- Answered by taking True out of the cloud (START-HERE, "The PC GPU check"). Taking shader links and cave building off the page's thread is still owed (across-tracks row).

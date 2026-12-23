@@ -9,6 +9,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -129,7 +130,7 @@ try {
     const styleBar = gm.getByRole("group", { name: "View style" });
     await cmp2.getByRole("button", { name: "Reference objects" }).click();
     await cmp2.getByRole("group", { name: "Add a reference object" }).getByRole("button", { name: "Saturn", exact: true }).click().catch(() => {});
-    for (const look of ["3d", "true", "wireframe"]) {
+    for (const look of TRUE ? ["3d", "true", "wireframe"] : ["3d", "wireframe"]) {
       await styleBar.getByRole("button", { name: { "3d": "3D", true: "True", wireframe: "Wireframe" }[look], exact: true }).click();
       // A browser with no GPU path (Firefox headless in CI) keeps the flat lineup and says so. The canvas is put up
       // before its GPU starts, and a failed start swaps it for the flat lineup a moment later, so the wait is on the
@@ -156,35 +157,37 @@ try {
     await styleBar.getByRole("button", { name: "Chart", exact: true }).click();
     assert.equal(await cmp2.locator("canvas[data-lineup-3d]").count(), 0, "Chart is the flat lineup again");
 
-    // True at Readable: the system's own star stands as a globe, and it is the living star of the system's True (SG4b).
-    await styleBar.getByRole("button", { name: "True", exact: true }).click();
-    await scaleBar.getByRole("button", { name: "Readable", exact: true }).click();
-    await cmp2.locator('canvas[data-lineup-3d="true"][data-gpu="ready"], [data-no-globes]').first().waitFor({ timeout: 10000 });
-    if (!(await cmp2.locator("[data-no-globes]").count())) {
-      await gm.waitForFunction(() => Number(document.querySelector("canvas[data-lineup-3d]")?.getAttribute("data-live-stars")) > 0, null, { timeout: 20000 });
-      await gm.waitForTimeout(1500);
-      await shot(gm, `globes-live-star-${name}`);
-      // Portraits (PQ1): every body of the system, moons too, at one disc size in a grid that needs no sideways scroll.
+    if (TRUE) {
+      // True at Readable: the system's own star stands as a globe, and it is the living star of the system's True (SG4b).
+      await styleBar.getByRole("button", { name: "True", exact: true }).click();
+      await scaleBar.getByRole("button", { name: "Readable", exact: true }).click();
+      await cmp2.locator('canvas[data-lineup-3d="true"][data-gpu="ready"], [data-no-globes]').first().waitFor({ timeout: 10000 });
+      if (!(await cmp2.locator("[data-no-globes]").count())) {
+        await gm.waitForFunction(() => Number(document.querySelector("canvas[data-lineup-3d]")?.getAttribute("data-live-stars")) > 0, null, { timeout: 20000 });
+        await gm.waitForTimeout(1500);
+        await shot(gm, `globes-live-star-${name}`);
+        // Portraits (PQ1): every body of the system, moons too, at one disc size in a grid that needs no sideways scroll.
+        await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
+        await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+        const grid = cmp2.locator("[data-portraits]");
+        await grid.waitFor();
+        const shown = Number(await grid.getAttribute("data-portraits"));
+        assert.ok(shown >= Number(await cmp2.getAttribute("data-compare")), `every body and the lineup: ${shown}`);
+        const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
+        assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
+        assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
+        // The count reads as its own sentence once a world is read (the spaces were once trimmed: "its card.Surfaces").
+        await cmp2.locator("[data-surfaces-read]").waitFor({ timeout: 30000 });
+        assert.doesNotMatch(await cmp2.locator('[data-hint="portraits"]').innerText(), /\.(Surfaces|Drawn)/);
+        assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
+        await gm.waitForTimeout(4000);
+        await shot(gm, `portraits-true-${name}`);
+        await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+        assert.equal(await cmp2.locator("[data-portraits]").count(), 0);
+      }
       await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
-      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
-      const grid = cmp2.locator("[data-portraits]");
-      await grid.waitFor();
-      const shown = Number(await grid.getAttribute("data-portraits"));
-      assert.ok(shown >= Number(await cmp2.getAttribute("data-compare")), `every body and the lineup: ${shown}`);
-      const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
-      assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
-      assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
-      // The count reads as its own sentence once a world is read (the spaces were once trimmed: "its card.Surfaces").
-      await cmp2.locator("[data-surfaces-read]").waitFor({ timeout: 30000 });
-      assert.doesNotMatch(await cmp2.locator('[data-hint="portraits"]').innerText(), /\.(Surfaces|Drawn)/);
-      assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
-      await gm.waitForTimeout(4000);
-      await shot(gm, `portraits-true-${name}`);
-      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
-      assert.equal(await cmp2.locator("[data-portraits]").count(), 0);
+      await styleBar.getByRole("button", { name: "Chart", exact: true }).click();
     }
-    await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
-    await styleBar.getByRole("button", { name: "Chart", exact: true }).click();
 
     // Phone.
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();

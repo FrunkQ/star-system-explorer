@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, pinDate, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -58,18 +59,20 @@ try {
     // A first visit opens in True (alpha setting, AF2), so the new pictures show without a press.
     const styleTrue = () => gm.locator("[data-view-controls]").first().getByRole("group", { name: "View style", exact: true }).getByRole("button", { name: "True", exact: true });
     await gm.waitForFunction(() => !!document.querySelector("[data-view-controls]"), null, { timeout: 120000 });
-    assert.equal(await styleTrue().getAttribute("aria-pressed"), "true", "a first visit opens in True");
-    // In True a keyboard reaches the worlds as on Chart (AF3): Tab to Earth by its name, Enter chooses it. Earth's pin
-    // first: the kept campaign above is written as soon as the Sol door's changes land, before True has drawn its worlds.
-    await gm.locator('[aria-label="Earth"]').first().waitFor({ timeout: 120000 });
-    await gm.locator("[data-view-controls]").first().focus();
-    let tabs = 0;
-    while (!(await gm.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Earth"))) {
-      if (++tabs > 120) throw new Error("could not reach Earth with Tab in True");
-      await gm.keyboard.press("Tab");
+    if (TRUE) {
+      assert.equal(await styleTrue().getAttribute("aria-pressed"), "true", "a first visit opens in True");
+      // In True a keyboard reaches the worlds as on Chart (AF3): Tab to Earth by its name, Enter chooses it. Earth's pin
+      // first: the kept campaign above is written as soon as the Sol door's changes land, before True has drawn its worlds.
+      await gm.locator('[aria-label="Earth"]').first().waitFor({ timeout: 120000 });
+      await gm.locator("[data-view-controls]").first().focus();
+      let tabs = 0;
+      while (!(await gm.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Earth"))) {
+        if (++tabs > 120) throw new Error("could not reach Earth with Tab in True");
+        await gm.keyboard.press("Tab");
+      }
+      await gm.keyboard.press("Enter");
+      await gm.waitForFunction(() => document.activeElement?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 });
     }
-    await gm.keyboard.press("Enter");
-    await gm.waitForFunction(() => document.activeElement?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 });
 
     // A campaign kept from another sheet says so after a reload. The kept save is changed while the app is not
     // running (a same-origin page with no app on it): the app autosaves after it settles, and a later autosave (the
@@ -108,7 +111,9 @@ try {
     await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 120000 });
     const afterReset = await store();
     assert.equal(afterReset["sse4.depth"], undefined, "depth forgotten");
-    assert.equal(afterReset["sse4.view"], undefined, "view forgotten");
+    // In the cloud every page is given Chart when it holds no view (true.mjs), so there the 3D choice made above is gone.
+    if (TRUE) assert.equal(afterReset["sse4.view"], undefined, "view forgotten");
+    else assert.doesNotMatch(afterReset["sse4.view"] ?? "", /"edge"/, "view forgotten");
     assert.equal(afterReset["sse4.agents.key.test"], "not-a-real-key", "agent keys kept");
     assert.ok((await kept())?.workspace, "the campaign kept");
     // Carry on names where the campaign was last looked at, and goes back there (not to the base system).

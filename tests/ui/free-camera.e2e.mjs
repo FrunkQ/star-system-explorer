@@ -8,6 +8,7 @@ import "./chart-first.mjs";
 import { cameraBox, view as pick } from "./nav.mjs";
 import assert from "node:assert/strict";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -255,34 +256,36 @@ try {
   const skyGroup = hudBox.getByRole("group", { name: "Sky", exact: true });
   assert.equal(await skyGroup.count(), 0, "no Sky switch outside True");
   await gm.keyboard.press("Escape");
-  await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
-  assert.equal(await vc.getAttribute("data-show-sky"), "on");
-  await pick(gm, "Sky", "Off");
-  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
-  await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
-  await shot(gm, "fc3-sky-off");
-  await pick(gm, "Sky", "On");
-  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "on");
+  if (TRUE) {
+    await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
+    assert.equal(await vc.getAttribute("data-show-sky"), "on");
+    await pick(gm, "Sky", "Off");
+    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
+    await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
+    await shot(gm, "fc3-sky-off");
+    await pick(gm, "Sky", "On");
+    await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "on");
 
-  // FC3b: a card's Lens, HUD and Sky are changed on the card, its camera fixed; Keep as a new postcard makes a second.
-  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
-  await camMenu.locator("[data-camera-action='postcard']").click();
-  const card = gm.locator("[data-postcard]");
-  await card.waitFor({ timeout: 20000 });
-  await card.locator("[data-postcard-relook]").click();
-  const panel = card.locator("[data-postcard-relook-panel]");
-  await panel.locator("[data-bar-hud]").click();
-  await panel.getByRole("group", { name: "Sky", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
-  assert.match(await panel.locator("[data-postcard-relook-said]").innerText(), /the card itself is unchanged/);
-  await shot(gm, "fc3b-card-relook");
-  await gm.keyboard.press("Escape"); // close the bar's HUD box before Keep
-  await panel.locator("[data-postcard-keep-new]").click();
-  await gm.waitForFunction(() => /no sky/.test(document.querySelector("[data-postcard]")?.getAttribute("aria-label") ?? ""), null, { timeout: 10000 });
-  await gm.locator("[data-postcard-close]").click();
-  const tiles = await gm.locator("[data-postcard-row='campaign'] [data-postcard-tile] .name").allInnerTexts();
-  const fresh = tiles.filter((t) => /no sky/.test(t));
-  assert.equal(fresh.length, 1, `the new card beside the first: ${tiles}`);
-  assert.ok(tiles.includes(fresh[0].replace(/ \(.*\)$/, "")), `the first card is unchanged: ${tiles}`);
+    // FC3b: a card's Lens, HUD and Sky are changed on the card, its camera fixed; Keep as a new postcard makes a second.
+    await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+    await camMenu.locator("[data-camera-action='postcard']").click();
+    const card = gm.locator("[data-postcard]");
+    await card.waitFor({ timeout: 20000 });
+    await card.locator("[data-postcard-relook]").click();
+    const panel = card.locator("[data-postcard-relook-panel]");
+    await panel.locator("[data-bar-hud]").click();
+    await panel.getByRole("group", { name: "Sky", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
+    assert.match(await panel.locator("[data-postcard-relook-said]").innerText(), /the card itself is unchanged/);
+    await shot(gm, "fc3b-card-relook");
+    await gm.keyboard.press("Escape"); // close the bar's HUD box before Keep
+    await panel.locator("[data-postcard-keep-new]").click();
+    await gm.waitForFunction(() => /no sky/.test(document.querySelector("[data-postcard]")?.getAttribute("aria-label") ?? ""), null, { timeout: 10000 });
+    await gm.locator("[data-postcard-close]").click();
+    const tiles = await gm.locator("[data-postcard-row='campaign'] [data-postcard-tile] .name").allInnerTexts();
+    const fresh = tiles.filter((t) => /no sky/.test(t));
+    assert.equal(fresh.length, 1, `the new card beside the first: ${tiles}`);
+    assert.ok(tiles.includes(fresh[0].replace(/ \(.*\)$/, "")), `the first card is unchanged: ${tiles}`);
+  }
 
   assert.deepEqual(errors, []);
   await browser.close();

@@ -11,6 +11,7 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { depth, go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -195,7 +196,7 @@ try {
     await ccard.waitFor({ state: "detached" });
     // V14i: a class opened is drawn from a sample world the kernel makes for it on a what-if branch, in True; its tile
     // then wears the picture. Nothing reaches the campaign (the state hash is checked at the end).
-    if (vp === "desk") {
+    if (TRUE && vp === "desk") {
       await classes.locator('[data-class="iron-rich"]').click();
       const pic = gm.locator('[data-class-card="iron-rich"] [data-picture]');
       await gm.waitForFunction(() => ["drawn", "none"].includes(document.querySelector('[data-class-card="iron-rich"] [data-picture]')?.getAttribute("data-picture") ?? ""), null, { timeout: 60000 });

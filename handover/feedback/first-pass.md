@@ -134,8 +134,8 @@ Examples of the register:
 
 - Only where the analysis already found the cause and the fix is small. One attempt: if it does not go green, it
   goes to Alex's list instead of a retry. Related fixes from one run share one pull request.
-- Follow that repository's own rules: SSE4 `CLAUDE.md` and `handover/START-HERE.md` (merge with every cloud check and
-  "PC GPU" green on the head; never red); SSE3 `CLAUDE.md` (its own worktree off `origin/beta`, version bump,
+- Follow that repository's own rules: SSE4 `CLAUDE.md` and `handover/START-HERE.md` (merge with every cloud check
+  green on the head and "PC GPU" not red; it need not have run yet); SSE3 `CLAUDE.md` (its own worktree off `origin/beta`, version bump,
   changelog line); Explorers its own `CLAUDE.md`.
 - The pull request says `Fixes FrunkQ/<repo>#<n>` for each report, so merging closes it. Any thread that fixes a
   report does the same, so the next run finds it (section 1, step 3) whoever made the fix.

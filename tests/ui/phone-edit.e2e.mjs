@@ -14,6 +14,10 @@
 import assert from "node:assert/strict";
 import { desk, pinClock, view, openCard } from "./nav.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
+
+// The turned picture and its pins: in True where True may be drawn, in 3D in the cloud.
+if (!TRUE) (await import("./chart-first.mjs")).keep3D();
 
 const { screens } = cli();
 const server = await serve();
@@ -81,7 +85,7 @@ try {
   assert.equal(await gm.locator("[data-followed]").count(), 0, `the change card goes once its change is undone: "${await gm.locator("[data-followed]").first().textContent().catch(() => "")}"`);
   await gm.locator("[data-more-redo]").click();
   await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
-  // Crowded pins on a short phone (390 x 720, True, Readable): Mars's button overlaps Jupiter's. A tap at a world's
+  // Crowded pins on a short phone (390 x 720, Readable): Mars's button overlaps Jupiter's. A tap at a world's
   // own centre picks that world, whichever button is on top; a tap on a world's name picks the world named.
   for (const [n, name] of [["3", "Mars"], ["4", "Jupiter"], ["1", "Venus"]]) {
     const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });

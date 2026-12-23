@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      gpu_only:
-        description: Only the drawing-heavy tests (ui-gpu), for when the PC is asleep
-        type: boolean
-        default: false
   # Nightly full run of every job on main, to catch anything the PR skips miss (Alex, 21 Nov: "test periodically").
   schedule:
     - cron: '17 3 * * *'
@@ -35,10 +30,6 @@ jobs:
       - id: f
         shell: bash
         run: |
-          # Never on main: release.yml takes any green run there as the whole suite.
-          if [ "${{ inputs.gpu_only }}" = "true" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "rust=false" >> "$GITHUB_OUTPUT"; echo "web=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "rust=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
@@ -168,6 +159,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    # No True in the cloud (Alex, 22 Dec 2026: "Only test true locally. Use other modes for online testing"): the parts
+    # that need it are skipped here and run on his PC's real GPU, from tests/ui/pc-true.json (tests/ui/true.mjs).
+    env: { SSE_TRUE: "off" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -201,7 +195,6 @@ jobs:
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
-      - run: node tests/ui/blends.e2e.mjs --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/agents.e2e.mjs chromium firefox --screens ui-screens
@@ -211,7 +204,6 @@ jobs:
       - run: node tests/ui/make.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/lookahead.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/cutaway.e2e.mjs chromium firefox --screens ui-screens
-      - run: node tests/ui/earth-spin.e2e.mjs --screens ui-screens
       - run: node tests/ui/adopt.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/globe.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/compare.e2e.mjs chromium firefox --screens ui-screens
@@ -220,12 +212,13 @@ jobs:
         with: { name: ui-screens, path: ui-screens }
 
   # The second half of the ui job, on its own runner so a pull request waits for one half, not both (Alex, 15 Dec 2026).
-  # A new test line goes in whichever half is shorter; a drawing-heavy one goes in ui-gpu below.
+  # A new test line goes in whichever half is shorter; one about True goes in tests/ui/pc-true.json instead.
   ui-two:
     name: ui two (GM shell, second half)
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    env: { SSE_TRUE: "off" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -260,7 +253,6 @@ jobs:
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
       - run: node tests/ui/deck-folds.e2e.mjs
-      - run: node tests/ui/composite.e2e.mjs --screens ui-screens
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
       # The Formation screen (F10a): how a grown system was made, read from its record; the slice moves the ruler.
       - run: node tests/ui/formation.e2e.mjs --screens ui-screens
@@ -286,43 +278,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ui-two-screens, path: ui-screens }
 
-  # The drawing-heavy tests (Alex, 15 Dec 2026). On a pull request they run on a real GPU, on AC-ProArt, which posts the
-  # commit status "PC GPU" (handover/START-HERE.md, "The PC GPU check"); the PC reads its list of tests from this job.
-  # Here they run in software on main, nightly, and when started by hand: "Run workflow" on the branch, gpu_only ticked.
-  ui-gpu:
-    name: ui gpu (drawing-heavy tests, in software)
-    needs: changes
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: rustup show
-      - uses: Swatinem/rust-cache@v2
-        with: { cache-bin: true }
-      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
-      - run: npm ci
-      - run: scripts/build-wasm.sh
-      - run: scripts/build-shell.sh
-      - run: npm install --no-save playwright@1.63.0 && (for i in 1 2 3; do npx playwright install --with-deps chromium && exit 0; echo "browser install failed (try $i), retrying"; sudo apt-get update || true; sleep 45; done; exit 1)
-      - run: node tests/ui/postcards.e2e.mjs --screens ui-screens/postcards
-      - run: node tests/ui/stirred-gpu.e2e.mjs
-      - run: node tests/ui/aurora.e2e.mjs --screens ui-screens
-      - run: node tests/ui/black-hole.e2e.mjs --screens ui-screens
-      # The landing run-through (track LR): GM and a joined player, Earth to Mars, orbit, Land, the ground, take-off.
-      - run: node tests/ui/run-through.e2e.mjs
-      # The grand zoom, first part (GZ8): the cosmic web down to the galaxies nearby, one picture, the place line as progress.
-      - run: node tests/ui/journey.e2e.mjs --screens ui-screens/journey
-      # Travelogues on the channel (TL5): a screen's ready light on the Switchboard, and one Play.
-      - run: node tests/ui/travelogue-play.e2e.mjs --screens ui-screens/travelogue-play
-      # The ship builder (CM14a): a catalogue ship opened as parts, stretched and clipped, a plan's budgets, 3D, the kernel's verdicts.
-      - run: node tests/ui/ship-builder.e2e.mjs --screens ui-screens/ship-builder
-      # The star class gallery and star picker (SC1): every kind live in True, both sizes, a giant's cells, Make a system's picker.
-      - run: SCREENS=ui-screens/star-gallery node tests/ui/star-gallery.e2e.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: ui-gpu-screens, path: ui-screens }
-
   # The browser tests that were not in CI until the systems audit (Alex, 29 Nov 2026, question 2,
   # decisions row 2026-11-29-audit-2). Three groups run beside the ui job, in Chromium. A test
   # known red on main runs as an expected failure with its owner named: that step may fail
@@ -337,14 +292,15 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin editing embed foam galaxy galaxy3d known-replay known
+            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy3d known-replay known
             expected: ""
           - group: 2
-            tests: landing-table mag page-turn party picker place-notes place playbook power reference replay
+            tests: landing-table mag page-turn party picker place-notes place playbook power reference replay run-through
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
             tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage window
             expected: ""
+    env: { SSE_TRUE: "off" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

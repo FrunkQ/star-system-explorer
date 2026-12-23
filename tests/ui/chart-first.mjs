@@ -5,7 +5,10 @@
 import { createRequire } from "node:module";
 
 const pw = createRequire(import.meta.url)("playwright");
-const CHART = JSON.stringify({ style: "chart", seen: "tilted", scale: "readable" });
+const choice = (style) => JSON.stringify({ style, seen: "tilted", scale: "readable" });
+let kept = choice("chart");
+/** Keep 3D instead, for the pages opened from here on: a test of the turned picture that need not draw it in True. */
+export const keep3D = () => void (kept = choice("3d"));
 const keepChart = (view) => {
   try {
     if (localStorage.getItem("sse4.view") === null) localStorage.setItem("sse4.view", view);
@@ -17,7 +20,7 @@ const patched = new WeakSet();
 function patchContext(ctx) {
   if (patched.has(ctx)) return ctx;
   patched.add(ctx);
-  void ctx.addInitScript(keepChart, CHART);
+  void ctx.addInitScript(keepChart, kept);
   return ctx;
 }
 for (const type of [pw.chromium, pw.firefox, pw.webkit]) {

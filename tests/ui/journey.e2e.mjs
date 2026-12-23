@@ -13,6 +13,9 @@ import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { kernelAsk, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
+import { trueOnly } from "./true.mjs";
+
+trueOnly();
 
 const { screens } = cli();
 const server = await serve();

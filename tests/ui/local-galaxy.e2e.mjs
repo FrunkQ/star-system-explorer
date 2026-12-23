@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { desk, go, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -120,15 +121,17 @@ try {
   assert.match(await ys.locator("[data-field-card]").innerText(), /km\/s/);
 
   // True and Wireframe.
-  await view(page, "View style", "True");
-  await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "true");
-  await shot("4-true");
-  await view(page, "HUD", "Names and lines");
-  await overlay("compass-scaled");
-  assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "the compass in True");
-  assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
-  await shot("4b-true-compass");
-  await overlay("traveller");
+  if (TRUE) {
+    await view(page, "View style", "True");
+    await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "true");
+    await shot("4-true");
+    await view(page, "HUD", "Names and lines");
+    await overlay("compass-scaled");
+    assert.ok((await ys.locator('[data-grid-word="ring"]').count()) >= 3, "the compass in True");
+    assert.equal(await map.locator("[data-grid]").getAttribute("data-grid-fade"), "soft", "True fades its overlay like a HUD");
+    await shot("4b-true-compass");
+    await overlay("traveller");
+  }
   await view(page, "View style", "Wireframe");
   await page.waitForFunction(() => document.querySelector(".ys svg")?.getAttribute("data-map-style") === "wireframe");
   await shot("5-wireframe");

@@ -15,6 +15,7 @@ import { writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { go, more, openCard, view } from "./nav.mjs";
 import { chromium, firefox, webkit, devices, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -162,7 +163,7 @@ try {
       console.log(`  photograph ${label}: ${secs.toFixed(1)} s; ${note}`);
       return secs;
     };
-    await useRecipe(gm, "true-colour");
+    if (TRUE) await useRecipe(gm, "true-colour"); // a photograph of the relief globe in the cloud
     await takePhoto(gm, name);
     await shot(gm, `render-photo-${name}`);
     const kept = await gm.evaluate(() => new Promise((res) => {
@@ -175,8 +176,9 @@ try {
     }));
     assert.ok(kept >= 1, `the photograph is kept on this device: ${kept}`);
 
-    // R4: edit the recipe through checked edits; the globe previews it live, costs are shown, and keeping it adds "mine".
-    {
+    // R4: edit the recipe (true colour, so True's) through checked edits; the globe previews it live, costs are shown, and
+    // keeping it adds "mine".
+    if (TRUE) {
       const before = await pixelsOf(gm, globe(gm));
       await gm.locator("[data-edit-recipe]").click();
       const exp = gm.locator('[data-recipe-editor] input[data-setting$=".exposure"]:not([disabled])').first();
@@ -196,31 +198,33 @@ try {
 
     await drawOn(gm, "auto");
     await useRecipe(gm, "survey-relief");
-    // True colour (R2): the air from the kernel's facts, physically lit, on gpu-high and the canvas.
-    await useRecipe(gm, "true-colour");
-    for (const t of ["gpu-high", "canvas"]) {
-      await drawOn(gm, t);
-      await gm.waitForFunction((t) => {
-        const el = document.querySelector("[data-body] [data-tier]");
-        return el && el.getAttribute("data-recipe") === "true-colour" && (el.getAttribute("data-tier") === t || t === "gpu-high") && Number(el.getAttribute("data-frames")) > 0;
-      }, t, { timeout: 15000 });
-      await gm.waitForTimeout(600);
-      const got = await globe(gm).getAttribute("data-tier");
-      const note = await gm.locator("[data-air-note]").innerText();
-      assert.match(note, /^Air from the kernel: 1013 hPa at \d+ K, N2 78%, O2 21%; scale height 8\.\d km; blue light's path straight up scatters 2\d%/, note);
-      const px = await pixelsOf(gm, globe(gm));
-      // True wears the shared store's look (world stage step C), clouds included once the store has them, so the
-      // ocean is looked for where it is clear: the bluest square of the grid over the disc (Alex, 6 Dec 2026).
-      const sea = px.grid.reduce((best, c, i) => (c[2] - c[0] > px.grid[best][2] - px.grid[best][0] ? i : best), 0);
-      assert.ok(px.grid[sea][2] > px.grid[sea][0] + 20, `${got}: the lit ocean under air is blue: ${px.grid[sea]}`);
-      await shot(gm, `render-true-colour-${got}-${name}`);
-      // VP5: still for half a second, the globe sharpens (jittered frames of the still passes averaged over it).
-      await gm.waitForSelector('[data-body] canvas[data-rest="sharp"]', { state: "attached", timeout: 20000 });
-      const sharp = await pixelsOf(gm, globe(gm));
-      assert.ok(sharp.grid[sea][2] > sharp.grid[sea][0] + 20, `${got}: sharpened at rest, still the same blue ocean: ${sharp.grid[sea]}`);
+    if (TRUE) {
+      // True colour (R2): the air from the kernel's facts, physically lit, on gpu-high and the canvas.
+      await useRecipe(gm, "true-colour");
+      for (const t of ["gpu-high", "canvas"]) {
+        await drawOn(gm, t);
+        await gm.waitForFunction((t) => {
+          const el = document.querySelector("[data-body] [data-tier]");
+          return el && el.getAttribute("data-recipe") === "true-colour" && (el.getAttribute("data-tier") === t || t === "gpu-high") && Number(el.getAttribute("data-frames")) > 0;
+        }, t, { timeout: 15000 });
+        await gm.waitForTimeout(600);
+        const got = await globe(gm).getAttribute("data-tier");
+        const note = await gm.locator("[data-air-note]").innerText();
+        assert.match(note, /^Air from the kernel: 1013 hPa at \d+ K, N2 78%, O2 21%; scale height 8\.\d km; blue light's path straight up scatters 2\d%/, note);
+        const px = await pixelsOf(gm, globe(gm));
+        // True wears the shared store's look (world stage step C), clouds included once the store has them, so the
+        // ocean is looked for where it is clear: the bluest square of the grid over the disc (Alex, 6 Dec 2026).
+        const sea = px.grid.reduce((best, c, i) => (c[2] - c[0] > px.grid[best][2] - px.grid[best][0] ? i : best), 0);
+        assert.ok(px.grid[sea][2] > px.grid[sea][0] + 20, `${got}: the lit ocean under air is blue: ${px.grid[sea]}`);
+        await shot(gm, `render-true-colour-${got}-${name}`);
+        // VP5: still for half a second, the globe sharpens (jittered frames of the still passes averaged over it).
+        await gm.waitForSelector('[data-body] canvas[data-rest="sharp"]', { state: "attached", timeout: 20000 });
+        const sharp = await pixelsOf(gm, globe(gm));
+        assert.ok(sharp.grid[sea][2] > sharp.grid[sea][0] + 20, `${got}: sharpened at rest, still the same blue ocean: ${sharp.grid[sea]}`);
+      }
+      await drawOn(gm, "auto");
+      await useRecipe(gm, "survey-relief");
     }
-    await drawOn(gm, "auto");
-    await useRecipe(gm, "survey-relief");
     if (auto.tier === "gpu-basic") await gm.waitForFunction(() => document.querySelector("[data-body] [data-tier]")?.getAttribute("data-tier") === "gpu-basic", null, { timeout: 10000 });
     await more(gm, "Night chart");
     await gm.waitForTimeout(500);
@@ -340,14 +344,16 @@ try {
       await gm.locator("[data-hide-disc]").click();
       // X-rays come from the one Lens in the view controls (True), never a switch of the star's own (5 Dec 2026).
       assert.equal(await gm.locator("[data-star]").getByRole("button", { name: "X-ray" }).count(), 0, "the star has no light switch of its own");
-      await view(gm, "View style", "True");
-      await view(gm, "Lens", "X-ray");
-      await gm.waitForFunction(() => document.querySelector("[data-star] [data-band]")?.getAttribute("data-band") === "xray");
-      await gm.waitForTimeout(200);
-      const xr = await pixelsOf(gm, disc);
-      // In X-rays the photosphere does not show; what is seen is the hot corona in front of it, on the mapped (violet) scale.
-      assert.ok(xr.centre[2] > xr.centre[1] + 30 && vis.centre[1] - xr.centre[1] > 40, `the X-ray view is the corona's mapped colour: ${xr.centre} (visible ${vis.centre})`);
-      await shot(gm, `render-star-xray-${name}`);
+      if (TRUE) {
+        await view(gm, "View style", "True");
+        await view(gm, "Lens", "X-ray");
+        await gm.waitForFunction(() => document.querySelector("[data-star] [data-band]")?.getAttribute("data-band") === "xray");
+        await gm.waitForTimeout(200);
+        const xr = await pixelsOf(gm, disc);
+        // In X-rays the photosphere does not show; what is seen is the hot corona in front of it, on the mapped (violet) scale.
+        assert.ok(xr.centre[2] > xr.centre[1] + 30 && vis.centre[1] - xr.centre[1] > 40, `the X-ray view is the corona's mapped colour: ${xr.centre} (visible ${vis.centre})`);
+        await shot(gm, `render-star-xray-${name}`);
+      }
       // O10 cells: the Sun's granules (about 1,000 across) are far below a pixel on this disc, so it is drawn plain and says so.
       const gw = await gm.locator("[data-star] [data-granule-words]").innerText();
       assert.ok(/Granules about 1,3\d\d km wide/.test(gw) && /too small to draw/.test(gw), `the Sun's granules in words: ${gw}`);
@@ -371,7 +377,7 @@ try {
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
         await drawOn(ph, tier);
         if (tier === "auto") {
-          await useRecipe(ph, "true-colour");
+          if (TRUE) await useRecipe(ph, "true-colour");
           const secs = await takePhoto(ph, "on the Moto G4 emulation");
           // The photograph keeps to its own refining budget (6 s): it stops before a frame that would pass it, so it either
           // finished inside the budget or made only the one frame it always makes. That is checked exactly. Wall time on an
