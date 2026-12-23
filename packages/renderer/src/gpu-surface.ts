@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
@@ -214,7 +214,8 @@ export interface SurfaceGpu {
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   /**
    * Draw a frame. True's shaders are built in the background (stage/builds.ts), so no tab waits on them: "held" leaves
-   * the last picture on the canvas until the first True picture is whole; after that, "part" leaves out only what is new.
+   * the last picture on the canvas until the first True picture is whole, and while a piece of the ground is not ready;
+   * "part" leaves out only what else is new.
    */
   draw(f: SurfaceFrame): "drawn" | "part" | "held";
   dispose(): void;
@@ -224,7 +225,8 @@ export interface SurfaceGpu {
 export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   renderer.outputColorSpace = LinearSRGBColorSpace;
   let finish: Finish | null = null;
-  // Whether True has been drawn whole once here: until then the canvas keeps the picture before it.
+  // Whether True has been drawn whole once here: until then the canvas keeps the picture before it. After that it keeps
+  // it only while a piece of the ground itself is not ready (a hole to look through); a rock or the lander may come late.
   let trueWhole = false;
   const scene = new Scene();
   // A logarithmic depth buffer holds a pebble at 5 cm and the far ring 300 km off in one frame.
@@ -931,9 +933,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
       let missing = false;
-      const late = () => {
+      const late = (missed: ReadonlySet<Object3D>) => {
         missing = true;
-        return trueWhole ? ("show" as const) : ("hold" as const);
+        let hole = !trueWhole;
+        for (const x of missed) if (x.parent === ground?.group || (x.parent === scene && order.some((s) => meshes.get(s.key) === x))) hole = true;
+        return hole ? ("hold" as const) : ("show" as const);
       };
       if (!isTrue) renderer.render(scene, camera);
       else if (!(finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, late, ...(f.quality ?? {}) })) return "held";

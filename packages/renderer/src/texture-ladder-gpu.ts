@@ -259,6 +259,41 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   const sphere = new SphereGeometry(10, 96, 48);
   let bytes = 0;
 
+  // The two materials a bake is drawn with, made once: each new one has its shaders asked for again, in line, and a
+  // system's worlds are baked by the dozen. A bake changes only the textures and numbers they read.
+  let kit: ReturnType<typeof makeKit> | null = null;
+  function makeKit(rgbTex: DataTexture, hTex: DataTexture) {
+    const rgb = texture(rgbTex);
+    const height = texture(hTex);
+    const uM = uniform(1);
+    const read = surfaceRead(rgb, height, uM);
+    const dir = normalize(positionWorld);
+    const wetRead = surfaceRead(rgb, height, uM, true);
+    // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
+    const colourMat = new MeshBasicNodeMaterial({ side: BackSide, blending: NoBlending });
+    colourMat.colorNode = wetRead(dir);
+    const uStep = uniform(1);
+    const uSpan = uniform(1);
+    const normalMat = new MeshBasicNodeMaterial({ side: BackSide });
+    normalMat.colorNode = Fn(() => {
+      const r = dir;
+      // East round the pole (z); near the pole round x instead.
+      const e0 = vec3(r.y.negate(), r.x, 0);
+      const e1 = vec3(0, r.z.negate(), r.y);
+      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1));
+      const n = cross(r, e);
+      const h = (p: N) => read(normalize(p)).w;
+      const ge = h(r.add(e.mul(uStep))).sub(h(r.sub(e.mul(uStep)))).div(uSpan);
+      const gn = h(r.add(n.mul(uStep))).sub(h(r.sub(n.mul(uStep)))).div(uSpan);
+      // Stored as n/2 + 1/2: a material's colour output does not keep negative values.
+      return vec4(normalize(r.sub(e.mul(ge)).sub(n.mul(gn))).mul(0.5).add(0.5), 1);
+    })();
+    const scene = new Scene();
+    const mesh = new Mesh(sphere, colourMat);
+    scene.add(mesh);
+    return { rgb, height, uM, uStep, uSpan, colourMat, normalMat, scene, mesh };
+  }
+
   /**
    * `from`: this world's bake before (its tiles or size changed). Its material is kept and only its pictures are
    * replaced: a new material asks for its shaders again, 5,000 lines of them, each time a world's face is made anew
@@ -275,30 +310,13 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       t.generateMipmaps = false;
       t.needsUpdate = true;
     }
-    const uM = uniform(a.m);
-    const read = surfaceRead(rgbTex, hTex, uM);
-    const dir = normalize(positionWorld);
-    const wetRead = surfaceRead(rgbTex, hTex, uM, true);
-    // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
-    const colourMat = new MeshBasicNodeMaterial({ side: BackSide, blending: NoBlending });
-    colourMat.colorNode = wetRead(dir);
+    const k = (kit ??= makeKit(rgbTex, hTex));
+    k.rgb.value = rgbTex;
+    k.height.value = hTex;
+    k.uM.value = a.m;
     const step = texelAngle(size);
-    const uStep = uniform(step);
-    const uSpan = uniform(2 * step * radius_m);
-    const normalMat = new MeshBasicNodeMaterial({ side: BackSide });
-    normalMat.colorNode = Fn(() => {
-      const r = dir;
-      // East round the pole (z); near the pole round x instead.
-      const e0 = vec3(r.y.negate(), r.x, 0);
-      const e1 = vec3(0, r.z.negate(), r.y);
-      const e = normalize(select(length(e0).greaterThan(1e-4), e0, e1));
-      const n = cross(r, e);
-      const h = (p: N) => read(normalize(p)).w;
-      const ge = h(r.add(e.mul(uStep))).sub(h(r.sub(e.mul(uStep)))).div(uSpan);
-      const gn = h(r.add(n.mul(uStep))).sub(h(r.sub(n.mul(uStep)))).div(uSpan);
-      // Stored as n/2 + 1/2: a material's colour output does not keep negative values.
-      return vec4(normalize(r.sub(e.mul(ge)).sub(n.mul(gn))).mul(0.5).add(0.5), 1);
-    })();
+    k.uStep.value = step;
+    k.uSpan.value = 2 * step * radius_m;
     const make = (type: typeof UnsignedByteType | typeof HalfFloatType) => {
       const rt = new CubeRenderTarget(size, { type, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
       rt.texture.colorSpace = NoColorSpace;
@@ -308,22 +326,17 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     };
     const colour = make(UnsignedByteType);
     const normal = make(HalfFloatType);
-    const scene = new Scene();
-    const mesh = new Mesh(sphere, colourMat);
-    scene.add(mesh);
     const prevTone = renderer.toneMapping;
     renderer.toneMapping = 0;
-    for (const [rt, mat] of [[colour, colourMat], [normal, normalMat]] as const) {
-      mesh.material = mat;
+    for (const [rt, mat] of [[colour, k.colourMat], [normal, k.normalMat]] as const) {
+      k.mesh.material = mat;
       const cam = new CubeCamera(0.1, 100, rt);
       cam.position.set(0, 0, 0);
-      cam.update(renderer, scene);
+      cam.update(renderer, k.scene);
     }
     renderer.toneMapping = prevTone;
     rgbTex.dispose();
     hTex.dispose();
-    colourMat.dispose();
-    normalMat.dispose();
 
     if (from) {
       from.put(colour, normal);
@@ -390,6 +403,8 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     },
     dispose() {
       for (const k of [...cache.keys()]) drop(k);
+      kit?.colourMat.dispose();
+      kit?.normalMat.dispose();
       sphere.dispose();
     },
   };

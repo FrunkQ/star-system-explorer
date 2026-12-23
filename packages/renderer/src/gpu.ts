@@ -303,6 +303,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const plains = new Map<string, MeshLambertMaterial>();
   const plain = (c: string) => plains.get(c) ?? (plains.set(c, new MeshLambertMaterial({ color: new Color(c) })), plains.get(c)!);
   const worlds = new Map<Object3D, string>();
+  // Whether anything has been drawn on this canvas yet.
+  let pictured = false;
   // The shared finish, made on first use (a view that never asks for it never builds its passes).
   let finish: Finish | null = null;
   // Light clouds, kept across frames by key (gpu-light-cloud.ts).
@@ -1197,7 +1199,21 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (o.finish && !o.wire) {
         const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
         if (!shown) came = "held";
+        // A canvas with nothing on it yet has no last picture to keep: plain balls stand there until the finish is built.
+        if (!shown && !pictured && late === "stand-in" && worlds.size) {
+          const hidden: Object3D[] = [];
+          scene.traverse((x) => {
+            const c = worlds.get(x);
+            if (c !== undefined) (x as Mesh).material = plain(c);
+            else if (x.visible && (x instanceof Mesh || x instanceof Line || x instanceof Points || x instanceof Sprite)) hidden.push(x);
+          });
+          for (const x of hidden) x.visible = false;
+          renderer.render(scene, cam);
+          for (const x of hidden) x.visible = true;
+          came = "part";
+        }
       } else renderer.render(scene, cam);
+      if (came !== "held") pictured = true;
       resolveTiming();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || (x instanceof Sprite && x.userData.wireSpots)) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
