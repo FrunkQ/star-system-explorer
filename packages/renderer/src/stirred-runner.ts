@@ -17,8 +17,6 @@ import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 const KEPT = 32;
 /** How long one batch of the carrying's draws may hold the GPU, ms: about half a frame at 60 a second. */
 const BUDGET_MS = 8;
-/** Steps written out in each draw of the carrying (JB4; measured on AC-ProArt). */
-const STEPS_A_DRAW = 1;
 /** The most the younger cloud's median shift north or south may be before the carrying is taken as broken, degrees. */
 const MOST_SHIFT_DEG = 10;
 const kept = new Map<string, TrueTexture>();
@@ -103,7 +101,6 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixe
       // Two batches in flight, each a few milliseconds of the GPU's time, so the view's own frames slip in between.
       const read = await carryOnGpu(r, packed, places, face.width, face.height, {
         budgetMs: BUDGET_MS,
-        steps: STEPS_A_DRAW,
         stats: (s) => console.info(`stirred still ${key}: ${r1(s.totalMs / 1000)} s, ${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")} steps, shader built in ${r1(s.compileMs / 1000)} s`),
       });
       const n = packed.reads * 2;

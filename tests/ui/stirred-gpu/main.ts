@@ -73,7 +73,6 @@ function withHorizon(t: CarryTable): CarryTable {
     const gpu = await carryOnGpu(r, packed, places, n, n, {
       // In batches paced on the GPU's done signal, as the product runs (stirred-runner.ts).
       budgetMs: 8,
-      steps: Number(new URLSearchParams(location.search).get("steps") ?? 1),
       stats: (s) => console.log(`${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")}, built in ${(s.compileMs / 1000).toFixed(1)} s`),
     });
     out.ms = performance.now() - t0;
