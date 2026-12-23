@@ -14,7 +14,7 @@
 // - When the picture is brighter than an eye would see it, the bar says by how much (Alex 11 Dec 00:56: "we are always
 //   long exposure... we need to say so"), with a way to see it as the eye does.
 // Presentation only: nothing here reaches the session or the state hash.
-import { CAMERA_MODE_WORDS, SHUTTER_STEPS, exposureScale, type CameraMetered, type CameraSetting } from "./camera.ts";
+import { CAMERA_F, CAMERA_ISO, shutterWords, CAMERA_MODE_WORDS, SHUTTER_STEPS, exposureScale, mirrorFor, settingsFor, shutterInUse, telescopeWords, type CameraMetered, type CameraSetting } from "./camera.ts";
 import { ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS } from "./free-camera.ts";
 import { EYE_LENS, lensViewBands, viewLensById, viewSpan, type ViewLens } from "./view-lens.ts";
 import { BANDS, LINES } from "./light.ts";
@@ -89,6 +89,60 @@ export function longNote(stops: number | null): string | null {
   if (stops === null || stops < LONG_NOTE_FROM_STOPS - 0.5) return null;
   const n = Math.round(stops);
   return `Long exposure · ${n} ${n === 1 ? "stop" : "stops"} brighter than your eye`;
+}
+
+/** "about 2,600 times longer", to two figures. */
+export function longerWords(times: number): string {
+  if (times < 1.5) return "at the same exposure";
+  const round = 10 ** Math.max(0, Math.floor(Math.log10(times)) - 1);
+  return `about ${String(Math.round(times / round) * round).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} times longer`;
+}
+/** How long an exposure runs, in the words people use for it: "30 s", "9 h", "12 days", "6.2 years". */
+export function runsWords(t: number): string {
+  const days = t / 86400;
+  if (!(days >= 2)) return shutterWords(t);
+  if (days < 730) return `${days < 10 ? Math.round(days * 10) / 10 : Math.round(days)} days`;
+  const years = days / 365.25;
+  return `${years < 10 ? Math.round(years * 10) / 10 : Math.round(years).toLocaleString("en-GB")} years`;
+}
+/** What the bar says of a picture made of several exposures (mode "multi"), or null in any other. */
+export function multiNote(set: CameraSetting, metered: CameraMetered | null | undefined, hidden: readonly string[] = []): string | null {
+  if (set.mode !== "multi" || !metered?.longer) return null;
+  const n = metered.longer.length + 1;
+  if (n === 1) return "Composite photo \u00b7 nothing fainter to bring out";
+  const on = [SUBJECT, ...metered.longer.map((l) => l.id)].filter((id) => !hidden.includes(id)).length;
+  return `Composite photo \u00b7 ${on < n ? `${on} of ${n}` : n} exposures`;
+}
+/** One exposure of a composite: what it was for, the camera's settings for it, and how it compares with the first. */
+export interface ExposureRow {
+  /** `SUBJECT`, or the faint kind's id: what a press switches off or on (`ViewChoice.hidden`). */
+  id: string;
+  what: string;
+  shutter_s: number;
+  f: number;
+  iso: number;
+  /** "the ordinary exposure", or "about 2,600 times longer". */
+  says: string;
+  /** The telescope that would photograph it in one night. */
+  telescope: string;
+}
+/** The id of a composite's own subject, beside its faint kinds'. */
+export const SUBJECT = "subject";
+/** Every exposure in a composite, the subject's own first (mode "multi"); empty in any other mode or before the meter
+ * has read. The settings hold the iris and the sensitivity past 30 s and let the time run, so that the exposures compare
+ * (the bar's plate raises the sensitivity instead, `settingsFor`: here that would read ISO 638 094 783). */
+export function exposureRows(set: CameraSetting, metered: CameraMetered | null | undefined): ExposureRow[] {
+  const first = set.mode === "multi" && metered?.longer ? shutterInUse(set, metered.auto_s, metered.eye_scale) : null;
+  if (!first) return [];
+  const all = [{ id: SUBJECT, what: metered!.subject ?? "subject", times: 1, cd: metered!.La_cd ?? 0 }, ...metered!.longer!];
+  const held = (t: number) => (t > 30 ? { shutter_s: t, f: CAMERA_F, iso: CAMERA_ISO } : settingsFor(t));
+  return all.map((l, i) => ({
+    id: l.id,
+    what: l.what.charAt(0).toUpperCase() + l.what.slice(1),
+    ...held(first * l.times),
+    says: i === 0 ? "the ordinary exposure" : longerWords(l.times),
+    telescope: telescopeWords(mirrorFor(l.cd, i > 0)),
+  }));
 }
 
 // ---- Click-stop dials ----

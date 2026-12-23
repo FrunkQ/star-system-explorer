@@ -63,6 +63,30 @@ try {
     await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
     await shot(gm, "v9t-galaxy-true-edge");
     await view(gm, "Seen from", "Above");
+    // Several exposures in one picture (UR3g): a camera mode, whose box lists each exposure and what it was for.
+    const bar = gm.locator("[data-camera-bar]").first();
+    if ((await bar.getAttribute("data-bar-size")) === "small") await bar.locator("[data-bar-more]").click();
+    await bar.getByText("Multi-exposure", { exact: true }).click();
+    await gm.waitForFunction(() => document.querySelector("[data-camera-bar]")?.getAttribute("data-camera") === "multi", null, { timeout: 20000 });
+    await gm.locator("[data-galaxy-multi]").waitFor({ timeout: 20000 });
+    await bar.locator("[data-exposures-open]").click();
+    const rows = bar.locator("[data-exposure]");
+    assert.equal(await rows.first().getAttribute("data-exposure"), "subject");
+    assert.ok((await rows.count()) >= 2, "its companions have an exposure of their own");
+    await shot(gm, "ur3g-galaxy-multi-exposure");
+    // Everything is on to start; a press leaves one out, and it stays listed.
+    assert.deepEqual([...new Set(await rows.evaluateAll((a) => a.map((r) => r.getAttribute("aria-checked"))))], ["true"]);
+    const many = await rows.count();
+    const far = await gm.locator("[data-galaxy-dist]").first().getAttribute("data-galaxy-dist");
+    await rows.nth(1).click();
+    assert.equal(await rows.nth(1).getAttribute("aria-checked"), "false");
+    assert.equal(await rows.count(), many);
+    await shot(gm, "ur3g-galaxy-one-exposure-off");
+    assert.equal(await gm.locator("[data-galaxy-dist]").first().getAttribute("data-galaxy-dist"), far, "the camera stays where it is");
+    await rows.nth(1).click();
+    await gm.keyboard.press("Escape");
+    assert.equal(await bar.locator("[data-exposures-box]").count(), 0);
+    await bar.getByText("Auto", { exact: true }).click();
     await about.click();
     assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
   }

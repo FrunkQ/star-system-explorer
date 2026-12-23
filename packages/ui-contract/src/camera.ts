@@ -17,10 +17,12 @@
 // the picture in ways we do not draw). Exposure here is one number per frame, the renderer's `exposure`.
 
 /** How the camera is set: an eye adapted to the scene; auto meters every frame for the best exposure; manual holds the
- * shutter time the viewer chose. */
-export type CameraMode = "eye" | "auto" | "manual";
+ * shutter time the viewer chose; multi lays several exposures into one picture, all picked by the meter: the bright
+ * thing at auto's, and each kind of faint thing round it at a longer one (Alex, 23 Dec 2026). */
+export type CameraMode = "eye" | "auto" | "manual" | "multi";
+/** The settings every True view offers; "multi" is offered only where a view draws it (view-controls.ts `multi`). */
 export const CAMERA_MODES: readonly CameraMode[] = ["eye", "auto", "manual"];
-export const CAMERA_MODE_WORDS: Record<CameraMode, string> = { eye: "Human eye", auto: "Auto", manual: "Manual" };
+export const CAMERA_MODE_WORDS: Record<CameraMode, string> = { eye: "Human eye", auto: "Auto", manual: "Manual", multi: "Multi-exposure" };
 
 /**
  * An eye, as numbers (a row: another species' eye is another row, Alex 9 Dec 2026, "alien eyes later in 4.1"). How it
@@ -136,7 +138,7 @@ export interface CameraSetting {
  * meter reading the eye and manual draw as auto.
  */
 export function exposureScale(set: CameraSetting, auto_s: number | null | undefined, eye_scale?: number | null): number {
-  if (set.mode === "auto") return 2 ** set.comp_ev;
+  if (set.mode === "auto" || set.mode === "multi") return 2 ** set.comp_ev;
   if (set.mode === "eye") return eye_scale !== undefined && eye_scale !== null && Number.isFinite(eye_scale) ? eye_scale : 1;
   return auto_s && auto_s > 0 && Number.isFinite(auto_s) ? set.shutter_s / auto_s : 1;
 }
@@ -174,6 +176,14 @@ export function focalForFov(fovY_deg: number): number {
 }
 
 /** What the view's meter last read, for the controls to show (the values move as auto picks them). */
+/** One longer exposure in a composite, as the view that draws it tells it. */
+export interface FaintExposure {
+  id: string;
+  what: string;
+  times: number;
+  cd: number;
+}
+
 export interface CameraMetered {
   /** Auto's shutter time for the scene (before compensation), seconds. */
   auto_s: number;
@@ -183,6 +193,10 @@ export interface CameraMetered {
   eye_scale?: number;
   /** The luminance the meter read, cd/m² (the eye's pupil follows it). */
   La_cd?: number;
+  /** Mode "multi": what the picture's subject is, and each kind of faint thing with an exposure of its own: how many
+   * times longer than the subject's, and how bright its middle is (cd/m²). Told whether or not it is switched off. */
+  subject?: string;
+  longer?: readonly FaintExposure[];
 }
 
 /** A view's meter reading from the luminance it metered (cd/m²): auto's shutter and the eye's over auto's. */
@@ -196,3 +210,46 @@ export const EYE_REFS = [
   { what: "The adapted key: middle grey falls as the adapting luminance falls", cite: "Krawczyk, G., Myszkowski, K. and Seidel, H.-P. 2005, Perceptual effects in real-time tone mapping, SCCG '05", url: "https://doi.org/10.1145/1090122.1090154" },
   { what: "The dark-adapted eye's absolute threshold, about 1e-6 cd/m², and its integration time, about 0.1 s", cite: "Hood, D. C. and Finkelstein, M. A. 1986, Sensitivity to light, Handbook of Perception and Human Performance vol. 1, ch. 5", url: "https://www.worldcat.org/title/handbook-of-perception-and-human-performance/oclc/12081659" },
 ];
+
+/**
+ * The telescope that would photograph a glow of this brightness in one night (Alex, 23 Dec 2026: "show the telescope
+ * needed"), were the galaxy as far from us as the Whirlpool galaxy: photon counting against a dark mountain sky.
+ * Exposure times alone cannot say it, as a surface looks no fainter from further away; what a bigger mirror buys is more
+ * light from each patch of it. A signal S and the sky B, in electrons, give a signal to noise of S / √(S + B)
+ * (Howell 2006); the light needed fixes mirror area times time. A real picture also fights scattered light, so the size is the least that could do it.
+ */
+export const TELESCOPE_ASKS = {
+  /** Photons/s/m² above the air from a star of magnitude 0 in a filter 88 nm wide at 0.55 µm (Bessell 1979). */
+  zero: 8.8e9,
+  /** The dark sky over a good mountain, V mag/arcsec² (Patat 2003). */
+  sky_mag: 21.6,
+  /** The share of the light that is counted, mirrors, filter and chip together. */
+  counted: 0.5,
+  /** Signal to noise over one patch, and the patch: detail on something bright, or a smear to be found at all, arcsec². */
+  snr: 5,
+  sharp_arcsec2: 1,
+  smear_arcsec2: 100,
+  /** One night, seconds. */
+  night_s: 8 * 3600,
+  /** The finest detail wanted, arcsec: sets the least mirror by diffraction. */
+  detail_arcsec: 2,
+} as const;
+/** A surface's V magnitude in one square arcsecond from its luminance, cd/m² (the usual conversion: 1.08e5 cd/m² is 0). */
+export const magPerArcsec2 = (cd: number): number => -2.5 * Math.log10(cd / 1.08e5);
+/** The mirror's width, metres, that would do it; `smear`: found as a smear, not drawn in detail. */
+export function mirrorFor(cd: number, smear = false): number {
+  const T = TELESCOPE_ASKS;
+  const least = (1.22 * 0.55e-6 * 206265) / T.detail_arcsec;
+  if (!(cd > 0)) return Infinity;
+  const rate = (mag: number) => T.zero * T.counted * 10 ** (-0.4 * mag);
+  const s = rate(magPerArcsec2(cd));
+  const area = (T.snr ** 2 * (s + rate(T.sky_mag))) / (s * s * (smear ? T.smear_arcsec2 : T.sharp_arcsec2) * T.night_s);
+  return Math.max(least, Math.sqrt((4 * area) / Math.PI));
+}
+/** The telescope, in words: its mirror, and one people know of about that size. */
+export function telescopeWords(m: number): string {
+  if (!(m < 40)) return "Bigger than any telescope yet";
+  const size = m < 1 ? `${Math.max(1, Math.round(m * 100))} cm` : `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)} m`;
+  const like = m < 0.12 ? "a small telescope" : m < 0.5 ? "a back-garden telescope" : m < 1.5 ? "a university telescope" : m < 3 ? "one like Hubble's" : m < 7 ? "one like Webb's" : m < 11 ? "one of the world's largest" : "one like the giants being built";
+  return `${size} mirror, ${like}`;
+}
