@@ -123,6 +123,18 @@ export function keptShare(size: number, look: Pick<SplitLook, "from">): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
+/** A volume thins out once its middle is nearer in depth than this many of its longest widths. */
+export const LEVEL = 0.6;
+/**
+ * How much of a volume is drawn when its middle is this far off in depth (the drawer's own rule). It is drawn flat at
+ * its middle's depth, so level with the eye it would lie over the whole picture as a veil, and go in one frame once it
+ * was behind; it thins out over the last of the way instead.
+ */
+export function aheadShare(depth: number, wide: number): number {
+  const t = Math.max(0, Math.min(1, depth / (LEVEL * wide)));
+  return t * t * (3 - 2 * t);
+}
+
 /** One volume to draw now, and how much of itself it is drawn at. */
 export interface LiveVolume {
   v: SoftVolume;

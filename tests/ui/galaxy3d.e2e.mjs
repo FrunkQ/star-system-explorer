@@ -65,10 +65,17 @@ try {
     await view(gm, "Seen from", "Above");
     await about.click();
     assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
-    await view(gm, "HUD", "Off");
-    await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off");
-    await shot(gm, "v9t-galaxy-true-above-hud-off");
   }
+  // The HUD opens on, so things are labelled (Alex, 22 Dec 2026), and each level keeps its own.
+  assert.deepEqual(await g3d.locator("[data-galaxy-name]").allTextContents(), ["Centre", "The Sun's distance out"]);
+  await view(gm, "HUD", "Off");
+  await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off");
+  assert.equal(await g3d.locator("[data-galaxy-name]").count(), 0, "Off takes the names away");
+  await drive(gm, "scale", { scale: "system" });
+  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-hud") === "on", null, { timeout: 20000 });
+  await drive(gm, "scale", { scale: "galaxy" });
+  await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off", null, { timeout: 20000 });
+  await shot(gm, `v9t-galaxy-${TRUE ? "true" : "3d"}-above-hud-off`);
   // Back to Chart: the diagram, its scars and edge-on strip as before.
   await style("Chart").click();
   await gm.locator(".gal [data-ring]").first().waitFor();

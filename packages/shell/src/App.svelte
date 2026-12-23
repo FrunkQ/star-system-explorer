@@ -46,7 +46,7 @@
   import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
+  import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -179,6 +179,8 @@
     const lens = JSON.stringify(deviceLens(c));
     if (level) savePref(levelLensKey(level), lens);
     else if (!ws.view || lens !== JSON.stringify(deviceLens(ws.view))) savePref(LENS_PICKED, lens);
+    // The HUD is each level's own too, kept once something about it is chosen there.
+    if (level && hudChosen(c)) savePref(levelHudKey(level), JSON.stringify(deviceHud(c)));
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
@@ -1379,7 +1381,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceWire(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref("wire"));
+      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {

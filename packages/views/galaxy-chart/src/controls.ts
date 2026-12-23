@@ -3,8 +3,8 @@ import { TELESCOPE_LENS, type ViewControlsSpec } from "../../../ui-contract/src/
 /**
  * The galaxy chart in the one set of view controls (rule 12; V9t). Chart is the face-on diagram with its rings,
  * arms, green band and scars. 3D turns the same disc, bent by its collisions' marks. True draws the galaxy in light,
- * in any band, from the kernel's own light (scene_node; renderer galaxy-light.ts, UR2). HUD in every style: the Sun's orbit and
- * the disc's edge. Wireframe (WF2) is the turned disc as a bent polar grid with its arms, in the viewer's Wireframe look.
+ * in any band, from the kernel's own light (scene_node; renderer galaxy-light.ts, UR2). HUD in every style: the names,
+ * the Sun's orbit and the disc's edge. Wireframe (WF2) is the turned disc as a bent polar grid with its arms, in the viewer's Wireframe look.
  * A galaxy is always drawn to its own scale, so there is no Scale switch here.
  */
 export const GALAXY_CONTROLS: ViewControlsSpec = {
@@ -13,8 +13,8 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
   lens: TELESCOPE_LENS,
   flat: true,
   hud: true,
-  // The Sun's orbit round the centre and the disc's edge rings, on the face-on chart as on the turned disc.
-  hudDraws: ["scale", "orbits"],
+  // The names of its centre and the Sun's place, the Sun's orbit round the centre and the disc's edge rings, on the face-on chart as on the turned disc.
+  hudDraws: ["names", "scale", "orbits"],
   bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: "The galaxy's magnetic field is not drawn yet" },
   // Each band mapped across the disc from its populations (galaxy-light.ts).
   steps: { visible: "mapped", infrared: "mapped", ultraviolet: "mapped", xray: "mapped", radio: "mapped" },

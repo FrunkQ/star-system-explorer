@@ -170,10 +170,10 @@ try {
         }
         await shot(gm, `v10a-gm-true-${mode}`);
       }
-      // Scale and HUD (Alex, 23 Nov): Real puts distances and sizes in proportion; HUD off in True by default, on
-      // brings the orbit lines and names back.
-      if (TRUE) assert.equal(await view.getAttribute("data-hud"), "off");
-      else await about.click();
+      // Scale and HUD (Alex, 23 Nov): Real puts distances and sizes in proportion; the HUD opens on in True with the
+      // names alone (Alex, 22 Dec 2026), and Names and lines brings the orbit lines.
+      assert.equal(await view.getAttribute("data-hud"), "on");
+      if (!TRUE) await about.click();
       await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-scale") === "real");
       assert.match(await view.locator(".note").innerText(), /Real scale/);

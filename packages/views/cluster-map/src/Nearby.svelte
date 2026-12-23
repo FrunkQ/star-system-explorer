@@ -173,6 +173,8 @@
       if (!m || kept.some((k) => k.address === g.address)) continue;
       const x = m.x + m.r + 4;
       const y = m.y + 3;
+      // Our galaxy's own name keeps its place among its satellites'.
+      if (g.address !== picked && Math.abs(y - (centre.y - 6)) < 12 && Math.abs(x - (centre.x + 6)) < 90) continue;
       if (g.address !== picked && kept.some((k) => Math.abs(k.y - y) < 12 && Math.abs(k.x - x) < 90)) continue;
       kept.push({ address: g.address, x, y });
       if (kept.length >= 12) break;

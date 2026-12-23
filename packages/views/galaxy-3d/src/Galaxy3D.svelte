@@ -10,9 +10,9 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discNames, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -20,6 +20,7 @@
     band = "visible",
     seen = "tilted",
     hud = true,
+    names = false,
     sunPath,
     edges,
     tier = "gpu-basic",
@@ -40,6 +41,8 @@
     band?: string;
     seen?: SeenFrom;
     hud?: boolean;
+    /** The names over the picture (the HUD's Names): its centre and the Sun's distance out. */
+    names?: boolean;
     /** The one HUD's ticks (design 19): the Sun's orbit (Paths of motion) and the disc's edge rings (Grid and scale
      * rings). Left out: both follow `hud`. */
     sunPath?: boolean;
@@ -152,6 +155,16 @@
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
   const FOV = (45 * Math.PI) / 180;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
+
+  /** The names where they fall in the picture, following the disc's bend; one behind the camera or off the box is left out. */
+  const labels = $derived.by(() => {
+    if (!names || w === 0 || h === 0) return [];
+    const { f, u } = basis(eye, [pan[0], pan[1], 0]);
+    return discNames(chart.sun_radius_kpc).flatMap((n) => {
+      const p = projectPoint({ forward: f, up: u, fovY: FOV }, w, h, rel([n.kpc, 0, heightAt(scars, n.kpc, 0)]));
+      return p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? [{ ...n, x: p.x, y: p.y }] : [];
+    });
+  });
 
   let host: HTMLDivElement | undefined = $state();
   let w = $state(0);
@@ -345,7 +358,9 @@
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
-    const read = cloudMeter(c.c, KPC_M, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) });
+    // The near clouds first: the meter reads them as they are drawn.
+    const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
+    const read = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, near);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
@@ -356,12 +371,11 @@
     // under daylight, and a band metered at full grey blew the bulge and inner disc to white (UR2, infrared on the PC).
     const key = read > 0 ? (shownBand === "visible" ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : AUTO_DIM_FLOOR) : 1;
     // A telescope's exposure is as long as its picture needs, not what a dark-adapted eye makes of it: as the disc comes
-    // to fill the frame (no black sky left to keep black) its grey goes part way back to middle grey.
+    // to fill the frame (no black sky left to keep black) its grey goes back to middle grey.
     const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
     const fills = telescope && shownBand === "visible" ? Math.min(1, (chart.disc_kpc / Math.max(across, 1e-6)) ** 2) : 0;
-    const scale = read > 0 ? (0.18 * key ** (1 - 0.6 * fills)) / read : 1;
+    const scale = read > 0 ? (0.18 * key ** (1 - fills)) / read : 1;
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
-    const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) });
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
     return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }, ...(near ? [{ ...near, scale, pixel_sr }] : [])];
@@ -399,6 +413,7 @@
   <div class="stage" bind:clientWidth={w} bind:clientHeight={h}>
     <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
     <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+    {#each labels as n (n.id)}<span class="name" data-galaxy-name={n.id} style:left="{n.x}px" style:top="{n.y}px">{n.name}</span>{/each}
     {#if !journey}
       <div class="zoom" role="group" aria-label="Zoom">
         <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
@@ -407,7 +422,7 @@
       <PictureNotes id="g3d-notes">
         <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
         {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
-        {#if isTrue && cloud && shownBand === "visible"}<span data-galaxy-colours={telescope ? "telescope" : "eye"}>{telescope ? `Telescope colours: hydrogen's red glow has its own filter, so it stands ${TELESCOPE.line} times stronger against the stars than to an eye, and the wider blue to infrared filters spread the stars' colours. The picture's light, and what the meter reads, are the eye's.` : "As an eye would see it, only brighter: the stars' colours are pale and the hydrogen's pink is almost lost."}</span>{/if}
+        {#if isTrue && cloud && shownBand === "visible"}<span data-galaxy-colours={telescope ? "telescope" : "eye"}>{telescope ? `Telescope colours: hydrogen's red glow has its own filter, so it stands ${TELESCOPE.line} times stronger against the stars than to an eye, and the wider blue to infrared filters spread the stars' colours. The camera's meter reads the light through the same filters.` : "As an eye would see it, only brighter: the stars' colours are pale and the hydrogen's pink is almost lost."}</span>{/if}
         {#if isTrue && cloud}<span>Its light ring by ring, the bulge and what it tore apart from the kernel at {chart.at_gyr.toFixed(1)} Gyr; where in each ring the light sits (arm widths, clouds, the bar's shape, the ragged edge) is a stand-in that moves light and never makes it (fudge register).{shownBand === "visible" && La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m²: a camera at f/8 and ISO 100 would need ${longTimeWords(autoShutter)}.` : ""}</span>{/if}
         {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
         {#if sunOn && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
@@ -447,6 +462,39 @@
   }
   canvas.off {
     display: none;
+  }
+  /* A small tick at the place itself, its name beside it. */
+  .name {
+    position: absolute;
+    transform: translate(-2px, -50%);
+    padding-left: 10px;
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: 12px;
+    color: var(--sse-ink);
+    text-shadow: 0 0 3px var(--sse-ground), 0 0 3px var(--sse-ground);
+  }
+  .name::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin-top: -2px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  /* True: the name sits on a chip over black space, as in the system view. */
+  .g3d.true-look .name {
+    transform: translate(8px, -50%);
+    padding: 0 4px;
+    background: var(--sse-ground);
+    text-shadow: none;
+  }
+  .g3d.true-look .name::before {
+    left: -10px;
+    background: var(--sse-ground);
   }
   .zoom {
     position: absolute;

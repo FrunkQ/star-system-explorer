@@ -17,8 +17,8 @@
 import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
 import { brightnessAt, heightAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
-import type { DustGrain } from "./gpu-light-cloud.ts";
-import type { SplitLook } from "./soft-volumes.ts";
+import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
+import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
 import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
@@ -138,7 +138,7 @@ export const GALAXY_CLOUDS: { gas: SplitLook; knot: SplitLook; veil: SplitLook; 
   /** Clusters still in the cloud that made them light its dust: blue nebulae. */
   veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.012 },
   /** Young clusters come apart into stars: hardly any of the spread is the children's own size. */
-  cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.25, deepest: 3, from: 0.004 },
+  cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.1, deepest: 3, from: 0.0015 },
   dust: { children: 7, apart: 0.75, clumpy: 1, deepest: 5, from: 0.1 },
   /** At most this many near clouds of each kind at once, whatever is flown through. */
   most: 1200,
@@ -269,8 +269,11 @@ export interface GalaxyLightCloud {
   sigma: Float32Array;
   rgb: Float32Array;
   shape: Float32Array;
-  /** Each emitter's whole output (lumens in visible light), 64-bit for the meter. */
+  /** Each emitter's whole output (lumens in visible light), 64-bit for its sums. */
   lum: Float64Array;
+  /** The same as this camera takes it in, for its meter: a telescope's filters lift the hydrogen line and spread the
+   * colours, and a meter that read the eye's light instead blew the nebulae white from close by. */
+  taken: Float64Array;
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
   /** `glow`: the rings' gas glow, inside `disc`. */
@@ -637,6 +640,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   const rgb = new Float32Array(3 * n);
   const shape = new Float32Array(6 * n);
   const lum = new Float64Array(n);
+  const taken = new Float64Array(n);
   let reach = 0;
   const tint = opts.telescope && band === "visible" ? telescopeColour : (c: Emit["rgb"]) => c;
   for (let i = 0; i < n; i++) {
@@ -657,6 +661,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     const b = i0 * (e.boost ?? 1);
     rgb.set([c3[0] * b * up[0], c3[1] * b * up[1], c3[2] * b * up[2]], 3 * i);
     lum[i] = e.out;
+    taken[i] = opts.telescope && band === "visible" ? (((c3[0] * up[0] + c3[1] * up[1] + c3[2] * up[2]) * (e.boost ?? 1)) / 3) * e.out : e.out;
     reach = Math.max(reach, Math.hypot(e.x, e.y, e.z) + 2 * s);
   }
   const total = disc + bulge + remains + satellites;
@@ -667,7 +672,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     glow: (["gas", "knot", "veil", "cluster"] as const).map((k) => ({ at, sigma, shape, value: rgb, wide: widths(shape, (i) => out[i]!.soft === k), look: GALAXY_CLOUDS[k], plain: k === "cluster", seed: seed ^ 71 })),
     dark: dark ? [{ at: dark.at, sigma: dark.sigma, shape: dark.shape, value: dark.depth, wide: widths(dark.shape, () => true), look: GALAXY_CLOUDS.dust, seed: seed ^ 72 }] : [],
   };
-  return { soft, at, sigma, rgb, shape, lum, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
+  return { soft, at, sigma, rgb, shape, lum, taken, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
 }
 
 /** How fast the crests open: d ln r / dφ, signed by the way they wind, averaged over the arms (0.2 with no arms). */
@@ -820,16 +825,40 @@ export function dustOrder(eye: Vec3, forward: Vec3, disc_kpc: number): { toward:
   return { toward, half: h * Math.abs(toward[2]) + 2 * disc_kpc * Math.hypot(toward[0], toward[1]) };
 }
 
-/** The meter's lines of sight over the frame, across and down, and how wide an emitter over its distance is met by them. */
+/** The meter's lines of sight over the frame, across and down, and how wide an emitter over its distance is met by them
+ * (dark clouds are met from further off: they are what stands between the eye and the rest). */
 const METER_RAYS = [7, 5] as const;
 const METER_NEAR = 0.12;
+const METER_NEAR_DARK = 0.04;
+/** The steps in distance the meter puts dust before or behind light in: so many, each twice as far as the last. */
+const METER_STEPS = 16;
+const METER_FIRST = 0.002;
+/** The power the lines are averaged at: at a half, a black cloud over half the frame let the other half burn out. */
+const METER_MEAN = 0.7;
+
+/** What the meter reads: emitters and, if there are any, the dark clouds among them. */
+export interface Metered {
+  at: Float32Array;
+  lum: Float64Array;
+  sigma: Float32Array;
+  shape?: Float32Array;
+  dust?: { at: Float32Array; sigma: Float32Array; shape: Float32Array; depth: Float32Array; gives?: GivesWay | null } | null;
+  /** How the emitters give way to the near clouds, where there are any (near-volumes.ts). */
+  gives?: GivesWay | null;
+}
+
+/** The near clouds as they are drawn this frame, which the meter reads in place of what gave way to them. */
+export type MeteredNear = Pick<LightCloud, "at" | "sigma" | "rgb" | "shape" | "weight" | "phase" | "origin" | "live"> & { dust?: { at: Float32Array; sigma: Float32Array; shape: Float32Array; depth: Float32Array; weight?: Float32Array; phase?: Float32Array } | null };
 
 /**
  * What the camera's meter reads of a light cloud, cd/m² (or the band's own units over a steradian): the light reaching
- * the eye from everything in the frame over the frame's solid angle (a meter's linear mean). `unit_m` is the cloud's
- * unit in metres. Near an emitter, or inside it, its light comes from all round: it is read along lines of sight.
+ * the eye along lines of sight over the frame. `unit_m` is the cloud's unit in metres. Far emitters are read whole,
+ * their light over the frame's solid angle; near an emitter, or inside it, its light comes from all round, so it is
+ * read line by line. Near dark clouds dim what is behind them on each line, as they do in the picture. The lines are
+ * put together by a mean between that of their square roots and the plain one (`METER_MEAN`): with an even picture that is its luminance, and neither one
+ * bright nebula nor one black cloud coming into the frame swings the whole picture.
  */
-export function cloudMeter(w: { at: Float32Array; lum: Float64Array; sigma: Float32Array; shape?: Float32Array }, unit_m: number, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }): number {
+export function cloudMeter(w: Metered, unit_m: number, view: { eye: Vec3; forward: Vec3; up: Vec3; fovY: number; aspect: number }, near: MeteredNear | null = null): number {
   const { eye, forward: f, up: u } = view;
   const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
   const ty = Math.tan(view.fovY / 2);
@@ -837,51 +866,135 @@ export function cloudMeter(w: { at: Float32Array; lum: Float64Array; sigma: Floa
   const omega = 4 * Math.asin(Math.sin(Math.atan(tx)) * Math.sin(Math.atan(ty)));
   // Lines of sight spread evenly over the frame, close enough together that a near emitter falls smoothly over them.
   const [nx, ny] = METER_RAYS;
-  const rays: Vec3[] = [];
+  const n = nx * ny;
+  const rays = new Float64Array(3 * n);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
       const a = tx * ((2 * i + 1) / nx - 1);
       const b = ty * ((2 * j + 1) / ny - 1);
       const l = Math.hypot(1, a, b);
-      rays.push([0, 1, 2].map((k) => (f[k]! + a * r[k]! + b * u[k]!) / l) as Vec3);
+      for (let k = 0; k < 3; k++) rays[3 * (j * nx + i) + k] = (f[k]! + a * r[k]! + b * u[k]!) / l;
     }
-  let lux = 0;
-  let glow = 0;
+  // By line and by step in distance: the light given there and the depth of dust there.
+  const light = new Float64Array(n * METER_STEPS);
+  const depth = new Float64Array(n * METER_STEPS);
+  const step = (d: number) => Math.max(0, Math.min(METER_STEPS - 1.001, Math.log2(Math.max(d, 1e-9) / METER_FIRST) - 0.5));
+  /** One Gaussian on every line that meets it: `put` its column (over its middle's place) at its step. */
+  const meet = (S: Float32Array | null, o: number, s: number, x: number, y: number, z: number, amount: number, into: Float64Array, drawnWhole = false) => {
+    const xx = S ? S[o]! : s * s;
+    const yy = S ? S[o + 1]! : s * s;
+    const zz = S ? S[o + 2]! : s * s;
+    const xy = S ? S[o + 3]! : 0;
+    const xz = S ? S[o + 4]! : 0;
+    const yz = S ? S[o + 5]! : 0;
+    const a = yy * zz - yz * yz;
+    const b = xx * zz - xz * xz;
+    const c = xx * yy - xy * xy;
+    const e = xz * yz - xy * zz;
+    const g = xy * yz - xz * yy;
+    const h = xy * xz - xx * yz;
+    const det = xx * a + xy * e + xz * g;
+    if (!(det > 0)) return;
+    const px = a * x + e * y + g * z;
+    const py = e * x + b * y + h * z;
+    const pz = g * x + h * y + c * z;
+    const pp = px * x + py * y + pz * z;
+    for (let q = 0; q < n; q++) {
+      const k0 = rays[3 * q]!;
+      const k1 = rays[3 * q + 1]!;
+      const k2 = rays[3 * q + 2]!;
+      const kp = px * k0 + py * k1 + pz * k2;
+      const kk = a * k0 * k0 + b * k1 * k1 + c * k2 * k2 + 2 * (e * k0 * k1 + g * k0 * k2 + h * k1 * k2);
+      const off = (pp - (kp * kp) / kk) / det;
+      if (off > 18) continue;
+      // The Gaussian along the line, whole, times the share of it that is ahead (a logistic for a bell's sum).
+      // It lies, on average, where the part of it ahead has its middle (the eye may be inside it).
+      const mid = kp / kk;
+      // Shared between the two steps it lies between, so nothing jumps from one to the next as the eye moves.
+      const s = step(0.5 * (mid + Math.sqrt(mid * mid + (2.5 * det) / kk)));
+      const o = q * METER_STEPS + Math.floor(s);
+      const column = ((amount / Math.sqrt(kk)) * Math.exp(-0.5 * off)) / (drawnWhole ? 1 : 1 + Math.exp((-1.702 * kp) / Math.sqrt(kk * det)));
+      into[o]! += column * (1 - (s % 1));
+      into[o + 1]! += column * (s % 1);
+    }
+  };
+  /** Could the frame's lines meet it at all? (Its middle within the frame's cone, or within reach of it.) */
+  const wide = Math.hypot(tx, ty);
+  const inCone = (x: number, y: number, z: number, d2: number, reach: number) => {
+    const d = x * f[0] + y * f[1] + z * f[2];
+    return d > -reach && Math.sqrt(Math.max(0, d2 - d * d)) - Math.max(0, d) * wide < reach * Math.hypot(1, wide);
+  };
+  const widest = (S: Float32Array | undefined, o: number, s: number) => (S ? Math.sqrt(S[o]! + S[o + 1]! + S[o + 2]!) : s);
+  let far = 0;
+  /** What a volume that gives way keeps for itself at this distance (the shader's own rule). */
+  const kept = (g: GivesWay | null | undefined, i: number, d2: number) => (g && g.within[i]! > 0 ? keptShare(g.within[i]! / g.ease / Math.sqrt(Math.max(d2, 1e-30)), { from: 1 }) : 1);
+  /** One emitter, from its middle's place about the eye. */
+  const emitter = (x: number, y: number, z: number, d2: number, s: number, shape: Float32Array | undefined, i: number, lum: number, drawnWhole = false) => {
+    if (d2 > (s * s) / (METER_NEAR * METER_NEAR)) {
+      // Far: all its light comes from its middle, let in evenly as that crosses the frame's edge.
+      const d = x * f[0] + y * f[1] + z * f[2];
+      if (d <= 0) return;
+      const across = 0.5 + (d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) / (4 * s);
+      const over = 0.5 + (d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2])) / (4 * s);
+      if (across > 0 && over > 0) far += (Math.min(1, across) * Math.min(1, over) * lum) / d2;
+    } else if (inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape ?? null, 6 * i, s, x, y, z, lum / (2 * Math.PI), light, drawnWhole);
+  };
+  const darken = (x: number, y: number, z: number, d2: number, s: number, shape: Float32Array, i: number, amount: number, drawnWhole = false) => {
+    if (d2 <= (s * s) / (METER_NEAR_DARK * METER_NEAR_DARK) && inCone(x, y, z, d2, 6 * widest(shape, 6 * i, s))) meet(shape, 6 * i, s, x, y, z, amount * s * s, depth, drawnWhole);
+  };
   for (let i = 0; i < w.lum.length; i++) {
     const x = w.at[3 * i]! - eye[0];
     const y = w.at[3 * i + 1]! - eye[1];
     const z = w.at[3 * i + 2]! - eye[2];
     const d2 = x * x + y * y + z * z;
-    const s = w.sigma[i]!;
-    const d = x * f[0] + y * f[1] + z * f[2];
-    if (d2 > (s * s) / (METER_NEAR * METER_NEAR)) {
-      // Far: all its light comes from its middle, let in evenly as that crosses the frame's edge.
-      if (d <= 0) continue;
-      const across = 0.5 + (d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) / (4 * s);
-      const over = 0.5 + (d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2])) / (4 * s);
-      if (across > 0 && over > 0) lux += (Math.min(1, across) * Math.min(1, over) * w.lum[i]!) / d2;
-      continue;
-    }
-    // Near, or inside it: what each line of sight meets of it ahead of the eye.
-    const [xx, yy, zz, xy, xz, yz] = w.shape ? w.shape.subarray(6 * i, 6 * i + 6) : [s * s, s * s, s * s, 0, 0, 0];
-    const [a, b, c] = [yy! * zz! - yz! * yz!, xx! * zz! - xz! * xz!, xx! * yy! - xy! * xy!];
-    const [e, g, h] = [xz! * yz! - xy! * zz!, xy! * yz! - xz! * yy!, xy! * xz! - xx! * yz!];
-    const det = xx! * a + xy! * e + xz! * g;
-    if (!(det > 0)) continue;
-    const pp = a * x * x + b * y * y + c * z * z + 2 * (e * x * y + g * x * z + h * y * z);
-    for (const k of rays) {
-      const qx = a * k[0] + e * k[1] + g * k[2];
-      const qy = e * k[0] + b * k[1] + h * k[2];
-      const qz = g * k[0] + h * k[1] + c * k[2];
-      const kk = qx * k[0] + qy * k[1] + qz * k[2];
-      const kp = qx * x + qy * y + qz * z;
-      const off = (pp - (kp * kp) / kk) / det;
-      if (off > 18) continue;
-      // The Gaussian along the line, whole, times the share of it that is ahead (a logistic for a bell's sum).
-      glow += ((w.lum[i]! / (2 * Math.PI * Math.sqrt(kk))) * Math.exp(-0.5 * off)) / (1 + Math.exp((-1.702 * kp) / Math.sqrt(kk * det)));
-    }
+    const own = kept(w.gives, i, d2);
+    if (own > 0) emitter(x, y, z, d2, w.sigma[i]!, w.shape, i, own * w.lum[i]!);
   }
-  return (lux / omega + glow / rays.length) / (4 * Math.PI * unit_m * unit_m);
+  const dark = w.dust;
+  if (dark)
+    for (let i = 0; i < dark.sigma.length; i++) {
+      const x = dark.at[3 * i]! - eye[0];
+      const y = dark.at[3 * i + 1]! - eye[1];
+      const z = dark.at[3 * i + 2]! - eye[2];
+      const d2 = x * x + y * y + z * z;
+      const own = kept(dark.gives, i, d2);
+      if (own > 0) darken(x, y, z, d2, dark.sigma[i]!, dark.shape, i, own * dark.depth[3 * i + 1]!);
+    }
+  if (near) {
+    // Each is drawn whole on every line that crosses it (what lies round the eye is their fog, already halved).
+    // Their places are about their own middle, as is the eye (`origin`).
+    const [ox, oy, oz] = near.origin;
+    // A middle of brightness b over a width s is this much light in all.
+    const whole = (8 * Math.PI * Math.PI * unit_m * unit_m) / 3;
+    for (let i = 0; i < (near.live?.count ?? near.sigma.length); i++) {
+      const x = near.at[3 * i]! - ox;
+      const y = near.at[3 * i + 1]! - oy;
+      const z = near.at[3 * i + 2]! - oz;
+      const s = near.sigma[i]!;
+      const shows = (near.phase?.[4 * i + 3] ?? 0) < 0 ? 1 : aheadShare(x * f[0] + y * f[1] + z * f[2], widest(near.shape, 6 * i, s));
+      if (shows > 0) emitter(x, y, z, x * x + y * y + z * z, s, near.shape, i, shows * (near.rgb[3 * i]! + near.rgb[3 * i + 1]! + near.rgb[3 * i + 2]!) * whole * s * s * (near.weight?.[i] ?? 1), true);
+    }
+    const nd = near.dust;
+    if (nd)
+      for (let i = 0; i < (near.live?.dark ?? nd.sigma.length); i++) {
+        const x = nd.at[3 * i]! - ox;
+        const y = nd.at[3 * i + 1]! - oy;
+        const z = nd.at[3 * i + 2]! - oz;
+        const shows = (nd.phase?.[4 * i + 3] ?? 0) < 0 ? 1 : aheadShare(x * f[0] + y * f[1] + z * f[2], widest(nd.shape, 6 * i, nd.sigma[i]!));
+        if (shows > 0) darken(x, y, z, x * x + y * y + z * z, nd.sigma[i]!, nd.shape, i, shows * nd.depth[3 * i + 1]! * (nd.weight?.[i] ?? 1), true);
+      }
+  }
+  let sum = 0;
+  for (let q = 0; q < n; q++) {
+    // From the furthest step to the eye: half of a step's own dust stands before its own light.
+    let seen = far / omega;
+    for (let k = METER_STEPS - 1; k >= 0; k--) {
+      const t = Math.exp(-0.5 * depth[q * METER_STEPS + k]!);
+      seen = (seen * t + light[q * METER_STEPS + k]!) * t;
+    }
+    sum += seen ** METER_MEAN;
+  }
+  return (sum / n) ** (1 / METER_MEAN) / (4 * Math.PI * unit_m * unit_m);
 }
 
 /**
