@@ -451,10 +451,16 @@ impl Kernel {
                 let mut row = OwnRow {
                     flow: id.clone(),
                     thing: t.id.clone(),
+                    inputs: f
+                        .doc
+                        .inputs
+                        .iter()
+                        .filter_map(|i| Some((i.name.clone(), t.subject.num(read_by(a, i))?)))
+                        .collect(),
                     values: BTreeMap::new(),
                     held: None,
                 };
-                match run_one(f, a, at, &t.subject, &said, &cx) {
+                match run_one(f, a, &row.inputs, at, &t.subject, &said, &cx) {
                     Err(why) => row.held = Some(why),
                     Ok(values) => {
                         starts::note(id, at, &t.id);
@@ -497,6 +503,7 @@ type OwnValues = BTreeMap<String, (Quantity, String, Option<Vec<String>>)>;
 fn run_one(
     f: &Flow,
     a: &AttachDoc,
+    read: &BTreeMap<String, f64>,
     at: &str,
     subject: &Subject,
     said: &FactWords,
@@ -504,10 +511,9 @@ fn run_one(
 ) -> Result<OwnValues, String> {
     let mut given = BTreeMap::new();
     for i in &f.doc.inputs {
-        let from = read_by(a, i);
-        let v = subject
-            .num(from)
-            .ok_or_else(|| format!("{} is not known here", said.name(from)))?;
+        let v = *read
+            .get(&i.name)
+            .ok_or_else(|| format!("{} is not known here", said.name(read_by(a, i))))?;
         given.insert(
             i.name.clone(),
             InputValue {

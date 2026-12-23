@@ -199,6 +199,9 @@ export interface Workspace {
   bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; thing?: string; block?: string } | null;
   /** CT1: the last "Run now for this world" of a flow (`run_flow`), for the flow editor to show. */
   flowRun?: import("./flow-starts.ts").FlowRunNow | null;
+  /** CT2: what the campaign's own chains gave, by the start point they ran at; and what they read (the system in view). */
+  own?: Record<string, import("./own-chains.ts").OwnRow[]>;
+  ownFrom?: (() => import("./own-chains.ts").OwnFrom | null) | undefined;
   /** Physics change requests: drafts, adopted, declined. */
   requests: ChangeRequest[];
   /** The campaign's physics changes by hand (track BE): the adopted sets, saved with the campaign, and the open draft. */
@@ -259,6 +262,8 @@ export interface ViewContext {
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
   /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
   runFlow?(flow: string): void;
+  /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
+  startChain?(a: import("./own-chains.ts").ChainAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */

@@ -365,6 +365,8 @@ pub struct OwnThing {
 pub struct OwnRow {
     pub flow: String,
     pub thing: String,
+    /// What each input read of the thing, SI; one that is not known is left out.
+    pub inputs: BTreeMap<String, f64>,
     /// What it publishes there, by quantity kind.
     pub values: BTreeMap<String, DerivedValue>,
     /// Why it does not start for this thing, in words.

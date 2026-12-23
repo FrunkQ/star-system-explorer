@@ -10,6 +10,7 @@ import type { GroundSite } from "./GroundSite";
 import type { HoldPoint } from "./HoldPoint";
 import type { InputSpec } from "./InputSpec";
 import type { JobSpec } from "./JobSpec";
+import type { OwnThing } from "./OwnThing";
 import type { ReferenceTile } from "./ReferenceTile";
 import type { SkyCone } from "./SkyCone";
 import type { StartFact } from "./StartFact";
@@ -84,7 +85,27 @@ flow?: string,
 /**
  * The address of the star or world to say the last run for.
  */
-thing?: string, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
+thing?: string, } | { "op": "own_chains", 
+/**
+ * A start point (see `flow_starts`).
+ */
+start: string, 
+/**
+ * The system to read.
+ */
+system?: string, 
+/**
+ * The things themselves, for a system the kernel holds no record of.
+ */
+things?: Array<OwnThing>, 
+/**
+ * Only this star or world.
+ */
+thing?: string, 
+/**
+ * The date to read the system at; left out, its present.
+ */
+at_s?: bigint, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
 /**
  * RB7: as `derive`.
  */

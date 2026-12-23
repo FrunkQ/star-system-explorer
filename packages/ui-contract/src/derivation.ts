@@ -9,6 +9,7 @@ import type { Json } from "./json.ts";
 import type { SceneFact, SceneSubject, SystemScene } from "./scene.ts";
 import type { DeriveRef, InputValue, ViewSession } from "./session.ts";
 import { PAGE_BUILT } from "./flow-starts.ts";
+import type { OwnThing } from "../../contracts/src/generated/OwnThing.ts";
 import { numberOf, type SheetRef } from "./sheet.ts";
 
 export interface InputBinding {
@@ -57,6 +58,8 @@ export interface DerivationDoc {
   schema: "sse.derivations/0";
   id: string;
   note?: string;
+  /** CT2: the kernel's facts the scene shows of each kind of thing, beside what the rules work out, for the campaign's own chains. */
+  facts?: Record<string, FactBinding[]>;
   rules: DerivationRule[];
 }
 
@@ -109,10 +112,25 @@ function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | 
   return out;
 }
 
-/** The rule's facts the scene has a number for. */
-function bindFacts(rule: DerivationRule, s: SceneSubject): NonNullable<DeriveRef["facts"]> {
+/**
+ * CT2: a scene's stars and worlds with what it knows of them as the kernel's facts, SI: how the campaign's own chains
+ * read a system the kernel holds no record of (the sample system).
+ */
+export function thingsOf(scene: SystemScene, doc: DerivationDoc): OwnThing[] {
+  const star = scene.subjects.find((s) => s.kind === "star" && !s.orbit);
+  return scene.subjects.flatMap((s) => {
+    const known = doc.facts?.[s.kind];
+    if (!known) return [];
+    const worked = doc.rules.filter((r) => r.applies_to === s.kind).flatMap((r) => r.outputs.map((o) => ({ fact: o.kind, field: o.field, scale: o.scale })));
+    const parent = s.parent ?? (s === star ? undefined : star?.address);
+    return [{ thing: s.address, kind: s.kind, ...(parent ? { parent } : {}), facts: bindFacts([...known, ...worked], s) }];
+  });
+}
+
+/** The facts the scene has a number for. */
+function bindFacts(of: readonly FactBinding[], s: SceneSubject): NonNullable<DeriveRef["facts"]> {
   const out: NonNullable<DeriveRef["facts"]> = {};
-  for (const b of rule.facts ?? []) {
+  for (const b of of) {
     const v = s.facts.find((x) => x.field === b.field)?.value;
     if (typeof v === "number") out[b.fact] = { value: v * numberOf(b.scale ?? 1), ...(b.unit ? { unit: b.unit } : {}) };
   }
@@ -131,7 +149,7 @@ export async function deriveScene(session: Pick<ViewSession, "derive" | "stack">
     for (const rule of doc.rules.filter((r) => r.applies_to === s.kind)) {
       const inputs = bindInputs(rule, cur, star, scene.now_yr);
       if (typeof inputs === "string") continue;
-      const r = await session.derive({ flow: rule.flow, inputs, start: PAGE_BUILT, thing: cur.address, facts: bindFacts(rule, cur) });
+      const r = await session.derive({ flow: rule.flow, inputs, start: PAGE_BUILT, thing: cur.address, facts: bindFacts(rule.facts ?? [], cur) });
       if (!r.ok) continue;
       const facts = [...cur.facts];
       for (const o of rule.outputs) {

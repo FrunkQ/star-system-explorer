@@ -15,4 +15,8 @@ runs_for: string,
 /**
  * Run by the screen (a page, a picture), not by the kernel's own work.
  */
-on_screen: boolean, };
+on_screen: boolean, 
+/**
+ * A chain of the user's own may start here (`attach` in a change set).
+ */
+own: boolean, };

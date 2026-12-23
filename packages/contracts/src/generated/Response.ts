@@ -10,6 +10,7 @@ import type { FlowStartsRow } from "./FlowStartsRow";
 import type { FlowValues } from "./FlowValues";
 import type { NodeFace } from "./NodeFace";
 import type { OpInfo } from "./OpInfo";
+import type { OwnRow } from "./OwnRow";
 import type { Problem } from "./Problem";
 import type { SetReport } from "./SetReport";
 import type { StackAdopted } from "./StackAdopted";
@@ -44,7 +45,7 @@ declared_tag?: string, } | { "type": "history", events: Array<EventSummary>, } |
  * CT1: the kinds the flow's start holds back for this thing, each
  * with why in words.
  */
-held?: { [key in string]: string }, } | { "type": "flow_starts", points: Array<StartPointRow>, flows: Array<FlowStartsRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
+held?: { [key in string]: string }, } | { "type": "flow_starts", points: Array<StartPointRow>, flows: Array<FlowStartsRow>, } | { "type": "own_chains", rows: Array<OwnRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
 /**
  * The raw u64 as 16 hex digits (JSON numbers cannot hold it exactly).
  */

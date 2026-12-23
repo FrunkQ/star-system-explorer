@@ -45,7 +45,7 @@
   import Ride from "./journey/Ride.svelte";
   import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
@@ -56,6 +56,7 @@
   import { showReference } from "../../ui-contract/src/index.ts";
   import { oracMay } from "../../agents/src/orac.ts";
   import type { IdeaDraft } from "../../agents/src/orac.ts";
+  import { chainTarget, loadStarts, startEntries } from "../../agents/src/orac-chains.ts";
   import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -1823,6 +1824,7 @@
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
         sceneRevision = rev;
+        reachOwn(s, { system: v.system, ...(at_s === undefined ? {} : { at_s }) }, r.result.source === "formation");
       });
       return;
     }
@@ -1838,8 +1840,15 @@
       mainScene = m;
       scene = w;
       sceneRevision = rev;
+      reachOwn(s, { things: thingsOf(w, derivations) }, false);
     });
   });
+  // CT2: a page was built on these facts, so the campaign's own chains that start there, where the facts are worked out
+  // or where the system was formed run after the kernel's own work.
+  function reachOwn(s: ViewSession, from: OwnFrom, formed: boolean) {
+    ws.ownFrom = () => from;
+    for (const at of [...(formed ? [SYSTEM_FORMED] : []), WORLD_RESOLVED, PAGE_BUILT]) void reachStart(s, ws, at);
+  }
   async function pastedSubjects(s: ViewSession, at: SystemScene): Promise<SystemScene> {
     const r = await s.resolvedSystem(at.system);
     if (!r.ok) return at;
@@ -2382,6 +2391,14 @@
     const s = session;
     if (s && oracMay(s.seat)) loadAtoms(s).then((a) => (atoms = a));
   });
+  // What starts each chain (CT1), for the same catalogue: read again when the physics changes.
+  let chainStarts = $state.raw<Awaited<ReturnType<typeof loadStarts>>>(null);
+  const stackHash = $derived(status.stack);
+  $effect(() => {
+    void stackHash;
+    const s = session;
+    if (s && oracMay(s.seat)) loadStarts(s).then((r) => (chainStarts = r));
+  });
   /** An accepted Orac screen goes to the players page on this device, as the composer's Show to players does. */
   function openOracScreen(d: ScreenDoc) {
     try {
@@ -2402,6 +2419,7 @@
     return {
       targets: () => [
         physicsTarget(s, ws),
+        chainTarget(s, ws),
         lensTarget({ taken: () => lenses.map((l) => l.id), fields, save: saveLens }),
         blendTarget({ taken: () => readBlends(readMade("blends")).map((l) => l.id), save: (l) => void writeMade("blends", [...readMade("blends").filter((d) => (d as unknown as { id: string }).id !== l.id), savedBlend(l)]) }),
         styleTarget({ registry: styleHost.registry, views: styleHost.views, tier: styleHost.tier, keep: styleHost.keep }),
@@ -2425,7 +2443,7 @@
         // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
         atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
-      catalogue: () => [...flowEntries(s, atoms), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
+      catalogue: () => [...flowEntries(s, atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
     };
   });
@@ -2858,6 +2876,11 @@
       ws.flowRun = r;
       if (ws.bench?.flow !== id || ws.screen !== "physics") ws.openFlow(id);
     },
+    startChain: (a) => {
+      if (!a.from && !session!.flowDoc(a.id)) return `There is no chain ${a.id}; say which flow or block to make it from`;
+      draftChain(ws, a);
+      if (ws.screen !== "physics") ws.screen = "physics";
+    },
     focus: (what) => (what === "ruler" ? document.querySelector<HTMLElement>("[role=slider]") : document.querySelector<HTMLElement>(".area-chart [role=button][aria-pressed=true], .area-chart [role=button]"))?.focus(),
     lookAtDate,
     planAhead,
@@ -3004,7 +3027,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);

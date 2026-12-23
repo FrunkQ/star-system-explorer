@@ -9,6 +9,10 @@ import type { Workspace } from "./view.ts";
 /** The start point a screen's own run of a flow is made for (kernel `sse_physics::starts`). */
 export const PAGE_BUILT = "page.built";
 export const PICTURE_DRAWN = "picture.drawn";
+/** The kernel's own points where the screen, once the kernel has answered, runs the campaign's own chains (CT2). */
+export const SYSTEM_FORMED = "system.formed";
+export const WORLD_RESOLVED = "world.resolved";
+export const LIGHT_ASKED = "light.asked";
 /** The kernel's name for a run somebody asked for. */
 export const ASKED = "asked";
 

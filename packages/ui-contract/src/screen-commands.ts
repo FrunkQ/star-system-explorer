@@ -16,6 +16,7 @@ import { OBJECT_ACTIONS, appliesTo, type ActionState, type ActionTarget } from "
 import type { ViewRecord } from "./bookmark.ts";
 import type { Depth } from "./depth.ts";
 import { DESKS, type Desk } from "./desk.ts";
+import { CHAIN_THINGS, chainId } from "./own-chains.ts";
 import { PLACE_SCALES, type Place, type PlaceScale } from "./place.ts";
 
 /** The camera moves the object menu offers (free camera design 4.5). */
@@ -85,6 +86,8 @@ export interface ScreenSeat {
   togglePhysics(): void;
   /** Run a flow fresh for the world on the bench and show what it gave and how long it took; why not, in words. */
   runFlow(flow?: string): Promise<Ran>;
+  /** Draft a physics chain of the campaign's own, or a new start for one; why not, in words. */
+  startChain(a: import("./own-chains.ts").ChainAsk): Ran;
   focus(what: "ruler" | "chart"): void;
   /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
   lookAtDate(when: string): Ran;
@@ -281,6 +284,30 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     words: "Run a physics flow now for the world on the bench, and show its values and how long it took. It only looks: nothing is changed or kept.",
     args: [text("flow", "The flow's id; left out: the one on the bench.", { optional: true })],
     run: (s, a) => s.runFlow(opt(a, "flow")),
+  },
+  {
+    id: "start_chain",
+    words: "Draft a physics chain of your own: made from a flow or one block, started at a start point for every thing of a kind. Or change what starts one you have. Nothing changes until the draft is adopted.",
+    args: [
+      text("chain", "Its name, or the id of one you have (local.name)."),
+      text("from", "The flow or block to make it from; left out for one you have.", { optional: true }),
+      text("starts", "The start point's id (page.built, world.resolved, picture.drawn ...); left out: each time a system's page is built.", { optional: true }),
+      pick("to", CHAIN_THINGS.map((t) => t[0]), "The kind of thing it runs for.", { optional: true }),
+      text("reads", "Which fact feeds each input, where that is not its own: mass=parent.body.mass, radius=body.radius.", { optional: true }),
+      text("when", "A condition over its facts, as JSON; left out: always.", { optional: true }),
+    ],
+    why: (st) => (st.desk === "build" ? null : "The physics is changed on the Edit desk"),
+    run: (s, a) => {
+      const reads = Object.fromEntries((opt(a, "reads") ?? "").split(",").flatMap((x) => (x.includes("=") ? [x.split("=").map((y) => y.trim()) as [string, string]] : [])));
+      let when: unknown;
+      try {
+        when = opt(a, "when") ? JSON.parse(opt(a, "when")!) : undefined;
+      } catch {
+        return "The condition does not read as JSON";
+      }
+      const from = opt(a, "from");
+      return s.startChain({ id: chainId(str(a, "chain")), ...(from ? { from } : {}), ...(opt(a, "starts") ? { starts: opt(a, "starts")! } : {}), ...(opt(a, "to") ? { to: opt(a, "to")! } : {}), reads, ...(when ? { when } : {}) });
+    },
   },
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
   {

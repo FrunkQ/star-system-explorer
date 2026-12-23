@@ -2,6 +2,26 @@
  "schema": "sse.derivations/0",
  "id": "sse.derivations.base-physics",
  "note": "Which base-physics flow serves which object and which facts feed it. Physics changes by editing this document or the pack, never the views.",
+ "facts": {
+  "star": [
+   {"fact": "body.mass", "field": "mass_sun", "unit": "m_sun"}
+  ],
+  "planet": [
+   {"fact": "body.mass", "field": "mass_earth", "unit": "m_earth"},
+   {"fact": "body.radius", "field": "radius_earth", "unit": "r_earth"},
+   {"fact": "orbit.semi_major_axis", "field": "a_au", "scale": {"sheet": "constants/au"}},
+   {"fact": "orbit.eccentricity", "field": "eccentricity"},
+   {"fact": "body.rotation_period", "field": "day_h", "scale": 3600},
+   {"fact": "body.albedo", "field": "albedo"},
+   {"fact": "atmosphere.infrared_optical_depth", "field": "optical_depth"}
+  ],
+  "moon": [
+   {"fact": "body.mass", "field": "mass_earth", "unit": "m_earth"},
+   {"fact": "body.radius", "field": "radius_earth", "unit": "r_earth"},
+   {"fact": "orbit.semi_major_axis", "field": "a_au", "scale": {"sheet": "constants/au"}},
+   {"fact": "orbit.eccentricity", "field": "eccentricity"}
+  ]
+ },
  "rules": [
   {
    "applies_to": "star",

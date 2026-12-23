@@ -16,6 +16,8 @@ export interface FlowDoc {
   hook?: string;
   /** CT1: what starts it: a start point's id, or one with its condition and the kinds it gives. None: only when asked. */
   starts?: (string | { at: string; when?: Json; gives?: string[] })[];
+  /** CT2: a chain of the campaign's own: the kind of thing it runs for, and the fact each input reads where that is not its kind. */
+  attach?: { to: string; reads?: Record<string, string> };
   inputs: { name: string; kind: string }[];
   nodes: { id: string; atom: string; params?: Record<string, number> }[];
   wires: { from: string; to: string }[];

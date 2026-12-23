@@ -22,7 +22,7 @@ export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, 
 export { declineRequest, benchRef, givenByWorld, readable } from "./physics-edit.ts";
 export * from "./changes.ts";
 export type { FlowDoc, PackDoc, ParamEdit, ChangeRequest, RequestStatus } from "./physics.ts";
-export { deriveScene, applyEdits, sig } from "./derivation.ts";
+export { deriveScene, thingsOf, applyEdits, sig } from "./derivation.ts";
 export type { DerivationDoc, DerivationRule, InputBinding, OutputBinding } from "./derivation.ts";
 export { resolveParams } from "./view.ts";
 export type { StylesHost, ViewModule, ViewContext, PlayerContext, ViewHandle, ParamSpec, Tier, TopicQuery, Workspace, AppliedEdit, WhatIf } from "./view.ts";
@@ -256,7 +256,8 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
-export { ASKED, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
+export { CHAIN_THINGS, chainId, chainItems, draftChain, inputsToFeed, numberFacts, ownChains, ownRowsOf, ownValues, reachStart, type ChainAsk, type OwnFrom, type OwnRow, type OwnThing } from "./own-chains.ts";
+export { ASKED, LIGHT_ASKED, PAGE_BUILT, PICTURE_DRAWN, SYSTEM_FORMED, WORLD_RESOLVED, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
 export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.

@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -152,6 +152,8 @@
   const stamps = $derived(subject ? (params.stamps === false ? subject.stamps.filter((k) => HONESTY_MARKS.includes(k)) : gmStamps(L, subject.stamps)) : []);
   // "As players see it": the card turns into theirs, with the GM's honesty stamps over it.
   const through = $derived(asPlayers(L) && ws.lensScene ? ws.lensScene : null);
+  // CT2: what the campaign's own physics chains gave this world.
+  const own = $derived(subject && !through && ctx.session.seat.authority === "gm" ? ownValues(ownRowsOf(ws, subject.address)) : []);
   const theirs = $derived(through && subject ? (subject === primaryOf(scene) ? through.scope : subject.address) : null);
   let vocab = $state<Vocab | null>(null);
   $effect(() => {
@@ -282,6 +284,12 @@
       {#if curious && shown.length > CURIOUS_FACTS}
         <button type="button" class="all" aria-expanded={allFacts} onclick={() => (allFacts = !allFacts)}>{allFacts ? "Fewer facts" : `All ${shown.length} facts ›`}</button>
       {/if}
+      {#if own.length}
+        <section class="own" aria-label="From your physics">
+          <h3>From your physics</h3>
+          <dl>{#each own as v (`${v.flow} ${v.kind}`)}<dt>{v.label}</dt><dd><button type="button" onclick={() => ws.openFlow(v.flow)} title="Open the chain {v.flow}">{v.text}</button></dd>{/each}</dl>
+        </section>
+      {/if}
       {#if published.length}
         <ul class="published" data-depth="engine" aria-label="Who published each value">
           {#each published as f (f.field)}<li><span>{f.label}</span> <code>{f.publisher}</code></li>{/each}
@@ -404,6 +412,40 @@
     cursor: pointer;
   }
   .all:hover {
+    text-decoration: underline;
+  }
+  .own {
+    padding: 8px 18px 10px;
+    border-bottom: var(--sse-line) solid var(--sse-rule);
+  }
+  .own h3 {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .own dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .own dd {
+    margin: 0;
+  }
+  .own button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sse-accent-ink);
+    font: inherit;
+    font-family: var(--sse-font-mono);
+    cursor: pointer;
+  }
+  .own button:hover {
     text-decoration: underline;
   }
   .published {

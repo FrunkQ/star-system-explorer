@@ -11,6 +11,7 @@
   import {
     PRESENT_S,
     ageYears,
+    ownRowsOf,
     benchRef,
     diffFlow,
     draftParam,
@@ -36,6 +37,7 @@
   } from "../../../ui-contract/src/index.ts";
   import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendar, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
+  import StartsForm from "./StartsForm.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const ws = $derived(ctx.workspace);
@@ -122,6 +124,24 @@
   const last = $derived(starts ? lastRan(starts, flow) : null);
   const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendar(ws.campaign_epoch_yr ?? ws.campaign_now_yr ?? ws.now_yr));
   const lastWords = $derived(last ? dateWords(ageYears(last.at_s, ws.birth_s ?? PRESENT_S), calendar) : null);
+
+  // CT2: a chain of the campaign's own: why it does not start for the world on the bench, and the form that says what
+  // starts one (a new one from this flow or a block of it, or this one's own start).
+  const mine = $derived(!!doc?.attach);
+  const held = $derived.by(() => {
+    if (!mine || !ws.selection) return null;
+    const rows = ownRowsOf(ws, ws.selection).filter((r) => r.flow === flow);
+    return rows.length ? (rows.find((r) => r.held)?.held ?? null) : (scene.subjects.find((s) => s.address === ws.selection) ? "it runs for another kind of thing, or nothing has reached its start yet" : null);
+  });
+  const heldFor = $derived(scene.subjects.find((s) => s.address === ws.selection)?.label ?? "this world");
+  let making = $state.raw<{ id: string; feeds: Pick<FlowDoc, "inputs" | "attach"> | Pick<AtomInfo, "inputs">; chain?: FlowDoc } | null>(null);
+  $effect(() => {
+    void flow;
+    making = null;
+  });
+  function makeFromBlock(atom: string) {
+    void session.atoms?.([atom]).then((r) => r.ok && r.atoms[0] && (making = { id: atom, feeds: r.atoms[0] }));
+  }
 
   // A node whose block is a formula can be opened as a block page.
   let openable = $state<string | null>(null);
@@ -267,6 +287,11 @@
       {#if points.length}
         <span class="k">Starts when</span>
         {#each points as p (p.id)}<span class="start" data-start={p.id} title="Runs for {p.runs_for}">{p.words}{#each p.when as w (w.words)}<span class="if">{w.gives.length ? `${w.gives.map(pretty).join(", ")}: ` : ""}if {w.words}</span>{/each}</span>{/each}
+        {#if editable && doc}
+          {#if mine}<button type="button" class="run" data-change-start onclick={() => (making = { id: doc.id, feeds: doc, chain: doc })}>Change what starts it</button>
+          {:else}<button type="button" class="run" data-make-own onclick={() => (making = { id: doc.id, feeds: doc })}>Make my own from this</button>{/if}
+        {/if}
+        {#if held}<span class="muted" data-held>Does not start for {heldFor}: {held}.</span>{/if}
         {#if kernelDirect}<span class="muted">The kernel runs these same steps directly.</span>{/if}
       {/if}
       {#if bench?.thing}
@@ -275,6 +300,7 @@
         <button type="button" class="run" onclick={() => ctx.runFlow?.(flow)}>Run now for this world</button>
       {/if}
     </div>
+    {#if making && starts}{#key making}<StartsForm from={making} chain={making.chain} points={starts.points} onput={(a) => ctx.startChain?.(a)} onclose={() => (making = null)} />{/key}{/if}
     <div class="for">
       {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
     </div>
@@ -365,6 +391,7 @@
           {#if openable === node.atom}<button type="button" class="change" onclick={() => openBlock(node)}>{editable ? "Change this block" : "Open this block"}</button>
           {:else if locked.has(node.atom)}<button type="button" class="change locked" onclick={() => openBlock(node)}><Padlock size={12} /> What this block does</button>{/if}
         </div>
+        {#if editable && node.atom}<button type="button" class="change" data-chain-from-block onclick={() => makeFromBlock(node.atom)}>Make a chain from this block</button>{/if}
         {#if locked.get(node.atom)?.note}<p class="locknote">{locked.get(node.atom)!.note}</p>{/if}
         {#if explained}
           <p class="formula">{explained.formula_display}</p>

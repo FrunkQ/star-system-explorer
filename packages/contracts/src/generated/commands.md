@@ -207,6 +207,22 @@ What starts each physics flow: the list of start points, in words, and for each 
 | `flow` | text | optional | One flow; left out, all of them. |
 | `thing` | text | optional | The address of the star or world to say the last run for. |
 
+## `own_chains`
+
+Runs the campaign's own physics chains that start at `start`, for every star and world of their kind, after the kernel's own work there. Gives the quantities they publish and, where one does not start, why. Reads a system, or the `things` given with their facts; changes neither.
+
+- medium, reads; needs seat; settling
+- Answers: `own_chains`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `start` | text | required | A start point (see `flow_starts`). |
+| `system` | address | optional | The system to read. |
+| `things` | list of OwnThing | optional | The things themselves, for a system the kernel holds no record of. |
+| `thing` | address | optional | Only this star or world. |
+| `at_s` | date (universe seconds) | optional | The date to read the system at; left out, its present. |
+
 ## `explain`
 
 How the stack's flow `flow` arrives at the quantity `kind` for `inputs`: the steps, the blocks and the values on the way, in words.

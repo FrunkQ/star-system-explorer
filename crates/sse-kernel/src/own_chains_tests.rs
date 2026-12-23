@@ -94,6 +94,7 @@ fn an_own_chain_runs_at_each_start_point_it_may_pick_and_only_there() {
                 "mean radius (volumetric) is not known here"
             );
             assert_eq!(rows[1]["values"], json!({}));
+            assert_eq!(rows[1]["inputs"], json!({"mass": 1e24}));
         }
         let r = send(
             &mut k,

@@ -613,6 +613,8 @@ export interface ViewSession {
   derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived>; held?: Record<string, string> } | { ok: false; message: string }>;
   /** What starts each flow, and when it last ran for a thing (kernel `flow_starts`). Read only. */
   flowStarts?(ask: Omit<Ask<"flow_starts">, "op">): Promise<{ ok: true; result: FlowStartsRead } | { ok: false; message: string }>;
+  /** CT2: run the campaign's own chains that start at a point (kernel `own_chains`): what each gave, or why it did not start. */
+  ownChains?(ask: Omit<Ask<"own_chains">, "op">): Promise<{ ok: true; rows: import("../../contracts/src/generated/OwnRow.ts").OwnRow[] } | { ok: false; message: string }>;
   /** Why one derived quantity has its value. */
   explain(ref: DeriveRef, kind: string): Promise<{ ok: true; explanation: Explanation } | { ok: false; message: string }>;
   /** Flows the loaded pack stack offers. */
@@ -1270,6 +1272,12 @@ export class Session implements ViewSession {
   async flowStarts(ask: Omit<Ask<"flow_starts">, "op">) {
     const r = await this.#call({ op: "flow_starts", ...ask });
     if (r.type === "flow_starts") return { ok: true as const, result: r as unknown as FlowStartsRead };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async ownChains(ask: Omit<Ask<"own_chains">, "op">) {
+    const r = await this.#call({ op: "own_chains", ...ask });
+    if (r.type === "own_chains") return { ok: true as const, rows: r.rows as import("../../contracts/src/generated/OwnRow.ts").OwnRow[] };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 
