@@ -1,14 +1,77 @@
 # Star System Explorer 4
 
-## What SSE4 is built to be
+**No noise. Just physics.**
 
-A deterministic, browser-native universe engine in which every object from galactic filament to boulder is resolved
-on demand by one budget-conserving collapse mechanism from an addressed, seeded draw; advanced along a single time
-axis from Big Bang to heat death; governed by physics held as editable, citable data blocks rather than code;
-extended by composable packs; rendered physically at every scale through one lens; and driven through a single
-command door shared by people, tests and AI agents.
+A universe you can zoom through, from the cosmic web down to the ground under your feet, where every level is
+worked out from the one above it. Nothing is painted on. It runs in a browser, it is free, and it is open source.
 
-An RPG and storytelling toolkit first, astrophysics education second.
+Built for world building and role playing first. You will pick up a fair bit of astrophysics on the way.
+
+Alpha, live at [v4.starsystemx.com](https://v4.starsystemx.com).
+
+## How does it build a galaxy?
+
+### It starts with dark matter
+
+![A slice of the cosmic web 100 megaparsecs across: dark matter in blue, gas in pink](docs/readme/01-cosmic-web.jpg)
+
+The cosmic web is a map of where dark matter gathers and pulls ordinary matter in. Until you look closely,
+everything inside it is a set of odds: random, but the same every time for the same universe.
+
+### Select a region and the odds become real things
+
+![Ten galaxies grown by SSE4, from spirals to ellipticals](docs/readme/02-galaxies.jpg)
+
+Matter is drawn from the space around it, and galaxies form and feed from that budget. Each of these ten grew
+from its own history. None was drawn by hand.
+
+### Select a galaxy and the same thing happens one level down
+
+![One galaxy from far off, closer, and inside its dust and star clouds](docs/readme/03-galaxy-fly-in.jpg)
+
+Arms, dust lanes and star-forming clouds come from the galaxy's own gas and its past. Fly in and they stay
+there around you.
+
+### Then stars and their systems
+
+![The Solar System in the True view, with its belts](docs/readme/04-system.jpg)
+
+A system forms from the local mix of gas and metals. This one is the Solar System as measured, loaded from a
+pack. Make up your own and it is built the same way.
+
+### Then worlds
+
+![A blue ice giant, and a small cratered moon](docs/readme/05-worlds.jpg)
+
+A giant takes its colour from its own gases. A small moon is lumpy and cratered because of what hit it.
+
+### Then the ground under your feet
+
+![Standing on Mars beside a lander](docs/readme/06-ground.jpg)
+
+![Dawn over high mountains on a world with real measured heights](docs/readme/07-everest-dawn.jpg)
+
+Land anywhere and stand at human height. Every level is paid for by the one above.
+
+## All of that physics is yours to change
+
+![A physics flow in the app: blocks for a star's brightness and size, with the paper each comes from](docs/readme/08-physics-flow.jpg)
+
+Every number can answer "why?". The physics is held as blocks you can read, with the paper each one comes
+from, and you can change a block or add your own and watch the result reach everything below it.
+
+## A galaxy is no use unless you can get around it
+
+![The shipyard: a ship being put together from parts](docs/readme/09-shipyard.jpg)
+
+Design ships in the shipyard from parts, and fly them between worlds on courses worked out from the real
+positions of the planets.
+
+## Then play in it
+
+Share a campaign with your players, give each of them their own view, and run your game in a universe that has
+a real history behind it. Packs add real places, rules and craft. Star System Explorer 3 systems can be
+imported.
 
 ## Where it is today
 
