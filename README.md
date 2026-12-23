@@ -99,3 +99,5 @@ see `packs/traveller/LICENCE.md`.
 
 Free to use in videos, streams and teaching. Please credit "Made with Star System Explorer, starsystemx.com" in your
 end titles or description. This is a request, not a term of the licence.
+
+The Traveller pack is the exception: its data is for non-commercial use only (CC BY-NC 4.0).
