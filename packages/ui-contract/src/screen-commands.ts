@@ -83,6 +83,8 @@ export interface ScreenSeat {
   blend(from?: string, edit?: boolean): void;
   camera(address: string, move: CameraMove): Promise<void>;
   togglePhysics(): void;
+  /** Run a flow fresh for the world on the bench and show what it gave and how long it took; why not, in words. */
+  runFlow(flow?: string): Promise<Ran>;
   focus(what: "ruler" | "chart"): void;
   /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
   lookAtDate(when: string): Ran;
@@ -274,6 +276,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
     run: (s, a) => s.camera(str(a, "address"), a.move as CameraMove),
   },
   { id: "physics", words: "Between the chart and Physics (the flow editor and change requests).", args: [], keys: [{ key: "p" }], run: (s) => s.togglePhysics() },
+  {
+    id: "run_flow",
+    words: "Run a physics flow now for the world on the bench, and show its values and how long it took. It only looks: nothing is changed or kept.",
+    args: [text("flow", "The flow's id; left out: the one on the bench.", { optional: true })],
+    run: (s, a) => s.runFlow(opt(a, "flow")),
+  },
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },
   {
     id: "date",

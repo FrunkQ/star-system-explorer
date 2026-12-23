@@ -190,6 +190,22 @@ Run the stack's flow `flow` on `inputs` (each a value with an optional unit) and
 | `inputs` | map | required |  |
 | `world` | FlowWorld | optional | RB7: the world a flow that reads a climate is asked for. Its inputs of kind `climate.conditions` and `climate.key` are filled from it, so `inputs` holds only the flow's numbers. |
 | `at_s` | date (universe seconds) | optional | DM6: the campaign date the blocks are asked at (seconds on the campaign clock). A constant with a history on the sheet is read at that date; with none, the date changes nothing. Left out, the campaign's now. |
+| `start` | text | optional | CT1: the start point (`flow_starts`) this run is made for, such as `page.built`. The flow must declare it. Left out: it only runs here, because somebody asked. |
+| `thing` | text | optional | CT1: the address of the thing the run is for, so `flow_starts` can say when the flow last ran for it. |
+| `facts` | map | optional | CT1: with `start`, what is known of the thing, by fact name (a number with its unit, a flag or a text; `parent.` for its host's). The flow's own condition is asked of these and of the inputs, and a value whose condition does not hold is left out and said in `held`. |
+
+## `flow_starts`
+
+What starts each physics flow: the list of start points, in words, and for each flow of the stack the ones it starts at. A flow that starts at none runs only when somebody asks. With `thing` (an address), also when each flow last ran for it under the physics in force.
+
+- light, reads; needs seat; settling
+- Answers: `flow_starts`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `flow` | text | optional | One flow; left out, all of them. |
+| `thing` | text | optional | The address of the star or world to say the last run for. |
 
 ## `explain`
 

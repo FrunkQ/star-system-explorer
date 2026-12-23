@@ -12,10 +12,11 @@
 //! note is a report: nothing worked out ever reads it.
 
 use crate::{in_force, now, Physics};
+use sse_core::cbor::Value;
+use sse_core::predicate::{Said, Subject};
 use sse_core::{Quantity, Units};
-use sse_flow::{Context, Evaluation, Flow, InputValue, SourceLabel};
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use sse_flow::{Context, Evaluation, Flow, FlowDoc, InputValue, SourceLabel};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One start point.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -98,28 +99,109 @@ pub fn point(id: &str) -> Option<&'static StartPoint> {
     TABLE.iter().find(|p| p.id == id)
 }
 
-/// Why a flow's declared start points are not good ones, in words.
-pub fn problems(doc: &sse_flow::FlowDoc) -> Vec<String> {
+/// Why a flow's declared starts are not good ones, in words. `known` says
+/// whether a name is a fact.
+pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut out = vec![];
-    for (i, s) in doc.starts.iter().enumerate() {
-        if point(s).is_none() {
-            let known: Vec<&str> = TABLE.iter().map(|p| p.id).collect();
+    let mut given: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for s in &doc.starts {
+        if point(&s.at).is_none() {
+            let ids: Vec<&str> = TABLE.iter().map(|p| p.id).collect();
             out.push(format!(
-                "starts at {s:?}, which is no start point; they are {}",
-                known.join(", ")
+                "starts at {:?}, which is no start point; they are {}",
+                s.at,
+                ids.join(", ")
             ));
-        } else if s == ASKED {
+        } else if s.at == ASKED {
             out.push("a flow that runs only when asked declares no start point".into());
-        } else if doc.starts[..i].contains(s) {
-            out.push(format!("starts at {s} twice"));
+        }
+        for k in &s.gives {
+            if !doc.publishes.iter().any(|p| p.kind == *k) {
+                out.push(format!(
+                    "its start at {} gives {k}, which it does not publish",
+                    s.at
+                ));
+            }
+        }
+        for k in gives(doc, s) {
+            if !given.insert((s.at.as_str(), k)) {
+                out.push(format!("starts at {} twice for {k}", s.at));
+            }
+        }
+        if let Some(w) = &s.when {
+            if w.reads_tags() {
+                out.push(format!(
+                    "its start at {} reads a tag; physics starts on facts only",
+                    s.at
+                ));
+            }
+            for f in w.fields() {
+                let bare = f.strip_prefix("parent.").unwrap_or(f);
+                if !known(bare) && !doc.inputs.iter().any(|i| i.kind == bare) {
+                    out.push(format!(
+                        "its start at {} reads {f}, which is no fact and no input of the flow",
+                        s.at
+                    ));
+                }
+            }
         }
     }
     out
 }
 
+/// The kinds one start gives.
+fn gives<'a>(doc: &'a FlowDoc, s: &'a sse_flow::StartDoc) -> Vec<&'a str> {
+    if s.gives.is_empty() {
+        doc.publishes.iter().map(|p| p.kind.as_str()).collect()
+    } else {
+        s.gives.iter().map(String::as_str).collect()
+    }
+}
+
 /// Whether a flow declares `at`.
-pub fn declares(doc: &sse_flow::FlowDoc, at: &str) -> bool {
-    doc.starts.iter().any(|s| s == at)
+pub fn declares(doc: &FlowDoc, at: &str) -> bool {
+    doc.starts.iter().any(|s| s.at == at)
+}
+
+/// What a flow's starts at `at` say for one thing.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Verdict {
+    /// The kinds it gives there. Empty: the flow does not start for it.
+    pub gives: BTreeSet<String>,
+    /// The kinds held back, with why in words.
+    pub held: BTreeMap<String, String>,
+}
+
+/// Ask the flow's own conditions, instead of deciding for it (design 6A).
+/// `facts` are the thing's, by fact name; the flow's inputs count too, by
+/// kind.
+pub fn verdict(doc: &FlowDoc, at: &str, subject: &Subject, said: &dyn Said) -> Verdict {
+    let mut out = Verdict::default();
+    for s in doc.starts.iter().filter(|s| s.at == at) {
+        let why = s
+            .when
+            .as_ref()
+            .map_or_else(Vec::new, |w| w.unmet(subject, said));
+        for k in gives(doc, s) {
+            if why.is_empty() {
+                out.gives.insert(k.into());
+            } else {
+                out.held.insert(k.into(), why.join(" and "));
+            }
+        }
+    }
+    out
+}
+
+/// Facts said by their ids: what a caller with no fact table uses.
+pub struct ById;
+impl Said for ById {
+    fn name(&self, field: &str) -> String {
+        field.into()
+    }
+    fn unit(&self, _: &str) -> String {
+        String::new()
+    }
 }
 
 /// The kernel's own flow starting at `at` that publishes `kind`: the one a
@@ -197,15 +279,48 @@ pub fn started(
     Ok(held(flow, atoms))
 }
 
+/// One run at a start point: the values the flow's starts give there.
+pub struct Run<'a> {
+    ev: Option<Evaluation<'a>>,
+    pub verdict: Verdict,
+}
+
+impl Run<'_> {
+    /// A published value, when the flow's start gives it for this thing.
+    pub fn published(&self, kind: &str) -> Option<f64> {
+        self.verdict
+            .gives
+            .contains(kind)
+            .then(|| self.ev.as_ref()?.published(kind).map(|q| q.value))
+            .flatten()
+    }
+}
+
 impl Started {
     /// Run it on SI values by input name, for `thing` (an address, or empty
-    /// where the caller has none), and note that it ran.
+    /// where the caller has none), and note that it ran. The flow's own
+    /// condition decides: `facts` are what the caller knows of the thing
+    /// beside the inputs. Where nothing holds, nothing runs.
     pub fn run(
         &self,
         inputs: &BTreeMap<String, f64>,
+        facts: &[(&str, f64)],
         thing: &str,
-    ) -> Result<Evaluation<'_>, String> {
-        let ins = given(&self.flow, inputs);
+    ) -> Result<Run<'_>, String> {
+        let doc = &self.flow.doc;
+        let mut subject = Subject::default();
+        for i in &doc.inputs {
+            if let Some(v) = inputs.get(&i.name) {
+                subject.facts.insert(i.kind.clone(), Value::Float(*v));
+            }
+        }
+        for (k, v) in facts {
+            subject.facts.insert((*k).into(), Value::Float(*v));
+        }
+        let verdict = verdict(doc, self.at, &subject, &ById);
+        if verdict.gives.is_empty() {
+            return Ok(Run { ev: None, verdict });
+        }
         let ev = self
             .flow
             .eval(
@@ -214,11 +329,14 @@ impl Started {
                     kinds: &self.kinds,
                     units: &self.units,
                 },
-                &ins,
+                &given(&self.flow, inputs),
             )
             .map_err(|e| e.message)?;
-        note(&self.flow.doc.id, self.at, thing, None);
-        Ok(ev)
+        note(&doc.id, self.at, thing);
+        Ok(Run {
+            ev: Some(ev),
+            verdict,
+        })
     }
 }
 
@@ -252,26 +370,54 @@ pub struct Ran {
 /// never a growing store.
 const MOST_NOTES: usize = 4096;
 
-/// Flow id, start point and thing to its last run.
-pub(crate) type Notes = BTreeMap<(String, &'static str, String), Ran>;
+/// Flow id, start point and thing.
+type Key = (String, &'static str, String);
+
+/// The last run of each flow at each start point for each thing, and the
+/// ones of the call being answered, whose date is not yet said.
+#[derive(Default, Debug)]
+pub(crate) struct Notes {
+    ran: BTreeMap<Key, Ran>,
+    fresh: Vec<Key>,
+}
 
 /// Note that `flow` ran at `at` for `thing`, under the physics in force.
 /// Outside a kernel call there is nothing to report to, and a test that
 /// wants the notes puts a physics in force.
-pub fn note(flow: &str, at: &'static str, thing: &str, at_s: Option<i64>) {
+pub fn note(flow: &str, at: &'static str, thing: &str) {
     let Some(p) = now() else { return };
     let mut n = p.ran.lock().expect("notes lock");
-    if n.len() >= MOST_NOTES {
-        n.pop_first();
+    if n.ran.len() >= MOST_NOTES {
+        n.ran.pop_first();
     }
-    n.insert((flow.into(), at, thing.into()), Ran { at, at_s });
+    let key = (flow.to_string(), at, thing.to_string());
+    n.ran.insert(key.clone(), Ran { at, at_s: None });
+    if n.fresh.last() != Some(&key) && n.fresh.len() < MOST_NOTES {
+        n.fresh.push(key);
+    }
+}
+
+/// Put the date a call was asked at on what ran during it. `at_s` is worked
+/// out only when something ran.
+pub fn date_notes(p: &Physics, at_s: impl FnOnce() -> i64) {
+    let mut n = p.ran.lock().expect("notes lock");
+    if n.fresh.is_empty() {
+        return;
+    }
+    let at = at_s();
+    for k in std::mem::take(&mut n.fresh) {
+        if let Some(r) = n.ran.get_mut(&k) {
+            r.at_s = Some(at);
+        }
+    }
 }
 
 /// What is noted of `flow` for `thing` under `p`, one per start point.
-pub fn last_ran(p: &Arc<Physics>, flow: &str, thing: &str) -> Vec<Ran> {
+pub fn last_ran(p: &Physics, flow: &str, thing: &str) -> Vec<Ran> {
     p.ran
         .lock()
         .expect("notes lock")
+        .ran
         .iter()
         .filter(|((f, _, t), _)| f == flow && t == thing)
         .map(|(_, r)| r.clone())
@@ -280,10 +426,11 @@ pub fn last_ran(p: &Arc<Physics>, flow: &str, thing: &str) -> Vec<Ran> {
 
 /// Every (start point, flow) that ran under `p`: what the both-ways test
 /// holds against what the flows declare.
-pub fn all_ran(p: &Arc<Physics>) -> std::collections::BTreeSet<(String, String)> {
+pub fn all_ran(p: &Physics) -> BTreeSet<(String, String)> {
     p.ran
         .lock()
         .expect("notes lock")
+        .ran
         .keys()
         .map(|(f, at, _)| (at.to_string(), f.clone()))
         .collect()

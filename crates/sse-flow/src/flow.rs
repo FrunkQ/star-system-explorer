@@ -4,6 +4,7 @@
 use crate::decl::{AtomDecl, AtomRegistry, Call, DimRule, Env, Port};
 use crate::value::{Shape, Val};
 use serde::{Deserialize, Serialize};
+use sse_core::predicate::Predicate;
 use sse_core::{ContentHash, Dimension, Quantity, QuantityKind, Units};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -110,15 +111,80 @@ pub struct FlowDoc {
     pub publishes: Vec<PublishDoc>,
     #[serde(default)]
     pub tests: Vec<GoldenCase>,
-    /// CT1: what starts it, as ids of the one start point table
-    /// (`sse_physics::starts::TABLE`). Empty: only when somebody asks. Left
-    /// out when empty, so a flow that declares none keeps its hash.
+    /// CT1: what starts it. Empty: only when somebody asks. Left out when
+    /// empty, so a flow that declares none keeps its hash.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub starts: Vec<String>,
+    pub starts: Vec<StartDoc>,
     /// CT2: a user's own flow, run at its start points for every thing of a
     /// kind, its inputs read from that thing's facts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attach: Option<AttachDoc>,
+}
+
+/// CT1: one start of a flow, written as the start point's id alone or as
+/// `{at, when, gives}`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(from = "StartForm", into = "StartForm")]
+pub struct StartDoc {
+    /// An id of the one start point table (`sse_physics::starts::TABLE`).
+    pub at: String,
+    /// The condition, over the thing's facts and the flow's own inputs (by
+    /// kind); none: always.
+    pub when: Option<Predicate>,
+    /// The published kinds this start gives; none: all of them. So one flow
+    /// may give a world's temperature always and its radio only when it has
+    /// a magnetic field.
+    pub gives: Vec<String>,
+}
+
+impl StartDoc {
+    pub fn at(point: &str) -> Self {
+        StartDoc {
+            at: point.into(),
+            when: None,
+            gives: vec![],
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+enum StartForm {
+    Point(String),
+    Full {
+        at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Predicate>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        gives: Vec<String>,
+    },
+}
+
+impl From<StartForm> for StartDoc {
+    fn from(f: StartForm) -> Self {
+        match f {
+            StartForm::Point(at) => StartDoc {
+                at,
+                when: None,
+                gives: vec![],
+            },
+            StartForm::Full { at, when, gives } => StartDoc { at, when, gives },
+        }
+    }
+}
+
+impl From<StartDoc> for StartForm {
+    fn from(s: StartDoc) -> Self {
+        if s.when.is_none() && s.gives.is_empty() {
+            StartForm::Point(s.at)
+        } else {
+            StartForm::Full {
+                at: s.at,
+                when: s.when,
+                gives: s.gives,
+            }
+        }
+    }
 }
 
 /// CT2: what an attached flow runs for, and where its inputs come from.

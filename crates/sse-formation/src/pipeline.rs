@@ -9,7 +9,7 @@
 //! same explanation (and paper links) the flow editor shows.
 
 use crate::accrete::{self, Rule};
-use crate::early::{early_life, Envelope, WorldStart, M_EARTH_KG, R_EARTH_M};
+use crate::early::{early_life, WorldStart, M_EARTH_KG, R_EARTH_M};
 use crate::growth::{self, Growth};
 use crate::history::{FormationHistory, HistoryEvent};
 use crate::hurley::Fits;
@@ -190,7 +190,9 @@ fn heat_flow() -> std::sync::Arc<Started> {
     })
 }
 
-/// Run the planet-heat flow for one solid world.
+/// Run the planet-heat flow for one world. The flow's own start says which
+/// worlds it serves (CT1: solid ones, by the gas share of their mass); none
+/// for the others.
 pub fn world_heat(
     w: &WorldStart,
     age_gyr: f64,
@@ -206,14 +208,20 @@ pub fn world_heat(
         ("k40_rel".to_string(), k40_rel),
         ("r_process_rel".to_string(), r_process_rel),
     ]);
-    let ev = h.run(&ins, &w.address.to_string()).ok()?;
-    let until = ev.published("interior.active_geology_lifetime")?.value / GYR_S;
+    let ev = h
+        .run(
+            &ins,
+            &[("atmosphere.h2_envelope_fraction", w.envelope_fraction)],
+            &w.address.to_string(),
+        )
+        .ok()?;
+    let until = ev.published("interior.active_geology_lifetime")? / GYR_S;
     Some(WorldHeat {
         address: w.address.clone(),
         flow: h.flow.doc.id.clone(),
         age_gyr,
-        radiogenic_power_w: ev.published("interior.radiogenic_power")?.value,
-        heat_flow_w_m2: ev.published("interior.radiogenic_heat_flow")?.value,
+        radiogenic_power_w: ev.published("interior.radiogenic_power")?,
+        heat_flow_w_m2: ev.published("interior.radiogenic_heat_flow")?,
         active_geology_until_gyr: until,
         active_now: age_gyr < until,
     })
@@ -319,7 +327,7 @@ pub fn run(history: FormationHistory, block: Block) -> SystemRun {
     run.events = events;
     run
 }
-/// The heat flow for every solid world and the dated `geology-quiet` events.
+/// The heat flow for every world it starts for, and the dated `geology-quiet` events.
 fn heat_and_events(
     history: &FormationHistory,
     protos: &[crate::early::Protoplanet],
@@ -330,9 +338,6 @@ fn heat_and_events(
     let mut heat = vec![];
     let mut events = vec![];
     for (w, p) in worlds.iter().zip(protos) {
-        if w.envelope == Envelope::Giant {
-            continue;
-        }
         let age = (now_myr - p.formed_myr).max(0.0) / 1000.0;
         if let Some(hh) = world_heat(w, age, inh.k40_rel, inh.r_process_rel) {
             if hh.active_geology_until_gyr > 0.0 && hh.active_geology_until_gyr < 100.0 {

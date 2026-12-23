@@ -201,6 +201,18 @@
      "unit": "one"
     }
    ],
+   "facts": [
+    {
+     "fact": "body.mass",
+     "field": "mass_earth",
+     "unit": "m_earth"
+    },
+    {
+     "fact": "body.bulk_density",
+     "field": "density",
+     "scale": 1000
+    }
+   ],
    "outputs": [
     {
      "field": "flux",
@@ -224,10 +236,7 @@
      "kind": "planet.surface_temperature",
      "scale": 1,
      "unit": "K",
-     "digits": 3,
-     "except_tags": [
-      "class:planet/gas-giant"
-     ]
+     "digits": 3
     }
    ]
   }

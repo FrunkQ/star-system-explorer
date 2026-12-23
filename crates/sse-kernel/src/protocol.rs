@@ -328,6 +328,78 @@ pub struct FlowWorld {
     pub fixture: Option<String>,
 }
 
+/// CT1: one row of the closed list of start points.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StartPointRow {
+    pub id: String,
+    /// As a screen says it: "When a system is formed".
+    pub words: String,
+    /// What a flow there is run for: "each solid world".
+    pub runs_for: String,
+    /// Run by the screen (a page, a picture), not by the kernel's own work.
+    pub on_screen: bool,
+}
+
+/// CT1: where one flow starts, and when it last ran for the thing asked of.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowStartsRow {
+    pub flow: String,
+    /// Its starts, as the flow declares them; empty: runs only when asked.
+    pub starts: Vec<FlowStart>,
+    /// The kernel works these same steps out itself, without the flow.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub kernel_direct: bool,
+    /// The last run for the thing at each start point; none noted: empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<FlowRan>>", optional)]
+    pub ran: Vec<FlowRan>,
+}
+
+/// CT1: one start of a flow.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowStart {
+    /// The start point's id.
+    pub at: String,
+    /// For which things, in words; left out: all the point runs for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub when: Option<String>,
+    /// The same condition as data (the one condition language).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub condition: Option<serde_json::Value>,
+    /// The kinds this start gives; left out: all the flow publishes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub gives: Vec<String>,
+}
+
+/// CT1: one thing known of a world, for a flow's condition.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(untagged)]
+pub enum StartFact {
+    Flag(bool),
+    Text(String),
+    Number(InputSpec),
+}
+
+/// CT1: one noted run of a flow.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowRan {
+    /// The start point.
+    pub start: String,
+    /// The campaign date it was worked out for, seconds on the campaign clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at_s: Option<i64>,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AuthoredEdit {
@@ -657,6 +729,40 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// CT1: the start point (`flow_starts`) this run is made for, such as
+        /// `page.built`. The flow must declare it. Left out: it only runs
+        /// here, because somebody asked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        start: Option<String>,
+        /// CT1: the address of the thing the run is for, so `flow_starts` can
+        /// say when the flow last ran for it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        thing: Option<String>,
+        /// CT1: with `start`, what is known of the thing, by fact name (a
+        /// number with its unit, a flag or a text; `parent.` for its host's).
+        /// The flow's own condition is asked of these and of the inputs, and
+        /// a value whose condition does not hold is left out and said in
+        /// `held`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        facts: Option<BTreeMap<String, StartFact>>,
+    },
+    /// What starts each physics flow: the list of start points, in words, and
+    /// for each flow of the stack the ones it starts at. A flow that starts at
+    /// none runs only when somebody asks. With `thing` (an address), also when
+    /// each flow last ran for it under the physics in force.
+    #[op(light, reads, answers = "flow_starts")]
+    FlowStarts {
+        /// One flow; left out, all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        flow: Option<String>,
+        /// The address of the star or world to say the last run for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        thing: Option<String>,
     },
     /// How the stack's flow `flow` arrives at the quantity `kind` for `inputs`:
     /// the steps, the blocks and the values on the way, in words.
@@ -6010,6 +6116,15 @@ pub enum Response {
     Derived {
         values: BTreeMap<String, DerivedValue>,
         work_units: u32,
+        /// CT1: the kinds the flow's start holds back for this thing, each
+        /// with why in words.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+        held: BTreeMap<String, String>,
+    },
+    FlowStarts {
+        points: Vec<StartPointRow>,
+        flows: Vec<FlowStartsRow>,
     },
     Explanation {
         #[ts(type = "unknown")]

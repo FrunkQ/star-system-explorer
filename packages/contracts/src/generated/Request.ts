@@ -12,6 +12,7 @@ import type { InputSpec } from "./InputSpec";
 import type { JobSpec } from "./JobSpec";
 import type { ReferenceTile } from "./ReferenceTile";
 import type { SkyCone } from "./SkyCone";
+import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 
@@ -56,7 +57,34 @@ world?: FlowWorld,
  * at that date; with none, the date changes nothing. Left out, the
  * campaign's now.
  */
-at_s?: bigint, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
+at_s?: bigint, 
+/**
+ * CT1: the start point (`flow_starts`) this run is made for, such as
+ * `page.built`. The flow must declare it. Left out: it only runs
+ * here, because somebody asked.
+ */
+start?: string, 
+/**
+ * CT1: the address of the thing the run is for, so `flow_starts` can
+ * say when the flow last ran for it.
+ */
+thing?: string, 
+/**
+ * CT1: with `start`, what is known of the thing, by fact name (a
+ * number with its unit, a flag or a text; `parent.` for its host's).
+ * The flow's own condition is asked of these and of the inputs, and
+ * a value whose condition does not hold is left out and said in
+ * `held`.
+ */
+facts?: { [key in string]: StartFact }, } | { "op": "flow_starts", 
+/**
+ * One flow; left out, all of them.
+ */
+flow?: string, 
+/**
+ * The address of the star or world to say the last run for.
+ */
+thing?: string, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
 /**
  * RB7: as `derive`.
  */

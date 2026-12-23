@@ -3,7 +3,9 @@
   "id": "sse.base.planet-heat",
   "version": "0.1.0",
   "hook": "planet.heat",
-  "starts": ["system.formed"],
+  "starts": [
+    {"at": "system.formed", "when": {"if": "range", "field": "atmosphere.h2_envelope_fraction", "max": 0.5}}
+  ],
   "inputs": [
     { "name": "age", "kind": "body.age" },
     { "name": "mass", "kind": "body.mass" },

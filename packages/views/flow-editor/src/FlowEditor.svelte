@@ -9,26 +9,32 @@
 -->
 <script lang="ts">
   import {
+    PRESENT_S,
+    ageYears,
     benchRef,
     diffFlow,
     draftParam,
     draftParamValue,
     flowColumns,
     givenByWorld,
+    lastRan,
     paramText,
     publishedText,
     readable,
+    say,
+    startsWhen,
     tryDraft,
     type AtomInfo,
     type ChangesTried,
     type Derived,
     type Explanation,
     type FlowDoc,
+    type FlowStartsRead,
     type Json,
     type SystemScene,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
-  import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
+  import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendar, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -98,6 +104,24 @@
     const v = preview?.values.find((x) => x.flow === flow)?.values.find((x) => x.kind === kind)?.after;
     return v === undefined ? null : { value: v };
   };
+
+  // CT1: what starts this flow, and when it last ran for the world on the bench (the kernel's own note of it).
+  let starts = $state.raw<FlowStartsRead | null>(null);
+  const run = $derived(ws.flowRun?.flow === flow && ws.flowRun.thing === (bench?.thing ?? "") ? ws.flowRun : null);
+  let startsGen = 0;
+  $effect(() => {
+    void ws.revision;
+    void ws.flowRun;
+    const id = flow;
+    const thing = bench?.thing;
+    const g = ++startsGen;
+    session.flowStarts?.({ flow: id, ...(thing ? { thing } : {}) }).then((r) => g === startsGen && (starts = r.ok ? r.result : null));
+  });
+  const points = $derived(starts ? startsWhen(starts, flow) : []);
+  const kernelDirect = $derived(!!starts?.flows.find((f) => f.flow === flow)?.kernel_direct);
+  const last = $derived(starts ? lastRan(starts, flow) : null);
+  const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendar(ws.campaign_epoch_yr ?? ws.campaign_now_yr ?? ws.now_yr));
+  const lastWords = $derived(last ? dateWords(ageYears(last.at_s, ws.birth_s ?? PRESENT_S), calendar) : null);
 
   // A node whose block is a formula can be opened as a block page.
   let openable = $state<string | null>(null);
@@ -238,6 +262,18 @@
       </select>
       {#if doc}<span class="meta">v{doc.version} · from {inForce?.pack}</span>{/if}
       {#if !isBase}<Stamp kind="changed-physics" title="Published by the campaign's own physics pack" />{/if}
+    </div>
+    <div class="starts" aria-label="What starts this flow">
+      {#if points.length}
+        <span class="k">Starts when</span>
+        {#each points as p (p.id)}<span class="start" data-start={p.id} title="Runs for {p.runs_for}">{p.words}{#each p.when as w (w.words)}<span class="if">{w.gives.length ? `${w.gives.map(pretty).join(", ")}: ` : ""}if {w.words}</span>{/each}</span>{/each}
+        {#if kernelDirect}<span class="muted">The kernel runs these same steps directly.</span>{/if}
+      {/if}
+      {#if bench?.thing}
+        <span class="k">Last ran</span>
+        <span class="last" title={last ? last.words : undefined}>{run ? `now, in ${say(run.ms / 1000, "time").text}` : (lastWords ?? "not yet for this world")}</span>
+        <button type="button" class="run" onclick={() => ctx.runFlow?.(flow)}>Run now for this world</button>
+      {/if}
     </div>
     <div class="for">
       {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
@@ -385,6 +421,35 @@
   .muted {
     font-size: 12px;
     color: var(--sse-ink-muted);
+  }
+  .starts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .start {
+    padding: 2px 8px;
+    border: var(--sse-line) solid var(--sse-ink-faint);
+    font-size: 12px;
+  }
+  .if {
+    display: block;
+    max-width: 60ch;
+    color: var(--sse-ink-muted);
+  }
+  .last {
+    font-size: 13px;
+  }
+  .run {
+    font: inherit;
+    font-size: 13px;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: transparent;
+    color: var(--sse-ink);
+    cursor: pointer;
   }
   .who {
     font-family: var(--sse-font-display);

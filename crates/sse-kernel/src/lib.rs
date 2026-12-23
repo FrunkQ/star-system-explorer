@@ -217,6 +217,8 @@ mod star_elements;
 mod star_elements_tests;
 #[cfg(test)]
 mod starters_tests;
+#[cfg(test)]
+mod starts_tests;
 mod survey;
 mod sweep;
 #[cfg(test)]
@@ -978,10 +980,9 @@ pub fn error_kind(code: &str) -> &'static str {
         "already_adopted" | "already_imported" | "already_made" | "taken" | "grown_from_star" => {
             "conflict"
         }
-        "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
-        | "not_permitted" | "cannot_fly" | "too_many_tiles" | "nothing_to_fix" | "out_of_range" => {
-            "refused"
-        }
+        "not_started_here" | "not_enough" | "rules" | "capture_apart" | "voyage_too_far"
+        | "program_limit" | "not_permitted" | "cannot_fly" | "too_many_tiles"
+        | "nothing_to_fix" | "out_of_range" => "refused",
         "physics" | "eval" | "chronicle" | "record" | "look_ahead" | "internal" => "failed",
         // A pack catalogue that breaks its own rules (sse-catalogue's codes).
         c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
@@ -1777,6 +1778,7 @@ impl Kernel {
         #[cfg(debug_assertions)]
         let before = self.event_counts();
         let asked = req.op();
+        let asked_at = req.at_s();
         let r = sse_physics::with(&physics, c, || {
             sse_kept::with(&kept, ctx, || match self.dispatch(req) {
                 Ok(r) => r,
@@ -1797,6 +1799,8 @@ impl Kernel {
                 Err(r) => r,
             })
         });
+        // CT1: what ran for this call ran for the date it was asked at.
+        sse_physics::starts::date_notes(&physics, || self.asked_date(asked_at));
         #[cfg(debug_assertions)]
         if gate {
             self.gate_fact_names(before);
@@ -1883,15 +1887,19 @@ impl Kernel {
         {
             return None;
         }
-        let now = self
-            .universe
-            .as_ref()
-            .map_or_else(clock::present_s, |u| clock::campaign_now_s(&u.chronicle));
-        let at = match req.at_s() {
+        Some(self.asked_date(req.at_s()) as f64 / clock::JULIAN_YEAR_S / 1.0e9)
+    }
+
+    /// The date a call is asked at, seconds from the origin: its own `at_s`
+    /// (the far future meaning "now"), else the campaign's now.
+    fn asked_date(&self, at_s: Option<i64>) -> i64 {
+        match at_s {
             Some(s) if s < i64::MAX => s,
-            _ => now,
-        };
-        Some(at as f64 / clock::JULIAN_YEAR_S / 1.0e9)
+            _ => self
+                .universe
+                .as_ref()
+                .map_or_else(clock::present_s, |u| clock::campaign_now_s(&u.chronicle)),
+        }
     }
 
     /// Carry out an applied intent: a built-in becomes its kernel request

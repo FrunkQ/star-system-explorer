@@ -120,7 +120,19 @@ export interface DeriveRef {
   inputs: Record<string, InputValue>;
   /** RB7: the world a flow that reads a climate is asked for. */
   world?: NonNullable<Ask<"derive">["world"]>;
+  /** CT1: the start point this run is made for (the flow must declare it); left out, it runs because somebody asked. */
+  start?: string;
+  /** CT1: the address of the thing it runs for, so the flow editor can say when it last ran. */
+  thing?: string;
+  /** CT1: with `start`, what is known of the thing by fact name, for the flow's own condition. */
+  facts?: NonNullable<Ask<"derive">["facts"]>;
 }
+
+/** The kernel's `derive` for a ref: a "why?" is one too, and carries more than the op takes. */
+const deriveAsk = (r: DeriveRef) => ({ op: "derive" as const, flow: r.flow, inputs: r.inputs, ...(r.world ? { world: r.world } : {}), ...(r.start ? { start: r.start } : {}), ...(r.thing ? { thing: r.thing } : {}), ...(r.facts ? { facts: r.facts } : {}) });
+
+/** CT1: the start points in words, and where each flow starts (kernel `flow_starts`). */
+export type FlowStartsRead = Extract<Answer<"flow_starts">, { type: "flow_starts" }>;
 
 export interface Derived {
   /** SI value. */
@@ -597,8 +609,10 @@ export interface ViewSession {
   kernelVersion(): Promise<string>;
   /** The kernel's identity: crate version, build id and generator epoch (which universe a seed makes). */
   kernelIdentity(): Promise<KernelIdentity>;
-  /** Derived values of a flow (read only; no event). */
-  derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived> } | { ok: false; message: string }>;
+  /** Derived values of a flow (read only; no event). `held`: the kinds its start holds back for this thing, with why. */
+  derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived>; held?: Record<string, string> } | { ok: false; message: string }>;
+  /** What starts each flow, and when it last ran for a thing (kernel `flow_starts`). Read only. */
+  flowStarts?(ask: Omit<Ask<"flow_starts">, "op">): Promise<{ ok: true; result: FlowStartsRead } | { ok: false; message: string }>;
   /** Why one derived quantity has its value. */
   explain(ref: DeriveRef, kind: string): Promise<{ ok: true; explanation: Explanation } | { ok: false; message: string }>;
   /** Flows the loaded pack stack offers. */
@@ -1218,7 +1232,7 @@ export class Session implements ViewSession {
       const p: Probe = {
         stack: () => info,
         async derive(ref) {
-          const r = await call(client, { op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
+          const r = await call(client, deriveAsk(ref));
           return r.type === "derived" ? { ok: true as const, values: r.values as Record<string, Derived> } : { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
         },
         async nameSample(ask) {
@@ -1248,8 +1262,14 @@ export class Session implements ViewSession {
   }
 
   async derive(ref: DeriveRef) {
-    const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
-    if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
+    const r = await this.#call(deriveAsk(ref));
+    if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived>, ...(r.held ? { held: r.held as Record<string, string> } : {}) };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async flowStarts(ask: Omit<Ask<"flow_starts">, "op">) {
+    const r = await this.#call({ op: "flow_starts", ...ask });
+    if (r.type === "flow_starts") return { ok: true as const, result: r as unknown as FlowStartsRead };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 

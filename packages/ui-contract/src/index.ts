@@ -17,7 +17,7 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
-export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, FlowStartsRead, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, publishedText, siText } from "./physics.ts";
 export { declineRequest, benchRef, givenByWorld, readable } from "./physics-edit.ts";
 export * from "./changes.ts";
@@ -256,6 +256,7 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
+export { ASKED, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
 export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";
 // One units engine (ED1a): every figure said and read back the same way.

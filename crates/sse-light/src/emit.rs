@@ -190,10 +190,11 @@ pub fn describe(
             _ => Some((s, a.w_m2)),
         })
         .map(|(s, _)| s);
-    let (moment, distance) = match wind_from {
-        Some(s) => (c.magnetic_moment_a_m2.max(0.0), s.distance_m),
-        None => (0.0, 1.0),
-    };
+    // The flow's own start says when a body has a magnetosphere (CT1): a
+    // field, and a wind to hold off, which comes with the light. The
+    // distance of a body nothing lights is never read then.
+    let moment = c.magnetic_moment_a_m2.max(0.0);
+    let distance = wind_from.map_or(1.0, |s| s.distance_m);
     let ins = BTreeMap::from([
         ("flux".to_string(), insolation),
         ("albedo".to_string(), c.bond_albedo.clamp(0.0, 1.0)),
@@ -204,9 +205,9 @@ pub fn describe(
     ]);
     let ev = model
         .emission
-        .run(&ins, &c.address)
+        .run(&ins, &[], &c.address)
         .map_err(|e| format!("{}: emission flow: {e}", c.address))?;
-    let get = |k: &str| ev.published(k).map(|q| q.value).unwrap_or(0.0);
+    let get = |k: &str| ev.published(k).unwrap_or(0.0);
     let facts = EmissionFacts {
         insolation_w_m2: insolation,
         internal_flux_w_m2: internal,

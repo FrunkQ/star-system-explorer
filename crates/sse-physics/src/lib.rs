@@ -187,7 +187,7 @@ impl Physics {
             blocks,
             memo: Mutex::new(BTreeMap::new()),
             hash,
-            ran: Mutex::new(BTreeMap::new()),
+            ran: Mutex::default(),
         }
     }
 

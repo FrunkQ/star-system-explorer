@@ -133,9 +133,8 @@ impl Model {
             ("metallicity".to_string(), sse_atoms::hurley::Z_SUN),
             ("age".to_string(), sys.age_gyr * GYR_S),
         ]);
-        let ev = self.star.run(&ins, "")?;
+        let ev = self.star.run(&ins, &[], "")?;
         ev.published("star.luminosity")
-            .map(|x| x.value)
             .ok_or("no luminosity".into())
     }
 
@@ -189,8 +188,8 @@ impl Model {
         let mass = c.mass_me * M_EARTH;
         let radius = r_re * R_EARTH;
         let ins = BTreeMap::from([("mass".to_string(), mass), ("radius".to_string(), radius)]);
-        let bulk = self.bulk.run(&ins, "")?;
-        let pick = |e: &sse_flow::Evaluation, k: &str| e.published(k).map(|x| x.value);
+        let bulk = self.bulk.run(&ins, &[], "")?;
+        let pick = |e: &starts::Run, k: &str| e.published(k);
         let rho = pick(&bulk, "body.bulk_density").ok_or("no density")?;
         let g = pick(&bulk, "body.surface_gravity").ok_or("no gravity")?;
         let v_esc = pick(&bulk, "body.escape_velocity").ok_or("no escape velocity")?;
@@ -205,7 +204,7 @@ impl Model {
             ("albedo".to_string(), c.albedo),
             ("optical_depth".to_string(), tau),
         ]);
-        let clim = self.climate.run(&ins, "")?;
+        let clim = self.climate.run(&ins, &[], "")?;
         let teq = pick(&clim, "planet.equilibrium_temperature").ok_or("no teq")?;
         let tsurf = pick(&clim, "planet.surface_temperature").ok_or("no tsurf")?;
 

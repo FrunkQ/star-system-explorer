@@ -138,17 +138,23 @@ impl B {
             }
             Predicate::Range {
                 field,
+                above,
+                below,
                 min,
                 max,
                 margin,
             } => {
                 let r = self.read(field, "number");
                 let mut cfg = serde_json::Map::new();
-                if let Some(x) = min {
-                    cfg.insert("min".into(), json!(x));
-                }
-                if let Some(x) = max {
-                    cfg.insert("max".into(), json!(x));
+                for (k, v) in [
+                    ("min", min),
+                    ("max", max),
+                    ("above", above),
+                    ("below", below),
+                ] {
+                    if let Some(x) = v {
+                        cfg.insert(k.into(), json!(x));
+                    }
                 }
                 if *margin != 0.0 {
                     cfg.insert("margin".into(), json!(margin));

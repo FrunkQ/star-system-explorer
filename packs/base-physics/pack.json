@@ -217,7 +217,41 @@
           }
         ],
         "starts": [
-          "picture.drawn"
+          {
+            "at": "picture.drawn",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "body.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.radius",
+                  "if": "range"
+                },
+                {
+                  "field": "body.rotation_period",
+                  "if": "has"
+                },
+                {
+                  "if": "not",
+                  "p": {
+                    "field": "body.rotation_period",
+                    "if": "is",
+                    "value": 0
+                  }
+                },
+                {
+                  "above": 0,
+                  "field": "body.moment_of_inertia_factor",
+                  "if": "range"
+                }
+              ]
+            }
+          }
         ],
         "tests": [
           {
@@ -372,7 +406,44 @@
           }
         ],
         "starts": [
-          "picture.drawn"
+          {
+            "at": "picture.drawn",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "field": "spin.host_locked",
+                  "if": "is",
+                  "value": true
+                },
+                {
+                  "above": 0,
+                  "field": "body.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.radius",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.moment_of_inertia_factor",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "parent.body.mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.semi_major_axis",
+                  "if": "range"
+                }
+              ]
+            }
+          }
         ],
         "tests": [
           {
@@ -1027,7 +1098,59 @@
         ],
         "starts": [
           "world.placed",
-          "page.built"
+          {
+            "at": "page.built",
+            "gives": [
+              "planet.insolation",
+              "planet.equilibrium_temperature"
+            ]
+          },
+          {
+            "at": "page.built",
+            "gives": [
+              "planet.surface_temperature"
+            ],
+            "when": {
+              "if": "any",
+              "of": [
+                {
+                  "field": "atmosphere.h2_envelope_fraction",
+                  "if": "range",
+                  "max": 0.001
+                },
+                {
+                  "if": "all",
+                  "of": [
+                    {
+                      "if": "not",
+                      "p": {
+                        "field": "atmosphere.h2_envelope_fraction",
+                        "if": "has"
+                      }
+                    },
+                    {
+                      "if": "not",
+                      "p": {
+                        "if": "all",
+                        "of": [
+                          {
+                            "above": 5.972e+25,
+                            "field": "body.mass",
+                            "if": "range"
+                          },
+                          {
+                            "below": 2500,
+                            "field": "body.bulk_density",
+                            "if": "range"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
         ],
         "tests": [
           {
@@ -1235,7 +1358,14 @@
           }
         ],
         "starts": [
-          "system.formed"
+          {
+            "at": "system.formed",
+            "when": {
+              "field": "atmosphere.h2_envelope_fraction",
+              "if": "range",
+              "max": 0.5
+            }
+          }
         ],
         "tests": [
           {

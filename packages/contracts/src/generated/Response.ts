@@ -6,12 +6,14 @@ import type { DerivedValue } from "./DerivedValue";
 import type { EventSummary } from "./EventSummary";
 import type { FateEvent } from "./FateEvent";
 import type { FateSnapshot } from "./FateSnapshot";
+import type { FlowStartsRow } from "./FlowStartsRow";
 import type { FlowValues } from "./FlowValues";
 import type { NodeFace } from "./NodeFace";
 import type { OpInfo } from "./OpInfo";
 import type { Problem } from "./Problem";
 import type { SetReport } from "./SetReport";
 import type { StackAdopted } from "./StackAdopted";
+import type { StartPointRow } from "./StartPointRow";
 import type { TierDef } from "./TierDef";
 import type { ValueChange } from "./ValueChange";
 
@@ -37,7 +39,12 @@ adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: 
  * A freely typed tag (`tag.<name>`) the stack did not declare: it
  * joined the campaign's own tags (TG1).
  */
-declared_tag?: string, } | { "type": "history", events: Array<EventSummary>, } | { "type": "state_hash", hash: string, } | { "type": "derived", values: { [key in string]: DerivedValue }, work_units: number, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
+declared_tag?: string, } | { "type": "history", events: Array<EventSummary>, } | { "type": "state_hash", hash: string, } | { "type": "derived", values: { [key in string]: DerivedValue }, work_units: number, 
+/**
+ * CT1: the kinds the flow's start holds back for this thing, each
+ * with why in words.
+ */
+held?: { [key in string]: string }, } | { "type": "flow_starts", points: Array<StartPointRow>, flows: Array<FlowStartsRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
 /**
  * The raw u64 as 16 hex digits (JSON numbers cannot hold it exactly).
  */

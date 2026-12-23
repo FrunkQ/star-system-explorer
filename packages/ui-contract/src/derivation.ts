@@ -7,7 +7,8 @@
 // display happens here.
 import type { Json } from "./json.ts";
 import type { SceneFact, SceneSubject, SystemScene } from "./scene.ts";
-import type { InputValue, ViewSession } from "./session.ts";
+import type { DeriveRef, InputValue, ViewSession } from "./session.ts";
+import { PAGE_BUILT } from "./flow-starts.ts";
 import { numberOf, type SheetRef } from "./sheet.ts";
 
 export interface InputBinding {
@@ -31,14 +32,24 @@ export interface OutputBinding {
   scale: number | SheetRef;
   unit: string;
   digits: number;
-  /** Not derived for subjects with any of these tags (e.g. no surface temperature for a gas giant). */
-  except_tags?: string[];
+}
+
+/** CT1: a fact the flow's own condition may read, from what the scene shows of the subject. */
+export interface FactBinding {
+  /** The kernel's fact name (`body.mass`). */
+  fact: string;
+  field: string;
+  /** Kernel unit id the shown value is in, or the SI size of one shown unit. */
+  unit?: string;
+  scale?: number | SheetRef;
 }
 
 export interface DerivationRule {
   applies_to: string;
   flow: string;
   inputs: InputBinding[];
+  /** What the scene knows of the subject beside the inputs, for the flow's own condition. One it lacks is left out. */
+  facts?: FactBinding[];
   outputs: OutputBinding[];
 }
 
@@ -98,6 +109,16 @@ function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | 
   return out;
 }
 
+/** The rule's facts the scene has a number for. */
+function bindFacts(rule: DerivationRule, s: SceneSubject): NonNullable<DeriveRef["facts"]> {
+  const out: NonNullable<DeriveRef["facts"]> = {};
+  for (const b of rule.facts ?? []) {
+    const v = s.facts.find((x) => x.field === b.field)?.value;
+    if (typeof v === "number") out[b.fact] = { value: v * numberOf(b.scale ?? 1), ...(b.unit ? { unit: b.unit } : {}) };
+  }
+  return out;
+}
+
 /** Ask the kernel for every derived fact the document names; returns a new scene. */
 export async function deriveScene(session: Pick<ViewSession, "derive" | "stack">, scene: SystemScene, doc: DerivationDoc): Promise<SystemScene> {
   // The star is derived first so its derived facts (luminosity now) can feed its planets.
@@ -110,13 +131,12 @@ export async function deriveScene(session: Pick<ViewSession, "derive" | "stack">
     for (const rule of doc.rules.filter((r) => r.applies_to === s.kind)) {
       const inputs = bindInputs(rule, cur, star, scene.now_yr);
       if (typeof inputs === "string") continue;
-      const ref = { flow: rule.flow, inputs };
-      const r = await session.derive(ref);
+      const r = await session.derive({ flow: rule.flow, inputs, start: PAGE_BUILT, thing: cur.address, facts: bindFacts(rule, cur) });
       if (!r.ok) continue;
       const facts = [...cur.facts];
       for (const o of rule.outputs) {
         const d = r.values[o.kind];
-        if (!d || o.except_tags?.some((t) => cur.tags.includes(t))) continue;
+        if (!d) continue;
         const v = d.value / numberOf(o.scale);
         const text = sig(v, o.digits);
         const fact: SceneFact = {

@@ -20,17 +20,17 @@ export function declineRequest(ws: Workspace, id: string): void {
  * A sample system is a picture the kernel holds no worlds for, so there Earth
  * stands in, and says so.
  */
-export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: FlowDoc): { ref: DeriveRef; label: string } | null {
-  if (ws.bench?.flow === flow && ws.bench.ref) return { ref: ws.bench.ref, label: ws.bench.label ?? "" };
+export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: FlowDoc): { ref: DeriveRef; label: string; thing?: string } | null {
+  if (ws.bench?.flow === flow && ws.bench.ref) return { ref: ws.bench.ref, label: ws.bench.label ?? "", ...(ws.bench.thing ? { thing: ws.bench.thing } : {}) };
   const subjects = [...scene.subjects].sort((a, b) => Number(b.address === ws.selection) - Number(a.address === ws.selection));
   for (const s of subjects) {
     const f = s.facts.find((x) => x.why?.flow === flow);
-    if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label };
+    if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label, thing: s.address };
   }
   if (doc?.inputs.length && doc.inputs.every(givenByWorld)) {
     if (scene.fixture) return { ref: { flow, inputs: {}, world: { fixture: "Earth" } }, label: "Earth, as an example" };
     const w = subjects.find((s) => s.address === ws.selection && s.orbit && s.kind !== "star") ?? scene.subjects.find((s) => s.kind === "planet");
-    if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label };
+    if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label, thing: w.address };
   }
   return null;
 }
