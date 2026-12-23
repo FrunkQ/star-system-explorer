@@ -115,6 +115,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
   const uDiscAxes = uniform(new Vector4(0, 1, -1, 1)); // ln r first and last node, b sin i sin α / r first and last
   const uDiscN = uniform(new Vector2(1, 1)); // nodes along each
   const uDiscCh = uniform(new Vector2(0, 1)); // which texel channel holds 1 + z, which T⁴
+  const uFarBend = uniform(0); // the kernel's weak-field bend past the table, times b
   const uOrders = uniform(2);
   const uSkyGain = uniform(0);
   const uPatchHalf = uniform(0.05);
@@ -157,7 +158,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
   const turnOf = (b: N): N => {
     const [i0, i1, fr] = rowPair(rowOf(b));
     const a = cellAt(i0, float(3));
-    return select(b.greaterThan(B_MAX), float(4).div(b), a.add(cellAt(i1, float(3)).sub(a).mul(fr)));
+    return select(b.greaterThan(B_MAX), uFarBend.div(b), a.add(cellAt(i1, float(3)).sub(a).mul(fr)));
   };
   // A band's brightness at a seen temperature, relative to its brightest: 10^(log − top), from two texels.
   const bandAt = (logT: N) => {
@@ -327,6 +328,7 @@ export function holePicture({ renderer, backend }: StageDevice): HolePicture {
       uHalf.value = f.view.half;
       uTurning.value = f.view.turning;
       uAspect.value = w / h;
+      uFarBend.value = f.table.far_bend;
       uOrders.value = f.orders;
       uSkyGain.value = f.sky ? f.skyGain / skyScale : 0;
       if (f.disc) {

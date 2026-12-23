@@ -380,3 +380,17 @@ fn a_members_temperature_reads_its_own_albedo() {
     }
     assert!(brighter > 0, "some members bright enough to tell");
 }
+
+/// RB8: how fast small bodies meet is the encounter speed block, and it is
+/// what the grinding uses.
+#[test]
+fn an_edit_to_the_encounter_speed_block_reaches_the_belts() {
+    let read = || crate::member::encounter_speed(2.7, 0.15, 0.13, 1.0);
+    let v = read();
+    assert!(
+        (2_000.0..7_000.0).contains(&v),
+        "main belt bodies meet at about 5 km/s, got {v}"
+    );
+    let edited = sse_physics::probe::scaled("sse.dust.encounter_speed", 1.5, read);
+    assert!((edited / v - 1.5).abs() < 1e-12);
+}

@@ -115,6 +115,14 @@ impl Atom for InForce {
     fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
         self.inner.eval_into(inputs, self.settings(params), out)
     }
+    fn eval_many(
+        &self,
+        inputs: &[&[f64]],
+        params: &[f64],
+        out: &mut [f64],
+    ) -> Result<(), AtomError> {
+        self.inner.eval_many(inputs, self.settings(params), out)
+    }
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
         self.inner.eval_typed(inputs, self.settings(params), cx)
     }
@@ -136,6 +144,24 @@ impl Atom for InForce {
     }
 }
 
+/// RB8: a code block that loops over another block runs that block as this
+/// library has it, never a copy of its law. `only` names the one law that
+/// changed; none hands over every law.
+pub(crate) fn run_laws_in_force(by_id: &mut BTreeMap<String, Arc<dyn Atom>>, only: Option<&str>) {
+    for (id, law) in sse_atoms::loops::LOOPS {
+        if only.is_some_and(|o| o != *law) {
+            continue;
+        }
+        let (Some(block), Some(law)) = (by_id.get(*id), by_id.get(*law)) else {
+            continue;
+        };
+        let decl = block.decl().clone();
+        if let Some(a) = sse_atoms::loops::over(id, law.clone()) {
+            by_id.insert(id.to_string(), Arc::new(InForce::new(a, decl)));
+        }
+    }
+}
+
 /// A block of the library in force, handed to a registry (which owns boxes).
 struct Shared(Arc<dyn Atom>);
 
@@ -148,6 +174,14 @@ impl Atom for Shared {
     }
     fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
         self.0.eval_into(inputs, params, out)
+    }
+    fn eval_many(
+        &self,
+        inputs: &[&[f64]],
+        params: &[f64],
+        out: &mut [f64],
+    ) -> Result<(), AtomError> {
+        self.0.eval_many(inputs, params, out)
     }
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {
         self.0.eval_typed(inputs, params, cx)
@@ -376,6 +410,7 @@ impl Blocks {
             }
             by_id.insert(id, Arc::new(InForce::new(inner, decl)));
         }
+        run_laws_in_force(&mut by_id, None);
         // ER3c: new workings, each compiled against the library before any
         // new working (so one new working never runs another's).
         let mut workings = vec![];
@@ -416,6 +451,9 @@ impl Blocks {
         }
         if !issues.is_empty() {
             return Err(issues);
+        }
+        if !workings.is_empty() {
+            run_laws_in_force(&mut by_id, None);
         }
         let worked: Vec<(&str, &str, Option<ContentHash>)> = workings
             .iter()

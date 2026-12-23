@@ -28,7 +28,7 @@
 
 use crate::chemistry::ThermoTable;
 use serde::{Deserialize, Serialize};
-use sse_atoms::chem::{standard_gibbs_at, R_GAS};
+use sse_atoms::chem::R_GAS;
 use sse_core::math as m;
 use std::collections::BTreeMap;
 
@@ -130,7 +130,11 @@ pub fn disequilibrium(
         let s = table
             .species(id)
             .ok_or_else(|| format!("unknown species {id}"))?;
-        Ok(standard_gibbs_at(s.dgf_kj * 1000.0, s.dhf_kj * 1000.0, t_k))
+        sse_physics::run(
+            "sse.chem.standard_gibbs_at_temperature",
+            &[s.dgf_kj * 1000.0, s.dhf_kj * 1000.0, t_k],
+        )
+        .map(|g| g[0])
     };
     let mut basis: Vec<(String, Vec<(String, f64)>)> = vec![];
     for r in &p.reactions {

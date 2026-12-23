@@ -158,6 +158,26 @@ pub trait Atom: Send + Sync {
         out.copy_from_slice(&v);
         Ok(())
     }
+    /// The first output at many places, one per place of `out`: each input is
+    /// a list with a number per place, or one number for them all. The same
+    /// bits as asking [`Atom::eval`] place by place, which is what this does;
+    /// formula blocks override it to run each step down the whole list (RB8,
+    /// for a kernel loop that asks a block at every depth of a column).
+    fn eval_many(
+        &self,
+        inputs: &[&[f64]],
+        params: &[f64],
+        out: &mut [f64],
+    ) -> Result<(), AtomError> {
+        let mut x: Vec<f64> = inputs.iter().map(|l| l[0]).collect();
+        for (i, o) in out.iter_mut().enumerate() {
+            for (x, l) in x.iter_mut().zip(inputs) {
+                *x = if l.len() == 1 { l[0] } else { l[i] };
+            }
+            *o = self.eval(&x, params)?[0];
+        }
+        Ok(())
+    }
     /// Typed evaluation (logic and engine blocks). The default reads numbers
     /// and calls `eval`, so physics atoms need nothing new.
     fn eval_typed(&self, inputs: &[Val], params: &[f64], cx: &mut Call) -> Result<Out, AtomError> {

@@ -1,6 +1,6 @@
 [
   {
-    "digest": "3d96d1c679b9476ad906e8f9eb5361b8fb21e2dbfcf9ed376b0e43bb0d2f5606",
+    "digest": "36993193f3ccee5b3b4deaf57cefe669bd44f8164f631f9bc2e407b0a2e761ef",
     "story": [
       {
         "age_myr": 0.0,
@@ -131,7 +131,7 @@
     "system": "u:g0/patch:9:solar/cohort:0/sys:0"
   },
   {
-    "digest": "8665a940b979e071eed6bce8d89320d9fff9d0382190a27db03fb9cf3ebcb053",
+    "digest": "f4d6ab594d964e5d9d34bd825df1e3e50f365aa64e789067d9d2121fc4d8996f",
     "story": [
       {
         "age_myr": 0.0,
@@ -187,7 +187,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:0"
   },
   {
-    "digest": "56c012f63e0da4b26f28f4ebdba18f7804772136013399aea768a249a0953eb2",
+    "digest": "c8492a4ad5e548b7519ae83e987f27c6de947db6be3380edbb59526a9415375a",
     "story": [
       {
         "age_myr": 0.0,
@@ -238,7 +238,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:1"
   },
   {
-    "digest": "4f87a6388a3881ab1c0af1900e684d070bc671eeb3844af51976a1329ffecf14",
+    "digest": "919775fe762fff5ec29ddd444cdcd38399388771b465f3dc9c5adfbb05075358",
     "story": [
       {
         "age_myr": 0.0,
@@ -371,12 +371,12 @@
         "kind": "planetary_nebula"
       },
       {
-        "age_myr": 11278.576790746692,
+        "age_myr": 11278.576828881347,
         "from": "ageing",
         "kind": "cooling_colour"
       },
       {
-        "age_myr": 11774.590155110513,
+        "age_myr": 11774.591035193047,
         "from": "ageing",
         "kind": "cooling_colour"
       },

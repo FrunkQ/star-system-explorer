@@ -12,7 +12,6 @@
 //! interior); so is the air. Field history (`read_field_history`) waits on MF3.
 
 use serde::{Deserialize, Serialize};
-use sse_atoms::field as fb;
 use sse_atoms::light::MU0;
 use sse_core::math as m;
 use sse_core::quantity::consts::{DAY, JULIAN_YEAR};
@@ -171,8 +170,6 @@ pub struct MoonOrbit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Air pressure at the induced boundary over the wind's ram pressure.
-    pub ionopause_k: f64,
     /// The wind's gusts: ram pressure from `gust[0]` to `gust[1]` times its
     /// mean (the Sun's wind varies by about this much).
     pub gust: [f64; 2],
@@ -194,7 +191,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            ionopause_k: 1.0,
             gust: [0.25, 4.0],
             free_space_dose_msv_day: 1.84,
             belts: BeltSettings::default(),
@@ -425,6 +421,11 @@ pub(crate) fn constant(id: &str) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
+/// A block's first answer, with its settings in force.
+fn one(id: &str, x: &[f64]) -> Result<f64, String> {
+    Ok(sse_physics::run(id, x)?[0])
+}
+
 fn radii(x: f64, r: f64) -> String {
     format!("{:.1} of its radii", x / r)
 }
@@ -502,7 +503,10 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
     if b.moment_a_m2 > 0.0 {
         let s = if inside {
             used.push("sse.field.standoff_in_field");
-            fb::standoff_in_field(b.moment_a_m2, outside_b, plasma)
+            one(
+                "sse.field.standoff_in_field",
+                &[b.moment_a_m2, outside_b, plasma],
+            )?
         } else {
             nose_of(b.moment_a_m2, &b.wind, 1.0)?
         };
@@ -515,12 +519,15 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
     // Air.
     if let Some(a) = &b.air {
         used.push("sse.field.ionopause_altitude");
-        let h = fb::ionopause_altitude(
-            a.surface_pressure_pa,
-            a.scale_height_m,
-            outside_pressure,
-            set.ionopause_k,
-        );
+        // An air of unknown height (no gas named) stops the wind at the ground.
+        let h = if a.scale_height_m > 0.0 {
+            one(
+                "sse.field.ionopause_altitude",
+                &[a.surface_pressure_pa, a.scale_height_m, outside_pressure],
+            )?
+        } else {
+            0.0
+        };
         candidates.push(Obstacle {
             kind: "air".into(),
             standoff_m: r + h,
@@ -548,7 +555,7 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         None
     } else {
         used.push("sse.field.shue_flaring");
-        Some(fb::shue_alpha(ram, b.wind.bz_t))
+        Some(one("sse.field.shue_flaring", &[ram, b.wind.bz_t])?)
     };
     // Induction.
     let mut induced = vec![];
@@ -556,16 +563,16 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         if h.varying_field_t > 0.0 && h.varying_period_s > 0.0 {
             used.push("sse.induction.response");
             for l in &b.layers {
-                let a = fb::induction_amplitude(
-                    l.conductivity_s_m,
-                    l.thickness_m,
-                    l.outer_radius_m,
-                    h.varying_period_s,
-                );
-                let delta = fb::skin_depth(
-                    l.conductivity_s_m.max(1e-30),
-                    2.0 * m::PI / h.varying_period_s,
-                );
+                let answer = sse_physics::run(
+                    "sse.induction.response",
+                    &[
+                        l.conductivity_s_m,
+                        l.thickness_m,
+                        l.outer_radius_m,
+                        h.varying_period_s,
+                    ],
+                )?;
+                let (a, delta) = (answer[0], answer[1]);
                 // Induced dipole: B_ind at the pole = A B_vary / 2 ... moment = −A B 2π r³ / μ₀.
                 let moment = a
                     * h.varying_field_t

@@ -177,7 +177,7 @@ fn forbidden_eye_gain() -> f64 {
 /// of them has.
 pub fn glow_bound_w(address: &str, q: f64, t_max_k: f64) -> Result<f64, String> {
     let mut balmer_only = LightDescription::new(address);
-    balmer(&mut balmer_only, q);
+    balmer(&mut balmer_only, q)?;
     Ok(lines_bound_w(&balmer_only)
         + q * HEAT_KT
             * sse_physics::constant_or_base("k_B").ok_or("the sheet has no k_B")?
@@ -237,7 +237,7 @@ pub fn region_if(
     let n0 = set.clump_h_m3.max(p.ambient_h_m3);
     let cloud_kg = p.cluster_msun.max(0.0) * MSUN_KG / set.efficiency.clamp(1e-3, 1.0);
     let r_cloud = m::cbrt(3.0 * cloud_kg / (4.0 * m::PI * nb::MU_H * nb::M_H * n0));
-    let r_s = nb::stromgren_radius(q, n0);
+    let r_s = crate::stromgren_m(q, n0)?;
     // The expansion is the block's (its sound speed is the block's model).
     let r = sse_physics::run("sse.nebula.spitzer_radius", &[r_s, age.max(0.0)])?[0];
     // Inside the cloud the glow is the expanding sphere, its density set by
@@ -250,7 +250,7 @@ pub fn region_if(
         (r, n_i, (mass_of(r, n0) - mass_of(r, n_i)).max(0.0))
     } else {
         (
-            r_cloud.max(nb::stromgren_radius(q, p.ambient_h_m3)),
+            r_cloud.max(crate::stromgren_m(q, p.ambient_h_m3)?),
             p.ambient_h_m3,
             cloud_kg,
         )
@@ -290,7 +290,7 @@ pub fn region_if(
     let lit: Vec<(f64, f64)> = live.iter().map(|s| (s.teff_k, s.radius_m)).collect();
     let mut why = vec![];
     if q >= set.faint_q {
-        balmer(&mut light, q);
+        balmer(&mut light, q)?;
         if let Some(w) = forbidden::add_forbidden_lines_with(
             cache,
             &mut light,

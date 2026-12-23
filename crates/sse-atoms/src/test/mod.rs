@@ -1,6 +1,9 @@
 //! ND3b: the blocks that moved from Rust into formula files, as their Rust
 //! was before the move. Test-only: `moved_blocks_keep_their_faces_and_bits`
-//! checks each formula block against its old self, face and bits.
+//! checks each formula block against its old self, face and bits. `oxygen`,
+//! `plasma` and `redox` are sums the engine once ran beside their blocks
+//! (RB8); tests hold those blocks to them. A block whose face or numbers
+//! changed on purpose since has no entry here.
 #![allow(dead_code, unused_imports, unused_variables, clippy::all)]
 
 pub mod activity;
@@ -15,7 +18,10 @@ pub mod layers;
 pub mod light;
 pub mod magnetic;
 pub mod nebula;
+pub mod oxygen;
 pub mod planet;
+pub mod plasma;
+pub mod redox;
 pub mod shield;
 pub mod tides;
 

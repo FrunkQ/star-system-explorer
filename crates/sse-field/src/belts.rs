@@ -105,7 +105,8 @@ impl Default for BeltSettings {
             inward_share: 0.5,
             shield: ShieldData::default(),
             shells: 16,
-            refill_s: sse_atoms::plasma::TRANSPORT_S,
+            refill_s: sse_physics::setting("sse.plasma.disc", "transport")
+                .expect("the plasma disc block sets how long plasma stays"),
             gas_ring_spread: 0.25,
         }
     }

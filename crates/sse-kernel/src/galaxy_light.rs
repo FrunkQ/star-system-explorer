@@ -191,7 +191,7 @@ fn knot_glow(
             let k = ccm_ratio(lam, R_V);
             run(ATTENUATION, &[tau_v * k, bc * k])
         };
-        let a = sse_atoms::nebula::H_ALPHA_PER_RECOMBINATION * sse_atoms::nebula::H_ALPHA_J * qi;
+        let a = sse_nebula::h_alpha_w(qi).map_err(|e| err("eval", e))?;
         q += qi;
         ha += a * dim(ha_m)?;
         hb += a / sse_nebula::HA_OVER_HB * dim(hb_m)?;

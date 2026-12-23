@@ -101,23 +101,5 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             },
         }
         .build(),
-        Def {
-            id: "sse.interior.hydrostatic_pressure",
-            version: "1.0.0",
-            inputs: vec![
-                port("density", "layer.density", D::DENSITY, None),
-                port("g", "body.surface_gravity", D::ACCELERATION, None),
-                port("depth", "layer.thickness", D::LENGTH, None),
-            ],
-            outputs: vec![port("pressure", "layer.pressure_increase", D::PRESSURE, None)],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &["Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press, section 2.2. doi:10.1017/CBO9780511843877"],
-            curious: "The deeper you go, the more weight sits on top of you. Ten kilometres of water presses about a thousand times harder than the air.",
-            science: "Pressure added by a layer of constant density under constant gravity. Fine for oceans and crusts much thinner than the radius; deep interiors need gravity that falls with depth.",
-            formula: "ΔP = ρ g h",
-            f: |i, _| Ok(vec![positive(i[0], "density")? * positive(i[1], "gravity")? * i[2].max(0.0)]),
-        }
-        .build(),
     ]
 }

@@ -49,6 +49,7 @@
 pub mod atom;
 pub use atom::FormulaAtom;
 pub mod compiled;
+pub mod many;
 pub use compiled::Compiled;
 
 use serde::Deserialize;

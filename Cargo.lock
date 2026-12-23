@@ -1084,6 +1084,7 @@ dependencies = [
  "serde_json",
  "sse-core",
  "sse-flow",
+ "sse-physics",
 ]
 
 [[package]]

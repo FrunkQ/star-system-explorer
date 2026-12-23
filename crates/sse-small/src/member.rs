@@ -125,11 +125,13 @@ fn mean_i_rad(t: &Tilt) -> f64 {
     }
 }
 
-/// Encounter speed in a disc or shell, m/s: v_kepler sqrt(e^2 + sin^2 i).
-fn encounter_speed(a_au: f64, e: f64, i_rad: f64, mass_msun: f64) -> f64 {
+/// Encounter speed in a disc or shell, m/s, against a body on a round, flat
+/// orbit there (the `sse.dust.encounter_speed` block).
+pub(crate) fn encounter_speed(a_au: f64, e: f64, i_rad: f64, mass_msun: f64) -> f64 {
     let vk = m::sqrt(G * M_SUN * mass_msun / (a_au * AU_M));
-    let si = m::sin(i_rad.min(m::PI / 2.0));
-    vk * m::sqrt(e * e + si * si)
+    let id = "sse.dust.encounter_speed";
+    let x = [vk, e, i_rad.min(m::PI / 2.0)];
+    sse_physics::run(id, &x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
 }
 
 /// How much more often a body in this cloud is hit than one in the main

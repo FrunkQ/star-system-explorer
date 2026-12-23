@@ -11,21 +11,18 @@ pub mod common;
 #[cfg(test)]
 mod compiled_tests;
 pub mod extinction;
-pub mod field;
 pub mod formulas;
 pub mod heat;
 pub mod hurley;
 pub mod inertia;
 pub mod layers;
 pub mod light;
+pub mod loops;
 pub mod melt;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
-pub mod oxygen;
-pub mod plasma;
 pub mod reach;
-pub mod redox;
 pub mod remnant;
 pub mod star;
 #[cfg(test)]
@@ -296,7 +293,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("life.carbon_production", "carbon fixed by oxygen-making life a year"),
     ("redox.burial_factor", "what the air does to today's organic burial share"),
     ("redox.organic_burial", "organic carbon buried a year, and the O2 it leaves behind"),
-    ("redox.oxidative_weathering", "O2 taken a year by weathering of old organic carbon"),
     ("redox.oxygen_before_weathering", "O2 after a step's other sources and sinks, before weathering"),
     ("redox.weathering_rate_at_pal", "oxidative weathering at today's air, mol O2 a year"),
     ("time.step_length", "length of one step of a run"),
@@ -510,13 +506,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
         "heat flow conducted through a layer",
     ),
     ("layer.density", "mean density of a layer"),
-    ("layer.pressure_increase", "pressure added across a layer"),
     // light (O2)
     ("body.internal_heat_flux", "heat flowing out through a body's surface from inside, per area: a star's or brown dwarf's own luminosity, a giant planet's left-over heat"),
     ("body.effective_temperature", "temperature of the black body that radiates what this body radiates in total"),
     ("light.reflected_area", "effective area for reflected starlight: Bond albedo times cross-section times the source's dilution (R*/d)²"),
     ("wind.density", "mass density of the stellar wind at the body"),
     ("wind.speed", "speed of the stellar wind at the body"),
+    ("wind.north_south_field", "magnetic field in the stellar wind along the world's axis, northward positive"),
     ("wind.transverse_field", "magnetic field in the stellar wind across the flow direction, at the body"),
     ("body.magnetic_moment", "magnetic dipole moment of a body"),
     ("body.magnetopause_radius", "stand-off distance of the magnetopause towards the wind, from the body's centre; zero without a field"),
@@ -530,6 +526,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("nebula.h_alpha_power", "power in the hydrogen-alpha line"),
     ("nebula.line_surface_flux", "power in one line leaving each square metre of a glowing front"),
     ("nebula.expansion_speed", "speed at which a nebula's shell expands"),
+    ("nebula.remnant_phase", "which phase a supernova's blast is in: 0 coasting, 1 blast wave, 2 snowplough"),
     ("nebula.age", "time since the nebula's cause (a star's death, an explosion, a cluster's birth)"),
     ("nebula.shell_radius", "radius of a nebula's shell or shock"),
     ("nebula.electron_temperature", "temperature of the free electrons in a nebula's glowing gas"),
@@ -820,6 +817,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("layer.thickness", "thickness of a layer"),
     ("layer.outer_radius", "radius of a layer's top"),
     ("field.change_period", "period with which the outside magnetic field seen by a body changes"),
+    ("field.outside_pressure", "pressure on a world from outside: the wind's push, or a host's field and plasma"),
+    ("induction.skin_depth", "depth a changing field reaches into a conducting layer"),
     ("induction.amplitude", "strength of a conducting layer's induced field relative to a perfect conductor's"),
     // aurorae (MF9)
     ("aurora.field_line_distance", "distance at which a field line crosses the magnetic equator"),

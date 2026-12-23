@@ -238,8 +238,8 @@ impl ThermoTable {
             q.push((*nu, activities.get(id).copied().unwrap_or(1.0)));
         }
         let ln_q = blocks::ln_quotient(&q).map_err(|e| format!("reaction {}: {e}", r.id))?;
-        let standard = blocks::standard_gibbs_at(g, h, t_k);
-        let gibbs = blocks::reaction_gibbs(standard, t_k, ln_q);
+        let standard = sse_physics::run("sse.chem.standard_gibbs_at_temperature", &[g, h, t_k])?[0];
+        let gibbs = sse_physics::run("sse.chem.reaction_gibbs", &[standard, t_k, ln_q])?[0];
         Ok(Energetics {
             reaction: r.id.clone(),
             t_k,

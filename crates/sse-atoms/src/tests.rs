@@ -134,7 +134,7 @@ fn every_atom_is_cited_explained_and_versioned() {
     // A floor, not a count: additions never touch it. It catches an atom lost
     // by accident (a dropped block in a merge). Lower it only when an atom is
     // removed on purpose, and say so in the package log.
-    const ATOM_FLOOR: usize = 183;
+    const ATOM_FLOOR: usize = 178;
     assert!(
         n >= ATOM_FLOOR,
         "{n} atoms, fewer than the floor {ATOM_FLOOR}: an atom was lost (lower the floor only for a removal on purpose)"
@@ -383,8 +383,6 @@ fn rocky_interiors_of_earth() {
     close(wet / r, 1.25, 1e-12, "half water");
     let cmf = run("sse.interior.core_mass_fraction", &[M_EARTH, 6.371e6])[0];
     assert!((cmf - 0.325).abs() < 0.05, "Earth CMF {cmf}");
-    let rc = run("sse.interior.core_radius", &[6.371e6, 0.325])[0];
-    close(rc, 3.480e6, 0.05, "Earth core radius");
 }
 
 // ---- climate and atmosphere ---------------------------------------------
@@ -461,14 +459,21 @@ fn io_tidal_heating() {
 }
 
 #[test]
-fn maxwell_response_limits() {
-    // HF4a: a uniform Maxwell body. Stiff and cold, it is elastic, k2 =
+fn tidal_response_limits() {
+    // HF4a: a uniform Maxwell body (the Andrade block with its slow creep
+    // off). Stiff and cold, it is elastic, k2 =
     // 3/2 / (1 + 19μ/2ρgR) with no lag; runny, it is a fluid, k2 = 3/2
     // with no lag; between, Im k2 peaks at ωη/μ = 1/(1 + A) at
     // (3/2) A / (2 (1 + A)). Io: μ 6.5e10 Pa, ρ 3530, g 1.796, R 1821.6 km.
     let (mu, rho, g, r, w) = (6.5e10, 3530.0, 1.796, 1.8216e6, 4.11e-5);
     let a = 19.0 * mu / (2.0 * rho * g * r);
-    let at = |eta: f64| run("sse.tides.maxwell_response", &[mu, eta, rho, g, r, w]);
+    let at = |eta: f64| {
+        run_p(
+            "sse.tides.andrade_response",
+            &[mu, eta, rho, g, r, w, 0.3],
+            &[("transient_creep", 0.0)],
+        )
+    };
     let stiff = at(1e30);
     close(stiff[1], 1.5 / (1.0 + a), 1e-6, "elastic Re k2");
     assert!(stiff[0] < 1e-9, "elastic Im k2 {}", stiff[0]);
@@ -487,13 +492,21 @@ fn maxwell_response_limits() {
 
 #[test]
 fn andrade_response_is_maxwell_with_creep_off() {
-    // HF4b.0: with its slow creep switched off the Andrade block is the
-    // Maxwell block exactly, at every viscosity; with it on, a stiff Io
+    // HF4b.0: with its slow creep switched off the Andrade block is a
+    // Maxwell body exactly, at every viscosity; with it on, a stiff Io
     // (1e19 Pa s, where Maxwell gives almost nothing) still lags: Andrade's
     // Im k2 there is above 1e-4 (absolute), Maxwell's below 1e-5.
     let (mu, rho, g, r, w) = (6.5e10, 3530.0, 1.796, 1.8216e6, 4.11e-5);
+    // k2 = (3/2) / (1 + A J), with J = 1 / (1 - i / x), x = ωη/μ.
+    let maxwell = |eta: f64| {
+        let a = 19.0 * mu / (2.0 * rho * g * r);
+        let x = w * eta / mu;
+        let (c, d) = (1.0 + x * x * (1.0 + a), a * x);
+        let n = c * c + d * d;
+        [1.5 * a * x * (1.0 + x * x) / n, 1.5 * (1.0 + x * x) * c / n]
+    };
     for eta in [1e10, 1e13, 1.6e14, 1e16, 1e19, 1e22] {
-        let mx = run("sse.tides.maxwell_response", &[mu, eta, rho, g, r, w]);
+        let mx = maxwell(eta);
         let an = run_p(
             "sse.tides.andrade_response",
             &[mu, eta, rho, g, r, w, 0.3],
@@ -502,7 +515,7 @@ fn andrade_response_is_maxwell_with_creep_off() {
         close(an[0], mx[0], 1e-12, "Im k2, creep off");
         close(an[1], mx[1], 1e-12, "Re k2, creep off");
     }
-    let mx = run("sse.tides.maxwell_response", &[mu, 1e19, rho, g, r, w]);
+    let mx = maxwell(1e19);
     let an = run("sse.tides.andrade_response", &[mu, 1e19, rho, g, r, w, 0.3]);
     assert!(mx[0] < 1e-5, "Maxwell Im k2 at 1e19 Pa s: {}", mx[0]);
     assert!(an[0] > 1e-4, "Andrade Im k2 at 1e19 Pa s: {}", an[0]);
@@ -602,17 +615,6 @@ fn ice_shell_conduction() {
     assert!(d > 1e4 && d < 2.5e4);
     let q = run("sse.heat.ice_shell_heat_flow", &[d, 100.0, 270.0])[0];
     close(q, 0.05, 1e-12, "round trip");
-}
-
-#[test]
-fn hydrostatic_pressure_of_deep_water() {
-    // 10.9 km of seawater (1025 kg/m³ at the surface) in the Mariana Trench: about
-    // 1.086e8 Pa measured (Bartlett 2009); compression is inside the 3 percent.
-    let p = run(
-        "sse.interior.hydrostatic_pressure",
-        &[1025.0, 9.81, 10_900.0],
-    )[0];
-    close(p, 1.086e8, 0.03, "Challenger Deep");
 }
 
 // ---- the base-physics pack ----------------------------------------------
@@ -800,23 +802,31 @@ fn stromgren_sphere() {
 }
 
 /// Supernova remnant phases: R grows as t^(2/5) in the Sedov phase, and
-/// Cioffi et al.'s snowplough starts at R_PDS = 14 pc for E = 10⁵¹ erg, n = 1.
+/// Cioffi et al.'s snowplough starts at R_PDS = 14 pc for E = 10⁵¹ erg, n = 1;
+/// the speed is the radius's own rate of change in each.
 #[test]
 fn remnant_phases() {
-    use crate::nebula::remnant_radius;
     let yr = sse_core::quantity::consts::JULIAN_YEAR;
     let pc = 3.085_677_581e16;
-    let (e, mej, n) = (1e44, 1.4 * 1.988_41e30, 1e6);
-    let (r1, p1) = remnant_radius(e, mej, n, 100.0 * yr);
-    assert_eq!(p1, "free expansion");
-    let (ra, pa) = remnant_radius(e, mej, n, 2000.0 * yr);
-    let (rb, _) = remnant_radius(e, mej, n, 4000.0 * yr);
-    assert_eq!(pa, "Sedov-Taylor");
-    close(rb / ra, sse_core::math::pow(2.0, 0.4), 1e-9, "t^2/5");
-    let (rp, pp) = remnant_radius(e, mej, n, 1.33e4 * yr * 1.000001);
-    assert_eq!(pp, "pressure-driven snowplough");
-    close(rp / pc, 14.0, 0.01, "R_PDS");
-    assert!(r1 < ra);
+    let at = |t: f64| {
+        run(
+            "sse.nebula.remnant_radius",
+            &[1e44, 1.4 * 1.988_41e30, 1e6, t],
+        )
+    };
+    let early = at(100.0 * yr);
+    assert_eq!(early[2], 0.0);
+    let (a, b) = (at(2000.0 * yr), at(4000.0 * yr));
+    assert_eq!(a[2], 1.0);
+    close(b[0] / a[0], sse_core::math::pow(2.0, 0.4), 1e-9, "t^2/5");
+    let late = at(1.33e4 * yr * 1.000001);
+    assert_eq!(late[2], 2.0);
+    close(late[0] / pc, 14.0, 0.01, "R_PDS");
+    assert!(early[0] < a[0]);
+    for t in [100.0, 2000.0, 1e4, 2e4, 1e6] {
+        let (lo, mid, hi) = (at(t * yr * 0.9999), at(t * yr), at(t * yr * 1.0001));
+        close(mid[1], (hi[0] - lo[0]) / (2e-4 * t * yr), 1e-6, "dR/dt");
+    }
 }
 
 /// O10: the Sun's activity from its mass and spin (Wright et al. 2011).
@@ -1457,7 +1467,7 @@ fn composition_blocks_give_known_worlds() {
 
 #[test]
 fn redox_blocks_match_the_stage_8_sums() {
-    use crate::redox as rx;
+    use crate::was::redox as rx;
     use sse_core::sheet::{atomic_weight as aw, molar_mass as mm};
     let near = |a: f64, b: f64, what: &str| {
         assert!(
@@ -1847,7 +1857,7 @@ fn feed_blocks_give_absolute_figures() {
 
 #[test]
 fn oxygen_blocks_match_the_air_box_sums() {
-    use crate::oxygen as ox;
+    use crate::was::oxygen as ox;
     let yr = sse_core::sheet::YR_JULIAN;
     let near = |a: f64, b: f64, what: &str| {
         assert!(
@@ -1865,11 +1875,6 @@ fn oxygen_blocks_match_the_air_box_sums() {
             run("sse.redox.photorespiration", &[o])[0],
             ox::photorespiration(o, 0.5),
             "photorespiration",
-        );
-        near(
-            run("sse.redox.oxidative_weathering", &[o])[0] * yr,
-            ox::oxidative_weathering(o, 6.5e12, 0.5),
-            "oxidative weathering",
         );
         for (s, mo) in [(1.0, 4.5e12), (0.01, 2.0e12)] {
             near(
@@ -2037,7 +2042,7 @@ fn oxygen_blocks_match_the_air_box_sums() {
 /// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
 #[test]
 fn plasma_mirrors_match_their_blocks() {
-    use crate::plasma as pl;
+    use crate::was::plasma as pl;
     let ev = sse_core::sheet::E;
     // Io: Jupiter's spin and mass, Io's orbit, a 22 u ion.
     let (p, a, gm, mi) = (

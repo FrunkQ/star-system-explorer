@@ -135,3 +135,11 @@ fn an_edit_to_a_ground_block_reaches_the_moons() {
     moves("sse.surface.ice_share_from_density", 1.1, &ice);
     moves("sse.surface.open_ice_loss", 10.0, &ice);
 }
+
+/// RB8: an ice shell's depth, and the cracking that goes with it.
+#[test]
+fn an_edit_to_the_ice_shell_block_reaches_the_shell() {
+    let id = "sse.heat.ice_shell_thickness";
+    moves(id, 1.5, &|| crate::ice_shell_m(100.0, 0.05).to_string());
+    moves(id, 1.5, &|| crate::shell_activity(100.0, 0.05).to_string());
+}

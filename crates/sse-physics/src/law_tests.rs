@@ -103,3 +103,37 @@ fn a_held_law_follows_an_edit_in_force() {
     assert_ne!(outside, inside, "the fixture's edit reaches a held law");
     assert_eq!(inside, door);
 }
+
+/// RB8: a code block that loops over a formula block runs it as the universe
+/// has it, so an edit to the formula reaches the loop's answer.
+#[test]
+fn a_looping_code_block_follows_an_edit_to_the_block_it_runs() {
+    let run = |id: &str, x: &[f64]| crate::run(id, x).unwrap()[0];
+    // Earth's mantle: 4e24 kg under 6.371e6 m, solar potassium and r-process.
+    let life = || {
+        run(
+            "sse.heat.active_geology_lifetime",
+            &[1.0, 1.0, 4.0e24, 6.371e6],
+        )
+    };
+    // A 1,700 K mantle under a 50 km lid, down to 300 km (Hirschmann's solidus).
+    let melt = || {
+        let x = [
+            1700.0, 5e4, 3e5, 3300.0, 9.8, 3e-5, 1200.0, 4e5, -5.1e-18, 1.329e-7, 1358.85, -2e-18,
+            4.5e-8, 2053.15, 0.0,
+        ];
+        run("sse.melt.zone", &x)
+    };
+    let (was_life, was_melt) = (life(), melt());
+    assert!(was_melt > 0.0, "the test's mantle melts");
+    let edited = crate::probe::scaled("sse.heat.radiogenic_heating", 1.5, life);
+    assert!(
+        edited > was_life,
+        "more heat, longer life: {was_life} {edited}"
+    );
+    let edited = crate::probe::scaled("sse.melt.fraction", 0.5, melt);
+    assert!(
+        (edited / was_melt - 0.5).abs() < 1e-12,
+        "half the melt at each depth is half the mean: {was_melt} {edited}"
+    );
+}

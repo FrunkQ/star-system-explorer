@@ -114,27 +114,6 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
         }
         .build(),
         Def {
-            id: "sse.magnetic.dynamo_density",
-            version: "1.0.0",
-            inputs: vec![
-                port("mass", "body.mass", D::MASS, None),
-                port("core_mass_fraction", "interior.core_mass_fraction", D::NONE, Some((0.0, 1.0))),
-                port("core_radius", "interior.core_radius", D::LENGTH, None),
-            ],
-            outputs: vec![density.clone()],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &[SPHERE, C10],
-            curious: "Earth's iron core is about twice as dense as the rock above it, and that dense, churning metal is where the compass field is made.",
-            science: "For a rocky world the dynamo runs in the liquid iron core, so its density is the core's mass over its volume. For a giant the dynamo region is the metallic hydrogen inside about 85% of the radius, and its density can be given directly.",
-            formula: "ρ = M f_core / (4/3 π R_core³)",
-            f: |i, _| {
-                let r = positive(i[2], "core_radius")?;
-                Ok(vec![positive(i[0], "mass")? * i[1] / (4.0 / 3.0 * m::PI * r * r * r)])
-            },
-        }
-        .build(),
-        Def {
             id: "sse.magnetic.surface_dipole",
             version: "1.0.0",
             inputs: vec![

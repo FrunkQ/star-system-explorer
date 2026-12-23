@@ -100,37 +100,6 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
     let rate = crate::common::dims::RATE;
     vec![
         Def {
-            id: "sse.nebula.stromgren_radius",
-            version: "1.0.0",
-            inputs: vec![
-                port("q", "light.ionising_photon_rate", rate, None),
-                port("density", "gas.hydrogen_density", number_density, None),
-            ],
-            outputs: vec![port("radius", "nebula.ionised_radius", D::LENGTH, None)],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &[STROMGREN39, OF06],
-            curious: "A hot star lights a glowing bubble in the gas round it, out to where every ionising photon has been used up keeping the gas ionised. Thinner gas, bigger bubble.",
-            science: "Ionisation balance in a uniform medium: photons emitted equal recombinations to excited levels (case B) inside the sphere.",
-            formula: "R_S = (3Q / (4π n² α_B))^⅓",
-            f: |i, _| Ok(vec![stromgren_radius(nonneg(i[0], "photon rate")?, nonneg(i[1], "density")?)]),
-        }
-        .build(),
-        Def {
-            id: "sse.nebula.balmer_alpha_power",
-            version: "1.0.0",
-            inputs: vec![port("recombinations", "nebula.recombination_rate", rate, None)],
-            outputs: vec![port("power", "nebula.h_alpha_power", D::POWER, None)],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &[OF06],
-            curious: "Each time an electron falls back onto a proton it cascades down the energy ladder, and nearly half the time one step gives out the red light of hydrogen alpha. That is why glowing nebulae are red.",
-            science: "Case B at 10⁴ K: 0.45 Hα photons per recombination, so L(Hα) = 1.37×10⁻¹⁹ W per recombination per second. For an ionisation-bounded nebula the recombination rate equals the ionising photon rate.",
-            formula: "L(Hα) = 0.45 hν(Hα) × recombinations per second",
-            f: |i, _| Ok(vec![H_ALPHA_PER_RECOMBINATION * H_ALPHA_J * nonneg(i[0], "recombination rate")?]),
-        }
-        .build(),
-        Def {
             id: "sse.nebula.shell_radius",
             version: "1.0.0",
             inputs: vec![
@@ -145,30 +114,6 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             science: "In the interacting-winds picture the swept-up shell of a planetary nebula expands at a nearly constant speed of tens of km/s over its visible life.",
             formula: "R = v t",
             f: |i, _| Ok(vec![nonneg(i[0], "speed")? * nonneg(i[1], "age")?]),
-        }
-        .build(),
-        Def {
-            id: "sse.nebula.remnant_radius",
-            version: "1.0.0",
-            inputs: vec![
-                port("energy", "event.explosion_energy", D::POWER.mul(D::TIME), None),
-                port("ejecta", "event.ejecta_mass", D::MASS, None),
-                port("density", "gas.hydrogen_density", number_density, None),
-                port("age", "nebula.age", D::TIME, None),
-            ],
-            outputs: vec![port("radius", "nebula.shell_radius", D::LENGTH, None)],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &[SEDOV, CMB88],
-            curious: "A supernova's blast coasts at first, then slows as it sweeps up gas, then cools and ploughs on as a thin shell until it is no faster than the gas around it.",
-            science: "Free expansion at √(2E/M) until the swept mass equals the ejecta; the Sedov-Taylor blast wave R = 1.15 (E t²/ρ)^⅕; after shell formation Cioffi, McKee and Bertschinger's pressure-driven snowplough. Solar metallicity; uniform surroundings.",
-            formula: "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3",
-            f: |i, _| {
-                let e = positive(i[0], "explosion energy")?;
-                let mej = positive(i[1], "ejecta mass")?;
-                let n = positive(i[2], "density")?;
-                Ok(vec![remnant_radius(e, mej, n, nonneg(i[3], "age")?).0])
-            },
         }
         .build(),
     ]

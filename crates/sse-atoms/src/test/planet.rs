@@ -90,27 +90,5 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             },
         }
         .build(),
-        Def {
-            id: "sse.interior.core_radius",
-            version: "1.0.0",
-            inputs: vec![
-                radius.clone(),
-                port("core_mass_fraction", "interior.core_mass_fraction", D::NONE, Some((0.0, 0.4))),
-            ],
-            outputs: vec![port("core_radius", "interior.core_radius", D::LENGTH, None)],
-            params: vec![],
-            cost: CostClass::Trivial,
-            references: &[ZJ17],
-            curious: "How far down you would dig before reaching the iron core.",
-            science: "For rocky planets the core radius fraction is close to the square root of the core mass fraction (Earth: 0.57 predicted, 0.55 measured).",
-            formula: "R_core ≈ R √CMF",
-            f: |i, _| {
-                if i[1] < 0.0 {
-                    return Err(sse_flow::AtomError("core mass fraction is negative".into()));
-                }
-                Ok(vec![positive(i[0], "radius")? * m::sqrt(i[1])])
-            },
-        }
-        .build(),
     ]
 }

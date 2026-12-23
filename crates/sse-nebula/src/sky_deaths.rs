@@ -13,7 +13,7 @@
 use super::*;
 
 /// The remnant phase in which the swept gas cools and glows.
-pub const RADIATIVE: &str = "pressure-driven snowplough";
+pub const RADIATIVE: &str = crate::PHASES[2];
 
 /// The Hβ power of a radiative shock front of `radius_m` moving at
 /// `speed_m_s` into hydrogen of `ambient_h_m3`, W.
@@ -59,17 +59,18 @@ pub fn remnant_light(d: &Descriptor) -> Result<LightDescription, String> {
 
 /// When a remnant turns radiative, s after the explosion: the first age its
 /// motion says it is in the snowplough phase (bisection in ln t).
-pub fn radiative_from_s(p: &SnrInput) -> f64 {
+pub fn radiative_from_s(p: &SnrInput) -> Result<f64, String> {
+    let blast = Blast::in_force()?;
     let (mut lo, mut hi) = (m::ln(YEAR_S), m::ln(1e9 * YEAR_S));
     for _ in 0..80 {
         let mid = 0.5 * (lo + hi);
-        if remnant_motion(p, m::exp(mid)).2 == RADIATIVE {
+        if blast.motion(p, m::exp(mid))?.2 == RADIATIVE {
             hi = mid;
         } else {
             lo = mid;
         }
     }
-    m::exp(hi)
+    Ok(m::exp(hi))
 }
 
 /// The most line light a remnant can give at `age_s` or later, W as seen
@@ -79,8 +80,8 @@ pub fn radiative_from_s(p: &SnrInput) -> f64 {
 /// the brightest per square degree, is the later of that age and the turn
 /// to radiative.
 pub fn remnant_bound_w(p: &SnrInput, age_s: f64) -> Result<(f64, f64), String> {
-    let t = age_s.max(radiative_from_s(p));
-    let (r, v, phase) = remnant_motion(p, t);
+    let t = age_s.max(radiative_from_s(p)?);
+    let (r, v, phase) = Blast::in_force()?.motion(p, t)?;
     if phase != RADIATIVE {
         return Ok((0.0, r));
     }
@@ -140,7 +141,11 @@ pub fn remnant_bound_over_w(
 }
 
 /// Each density with the age its remnant merges into the gas, s.
-pub fn with_fades(template: &SnrInput, densities: &[f64], s: &SnrSettings) -> Vec<(f64, f64)> {
+pub fn with_fades(
+    template: &SnrInput,
+    densities: &[f64],
+    s: &SnrSettings,
+) -> Result<Vec<(f64, f64)>, String> {
     densities
         .iter()
         .map(|n| {
@@ -148,7 +153,7 @@ pub fn with_fades(template: &SnrInput, densities: &[f64], s: &SnrSettings) -> Ve
                 ambient_h_m3: *n,
                 ..template.clone()
             };
-            (*n, remnant_fades_after(&p, s))
+            Ok((*n, remnant_fades_after(&p, s)?))
         })
         .collect()
 }

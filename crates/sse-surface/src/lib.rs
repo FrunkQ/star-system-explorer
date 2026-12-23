@@ -522,6 +522,13 @@ pub struct TideOrbit {
     /// Its share of that heat, by its own heating against its partners', W:
     /// the most its host can keep feeding it.
     pub host_feed_w: f64,
+    /// The most heat the host's spin can pay for, W, by the host's own
+    /// response (`sse.tides.host_power_ceiling`): a moon making more than
+    /// this is spending its orbit, and cools as it rounds off. Absent for a
+    /// moon going backwards and for a giant held by resonance locking, whose
+    /// push is not a fixed response.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_ceiling_w: Option<f64>,
     /// The heat its own tides make now, W (its measured heat where known).
     pub heat_w: f64,
     /// The heat the model's own tides make at its orbit, W (the pack's shared
@@ -787,15 +794,7 @@ fn start_of(b: &Body) -> WorldStart {
         early_insolation: 1.0,
         // A world from facts has no formation ledger: its mantle's redox
         // follows its core alone, and what it outgassed is not known here.
-        redox_iw: sse_atoms::redox::redox_iw(
-            b.core_mass_fraction,
-            0.0,
-            sse_core::sheet::atomic_weight::FE / 1000.0,
-            sse_core::sheet::molar_mass::FEO,
-            sse_core::sheet::atomic_weight::C / 1000.0,
-            &sse_atoms::redox::REDOX,
-        )
-        .0,
+        redox_iw: sse_formation::early::mantle_redox_iw(b.core_mass_fraction, 0.0),
         outgas: [0.0; 5],
         facts: vec![],
     }
@@ -1038,8 +1037,7 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
     if t_surface_k >= T_MELT_ICE_K || q_w_m2 <= 0.0 {
         return 0.0;
     }
-    let d = K_ICE_651 * m::ln(T_MELT_ICE_K / t_surface_k.max(1.0)) / q_w_m2;
-    let x = CRACK_THROUGH_M / d.max(1.0);
+    let x = CRACK_THROUGH_M / ice_shell_m(t_surface_k, q_w_m2).max(1.0);
     let x4 = x * x * x * x;
     x4 / (1.0 + x4)
 }
@@ -1086,9 +1084,15 @@ pub fn water_layer_m(b: &Body) -> f64 {
 }
 
 /// The conductive thickness of an ice shell carrying `q_w_m2` out to a
-/// surface at `t_surface_k`, m: d = 651 ln(T_melt / T_surface) / q.
+/// surface at `t_surface_k`, m (`sse.heat.ice_shell_thickness`); 0 where the
+/// surface is no colder than melting ice.
 pub fn ice_shell_m(t_surface_k: f64, q_w_m2: f64) -> f64 {
-    K_ICE_651 * m::ln(T_MELT_ICE_K / t_surface_k.max(1.0)) / q_w_m2.max(1e-12)
+    if t_surface_k >= T_MELT_ICE_K {
+        return 0.0;
+    }
+    let x = [q_w_m2.max(1e-12), t_surface_k.max(1.0), T_MELT_ICE_K];
+    sse_physics::run("sse.heat.ice_shell_thickness", &x)
+        .unwrap_or_else(|e| panic!("ice shell: {e}"))[0]
 }
 
 /// How surely liquid lies under a world's ice, 0 to 1: its water layer

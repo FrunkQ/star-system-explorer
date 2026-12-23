@@ -113,8 +113,11 @@ pub struct Places {
     pub places: Vec<Place>,
 }
 
+/// One turn of a round orbit `r` out from a body of `mu` = GM, s.
 fn period(mu: f64, r: f64) -> f64 {
-    2.0 * m::PI * m::sqrt(r * r * r / mu.max(1e-30))
+    let g = sse_physics::constant_or_base("G").expect("sheet row G");
+    let id = "sse.orbit.period";
+    sse_physics::run(id, &[r, mu.max(1e-30) / g]).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
 }
 
 /// The trip to the world for one aim: the verdict, and what is left after.

@@ -336,7 +336,8 @@ pub fn conditions(model: &PatchModel, site: &Site) -> Conditions {
         model.glows.ambient_h_m3,
         v,
         &nebula::SnrSettings::default(),
-    );
+    )
+    .unwrap_or_else(|e| panic!("remnant block: {e}"));
 
     let rocky =
         feh_ism_reaches(model, r, model.rocky_feh).and_then(|at| (at < t).then_some(t - at));

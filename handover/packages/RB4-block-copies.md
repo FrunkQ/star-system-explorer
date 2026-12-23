@@ -32,6 +32,8 @@ for reuse", "and understanding".
   hydrostatic_pressure, core_mass_fraction, core_radius, dynamo_density, standard_gibbs_at_temperature, reaction_gibbs,
   weak_bend, melt.fraction, host_power_ceiling, oxidative_weathering). They work in a flow; editing
   them moves no world. Before this package 70 ran nowhere.
+  **Corrected by RB8 (22 Dec):** "copies 0" held only for copies that name their block. Nine of these 16 were copied in
+  Rust that does not (`RB8-unnamed-copies.md`).
 
 ## Goldens
 

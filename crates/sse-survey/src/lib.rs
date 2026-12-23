@@ -197,7 +197,9 @@ impl Default for Settings {
 }
 
 pub fn period(star: &Star, p: &Planet) -> f64 {
-    m::TAU * m::sqrt(p.a_m * p.a_m * p.a_m / (G * (star.mass_kg + p.mass_kg)))
+    let id = "sse.orbit.period";
+    sse_physics::run(id, &[p.a_m, star.mass_kg + p.mass_kg]).unwrap_or_else(|e| panic!("{id}: {e}"))
+        [0]
 }
 
 /// Cosine of the orbit's tilt to the line of sight: 0 is edge-on, 1 face-on.

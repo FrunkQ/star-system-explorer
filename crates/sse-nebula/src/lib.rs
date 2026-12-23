@@ -197,8 +197,8 @@ fn decoration_seed(seed: &Seed, address: &str) -> Result<String, String> {
 }
 
 /// Light from recombining hydrogen: Hα and Hβ for this many recombinations a second.
-fn balmer(d: &mut LightDescription, recombinations: f64) {
-    let ha = nb::H_ALPHA_PER_RECOMBINATION * nb::H_ALPHA_J * recombinations;
+fn balmer(d: &mut LightDescription, recombinations: f64) -> Result<(), String> {
+    let ha = h_alpha_w(recombinations)?;
     d.lines.push(LineEmission {
         line: "ha".into(),
         power_w: ha,
@@ -212,6 +212,22 @@ fn balmer(d: &mut LightDescription, recombinations: f64) {
         zone: None,
     });
     d.references.push(reference(OF06));
+    Ok(())
+}
+
+/// Power in hydrogen's red line for this many recombinations a second, W.
+pub fn h_alpha_w(recombinations: f64) -> Result<f64, String> {
+    Ok(sse_physics::run("sse.nebula.balmer_alpha_power", &[recombinations])?[0])
+}
+
+/// How far `q` ionising photons a second light gas of `n_h` atoms per m³, m.
+pub(crate) fn stromgren_m(q: f64, n_h: f64) -> Result<f64, String> {
+    Ok(sse_physics::run("sse.nebula.stromgren_radius", &[q, n_h])?[0])
+}
+
+/// The rate hydrogen recombines at (case B, m³/s), as the Strömgren block has it.
+pub fn alpha_b() -> Result<f64, String> {
+    sse_physics::setting("sse.nebula.stromgren_radius", "alpha_b")
 }
 
 const METALS_LATER: &str = "metal lines are [O III] and [S II] only so far, at a fixed electron temperature with each ion's layer from photon counting (fudge register F64): nitrogen, neon, helium and [O II] lines, and the heating and cooling that set the temperature, come later in O4";
@@ -362,7 +378,7 @@ pub fn planetary_nebula(
     if age > t_fade {
         return Ok(None);
     }
-    let r = v * age;
+    let r = sse_physics::run("sse.nebula.shell_radius", &[v, age])?[0];
     let shell_volume = 4.0 * m::PI * r * r * s.thickness * r;
     let n = if shell_volume > 0.0 {
         mass / (per_h * shell_volume)
@@ -370,10 +386,10 @@ pub fn planetary_nebula(
         0.0
     };
     let q = nb::ionising_photons(p.core_teff_k, p.core_radius_m, nb::E_ION_H);
-    let needed = nb::ALPHA_B * n * n * shell_volume;
+    let needed = alpha_b()? * n * n * shell_volume;
     let recombinations = q.min(needed);
     let mut light = LightDescription::new(&p.address);
-    balmer(&mut light, recombinations);
+    balmer(&mut light, recombinations)?;
     let metal_why = forbidden::add_forbidden_lines(
         &mut light,
         &[(p.core_teff_k, p.core_radius_m)],
@@ -518,38 +534,46 @@ impl Default for SnrSettings {
     }
 }
 
-/// Shock radius and speed at age `t`.
-pub fn remnant_motion(p: &SnrInput, t: f64) -> (f64, f64, &'static str) {
-    let (r, phase) = nb::remnant_radius(p.energy_j, p.ejecta_kg, p.ambient_h_m3, t);
-    let v = match phase {
-        "free expansion" => m::sqrt(2.0 * p.energy_j / p.ejecta_kg),
-        "Sedov-Taylor" => 0.4 * r / t,
-        _ => {
-            let e51 = p.energy_j / 1e44;
-            let t_pds = 1.33e4
-                * YEAR_S
-                * m::pow(e51, 3.0 / 14.0)
-                * m::pow(p.ambient_h_m3 * 1e-6, -4.0 / 7.0);
-            let x = 4.0 * t / (3.0 * t_pds) - 1.0 / 3.0;
-            r * 0.3 * (4.0 / (3.0 * t_pds)) / x
-        }
-    };
-    (r, v, phase)
+/// A remnant's phases, as `sse.nebula.remnant_radius` numbers them.
+pub const PHASES: [&str; 3] = [
+    "free expansion",
+    "Sedov-Taylor",
+    "pressure-driven snowplough",
+];
+
+/// A blast wave's growth: the block in force, held for a search over ages.
+pub struct Blast(sse_physics::Law);
+
+impl Blast {
+    pub fn in_force() -> Result<Self, String> {
+        sse_physics::law("sse.nebula.remnant_radius").map(Blast)
+    }
+    /// Shock radius (m), speed (m/s) and phase at age `t`, s.
+    pub fn motion(&self, p: &SnrInput, t: f64) -> Result<(f64, f64, &'static str), String> {
+        let mut out = [0.0; 3];
+        self.0
+            .run_into(&[p.energy_j, p.ejecta_kg, p.ambient_h_m3, t], &mut out)?;
+        let phase = PHASES
+            .get(out[2] as usize)
+            .ok_or_else(|| format!("no remnant phase {}", out[2]))?;
+        Ok((out[0], out[1], phase))
+    }
 }
 
 /// When the shell has slowed to the merge speed: bisection in ln t, 200 steps.
-pub fn remnant_fades_after(p: &SnrInput, s: &SnrSettings) -> f64 {
+pub fn remnant_fades_after(p: &SnrInput, s: &SnrSettings) -> Result<f64, String> {
+    let blast = Blast::in_force()?;
     let target = s.merge_km_s * 1e3;
     let (mut lo, mut hi) = (m::ln(YEAR_S), m::ln(1e9 * YEAR_S));
     for _ in 0..200 {
         let mid = 0.5 * (lo + hi);
-        if remnant_motion(p, m::exp(mid)).1 > target {
+        if blast.motion(p, m::exp(mid))?.1 > target {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    m::exp(0.5 * (lo + hi))
+    Ok(m::exp(0.5 * (lo + hi)))
 }
 
 pub fn supernova_remnant(
@@ -562,11 +586,11 @@ pub fn supernova_remnant(
     if age <= 0.0 {
         return Ok(None);
     }
-    let t_fade = remnant_fades_after(p, s);
+    let t_fade = remnant_fades_after(p, s)?;
     if age > t_fade {
         return Ok(None);
     }
-    let (r, v, phase) = remnant_motion(p, age);
+    let (r, v, phase) = Blast::in_force()?.motion(p, age)?;
     let swept = 4.0 / 3.0 * m::PI * r * r * r * nb::MU_H * nb::M_H * p.ambient_h_m3;
     let d = draws(seed, &p.address, "nebula.remnant.v1")?;
     let mut why = vec![format!(
@@ -673,9 +697,9 @@ pub fn star_forming_glow(
         .filter(|s| nb::ionising_photons(s.teff_k, s.radius_m, nb::E_ION_H) > 0.0)
         .map(|s| s.dies_s)
         .fold(0.0, f64::max);
-    let r = nb::stromgren_radius(q, p.cloud_h_m3);
+    let r = stromgren_m(q, p.cloud_h_m3)?;
     let mut light = LightDescription::new(&p.address);
-    balmer(&mut light, q);
+    balmer(&mut light, q)?;
     let lit: Vec<(f64, f64)> = live.iter().map(|s| (s.teff_k, s.radius_m)).collect();
     let metal_why = forbidden::add_forbidden_lines(
         &mut light,
@@ -757,7 +781,7 @@ pub fn expected_remnants(
     ambient_h_m3: f64,
     volume_pc3: f64,
     s: &SnrSettings,
-) -> (f64, f64) {
+) -> Result<(f64, f64), String> {
     let typical = |cc: bool| SnrInput {
         address: String::new(),
         star: String::new(),
@@ -768,16 +792,16 @@ pub fn expected_remnants(
         ambient_h_m3,
         remnant: None,
     };
-    (
+    Ok((
         expected_count(
             cc_per_pc3_gyr,
-            remnant_fades_after(&typical(true), s),
+            remnant_fades_after(&typical(true), s)?,
             volume_pc3,
         ),
         expected_count(
             ia_per_pc3_gyr,
-            remnant_fades_after(&typical(false), s),
+            remnant_fades_after(&typical(false), s)?,
             volume_pc3,
         ),
-    )
+    ))
 }

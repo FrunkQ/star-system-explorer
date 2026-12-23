@@ -269,3 +269,15 @@ fn geysers_rise_where_the_tidal_heat_is() {
         .unwrap();
     assert!(q < 0.01, "Mimas's heat flow now {q} W/m2");
 }
+
+/// RB8: the most a host's spin can pay a moon (`sse.tides.host_power_ceiling`),
+/// beside what the moon makes. Io makes 1e14 W; Jupiter's spin can pay a
+/// little over that and no more, by its measured k2/Q.
+#[test]
+fn a_hosts_spin_caps_what_its_moon_can_make() {
+    let s = surfaces();
+    let io = tide(&s, "Io")["host_ceiling_w"].as_f64().unwrap();
+    assert!((0.8e14..2.0e14).contains(&io), "Io's ceiling is {io} W");
+    // Triton goes round backwards, so its host's spin feeds it nothing.
+    assert!(tide(&s, "Triton")["host_ceiling_w"].is_null());
+}

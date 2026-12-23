@@ -8218,149 +8218,6 @@
             "version": "2.0.0"
           },
           {
-            "constants": {},
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "R": 1821600.0,
-                  "eta": 10000000000000.0,
-                  "g": 1.796,
-                  "ki": 0.4533567714375957,
-                  "kr": 1.3438583359544456,
-                  "mu": 65000000000.0,
-                  "rho": 3530.0,
-                  "w": 0.0000411
-                }
-              ],
-              "explain": {
-                "curious": "Squeeze a world and it gives a little and springs back a little late. The lateness is what turns the tide's work into heat. A stiff cold world springs back at once and stays cold; a world that flows like warm toffee lags, and heats. Too runny, and it just follows the tide without fighting it, and stays cool again.",
-                "science": "Tidal response of a uniform, incompressible Maxwell body: the elastic Love number 3/2 / (1 + 19μ/2ρgR) with the rigidity replaced by its complex Maxwell form at the tidal frequency. Dissipation peaks where ωη/μ = 1/(1 + 19μ/2ρgR), and falls away both stiffer (elastic) and runnier (fluid). Im k2 here is the k2/Q of the eccentricity heating law. A layered world (an ocean under a shell, a molten layer under a lid) responds differently; this is the one-layer form."
-              },
-              "formula": "A = 19 * mu / (2 * rho * g * R)\nX = w * eta / mu\nD = 1 + (1 + A) * (1 + A) * X * X\nki = 3/2 * A * X / D\nkr = 3/2 * (1 + (1 + A) * X * X) / D",
-              "inputs": {
-                "R": {
-                  "kind": "body.radius",
-                  "name": "radius of the world",
-                  "unit": "m"
-                },
-                "eta": {
-                  "kind": "interior.viscosity",
-                  "name": "how slowly the world's insides flow",
-                  "unit": "kg m-1 s-1"
-                },
-                "g": {
-                  "kind": "body.surface_gravity",
-                  "name": "gravity at the surface",
-                  "unit": "m s-2"
-                },
-                "mu": {
-                  "kind": "interior.rigidity",
-                  "name": "how stiff the world's rock or ice is (shear modulus)",
-                  "unit": "kg m-1 s-2"
-                },
-                "rho": {
-                  "kind": "body.bulk_density",
-                  "name": "mean density",
-                  "unit": "kg m-3"
-                },
-                "w": {
-                  "kind": "tides.frequency",
-                  "name": "how fast the tide flexes it (the orbit's mean motion for a locked moon)",
-                  "unit": "s-1"
-                }
-              },
-              "name": "How much a world gives and lags under a tide",
-              "outputs": {
-                "ki": {
-                  "kind": "tides.im_k2",
-                  "name": "share of the tide's work turned to heat (Im k2, the k2/Q of the heating law)",
-                  "unit": "1"
-                },
-                "kr": {
-                  "kind": "tides.re_k2",
-                  "name": "how far the world's shape follows the tide (Re k2)",
-                  "unit": "1"
-                }
-              },
-              "source": {
-                "doi": "10.1088/0004-637X/707/2/1000",
-                "text": "Henning, W. G., O'Connell, R. J. and Sasselov, D. D. 2009, ApJ 707, 1000",
-                "where": "the homogeneous incompressible Maxwell body (correspondence principle on the elastic Love number)"
-              }
-            },
-            "id": "sse.tides.maxwell_response",
-            "inputs": [
-              {
-                "letter": "mu",
-                "port": "rigidity"
-              },
-              {
-                "letter": "eta",
-                "port": "viscosity"
-              },
-              {
-                "letter": "rho",
-                "port": "density"
-              },
-              {
-                "letter": "g",
-                "port": "gravity"
-              },
-              {
-                "letter": "R",
-                "port": "radius"
-              },
-              {
-                "letter": "w",
-                "port": "frequency"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "ki",
-                "port": "im_k2"
-              },
-              {
-                "letter": "kr",
-                "port": "re_k2"
-              }
-            ],
-            "params": [],
-            "positive": [
-              {
-                "port": "rigidity",
-                "says": "rigidity"
-              },
-              {
-                "port": "viscosity",
-                "says": "viscosity"
-              },
-              {
-                "port": "density",
-                "says": "density"
-              },
-              {
-                "port": "gravity",
-                "says": "surface gravity"
-              },
-              {
-                "port": "radius",
-                "says": "radius"
-              },
-              {
-                "port": "frequency",
-                "says": "tidal frequency"
-              }
-            ],
-            "references": [
-              "Henning, W. G., O'Connell, R. J. and Sasselov, D. D. 2009, ApJ 707, 1000: tidally heated terrestrial exoplanets, viscoelastic response models (the homogeneous Maxwell body's Love number). doi:10.1088/0004-637X/707/2/1000",
-              "Segatz, M., Spohn, T., Ross, M. N. and Schubert, G. 1988, Icarus 75, 187: tidal dissipation in Io https://ui.adsabs.harvard.edu/abs/1988Icar...75..187S"
-            ],
-            "shown": "k₂ = (3/2) / (1 + 19 μ̃ / (2 ρ g R)),  μ̃ = μ · iωη / (μ + iωη);  Im k₂ = (3/2) A X / (1 + (1+A)² X²),  A = 19μ/(2ρgR),  X = ωη/μ",
-            "version": "1.0.0"
-          },
-          {
             "constants": {
               "G": "constants/G"
             },
@@ -11657,17 +11514,22 @@
                 "port": "density"
               }
             ],
-            "models": {
-              "alpha_B": {
-                "grade": "measured",
-                "source": "Osterbrock and Ferland 2006, table 2.1",
-                "value": 2.59e-19
-              }
-            },
             "outputs": [
               {
                 "letter": "R",
                 "port": "radius"
+              }
+            ],
+            "params": [
+              {
+                "default": 2.59e-19,
+                "description": "case B recombination coefficient of hydrogen at 10⁴ K, m³/s (Osterbrock and Ferland 2006, table 2.1); every glowing cloud, shell and sky bound reads it here",
+                "letter": "alpha_B",
+                "param": "alpha_b",
+                "range": [
+                  1e-20,
+                  1e-18
+                ]
               }
             ],
             "references": [
@@ -11675,7 +11537,7 @@
               "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
             ],
             "shown": "R_S = (3Q / (4π n² α_B))^⅓",
-            "version": "1.0.0"
+            "version": "1.1.0"
           },
           {
             "checks": [
@@ -11687,27 +11549,35 @@
               }
             ],
             "constants": {
+              "R_inf": "sheet/R_inf",
               "c": "sheet/c",
-              "h": "sheet/h"
+              "h": "sheet/h",
+              "m_e": "sheet/m_e",
+              "m_p": "sheet/m_p"
             },
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
                   "N": 1e+49,
-                  "P": 1.362072035894767e+30
+                  "P": 1.361678632328782e+30
                 }
               ],
               "explain": {
                 "curious": "Each time an electron falls back onto a proton it cascades down the energy ladder, and nearly half the time one step gives out the red light of hydrogen alpha. That is why glowing nebulae are red.",
-                "science": "Case B at 10⁴ K: 0.45 Hα photons per recombination, so L(Hα) = 1.37×10⁻¹⁹ W per recombination per second. For an ionisation-bounded nebula the recombination rate equals the ionising photon rate."
+                "science": "Hα is the step from hydrogen's third level to its second, E_ion (1/4 − 1/9), 656.47 nm in vacuum. Case B at 10⁴ K: 0.45 Hα photons per recombination, so L(Hα) = 1.36×10⁻¹⁹ W per recombination per second. For an ionisation-bounded nebula the recombination rate equals the ionising photon rate."
               },
-              "formula": "E_Ha = h * c / lambda_Ha\nP = share * E_Ha * N",
+              "formula": "E_ion = R_inf * h * c * m_p / (m_p + m_e)\nE_Ha = E_ion * (1/4 - 1/9)\nP = share * E_Ha * N",
               "inputs": {
                 "N": {
                   "kind": "nebula.recombination_rate",
                   "name": "recombinations per second",
                   "unit": "s-1"
+                },
+                "R_inf": {
+                  "kind": "constant.R_inf",
+                  "name": "Rydberg constant",
+                  "unit": "m-1"
                 },
                 "c": {
                   "kind": "constant.c",
@@ -11719,10 +11589,15 @@
                   "name": "Planck constant",
                   "unit": "J s"
                 },
-                "lambda_Ha": {
-                  "kind": "model.h_alpha_wavelength",
-                  "name": "wavelength of red hydrogen light",
-                  "unit": "m"
+                "m_e": {
+                  "kind": "constant.m_e",
+                  "name": "mass of an electron",
+                  "unit": "kg"
+                },
+                "m_p": {
+                  "kind": "constant.m_p",
+                  "name": "mass of a proton",
+                  "unit": "kg"
                 },
                 "share": {
                   "kind": "model.h_alpha_per_recombination",
@@ -11752,11 +11627,6 @@
               }
             ],
             "models": {
-              "lambda_Ha": {
-                "grade": "measured",
-                "source": "Osterbrock and Ferland 2006, table 4.2",
-                "value": 6.5628e-7
-              },
               "share": {
                 "grade": "derived",
                 "source": "Osterbrock and Ferland 2006, table 4.2",
@@ -11773,7 +11643,7 @@
               "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
             ],
             "shown": "L(Hα) = 0.45 hν(Hα) × recombinations per second",
-            "version": "1.0.0"
+            "version": "1.1.0"
           },
           {
             "checks": [
@@ -11863,6 +11733,7 @@
               }
             ],
             "constants": {
+              "m_u": "sheet/m_u",
               "pc": "sheet/pc",
               "yr": "sheet/yr_julian"
             },
@@ -11872,8 +11743,10 @@
                 {
                   "E": 1e+44,
                   "M": 2e+31,
-                  "R": 3.861115897705292e+17,
+                  "R": 3.849976299684291e+17,
+                  "V": 488885.87932498934,
                   "n": 1000000.0,
+                  "stage": 1.0,
                   "t": 315000000000.0
                 }
               ],
@@ -11881,8 +11754,13 @@
                 "curious": "A supernova's blast coasts at first, then slows as it sweeps up gas, then cools and ploughs on as a thin shell until it is no faster than the gas around it.",
                 "science": "Free expansion at √(2E/M) until the swept mass equals the ejecta; the Sedov-Taylor blast wave R = 1.15 (E t²/ρ)^⅕; after shell formation Cioffi, McKee and Bertschinger's pressure-driven snowplough. Solar metallicity; uniform surroundings."
               },
-              "formula": "rho = mu_H * m_H * n\nv = sqrt(2 * E / M)\nr_free = v * t\nr_sweep = cbrt(3 * M / (4 * pi * rho))\ne51 = E / E51\nn_cc = n * cc\nt_pds = c_pds * yr * e51 ^ (3/14) * n_cc ^ (-4/7)\nr_sedov = max(xi * (E * t * t / rho) ^ (1/5), r_sweep)\nr_pds = 14 * pc * e51 ^ (2/7) * n_cc ^ (-3/7)\nR = if r_free < r_sweep then r_free else if t < t_pds then r_sedov else r_pds * (4 * t / (3 * t_pds) - 1/3) ^ (3/10)",
+              "formula": "rho = A_H * m_u / X_H * n\nv_free = sqrt(2 * E / M)\nr_free = v_free * t\nr_sweep = cbrt(3 * M / (4 * pi * rho))\ne51 = E / E51\nn_cc = n * cc\nt_pds = c_pds * yr * e51 ^ (3/14) * n_cc ^ (-4/7)\nr_sedov = max(xi * (E * t * t / rho) ^ (1/5), r_sweep)\nr_pds = 14 * pc * e51 ^ (2/7) * n_cc ^ (-3/7)\nx = 4 * t / (3 * t_pds) - 1/3\nR = if r_free < r_sweep then r_free else if t < t_pds then r_sedov else r_pds * x ^ (3/10)\nV = if r_free < r_sweep then v_free else 2/5 * R / (if t < t_pds then t else t_pds * x)\nstage = if r_free < r_sweep then 0 else if t < t_pds then 1 else 2",
               "inputs": {
+                "A_H": {
+                  "kind": "model.hydrogen_atomic_weight",
+                  "name": "atomic weight of hydrogen",
+                  "unit": "1"
+                },
                 "E": {
                   "kind": "event.explosion_energy",
                   "name": "explosion energy",
@@ -11898,6 +11776,11 @@
                   "name": "mass thrown out",
                   "unit": "kg"
                 },
+                "X_H": {
+                  "kind": "model.hydrogen_mass_share",
+                  "name": "hydrogen's share of the gas by mass",
+                  "unit": "1"
+                },
                 "c_pds": {
                   "kind": "model.cmb88_t_pds",
                   "name": "start of the snowplough, years",
@@ -11908,15 +11791,10 @@
                   "name": "one cubic centimetre",
                   "unit": "m3"
                 },
-                "m_H": {
-                  "kind": "model.hydrogen_atom_mass",
-                  "name": "mass of a hydrogen atom",
+                "m_u": {
+                  "kind": "constant.m_u",
+                  "name": "atomic mass unit",
                   "unit": "kg"
-                },
-                "mu_H": {
-                  "kind": "model.mean_mass_per_hydrogen",
-                  "name": "mass per hydrogen atom, with helium",
-                  "unit": "1"
                 },
                 "n": {
                   "kind": "gas.hydrogen_density",
@@ -11944,12 +11822,22 @@
                   "unit": "s"
                 }
               },
-              "name": "How big a supernova's blast wave has grown",
+              "name": "How big and how fast a supernova's blast wave is",
               "outputs": {
                 "R": {
                   "kind": "nebula.shell_radius",
                   "name": "radius of the shock",
                   "unit": "m"
+                },
+                "V": {
+                  "kind": "nebula.expansion_speed",
+                  "name": "speed of the shock",
+                  "unit": "m/s"
+                },
+                "stage": {
+                  "kind": "nebula.remnant_phase",
+                  "name": "phase: 0 coasting, 1 blast wave, 2 snowplough",
+                  "unit": "1"
                 }
               },
               "source": {
@@ -11978,10 +11866,20 @@
               }
             ],
             "models": {
+              "A_H": {
+                "grade": "measured",
+                "source": "standard atomic weight of hydrogen, the data sheet's element row",
+                "value": 1.008
+              },
               "E51": {
                 "grade": "derived",
                 "source": "Cioffi, McKee and Bertschinger 1988",
                 "value": 1e+44
+              },
+              "X_H": {
+                "grade": "measured",
+                "source": "hydrogen's share of the protosolar mixture by mass, from the data sheet's element abundances",
+                "value": 0.7041772139526112
               },
               "c_pds": {
                 "grade": "fitted",
@@ -11993,16 +11891,6 @@
                 "source": "Cioffi, McKee and Bertschinger 1988 (densities per cm³)",
                 "value": 1e-6
               },
-              "m_H": {
-                "grade": "measured",
-                "source": "CODATA 2018",
-                "value": 1.6735e-27
-              },
-              "mu_H": {
-                "grade": "derived",
-                "source": "solar mix, Osterbrock and Ferland 2006",
-                "value": 1.4
-              },
               "xi": {
                 "grade": "derived",
                 "source": "Taylor 1950; Sedov 1959",
@@ -12013,6 +11901,14 @@
               {
                 "letter": "R",
                 "port": "radius"
+              },
+              {
+                "letter": "V",
+                "port": "speed"
+              },
+              {
+                "letter": "stage",
+                "port": "phase"
               }
             ],
             "positive": [
@@ -12033,8 +11929,8 @@
               "Sedov, L. I. 1959, Similarity and Dimensional Methods in Mechanics, Academic Press; Taylor, G. I. 1950, The formation of a blast wave by a very intense explosion, Proc. R. Soc. A 201, 159 (ξ = 1.1517 for γ = 5/3). doi:10.1098/rspa.1950.0049",
               "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10). doi:10.1086/166834"
             ],
-            "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3",
-            "version": "1.0.0"
+            "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3;  speed dR/dt",
+            "version": "1.1.0"
           },
           {
             "checks": [
@@ -16168,90 +16064,6 @@
         "about": "Physics blocks whose maths is a formula (ND3b): each keeps its id, ports and results, and its maths is the Equation below, with a name that says what happens.",
         "atoms": [
           {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "P": 3465000000.0,
-                  "g": 10.5,
-                  "h": 100000.0,
-                  "rho": 3300.0
-                }
-              ],
-              "explain": {
-                "curious": "The deeper you go, the more weight sits on top of you. Ten kilometres of water presses about a thousand times harder than the air.",
-                "science": "Pressure added by a layer of constant density under constant gravity. Fine for oceans and crusts much thinner than the radius; deep interiors need gravity that falls with depth."
-              },
-              "formula": "P = rho * g * max(h, 0)",
-              "inputs": {
-                "g": {
-                  "kind": "body.surface_gravity",
-                  "name": "gravity",
-                  "unit": "m s-2"
-                },
-                "h": {
-                  "kind": "layer.thickness",
-                  "name": "depth into the layer",
-                  "unit": "m"
-                },
-                "rho": {
-                  "kind": "layer.density",
-                  "name": "density of the layer",
-                  "unit": "kg m-3"
-                }
-              },
-              "name": "Pressure from the weight of a layer",
-              "outputs": {
-                "P": {
-                  "kind": "layer.pressure_increase",
-                  "name": "pressure added by the layer",
-                  "unit": "Pa"
-                }
-              },
-              "source": {
-                "doi": "10.1017/CBO9780511843877",
-                "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press",
-                "where": "section 2.2"
-              }
-            },
-            "id": "sse.interior.hydrostatic_pressure",
-            "inputs": [
-              {
-                "letter": "rho",
-                "port": "density"
-              },
-              {
-                "letter": "g",
-                "port": "g"
-              },
-              {
-                "letter": "h",
-                "port": "depth"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "P",
-                "port": "pressure"
-              }
-            ],
-            "positive": [
-              {
-                "port": "density",
-                "says": "density"
-              },
-              {
-                "port": "g",
-                "says": "gravity"
-              }
-            ],
-            "references": [
-              "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press, section 2.2. doi:10.1017/CBO9780511843877"
-            ],
-            "shown": "ΔP = ρ g h",
-            "version": "1.0.0"
-          },
-          {
             "constants": {
               "M_e": "sheet/M_earth",
               "R_e": "sheet/R_earth_mean"
@@ -16529,86 +16341,6 @@
             ],
             "shown": "CMF = (1.07 - (R/R⊕) / (M/M⊕)^(1/3.7)) / 0.21",
             "version": "1.0.1"
-          },
-          {
-            "checks": [
-              {
-                "min": 0,
-                "port": "core_mass_fraction",
-                "says": "core mass fraction is negative"
-              },
-              {
-                "over": 0,
-                "port": "radius",
-                "says": "radius must be positive, got {}"
-              }
-            ],
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "R": 6800000.0,
-                  "Rc": 3846660.8896548185,
-                  "f": 0.32
-                }
-              ],
-              "explain": {
-                "curious": "How far down you would dig before reaching the iron core.",
-                "science": "For rocky planets the core radius fraction is close to the square root of the core mass fraction (Earth: 0.57 predicted, 0.55 measured)."
-              },
-              "formula": "Rc = R * sqrt(f)",
-              "inputs": {
-                "R": {
-                  "kind": "body.radius",
-                  "name": "radius of the world",
-                  "unit": "m"
-                },
-                "f": {
-                  "kind": "interior.core_mass_fraction",
-                  "name": "share of the mass in the core",
-                  "unit": "1",
-                  "valid": [
-                    0.0,
-                    0.4
-                  ]
-                }
-              },
-              "name": "Size of a rocky world's core",
-              "outputs": {
-                "Rc": {
-                  "kind": "interior.core_radius",
-                  "name": "radius of the core",
-                  "unit": "m"
-                }
-              },
-              "source": {
-                "doi": "10.3847/1538-4357/aa6218",
-                "text": "Zeng, L. and Jacobsen, S. B. 2017, ApJ 837, 164",
-                "where": "core radius fraction"
-              }
-            },
-            "id": "sse.interior.core_radius",
-            "inputs": [
-              {
-                "letter": "R",
-                "port": "radius"
-              },
-              {
-                "letter": "f",
-                "port": "core_mass_fraction"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "Rc",
-                "port": "core_radius"
-              }
-            ],
-            "references": [
-              "Zeng, L. and Jacobsen, S. B. 2017, ApJ 837, 164: a simple analytical model for rocky planet interiors (core radius fraction about the square root of core mass fraction). doi:10.3847/1538-4357/aa6218"
-            ],
-            "shown": "R_core ≈ R √CMF",
-            "version": "1.0.0"
           },
           {
             "cost": "trivial",
@@ -25047,95 +24779,6 @@
         "about": "Physics blocks whose maths is a formula (ND3b): each keeps its id, ports and results, and its maths is the Equation below, with a name that says what happens.",
         "atoms": [
           {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "M": 6.4e+24,
-                  "f": 0.32,
-                  "r": 3480000.0,
-                  "rho": 11601.218625292486
-                }
-              ],
-              "explain": {
-                "curious": "Earth's iron core is about twice as dense as the rock above it, and that dense, churning metal is where the compass field is made.",
-                "science": "For a rocky world the dynamo runs in the liquid iron core, so its density is the core's mass over its volume. For a giant the dynamo region is the metallic hydrogen inside about 85% of the radius, and its density can be given directly."
-              },
-              "formula": "rho = M * f / (4/3 * pi * r * r * r)",
-              "inputs": {
-                "M": {
-                  "kind": "body.mass",
-                  "name": "mass of the world",
-                  "unit": "kg"
-                },
-                "f": {
-                  "kind": "interior.core_mass_fraction",
-                  "name": "share of the mass in the core",
-                  "unit": "1",
-                  "valid": [
-                    0.0,
-                    1.0
-                  ]
-                },
-                "r": {
-                  "kind": "interior.core_radius",
-                  "name": "radius of the core",
-                  "unit": "m"
-                }
-              },
-              "name": "How dense the core is",
-              "outputs": {
-                "rho": {
-                  "kind": "interior.dynamo_density",
-                  "name": "mean density of the core",
-                  "unit": "kg m-3"
-                }
-              },
-              "source": {
-                "doi": "10.1007/s11214-009-9553-2",
-                "text": "Christensen, U. R. 2010, Space Science Reviews 152, 565",
-                "where": "the dynamo region"
-              }
-            },
-            "id": "sse.magnetic.dynamo_density",
-            "inputs": [
-              {
-                "letter": "M",
-                "port": "mass"
-              },
-              {
-                "letter": "f",
-                "port": "core_mass_fraction"
-              },
-              {
-                "letter": "r",
-                "port": "core_radius"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "rho",
-                "port": "density"
-              }
-            ],
-            "positive": [
-              {
-                "port": "core_radius",
-                "says": "core_radius"
-              },
-              {
-                "port": "mass",
-                "says": "mass"
-              }
-            ],
-            "references": [
-              "A uniform sphere: density is mass over volume, ρ = M / (4/3 π R³).",
-              "Christensen, U. R. 2010, Space Science Reviews 152, 565: dynamo scaling laws and applications to the planets (c about 0.63, f_ohm about 0.9). doi:10.1007/s11214-009-9553-2"
-            ],
-            "shown": "ρ = M f_core / (4/3 π R_core³)",
-            "version": "1.0.0"
-          },
-          {
             "constants": {
               "mu0": "sheet/mu0"
             },
@@ -25383,15 +25026,14 @@
                   "P": 9200000.0,
                   "h": 566467.3393528216,
                   "k": 1.0,
-                  "rho": 2e-20,
-                  "v": 440000.0
+                  "q": 3.872e-9
                 }
               ],
               "explain": {
                 "curious": "A world with air but no magnetic field still holds the wind off: the wind lights up the top of its air and pushes against that. Venus and Mars do this a few hundred kilometres up.",
-                "science": "The wind's ram pressure meets the upper atmosphere's pressure in an isothermal column. A stand-in for the ionospheric pressure balance, which needs the ionosphere's own profile."
+                "science": "The pressure outside (the wind's ram pressure ρv², or for a moon inside its planet's bubble the field's B²/2μ₀ and the plasma's) meets the upper atmosphere's pressure in an isothermal column. A stand-in for the ionospheric pressure balance, which needs the ionosphere's own profile."
               },
-              "formula": "P0 = max(P, 0)\nram = max(rho, 0) * v * v\nh = if P0 <= 0 or ram <= 0 then 0 else max(H * ln(P0 / (k * ram)), 0)",
+              "formula": "P0 = max(P, 0)\nh = if P0 <= 0 or q <= 0 then 0 else max(H * ln(P0 / (k * q)), 0)",
               "inputs": {
                 "H": {
                   "kind": "atmosphere.scale_height",
@@ -25405,21 +25047,16 @@
                 },
                 "k": {
                   "kind": "model.ionopause_pressure_share",
-                  "name": "air pressure at the boundary over the wind's push",
+                  "name": "air pressure at the boundary over the pressure outside",
                   "unit": "1"
                 },
-                "rho": {
-                  "kind": "wind.density",
-                  "name": "density of the wind",
-                  "unit": "kg m-3"
-                },
-                "v": {
-                  "kind": "wind.speed",
-                  "name": "speed of the wind",
-                  "unit": "m/s"
+                "q": {
+                  "kind": "field.outside_pressure",
+                  "name": "pressure from outside: the wind's push, or a host's field and plasma",
+                  "unit": "Pa"
                 }
               },
-              "name": "Height where a world's air holds off the wind",
+              "name": "Height where a world's air holds off what presses on it",
               "outputs": {
                 "h": {
                   "kind": "body.ionopause_altitude",
@@ -25444,12 +25081,8 @@
                 "port": "scale_height"
               },
               {
-                "letter": "rho",
-                "port": "density"
-              },
-              {
-                "letter": "v",
-                "port": "speed"
+                "letter": "q",
+                "port": "outside_pressure"
               }
             ],
             "outputs": [
@@ -25461,7 +25094,7 @@
             "params": [
               {
                 "default": 1.0,
-                "description": "air pressure at the boundary over the wind's ram pressure (stand-in for the ionosphere's share)",
+                "description": "air pressure at the boundary over the pressure outside (stand-in for the ionosphere's share)",
                 "letter": "k",
                 "param": "k",
                 "range": [
@@ -25480,26 +25113,35 @@
               "Brace, L. H. and Kliore, A. J. 1991, The structure of the Venus ionosphere, Space Sci. Rev. 55, 81: the ionopause sits where the ionosphere's pressure balances the solar wind's, a few hundred km up on Venus. doi:10.1007/BF00177136",
               "Luhmann, J. G. and Cravens, T. E. 1991, Magnetic fields in the ionosphere of Venus, Space Sci. Rev. 55, 201: induced magnetospheres of unmagnetised bodies with air. doi:10.1007/BF00177137"
             ],
-            "shown": "h = H ln(P₀ / (k ρ v²))",
-            "version": "1.0.0"
+            "shown": "h = H ln(P₀ / (k p_out))",
+            "version": "1.1.0"
           },
           {
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
+                  "B": 0.0,
                   "alpha": 0.5890803665896724,
-                  "bz": 0.0,
-                  "rho": 1.2e-20,
-                  "v": 400000.0
+                  "q": 1.92e-9
+                },
+                {
+                  "B": -5e-9,
+                  "alpha": 0.6246283197459459,
+                  "q": 1.92e-9
                 }
               ],
               "explain": {
                 "curious": "The bubble is blunt at the nose and flares out behind into a long tail; a stronger wind or a southward field opens it wider.",
                 "science": "Shue's empirical boundary: distance r₀ at the nose, flaring with angle from the nose by the exponent α."
               },
-              "formula": "ram = max(rho, 0) * v * v\nbt = bz * nT\np = max(ram * per_nPa, floor)\nalpha = (a0 - a1 * bt * per_nT) * (1 + a2 * ln(p))",
+              "formula": "p = max(q * per_nPa, floor)\nalpha = (a0 - a1 * B * per_nT) * (1 + a2 * ln(p))",
               "inputs": {
+                "B": {
+                  "kind": "wind.north_south_field",
+                  "name": "north-south field in the wind (northward positive)",
+                  "unit": "T"
+                },
                 "a0": {
                   "kind": "model.shue_a0",
                   "name": "flaring with no field",
@@ -25515,20 +25157,10 @@
                   "name": "flaring change with wind pressure",
                   "unit": "1"
                 },
-                "bz": {
-                  "kind": "model.wind_bz_nt",
-                  "name": "north-south field in the wind, nT",
-                  "unit": "1"
-                },
                 "floor": {
                   "kind": "model.smallest_wind_pressure",
                   "name": "smallest wind pressure used, nPa",
                   "unit": "1"
-                },
-                "nT": {
-                  "kind": "model.nanotesla",
-                  "name": "one nanotesla",
-                  "unit": "T"
                 },
                 "per_nPa": {
                   "kind": "model.per_nanopascal",
@@ -25540,15 +25172,10 @@
                   "name": "nanoteslas in a tesla",
                   "unit": "T-1"
                 },
-                "rho": {
-                  "kind": "wind.density",
-                  "name": "density of the wind",
-                  "unit": "kg m-3"
-                },
-                "v": {
-                  "kind": "wind.speed",
-                  "name": "speed of the wind",
-                  "unit": "m/s"
+                "q": {
+                  "kind": "field.outside_pressure",
+                  "name": "the wind's push (ram pressure, density times speed squared)",
+                  "unit": "Pa"
                 }
               },
               "name": "How the magnetic boundary flares behind a world",
@@ -25568,12 +25195,12 @@
             "id": "sse.field.shue_flaring",
             "inputs": [
               {
-                "letter": "rho",
-                "port": "density"
+                "letter": "q",
+                "port": "ram_pressure"
               },
               {
-                "letter": "v",
-                "port": "speed"
+                "letter": "B",
+                "port": "north_south_field"
               }
             ],
             "models": {
@@ -25597,11 +25224,6 @@
                 "source": "guard",
                 "value": 1e-6
               },
-              "nT": {
-                "grade": "derived",
-                "source": "definition",
-                "value": 1e-9
-              },
               "per_nPa": {
                 "grade": "derived",
                 "source": "definition",
@@ -25619,23 +25241,11 @@
                 "port": "alpha"
               }
             ],
-            "params": [
-              {
-                "default": 0.0,
-                "description": "north-south field in the wind, nT (southward negative)",
-                "letter": "bz",
-                "param": "bz_nt",
-                "range": [
-                  -50.0,
-                  50.0
-                ]
-              }
-            ],
             "references": [
               "Shue, J.-H. et al. 1998, Magnetopause location under extreme solar wind conditions, J. Geophys. Res. 103, 17691: r = r₀ (2 / (1 + cos θ))^α, α = (0.58 − 0.007 B_z)(1 + 0.024 ln P_dyn), B_z in nT, P_dyn in nPa. doi:10.1029/98JA01103"
             ],
             "shown": "α = (0.58 − 0.007 B_z)(1 + 0.024 ln P_dyn)",
-            "version": "1.0.0"
+            "version": "1.1.0"
           },
           {
             "constants": {
@@ -25729,6 +25339,7 @@
                 {
                   "A": 0.9983919591054508,
                   "T": 35000.0,
+                  "delta": 56779.00880968515,
                   "h": 100000.0,
                   "r": 1500000.0,
                   "sigma": 2.75
@@ -25738,7 +25349,7 @@
                 "curious": "A salty ocean under ice is a conductor. As a moon swings through its planet's tilted field, the ocean answers with a field of its own, and a magnetometer flying past can find the hidden sea.",
                 "science": "A thin conducting shell in a field changing at angular frequency ω answers with a dipole of relative strength κ/√(1+κ²), κ = μ₀σωrh/3; a shell thicker than the skin depth acts as one skin depth thick."
               },
-              "formula": "s = max(sigma, 0)\nd = max(h, 0)\nomega = 2 * pi / T\nhs = min(d, sqrt(2 / (mu0 * s * omega)))\nk = mu0 * s * omega * r * hs / 3\nA = if s <= 0 or d <= 0 or T <= 0 then 0 else k / sqrt(1 + k * k)",
+              "formula": "s = max(sigma, 0)\nd = max(h, 0)\nomega = 2 * pi / T\ndelta = sqrt(2 / (mu0 * max(s, s_min) * omega))\nhs = min(d, delta)\nk = mu0 * s * omega * r * hs / 3\nA = if s <= 0 or d <= 0 then 0 else k / sqrt(1 + k * k)",
               "inputs": {
                 "T": {
                   "kind": "field.change_period",
@@ -25760,6 +25371,11 @@
                   "name": "outer radius of the layer",
                   "unit": "m"
                 },
+                "s_min": {
+                  "kind": "model.smallest_conductivity",
+                  "name": "smallest conductivity used for the skin depth",
+                  "unit": "m-3 kg-1 s3 A2"
+                },
                 "sigma": {
                   "kind": "layer.electrical_conductivity",
                   "name": "how well the layer conducts",
@@ -25772,6 +25388,11 @@
                   "kind": "induction.amplitude",
                   "name": "share of the change the layer answers back",
                   "unit": "1"
+                },
+                "delta": {
+                  "kind": "induction.skin_depth",
+                  "name": "depth a changing field reaches into the layer",
+                  "unit": "m"
                 }
               },
               "source": {
@@ -25799,10 +25420,21 @@
                 "port": "period"
               }
             ],
+            "models": {
+              "s_min": {
+                "grade": "assumed",
+                "source": "guard: a layer that does not conduct has a skin depth too large to matter, not an infinite one",
+                "value": 1e-30
+              }
+            },
             "outputs": [
               {
                 "letter": "A",
                 "port": "amplitude"
+              },
+              {
+                "letter": "delta",
+                "port": "skin_depth"
               }
             ],
             "positive": [
@@ -25820,7 +25452,7 @@
               "Kivelson, M. G. et al. 2000, Galileo magnetometer measurements: a stronger case for a subsurface ocean at Europa, Science 289, 1340: induced response close to that of a perfect conductor (A about 0.97). doi:10.1126/science.289.5483.1340"
             ],
             "shown": "A = κ / √(1 + κ²),  κ = μ₀ σ ω r min(h, δ) / 3,  δ = √(2 / μ₀σω)",
-            "version": "1.0.0"
+            "version": "1.1.0"
           }
         ],
         "family": "sse.field",
@@ -36273,7 +35905,7 @@
                 "curious": "Rock does not melt all at once. It starts at the solidus and is wholly liquid at the liquidus, and between them the molten share grows. Melting soaks up heat, so a rock warmed past its solidus melts less than its temperature alone suggests.",
                 "science": "Melt fraction of a parcel at temperature T between the pressure-dependent solidus and liquidus, with the latent heat of fusion in the denominator (L/c ≈ 330 K for rock), so the parcel's cooling as it melts is counted. Linear (β = 1) as in parametrised models; Katz et al. 2003 give β ≈ 1.5 and a kink at clinopyroxene exhaustion. Water lowers the solidus; that enters with the mantle's water budget."
               },
-              "formula": "F = clamp((T - Ts) / (Tl - Ts + L / c), 0, 1) ^ be",
+              "formula": "F = clamp((T - Ts) / (max(Tl - Ts, gap) + L / c), 0, 1) ^ be",
               "inputs": {
                 "L": {
                   "kind": "range.latent_fusion",
@@ -36304,6 +35936,11 @@
                   "kind": "layer.specific_heat",
                   "name": "heat it takes to warm a kilogram by one kelvin",
                   "unit": "J kg-1 K-1"
+                },
+                "gap": {
+                  "kind": "model.least_melting_range",
+                  "name": "least span between starting to melt and wholly molten",
+                  "unit": "K"
                 }
               },
               "name": "How much of a rock has melted",
@@ -36343,6 +35980,13 @@
                 "port": "heat_capacity"
               }
             ],
+            "models": {
+              "gap": {
+                "grade": "assumed",
+                "source": "guard: where depletion lifts the solidus to the liquidus, the rock melts over 1 K, not at a stroke",
+                "value": 1.0
+              }
+            },
             "outputs": [
               {
                 "letter": "F",
@@ -37830,7 +37474,7 @@
               ],
               "explain": {
                 "curious": "Rock is not only springy and runny: it also creeps slowly in between, the way a shelf sags under books. That slow creep turns a little of every tide into heat, even when the rock is far too stiff to flow, so cold worlds warm a little and warm ones a lot more than the simplest model says.",
-                "science": "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is the Maxwell block sse.tides.maxwell_response exactly. A layered world needs the layered block."
+                "science": "Uniform incompressible body with an Andrade rheology: Maxwell's elastic and viscous compliances plus a transient term μ^(α−1) η^(−α) (iω)^(−α) Γ(1+α), its strength tied to the viscosity as in Castillo-Rogez et al. 2011. Written as real and imaginary parts. With s = 0 it is a Maxwell body exactly. A layered world needs the layered block."
               },
               "formula": "X = w * eta / mu\nz = al + 3\nq = z * z\nlg = (z - 1/2) * ln(z) - z + ln(2 * pi) / 2 + (1 - (1 - 2 / (7 * q)) / (30 * q)) / (12 * z)\nY = s * exp(lg) / ((z - 2) * (z - 1)) * X ^ (-al)\nh = al * pi / 2\nj1 = 1 + Y * cos(h)\nj2 = 1 / X + Y * sin(h)\nB = 19 * mu / (2 * rho * g * R) / (j1 * j1 + j2 * j2)\nu = 1 + B * j1\nv = B * j2\ne = 3/2 / (u * u + v * v)\nki = e * v\nkr = e * u",
               "inputs": {
@@ -48314,106 +47958,6 @@
             "equation": {
               "examples": [
                 {
-                  "be": 0.5,
-                  "k": 205972.5707911882,
-                  "o": 1.0,
-                  "w": 6500000000000.0
-                },
-                {
-                  "be": 0.5,
-                  "k": 205972.5707911882,
-                  "o": 0.04,
-                  "w": 1300000000000.0
-                }
-              ],
-              "explain": {
-                "curious": "When old rocks rich in buried carbon are lifted up and worn away, the carbon meets the air and burns slowly, taking oxygen back. With little oxygen it barely happens.",
-                "science": "O2 taken by weathering of old organic carbon, k(O2/O2_0)^β with k 6.5e12 mol a year and β 0.5 (COPSE's form; the exponent is not well measured)."
-              },
-              "formula": "w = k * max(o, 0) ^ be",
-              "inputs": {
-                "be": {
-                  "kind": "model.weathering_exponent",
-                  "name": "power of oxygen",
-                  "unit": "1"
-                },
-                "k": {
-                  "kind": "model.weathering_at_pal",
-                  "name": "weathering at today's air",
-                  "unit": "mol s-1"
-                },
-                "o": {
-                  "kind": "air.o2_relative_pal",
-                  "name": "oxygen against today's air",
-                  "unit": "1",
-                  "valid": [
-                    0.0,
-                    100.0
-                  ]
-                }
-              },
-              "name": "Old carbon rusts away",
-              "outputs": {
-                "w": {
-                  "kind": "redox.oxidative_weathering",
-                  "name": "O2 taken by weathering old organic carbon a year",
-                  "unit": "mol yr-1"
-                }
-              },
-              "source": {
-                "doi": "10.2475/ajs.304.5.397",
-                "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
-                "where": "oxidative weathering, power 0.5"
-              }
-            },
-            "id": "sse.redox.oxidative_weathering",
-            "inputs": [
-              {
-                "letter": "o",
-                "port": "oxygen"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "w",
-                "port": "weathering"
-              }
-            ],
-            "params": [
-              {
-                "default": 205972.5707911882,
-                "description": "oxidative weathering at today's air, mol O2 a year (Holland 1978; Bolton et al. 2006)",
-                "letter": "k",
-                "param": "at_pal",
-                "range": [
-                  0.0,
-                  3168808.781402895
-                ]
-              },
-              {
-                "default": 0.5,
-                "description": "power of O2 (COPSE's 0.5)",
-                "letter": "be",
-                "param": "exponent",
-                "range": [
-                  0.0,
-                  2.0
-                ]
-              }
-            ],
-            "references": [
-              "Holland, H. D. 1978, The Chemistry of the Atmosphere and Oceans, Wiley: oxidative weathering rising with the square root of O2",
-              "Bolton, E. W., Berner, R. A. and Petsch, S. T. 2006, American Journal of Science 306, 575: the kinetics of kerogen weathering and the modern O2 budget. doi:10.2475/ajs.306.8.575",
-              "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397"
-            ],
-            "shown": "W = k (O2/O2_0)^β",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
                   "c": 1e+19,
                   "dt": 5000000.0,
                   "k": 6500000000000.0,
@@ -58252,6 +57796,20 @@
         "range": null
       },
       {
+        "description": "pressure on a world from outside: the wind's push, or a host's field and plasma",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "field.outside_pressure",
+        "range": null
+      },
+      {
         "description": "total energy released by a flare, all wavelengths",
         "dim": [
           2,
@@ -59638,6 +59196,20 @@
         "range": null
       },
       {
+        "description": "depth a changing field reaches into a conducting layer",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "induction.skin_depth",
+        "range": null
+      },
+      {
         "description": "aluminium-26 at the star's birth relative to the Sun's birth cloud",
         "dim": [
           0,
@@ -60509,20 +60081,6 @@
           0
         ],
         "id": "layer.outer_radius",
-        "range": null
-      },
-      {
-        "description": "pressure added across a layer",
-        "dim": [
-          -1,
-          1,
-          -2,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "layer.pressure_increase",
         "range": null
       },
       {
@@ -62623,6 +62181,20 @@
           0
         ],
         "id": "nebula.recombination_rate",
+        "range": null
+      },
+      {
+        "description": "which phase a supernova's blast is in: 0 coasting, 1 blast wave, 2 snowplough",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nebula.remnant_phase",
         "range": null
       },
       {
@@ -65749,20 +65321,6 @@
           0
         ],
         "id": "redox.organic_burial",
-        "range": null
-      },
-      {
-        "description": "O2 taken a year by weathering of old organic carbon",
-        "dim": [
-          0,
-          0,
-          -1,
-          0,
-          0,
-          1,
-          0
-        ],
-        "id": "redox.oxidative_weathering",
         "range": null
       },
       {
@@ -70403,6 +69961,20 @@
           0
         ],
         "id": "wind.density",
+        "range": null
+      },
+      {
+        "description": "magnetic field in the stellar wind along the world's axis, northward positive",
+        "dim": [
+          0,
+          1,
+          -2,
+          -1,
+          0,
+          0,
+          0
+        ],
+        "id": "wind.north_south_field",
         "range": null
       },
       {
