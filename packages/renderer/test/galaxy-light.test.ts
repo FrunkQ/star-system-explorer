@@ -316,3 +316,41 @@ test("a disc's light falls off with height as a thin bright middle and faint win
   const kurtosis = var4 / all / (var2 / all) ** 2;
   assert.ok(kurtosis > 3.8 && kurtosis < 6.5, `kurtosis ${kurtosis}`);
 });
+
+test("a heated galaxy keeps its thin disc and has a faint thick one through it, so the bulge stands out edge on", () => {
+  const chart = { ...chartOf([{ kind: "thick_disc", caused_by: "sat", began_gyr: 5, strength: 0.4, fades_gyr: null, shape: {} }]), now: { stars: 1.3e10, bulge: 3e9 } } as unknown as GalaxyChart;
+  chart.assembly!.thick_disc_msun = 4e9;
+  const c = galaxyLightCloud(chart, light().light);
+  // The disc's light at a height over that at its middle, away from the bulge.
+  const at = (z: number) => {
+    let s = 0;
+    for (let i = 0; i < c.lum.length; i++) {
+      const r = Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!);
+      if (r > 2 && r < 16 && c.at[3 * i + 2] === 0) s += (c.lum[i]! * Math.exp((-0.5 * z * z) / c.shape[6 * i + 2]!)) / Math.sqrt(c.shape[6 * i + 2]!);
+    }
+    return s;
+  };
+  // Six parts in ten fall off by e in 0.3 kpc and four in 0.9 (young light aside): little is left a kiloparsec up, but at
+  // two it is the thick disc's. One disc of the mean height has more at one and next to nothing at two.
+  const up = at(1) / at(0);
+  assert.ok(up > 0.03 && up < 0.11, `${up} of the light a kiloparsec up`);
+  assert.ok(at(1) / at(2) < 7, `the thick disc falls slowly up there: ${at(1) / at(2)}`);
+  // Seen edge on from any side it is smooth: a few thick parts strewn among the thin stood up alone as lumps.
+  const high: number[] = [];
+  for (let k = 0; k < 24; k++) {
+    const phi = (2 * Math.PI * k) / 24;
+    const [x, y] = [6 * Math.cos(phi), 6 * Math.sin(phi)];
+    let v = 0;
+    for (let i = 0; i < c.lum.length; i++) {
+      const r = Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!);
+      const [xx, yy, zz, xy] = c.shape.subarray(6 * i, 6 * i + 4) as unknown as [number, number, number, number];
+      if (!(r > 2 && r < 16) || c.at[3 * i + 2] !== 0) continue;
+      const det = xx * yy - xy * xy;
+      const [dx, dy] = [x - c.at[3 * i]!, y - c.at[3 * i + 1]!];
+      v += (c.lum[i]! * Math.exp(-0.5 * ((yy * dx * dx - 2 * xy * dx * dy + xx * dy * dy) / det + (1.5 * 1.5) / zz))) / Math.sqrt(det * zz);
+    }
+    high.push(v);
+  }
+  const uneven = Math.max(...high) / Math.min(...high);
+  assert.ok(uneven < 1.5, `${uneven} times as bright in one place as another, a kiloparsec and a half up`);
+});

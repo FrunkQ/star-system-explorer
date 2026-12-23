@@ -107,6 +107,9 @@ export const GALAXY_SHAPES = {
   young_kpc: 0.1,
   thin_kpc: 0.3,
   thick_kpc: 0.9,
+  /** The thick disc of one ring: so many parts round it, and so many bells of height at each. */
+  thick_parts: 8,
+  thick_heights: 3,
   /** Past this many scale lengths a disturbed disc is ragged: its light broken by noise this deep at the strength of
    * the history's live marks. */
   ragged_from_rd: 2.2,
@@ -387,7 +390,12 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   const cloud = (x: number, y: number) => 0.5 * cloudNoise(seed, x, y, clumps[0]!) + 0.3 * cloudNoise(seed + 1, x, y, clumps[1]!) + 0.2 * cloudNoise(seed + 2, x, y, clumps[2]!);
   // How disturbed the history leaves the disc now: the live marks' union.
   const disturbed = 1 - sc.live.reduce((a, l) => a * (1 - Math.min(1, l.strength)), 1);
-  const thick = Math.min(1, sc.thick);
+  // The share of the old disc's stars that its history heated into a thick disc: the kernel's own tally of their mass
+  // where the chart has it, else the mark's strength. Their light is taken in the same share (older stars give a little
+  // less, so this is on the thick side).
+  const discStars = (chart.now?.stars ?? 0) - (chart.now?.bulge ?? 0);
+  const thickMass = chart.assembly?.thick_disc_msun;
+  const thick = Math.min(1, sc.thick > 0 && thickMass !== undefined && discStars > 0 ? thickMass / discStars : sc.thick);
   /** Past `ragged_from_rd` a disturbed disc is broken up, arms and all: mean-keeping, holes where the noise is low and
    * the light heaped where it is high. */
   const ragged = (x: number, y: number, r: number) => {
@@ -545,15 +553,30 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
           knotShare = 0.6;
         }
       }
-      const hz = young ? S.young_kpc : S.thin_kpc * (1 - thick) + S.thick_kpc * thick;
       let drawn = 0;
       // Heights in turn, not at random: neighbours along the ring then have every height between them, and edge on no
       // column of tall ones stands up out of the disc.
       const first = keyed(seed + (young ? 81 : 82), ch.index, 0);
-      const tall = () => standing(hz, (first + 0.6180339887 * drawn++) % 1);
+      const tall = () => standing(young ? S.young_kpc : S.thin_kpc, (first + 0.6180339887 * drawn++) % 1);
+      // The thick disc is its own people, laid apart from the thin one: one disc of the heights' mean was a fat slab that
+      // hid the bulge edge on (UR3f), and thick parts strewn among the thin stood up alone as lumps. Its stars are old and
+      // move every way, so it follows no arm: even wide parts round the ring, each place with the whole fall of height.
+      if (!young && thick > 0) {
+        const rm = 0.5 * (r0 + r1);
+        const n = S.thick_parts;
+        const pw = normalise(Array.from({ length: n }, (_, i) => brightnessAt(sc, rm, (2 * Math.PI * i) / n)));
+        for (let i = 0; i < n; i++) {
+          const phi = (2 * Math.PI * i) / n;
+          for (let k = 0; k < S.thick_heights; k++) {
+            const h = standing(S.thick_kpc, (k + 0.5) / S.thick_heights);
+            const wide = Math.max(0.6 * h, 0.6 * (r1 - r0));
+            out.push({ x: rm * Math.cos(phi), y: rm * Math.sin(phi), z: heightAt(sc, rm, phi), c: discCov(phi, wide, Math.max(wide, (3.6 * rm) / n), h), out: (thick * total * pw[i]!) / S.thick_heights, rgb });
+          }
+        }
+      }
       // The crests: each crest point in this ring takes an even part of the ring's arm share (young light broken into
       // knots by the clouds), as an emitter drawn out along the crest and as wide as it across.
-      let laid = knotShare;
+      let laid = young ? knotShare : thick;
       const crest = crestIn(dense, r0, r1);
       if (crest.length > 0 && c > 0) {
         const share = Math.min(0.8, (young ? S.young_arm : S.old_arm) * c) * (1 - laid);
@@ -571,7 +594,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const share = S.bar_share * (1 - laid);
         const tx = Math.cos(bar.angle);
         const ty = Math.sin(bar.angle);
-        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, hz), out: 0.5 * share * total, rgb });
+        for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, S.thin_kpc), out: 0.5 * share * total, rgb });
         laid += share;
       }
       const w = normalise(cells.map((q) => q.w));
