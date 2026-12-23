@@ -11,6 +11,8 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, "3d": true, true: true, wireframe: true },
   // Telescope colours unless the viewer asks for the eye here (Alex, 22 Dec 2026).
   lens: TELESCOPE_LENS,
+  // The galaxy and its faint companions, each at their own exposure (Alex, 23 Dec 2026; renderer multi-exposure.ts).
+  multi: true,
   flat: true,
   hud: true,
   // The names of its centre and the Sun's place, the Sun's orbit round the centre and the disc's edge rings, on the face-on chart as on the turned disc.

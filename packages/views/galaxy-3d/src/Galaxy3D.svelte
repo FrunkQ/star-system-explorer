@@ -10,9 +10,9 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -33,6 +33,8 @@
     journey = false,
     exposure = 1,
     telescope = true,
+    multi = false,
+    hidden = [],
     onmetered,
   }: {
     chart: GalaxyChart;
@@ -68,6 +70,11 @@
     /** True: a space telescope's filters in place of the eye's (galaxy-light.ts TELESCOPE): the hydrogen line brought up
      * and the colours spread wider. */
     telescope?: boolean;
+    /** True, visible light: three exposures in one picture (multi-exposure.ts): the galaxy at the ordinary one, its
+     * companions and its streams each at a longer one. Turned on close in, the camera draws back to show them. */
+    multi?: boolean;
+    /** With `multi`: the exposures left out of the picture (ui-contract camera-bar.ts ExposureRow ids). */
+    hidden?: readonly string[];
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
   } = $props();
@@ -141,16 +148,18 @@
     if (dist === 0) dist = outer * 2;
   });
   // Picking a fixed "Seen from" frames it afresh (height, turn and zoom), even the one already shown.
+  // As one value: any other change of the view (an exposure switched off, the HUD) must leave the camera where it is.
+  const framing = $derived(`${reframe}:${seen}`);
   $effect(() => {
-    const s = seen;
-    void reframe;
+    void framing;
+    const s = untrack(() => seen);
     if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2), (pan = [0, 0]));
   });
   const MIN = $derived(near_kpc ?? outer * 0.12);
   // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
   // picture: the port must honour that width, or the galaxy arrives several times too big and then seems to shrink
   // (GZB1). Hand zooming keeps its own limit.
-  const MAX = $derived(outer * (journey ? 200 : 8));
+  const MAX = $derived(outer * (journey ? 200 : multi ? 24 : 8));
   const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
   const FOV = (45 * Math.PI) / 180;
@@ -246,7 +255,7 @@
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
   // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, w, h, isTrue, cloud, sunOn, edgeOn, chart, shownBand, wire, exposure];
+    void [stage, w, h, isTrue, cloud, sunOn, edgeOn, chart, shownBand, wire, exposure, hidden];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
@@ -350,6 +359,30 @@
       ...(q ? { render_scale: q.render_scale } : {}),
     };
   }
+  // Several exposures (multi-exposure.ts): the galaxy's companions, and its streams, each a light cloud of its own.
+  const composed = $derived(multi && isTrue && !wire && shownBand === "visible" && !!cloud);
+  /** How far back the camera draws to show them, in the disc's scale lengths, when the mode is turned on. */
+  const BACK_RD = 40;
+  const APART = { dwarfs: "dwarf galaxies", streams: "streams" } as const;
+  const apart = $derived.by(() => {
+    if (!composed || !cloud) return [];
+    const { at, sigma, rgb, shape, lum } = cloud.c;
+    return cloud.c.apart.map(({ kind, from, to }) => {
+      const its = { at: at.subarray(3 * from, 3 * to), sigma: sigma.subarray(from, to), rgb: rgb.subarray(3 * from, 3 * to), shape: shape.subarray(6 * from, 6 * to) };
+      return { ...its, kind, what: APART[kind], key: `${cloud.key}:${kind}`, cd: faintLight({ sigma: its.sigma, lum: lum.subarray(from, to) }, KPC_M) };
+    });
+  });
+  /** How many times longer each is exposed, for the words (told when one moves a tenth of a stop). */
+  let longer = $state.raw<FaintExposure[]>([]);
+  let wasMulti: boolean | null = null;
+  $effect(() => {
+    const on = multi;
+    untrack(() => {
+      // Only when it is turned on here: a postcard or a kept view that opens with it keeps its own framing.
+      if (on && wasMulti === false) dist = Math.max(dist, BACK_RD * chart.disc_kpc);
+      wasMulti = on;
+    });
+  });
   // True's light runs under the quality controller (VP4): on a slow device it draws smaller and enlarges.
   $effect(() => {
     const on = isTrue && !wire;
@@ -359,16 +392,22 @@
   // What the meter last read (cd/m², or the band's power per steradian): told upward when it moves a tenth of a stop.
   let La = $state(0);
   let toldLa = 0;
+  /** Where a composite meters the galaxy from: this way of looking, but no further off than fills the picture with it.
+   * From far out the meter would read mostly black sky and burn the galaxy white. */
+  const framed = (fw: Vec3): Vec3 => {
+    const d = Math.min(Math.hypot(...eye), outer * 2);
+    return [-fw[0] * d, -fw[1] * d, -fw[2] * d];
+  };
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
     // The near clouds first: the meter reads them as they are drawn.
     const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
-    const read = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, near);
+    const read = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
-      if (shownBand === "visible") untrack(() => onmetered?.(meteredAt(read, (FOV * 180) / Math.PI)));
+      if (shownBand === "visible") untrack(() => onmetered?.({ ...meteredAt(read, (FOV * 180) / Math.PI), ...(composed ? { subject: "host galaxy", longer } : {}) }));
     }
     // Auto's grey for a dim scene (as the web and the ground do): the adapted key lowers it so dark reads dark. A band
     // the eye does not see has no adapted key of its own, so it takes auto's dimmest grey: a galaxy's light is always far
@@ -379,10 +418,20 @@
     const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
     const fills = telescope && shownBand === "visible" ? Math.min(1, ((2.5 * chart.disc_kpc) / Math.max(across, 1e-6)) ** 2) : 0;
     const scale = read > 0 ? (0.18 * (1 + 0.4 * fills) * key ** (1 - fills)) / read : 1;
+    // Each faint kind at its own, longer exposure, and the galaxy's emitters without them.
+    const lifted = apart.map((g) => ({ ...g, times: longerFor(g.kind, g.cd, scale) })).filter((g) => g.times > 0);
+    const more = lifted.map((g) => ({ id: g.kind, what: g.what, times: g.times, cd: g.cd }));
+    untrack(() => {
+      if (more.length === longer.length && more.every((m, i) => m.what === longer[i]!.what && Math.abs(Math.log2(m.times / longer[i]!.times)) <= 0.1)) return;
+      longer = more;
+      if (read > 0) onmetered?.({ ...meteredAt(read, (FOV * 180) / Math.PI), subject: "host galaxy", longer });
+    });
+    const { at, sigma, rgb, shape, own } = c.c;
+    const its = apart.length ? { key: `${c.key}:own`, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: c.key, at, sigma, rgb, shape };
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
-    return [{ key: c.key, at: c.c.at, sigma: c.c.sigma, rgb: c.c.rgb, shape: c.c.shape, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr }, ...(near ? [{ ...near, scale, pixel_sr }] : [])];
+    return [...(composed && hidden.includes(SUBJECT) ? [] : [{ ...its, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr } as LightCloud, ...(near ? [{ ...near, scale, pixel_sr }] : [])]), ...lifted.filter((g) => !hidden.includes(g.kind)).map((g) => ({ key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, shape: g.shape, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr }))];
   }
   // Off True (or in a band the camera does not see) the meter has nothing to read.
   $effect(() => {
@@ -411,6 +460,7 @@
   data-band={isTrue ? shownBand : "chart"}
   data-seen={seen}
   data-hud={hud ? "on" : "off"}
+  data-galaxy-dist={Math.round(dist * 10) / 10}
   data-warped={warped ? "yes" : "no"}
   data-journey={journey ? "" : undefined}
 >
@@ -428,6 +478,7 @@
         {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
         {#if isTrue && cloud && shownBand === "visible"}<span data-galaxy-colours={telescope ? "telescope" : "eye"}>{telescope ? `Telescope colours: hydrogen's red glow has its own filter, so it stands ${TELESCOPE.line} times stronger against the stars than to an eye, and the wider blue to infrared filters spread the stars' colours. The camera's meter reads the light through the same filters.` : "As an eye would see it, only brighter: the stars' colours are pale and the hydrogen's pink is almost lost."}</span>{/if}
         {#if isTrue && cloud}<span>Its light ring by ring, the bulge and what it tore apart from the kernel at {chart.at_gyr.toFixed(1)} Gyr; where in each ring the light sits (arm widths, clouds, the bar's shape, the ragged edge) is a stand-in that moves light and never makes it (fudge register).{shownBand === "visible" && La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m²: a camera at f/8 and ISO 100 would need ${longTimeWords(autoShutter)}.` : ""}</span>{/if}
+        {#if composed}<span data-galaxy-multi={longer.map((l) => `${l.id}:${Math.round(l.times)}`).join(" ")}>A composite of several exposures: the galaxy at the camera's ordinary one{longer.length ? `, ${longer.map((l) => `its ${l.what} ${longerWords(l.times)}`).join(", ")}, drawn over it, which no one photograph could do` : "; it has no companions or streams to bring out"}.</span>{/if}
         {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
         {#if sunOn && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
       </PictureNotes>
