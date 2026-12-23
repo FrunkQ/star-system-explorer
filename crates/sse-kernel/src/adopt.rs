@@ -2677,6 +2677,113 @@ pub(crate) fn body_result(
     })
 }
 
+/// What the kernel works out of a system's worlds and adds to the facts it
+/// read: their fields, their inertia, their star's class, and the state of
+/// each at the date read. Gives the system's dust, read last.
+fn work_out_facts(
+    s: &sse_surface::SurfaceSettings,
+    seed: &Seed,
+    (source, spec): (&str, Option<&SystemSpec>),
+    (bodies, envelopes): (&[sse_surface::Body], &[sse_surface::SurfaceEnvelope]),
+    facts: &mut Facts,
+    (shift_gyr, measured_myr): (f64, Option<f64>),
+    run: Option<&SystemRun>,
+) -> Option<sse_small::dust::Dust> {
+    // MF2: every world with an iron core publishes its field facts from the
+    // ledger, unless the record already holds them.
+    for (b, e) in bodies.iter().zip(envelopes) {
+        if let Some(ff) = sse_surface::core::field_facts(e, b) {
+            let row = facts.entry(b.address.clone()).or_default();
+            for (k, v) in ff {
+                row.entry(k.to_string()).or_insert(f(v));
+            }
+        }
+    }
+    // MF3 part 1: a magnetised world's dipole tilt. Nothing predicts it, so
+    // it is drawn from the body's address (Rayleigh, spread of the dipolar
+    // planets' measured tilts), and said to be.
+    for b in bodies {
+        let row = facts.entry(b.address.clone()).or_default();
+        let on = row
+            .get("body.magnetic_moment")
+            .and_then(as_f64)
+            .is_some_and(|x| x > 0.0);
+        if on && !row.contains_key("field.tilt") {
+            row.insert(
+                "field.tilt".to_string(),
+                f(drawn_tilt_deg(seed, &b.address)),
+            );
+            row.insert("field.tilt_grade".to_string(), t("drawn"));
+        }
+    }
+    // Every world's moment of inertia factor (for flattening and
+    // precession), unless the record holds a measured one.
+    for (b, e) in bodies.iter().zip(envelopes) {
+        if let Some(c) = inertia_factor(b, e, s) {
+            facts
+                .entry(b.address.clone())
+                .or_default()
+                .entry("body.moment_of_inertia_factor".to_string())
+                .or_insert(f(c));
+        }
+    }
+    // TP11: read at another date than the one its facts hold, a system's
+    // star and worlds are read there too, not left at the catalogue's values.
+    if shift_gyr != 0.0 && source != "formation" {
+        if let (Some(sp), Some(then)) = (spec, measured_myr) {
+            aged_at(facts, bodies, sp, then, shift_gyr, s);
+        }
+    }
+    // Every star's formal class at the date read (sse_formation::spectral):
+    // a label read off its temperature, mass, radius and phase, never read
+    // back by physics. Kept facts of the same name (an authored class) win.
+    for row in facts.values_mut() {
+        if let Some(c) = star_class(row) {
+            for (k, v) in [
+                ("star.spectral_class", c.code.as_str()),
+                ("star.spectral_letter", c.letter.as_str()),
+                ("star.luminosity_class", c.luminosity.as_str()),
+                ("star.class_family", c.family),
+                ("star.class_kind", c.kind.as_str()),
+                ("star.class_why", c.why.as_str()),
+            ] {
+                row.entry(k.to_string()).or_insert(t(v));
+            }
+        }
+    }
+    // TX3: the system's meteoroid dust, by distance from the star, and
+    // what reaches each world. Read after the star is aged to the date.
+    let dust = crate::dust::system_dust(run, spec, facts, bodies);
+    if let Some(d) = &dust {
+        crate::dust::world_facts(d, facts, bodies);
+    }
+    dust
+}
+
+/// CT2: the facts of a system's stars and worlds as [`resolved_system`]
+/// gives them, without its surface records and tiles.
+pub(crate) fn facts_worked_out(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+) -> Result<Facts, Response> {
+    let s = sse_surface::settings();
+    let mut w = worlds_at(ch, system, at_s, run, &s)?;
+    let envelopes = envelopes_of(&s, &w.bodies);
+    work_out_facts(
+        &s,
+        seed,
+        (w.source, w.spec.as_ref()),
+        (&w.bodies, &envelopes),
+        &mut w.facts,
+        (w.shift_gyr, w.measured_myr),
+        run,
+    );
+    Ok(w.facts)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,
@@ -2751,74 +2858,15 @@ pub(crate) fn resolved_system(
             dust: None,
         });
     }
-    // MF2: every world with an iron core publishes its field facts from the
-    // ledger, unless the record already holds them.
-    for (b, e) in bodies.iter().zip(&envelopes) {
-        if let Some(ff) = sse_surface::core::field_facts(e, b) {
-            let row = facts.entry(b.address.clone()).or_default();
-            for (k, v) in ff {
-                row.entry(k.to_string()).or_insert(f(v));
-            }
-        }
-    }
-    // MF3 part 1: a magnetised world's dipole tilt. Nothing predicts it, so
-    // it is drawn from the body's address (Rayleigh, spread of the dipolar
-    // planets' measured tilts), and said to be.
-    for b in &bodies {
-        let row = facts.entry(b.address.clone()).or_default();
-        let on = row
-            .get("body.magnetic_moment")
-            .and_then(as_f64)
-            .is_some_and(|x| x > 0.0);
-        if on && !row.contains_key("field.tilt") {
-            row.insert(
-                "field.tilt".to_string(),
-                f(drawn_tilt_deg(seed, &b.address)),
-            );
-            row.insert("field.tilt_grade".to_string(), t("drawn"));
-        }
-    }
-    // Every world's moment of inertia factor (for flattening and
-    // precession), unless the record holds a measured one.
-    for (b, e) in bodies.iter().zip(&envelopes) {
-        if let Some(c) = inertia_factor(b, e, &s) {
-            facts
-                .entry(b.address.clone())
-                .or_default()
-                .entry("body.moment_of_inertia_factor".to_string())
-                .or_insert(f(c));
-        }
-    }
-    // TP11: read at another date than the one its facts hold, a system's
-    // star and worlds are read there too, not left at the catalogue's values.
-    if shift_gyr != 0.0 && source != "formation" {
-        if let (Some(sp), Some(then)) = (&spec, measured_myr) {
-            aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
-        }
-    }
-    // Every star's formal class at the date read (sse_formation::spectral):
-    // a label read off its temperature, mass, radius and phase, never read
-    // back by physics. Kept facts of the same name (an authored class) win.
-    for row in facts.values_mut() {
-        if let Some(c) = star_class(row) {
-            for (k, v) in [
-                ("star.spectral_class", c.code.as_str()),
-                ("star.spectral_letter", c.letter.as_str()),
-                ("star.luminosity_class", c.luminosity.as_str()),
-                ("star.class_family", c.family),
-                ("star.class_kind", c.kind.as_str()),
-                ("star.class_why", c.why.as_str()),
-            ] {
-                row.entry(k.to_string()).or_insert(t(v));
-            }
-        }
-    }
-    // TX3: the system's meteoroid dust, by distance from the star, and
-    // what reaches each world. Read after the star is aged to the date.
-    let dust = crate::dust::system_dust(run, spec.as_ref(), &facts, &bodies);
-    if let Some(d) = &dust {
-        crate::dust::world_facts(d, &mut facts, &bodies);
-    }
+    let dust = work_out_facts(
+        &s,
+        seed,
+        (source, spec.as_ref()),
+        (&bodies, &envelopes),
+        &mut facts,
+        (shift_gyr, measured_myr),
+        run,
+    );
     let mut out_tiles = vec![];
     let mut refused = vec![];
     // PQ15: each world's phase of the year on the asked date, so snow, frost

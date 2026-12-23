@@ -339,6 +339,38 @@ pub struct StartPointRow {
     pub runs_for: String,
     /// Run by the screen (a page, a picture), not by the kernel's own work.
     pub on_screen: bool,
+    /// A chain of the user's own may start here (`attach` in a change set).
+    pub own: bool,
+}
+
+/// CT2: a star or world and what is known of it, for the campaign's own
+/// chains where the kernel holds no system to read (the sample system).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OwnThing {
+    pub thing: String,
+    /// `star`, `planet` or `moon`.
+    pub kind: String,
+    /// The `thing` it circles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent: Option<String>,
+    /// By fact name; a number is SI unless it names a unit.
+    pub facts: BTreeMap<String, StartFact>,
+}
+
+/// CT2: one of the campaign's own chains at one thing.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OwnRow {
+    pub flow: String,
+    pub thing: String,
+    /// What it publishes there, by quantity kind.
+    pub values: BTreeMap<String, DerivedValue>,
+    /// Why it does not start for this thing, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub held: Option<String>,
 }
 
 /// CT1: where one flow starts, and when it last ran for the thing asked of.
@@ -763,6 +795,33 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         thing: Option<String>,
+    },
+    /// Runs the campaign's own physics chains that start at `start`, for every
+    /// star and world of their kind, after the kernel's own work there. Gives
+    /// the quantities they publish and, where one does not start, why. Reads a
+    /// system, or the `things` given with their facts; changes neither.
+    #[op(medium, reads, answers = "own_chains")]
+    OwnChains {
+        /// A start point (see `flow_starts`).
+        start: String,
+        /// The system to read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        #[arg(api = "address")]
+        system: Option<String>,
+        /// The things themselves, for a system the kernel holds no record of.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        things: Option<Vec<OwnThing>>,
+        /// Only this star or world.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        #[arg(api = "address")]
+        thing: Option<String>,
+        /// The date to read the system at; left out, its present.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        at_s: Option<i64>,
     },
     /// How the stack's flow `flow` arrives at the quantity `kind` for `inputs`:
     /// the steps, the blocks and the values on the way, in words.
@@ -6125,6 +6184,9 @@ pub enum Response {
     FlowStarts {
         points: Vec<StartPointRow>,
         flows: Vec<FlowStartsRow>,
+    },
+    OwnChains {
+        rows: Vec<OwnRow>,
     },
     Explanation {
         #[ts(type = "unknown")]

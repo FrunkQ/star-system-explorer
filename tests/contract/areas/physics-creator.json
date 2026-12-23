@@ -11,5 +11,8 @@
  {"op": "derive", "flow": "sse.base.planet-bulk", "inputs": {"mass": {"value": 5.9722e24, "unit": "kg"}, "radius": {"value": 6371, "unit": "km"}}, "start": "page.built", "thing": "u:t/sys:x/body:1", "at_s": 435000000000000000},
  {"op": "derive", "flow": "sse.base.planet-bulk", "inputs": {}, "start": "system.formed"},
  {"op": "derive", "flow": "sse.base.planet-bulk", "inputs": {}, "start": "when.i.like"},
- {"op": "flow_starts", "flow": "sse.base.planet-bulk", "thing": "u:t/sys:x/body:1"}
+ {"op": "flow_starts", "flow": "sse.base.planet-bulk", "thing": "u:t/sys:x/body:1"},
+ {"op": "try_changes", "draft": {"said": "How hard it is to leave", "by": "orac", "items": [{"make": "chain", "chain": {"id": "local.leaving", "from": "sse.planet.escape_velocity"}}, {"attach": "local.leaving", "starts": "world.resolved", "to": "world", "when": {"if": "range", "field": "body.mass", "above": 1e24}}]}, "inputs": {"local.leaving": {"mass": {"value": 5.9722e24, "unit": "kg"}, "radius": {"value": 6371, "unit": "km"}}}},
+ {"op": "own_chains", "start": "world.resolved", "things": []},
+ {"op": "own_chains", "start": "sunday"}
 ]

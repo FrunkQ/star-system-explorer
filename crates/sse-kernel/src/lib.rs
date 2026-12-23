@@ -155,6 +155,9 @@ mod one_builder_tests;
 mod op_table_tests;
 mod ops;
 mod orbits;
+mod own_chains;
+#[cfg(test)]
+mod own_chains_tests;
 mod pace;
 #[cfg(test)]
 mod pace_tests;

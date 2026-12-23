@@ -28,6 +28,8 @@ pub struct StartPoint {
     pub runs_for: &'static str,
     /// Run by the screen, not by the kernel's own work.
     pub on_screen: bool,
+    /// Something in the app runs a user's own chains here (CT2).
+    pub own: bool,
 }
 
 pub const SYSTEM_FORMED: &str = "system.formed";
@@ -50,6 +52,13 @@ const fn row(
         words,
         runs_for,
         on_screen,
+        own: true,
+    }
+}
+
+impl StartPoint {
+    const fn not_own(self) -> Self {
+        StartPoint { own: false, ..self }
     }
 }
 
@@ -66,7 +75,9 @@ pub const TABLE: [StartPoint; 7] = [
         "When a world is placed",
         "each star and planet",
         false,
-    ),
+    )
+    // Only the placing engine's own scenarios reach it so far.
+    .not_own(),
     row(
         WORLD_RESOLVED,
         "When a world's facts are worked out",
@@ -91,7 +102,7 @@ pub const TABLE: [StartPoint; 7] = [
         "each world drawn",
         true,
     ),
-    row(ASKED, "Runs only here", "the world on the bench", true),
+    row(ASKED, "Runs only here", "the world on the bench", true).not_own(),
 ];
 
 /// The start point `id`, if the table has it.

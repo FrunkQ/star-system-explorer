@@ -1375,6 +1375,7 @@ impl Kernel {
             .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
         let base = self.base_physics.clone();
         let base_boxes = base.box_docs();
+        let facts = self.facts();
         let cx = Context {
             atoms: &self.atoms,
             kinds: &stack.kinds,
@@ -1413,7 +1414,42 @@ impl Kernel {
                         doc,
                         number,
                         table,
+                        chain,
                     } => {
+                        if make == "chain" {
+                            let made = match (chain, doc) {
+                                (Some(c), None) => {
+                                    let mut bx = base_boxes.clone();
+                                    bx.extend(b2.iter().map(|(k, v)| (k.clone(), v.clone())));
+                                    let flow = f2
+                                        .get(&c.from)
+                                        .or_else(|| base.flows.get(&c.from).map(|x| &x.2));
+                                    crate::own_chains::doc_from(c, flow, &cx, &bx)
+                                }
+                                (None, Some(d)) => serde_json::from_value::<FlowDoc>(d.clone())
+                                    .map_err(|e| format!("the chain's document does not read: {e}")),
+                                _ => Err("make chain takes a chain (an id and what to make it from) or a doc".into()),
+                            };
+                            match made {
+                                Err(m) => problems.push(problem(&at, m)),
+                                Ok(d) if !d.id.starts_with("local.") || id_problem(&d.id).is_some() => {
+                                    problems.push(problem(
+                                        &at,
+                                        id_problem(&d.id).unwrap_or_else(|| {
+                                            format!("{:?} is not yours to make: call it local.<name>", d.id)
+                                        }),
+                                    ))
+                                }
+                                Ok(d) => {
+                                    lines.push(match chain {
+                                        Some(c) => format!("Made chain {} from {}.", d.id, c.from),
+                                        None => format!("Made chain {}.", d.id),
+                                    });
+                                    f2.insert(d.id.clone(), d);
+                                }
+                            }
+                            continue;
+                        }
                         // A Number or Table is said by its name, value and grade: the person's own words.
                         let said = match (number, table) {
                             (Some(n), _) => Some(format!(
@@ -1455,7 +1491,7 @@ impl Kernel {
                             (m, ..) => {
                                 problems.push(problem(
                                     &at,
-                                    format!("make {m} is not a thing a set can make: block, box, number or table"),
+                                    format!("make {m} is not a thing a set can make: block, box, number, table or chain"),
                                 ));
                                 continue;
                             }
@@ -1553,10 +1589,38 @@ impl Kernel {
                         reach.push(format!("{fill}: {}", block_reach(fill)));
                         w2.insert(fill.clone(), box_id);
                     }
-                    ChangeItem::Attach { attach, .. } => problems.push(problem(
-                        &at,
-                        format!("attaching {attach}'s outputs to a kind of thing is not built yet (BE5)"),
-                    )),
+                    ChangeItem::Attach {
+                        attach,
+                        starts,
+                        to,
+                        reads,
+                        when,
+                    } => {
+                        let Some(d) = f2.get_mut(attach).filter(|d| d.id.starts_with("local.")) else {
+                            problems.push(problem(
+                                &at,
+                                format!("{attach} is not a chain of your own; make one from it first, and attach that"),
+                            ));
+                            continue;
+                        };
+                        let when = match when.clone().map(serde_json::from_value).transpose() {
+                            Ok(w) => w,
+                            Err(e) => {
+                                problems.push(problem(&at, format!("its condition does not read: {e}")));
+                                continue;
+                            }
+                        };
+                        lines.push(crate::own_chains::attach(
+                            d,
+                            &crate::own_chains::AttachTo {
+                                starts: starts.as_deref(),
+                                to: to.as_deref(),
+                                reads,
+                                when: when.as_ref(),
+                            },
+                            &crate::ops::FactWords(facts.clone()),
+                        ));
+                    }
                     ChangeItem::Set { set, .. } => problems.push(problem(
                         &at,
                         format!("setting {set} in a change set is not built yet; a block's setting is changed by a pack's block edits for now"),
@@ -1579,6 +1643,14 @@ impl Kernel {
                 fudges.extend(f);
             }
             problems.extend(publisher_problems(&f2, stack));
+            let kinds = with_own_kinds(&f2, &cx, &others);
+            for (id, d) in f2.iter().filter(|(id, _)| id.starts_with("local.")) {
+                let bad = crate::own_chains::check(d, &facts, &kinds)
+                    .into_iter()
+                    .chain(sse_physics::starts::problems(d, &|f| facts.knows(f)))
+                    .chain(crate::tags::flow_wall(d, stack));
+                problems.extend(bad.map(|m| problem(format!("{id} start"), m)));
+            }
             // A new working reaches every flow that runs the block, so with
             // one, every flow is compiled and checked against the library
             // as the set leaves it; without, only the flows it edits.
@@ -1591,7 +1663,7 @@ impl Kernel {
             };
             let cx_set = Context {
                 atoms: library.as_ref().unwrap_or(&self.atoms),
-                kinds: &stack.kinds,
+                kinds: &kinds,
                 units: &stack.units,
             };
             let mut to_check: BTreeMap<&String, &FlowDoc> = f2.iter().collect();
@@ -1714,14 +1786,27 @@ impl Kernel {
         };
         let mut pack_problems = vec![];
         let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty()).then(|| {
+            // A chain of one's own replaces nothing.
             let replaces: Vec<J> = flows
                 .keys()
-                .map(|id| {
-                    let (p, v, _) = &base.flows[id];
-                    json!({"flow": id, "pack": p, "range": format!("^{v}")})
+                .filter_map(|id| {
+                    let (p, v, _) = base.flows.get(id)?;
+                    Some(json!({"flow": id, "pack": p, "range": format!("^{v}")}))
                 })
                 .collect();
             let mut provides = json!({"flows": flows.values().collect::<Vec<_>>()});
+            let own: Vec<_> = {
+                let mut bx = base_boxes.clone();
+                bx.extend(made.clone());
+                with_own_kinds(&flows, &cx, &bx)
+                    .into_iter()
+                    .filter(|(k, _)| flows.values().any(|f| f.publishes.iter().any(|p| p.kind == *k)) && k.starts_with("local."))
+                    .map(|(_, k)| k)
+                    .collect()
+            };
+            if !own.is_empty() {
+                provides["quantity_kinds"] = json!(own);
+            }
             if !made.is_empty() {
                 provides["boxes"] = json!(made.values().collect::<Vec<_>>());
             }
@@ -1801,7 +1886,7 @@ impl Kernel {
             if !built["provides"].is_object() {
                 built["provides"] = json!({});
             }
-            for key in ["flows", "boxes", "blocks"] {
+            for key in ["quantity_kinds", "flows", "boxes", "blocks"] {
                 let more = provides.get(key).cloned().unwrap_or(J::Null);
                 append(&mut built["provides"], key, &more);
             }
@@ -1852,14 +1937,17 @@ impl Kernel {
         let mut all = base_boxes.clone();
         all.extend(made.iter().map(|(k, v)| (k.clone(), v.clone())));
         let library = self.library_with(base, filled, &all).ok().flatten();
+        let kinds = with_own_kinds(flows, &cx, &all);
         let cx_after = Context {
             atoms: library.as_ref().unwrap_or(&self.atoms),
-            kinds: &stack.kinds,
+            kinds: &kinds,
             units: &stack.units,
         };
         for (flow, spec) in inputs {
             let flow = flow.clone();
-            let Some((_, _, b)) = base.flows.get(&flow) else {
+            // A chain of one's own has nothing below it to compare with.
+            let below = base.flows.get(&flow).map(|x| &x.2);
+            let Some(b) = below.or_else(|| flows.get(&flow)) else {
                 return Err(err(
                     "unknown_flow",
                     format!("no flow {flow:?} below the campaign's pack"),
@@ -1879,7 +1967,7 @@ impl Kernel {
                     )
                 })
             };
-            let before = compile(b, &base_boxes, &cx)?;
+            let before = below.map(|b| compile(b, &base_boxes, &cx)).transpose()?;
             let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
             // A flow the sets edit is read by derive and explain only; one
             // they leave alone moves only through a new working, which the
@@ -1897,7 +1985,9 @@ impl Kernel {
                 .map(|b| format!("{b}: {}", block_reach(b)))
                 .collect();
             let reach = |k: &str| {
-                if edited || through.is_empty() {
+                if below.is_none() {
+                    "Your own quantity: shown on the card of each thing it starts for".into()
+                } else if edited || through.is_empty() {
                     reach_of(k)
                 } else {
                     through.join("; ")
@@ -1905,7 +1995,7 @@ impl Kernel {
             };
             values.push(FlowValues {
                 values: self.before_after(
-                    Some(&before),
+                    before.as_ref(),
                     &cx,
                     &after,
                     &cx_after,
@@ -2156,6 +2246,12 @@ pub enum ChangeItem {
         #[serde(default)]
         #[ts(optional)]
         table: Option<Box<TableForm>>,
+        /// `make: "chain"`: a chain of one's own, copied from a flow or run
+        /// on one block (or its whole flow document as `doc`). It publishes
+        /// quantities of its own, and starts nowhere until it is attached.
+        #[serde(default)]
+        #[ts(optional)]
+        chain: Option<crate::own_chains::ChainForm>,
     },
     /// Edits to a flow, as a list, applied to it as the sets so far left it.
     Flow { flow: String, edits: Vec<FlowEdit> },
@@ -2186,12 +2282,31 @@ pub enum ChangeItem {
         #[ts(optional)]
         from: Option<String>,
     },
-    /// Reserved: a flow's outputs become facts of a kind of thing (BE5).
+    /// Say what starts a chain of one's own (CT2): a start point, the kind
+    /// of thing it runs for, and which of that thing's facts feed it. A
+    /// second one of the same chain replaces the first.
     Attach {
+        /// The chain (`local.<name>`).
         attach: String,
+        /// A start point of the one list (`flow_starts`); left out, each
+        /// time a system's page is built.
+        #[serde(default)]
+        #[ts(optional)]
+        starts: Option<String>,
+        /// `star`, `planet`, `moon`, `world` (a planet or a moon) or `any`.
         #[serde(default)]
         #[ts(optional)]
         to: Option<String>,
+        /// Input name to the fact it reads, where that is not the input's
+        /// own kind: `body.mass`, or `parent.body.mass` of what it circles.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+        reads: BTreeMap<String, String>,
+        /// Only where this condition over its facts holds:
+        /// `{"if": "range", "field": "body.mass", "above": 1e24}`.
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        when: Option<J>,
     },
     /// Reserved: a built-in block's setting (through ER2's block edits).
     Set { set: String, value: f64 },
@@ -2309,6 +2424,35 @@ fn check_moves(f: &Flow, cx: &Context) -> (Vec<CheckMove>, Vec<Problem>) {
         }
     }
     (moves, problems)
+}
+
+/// The stack's quantity kinds with the ones `flows` bring of their own. The
+/// campaign's own in force are left out first: a revised chain may publish
+/// another dimension.
+fn with_own_kinds(
+    flows: &BTreeMap<String, FlowDoc>,
+    cx: &Context,
+    boxes: &BTreeMap<String, BoxDoc>,
+) -> BTreeMap<String, sse_core::QuantityKind> {
+    let mut kinds = cx.kinds.clone();
+    kinds.retain(|k, _| {
+        !flows
+            .keys()
+            .any(|id| id.starts_with("local.") && k.starts_with(&format!("{id}.")))
+    });
+    for d in flows.values().filter(|d| d.id.starts_with("local.")) {
+        let own = crate::own_chains::new_kinds(
+            d,
+            &Context {
+                atoms: cx.atoms,
+                kinds: &kinds,
+                units: cx.units,
+            },
+            boxes,
+        );
+        kinds.extend(own.into_iter().map(|k| (k.id.clone(), k)));
+    }
+    kinds
 }
 
 /// One publisher per (hook, kind): each edited flow's publishes against

@@ -195,6 +195,11 @@ impl Kernel {
                     problems.extend(
                         sse_physics::starts::problems(&af.doc, &|f| facts_named.knows(f))
                             .into_iter()
+                            .chain(crate::own_chains::check(
+                                &af.doc,
+                                &facts_named,
+                                &stack.kinds,
+                            ))
                             .map(|m| format!("{} (flow {id}): {m}", af.pack)),
                     );
                     match Flow::compile_with(af.doc.clone(), &cx, &stack.boxes) {
@@ -646,6 +651,7 @@ impl Kernel {
                     words: p.words.into(),
                     runs_for: p.runs_for.into(),
                     on_screen: p.on_screen,
+                    own: p.own,
                 })
                 .collect(),
             flows: flows
