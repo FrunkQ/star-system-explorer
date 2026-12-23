@@ -1,0 +1,181 @@
+"""Write packs/base-physics/formulas/web.json: the blocks the "Dark matter and
+gas" lens on the cosmic web is worked out with (V9w6). The kernel
+(crates/sse-cosmos/src/strands.rs) runs them: how far each size of structure
+has carried matter, how hot the gas between and inside haloes is, and how
+strongly hot gas marks the oldest light, which is how surveys see it.
+Run: python3 scripts/build-web-blocks.py"""
+import json
+import math
+import os
+import sys
+
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packs", "base-physics", "formulas", "web.json")
+
+G = 6.67430e-11
+KB = 1.380649e-23
+MP = 1.67262192595e-27
+ME = 9.1093837139e-31
+C = 299792458.0
+ST = 6.6524587051e-29
+MSUN = 1.98840987e30
+
+KIT13 = "Kitaura, F.-S. and Heß, S. 2013, MNRAS 435, L78: cosmological structure formation with augmented Lagrangian perturbation theory; the plain step fails on small scales where paths cross, so the short-range field needs a collapse that stops. doi:10.1093/mnrasl/slt101"
+CMS93 = "Coles, P., Melott, A. L. and Shandarin, S. F. 1993, MNRAS 260, 765: testing approximations for non-linear gravitational clustering; the Zel'dovich step works best where the field's spread is about one. doi:10.1093/mnras/260.4.765"
+DAV01 = "Davé, R. et al. 2001, ApJ 552, 473: baryons in the warm-hot intergalactic medium; figure 6, gas between 10⁵ and 10⁷ K follows density/mean = T/10^4.7 K, and cooler diffuse gas density ∝ T^1.7. doi:10.1086/320548"
+HG97 = "Hui, L. and Gnedin, N. Y. 1997, MNRAS 292, 27: equation of state of the photoionized intergalactic medium; about 10⁴ K at the mean density. doi:10.1093/mnras/292.1.27"
+BL01 = "Barkana, R. and Loeb, A. 2001, Physics Reports 349, 125: in the beginning, the first sources of light and the reionization of the universe; T = μ m_p V_c²/(2 k). doi:10.1016/S0370-1573(01)00019-9"
+DB06 = "Dekel, A. and Birnboim, Y. 2006, MNRAS 368, 2: galaxy bimodality due to cold flows and shock heating; gas falling into haloes below about 10¹² M☉ stays cool, above it is shocked to the halo's own temperature. doi:10.1111/j.1365-2966.2006.10145.x"
+CHR02 = "Carlstrom, J. E., Holder, G. P. and Reese, E. D. 2002, ARA&A 40, 643: cosmology with the Sunyaev-Zel'dovich effect; y = ∫ n_e (k T_e / m_e c²) σ_T dl. doi:10.1146/annurev.astro.40.060401.093803"
+
+
+def inp(p, l):
+    return {"port": p, "letter": l}
+
+
+def par(p, l, d, r, desc):
+    return {"param": p, "letter": l, "default": d, "range": r, "description": desc}
+
+
+def atom(id_, ins, outs, params, refs, shown, name, formula, inputs, outputs, source, curious, science, examples, constants=None):
+    a = {"id": id_, "version": "1.0.0", "cost": "trivial",
+         "inputs": [inp(p, l) for p, l in ins],
+         "outputs": [inp(p, l) for p, l in outs],
+         "params": params, "references": refs, "shown": shown,
+         "equation": {"name": name, "formula": formula, "inputs": inputs, "outputs": outputs,
+                      "source": source, "explain": {"curious": curious, "science": science},
+                      "examples": [dict(e, tolerance=1e-6) for e in examples]}}
+    if constants:
+        a["constants"] = constants
+    return a
+
+
+def port(kind, unit, name):
+    return {"kind": kind, "unit": unit, "name": name}
+
+
+atoms = []
+
+# 1. How far each size of structure has carried matter.
+ex = [dict(D=D, s=s, L=1.0, d=min(D, 1.0 / s)) for D, s in [(1.0, 0.3), (1.0, 2.6), (0.3, 2.6), (0.3, 4.1)]]
+atoms.append(atom(
+    "sse.web.held_growth",
+    [("web.linear_growth", "D"), ("web.octave_spread", "s")],
+    [("web.held_growth", "d")],
+    [par("collapse_spread", "L", 1.0, [0.5, 2.0], "the spread of density at which structure of a size has collapsed and stops carrying matter on (Coles et al. 1993: about 1)")],
+    [CMS93, KIT13],
+    "d = min(D, L / σ)",
+    "How far structures of one size have carried matter",
+    "d = min(D, L / max(s, 1 / 10^12))",
+    {"D": port("web.linear_growth", "1", "growth of small ripples since the start: 1 is today"),
+     "s": port("web.octave_spread", "1", "spread of density today, down to this size, if ripples only grew evenly"),
+     "L": port("model.collapse_spread", "1", "spread at which this size has collapsed")},
+    {"d": port("web.held_growth", "1", "growth this size carries matter by")},
+    {"text": "Coles, Melott and Shandarin 1993, MNRAS 260, 765; Kitaura and Heß 2013, MNRAS 435, L78", "doi": "10.1093/mnras/260.4.765", "where": "the truncation at a spread of about one; why small scales need a halted collapse"},
+    "Small clumps of matter fell together first. Once a clump has fallen together it stops: it does not fly out the other side. So the smallest strands are held at the moment they formed, while the biggest are still growing.",
+    "A Zel'dovich step carries matter by D times the starting pull. Past a spread of about one, paths cross and the plain step smears what should stay bound. Each octave is therefore grown only until the spread down to its size reaches the limit. It is a halted step, not a simulation: strands have the right places and sizes, not their true inner profiles.",
+    ex))
+
+# 2. Gas between the haloes.
+def warm(x, T0=1e4, g=1.7, Tw=10 ** 4.7, lo=1e5, hi=1e7):
+    w = Tw * x
+    return min(w, hi) if w > lo else T0 * x ** (1 / g)
+
+ex = [dict(x=x, T0=1e4, g=1.7, Tw=10 ** 4.7, lo=1e5, hi=1e7, T=warm(x)) for x in [0.1, 1.0, 10.0, 100.0, 1000.0]]
+atoms.append(atom(
+    "sse.web.gas_temperature",
+    [("web.density_ratio", "x")],
+    [("web.gas_temperature", "T")],
+    [par("mean_temperature", "T0", 1e4, [3e3, 3e4], "gas at the mean density, kept warm by starlight and quasars, K (Hui and Gnedin 1997)"),
+     par("diffuse_power", "g", 1.7, [1.4, 2.6], "density goes as temperature to this power in the cool diffuse gas (Davé et al. 2001)"),
+     par("shocked_temperature", "Tw", 10 ** 4.7, [2e4, 1.2e5], "warm-hot gas: its temperature over its density, K (Davé et al. 2001)"),
+     par("shocked_from", "lo", 1e5, [5e4, 2e5], "the coolest warm-hot gas, K"),
+     par("shocked_to", "hi", 1e7, [5e6, 2e7], "the hottest warm-hot gas, K")],
+    [DAV01, HG97],
+    "T = 10^4.7 K × ρ/ρ̄ in shocked gas, 10⁴ K (ρ/ρ̄)^(1/1.7) in the voids",
+    "How hot the gas between galaxies is",
+    "w = Tw * x\nT = if w > lo then min(w, hi) else T0 * max(x, 1 / 10^6)^(1 / g)",
+    {"x": port("web.density_ratio", "1", "density over the universe's mean"),
+     "T0": port("model.mean_temperature", "K", "temperature of gas at the mean density"),
+     "g": port("model.diffuse_power", "1", "density goes as temperature to this power in the diffuse gas"),
+     "Tw": port("model.shocked_temperature", "K", "temperature over density in the shocked gas"),
+     "lo": port("model.shocked_from", "K", "coolest shocked gas"),
+     "hi": port("model.shocked_to", "K", "hottest shocked gas")},
+    {"T": port("web.gas_temperature", "K", "temperature of the gas")},
+    {"text": "Davé et al. 2001, ApJ 552, 473", "doi": "10.1086/320548", "where": "figure 6 and the relations fitted through it"},
+    "Gas falling onto a strand of the web crashes into what is already there and heats up, to hundreds of thousands of degrees. Out in the voids nothing crashes, and the gas is only as warm as faint starlight keeps it.",
+    "Two branches measured in six hydrodynamic simulations at redshift 0: shocked warm-hot gas on a line of constant temperature over density, and photoheated gas on its equation of state. Real gas at one density has a wide range of temperatures; this is the middle of it, and today's at every time.",
+    ex))
+
+# 3. Gas inside a halo.
+def vir(M, H, mu=0.59, f=10.0, Ms=1e12 * MSUN, Tc=1e4):
+    return Tc if M < Ms else mu * MP * (f * G * H * M) ** (2 / 3) / (2 * KB)
+
+H0 = 2.184e-18
+ex = [dict(M=m * MSUN, H=H0, u=0.59, f=10.0, Ms=1e12 * MSUN, Tc=1e4, T=vir(m * MSUN, H0)) for m in (1e11, 1e13, 1e14, 1e15)]
+atoms.append(atom(
+    "sse.web.halo_gas_temperature",
+    [("web.halo_mass", "M"), ("web.expansion_rate", "H")],
+    [("web.gas_temperature", "T")],
+    [par("mean_particle", "u", 0.59, [0.55, 0.65], "mean mass of a particle of fully ionised gas, in protons"),
+     par("speed_factor", "f", 10.0, [7.0, 12.0], "v³ = f G H M: 10 for a halo 200 times the critical density"),
+     par("shock_mass", "Ms", 1e12 * MSUN, [3e11 * MSUN, 3e12 * MSUN], "smallest halo whose gas is heated by its fall, kg (Dekel and Birnboim 2006: about 10¹² Suns)"),
+     par("cool_temperature", "Tc", 1e4, [8e3, 3e4], "gas in smaller haloes, which cools as fast as it falls, K")],
+    [BL01, DB06],
+    "k T = μ m_p v²/2 with v³ = 10 G H M, above the shock mass",
+    "How hot the gas inside a galaxy's or a cluster's halo is",
+    "v = (f * G * H * M)^(1 / 3)\nT = if M < Ms then Tc else u * mp * v * v / (2 * k)",
+    {"M": port("web.halo_mass", "kg", "mass of the halo"),
+     "H": port("web.expansion_rate", "s-1", "how fast the universe expands then"),
+     "u": port("model.mean_particle", "1", "mean mass of a gas particle, in protons"),
+     "f": port("model.speed_factor", "1", "circular speed cubed over G H M"),
+     "Ms": port("model.shock_mass", "kg", "smallest halo whose gas is shocked"),
+     "Tc": port("model.cool_temperature", "K", "temperature of gas that stays cool"),
+     "G": port("constant.G", "m3 kg-1 s-2", "gravitational constant"),
+     "mp": port("constant.m_p", "kg", "proton mass"),
+     "k": port("constant.k_B", "J K-1", "Boltzmann constant")},
+    {"T": port("web.gas_temperature", "K", "temperature of the gas")},
+    {"text": "Barkana and Loeb 2001, Physics Reports 349, 125", "doi": "10.1016/S0370-1573(01)00019-9", "where": "the virial temperature, section 2.3; the shock mass from Dekel and Birnboim 2006, MNRAS 368, 2"},
+    "In a small halo gas cools as fast as it falls, and goes to make stars. The heavier a cluster, the faster things fall into it, and the hotter the gas becomes when it stops. In the biggest clusters it passes a hundred million degrees and shines in X-rays.",
+    "The virial temperature: thermal energy of the gas matches the depth of the halo's pull, with the halo's edge where it is 200 times the critical density. Below about 10¹² Suns the shock cannot hold and gas streams in cool (Dekel and Birnboim 2006); the change is gradual in truth, sharp here. Cooling at the middle and heating by black holes are left out.",
+    ex, constants={"G": "sheet/G", "mp": "sheet/m_p", "k": "sheet/k_B"}))
+
+# 4. What the hot gas does to light passing through it.
+def shadow(M, T, X=0.76):
+    ne = M * (1 + X) / (2 * MP)
+    return ST * ne * KB * T / (ME * C * C)
+
+ex = [dict(M=m, T=t, X=0.76, Y=shadow(m, t)) for m, t in ((1e44, 1e8), (1e42, 3e6), (1e40, 1e5))]
+atoms.append(atom(
+    "sse.web.gas_pressure_mark",
+    [("web.gas_mass", "M"), ("web.gas_temperature", "T")],
+    [("web.pressure_mark", "Y")],
+    [par("hydrogen_share", "X", 0.76, [0.7, 0.77], "hydrogen's share of the gas by mass, all of it ionised")],
+    [CHR02],
+    "Y = σ_T N_e k T / (m_e c²)",
+    "How strongly hot gas marks the oldest light passing through it",
+    "Ne = M * (1 + X) / (2 * mp)\nY = st * Ne * k * T / (me * c * c)",
+    {"M": port("web.gas_mass", "kg", "mass of the gas"),
+     "T": port("web.gas_temperature", "K", "its temperature"),
+     "X": port("model.hydrogen_share", "1", "hydrogen's share of the gas by mass"),
+     "st": port("constant.sigma_T", "m2", "Thomson cross-section"),
+     "mp": port("constant.m_p", "kg", "proton mass"),
+     "me": port("constant.m_e", "kg", "electron mass"),
+     "c": port("constant.c", "m s-1", "speed of light"),
+     "k": port("constant.k_B", "J K-1", "Boltzmann constant")},
+    {"Y": port("web.pressure_mark", "m2", "the mark summed over the sky it covers: spread over an area it is y, the share by which light is lifted")},
+    {"text": "Carlstrom, Holder and Reese 2002, ARA&A 40, 643", "doi": "10.1146/annurev.astro.40.060401.093803", "where": "equation for the Compton y and its sum over a cluster"},
+    "The gas between galaxies is far too thin to see. But light left over from the Big Bang gains a little energy crossing it, more where the gas is hot and thick. Telescopes measure that change, and it draws a map of the gas.",
+    "The thermal Sunyaev-Zel'dovich effect: y = ∫ σ_T n_e k T/(m_e c²) dl along the line of sight. Summed over area, a lump of gas counts its electrons times their temperature. It measures the gas's pressure, not its glow.",
+    ex, constants={"st": "sheet/sigma_T", "mp": "sheet/m_p", "me": "sheet/m_e", "c": "sheet/c", "k": "sheet/k_B"}))
+
+d = {"format": "sse.formulas/1", "family": "sse.web",
+     "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+     "atoms": atoms}
+text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
+if "--check" in sys.argv:
+    with open(OUT, encoding="utf-8") as f:
+        if f.read() != text:
+            sys.exit("web.json is stale: run python3 scripts/build-web-blocks.py")
+else:
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write(text)

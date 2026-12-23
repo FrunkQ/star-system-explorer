@@ -20,8 +20,10 @@ Boundaries agreed 24 Nov 2026:
 | V9w4 | The web glows by its own light in real units: listed galaxies as points, the light below the floor (mean luminosity density less theirs) as Gaussian glow along the matter, through one shared light-cloud primitive (`gpu-light-cloud.ts`); the camera meters it (about 10⁻⁸ cd/m², decades at f/8 ISO 100) | done (PR 1239) | packages/V9w4.md |
 | V9w5 | The web's lenses on the same light: Structures (light coloured by void, sheet, filament, knot; groups and clusters marked by a haze their R₂₀₀ wide) and Life (brightness by stars safe from supernovae, after Dayal et al. 2015), as HUD elements | done (PR 1241) | packages/V9w5.md |
 | UR1 | Light finished: shaped emitters (any covariance, drawn as their projection with the whole light kept); the web's glow shaped as its matter is, (c²/12) D Dᵀ, so filaments are needles and sheets discs; Life coloured by safety with conformity | done (this PR) | packages/UR1.md |
+| V9w6 | Dark matter and gas: a lens True opens on at the Web and Filament levels; every strand the seed holds down to what the parcels show, each size held once collapsed; gas by temperature and pressure; four editable blocks | done (this PR) | packages/V9w6.md |
 
 ## Next
+- The Dark matter and gas lens at Galaxies nearby, Galaxy (needs `dark` on `scene_node`) and below (packages/V9w6.md, plan at its foot).
 - The same lenses at the galaxies-nearby level, once its galaxies are on the light-cloud primitive; the web's history lens waits for Alex.
 - Move galaxy star clouds, nebulae and comas onto the light-cloud primitive (one glow mechanism at every level).
 - Void galaxies fainter by environment (Hoyle et al. 2005): assembly bias already makes them younger and bluer; fewer bright ones waits on the voids' matter share below.

@@ -31,9 +31,10 @@ export interface LensLayer {
 /**
  * How the layers are turned to colour. symbols: not at all, the chart's own colours (a diagram's key). eye: CIE colour
  * matching, what a person would see. camera: an RGB sensor's broad filters, saturation raised. composite: each layer's
- * light scaled to its own brightest, laid in its colour. single: one band on a ramp, faint to bright.
+ * light scaled to its own brightest, laid in its colour. single: one band on a ramp, faint to bright. mass: not light at
+ * all: what matter is there, most of it dark, in colours laid on it.
  */
-export type LensMode = "symbols" | "eye" | "camera" | "composite" | "single";
+export type LensMode = "symbols" | "eye" | "camera" | "composite" | "single" | "mass";
 export interface ViewLens {
   id: string;
   name: string;
@@ -59,6 +60,10 @@ export const EYE_LENS = "eye";
 /** A space telescope's filters: what a level seen only through telescopes opens on (`ViewControlsSpec.lens`), and
  * offered only there. */
 export const TELESCOPE_LENS = "telescope";
+/** Dark matter in blue and hot gas in orange (V9w6; Alex, 23 Dec 2026): what the web opens on. */
+export const DARK_MATTER_LENS = "dark-matter";
+/** Lenses a level must offer itself (`ViewControlsSpec.lens`): they are drawn by that level's own rule, not by band. */
+export const LEVEL_LENSES: readonly string[] = [TELESCOPE_LENS, DARK_MATTER_LENS];
 /** The magnetic field drawn round each world: kept in the list for its colours, shown by the view controls' Field switch, never as a lens. */
 export const MAG_LENS = "mag";
 export const WHY_SYMBOLS_CHART_ONLY = "Chart colours are a chart's own key: 3D and True show what the eye sees";
@@ -92,7 +97,7 @@ export function sourceView(s: LensSource): ViewBand | undefined {
 /** The view bands a lens's layers fall in, once each, in layer order. The eye, the chart's own colours and a camera
  * (whose filters make one natural picture, though one may reach a little past red) are Visible. */
 export function lensViewBands(l: ViewLens): ViewBand[] {
-  if (l.mode === "symbols" || l.mode === "eye" || l.mode === "camera" || !l.layers.length) return ["visible"];
+  if (l.mode === "symbols" || l.mode === "eye" || l.mode === "camera" || l.mode === "mass" || !l.layers.length) return ["visible"];
   const out: ViewBand[] = [];
   for (const x of l.layers) {
     const v = sourceView(x.source);
@@ -137,7 +142,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
  * paint (the chart's own colours, a field). A view band's span becomes its wavelength range. */
 export function lensRecipe(l: ViewLens): BandRecipe | null {
   const honesty = lensHonesty(l);
-  if (!honesty) return null;
+  if (!honesty || l.mode === "mass") return null;
   const channels: Channel[] = [];
   for (const x of l.layers) {
     const s = x.source;
@@ -163,7 +168,7 @@ export function lensRecipe(l: ViewLens): BandRecipe | null {
   };
 }
 
-const MODES: readonly LensMode[] = ["symbols", "eye", "camera", "composite", "single"];
+const MODES: readonly LensMode[] = ["symbols", "eye", "camera", "composite", "single", "mass"];
 /** What is wrong with a lens, in words; empty when it is sound. */
 export function checkViewLens(x: unknown): string[] {
   const out: string[] = [];
@@ -177,7 +182,7 @@ export function checkViewLens(x: unknown): string[] {
   if ("honesty" in (l as object)) out.push("honesty is worked out from the mode, never typed");
   const layers = Array.isArray(l.layers) ? l.layers : [];
   if (!Array.isArray(l.layers)) out.push("layers must be a list");
-  if ((l.mode === "symbols" || l.mode === "eye") && layers.length) out.push(`a ${l.mode} lens has no layers`);
+  if ((l.mode === "symbols" || l.mode === "eye" || l.mode === "mass") && layers.length) out.push(`a ${l.mode} lens has no layers`);
   if (l.mode === "single" && layers.length !== 1) out.push("a single-band lens has one layer");
   if ((l.mode === "composite" || l.mode === "camera") && layers.length < 2) out.push(`${l.mode} needs at least two layers`);
   if (l.mode === "single" && l.decades !== undefined && !(typeof l.decades === "number" && l.decades >= 1 && l.decades <= 30)) out.push("decades must be a number from 1 to 30");

@@ -526,6 +526,8 @@ export interface ViewSession {
   /** A cube of the cosmic web for the 3D view (kernel `web_slice` with `cube`): n^3 parcels moved by the truncated Zel'dovich approximation. Read only; GM only. */
   webCube(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebCube } | { ok: false; code: string; message: string }>;
   /** The galaxies in the same cube (kernel `web_slice` with `cube` and `haloes`, V9w): what True lights. Read only; GM only. */
+  /** The same cube with every strand its parcels can show, packed (V9w6). */
+  webStrands?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebStrands } | { ok: false; code: string; message: string }>;
   webGalaxies?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }>;
   /** A system as the universe now holds it: facts, a SystemSpec for look-ahead, and S0 surfaces. */
   /** With `branch`, the what-if's own line resolved (kernel BC1): nothing is committed (editing design ED1). */
@@ -1163,16 +1165,16 @@ export class Session implements ViewSession {
    * A read of one node of the picture (UR3): out of the one node store when it is kept under the state it rests on, else
    * from the kernel, once. `on` names the scopes of state the answer can change with (none: only the pack stack).
    * `behind` reads it ahead of need, in the picture lane. An urgent run's ask may be answered before a write already
-   * queued, so it is not filed.
+   * queued, so it is not filed. `lane`: packed channels come as typed arrays.
    */
-  #node<T extends { ok: boolean }>(kind: string, ask: object, on: readonly Scope[] | string, take: (r: Raw) => T, behind = false): Promise<T> {
+  #node<T extends { ok: boolean }>(kind: string, ask: object, on: readonly Scope[] | string, take: (r: Raw) => T, behind = false, lane = false): Promise<T> {
     const request = { op: kind, ...ask } as Json;
-    const once = () => this.#call(request).then(take);
+    const once = () => this.#call(request, false, { lane }).then(take);
     const key = nodeKey(kind, ask);
     const stamp = typeof on === "string" ? `${this.#stackHash}|${on}` : [this.stamp("stack"), ...on.map((s) => this.stamp(s))].join("|");
     if (this.#urgentCall > 0) return Promise.resolve(this.#nodes.kept<T>(key, stamp) ?? once());
     if (!behind) return this.#nodes.read(key, stamp, once);
-    return this.#nodes.ahead(key, stamp, () => call(this.#client, request).then(take), (turn) => this.#track(() => this.#picture(turn), true));
+    return this.#nodes.ahead(key, stamp, () => call(this.#client, request, lane).then(take), (turn) => this.#track(() => this.#picture(turn), true));
   }
 
   want<T>(id: string, priority: number, read: () => Promise<T>): { answer: Promise<T | null>; drop: () => void } {
@@ -2308,6 +2310,11 @@ export class Session implements ViewSession {
   async webGalaxies(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     return this.#node("web_slice", { cube: true, haloes: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
+  }
+
+  async webStrands(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebStrands } | { ok: false; code: string; message: string }> {
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    return this.#node("web_slice", { cube: true, strands: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebStrands }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }), false, true);
   }
 
   async lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }> {

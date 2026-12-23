@@ -234,10 +234,22 @@ pub(crate) fn sky_params() -> Result<sse_cosmos::sky::SkyParams, Response> {
 }
 
 fn web(c: &Cosmology, cp: &CosmologyPack, seed: &Seed, root: &Address) -> Result<Web, Response> {
+    web_to(c, cp, seed, root, 4)
+}
+
+/// The web with at most `octaves` of the pack's octaves; the coarser ones are
+/// the same however many finer ones follow.
+fn web_to(
+    c: &Cosmology,
+    cp: &CosmologyPack,
+    seed: &Seed,
+    root: &Address,
+    octaves: u32,
+) -> Result<Web, Response> {
     Web::new(
         c,
         WebParams {
-            octaves: cp.web.octaves.min(4),
+            octaves: cp.web.octaves.min(octaves),
             ..cp.web.clone()
         },
         seed,
@@ -922,16 +934,86 @@ pub(crate) struct SliceAsk<'a> {
     pub cube: bool,
     /// With a cube: its galaxies instead (V9w light from haloes).
     pub haloes: bool,
+    /// With a cube: every strand its parcels can show (V9w6).
+    pub strands: bool,
     /// The smallest halo drawn, if above the pack's floor.
     pub galaxy_floor_msun: Option<f64>,
 }
+
+/// The cube with its fine strands (V9w6): packed for the binary lane.
+fn strand_cube(
+    c: &Cosmology,
+    f: &Web,
+    growths: &[f64],
+    scale: f64,
+    a: &SliceAsk,
+) -> serde_json::Value {
+    use sse_cosmos::strands;
+    let at = f.strands(a.centre, a.extent_mpc, a.n, growths);
+    let crowd = strands::crowding(&at, a.extent_mpc, a.n);
+    // Places over a little more than the cube, so what moved past a face is
+    // still placed; crowding by its logarithm.
+    let span = a.extent_mpc * STRAND_SPAN;
+    let place: Vec<u8> = at
+        .iter()
+        .flat_map(|x| {
+            // plumbing: packing.
+            let u = ((f64::from(*x) / span + 0.5) * 65535.0).clamp(0.0, 65535.0);
+            ((u + 0.5) as u16).to_le_bytes()
+        })
+        .collect();
+    let crowding: Vec<u8> = crowd
+        .iter()
+        .flat_map(|d| {
+            let v = if *d > 0.0 {
+                ((sse_core::math::log10(f64::from(*d)) - STRAND_LOG.0) / STRAND_LOG.1 * 65534.0)
+                    .clamp(0.0, 65534.0) as u16
+                    + 1
+            } else {
+                0
+            };
+            v.to_le_bytes()
+        })
+        .collect();
+    let side = a.extent_mpc / f64::from(a.n);
+    serde_json::json!({
+        "t_gyr": c.time_of_scale(scale),
+        "z": 1.0 / scale - 1.0,
+        "now_gyr": c.age_gyr(),
+        "centre": a.centre,
+        "extent": a.extent_mpc,
+        "n": a.n,
+        "scale_factor": scale,
+        "finest_mpc": f.spacing(growths.len() as u32 - 1),
+        "parcel_msun": c.rho_m() * side * side * side,
+        "gas_share": c.p.omega_b / c.p.omega_m,
+        "place": crate::lane::bytes("u16", place),
+        "place_span_mpc": span,
+        "crowding": crate::lane::bytes("u16", crowding),
+        "crowding_log10": [STRAND_LOG.0, STRAND_LOG.1],
+        "thin_gas": strands::thin_gas(),
+        "halo_gas": strands::halo_gas(c, scale),
+        "model": ["the cosmic web from seeded Gaussian fields; each size of structure carries matter by its own growth, held once that size has collapsed (block sse.web.held_growth), so strands have the right places and sizes but not their true inner profiles; a picture of the pattern, not an N-body simulation", "gas follows the dark matter at the universe's mean share; its temperature from its density (sse.web.gas_temperature) and inside haloes from their mass (sse.web.halo_gas_temperature)"],
+    })
+}
+
+/// How far past the cube's side a strand's place is told, and the span of the
+/// crowding's logarithm: from, and over how many decades.
+const STRAND_SPAN: f64 = 1.25;
+const STRAND_LOG: (f64, f64) = (-3.0, 8.0);
 
 /// A square foam slice of the cosmic web (G1) at one epoch, for V9's maps.
 pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
     if a.n < 4 || a.n > 256 {
         return Err(err("bad_request", "n must be 4 to 256 samples a side"));
     }
-    if a.cube && a.n > 48 {
+    if a.strands && !(a.cube && (8..=128).contains(&a.n)) {
+        return Err(err(
+            "bad_request",
+            "strands come with a cube of 8 to 128 parcels a side",
+        ));
+    }
+    if a.cube && !a.strands && a.n > 48 {
         return Err(err("bad_request", "a cube is 4 to 48 parcels a side"));
     }
     if !(a.extent_mpc > 0.0 && a.extent_mpc <= 2000.0) {
@@ -957,6 +1039,17 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
     let octaves = w.params.octaves;
     if a.haloes && !a.cube {
         return Err(err("bad_request", "haloes come with a cube"));
+    }
+    let fine = if a.strands {
+        let f = web_to(&c, &cp, a.seed, a.root, u32::MAX)?;
+        let upto = f.finest_octave(a.extent_mpc / f64::from(a.n));
+        let growths = f.octave_growths(c.growth(scale), upto);
+        Some((f, growths))
+    } else {
+        None
+    };
+    if let (Some((f, growths)), false) = (&fine, a.haloes) {
+        return Ok(strand_cube(&c, f, growths, scale, &a));
     }
     if a.cube && a.haloes {
         // The cube's galaxies alone (its parcels are the plain cube ask), so
@@ -988,6 +1081,7 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
             a.centre,
             a.extent_mpc,
             octaves - 1,
+            fine.as_ref().map(|(f, g)| (f, g.as_slice())),
         );
         return Ok(serde_json::json!({
             "t_gyr": c.time_of_scale(scale),

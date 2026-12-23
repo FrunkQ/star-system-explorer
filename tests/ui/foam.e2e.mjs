@@ -83,6 +83,19 @@ try {
     if (TRUE) {
       await view(gm, "View style", "True");
       await gm.waitForSelector("[data-web-3d][data-look='true']");
+      // V9w6: True opens on dark matter and gas, with far finer strands, haloes on them; Visible gives the web's light.
+      if ((await gm.locator("[data-web-3d]").getAttribute("data-tier")) === "gpu") {
+        await gm.waitForSelector("[data-web-3d][data-lens='dark-matter']", { timeout: 60000 });
+        assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-strands")) > 500000, "the fine strands are drawn");
+        await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-strand-haloes") ?? 0) > 1000, null, { timeout: 90000 });
+        await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
+        assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /neither gives light a camera could take/);
+        await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
+        await gm.waitForTimeout(500);
+        await shot(gm, "v9w6-dark-matter-and-gas");
+      }
+      await view(gm, "Lens", "Visible");
+      await gm.waitForSelector("[data-web-3d]:not([data-lens='dark-matter'])", { timeout: 30000 });
       // Light from haloes: True shines by the cube's galaxies once they are read.
       await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-galaxies") ?? 0) > 1000, null, { timeout: 90000 });
       await gm.locator("[data-web-3d] [data-chart-notes-open]").click();

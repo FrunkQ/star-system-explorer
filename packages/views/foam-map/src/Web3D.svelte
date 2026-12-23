@@ -12,8 +12,8 @@
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, webLensLight, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
-  import { adaptedKey, constant, HUMAN_EYE, meteredAt, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type CameraMetered, type ViewPort, type WireLook, type WebCube, type WebGalaxies } from "../../../ui-contract/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, webLensLight, sliceDepth, strandCloud, strandMeter, WEB_STRANDS, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
+  import { adaptedKey, constant, HUMAN_EYE, meteredAt, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type CameraMetered, type ViewPort, type WireLook, type WebCube, type WebGalaxies, type WebStrands } from "../../../ui-contract/src/index.ts";
 
   let {
     cube,
@@ -34,6 +34,8 @@
     onmetered,
     lens = null,
     marks: markLens = false,
+    strands = null,
+    strandHaloes = null,
   }: {
     cube: WebCube;
     /** The cube's galaxies (True's light), once they are read. */
@@ -74,9 +76,15 @@
     lens?: WebLens | null;
     /** With the structure lens: groups and clusters marked by a haze their own size (the life lens leaves them unmarked). */
     marks?: boolean;
+    /** True through the Dark matter and gas lens (renderer web-strands.ts): the cube with its fine strands, and the haloes
+     * on them once they are read. Null: the web's own light. */
+    strands?: WebStrands | null;
+    strandHaloes?: WebGalaxies | null;
   } = $props();
 
   const isTrue = $derived(look === "true");
+  /** What the stage draws with, once it is up. */
+  let using = $state<"gpu" | "canvas" | "">("");
   const levels = $derived(webParcelLevels(cube.volume, shrink));
   // Wireframe's threads: built once per cube and scale, only while Wireframe is shown.
   const threads = $derived(wire ? webThreads(cube.volume, shrink) : null);
@@ -101,6 +109,10 @@
   // Through a lens: the same emitters recoloured (and with Structures, the groups and clusters marked), built once per
   // light and lens.
   const lensed = $derived(cloud && lens ? webLensLight(cloud, cube.volume, galaxies?.galaxies ?? null, lens, shrink, markLens) : null);
+  // The Dark matter and gas lens: two layers of the same cube, in place of the light. A device with no GPU keeps the light.
+  const matter = $derived(isTrue && !wire && strands && using === "gpu" ? strandCloud(strands, strandHaloes?.galaxies ?? [], shrink) : null);
+  let matterGen = 0;
+  const matterKey = $derived(matter ? `web-matter:${++matterGen}` : "");
   let lensGen = 0;
   const lensKey = $derived(lensed ? `web-lens:${lens}:${++lensGen}` : "");
   // What the meter last read (cd/m²): the frame's scale puts it at middle grey; told upward when it moves a tenth of a stop.
@@ -111,16 +123,19 @@
   let yaw = $state(-0.6);
   let pitch = $state(0.45);
   let dist = $state(0);
-  // A new cube size puts the camera back at the same view of it.
+  // How far off each picture is framed: the whole cube, or through the matter lens its soft middle slice, filling the view.
+  const framing = $derived(half * (matter ? 2.4 : 4.2));
+  // A new cube size, or the lens going on or off, keeps the same view of it.
   let framed = 0;
   $effect(() => {
-    if (framed !== half) ((framed = half), (dist = half * 4.2));
+    const to = framing;
+    if (framed !== to) ((dist = framed > 0 ? untrack(() => dist) * (to / framed) : to), (framed = to));
   });
   // Picking a fixed "Seen from" frames it afresh (height, turn and zoom), even the one already shown.
   $effect(() => {
     const s = seen;
     void reframe;
-    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.6), (dist = half * 4.2));
+    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.6), (dist = untrack(() => framing)));
   });
   const MIN = $derived(half * 0.3);
   const MAX = $derived(half * 10);
@@ -151,7 +166,6 @@
   let canvas: HTMLCanvasElement | undefined = $state();
   let canvas2d: HTMLCanvasElement | undefined = $state();
   let stage = $state.raw<Stage | null>(null);
-  let using = $state<"gpu" | "canvas" | "">("");
   let reason = $state("");
   // The one world stage (renderer stage/stage.ts): its GPU, or the same layers projected by hand on the 2D canvas.
   $effect(() => {
@@ -204,7 +218,7 @@
   });
   // Anything the picture is built from changed (the turn starting again among it): the stage draws again.
   $effect(() => {
-    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, edges, shrink, inner, spinning, wire, threads, cloud, exposure, lensed];
+    void [stage, w, h, lookAt, isTrue, levels, lights, marks, hud, edges, shrink, inner, spinning, wire, threads, cloud, exposure, lensed, matter];
     untrack(() => stage?.invalidate());
   });
   // The camera moved (the slow turn, a framing, the zoom buttons, the hand, the port): it draws and tells the port.
@@ -231,7 +245,9 @@
     const hs = half * shrink;
     const layers: Layer[] = [];
     if (isTrue) {
-      if (cloud && using === "gpu") {
+      if (matter) {
+        // Its own two layers are the picture.
+      } else if (cloud && using === "gpu") {
         if (hud) for (const g of levels) layers.push({ points: g.points, colour: colours.sheet, glow: WEB_DARK_GLOW * WEB_LEVEL_INK[g.level]!, size: 1 });
       } else if (lights) {
         if (hud) for (const g of levels) layers.push({ points: g.points, colour: colours.sheet, glow: WEB_DARK_GLOW * WEB_LEVEL_INK[g.level]!, size: 1 });
@@ -286,7 +302,7 @@
       };
     }
     const dots: GpuDots[] = layers.map((l) => ({ points: l.points.map(rel), colour: l.colour, size: l.size, ...(l.glow !== undefined ? { glow: l.glow } : {}) }));
-    const clouds = cloud ? lightClouds(fw, u, f) : [];
+    const clouds = matter ? matterClouds(fw, u, f) : cloud ? lightClouds(fw, u, f) : [];
     return {
       scene: { look: isTrue ? "true" : "shaded", items: [], rings, dots, space: isTrue, ground, ...(cloud ? { lightClouds: clouds, finish: finishOf(f) } : {}) },
       camera: { forward: fw, up: u, fovY: FOV },
@@ -302,6 +318,7 @@
     const fin = q?.params["finish"] ?? {};
     return {
       exposure,
+      ...(matter ? { stretch: WEB_STRANDS.stretch } : {}),
       ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
       ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
       ...(q ? { render_scale: q.render_scale } : {}),
@@ -335,9 +352,24 @@
     const l = lensed ?? c;
     return [{ key: lensed ? lensKey : cloudKey, at: l.at, sigma: l.sigma, rgb: l.rgb, shape: l.shape, points: l.points, points_rgb: l.points_rgb, origin, scale, pixel_sr, fade }];
   }
-  // Off True the meter has nothing to read.
+  /** Dark matter and gas for this frame: each metered over the frame and put at its own grey, in a soft slice facing the eye. */
+  function matterClouds(fw: Vec3, u: Vec3, f: StageFrame): LightCloud[] {
+    const m = matter!;
+    const origin: Vec3 = [eye[0], eye[1], eye[2]];
+    const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
+    const slab = { at: lookAt, toward: fw, sigma: sliceDepth(strands!.extent) * shrink };
+    const view = { eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
+    const layer = (l: typeof m.dark, name: "dark" | "gas"): LightCloud => {
+      const read = strandMeter(l, view, slab, Math.max(1, Math.floor(l.sigma.length / 40000)));
+      columns[name] = read * 4 * Math.PI;
+      return { key: `${matterKey}:${name}`, at: l.at, sigma: l.sigma, rgb: l.rgb, origin, scale: read > 0 ? WEB_STRANDS.grey[name] / read : 0, pixel_sr, slab };
+    };
+    return [layer(m.dark, "dark"), layer(m.gas, "gas")];
+  }
+  const columns = { dark: 0, gas: 0 };
+  // Off True, or through the matter lens (no light, so no shutter), the meter has nothing to read.
   $effect(() => {
-    if (!cloud) untrack(() => ((toldLa = 0), (La = 0), onmetered?.(null)));
+    if (!cloud || matter) untrack(() => ((toldLa = 0), (La = 0), onmetered?.(null)));
   });
   $effect(() => () => untrack(() => onmetered?.(null)));
   const autoShutter = $derived(La > 0 ? meteredAt(La).auto_s : 0);
@@ -413,7 +445,9 @@
   data-parcels={total}
   data-galaxies={lit}
   data-meter-cd={La > 0 ? La.toExponential(2) : undefined}
-  data-lens={lensed ? lens : undefined}
+  data-lens={matter ? "dark-matter" : lensed ? lens : undefined}
+  data-strands={matter ? matter.parcels : undefined}
+  data-strand-haloes={matter ? matter.haloes : undefined}
   data-lens-marks={lensed ? lensed.groups + lensed.clusters : undefined}
   data-marks={marked}
   data-spinning={spinning && !aim ? "yes" : "no"}
@@ -430,7 +464,7 @@
     </div>{/if}
     {#if !aim}<PictureNotes id="w3d-notes">
       <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}: {sayNumber(total, 6)} parcels of matter, each the same mass, moved from a grid {cube.volume.n} a side by the field smoothed over {sayNumber(cube.volume.smoothing_mpc, 2)} Mpc.</span>
-      {#if isTrue && cloud && using === "gpu"}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, as points, each shining by its own stars; and the light of everything fainter, {Math.round((100 * cloud.glow_lsun) / Math.max(1, cloud.glow_lsun + cloud.listed_lsun))}% of the cube's (the universe's mean visible light per volume, Blanton et al. 2003, less the points'), as a glow shaped as its matter is (each parcel's starting cell as gravity has squeezed and stretched it: needles in filaments, discs in sheets), so a filament shines by its own column of stars.{La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m², a ${sayNumber(1.7e-4 / La, 2)}th of the darkest night sky on Earth: a camera at f/8 and ISO 100 would need a shutter of ${longTimeWords(autoShutter)}.` : ""}</span>{#if lensed && lens === "structure"}<span>Structures lens (mapped colours, the brightness kept): violet voids, teal sheets, amber filaments, red knots, each galaxy in the colour of the matter nearest it.{lensed.groups + lensed.clusters ? ` Pink hazes, each as wide as the halo inside which it is 200 times the critical density: ${sayNumber(lensed.clusters, 6)} clusters (haloes over 10¹⁴ solar masses) and ${sayNumber(lensed.groups, 6)} groups (over 10¹³).` : ""}</span>{:else if lensed && lens === "life"}<span>Life lens (mapped): brightness by the planets that could host life, not by light, and colour by how safe they are, green where supernovae leave nearly all, orange where they leave few. Each galaxy counts its stars, the share supernovae leave safe falling as it forms stars faster for its size (one half at the Milky Way's rate; Dayal et al. 2015), so quiet giant galaxies shine and busy small ones fade; the fainter galaxies round them share their neighbours' safety (galactic conformity, within 4 Mpc); {Math.round(100 * (lensed.faint_share ?? 0))}% lies in the galaxies too faint to list.</span>{/if}{:else if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
+      {#if matter && strands}<span data-matter-note>Dark matter and gas (mapped colours: neither gives light a camera could take). Blue is dark matter, as bright as its mass along the line of sight and paler where it is crowded; astronomers map it by how it bends the light behind it. Red, orange and white are gas, by its temperature from 100,000 K to over 100 million K, as bright as the mark it leaves on the oldest light (the Sunyaev-Zel'dovich effect). Each has an exposure of its own.</span><span>{sayNumber(matter.parcels, 6)} parcels moved by every size of structure down to {sayNumber(strands.finest_mpc, 2)} Mpc, each held once it had collapsed, and {sayNumber(matter.haloes, 6)} haloes{strandHaloes ? ` above ${sciMass(strandHaloes.galaxy_floor_msun)} solar masses` : " (still being read)"}. You see a soft slice about {sayNumber(2.5 * sliceDepth(strands.extent), 2)} Mpc deep. It is a sketch from the seed, not a simulation of gas: real gas clouds are blown wider by black holes.</span>{:else if isTrue && cloud && using === "gpu"}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, as points, each shining by its own stars; and the light of everything fainter, {Math.round((100 * cloud.glow_lsun) / Math.max(1, cloud.glow_lsun + cloud.listed_lsun))}% of the cube's (the universe's mean visible light per volume, Blanton et al. 2003, less the points'), as a glow shaped as its matter is (each parcel's starting cell as gravity has squeezed and stretched it: needles in filaments, discs in sheets), so a filament shines by its own column of stars.{La > 0 ? ` The meter reads about ${sayNumber(La, 2)} cd/m², a ${sayNumber(1.7e-4 / La, 2)}th of the darkest night sky on Earth: a camera at f/8 and ISO 100 would need a shutter of ${longTimeWords(autoShutter)}.` : ""}</span>{#if lensed && lens === "structure"}<span>Structures lens (mapped colours, the brightness kept): violet voids, teal sheets, amber filaments, red knots, each galaxy in the colour of the matter nearest it.{lensed.groups + lensed.clusters ? ` Pink hazes, each as wide as the halo inside which it is 200 times the critical density: ${sayNumber(lensed.clusters, 6)} clusters (haloes over 10¹⁴ solar masses) and ${sayNumber(lensed.groups, 6)} groups (over 10¹³).` : ""}</span>{:else if lensed && lens === "life"}<span>Life lens (mapped): brightness by the planets that could host life, not by light, and colour by how safe they are, green where supernovae leave nearly all, orange where they leave few. Each galaxy counts its stars, the share supernovae leave safe falling as it forms stars faster for its size (one half at the Milky Way's rate; Dayal et al. 2015), so quiet giant galaxies shine and busy small ones fade; the fainter galaxies round them share their neighbours' safety (galactic conformity, within 4 Mpc); {Math.round(100 * (lensed.faint_share ?? 0))}% lies in the galaxies too faint to list.</span>{/if}{:else if isTrue && lights}<span>Light: {sayNumber(lit, 6)} galaxies, the haloes above {sciMass(galaxies?.galaxy_floor_msun ?? 0)} solar masses, each where its matter has been carried and shining by its own stars: old stars warm, young ones blue. The gas and dark matter between them are dark{hud ? " (HUD shows the dark matter faintly)" : ""}.</span>{:else if isTrue}<span>Lighting the galaxies… for now every parcel shines alike, one colour, old starlight at about {sayNumber(WEB_LIGHT_K, 2)} K.</span>{:else}<span>Faint: voids. Grey: sheets. Ink: filaments. Accent: knots, where clusters grow. Each dot is inked by how crowded its matter is today, so the dense web stands out of the thin voids.{marked ? ` Bigger dots: ${sayNumber(marked, 6)} big galaxies, groups and clusters (haloes over 10¹² solar masses).` : ""}</span>{/if}
     </PictureNotes>{/if}
   </div>
 </div>

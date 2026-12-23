@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { checkLightRecipe } from "../src/light.ts";
 import { checkViewLens, lensBand, lensFromOld, lensHonesty, lensRecipe, lensesInBand, viewLenses, withViewLenses, type ViewLens } from "../src/view-lens.ts";
 import { choiceBand, chosenLens, deviceLens, LENS_PICKED, levelLens, levelLensKey, pickLens, readDeviceLens, readViewChoice, viewOptions, withDeviceLens, withLens, type ViewChoice, type ViewControlsSpec } from "../src/view-controls.ts";
+import { FOAM_CONTROLS } from "../src/map-controls.ts";
 import { blendLenses } from "../src/view-lens.ts";
 
 const ALL: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { "3d": true, true: true } };
@@ -28,7 +29,7 @@ test("one list: every shipped lens is sound, and each that paints is a sound ban
 
 test("each lens lives under the band its light falls in; honesty is worked out, never typed", () => {
   const of = Object.fromEntries(viewLenses().map((l) => [l.id, lensBand(l)]));
-  assert.deepEqual(of, { symbols: "visible", telescope: "visible", eye: "visible", camera: "visible", sho: "visible", hoo: "visible", "mid-ir": "infrared", "near-ir": "infrared", uv: "ultraviolet", xray: "xray", radio: "radio", mag: "mag", observatory: "composite", "hot-and-cold": "composite", "radio-over-visible": "composite" });
+  assert.deepEqual(of, { symbols: "visible", telescope: "visible", "dark-matter": "visible", eye: "visible", camera: "visible", sho: "visible", hoo: "visible", "mid-ir": "infrared", "near-ir": "infrared", uv: "ultraviolet", xray: "xray", radio: "radio", mag: "mag", observatory: "composite", "hot-and-cold": "composite", "radio-over-visible": "composite" });
   const h = (id: string) => lensHonesty(viewLenses().find((l) => l.id === id)!);
   assert.equal(h("eye"), "actual");
   assert.equal(h("camera"), "actual-enhanced");
@@ -157,4 +158,16 @@ test("a pack adds lenses to the one list; one that fails its check is refused wi
   assert.deepEqual(r.added, ["test-ha"]);
   assert.equal(r.refused[0]!.id, "test-bad");
   assert.equal(lensBand(viewLenses().find((l) => l.id === "test-ha")!), "visible", "an H-alpha lens lives under Visible");
+});
+
+test("the web opens on dark matter and gas; its light is a press away, and no other level offers the lens", () => {
+  const web = at("true");
+  assert.equal(viewOptions(FOAM_CONTROLS, web).lens.id, "dark-matter");
+  const lit = pickLens(FOAM_CONTROLS, web, "visible");
+  assert.equal(viewOptions(FOAM_CONTROLS, lit).lens.id, "eye", "pressed again: the light an eye would see");
+  assert.equal(viewOptions(ALL, web).lens.id, "eye", "a level that does not draw it never shows it");
+  assert.equal(viewOptions(ALL, { ...web, lens: "dark-matter" }).lens.id, "eye");
+  const l = viewLenses().find((x) => x.id === "dark-matter")!;
+  assert.equal(lensHonesty(l), "mapped");
+  assert.equal(lensRecipe(l), null, "matter paints no light on a mark");
 });
