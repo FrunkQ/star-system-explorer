@@ -15,7 +15,7 @@
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
 import { AgXToneMapping, HalfFloatType, NeutralToneMapping, NoBlending, RenderTarget, SRGBColorSpace, Vector2, type Camera, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
-import { clamp, float, fract, max, min, mix, renderOutput, screenCoordinate, screenUV, sin, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
+import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
@@ -29,6 +29,12 @@ export interface FinishFrame {
   clear?: boolean;
   /** Scales linear light before tone mapping: 1 shows a white surface in the star's daylight as white. */
   exposure: number;
+  /**
+   * A long exposure's own stretch, as astronomers print one (Lupton et al. 2004): brightness runs straight up to about
+   * this level (1 is white) and by its logarithm past it, colour kept, so a bright core and a faint disc both show
+   * their detail. 0 or absent: none.
+   */
+  stretch?: number;
   /** The angle one pixel spans, degrees (the view's vertical field over its height): sets the glare's size. */
   pixel_deg: number;
   /** The eye's glare; false for a view that draws its own (or none). */
@@ -54,10 +60,15 @@ export interface Finish {
 
 /** How many doubling blurs the glare uses at most (out to 2^5 = 32 times the first). */
 export const GLARE_RUNGS = 6;
+/** Middle grey, and a stretched print's contrast about it: a print is made harder than the sky it shows, or a disc whose
+ * parts are within two stops of each other looks like fog. */
+const GREY = 0.18;
+const PRINT = 1.35;
 export function startFinish(renderer: WebGPURenderer): Finish {
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
   const uExposure = uniform(1);
+  const uStretch = uniform(0);
   // The scene in linear light, and two pictures for the running mean (ping-pong).
   const half = { type: HalfFloatType, depthBuffer: true };
   const sceneRT = new RenderTarget(1, 1, half);
@@ -97,7 +108,13 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   // The sharp picture keeps what the eye does not scatter; each rung adds its share, blurred to its width.
   let light = sharp.rgb.mul(uSharp);
   for (const k of slots) light = light.add(min(k.blur.rgb, vec3(TOP)).mul(k.weight));
-  const shown = renderOutput(vec4(light.mul(uExposure), 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace);
+  const exposed = light.mul(uExposure).toVar();
+  // asinh(x) = log(x + sqrt(x² + 1)); a switch by value, never a second shader.
+  const level = max(dot(exposed, vec3(0.2126, 0.7152, 0.0722)), float(1e-9));
+  const harder = level.mul(pow(level.div(GREY), PRINT - 1));
+  const over = harder.div(max(uStretch, float(1e-6)));
+  const printed = exposed.mul(select(uStretch.greaterThan(0), log(over.add(sqrt(over.mul(over).add(1)))).mul(uStretch).div(level), float(1)));
+  const shown = renderOutput(vec4(printed, 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace);
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
   const uClear = uniform(0);
@@ -172,6 +189,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       } else src.value = sceneRT.texture;
       renderer.setRenderTarget(was);
       uExposure.value = f.exposure;
+      uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
       pipe.render();
     },
