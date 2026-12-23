@@ -368,3 +368,24 @@ test("the companions and streams stand apart from the galaxy's own light, and st
   assert.deepEqual(mixed.apart, []);
   assert.equal(mixed.own, mixed.sigma.length);
 });
+
+test("a barred galaxy with no arms keeps its bar, laid the way the kernel says (GA1)", () => {
+  const chart = { ...chartOf([]), arms: [], arm_contrast: 0, barred: true };
+  // How far the light inside 3 kpc reaches along the bar's way over across it: 1 when round.
+  const stretch = (c: GalaxyChart) => {
+    const got = galaxyLightCloud(c, { ...light().light, children: rings } as GalaxyLight, "visible");
+    const [ux, uy] = [Math.cos(0.7), Math.sin(0.7)];
+    let along = 0;
+    let across = 0;
+    for (let i = 0; i < got.lum.length; i++) {
+      const [x, y] = [got.at[3 * i]!, got.at[3 * i + 1]!];
+      if (Math.hypot(x, y) > 3) continue;
+      along += got.lum[i]! * (x * ux + y * uy) ** 2;
+      across += got.lum[i]! * (x * uy - y * ux) ** 2;
+    }
+    return along / across;
+  };
+  const barred = stretch({ ...chart, bar_half_kpc: 3, bar_angle_deg: (0.7 * 180) / Math.PI } as GalaxyChart);
+  const round = stretch({ ...chart, barred: false, bar_half_kpc: null, bar_angle_deg: null } as GalaxyChart);
+  assert.ok(barred > 1.5 && round < 1.2 && round > 0.8, `barred ${barred.toFixed(2)}, round ${round.toFixed(2)}`);
+});

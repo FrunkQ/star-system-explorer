@@ -16,4 +16,5 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR3e a galaxy's core, its edge-on look and its speed: the core printed as telescope pictures are, light and dust falling off with height, each cloud drawn about once instead of twice, and the drawing size following the card's own time | merged (PRs 1291 and 1292) | packages/UR3e.md |
 | UR3f the bulge edge on: a thin disc and a faint thick one in the kernel's own share, not one slab of their mean height | done (this PR) | packages/UR3f.md |
 | UR3g Multi-exposure, a camera mode for the galaxy: the galaxy, its dwarf galaxies and its streams each at an exposure of their own, listed in a box on the camera bar | done (this PR) | packages/UR3g.md |
+| UR3h the bar read from the kernel, so a barred galaxy with no arms keeps it | done (this PR) | packages/UR3h.md |
 | UR4 to UR9 | not started | |
