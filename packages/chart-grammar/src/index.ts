@@ -42,7 +42,7 @@ export { onPhone, PHONE_MEDIA } from "./phone.svelte.ts";
 export { PEN_WORDS, penOf, penRing, penStyle, type Pen } from "./pencil.ts";
 export { formatYears, ticks, niceStep, fraction, keyStep, labelRows } from "./ruler.ts";
 export type { Tick, RulerEvent } from "./ruler.ts";
-export { DAY_S, around, between, calendarTicks, checkCalendar, dateParts, dateSecond, dateWords, readDate, defaultCalendar, defaultCalendarAt, fromPackCalendar, spanWords, steps, timeWords, zoom } from "./calendar.ts";
+export { DAY_S, around, between, calendarTicks, checkCalendar, dateParts, dateSecond, dateWords, readDate, defaultCalendar, defaultCalendarAt, fromPackCalendar, spanWords, stepCount, steps, stepWords, timeWords, zoom } from "./calendar.ts";
 export type { Calendar, DateAsked, DateParts, DateRead, RulerWindow } from "./calendar.ts";
 export { radius, distanceAt, fitScale, polar, scaleRings } from "./scale.ts";
 export type { RadialScale } from "./scale.ts";

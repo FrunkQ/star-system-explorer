@@ -354,3 +354,17 @@ test("a heated galaxy keeps its thin disc and has a faint thick one through it, 
   const uneven = Math.max(...high) / Math.min(...high);
   assert.ok(uneven < 1.5, `${uneven} times as bright in one place as another, a kiloparsec and a half up`);
 });
+
+test("the companions and streams stand apart from the galaxy's own light, and stars mixed all round stay with it", () => {
+  const chart = chartOf([]);
+  const with_ = (kids: GalaxyLightPart[]) => galaxyLightCloud(chart, { ...light().light, children: kids } as GalaxyLight, "visible");
+  const alone = with_([...rings, bulge]);
+  const c = with_([...rings, sat, stream, bulge]);
+  assert.equal(c.own, alone.sigma.length);
+  assert.deepEqual(c.apart, [{ kind: "dwarfs", from: c.own, to: c.own + 2 }, { kind: "streams", from: c.own + 2, to: c.own + 4 }]);
+  assert.ok(Math.abs(sum(c.lum.subarray(c.own, c.own + 2)) / (683 * 3e33) - 1) < 1e-9, "the dwarf's light");
+  assert.ok(Math.abs(sum(c.lum.subarray(c.own + 2)) / (683 * 1e26 * 3e8) - 1) < 1e-9, "the stream's light");
+  const mixed = with_([...rings, bulge, { ...stream, kind: "mixed remains" } as GalaxyLightPart]);
+  assert.deepEqual(mixed.apart, []);
+  assert.equal(mixed.own, mixed.sigma.length);
+});

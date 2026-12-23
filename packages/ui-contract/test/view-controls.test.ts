@@ -204,3 +204,15 @@ test("the camera (Alex, 9 Dec 2026): auto by default, Manual holds a shutter ste
   assert.deepEqual(readViewChoice('{"style":"true","seen":"free","camera":"manual","shutter_s":0.004}').shutter_s, 1 / 250, "kept as the step");
   assert.equal(readViewChoice('{"style":"true","seen":"free","camera":"manual"}').camera, undefined, "manual needs a time");
 });
+
+test("several exposures in one picture (Alex, 23 Dec 2026): only where the view draws it, in True and visible light, and a postcard keeps it", () => {
+  const spec: ViewControlsSpec = { styles: { chart: true, true: true }, multi: true, bands: { visible: true, infrared: true } };
+  const mode = (s: ViewControlsSpec, c: object) => viewOptions(s, { style: "true", seen: "free", camera: "multi", ...c }).shown.camera.mode;
+  assert.equal(mode(spec, {}), "multi");
+  assert.equal(mode({ ...spec, multi: false }, {}), "auto");
+  assert.equal(mode(spec, { style: "chart" }), "auto");
+  assert.equal(mode(spec, { band: "infrared" }), "auto");
+  assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", camera: "multi" })).camera, "multi");
+  assert.deepEqual(readViewChoice(JSON.stringify({ style: "true", seen: "free", camera: "multi", hidden: ["dwarfs"] })).hidden, ["dwarfs"], "what was switched off stays off");
+  assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", hidden: [3] })).hidden, undefined);
+});

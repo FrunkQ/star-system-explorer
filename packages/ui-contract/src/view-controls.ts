@@ -140,6 +140,9 @@ export interface ViewControlsSpec {
    * telescope (Alex, 22 Dec 2026: "this is what people expect to see"). The eye is one press away, and a viewer who
    * presses it keeps it at every such level (`ViewChoice.plain`). Left out: the eye. */
   lens?: string;
+  /** Whether True here can lay two exposures into one picture (camera mode "multi"): the bright thing
+   * at the ordinary exposure, the faint things round it far longer. Left out: the camera does not offer it. */
+  multi?: boolean;
   /** Whether its Wireframe draws the four looks (WF1, wire-look.ts). Left out: it does wherever it draws Wireframe. A
    * string: it draws Lines only, and why; the button neither cycles nor names a look there. */
   wireLooks?: Can;
@@ -196,7 +199,10 @@ export interface ViewChoice {
   ev?: number;
   /** True only: the camera's setting (camera.ts); Auto when left out (Alex, 9 Dec 2026: auto is built in, views open
    * in it). */
-  camera?: "eye" | "manual";
+  camera?: "eye" | "manual" | "multi";
+  /** Mode "multi": the exposures switched off (camera-bar.ts ExposureRow ids). Left out: every one is shown, so a viewer
+   * knows they are there. */
+  hidden?: string[];
   /** True only: Manual's shutter time, seconds (camera.ts SHUTTER_STEPS). */
   shutter_s?: number;
   /** True only: raised relief, times slopes are steepened for shading (RELIEF_TIMES); true slopes when left out. */
@@ -234,7 +240,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "hidden" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -346,11 +352,13 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // The amount and the relief are True's, with the lens (design 3.0, 3.7). Relief shows only where the view shades by it.
   const ev = lensOn ? (onStep(EV_STOPS, choice.ev) ?? 0) : 0;
   const manual = lensOn && choice.camera === "manual" && onStep(SHUTTER_STEPS, choice.shutter_s) !== undefined;
-  const camera: CameraSetting = { mode: manual ? "manual" : lensOn && choice.camera === "eye" ? "eye" : "auto", comp_ev: ev, shutter_s: manual ? onStep(SHUTTER_STEPS, choice.shutter_s)! : 1 / 125 };
+  // Two exposures in one picture, where the view draws it: in visible light, the band its meter reads.
+  const multi = lensOn && choice.camera === "multi" && spec.multi === true && !composite && shownBand === "visible";
+  const camera: CameraSetting = { mode: manual ? "manual" : lensOn && choice.camera === "eye" ? "eye" : multi ? "multi" : "auto", comp_ev: ev, shutter_s: manual ? onStep(SHUTTER_STEPS, choice.shutter_s)! : 1 / 125 };
   const reliefOn = lensOn && spec.relief === true;
   const relief = reliefOn && typeof choice.relief === "number" && RELIEF_TIMES.includes(choice.relief) ? choice.relief : 1;
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
-  const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" ? CAMERA_MODE_WORDS.eye : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
+  const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
   return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
@@ -491,7 +499,8 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(v?.plain === true ? { plain: true } : {}),
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
       ...(onStep(EV_STOPS, v?.ev) !== undefined ? { ev: onStep(EV_STOPS, v?.ev)! } : {}),
-      ...(v?.camera === "eye" ? { camera: "eye" as const } : {}),
+      ...(v?.camera === "eye" || v?.camera === "multi" ? { camera: v.camera } : {}),
+      ...(Array.isArray(v?.hidden) && v.hidden.length && v.hidden.every((x) => typeof x === "string") ? { hidden: [...v.hidden] } : {}),
       ...(v?.camera === "manual" && onStep(SHUTTER_STEPS, v?.shutter_s) !== undefined ? { camera: "manual" as const, shutter_s: onStep(SHUTTER_STEPS, v?.shutter_s)! } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
       ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),

@@ -15,7 +15,7 @@
   import { fraction, keyStep, labelRows, type RulerEvent } from "./ruler.ts";
   import { motionMs } from "./motion.ts";
   import { constant, drawn, pictureFrame, pictureNow, pictureTime } from "../../ui-contract/src/index.ts";
-  import { around, between, calendarTicks, dateWords, defaultCalendar, readDate, spanWords, steps, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
+  import { around, between, calendarTicks, dateWords, defaultCalendar, readDate, spanWords, stepCount, steps, stepWords, timeWords, zoom, type Calendar, type RulerWindow } from "./calendar.ts";
   import { formatYears } from "./ruler.ts";
 
   let {
@@ -227,7 +227,12 @@
   // Stepping and playing.
   const STEPS = $derived(steps(cal));
   let stepId = $state("day");
-  const stepYr = $derived(STEPS.find((s) => s.id === stepId)?.yr ?? DAY);
+  const stepUnit = $derived(STEPS.find((s) => s.id === stepId) ?? STEPS[1]!);
+  /** How many of the unit one step is (issue 1282: six months at a time); the back, forward and play buttons all use it. */
+  let stepN = $state<number | null>(1);
+  const stepMany = $derived(stepCount(stepN));
+  const stepYr = $derived(stepUnit.yr * stepMany);
+  const stepSaid = $derived(stepWords(stepUnit, stepMany));
   let playing = $state(false);
   /**
    * Play, and make the time passing visible: when the window is far wider than the step (a day a second on the whole
@@ -252,6 +257,8 @@
     let first: number | null = null;
     let sent = 0;
     const from_yr = untrack(() => now);
+    // Read here, so another step or amount chosen while playing carries on from the time reached, never a jump.
+    const per_s = stepYr;
     let t = from_yr;
     const move = linked;
     let cancel = () => {};
@@ -261,7 +268,7 @@
     // time (CLK4), so a held picture plays exactly a step's worth per step.
     first = pictureNow();
     const frame = (ms: number) => {
-      t = from_yr + ((ms - first!) / 1000) * stepYr;
+      t = from_yr + ((ms - first!) / 1000) * per_s;
       if (t >= to) ((t = to), (playing = false));
       // Ten updates a second is plenty for the chart and keeps the kernel calm; every step while held.
       if (ms - sent >= 100 || !playing || pictureTime.held()) ((sent = ms), set(t, move));
@@ -333,13 +340,14 @@
       </span>
       {#if campaignNow !== undefined}
         <span class="grp">
-          <button type="button" onclick={() => set(now - stepYr, linked)} aria-label="Back one {STEPS.find((s) => s.id === stepId)?.label}" title="Back one step">‹</button>
+          <button type="button" onclick={() => set(now - stepYr, linked)} aria-label="Back {stepSaid}" title="Back {stepSaid}">‹</button>
           <button type="button" class:on={playing} onclick={() => (playing ? (playing = false) : play())} aria-label={playing ? "Pause" : "Play"} aria-pressed={playing} title={linked ? "Play: time passes in the campaign" : "Play: look ahead without moving the campaign's now"}>{playing ? "❚❚" : "▶"}</button>
-          <button type="button" onclick={() => set(now + stepYr, linked)} aria-label="Forward one {STEPS.find((s) => s.id === stepId)?.label}" title="Forward one step">›</button>
+          <button type="button" onclick={() => set(now + stepYr, linked)} aria-label="Forward {stepSaid}" title="Forward {stepSaid}">›</button>
+          <input class="many" type="number" min="1" step="1" bind:value={stepN} aria-label="How many" title="How many to step at a time" data-step-many onblur={() => (stepN = stepMany)} />
           <select aria-label="Step" bind:value={stepId}>
-            {#each STEPS as s (s.id)}<option value={s.id}>{s.label === "1,000 years" || s.label === "million years" ? `${s.label === "million years" ? "a million years" : "1,000 years"}` : `a ${s.label}`}</option>{/each}
+            {#each STEPS as s (s.id)}<option value={s.id}>{s.id === "kyr" ? "× 1,000 years" : stepWords(s, stepMany).replace(/^\S+ /, "")}</option>{/each}
           </select>
-          <span class="hint">{playing ? `${spanWords(stepYr, cal)} a second` : ""}</span>
+          <span class="hint">{playing ? `${stepSaid} a second` : ""}</span>
         </span>
         <span class="grp end-grp">
           {#if !linked}
@@ -478,6 +486,16 @@
     font: inherit;
     font-size: 12px;
     min-height: 24px;
+    background: transparent;
+    color: var(--sse-ink);
+    border: var(--sse-line) solid var(--sse-ink);
+  }
+  .bar .many {
+    font: inherit;
+    font-size: 12px;
+    width: 4.5em;
+    min-height: 24px;
+    padding: 0 0 0 4px;
     background: transparent;
     color: var(--sse-ink);
     border: var(--sse-line) solid var(--sse-ink);
