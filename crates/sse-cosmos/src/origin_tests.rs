@@ -17,6 +17,7 @@ macro_rules! setup {
             address: Address::universe("g4").unwrap(),
             remains: Default::default(),
             texture: Default::default(),
+            arms: Default::default(),
         };
         let $now = g.now.t_gyr;
         let $sun = $env.sun_radius_kpc();

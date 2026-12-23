@@ -736,6 +736,7 @@ fn galaxy_chart_of(
         address: addr.clone(),
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     };
     let now = g.now.t_gyr;
     // Galaxy-wide events over the whole history (mergers, inked starbursts, nucleus episodes).
@@ -802,25 +803,31 @@ fn galaxy_chart_of(
     }
     // Arm crests at `at` (where the envelope's arm term peaks), as (r, phi) polylines.
     // Trailing: the crest falls back against the disc's turning (+phi) as r grows.
-    let e = &cp.envelope;
+    // GA1: each galaxy's own arms, and none where its disc makes none.
     let rd = g.now.disc_kpc.max(0.1);
     let outer = d.rings.last().map(|r| r.outer_kpc).unwrap_or(rd * 8.0);
-    let tan_pitch = m::tan(e.pitch_deg * m::PI / 180.0);
-    let omega_p = e.pattern_kms_kpc * 1.0227;
-    let arms: Vec<Vec<[f64; 2]>> = (0..e.arms)
+    let inner = rd * 0.5;
+    let own = env.arm_history().at(at);
+    let shown = own.contrast > 0.0 && own.contrast >= cp.envelope.arm_least;
+    let count = if shown { own.count } else { 0 };
+    let arms: Vec<Vec<[f64; 2]>> = (0..count)
         .map(|k| {
             (0..=96)
                 .map(|i| {
                     // Log-spaced radii, so the tight inner windings stay smooth.
-                    let r = rd * 0.5 * m::pow(outer / (rd * 0.5), f64::from(i) / 96.0);
-                    let phi = omega_p * at - m::ln(r / rd) / tan_pitch
-                        + e.arm_phase0
-                        + 2.0 * m::PI * f64::from(k) / f64::from(e.arms.max(1));
-                    [r, phi]
+                    let r = inner * m::pow(outer / inner, f64::from(i) / 96.0);
+                    let turn = m::TAU * f64::from(k) / f64::from(own.count);
+                    [r, env.arm_crest(&own, r, at) + turn]
                 })
                 .collect()
         })
         .collect();
+    let deg = 180.0 / m::PI;
+    // A bar runs out to where the arms start and points at the first of them
+    // (fudge row GA1-bar-length).
+    let bar = g
+        .barred
+        .then(|| (inner, env.arm_crest(&own, inner, at) * deg));
     let place = a.place_kpc.map(|r| {
         let l = env.local(
             Place {
@@ -850,7 +857,10 @@ fn galaxy_chart_of(
         "sun_radius_kpc": sun_r,
         "disc_kpc": rd,
         "arms": arms,
-        "arm_contrast": e.arm_contrast,
+        "arm_contrast": if shown { own.contrast } else { 0.0 },
+        "arm_pitch_deg": if shown { m::atan2(own.tan_pitch, 1.0) * deg } else { 0.0 },
+        "bar_half_kpc": bar.map(|b| b.0),
+        "bar_angle_deg": bar.map(|b| b.1),
         "rings": ring_rows,
         "core_collapse_per_century": d.core_collapse_rate() * 100.0,
         "ia_per_century": d.ia_rate() * 100.0,
@@ -1405,6 +1415,7 @@ pub(crate) fn reconstruct_origin(
         address: addr,
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     };
     let now_gyr = g.now.t_gyr + a.elapsed_gyr;
     let at = a
@@ -1504,6 +1515,7 @@ pub(crate) fn with_world<R>(
         address: addr.clone(),
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     };
     let st = sse_cosmos::stars::Stars {
         env: &env,

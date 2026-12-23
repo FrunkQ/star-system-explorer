@@ -203,6 +203,10 @@ pub struct Galaxy {
     /// from 0.05 kpc to r200 (`structure::Structure::speeds`).
     #[serde(default)]
     pub rotation: Vec<(f64, f64)>,
+    /// GA1: the disc through its life and the halo it grew in, which its arms
+    /// are read from (`arms`). Not sent.
+    #[serde(skip)]
+    pub growth: Option<std::sync::Arc<crate::arms::Growth>>,
     /// GH3: what its assembly tree brought, when it was fed by one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assembled: Option<crate::feed::Assembled>,
@@ -371,6 +375,7 @@ pub fn evolve_feeding(
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut history = vec![];
+    let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
     let mut returned_steps = vec![];
     let mut agn = vec![];
@@ -573,6 +578,10 @@ pub fn evolve_feeding(
         if k % p.history_every == 0 || k + 1 == n {
             history.push(st.clone());
         }
+        if f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64 {
+            let heated = feeding.as_ref().map(|f| f.out.thick_disc_msun);
+            arm_discs.push((st.clone(), heated));
+        }
         state = Some(st);
     }
     let now_state = state.expect("at least one step");
@@ -603,6 +612,12 @@ pub fn evolve_feeding(
         step_gyr: dt,
         t_start_gyr: t0,
         rotation,
+        growth: Some(std::sync::Arc::new(crate::arms::Growth::new(
+            c,
+            &p.structure,
+            halo,
+            arm_discs,
+        ))),
         assembled: feeding.map(crate::feed::Feeding::finish),
         ejected_now: ejected,
     }

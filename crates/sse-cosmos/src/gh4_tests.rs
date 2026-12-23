@@ -43,6 +43,7 @@ fn env<'a>(f: &'a Fed, d: &'a crate::rings::Disc) -> GalaxyEnvelope<'a> {
         address: Address::universe("gh4").unwrap(),
         remains: Default::default(),
         texture: Default::default(),
+        arms: Default::default(),
     }
 }
 

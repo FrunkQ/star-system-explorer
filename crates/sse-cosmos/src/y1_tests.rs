@@ -18,6 +18,7 @@ macro_rules! setup {
             address: Address::universe("g4").unwrap(),
             remains: Default::default(),
             texture: Default::default(),
+            arms: Default::default(),
         };
         let $st = Stars {
             env: &env,

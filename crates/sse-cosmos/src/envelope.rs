@@ -9,8 +9,8 @@
 //! from the rings it overlaps:  gas, stars, abundances by group, star formation, death rates
 //!                              (linear in radius between ring centres, and in time between steps,
 //!                              so neighbouring patches agree at their shared face)
-//! x spiral arm phase:          a log-spiral density wave with a pattern speed; in an arm the gas
-//!                              and star formation are higher (Lin and Shu 1964; Roberts 1969)
+//! x spiral arm phase:          log spirals worked out from the galaxy's own disc (`arms`, GA1); in
+//!                              an arm the gas and star formation are higher (Roberts 1969)
 //! x vertical position:         thin disc, thick disc and young stars, each with its scale height
 //! x local texture:             a lognormal factor from keyed value noise on a lattice, smooth in space
 //! ```
@@ -44,13 +44,13 @@ pub struct EnvelopeParams {
     pub thick_share: f64,
     /// Mean stellar mass, solar masses (turns mass density into systems).
     pub mean_star_msun: f64,
-    /// Spiral: number of arms, pitch angle (degrees), pattern speed (km/s/kpc),
-    /// arm contrast (gas and star formation x 1 + A cos(phase)), and the arm
-    /// phase at the reference radius at t = 0 (radians).
-    pub arms: u32,
-    pub pitch_deg: f64,
-    pub pattern_kms_kpc: f64,
-    pub arm_contrast: f64,
+    /// Spiral arms are each galaxy's own (`arms`, GA1): this multiplies their
+    /// strength (1 as worked out, 0 no arms anywhere).
+    pub arm_scale: f64,
+    /// Arms weaker than this (contrast in gas and star formation) are not
+    /// drawn as lines or counted as crossed; the density still carries them.
+    pub arm_least: f64,
+    /// The arms' phase at one scale length at t = 0 (radians).
     pub arm_phase0: f64,
     /// Local texture: lognormal sigma (dex) on gas and star formation, on a lattice of this spacing (pc).
     pub texture_sigma_dex: f64,
@@ -112,10 +112,8 @@ impl Default for EnvelopeParams {
             thick_height_pc: 900.0,
             thick_share: 0.12,
             mean_star_msun: 0.5,
-            arms: 2,
-            pitch_deg: 12.0,
-            pattern_kms_kpc: 25.0,
-            arm_contrast: 0.6,
+            arm_scale: 1.0,
+            arm_least: 0.05,
             arm_phase0: 0.0,
             texture_sigma_dex: 0.2,
             texture_cell_pc: 50.0,
@@ -233,6 +231,8 @@ pub struct GalaxyEnvelope<'a> {
     pub remains: crate::remains::Cache,
     /// The gas texture's draws, keyed once per envelope (not once per sample).
     pub texture: std::cell::OnceCell<Draws>,
+    /// GA1: the galaxy's spiral arms through its life, worked out once.
+    pub arms: std::cell::OnceCell<crate::arms::ArmHistory>,
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -302,18 +302,28 @@ impl GalaxyEnvelope<'_> {
         )
     }
 
-    /// 1 + A cos(m (phi - phi_arm)): a trailing log spiral, rotating at the pattern speed.
-    /// The disc turns towards +phi (stars' `omega` > 0), so a trailing arm's
-    /// crest falls back in phi as r grows: phi_arm = w_p t - ln(r/r_d)/tan(pitch).
+    /// 1 + A cos(m (phi - phi_arm)): trailing log spirals, turning with the disc
+    /// where the arms are read (`arms`). The disc turns towards +phi (stars'
+    /// `omega` > 0), so a trailing arm's crest falls back in phi as r grows:
+    /// phi_arm = turned(t) - ln(r/r_d)/tan(pitch). Between two readings of the disc
+    /// one set of arms fades into the next.
     pub fn arm(&self, p: &Place) -> f64 {
-        let e = &self.params;
+        let (mut arm, t) = (1.0, p.t_gyr);
+        for (w, a) in self.arm_history().around(t) {
+            if w * a.contrast > 0.0 {
+                let off = p.phi - self.arm_crest(&a, p.r_kpc, t);
+                arm += w * a.contrast * m::cos(f64::from(a.count) * off);
+            }
+        }
+        arm
+    }
+
+    /// The first arm's crest at radius r and time t: its azimuth, radians.
+    // plumbing: the geometry of a log spiral; its pitch and turning are the blocks'.
+    pub fn arm_crest(&self, a: &crate::arms::Arms, r_kpc: f64, t: f64) -> f64 {
         let rd = self.galaxy.now.disc_kpc.max(0.1);
-        let tan_pitch = m::tan(e.pitch_deg * m::PI / 180.0);
-        let omega_p = e.pattern_kms_kpc * 1.0227; // radians per Gyr
-        let phase = f64::from(e.arms)
-            * (p.phi - omega_p * p.t_gyr + m::ln(p.r_kpc.max(0.01) / rd) / tan_pitch
-                - e.arm_phase0);
-        1.0 + e.arm_contrast * m::cos(phase)
+        self.params.arm_phase0 + self.arm_history().turned(t)
+            - m::ln(r_kpc.max(0.01) / rd) / a.tan_pitch
     }
 
     /// Lognormal texture from keyed value noise on a lattice (trilinear, so smooth across patches).
@@ -537,7 +547,7 @@ impl GalaxyEnvelope<'_> {
             galaxy: self.galaxy,
             disc: self.disc,
             params: EnvelopeParams {
-                arm_contrast: 0.0,
+                arm_scale: 0.0,
                 texture_sigma_dex: 0.0,
                 ..self.params.clone()
             },
@@ -545,6 +555,7 @@ impl GalaxyEnvelope<'_> {
             address: self.address.clone(),
             remains: Default::default(),
             texture: Default::default(),
+            arms: Default::default(),
         };
         let outer = self.disc.rings.last().map_or(0.0, |r| r.outer_kpc);
         let mut best: Option<(f64, f64)> = None;

@@ -121,8 +121,16 @@ export interface GalaxyChart {
   active_nuclei: [number, number][];
   sun_radius_kpc: number;
   disc_kpc: number;
+  /** The galaxy's own spiral arms at `at_gyr` (GA1), each a crest line of [r kpc, azimuth]; empty in a disc that makes
+   *  none (no cold gas, or stars too restless). */
   arms: [number, number][][];
+  /** Gas and new stars go as 1 + this x cos(phase) round the disc: 0 with no arms, up to about 0.7. */
   arm_contrast: number;
+  /** How open the arms are, degrees; 0 with no arms. */
+  arm_pitch_deg?: number;
+  /** Half the bar's length and which way it points, or null when the galaxy has no bar. */
+  bar_half_kpc?: number | null;
+  bar_angle_deg?: number | null;
   rings: GalaxyRing[];
   core_collapse_per_century: number;
   ia_per_century: number;
