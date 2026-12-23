@@ -21,7 +21,7 @@
   import SensorPanel from "./SensorPanel.svelte";
   import HudFields from "./HudFields.svelte";
   import { opensFrom } from "./motion.ts";
-  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, fWords, focalForFov, isoWords, lensStops, longNote, nearestShutter, nearestStop, partsFor, pupilFor, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
+  import { CAMERA_F, CAMERA_ISO, CAMERA_MODES, CAMERA_MODE_WORDS, COMP_STEPS, HUMAN_EYE, LENS_STOPS_MM, SHUTTER_STEPS, barKind, barOpens, barWord, compWords, drawingSays, exposureRows, fWords, focalForFov, isoWords, lensStops, longNote, multiNote, nearestShutter, nearestStop, partsFor, pupilFor, longTimeWords, sensorName, sensorStep, settingsFor, shutterInUse, shutterStops, shutterWords, stopsOverEye, viewOptions, withLens, type BandLimits, type BarSize, type CameraMetered, type CameraPart, type DialStop, type Level, hudBoxOffered, lensBand, type ViewChoice, type ViewControlsSpec } from "../../ui-contract/src/index.ts";
 
   let {
     spec,
@@ -92,12 +92,12 @@
   // Manual's compensation dial reads the meter: how far the chosen time is from what Auto would pick.
   const meterAt = $derived(off === null ? 18 : Math.max(0, Math.min(COMP_STEPS.length - 1, Math.round(off * 3) + 18)));
 
-  const modes = CAMERA_MODES.map((m) => ({ value: m, label: CAMERA_MODE_WORDS[m] }));
+  const modes = $derived([...CAMERA_MODES, ...(spec.multi ? (["multi"] as const) : [])].map((m) => ({ value: m, label: CAMERA_MODE_WORDS[m] })));
   const pickMode = (m: string) => {
     const { camera: _c, shutter_s: _s, ...rest } = choice;
     sized = null;
     if (m === "auto") onchange(rest);
-    else if (m === "eye") onchange({ ...rest, camera: "eye" });
+    else if (m === "eye" || m === "multi") onchange({ ...rest, camera: m });
     else onchange({ ...rest, camera: "manual", shutter_s: SHUTTER_STEPS[shutterAt]! });
   };
   const pickShutter = (i: number) => ((sized = "more"), onchange({ ...choice, camera: "manual", shutter_s: SHUTTER_STEPS[i]! }));
@@ -111,7 +111,15 @@
     onchange({ ...rest, camera: "eye" });
   };
   const over = $derived(kind === "camera" ? stopsOverEye(set, metered) : null);
-  const long = $derived(longNote(over));
+  // A composite says what it is before how bright it is.
+  const long = $derived(multiNote(set, metered, choice.hidden) ?? longNote(over));
+  const exposures = $derived(exposureRows(set, metered));
+  const shownIn = (id: string) => !choice.hidden?.includes(id);
+  const flip = (id: string) => {
+    const { hidden: was = [], ...rest } = choice;
+    const now = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+    onchange(now.length ? { ...rest, hidden: now } : rest);
+  };
 
   // ---- The sensor: one stepper along the spectrum, its name opening the panel ----
   const prev = $derived(set.mode === "eye" ? null : sensorStep(o.lens, -1, o.lensOk));
@@ -124,7 +132,7 @@
 
   // ---- Boxes that open from the bar: the sensor panel, the HUD list. A choice of band closes the panel, as a menu does;
   // a press off a box or Escape closes it. ----
-  let box = $state<"sensor" | "hud" | null>(null);
+  let box = $state<"sensor" | "hud" | "exposures" | null>(null);
   let barEl = $state<HTMLDivElement | null>(null);
   let opener = $state<HTMLButtonElement | null>(null);
   // A box opens the way the caller asked. One asked to open up goes down instead when there is too little room above
@@ -132,7 +140,7 @@
   // panel scrolls with it, and up would open behind what sits above it.
   const BOX_ROOM_PX = 320;
   let way = $state<"up" | "down" | null>(null);
-  const toggle = (b: "sensor" | "hud", e: MouseEvent) => {
+  const toggle = (b: "sensor" | "hud" | "exposures", e: MouseEvent) => {
     opener = e.currentTarget as HTMLButtonElement;
     const r = barEl?.getBoundingClientRect();
     const room = r ? { up: r.top, down: window.innerHeight - r.bottom } : null;
@@ -176,6 +184,9 @@
     <div class="long" role="status" data-long-note data-over-eye={Math.round(over ?? 0)}>
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" /><circle cx="10" cy="10" r={Math.min(7.5, 2 + (over ?? 0) / 3)} fill="currentColor" opacity="0.4" /></svg>
       <span>{long}</span>
+      {#if exposures.length}
+        <button type="button" aria-expanded={box === "exposures"} title="Each exposure in this picture, and what it was for" onclick={(e) => toggle("exposures", e)} data-exposures-open>Exposures ▾</button>
+      {/if}
       <button type="button" onclick={toEye} title="See the picture as a human eye would, adapted to this light" data-see-as-eye>See as the eye</button>
     </div>
   {/if}
@@ -196,6 +207,19 @@
     <div class="pop hud" use:opensFrom={() => opener}>
       <p class="pk">On the postcard</p>
       <HudFields {spec} {choice} {onchange} {limits} {level} />
+    </div>
+  {:else if box === "exposures" && exposures.length}
+    <div class="pop exposures" use:opensFrom={() => opener} data-exposures-box>
+      <p class="pk">Exposures in this picture</p>
+      {#each exposures as x (x.id)}
+        <button type="button" class="exp" role="switch" aria-checked={shownIn(x.id)} title={shownIn(x.id) ? "Press to leave it out of the picture" : "Press to put it back"} onclick={() => flip(x.id)} data-exposure={x.id}>
+          <strong>{x.what}<i>{shownIn(x.id) ? "On" : "Off"}</i></strong>
+          <span class="set">{longTimeWords(x.shutter_s)} · {fWords(x.f)} · {isoWords(x.iso)}</span>
+          <span>{x.says.charAt(0).toUpperCase() + x.says.slice(1)}</span>
+          <span data-exposure-telescope>{x.telescope}</span>
+        </button>
+      {/each}
+      <p class="why">Press one to turn it off or on. Laid into one picture, which no one photograph could do. The telescope is the least that would catch it in one night, were it 30 million light years from us.</p>
     </div>
   {/if}
 
@@ -224,7 +248,7 @@
           </div>
           <div class="row">
             {#if kind === "camera" && has("exposure")}
-              <ClickDial label="Shutter" note={set.mode === "auto" ? "A · the meter picks" : set.mode === "eye" ? "what a camera would need" : "yours"} stops={SHUTTERS} at={shutterAt} quiet={set.mode !== "manual"} onpick={pickShutter} hook="shutter" />
+              <ClickDial label="Shutter" note={set.mode === "auto" || set.mode === "multi" ? "A · the meter picks" : set.mode === "eye" ? "what a camera would need" : "yours"} stops={SHUTTERS} at={shutterAt} quiet={set.mode !== "manual"} onpick={pickShutter} hook="shutter" />
               {#if set.mode === "manual"}
                 <ClickDial label="Meter says" stops={COMPS} at={meterAt} disabled onpick={() => {}} hook="meter" span={1} />
               {:else}
@@ -511,6 +535,7 @@
   }
   .long button {
     height: 30px;
+    white-space: nowrap;
     padding: 0 10px;
     border: 0;
     border-left: 1px solid var(--cb-beyond);
@@ -553,6 +578,64 @@
     border: var(--sse-line) solid var(--sse-ink);
     box-shadow: 4px 4px 0 var(--sse-ink);
   }
+  .pop.exposures {
+    width: 290px;
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+    padding: 12px 14px;
+    background: var(--sse-ground);
+    border: var(--sse-line) solid var(--sse-ink);
+    box-shadow: 4px 4px 0 var(--sse-ink);
+    font-size: 13px;
+  }
+  /* Up from the bar, the box clears the note it opened from. */
+  .cbar:not(.down) .pop.exposures {
+    bottom: calc(100% + 46px);
+  }
+  .down .pop.exposures {
+    top: calc(100% + 46px);
+  }
+  .exp {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--sse-ink);
+    background: none;
+    color: var(--sse-ink);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .exp:focus-visible {
+    outline: 2px solid var(--sse-accent);
+    outline-offset: 1px;
+  }
+  .exp strong {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .exp i {
+    font-style: normal;
+    font-weight: 400;
+  }
+  .exp[aria-checked="false"] {
+    border-style: dashed;
+    color: var(--sse-ink-muted);
+  }
+  .exp .set {
+    font-family: var(--sse-font-mono, monospace);
+    font-variant-numeric: tabular-nums;
+  }
+  .exposures .why {
+    margin: 0;
+    font-size: 12px;
+    color: var(--sse-ink-muted);
+  }
   .pk,
   .k {
     margin: 0 0 6px;
@@ -586,6 +669,17 @@
     }
     .shot {
       white-space: normal;
+    }
+    /* A narrow bar: the note's words over its buttons, and the exposures laid over the dials, so the picture shows. */
+    .long {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 32px;
+      padding: 4px 0 0 10px;
+      gap: 4px 8px;
+    }
+    .cbar:not(.down) .pop.exposures {
+      bottom: 0;
     }
   }
 </style>

@@ -277,6 +277,11 @@ export interface GalaxyLightCloud {
   /** The same as this camera takes it in, for its meter: a telescope's filters lift the hydrogen line and spread the
    * colours, and a meter that read the eye's light instead blew the nebulae white from close by. */
   taken: Float64Array;
+  /** How many of the emitters, the first ones, are the galaxy's own. */
+  own: number;
+  /** The rest, which a composite exposes for longer (multi-exposure.ts): the companion galaxies, then the streams and
+   * shells of what it tore apart, each a run of emitters. */
+  apart: { kind: "dwarfs" | "streams"; from: number; to: number }[];
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
   /** `glow`: the rings' gas glow, inside `disc`. */
@@ -636,6 +641,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       lift(firstPop);
     }
   }
+  const dwarfs: Emit[] = [];
+  const streams: Emit[] = [];
   for (const ch of children) {
     if (ch.part === "bulge") {
       const { out: total, rgb } = partIn(ch.light, band);
@@ -663,7 +670,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       const [x, y, z] = ch.at_kpc;
       for (const [k, share] of [[0.45, 0.5], [1.1, 0.5]] as const) {
         const s = k * Math.max(0.02, ch.half_kpc);
-        out.push({ x, y, z, c: [s * s, s * s, (0.7 * s) ** 2, 0, 0, 0], out: share * total, rgb });
+        dwarfs.push({ x, y, z, c: [s * s, s * s, (0.7 * s) ** 2, 0, 0, 0], out: share * total, rgb });
       }
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);
@@ -672,10 +679,15 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         const o = per * (b[9] ?? 0);
         if (!(o > 0)) continue;
         remains += o;
-        out.push({ x: b[0]!, y: b[1]!, z: b[2]!, c: [b[3]!, b[4]!, b[5]!, b[6]!, b[7]!, b[8]!], out: o, rgb });
+        // What has mixed all round is the galaxy's own halo by now; a stream or a shell is still a thing of its own.
+        (ch.kind === "mixed remains" ? out : streams).push({ x: b[0]!, y: b[1]!, z: b[2]!, c: [b[3]!, b[4]!, b[5]!, b[6]!, b[7]!, b[8]!], out: o, rgb });
       }
     }
   }
+  const own = out.length;
+  for (const e of dwarfs) out.push(e);
+  const middle = out.length;
+  for (const e of streams) out.push(e);
   const n = out.length;
   const at = new Float32Array(3 * n);
   const sigma = new Float32Array(n);
@@ -714,7 +726,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     glow: (["gas", "knot", "veil", "cluster"] as const).map((k) => ({ at, sigma, shape, value: rgb, wide: widths(shape, (i) => out[i]!.soft === k), look: GALAXY_CLOUDS[k], plain: k === "cluster", seed: seed ^ 71 })),
     dark: dark ? [{ at: dark.at, sigma: dark.sigma, shape: dark.shape, value: dark.depth, wide: widths(dark.shape, () => true), look: GALAXY_CLOUDS.dust, seed: seed ^ 72 }] : [],
   };
-  return { soft, at, sigma, rgb, shape, lum, taken, total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
+  return { soft, at, sigma, rgb, shape, lum, taken, own, apart: [{ kind: "dwarfs" as const, from: own, to: middle }, { kind: "streams" as const, from: middle, to: n }].filter((g) => g.to > g.from), total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
 }
 
 /** How fast the crests open: d ln r / dφ, signed by the way they wind, averaged over the arms (0.2 with no arms). */

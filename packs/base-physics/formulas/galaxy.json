@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), and how a home star's place is judged (GZ12b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -572,6 +572,143 @@
    },
    "constants": {
     "h": "sheet/h"
+   }
+  },
+  {
+   "id": "sse.galaxy.place_mismatch",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.star_surface_density",
+     "letter": "S"
+    },
+    {
+     "port": "galaxy.wanted_star_surface_density",
+     "letter": "Sw"
+    },
+    {
+     "port": "galaxy.wanted_star_surface_density_error",
+     "letter": "eS"
+    },
+    {
+     "port": "galaxy.dust_depth_v",
+     "letter": "t"
+    },
+    {
+     "port": "galaxy.wanted_pole_dimming",
+     "letter": "Aw"
+    },
+    {
+     "port": "galaxy.wanted_pole_dimming_error",
+     "letter": "eA"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.place_mismatch",
+     "letter": "q"
+    }
+   ],
+   "params": [],
+   "references": [
+    "McKee, C. F., Parravano, A. and Hollenbach, D. J. 2015, ApJ 814, 13: stars, gas and dark matter in the solar neighbourhood; 33.4 ± 3 M☉ pc⁻² of stars and remnants round the Sun. doi:10.1088/0004-637X/814/1/13",
+    "Gontcharov, G. A. et al. 2023, Astronomy Letters 49: new interstellar extinction maps based on Gaia and other sky surveys; the median V dimming from the Sun out through the whole dust half-layer at high latitudes is 0.12 ± 0.06 magnitudes. doi:10.1134/S1063773723110026"
+   ],
+   "shown": "q = ((Σ★ − Σ★,w)/σ_Σ)² + ((A_pole − A_w)/σ_A)², A_pole = ½ τ_V × 2.5/ln 10",
+   "equation": {
+    "name": "How unlike the wished surroundings a place in a galaxy is",
+    "formula": "q = ((S - Sw) / eS)^2 + ((t / 2 * 5 / 2 / ln(10) - Aw) / eA)^2",
+    "inputs": {
+     "S": {
+      "kind": "galaxy.star_surface_density",
+      "unit": "kg m-2",
+      "name": "stars on each square metre of the disc here"
+     },
+     "Sw": {
+      "kind": "galaxy.wanted_star_surface_density",
+      "unit": "kg m-2",
+      "name": "stars on each square metre wished for"
+     },
+     "eS": {
+      "kind": "galaxy.wanted_star_surface_density_error",
+      "unit": "kg m-2",
+      "name": "error on the stars wished for"
+     },
+     "t": {
+      "kind": "galaxy.dust_depth_v",
+      "unit": "1",
+      "name": "dust's optical depth in V straight through the disc here"
+     },
+     "Aw": {
+      "kind": "galaxy.wanted_pole_dimming",
+      "unit": "1",
+      "name": "magnitudes of dimming in V straight up out of the disc wished for"
+     },
+     "eA": {
+      "kind": "galaxy.wanted_pole_dimming_error",
+      "unit": "1",
+      "name": "error on the dimming wished for"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "galaxy.place_mismatch",
+      "unit": "1",
+      "name": "squared number of errors the place is off by: 0 is a match"
+     }
+    },
+    "source": {
+     "text": "McKee, Parravano and Hollenbach 2015, ApJ 814, 13; Gontcharov et al. 2023, Astronomy Letters 49",
+     "doi": "10.1088/0004-637X/814/1/13",
+     "where": "the stars (33.4 ± 3 solar masses per square parsec) and the dimming (0.12 ± 0.06 magnitudes) round the Sun that the shipped wish asks for; the measure is the usual sum of squared errors"
+    },
+    "explain": {
+     "curious": "No two galaxies are alike, so the same distance from the centre can be a crowded, dusty place in one and an empty one in another. This compares a place's stars and dust with the ones wished for, so a home can be put where its night sky would look right.",
+     "science": "The usual chi-squared: each difference is counted in its own error, so what is known well counts for more than what is known roughly. From the midplane, half of the disc's dust lies on the way out, and an optical depth of ln 10 / 2.5 is one magnitude."
+    },
+    "examples": [
+     {
+      "S": 0.06975113623237841,
+      "t": 0.2210481689274284,
+      "Sw": 0.06975113623237841,
+      "eS": 0.0062650721166806955,
+      "Aw": 0.12,
+      "eA": 0.06,
+      "q": 0.0,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.0760162083490591,
+      "t": 0.4,
+      "Sw": 0.06975113623237841,
+      "eS": 0.0062650721166806955,
+      "Aw": 0.12,
+      "eA": 0.06,
+      "q": 3.621551784587014,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.3132536058340348,
+      "t": 1.6,
+      "Sw": 0.06975113623237841,
+      "eS": 0.0062650721166806955,
+      "Aw": 0.12,
+      "eA": 0.06,
+      "q": 1666.2803990924708,
+      "tolerance": 1e-09
+     },
+     {
+      "S": 0.0,
+      "t": 0.0,
+      "Sw": 0.06975113623237841,
+      "eS": 0.0062650721166806955,
+      "Aw": 0.12,
+      "eA": 0.06,
+      "q": 127.95111111111115,
+      "tolerance": 1e-09
+     }
+    ]
    }
   }
  ]

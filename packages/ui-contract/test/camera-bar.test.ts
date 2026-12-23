@@ -2,7 +2,7 @@
 // beyond a phone, the sensor stepper along the spectrum, and the light each lens takes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CAMERA_PARTS, LENS_STOPS_MM, SENSOR_STEPS, barKind, barOpens, dialWindow, lensSpans, lensStops, longNote, nearestStop, partsFor, sensorAt, sensorName, sensorStep, shutterStops, shutterWords, spectrumAt, stopsOverEye, viewLensById, viewOptions, type ViewControlsSpec } from "../src/index.ts";
+import { CAMERA_PARTS, LENS_STOPS_MM, SENSOR_STEPS, barKind, barOpens, dialWindow, exposureRows, mirrorFor, multiNote, telescopeWords, lensSpans, lensStops, longNote, nearestStop, partsFor, sensorAt, sensorName, sensorStep, shutterStops, shutterWords, spectrumAt, stopsOverEye, viewLensById, viewOptions, type ViewControlsSpec } from "../src/index.ts";
 
 test("every view style has the shutter; a chart has only its HUD list besides; a drawing has no exposure, mode or sensor", () => {
   assert.equal(barKind("true"), "camera");
@@ -100,4 +100,39 @@ test("Human eye holds the sensor at visible light, and the chosen sensor comes b
   assert.equal(asEye.lens.id, "eye");
   const auto = viewOptions(spec, { style: "true", seen: "free", lens: "mid-ir" });
   assert.equal(auto.lens.id, "mid-ir");
+});
+
+test("a composite lists each exposure, what it was for, how much longer it ran and the telescope it asks for; no other mode does", () => {
+  const metered = { auto_s: 2, La_cd: 5e-3, subject: "host galaxy", longer: [{ id: "dwarfs", what: "dwarf galaxies", times: 2632, cd: 2e-6 }, { id: "streams", what: "streams", times: 1.2, cd: 1e-9 }] };
+  const multi = { mode: "multi" as const, comp_ev: 0, shutter_s: 1 };
+  const rows = exposureRows(multi, metered);
+  assert.deepEqual(rows.map((r) => [r.id, r.what, r.says]), [["subject", "Host galaxy", "the ordinary exposure"], ["dwarfs", "Dwarf galaxies", "about 2,600 times longer"], ["streams", "Streams", "at the same exposure"]]);
+  assert.equal(rows[0]!.shutter_s, 2);
+  // The time runs on at the same iris and sensitivity, so the two compare.
+  assert.deepEqual([rows[1]!.shutter_s, rows[1]!.f, rows[1]!.iso], [5264, 8, 100]);
+  assert.ok(rows.every((r) => r.telescope.length > 5));
+  assert.equal(exposureRows({ ...multi, comp_ev: 1 }, metered)[0]!.shutter_s, 4, "compensation moves them all");
+  assert.equal(multiNote(multi, metered), "Composite photo \u00b7 3 exposures");
+  assert.equal(multiNote(multi, metered, ["dwarfs"]), "Composite photo \u00b7 2 of 3 exposures", "one switched off is still counted as there");
+  assert.equal(multiNote(multi, { auto_s: 2, longer: [] }), "Composite photo \u00b7 nothing fainter to bring out");
+  assert.equal(multiNote(multi, { auto_s: 2 }), null, "before the view has said");
+  assert.equal(multiNote({ ...multi, mode: "auto" }, metered), null);
+  assert.deepEqual(exposureRows({ ...multi, mode: "auto" }, metered), []);
+});
+
+test("the telescope is the mirror whose night's light stands five times over the sky's noise, and is never smaller than its detail needs", () => {
+  // By hand: V 26 mag/arcsec2 is 4.3e-6 cd/m2; 0.176 counted photons/s/m2/arcsec2 on a sky of 10.1, in 28,800 s.
+  const cd = 1.08e5 * 10 ** (-0.4 * 26);
+  const s = 8.8e9 * 0.5 * 10 ** (-0.4 * 26);
+  const b = 8.8e9 * 0.5 * 10 ** (-0.4 * 21.6);
+  const m = mirrorFor(cd);
+  const n = (Math.PI / 4) * m * m * 28800;
+  assert.ok(Math.abs((s * n) / Math.sqrt((s + b) * n) - 5) < 1e-6);
+  assert.ok(mirrorFor(cd, true) < m, "a smear needs less than detail");
+  assert.ok(mirrorFor(cd / 10) > 5 * m, "against the sky the mirror's width goes as the faintness");
+  assert.ok(Math.abs(mirrorFor(1) - 0.0692) < 1e-3, "7 cm, from diffraction, for anything bright");
+  assert.equal(mirrorFor(0), Infinity);
+  assert.equal(telescopeWords(2.4), "2.4 m mirror, one like Hubble's");
+  assert.equal(telescopeWords(0.069), "7 cm mirror, a small telescope");
+  assert.equal(telescopeWords(Infinity), "Bigger than any telescope yet");
 });

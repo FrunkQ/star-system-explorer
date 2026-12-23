@@ -2,6 +2,18 @@
   "about": "What's new, newest first (V3 gap 31). One entry per stage end or notable release, in plain words for a keen amateur. The Help door in More shows these; a dot on Help marks an entry the device has not seen. The chart room thread adds an entry as each stage of handover/design/SSE4-coming-together.md lands.",
   "entries": [
     {
+      "id": "2026-12-22-one-line",
+      "date": "2026-12-22",
+      "title": "One line from the cosmic web to the ground",
+      "items": [
+        "Eight levels sit along the top, from the cosmic web to the ground. Press one to go there; press the one you are on to see what is in it.",
+        "In True, the cosmic web's filaments glow faintly in the dark, and a galaxy shows the scars of its history. Structures and Life are under HUD on the web.",
+        "The planet map has climate zones, and the climate has rain shadows and colder continents.",
+        "Report a problem without leaving the app: connect to Explorers and Help sends it, with a save attached privately if you like, then shows the reply.",
+        "On the time ruler, step by any number of hours, days, months or years at a time: type how many beside the step, and back, forward and play all use it."
+      ]
+    },
+    {
       "id": "2026-12-11-camera-bar",
       "date": "2026-12-11",
       "title": "One camera bar and a shutter on every view",

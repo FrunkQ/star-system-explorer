@@ -70,6 +70,10 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-block-copies.py --check
 fi
+# Copies that never name their block (RB8; Alex 23 Dec 2026: yes, on every pull request). A new function with a
+# block's name or rare numbers runs the block, or gets a line saying why it is no copy in
+# handover/packages/block-lookalikes.txt.
+python3 scripts/audit-block-copies.py --unnamed
 # Rust laws (Alex 15 Dec 2026, question 2 of sse4/designs/SSE4-physics-debt-and-repeat-blocks.md): no new
 # physics maths in Rust that runs no block; the ledger may only shrink. Write the law as a block (or mark
 # true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
