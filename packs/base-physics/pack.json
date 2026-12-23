@@ -216,6 +216,9 @@
             "kind": "shape.polar_radius"
           }
         ],
+        "starts": [
+          "picture.drawn"
+        ],
         "tests": [
           {
             "expect": {
@@ -367,6 +370,9 @@
             "from": "pull.polar_radius",
             "kind": "shape.short_radius"
           }
+        ],
+        "starts": [
+          "picture.drawn"
         ],
         "tests": [
           {
@@ -675,6 +681,9 @@
             "kind": "body.hill_radius"
           }
         ],
+        "starts": [
+          "page.built"
+        ],
         "tests": [
           {
             "expect": {
@@ -838,6 +847,10 @@
             "from": "esc.v_esc",
             "kind": "body.escape_velocity"
           }
+        ],
+        "starts": [
+          "world.placed",
+          "page.built"
         ],
         "tests": [
           {
@@ -1011,6 +1024,10 @@
             "from": "surf.surface",
             "kind": "planet.surface_temperature"
           }
+        ],
+        "starts": [
+          "world.placed",
+          "page.built"
         ],
         "tests": [
           {
@@ -1216,6 +1233,9 @@
             "from": "life.lifetime",
             "kind": "interior.active_geology_lifetime"
           }
+        ],
+        "starts": [
+          "system.formed"
         ],
         "tests": [
           {
@@ -1706,6 +1726,10 @@
             "from": "lum.lifetime",
             "kind": "star.main_sequence_lifetime"
           }
+        ],
+        "starts": [
+          "world.placed",
+          "page.built"
         ],
         "tests": [
           {

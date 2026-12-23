@@ -296,6 +296,8 @@ pub fn to_blocks(p: &Predicate, id: &str) -> Result<Condition, String> {
             wires: b.wires,
             publishes: vec![],
             tests: vec![],
+            starts: vec![],
+            attach: None,
         },
         output,
     })

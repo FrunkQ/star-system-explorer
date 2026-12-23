@@ -3,6 +3,7 @@
   "id": "sse.base.body-shape",
   "version": "0.1.0",
   "hook": "body.shape",
+  "starts": ["picture.drawn"],
   "inputs": [
     {
       "name": "mass",

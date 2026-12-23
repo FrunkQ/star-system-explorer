@@ -3,6 +3,7 @@
   "id": "sse.base.planet-climate",
   "version": "0.1.0",
   "hook": "planet.climate",
+  "starts": ["world.placed", "page.built"],
   "inputs": [
     { "name": "luminosity", "kind": "star.luminosity" },
     { "name": "distance", "kind": "orbit.semi_major_axis" },

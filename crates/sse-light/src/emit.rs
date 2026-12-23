@@ -12,8 +12,7 @@
 
 use crate::*;
 use serde::{Deserialize, Serialize};
-use sse_core::{Quantity, Units};
-use sse_flow::{AtomRegistry, Context, Flow, InputValue, SourceLabel};
+use sse_physics::starts::{self, Started};
 use std::collections::BTreeMap;
 
 pub const EMISSION_FLOW: &str = "sse.base-light.body-emission";
@@ -118,44 +117,22 @@ pub struct EmissionFacts {
     pub radio_max_frequency_hz: f64,
 }
 
-/// The compiled emission flow and what it needs to run.
+/// The emission flow (the one that starts when a world's light is asked
+/// for) and the light table.
 pub struct Model {
-    pub flow: Flow,
-    pub atoms: AtomRegistry,
-    pub kinds: BTreeMap<String, sse_core::QuantityKind>,
-    pub units: Units,
+    pub emission: Started,
     pub table: LightTable,
 }
 
 impl Model {
     /// From a pack stack that holds the atoms' kinds (base-physics), a light
-    /// table and an emission flow (base-light, or a pack replacing it).
+    /// table and an emission flow (base-light, or a pack replacing it). The
+    /// stack in force's own flow for that start point wins (CT1), so an
+    /// edit to it reaches every body's light.
     pub fn from_packs(packs: &[sse_pack::PackManifest]) -> Result<Self, String> {
         let stack = sse_pack::resolve(packs, "0.1.0").map_err(|e| format!("{e:?}"))?;
-        // ER2: compiled against the blocks in force, so it follows an edit
-        // to a block's settings.
-        let atoms = sse_physics::registry();
-        let doc = stack
-            .flows
-            .values()
-            .find(|f| f.doc.hook == "body.emission")
-            .ok_or("no pack provides a body.emission flow")?
-            .doc
-            .clone();
-        let flow = Flow::compile(
-            doc,
-            &Context {
-                atoms: &atoms,
-                kinds: &stack.kinds,
-                units: &stack.units,
-            },
-        )
-        .map_err(|e| format!("{e:?}"))?;
         Ok(Model {
-            flow,
-            atoms,
-            kinds: stack.kinds,
-            units: stack.units,
+            emission: starts::started(starts::LIGHT_ASKED, "body.effective_temperature", &stack)?,
             table: LightTable::from_packs(packs)?,
         })
     }
@@ -171,14 +148,6 @@ impl Model {
             ];
             Model::from_packs(&packs).expect("base light model builds")
         })
-    }
-
-    fn cx(&self) -> Context<'_> {
-        Context {
-            atoms: &self.atoms,
-            kinds: &self.kinds,
-            units: &self.units,
-        }
     }
 }
 
@@ -225,32 +194,18 @@ pub fn describe(
         Some(s) => (c.magnetic_moment_a_m2.max(0.0), s.distance_m),
         None => (0.0, 1.0),
     };
-    let dim = |k: &str| model.kinds.get(k).map(|q| q.dim).unwrap_or_default();
-    let mut ins = BTreeMap::new();
-    for (name, kind, v) in [
-        ("flux", "planet.insolation", insolation),
-        (
-            "albedo",
-            "planet.bond_albedo",
-            c.bond_albedo.clamp(0.0, 1.0),
-        ),
-        ("internal_flux", "body.internal_heat_flux", internal),
-        ("radius", "body.radius", r),
-        ("moment", "body.magnetic_moment", moment),
-        ("distance", "orbit.semi_major_axis", distance),
-    ] {
-        ins.insert(
-            name.to_string(),
-            InputValue {
-                q: Quantity::si(v, dim(kind)),
-                source: SourceLabel::Authored,
-            },
-        );
-    }
+    let ins = BTreeMap::from([
+        ("flux".to_string(), insolation),
+        ("albedo".to_string(), c.bond_albedo.clamp(0.0, 1.0)),
+        ("internal_flux".to_string(), internal),
+        ("radius".to_string(), r),
+        ("moment".to_string(), moment),
+        ("distance".to_string(), distance),
+    ]);
     let ev = model
-        .flow
-        .eval(&model.cx(), &ins)
-        .map_err(|e| format!("{}: emission flow: {e:?}", c.address))?;
+        .emission
+        .run(&ins, &c.address)
+        .map_err(|e| format!("{}: emission flow: {e}", c.address))?;
     let get = |k: &str| ev.published(k).map(|q| q.value).unwrap_or(0.0);
     let facts = EmissionFacts {
         insolation_w_m2: insolation,

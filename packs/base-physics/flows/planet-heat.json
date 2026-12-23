@@ -3,6 +3,7 @@
   "id": "sse.base.planet-heat",
   "version": "0.1.0",
   "hook": "planet.heat",
+  "starts": ["system.formed"],
   "inputs": [
     { "name": "age", "kind": "body.age" },
     { "name": "mass", "kind": "body.mass" },
