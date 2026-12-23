@@ -14,15 +14,17 @@
 // - a place's frame and its neighbours a step away are taken from the place's own vector, with no angles;
 // - sine, cosine and arc tangent are written out as series: a device's own may be off by 1e-3 (SwiftShader's are), which
 //   carried over a thousand steps moves cloud by hundreds of kilometres.
-// Each draw takes one step for every pixel, with the state kept between draws in float targets, so no draw runs long
-// and no loop wraps the wind (a loop round it made SwiftShader's compiler take 13 GB).
+// Each draw takes the wind once for every pixel, a quarter of a Runge-Kutta step, with the state kept between draws in
+// float targets, so no draw runs long and no loop wraps the wind (a loop round it made SwiftShader's compiler take
+// 13 GB). A whole step a draw wrote the wind out four times over: 17,800 lines, which Chromium on Windows took 92 s to
+// build on WebGL2, and a page closed meanwhile held every other page of the browser still until it was done (23 Dec 2026).
 // The test (tests/ui/stirred-gpu.e2e.mjs) holds this to stirred-carry.ts on the kernel's own table.
 //
 // The table is filed for the GPU in stirred-pack.ts.
 
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, STORM_TEXELS, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
@@ -597,42 +599,48 @@ export function carryProgram() {
   /** A texture read swapped between draws (`.value`), so one shader serves every draw of a kind. */
   const swappable = (tex: Texture): N => textureLoad(tex, ij());
   /**
-   * The leg from read age k − 1 (today for the first) to read age k, `steps` fixed steps a draw (unrolled, no loop),
-   * for every pixel: the state is (place, steps done in the leg). Every leg steps as the place the path set out from.
+   * One wind of a fourth-order Runge-Kutta step, for every pixel, on the leg from read age k − 1 (today for the first)
+   * to read age k: four draws (`part` 0 to 3) make a step, and `done` whole steps of the leg came before it. The state
+   * is three targets: the place, the step's winds so far weighed 1, 2, 2, 1, and the wind just taken. Every leg steps
+   * as the place the path set out from; a place whose leg is finished keeps its place.
    */
-  const legMaterial = (stateTex: Texture, steps: number) => {
+  const legMaterial = (stateTex: Texture) => {
     const m = raw();
     const uLeg = uniform(int(0));
+    const done = uniform(float(0));
+    const part = uniform(int(0));
     const state = swappable(stateTex);
-    m.fragmentNode = Fn(() => {
-      const here = textureLoad(places, ij());
-      const ages = agesAt(here.x);
-      const q = state.xyz.toVar();
-      const done = state.w.toVar();
-      const was = ageBefore(ages, uLeg);
-      const days = ageOf(ages, uLeg).sub(was);
-      const from = uDay.sub(was);
-      const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
-      const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
-      const h = days.mul(DAY_S).div(max(n, 1));
-      // No loop round the step: SwiftShader, the software device the tests run on, takes minutes and gigabytes to
-      // build a loop round the wind, and three.js r187 cannot build one at all (its node builder overflows its stack,
-      // on every device: AC-ProArt, 28 Nov). A few steps written out one after another instead (JB4).
-      for (let k = 0; k < steps; k++)
-        If(done.lessThan(n), () => {
-          q.assign(step(q, from.sub(done.mul(h).div(DAY_S)), h.negate()));
-          done.addAssign(1);
-        });
-      return vec4(q, done);
-    })();
-    return { material: m, state, leg: uLeg };
-  };
-  /** A leg's end set as the next one's start: the place kept, its steps counted afresh. */
-  const restartMaterial = (stateTex: Texture) => {
-    const m = raw();
-    const state = swappable(stateTex);
-    m.fragmentNode = Fn(() => vec4(state.xyz, 0))();
-    return { material: m, state };
+    // Three textures, never one given twice: the builder makes one binding of a texture it meets again, and the three
+    // could then not be swapped apart.
+    const blank: [Texture, Texture] = [placeholder(4), placeholder(4)];
+    const sums = swappable(blank[0]);
+    const last = swappable(blank[1]);
+    const here: N = textureLoad(places, ij());
+    const ages: N = agesAt(here.x);
+    const was = ageBefore(ages, uLeg);
+    const days: N = ageOf(ages, uLeg).sub(was);
+    const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
+    const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
+    // Backwards, so each step is of −h seconds.
+    const h: N = days.mul(DAY_S).div(max(n, 1));
+    const q: N = state.xyz;
+    const going = done.lessThan(n);
+    const taken: N = Fn(() => {
+      const k = vec3(0, 0, 0).toVar();
+      If(going, () => {
+        const day = uDay.sub(was).sub(done.mul(h).div(DAY_S));
+        // How far into the step this wind is taken: its start, its middle twice, its end.
+        const into = select(part.equal(0), float(0), select(part.equal(3), float(1), float(0.5)));
+        const at = select(part.equal(0), q, normalize(q.sub(last.xyz.mul(h.mul(into).div(A)))));
+        k.assign(wind(at.toVar(), day.sub(h.div(DAY_S).mul(into)).toVar()));
+      });
+      return k;
+    })().toVar();
+    const weight = select(part.equal(0).or(part.equal(3)), float(1), float(2));
+    const sum: N = select(part.equal(0), vec3(0, 0, 0), sums.xyz).add(taken.mul(weight)).toVar();
+    const next: N = select(going.and(part.equal(3)), normalize(q.sub(sum.div(6).mul(h.div(A)))), q);
+    m.fragmentNode = outputStruct(vec4(next, 0), vec4(sum, 0), vec4(taken, 0));
+    return { material: m, state, sums, last, blank, leg: uLeg, done, part };
   };
   /** Where today's face is read for the cloud at a leg's end (read age k): vec4(lat, lon, 0, 0). */
   const readMaterial = (stateTex: Texture) => {
@@ -668,7 +676,6 @@ export function carryProgram() {
   };
   return {
     legMaterial,
-    restartMaterial,
     readMaterial,
     probeMaterial,
     load,
@@ -724,7 +731,7 @@ export function doneSignal(renderer: WebGPURenderer): () => Promise<void> {
 
 type Program = ReturnType<typeof carryProgram>;
 /** Each renderer's program and materials, built on its first still and kept for the next (the view's GPU of its own). */
-type Kept = { prog: Program; legs: Map<number, ReturnType<Program["legMaterial"]>>; restart?: ReturnType<Program["restartMaterial"]>; read?: ReturnType<Program["readMaterial"]>; built: Set<MeshBasicNodeMaterial> };
+type Kept = { prog: Program; leg?: ReturnType<Program["legMaterial"]>; read?: ReturnType<Program["readMaterial"]>; built: Set<MeshBasicNodeMaterial> };
 const programs = new WeakMap<WebGPURenderer, Kept>();
 
 /** How a carrying went, for the package's measurements (JB4). */
@@ -739,13 +746,13 @@ export interface CarryStats {
 
 /**
  * Carry every place given (lat, lon in degrees, `width` × `height` of them, row by row) back on the GPU, along one
- * path through each of its read ages. `steps` fixed steps a draw (written out in the shader, 1 by default), the state
- * kept between draws in float targets, so no one draw runs long enough to stall the device. Draws go in batches sized
+ * path through each of its read ages, in fixed steps of four draws each (`legMaterial`), the state kept between draws in
+ * float targets, so no one draw runs long enough to stall the device. Draws go in batches sized
  * to `budgetMs` of the GPU's time, two batches in flight, each waited on by the GPU's own done signal: the GPU is never
  * left idle waiting on the page, and no batch holds it long from the view's own frames. Returns, per place, each read
  * age's lat and lon in turn (two ages: younger lat, lon, older lat, lon, as before JB3).
  */
-export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { budgetMs?: number; steps?: number; stats?: (s: CarryStats) => void; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
+export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { budgetMs?: number; stats?: (s: CarryStats) => void; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
   const began = performance.now();
   // Every table texture must fit the device: a texture too tall to exist is not an error three.js throws, it only
   // leaves every draw after it invalid, and the carrying would return its places unmoved (AC-ProArt, 28 Nov).
@@ -764,12 +771,12 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     x.needsUpdate = true;
     return x;
   };
-  const kept: Kept = programs.get(renderer) ?? { prog: carryProgram(), legs: new Map(), built: new Set<MeshBasicNodeMaterial>() };
+  const kept: Kept = programs.get(renderer) ?? { prog: carryProgram(), built: new Set<MeshBasicNodeMaterial>() };
   programs.set(renderer, kept);
   const prog = kept.prog;
   prog.load(p, places, width, height);
   const target = () => new RenderTarget(width, height, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
-  // The path starts from the places themselves, with no steps done.
+  // The path starts from the places themselves.
   const init = new Float32Array(width * height * 4);
   for (let k = 0; k < width * height; k++) {
     const la = places[k * 2]! / DEG;
@@ -777,7 +784,8 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     init.set([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la), 0], k * 4);
   }
   const initTex = tex(init, RGBAFormat);
-  const pair = [target(), target()];
+  const states = () => new RenderTarget(width, height, { count: 3, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+  const pair = [states(), states()];
   const reads = Array.from({ length: opts.probe ? 1 : p.reads }, target);
   const scene = new Scene();
   const quad = new Mesh(new PlaneGeometry(2, 2));
@@ -852,31 +860,25 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     }
     const legs = legSteps(p);
     stats.steps = legs;
-    const per = Math.max(1, Math.floor(opts.steps ?? 1));
-    // One shader for every step of every leg, one to restart a leg and one to read: their state textures are swapped
-    // between draws, so each is built once (it was built three times over, 12.5 s on AC-ProArt, 1 Dec).
-    kept.restart ??= prog.restartMaterial(initTex);
+    // One shader for every step of every leg and one to read: their state textures are swapped between draws, so each is
+    // built once (it was built three times over, 12.5 s on AC-ProArt, 1 Dec).
+    kept.leg ??= prog.legMaterial(initTex);
     kept.read ??= prog.readMaterial(initTex);
-    if (!kept.legs.has(per)) kept.legs.set(per, prog.legMaterial(initTex, per));
-    const leg = kept.legs.get(per)!;
-    const { restart, read } = kept;
-    let cur: Texture = initTex;
-    const into = () => (cur === pair[0]!.texture ? pair[1]! : pair[0]!);
+    const { leg, read } = kept;
+    let cur: Texture[] = [initTex, ...leg.blank];
     for (let r = 0; r < p.reads; r++) {
-      if (r > 0) {
-        restart.state.value = cur;
-        const rt = into();
-        await draw(restart.material, rt);
-        cur = rt.texture;
-      }
       leg.leg.value = r;
-      for (let d = 0; d < Math.ceil(legs[r]! / per); d++) {
-        leg.state.value = cur;
-        const rt = into();
-        await draw(leg.material, rt);
-        cur = rt.texture;
+      for (let d = 0; d < legs[r]!; d++) {
+        leg.done.value = d;
+        for (let part = 0; part < 4; part++) {
+          leg.part.value = part;
+          [leg.state.value, leg.sums.value, leg.last.value] = cur;
+          const rt = cur === pair[0]!.textures ? pair[1]! : pair[0]!;
+          await draw(leg.material, rt);
+          cur = rt.textures;
+        }
       }
-      read.state.value = cur;
+      read.state.value = cur[0];
       read.read.value = r;
       await draw(read.material, reads[r]!);
     }
