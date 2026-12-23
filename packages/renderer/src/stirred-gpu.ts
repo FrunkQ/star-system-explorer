@@ -24,7 +24,7 @@
 
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, outputStruct, property, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, STORM_TEXELS, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
@@ -601,8 +601,10 @@ export function carryProgram() {
   /**
    * One wind of a fourth-order Runge-Kutta step, for every pixel, on the leg from read age k − 1 (today for the first)
    * to read age k: four draws (`part` 0 to 3) make a step, and `done` whole steps of the leg came before it. The state
-   * is three targets: the place, the step's winds so far weighed 1, 2, 2, 1, and the wind just taken. Every leg steps
-   * as the place the path set out from; a place whose leg is finished keeps its place.
+   * is three textures: the place, the step's winds so far weighed 1, 2, 2, 1, and the wind just taken. A draw writes two
+   * of them (the winds, or after the fourth the new place), never three: WebGPU promises no more than 32 bytes a pixel
+   * written at once, and Chrome refused three float targets. Every leg steps as the place the path set out from; a place
+   * whose leg is finished keeps its place.
    */
   const legMaterial = (stateTex: Texture) => {
     const m = raw();
@@ -615,31 +617,41 @@ export function carryProgram() {
     const blank: [Texture, Texture] = [placeholder(4), placeholder(4)];
     const sums = swappable(blank[0]);
     const last = swappable(blank[1]);
-    const here: N = textureLoad(places, ij());
-    const ages: N = agesAt(here.x);
-    const was = ageBefore(ages, uLeg);
-    const days: N = ageOf(ages, uLeg).sub(was);
-    const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
-    const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
-    // Backwards, so each step is of −h seconds.
-    const h: N = days.mul(DAY_S).div(max(n, 1));
-    const q: N = state.xyz;
-    const going = done.lessThan(n);
-    const taken: N = Fn(() => {
-      const k = vec3(0, 0, 0).toVar();
-      If(going, () => {
+    // Both results come of one function called once: the wind asked for from two outputs is written out for each.
+    const taken: N = property("vec4", "ssTaken");
+    const first: N = Fn(() => {
+      const here: N = textureLoad(places, ij());
+      const ages: N = agesAt(here.x);
+      const was = ageBefore(ages, uLeg);
+      const days: N = ageOf(ages, uLeg).sub(was);
+      const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
+      const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
+      // Backwards, so each step is of −h seconds.
+      const h: N = days.mul(DAY_S).div(max(n, 1)).toVar();
+      const q: N = state.xyz.toVar();
+      const k: N = vec3(0, 0, 0).toVar();
+      const out: N = select(part.equal(3), q, vec3(0, 0, 0)).toVar();
+      If(done.lessThan(n), () => {
         const day = uDay.sub(was).sub(done.mul(h).div(DAY_S));
         // How far into the step this wind is taken: its start, its middle twice, its end.
-        const into = select(part.equal(0), float(0), select(part.equal(3), float(1), float(0.5)));
-        const at = select(part.equal(0), q, normalize(q.sub(last.xyz.mul(h.mul(into).div(A)))));
-        k.assign(wind(at.toVar(), day.sub(h.div(DAY_S).mul(into)).toVar()));
+        const into = select(part.equal(0), float(0), select(part.equal(3), float(1), float(0.5))).toVar();
+        const at: N = q.toVar();
+        If(part.greaterThan(0), () => {
+          at.assign(normalize(q.sub(last.xyz.mul(h.mul(into).div(A)))));
+        });
+        k.assign(wind(at, day.sub(h.div(DAY_S).mul(into)).toVar()));
+        If(part.equal(0), () => {
+          out.assign(k);
+        }).ElseIf(part.lessThan(3), () => {
+          out.assign(sums.xyz.add(k.mul(2)));
+        }).Else(() => {
+          out.assign(normalize(q.sub(sums.xyz.add(k).div(6).mul(h.div(A)))));
+        });
       });
-      return k;
-    })().toVar();
-    const weight = select(part.equal(0).or(part.equal(3)), float(1), float(2));
-    const sum: N = select(part.equal(0), vec3(0, 0, 0), sums.xyz).add(taken.mul(weight)).toVar();
-    const next: N = select(going.and(part.equal(3)), normalize(q.sub(sum.div(6).mul(h.div(A)))), q);
-    m.fragmentNode = outputStruct(vec4(next, 0), vec4(sum, 0), vec4(taken, 0));
+      taken.assign(vec4(k, 0));
+      return vec4(out, 0);
+    })();
+    m.fragmentNode = outputStruct(first, taken);
     return { material: m, state, sums, last, blank, leg: uLeg, done, part };
   };
   /** Where today's face is read for the cloud at a leg's end (read age k): vec4(lat, lon, 0, 0). */
@@ -784,8 +796,8 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     init.set([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la), 0], k * 4);
   }
   const initTex = tex(init, RGBAFormat);
-  const states = () => new RenderTarget(width, height, { count: 3, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
-  const pair = [states(), states()];
+  const states = () => new RenderTarget(width, height, { count: 2, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+  const targets = [states(), states(), states()];
   const reads = Array.from({ length: opts.probe ? 1 : p.reads }, target);
   const scene = new Scene();
   const quad = new Mesh(new PlaneGeometry(2, 2));
@@ -865,20 +877,24 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     kept.leg ??= prog.legMaterial(initTex);
     kept.read ??= prog.readMaterial(initTex);
     const { leg, read } = kept;
-    let cur: Texture[] = [initTex, ...leg.blank];
+    // Where the place is kept, and the winds; each draw writes to a target that holds neither.
+    let place: Texture = initTex;
+    let winds: Texture[] = leg.blank;
     for (let r = 0; r < p.reads; r++) {
       leg.leg.value = r;
       for (let d = 0; d < legs[r]!; d++) {
         leg.done.value = d;
         for (let part = 0; part < 4; part++) {
           leg.part.value = part;
-          [leg.state.value, leg.sums.value, leg.last.value] = cur;
-          const rt = cur === pair[0]!.textures ? pair[1]! : pair[0]!;
+          leg.state.value = place;
+          [leg.sums.value, leg.last.value] = winds as [Texture, Texture];
+          const rt = targets.find((t) => t.textures[0] !== place && t.textures[0] !== winds[0])!;
           await draw(leg.material, rt);
-          cur = rt.textures;
+          if (part < 3) winds = rt.textures;
+          else place = rt.textures[0]!;
         }
       }
-      read.state.value = cur[0];
+      read.state.value = place;
       read.read.value = r;
       await draw(read.material, reads[r]!);
     }
@@ -903,7 +919,7 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     if (!popped) void device?.popErrorScope().then(() => device.popErrorScope()).catch(() => {});
     renderer.setRenderTarget(was);
     for (const m of materials) m.dispose();
-    for (const r of [...pair, ...reads]) r.dispose();
+    for (const r of [...targets, ...reads]) r.dispose();
     initTex.dispose();
   }
 }
