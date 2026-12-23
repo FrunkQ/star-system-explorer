@@ -12,9 +12,16 @@ export const LIMITS = Object.freeze({ RUN_MAX: 20, PER_DAY: 3, PER_DAY_TRUSTED: 
 const DAY = 86_400_000;
 
 /**
+ * Is an open issue a report nobody has read? The forms label it "new"; one opened any other way (GitHub's blank form,
+ * the API) carries no label at all, and SSE3 issue 7 sat unseen that way on 23 Dec 2026.
+ * @param {string[]} labels
+ */
+export const isUnread = (labels) => labels.length === 0 || labels.includes("new");
+
+/**
  * @typedef {{ repo: string, number: number, title: string, user: string, created_at: string, updated_at: string, labels: string[], url: string }} Report
  * @param {{ reports: Report[], accounts: Record<string, string>, trusted: string[], now: string, limits?: typeof LIMITS }} o
- *   reports: open issues labelled "new", any repository; accounts: each reporter's account creation time.
+ *   reports: open unread issues (isUnread), any repository; accounts: each reporter's account creation time.
  * @returns {{ take: Report[], park: (Report & { why: string })[], wait: Report[] }}
  */
 export function pickForRun({ reports, accounts, trusted, now, limits = LIMITS }) {

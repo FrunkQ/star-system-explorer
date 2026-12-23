@@ -48,7 +48,7 @@ export const GALAXY_SHAPES = {
   old_arm: 0.3,
   /** Young light on a crest is narrower than the crest (the clouds lie along the shock). */
   young_arm_width: 0.7,
-  /** The bar's width as a share of its half-length (where the arms start), and the share of the old light inside the
+  /** The bar's width as a share of its half-length (the chart's `bar_half_kpc`), and the share of the old light inside the
    * bar's reach that it holds (bars carry a few tens of per cent of the inner light; Aguerri et al. 2005). */
   bar_width: 0.3,
   bar_share: 0.5,
@@ -389,8 +389,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   const half = S.arm_halfwidth_rd * rd;
   const dense = denseArms(chart.arms, half);
   const c = chart.arm_contrast;
-  const a0 = chart.arms[0]?.[0];
-  const bar = chart.barred && a0 ? { half: a0[0], angle: a0[1] } : null;
+  // The kernel's own bar (GA1): a barred galaxy need have no arms to start from its ends.
+  const bar = chart.bar_half_kpc ? { half: chart.bar_half_kpc, angle: ((chart.bar_angle_deg ?? 0) * Math.PI) / 180 } : null;
   const clumps = S.clump_rd.map((f) => f * rd);
   const cloud = (x: number, y: number) => 0.5 * cloudNoise(seed, x, y, clumps[0]!) + 0.3 * cloudNoise(seed + 1, x, y, clumps[1]!) + 0.2 * cloudNoise(seed + 2, x, y, clumps[2]!);
   // How disturbed the history leaves the disc now: the live marks' union.
