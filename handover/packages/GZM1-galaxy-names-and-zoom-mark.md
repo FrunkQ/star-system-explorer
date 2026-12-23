@@ -49,3 +49,9 @@ at 1280 and straight at 390 wide; the system to Earth; a galaxy named on Halo ce
 `journey-path.test.ts`, `galaxy-names.test.ts`, kernel `names_tests` (galaxies), `galaxy-names.e2e.mjs` (CI, ui more
 group 1), `travelogue.e2e.mjs` (the mark and the switch from the system to Earth).
 On the PC only: the whole zoom from the web in True (`journey.e2e.mjs`), not yet run there with this change.
+
+## Fixed on the way
+CI's walk (phone, "change a world") counted three presses. On the Edit desk a world's card read who knows it only once
+the desk had turned, so the "Known to" eyes came up to 0.4 s after the fields and pushed each one down 35 px under the
+hand; a press in that moment was cancelled and made again. An older fault. `BodyCard.svelte` now reads it with the card on
+every desk (shown where it was before), so eyes and fields arrive together.
