@@ -5,6 +5,8 @@ export const V3_URL = "https://starsystemx.com/";
 // How SSE4 is made, by the copyright line (Alex, 24 Nov 2026: "the joke is kinda the point... YES this IS VIBE CODED...
 // but that does not mean it is slop"; a placeholder he will fine tune). The support links show only once each has its real address here; none is guessed.
 export const MADE_LINE = "Yes, this is vibe-coded, by FrunkQ & Fable/Opus. If it is carefully researched, architected and designed, is it slop?";
+/** Asked of anyone filming SSE4, never a term of the licence (Alex, 23 Dec 2026). The README says the same. */
+export const VIDEO_CREDIT = 'Free to use in videos, streams and teaching. Please credit "Made with Star System Explorer, starsystemx.com" in your end titles or description.';
 export const SUPPORT_LINKS: readonly { label: string; href: string }[] = [
   { label: "Patreon", href: "" },
   { label: "Ko-fi", href: "" },

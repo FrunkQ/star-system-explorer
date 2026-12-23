@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
-  import { MADE_LINE, SUPPORT_LINKS, V3_URL } from "./alpha.ts";
+  import { MADE_LINE, SUPPORT_LINKS, V3_URL, VIDEO_CREDIT } from "./alpha.ts";
   import { reportThis } from "./report/report.ts";
   import { BUILD, buildLine } from "./site.ts";
   import { opensKey, pickLine, safeHref, shownLines, type PackIntro, type StartLine, type StartLinesDoc, type StartOpens } from "../../ui-contract/src/index.ts";
@@ -220,6 +220,7 @@
     <p class="made" data-made>
       {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE} · <button type="button" class="linkbtn" data-start-report onclick={() => reportThis()}>Report a problem</button>{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
     </p>
+    <p class="made" data-video-credit><b>Using SSE4 in your videos.</b> {VIDEO_CREDIT}</p>
   </div>
 </section>
 
