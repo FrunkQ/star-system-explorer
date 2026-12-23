@@ -72,6 +72,7 @@ export interface CalendarRead {
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { readNearby } from "./galaxies-nearby.ts";
+import { COMMON_NAME, GALAXY_KINDS, isGalaxy } from "./galaxy-names.ts";
 import { NodeStore, nodeKey } from "./node-store.ts";
 import { WantLoader } from "./want-list.ts";
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
@@ -582,6 +583,8 @@ export interface ViewSession {
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
   readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }>;
+  /** GZM1: every name given to a galaxy, by its address (`read_names` with `kinds`). Empty for a player's seat. */
+  galaxyNames(): Promise<import("./galaxy-names.ts").GalaxyNames>;
   /** NM6: a sample of names from one scheme on the stack (kernel `name_sample`), the same on every device. Read only. */
   nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }>;
   /** MP10: the master data sheet as the stack has it (kernel `read_matter`): the listing, a table's ids, or one row with sources and readers. Read only. */
@@ -1373,7 +1376,25 @@ export class Session implements ViewSession {
     return run;
   }
 
+  /**
+   * The galaxies nearby are filed by the whole state (`nearby`), yet a galaxy's name changes no sky: the state the sky
+   * was read at (`on`, what it is filed by), the state that is the same sky now (`hash`) and the write count then. So
+   * naming a galaxy never spends the seconds of reading the sky again.
+   */
+  #sky: { hash: string; on: string; era: number } | null = null;
+
   async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
+    const sky = this.#sky?.era === this.#era ? this.#sky : null;
+    const going = this.#applyIntent(intent, replay);
+    const era = this.#era;
+    const r = await going;
+    // Another write in between: which state is whose is not known, so the sky is read again when it is next asked for.
+    const named = (intent.kind === "rename" || (intent.kind === "set_value" && intent.field === COMMON_NAME)) && isGalaxy(intent.address);
+    if (sky && named && r.status === "applied" && this.#era === era) this.#sky = { on: sky.on, hash: r.state_hash, era };
+    return r;
+  }
+
+  async #applyIntent(intent: Intent, replay: boolean): Promise<IntentResult> {
     this.#era++;
     // The one intent system: the kernel judges the intent and carries it out (`send_intent`). A change the GM's machine
     // already decided and logged is replayed as the GM's, never re-judged here. The stamps move as the op it carries says.
@@ -1927,7 +1948,11 @@ export class Session implements ViewSession {
     // A write asked for meanwhile runs before this read: then the hash is of the state before it, and is not used alone.
     const era = this.#era;
     const hash = await this.stateHash();
-    const on = this.#era === era ? hash : `${hash}|${this.#era}`;
+    let on = this.#era === era ? hash : `${hash}|${this.#era}`;
+    // Only galaxies have been named since the sky was last read: it is the same sky.
+    if (this.#sky?.hash === on) on = this.#sky.on;
+    else if (on === hash) this.#sky = { hash, on, era };
+    if (this.#sky?.on === on) this.#sky.era = era;
     type Read = Awaited<ReturnType<ViewSession["nearby"]>>;
     const take = (r: Raw): Read => {
       if (r.type !== "sky") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -2024,6 +2049,13 @@ export class Session implements ViewSession {
     const own = audienceOf(this.seat);
     const r = await this.#call({ op: "read_names", address, ...(this.seat.authority === "gm" ? {} : { audience: own }) } as Json);
     return r.type === "names" ? { ok: true, value: (r as unknown as { value: import("./names.ts").NamesRead }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async galaxyNames(): Promise<import("./galaxy-names.ts").GalaxyNames> {
+    if (this.seat.authority !== "gm") return {};
+    const r = await this.#call({ op: "read_names", address: this.universe.root, kinds: [...GALAXY_KINDS] } as Json);
+    const typed = r.type === "names" ? ((r as unknown as { value: { typed?: { address: string; text: string }[] } }).value.typed ?? []) : [];
+    return Object.fromEntries(typed.map((x) => [x.address, x.text]));
   }
 
   async nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }> {

@@ -9,11 +9,12 @@
   import { untrack } from "svelte";
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
+  import GalaxyName from "./GalaxyName.svelte";
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt } from "../../../renderer/src/index.ts";
-  import { constant, discNames, frameDate, partShows, type FrameMark, announcePlace, cellHalo, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { constant, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -140,7 +141,19 @@
 
   // The place line: this galaxy is the place in view. Nothing is placed in it below yet (systems join with GH).
   let root = $state<HTMLDivElement | null>(null);
-  const galaxyName = (h: string) => NAMED_HALOES.find((n) => n.key === h)?.label ?? (cellHalo(h) ? `Halo ${cellHalo(h)!.key}, cell ${cellHalo(h)!.cell.join(".")}` : h);
+  // A catalogued galaxy (home is one) goes by the name it was given; the reference galaxies are kinds, not places.
+  let given = $state.raw<GalaxyNames>({});
+  $effect(() => {
+    void ctx.workspace.revision;
+    void ctx.session.galaxyNames().then((n) => (given = n));
+  });
+  let homeHalo = $state<string | null>(null);
+  $effect(() => {
+    if (chart?.home) homeHalo = chart.home.halo;
+  });
+  const addressOf = (h: string) => (cellHalo(h) ? h : h === "home" ? homeHalo : null);
+  const galaxyName = (h: string) => given[addressOf(h) ?? ""] ?? NAMED_HALOES.find((n) => n.key === h)?.label ?? galaxyLabel(h);
+  const nameable = $derived(canNameGalaxy(ctx.session, ctx.workspace) ? addressOf(halo) : null);
   $effect(() => {
     const h = halo;
     if (root) announcePlace(root, { scale: "galaxy", id: h, name: galaxyName(h) });
@@ -341,11 +354,12 @@
 
   <div class="card-at">
     <InfoPanel kind="Galaxy" name={galaxyName(halo)} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+      {#if nameable}<GalaxyName name={galaxyName(halo)} given={!!given[nameable]} onname={(t) => nameGalaxy(ctx.session, ctx.workspace, nameable!, t, given, homeHalo)} />{/if}
       <div class="pickers">
         <label>Galaxy
           <select value={halo} onchange={(e) => chooseHalo(e.currentTarget.value as HaloKey)} data-halo>
-            {#each NAMED_HALOES as h (h.key)}<option value={h.key}>{h.label}</option>{/each}
-            {#if catalogued}<option value={halo}>Halo {catalogued.key} of cell {catalogued.cell.join(".")} (cluster map)</option>{/if}
+            {#each NAMED_HALOES as h (h.key)}<option value={h.key}>{h.key === "home" ? galaxyName("home") : h.label}</option>{/each}
+            {#if catalogued}<option value={halo}>{given[halo] ?? `Halo ${catalogued.key} of cell ${catalogued.cell.join(".")}`} (cluster map)</option>{/if}
           </select>
         </label>
         <div class="seg" role="group" aria-label="Shade the rings by">

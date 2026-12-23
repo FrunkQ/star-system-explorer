@@ -5500,6 +5500,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         audience: Option<String>,
+        /// Also every typed common name on a thing of these kinds (the
+        /// address's own kind: `halo`, `prog`) at `address` or beneath, as
+        /// `typed`: the galaxies' given names in one ask (GZM1). The game
+        /// master's only.
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
     },
     /// Set the scheme that names `layer` at `address` and beneath (only
     /// things of `kind`, when given), from `at_s` on (design 4.3). No
@@ -7546,7 +7553,7 @@ pub enum Response {
     /// `name_sample`: `{scheme, kind, layer, count, digest, names: [...],
     /// avoid_hits}`, each name with its form, faces and parts.
     /// `read_names`: `{address, kind, names: [{layer, text, source, scheme,
-    /// named, original}]}`.
+    /// named, original}], typed?: [{address, text}]}`.
     /// `pack_reports`: `[{pack, version, licence, sources, fudges: [{id, what,
     /// stands_in_for, replace_with?, flows, source?, from, number?}],
     /// reproduction: [{name, source, where?, flow, pass, rows: [{kind, unit?,

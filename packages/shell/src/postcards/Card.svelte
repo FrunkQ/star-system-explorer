@@ -9,7 +9,7 @@
   import { DEFAULT_VIEW, GLOBE_INSTRUMENT, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, postcardPng, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
-  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
+  import { DIAL_CHOICES, DIAL_WORDS, RIDE_STOP_WORDS, ZOOM_DIALS, flightEvents, TRAVELOGUE_WORD, arriveByOf, arriveWords, dialsOf, fromPresent, isTravelogue, routeEvents, stopCaption, travelFor, travelLine, withAlong, withDial, zoomFroms, type Approach, type ArriveBy, type RideEvent, type TravelDials } from "../../../ui-contract/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
 
@@ -61,7 +61,7 @@
   } = $props();
 
   // Arrive by (travelogues TL4, design section 5): one row on the back, Cut or Zoom in from a level or From another
-  // card or Along the route, then the four dials. A change is kept on the card at once; Go there plays it.
+  // card or Along the route, then the dials. A change is kept on the card at once; Go there plays it.
   const arrive = $derived(arriveByOf(card.bookmark));
   const dials = $derived(dialsOf(card.bookmark.travel));
   const froms = $derived(zoomFroms(card.bookmark));
@@ -287,9 +287,9 @@
             </select>
             {#if arrive.by !== "cut"}
               <span class="dials" data-postcard-dials>
-                {#each Object.keys(DIAL_CHOICES) as d (d)}
+                {#each Object.keys(DIAL_CHOICES).filter((d) => arrive.by !== "route" || !ZOOM_DIALS.includes(d as keyof TravelDials)) as d (d)}
                   {@const k = d as keyof TravelDials}
-                  {@const off = k !== "stops" && k !== "pace" && dials.stops === "none"}
+                  {@const off = (k === "hud" || k === "words") && dials.stops === "none"}
                   <label class:off
                     >{DIAL_WORDS[k]}
                     <select data-postcard-dial={k} value={dials[k]} disabled={off} title={off ? "One smooth zoom has no stops, HUD or words" : undefined} onchange={(e) => pickDial(k, e.currentTarget.value as never)}>

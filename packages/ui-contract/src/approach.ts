@@ -103,6 +103,8 @@ export type ApproachStyle = "true" | "chart" | "viewer";
 /** "short" is the everyday zoom between two levels (about 0.6 s a rung, design 5.6); the others are rates. */
 export type ApproachPace = "short" | "brisk" | "stately" | "slow" | { total_s: number };
 export type ApproachEnds = "camera" | "landing";
+/** How the camera gets there: straight in with the destination in the middle all the way, or swinging round it. */
+export type ApproachPath = "straight" | "cinematic";
 
 /** `sse.approach/1`. Every key may be left out; `fullApproach` says what each takes then. */
 export interface Approach {
@@ -125,6 +127,11 @@ export interface Approach {
   /** Ride the route the card shows (its view record's `route`) over its dates, after any zoom (travelogues TL1; played
    * by TL3). Left out: no ride. */
   along?: boolean;
+  /** Left out: straight. */
+  path?: ApproachPath;
+  /** The fixed circle and label on the destination until it is bigger than the circle (HUD). Left out: the player's
+   * own choice. */
+  mark?: boolean;
 }
 
 /** An approach with every choice made. `hud: "viewer"` leaves the HUD as the viewer has it. */
@@ -138,11 +145,13 @@ export interface FullApproach {
   pace: ApproachPace;
   ends: ApproachEnds;
   along: boolean;
+  path: ApproachPath;
+  mark: boolean | "viewer";
 }
 
 /** The default way in when nothing is said (design 5.1 and 5.6): the short zoom from the rung above, no stops, no
  * words, the HUD and the style as the viewer has them. */
-export const SHORT_FORM: Omit<FullApproach, "from"> = { stops: "none", go_on: "press", hud: "viewer", words: "none", style: "viewer", pace: "short", ends: "camera", along: false };
+export const SHORT_FORM: Omit<FullApproach, "from"> = { stops: "none", go_on: "press", hud: "viewer", words: "none", style: "viewer", pace: "short", ends: "camera", along: false, path: "straight", mark: "viewer" };
 
 /** What "Zoom in from" starts with (question 7, accepted 25 Nov): True, a stop at each level, HUD and captions at
  * stops, go on by a press, at the stately pace. */
@@ -172,6 +181,8 @@ export function fullApproach(a: Approach | null | undefined, to: LadderRung): Fu
     pace: x.pace ?? SHORT_FORM.pace,
     ends: x.ends ?? SHORT_FORM.ends,
     along: x.along ?? SHORT_FORM.along,
+    path: x.path ?? SHORT_FORM.path,
+    mark: x.mark ?? SHORT_FORM.mark,
   };
 }
 
@@ -185,7 +196,7 @@ export const APPROACH_MAX_S = 3600;
 export function checkApproach(raw: unknown): string | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "the way in is not an object";
   const o = raw as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along"].includes(k)) return `the way in has an unknown key "${k}"`;
+  for (const k of Object.keys(o)) if (!["schema", "from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along", "path", "mark"].includes(k)) return `the way in has an unknown key "${k}"`;
   if (o.schema !== undefined && o.schema !== APPROACH_SCHEMA) return `the way in is not ${APPROACH_SCHEMA}`;
   if (o.from !== undefined && o.from !== "here" && !isRung(o.from) && !isCardFrom(o.from)) return "the way in starts at no rung and no card";
   if (o.stops !== undefined && o.stops !== "each" && o.stops !== "none" && !(Array.isArray(o.stops) && o.stops.every(isRung))) return "the way in's stops are not each, none or a list of rungs";
@@ -202,6 +213,8 @@ export function checkApproach(raw: unknown): string | null {
   }
   if (o.ends !== undefined && !one(o.ends, ["camera", "landing"])) return "the way in does not end with the camera or the landing";
   if (o.along !== undefined && typeof o.along !== "boolean") return "the way in's along is not yes or no";
+  if (o.path !== undefined && !one(o.path, ["straight", "cinematic"])) return "the way in's path is not straight or cinematic";
+  if (o.mark !== undefined && typeof o.mark !== "boolean") return "the way in's mark is not yes or no";
   return null;
 }
 
@@ -221,14 +234,16 @@ export function approachFrom(raw: unknown): Approach | null {
   if (o.pace !== undefined) out.pace = typeof o.pace === "string" ? o.pace : { total_s: o.pace.total_s };
   if (o.ends !== undefined) out.ends = o.ends;
   if (o.along !== undefined) out.along = o.along;
+  if (o.path !== undefined) out.path = o.path;
+  if (o.mark !== undefined) out.mark = o.mark;
   return out;
 }
 
 // The link form (design 5.1): `&from=web&stops=each` after the place, e.g. `#chart/world/sys/body~screen?site=1,2&from=web`
 // or `#chart/galaxy?from=web` when the place has no settings of its own. Keys in this order, each only when set:
 // from (a rung, here, or card:<id>), stops (each, none or rungs joined by "."), go_on (press or seconds), hud, words,
-// style, pace (a name or seconds), ends, along (1).
-const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along"] as const;
+// style, pace (a name or seconds), ends, along (1), path, mark (1 or 0).
+const LINK_KEYS = ["from", "stops", "go_on", "hud", "words", "style", "pace", "ends", "along", "path", "mark"] as const;
 
 // Link text, not a figure for people: rounded to a thousandth of a second.
 const num = (x: number) => String(Math.round(x * 1000) / 1000);
@@ -245,6 +260,8 @@ export function approachQuery(a: Approach): string {
   if (a.pace) out.push(`pace=${typeof a.pace === "string" ? a.pace : num(a.pace.total_s)}`);
   if (a.ends) out.push(`ends=${a.ends}`);
   if (a.along) out.push("along=1");
+  if (a.path) out.push(`path=${a.path}`);
+  if (a.mark !== undefined) out.push(`mark=${a.mark ? 1 : 0}`);
   return out.join("&");
 }
 
@@ -280,7 +297,7 @@ export function splitApproach(hash: string): { hash: string; approach: Approach 
     else if (k === "go_on") raw.go_on = v === "press" ? "press" : { after_s: Number(v) };
     else if (k === "pace") raw.pace = /^\d/.test(v) ? { total_s: Number(v) } : v;
     else if (k === "from" && v.startsWith("card:")) raw.from = { card: v.slice(5) };
-    else if (k === "along") raw.along = v === "1";
+    else if (k === "along" || k === "mark") raw[k] = v === "1";
     else raw[k] = v;
   }
   const back = kept.length ? `${head}?${kept.join("&")}` : head;

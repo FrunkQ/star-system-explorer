@@ -600,6 +600,7 @@ impl crate::Kernel {
             address,
             at_s,
             audience,
+            kinds,
         }: args::ReadNames,
     ) -> Result<Response, Response> {
         let address: &str = &address;
@@ -614,6 +615,19 @@ impl crate::Kernel {
         let n = Names::new(&state, &lib, &seed, &root);
         let mut all = n.all(&a);
         let kind = kind_of(&state, &a);
+        let gm = audience.is_none_or(|x| x == sse_observe::scene::GM);
+        // Read off the facts themselves: a name nobody typed is not looked for.
+        let typed: Option<Vec<serde_json::Value>> = kinds.filter(|_| gm).map(|kinds| {
+            state
+                .facts
+                .keys()
+                .filter(|x| a.contains(x) && kinds.iter().any(|k| k == x.last().kind()))
+                .filter_map(|x| {
+                    n.typed(x, COMMON)
+                        .map(|t| serde_json::json!({"address": x.to_string(), "text": t}))
+                })
+                .collect()
+        });
         if let Some(aud) = audience.filter(|x| *x != sse_observe::scene::GM) {
             let scene = match self.dispatch(crate::protocol::Request::Scene {
                 audience: aud.to_string(),
@@ -641,13 +655,15 @@ impl crate::Kernel {
                 s.original = None;
             }
         }
-        Ok(Response::Names {
-            value: serde_json::json!({
-                "address": a.to_string(),
-                "kind": kind,
-                "names": all,
-            }),
-        })
+        let mut value = serde_json::json!({
+            "address": a.to_string(),
+            "kind": kind,
+            "names": all,
+        });
+        if let Some(t) = typed {
+            value["typed"] = t.into();
+        }
+        Ok(Response::Names { value })
     }
 
     /// `set_naming` (NM2).

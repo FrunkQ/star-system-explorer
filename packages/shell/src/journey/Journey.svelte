@@ -22,6 +22,8 @@
   was opened on the destination at the start and has been reading it all along; or, with a `room` (GZ3, a postcard's
   way of arriving), it travels on down through the chart room's own screens: System 3D for the system and the world,
   then the card's own screen for its last level, each carried by its camera port, ending exactly on the card's camera.
+  The camera goes straight in or round (`path`, journey.ts), and a circle with the destination's name stays on it until
+  it is bigger than the circle (JourneyMark); both are switched on the journey's line (GZM1).
   The galaxy fades over the room at its seam; a change of the room's screen dips through the page's ground (GZ-F1b).
 -->
 <script lang="ts" module>
@@ -36,8 +38,11 @@
   import Nearby from "../../../views/cluster-map/src/Nearby.svelte";
   import JourneyWeb from "./JourneyWeb.svelte";
   import JourneyGalaxy from "./JourneyGalaxy.svelte";
+  import JourneyMark from "./JourneyMark.svelte";
+  import { Segmented } from "../../../chart-grammar/src/index.ts";
+  import { savePref } from "../prefs.ts";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, RUNG_WORDS, RUNG_INFO, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -50,6 +55,7 @@
     end = undefined,
     play = undefined,
     onready = undefined,
+    goes = null,
     onclose,
   }: {
     session: ViewSession;
@@ -68,6 +74,9 @@
     play?: number;
     /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
     onready?: (state: "getting" | "ready" | "failed") => void;
+    /** What it travels to: its name, what it lies in below the galaxy, and how big it is across, m (GZM1). Our galaxy
+     * where left out, or where the journey ends there. */
+    goes?: { name: string; within?: string; size_m?: number | null } | null;
     /** Leave the journey; `finished` when it closes itself at its end (a card that rides then rides, TL3). */
     onclose: (finished?: boolean) => void;
   } = $props();
@@ -159,6 +168,7 @@
     }
     const resting = t === 0 && !reduced && !film && released === 0;
     if (resting || turn !== 0) turn = startTurn(turn, Math.min(0.1, dt), resting);
+    easeSwing(Math.min(0.1, dt));
     if (now - clock > 250) clock = now;
     last = now;
     raf = pictureFrame(tick);
@@ -166,7 +176,30 @@
   raf = pictureFrame(tick);
   onDestroy(() => raf());
 
-  const frame = $derived(plan ? journeyAt(plan, t) : null);
+  // Straight in, or round it (GZM1): as the way in says, changed at any moment on the journey's line. The camera eases
+  // from one to the other, but a film's is where it should be from its first frame.
+  let path = $state<ApproachPath>(untrack(() => approach.path ?? "straight"));
+  let swing = $state(untrack(() => (approach.path === "cinematic" ? 1 : 0)));
+  const SWING_EASE_S = 1.2;
+  function easeSwing(dt: number) {
+    const want = path === "cinematic" ? 1 : 0;
+    if (swing === want) return;
+    swing = film ? want : want > swing ? Math.min(want, swing + dt / SWING_EASE_S) : Math.max(want, swing - dt / SWING_EASE_S);
+  }
+  const swingNow = $derived(swing * swing * (3 - 2 * swing));
+  // The mark on the destination: the HUD's, switched on the journey's line.
+  let marked = $state(untrack(() => markOf(approach)));
+  // The viewer's own next Grand Zoom starts as they left this one (a players' screen keeps nothing).
+  function setPath(p: ApproachPath) {
+    path = p;
+    if (!onready) savePref("zoom.path", p);
+  }
+  function setMarked(on: boolean) {
+    marked = on;
+    if (!onready) savePref("zoom.mark", on ? "1" : "0");
+  }
+
+  const frame = $derived(plan ? journeyAt(plan, t, swingNow) : null);
   // The warm-up: the next level to read, one at a time in the order the journey needs them.
   $effect(() => {
     if (!plan || !frame) return;
@@ -189,7 +222,7 @@
   /** The camera a room level opens at: the journey's own at that level's first moment. */
   const camAt = (i: number): JourneyCamera => {
     const e = plan!.path[i]!;
-    const f = journeyAt(plan!, i === 0 ? 0 : e.t_in);
+    const f = journeyAt(plan!, i === 0 ? 0 : e.t_in, swingNow);
     return f.views.find((v) => v.entry === i) ?? { entry: i, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 };
   };
   async function openRoom(i: number) {
@@ -282,6 +315,38 @@
   // The room's padding (8 px a side) is inside its client size: the square fits within it, never past the window.
   const side = $derived(Math.max(0, Math.min(box, boxH) - 16));
 
+  // The destination's mark. Our galaxy goes by the name it was given; a picture's own middle is the square's, or the
+  // room's screen's as the journey passes onto it.
+  let galaxy = $state("Our galaxy");
+  void untrack(() => session.galaxyNames()).then(async (n) => {
+    if (!Object.keys(n).length) return;
+    const h = await session.homeGalaxy();
+    if (h.ok) galaxy = galaxyLabel(h.home.halo, n, h.home.halo);
+  });
+  /** Our galaxy's stars, across, m: about 30 kpc (its disc's edge at about 15 kpc). */
+  const GALAXY_M = 3e4 * constant("pc");
+  const toGalaxy = $derived(!goes || (!handover && RUNGS.indexOf(to) <= RUNGS.indexOf("galaxy")));
+  const goal = $derived(toGalaxy ? { name: galaxy, within: "", size_m: GALAXY_M } : { name: goes!.name, within: [goes!.within, galaxy].filter(Boolean).join(", "), size_m: goes!.size_m || (handover || !plan ? 0 : widthAt(plan, plan.total_s) / 2) });
+  let roomEl = $state<HTMLDivElement | null>(null);
+  let roomBox = $state.raw<ReturnType<NonNullable<JourneyRoom["box"]>>>(null);
+  $effect(() => {
+    void [roomScreen, box, boxH, clock, ready];
+    roomBox = roomShows ? (room?.box?.() ?? null) : null;
+  });
+  const markAt = $derived.by(() => {
+    if (!frame || !marked || dipping) return null;
+    // How much of the picture is the room's: all of it below the galaxy, part of it across the seam.
+    const v = frame.views;
+    const roomy = v.reduce((a, c, k) => a + (roomEntry(c.entry) ? (v.length === 2 && k === 0 ? 1 - v[1]!.opacity : c.opacity) : 0), 0);
+    const el = roomEl?.getBoundingClientRect();
+    const sq = { x: box / 2, y: boxH / 2, px: side };
+    const rm = roomBox && el ? { x: roomBox.at[0] - el.left, y: roomBox.at[1] - el.top, px: roomBox.h } : sq;
+    const mix = (a: number, b: number) => a + (b - a) * roomy;
+    const px = mix(sq.px, rm.px);
+    const x = mix(sq.x, rm.x) + frame.at[0] * px;
+    return { x, y: mix(sq.y, rm.y) - frame.at[1] * px, shows: markShows(goal.size_m, frame.width_m, px), flip: x > box * 0.62 };
+  });
+
   // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
   const readyNow = $derived<"getting" | "ready" | "failed">(failed ? "failed" : allReady ? "ready" : "getting");
   $effect(() => {
@@ -315,6 +380,8 @@
     t = stop ? stop.t : entry === 0 ? 0 : e.t_in + (e.t_out - e.t_in) / 2;
     released = plan.stops.filter((s) => s.hold_s === null && s.t < t - 1e-6).length;
   }
+  /** A switch pressed with the pointer gives the keys back, so Space is still Go on; one pressed by key keeps them. */
+  const giveBack = (e: MouseEvent) => e.detail > 0 && (document.activeElement as HTMLElement | null)?.blur();
   function key(e: KeyboardEvent) {
     if (e.key === "Escape") return void (e.preventDefault(), onclose());
     if (e.key === " " || e.key === "Enter") {
@@ -350,6 +417,11 @@
       >
     {/each}
     <span class="gap"></span>
+    {#if !onready}
+      <!-- Reduced motion never swings the camera, so it is not offered there. -->
+      {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
+      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle" data-journey-mark-toggle>Mark destination</button>
+    {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
       >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
@@ -357,7 +429,7 @@
     <button type="button" class="quiet" onclick={() => onclose()} aria-label="Leave the journey" data-journey-leave>Leave</button>
   </nav>
 
-  <div class="room" bind:clientWidth={box} bind:clientHeight={boxH}>
+  <div class="room" bind:this={roomEl} bind:clientWidth={box} bind:clientHeight={boxH}>
     {#if !planned.ok}
       <p class="say" role="alert">{planned.why}</p>
     {:else if plan}
@@ -392,6 +464,7 @@
         {/if}
       </div>
     {/if}
+    {#if markAt}<JourneyMark {...markAt} name={goal.name} within={goal.within} />{/if}
     {#if failed}<p class="say" role="alert">{failed}<ReportThis error={failed} /></p>{/if}
   </div>
   <!-- GZ-F1b: the dip through the page's ground while the room changes screen. -->
@@ -498,6 +571,10 @@
   .quiet {
     background: transparent;
     color: var(--sse-ink);
+  }
+  .quiet.on {
+    background: var(--sse-ink);
+    color: var(--sse-ground);
   }
   .room {
     position: relative;

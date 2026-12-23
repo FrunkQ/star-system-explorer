@@ -221,16 +221,33 @@ const superscript = (n: number) => String(n).replace(/./g, (c) => SUP[c] ?? c);
 /** The web cube's field of view, top to bottom (Web3D draws with it; its journey port aims with it). */
 export const WEB_CUBE_FOV = (40 * Math.PI) / 180;
 
+/** How far the picture's middle is from the target, in the target's own frame and the width's unit: the other way from
+ * where the target sits in the picture (`pan`), across the picture's plane. */
+export function panShift(cam: Pick<JourneyCamera, "eye_dir" | "up" | "pan">, width: number): Vec3 {
+  if (!cam.pan) return [0, 0, 0];
+  const [d, u] = [cam.eye_dir, cam.up];
+  // Right is up × (towards the eye); up made square to the line of sight.
+  let r: Vec3 = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]];
+  const l = Math.hypot(r[0], r[1], r[2]) || 1;
+  r = [r[0] / l, r[1] / l, r[2] / l];
+  const v: Vec3 = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];
+  const [x, y] = [-cam.pan[0] * width, -cam.pan[1] * width];
+  return [r[0] * x + v[0] * y, r[1] * x + v[1] * y, r[2] * x + v[2] * y];
+}
+
 /**
  * The web cube's camera for a journey (its port's `aim`): the eye on the line of sight from the target, at the
  * distance that shows the picture's width across the drawing's shorter side through the cube's field of view. In the
  * cube's own units (comoving Mpc), about the target given in them. The web's axes are the galactic frame's (F37), the
  * frame the journey's directions are given in for the web and the galaxies nearby alike.
  */
-export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir">, target: Vec3, fovY: number): { eye: Vec3; dist_mpc: number } {
+export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan">, target: Vec3, fovY: number): { eye: Vec3; target: Vec3; dist_mpc: number } {
   const dist = cam.width_m / MPC / 2 / Math.tan(fovY / 2);
   const d = cam.eye_dir;
-  return { eye: [target[0] + d[0] * dist, target[1] + d[1] * dist, target[2] + d[2] * dist], dist_mpc: dist };
+  // The cube's camera keeps z up, so its picture's own up is z.
+  const s = panShift({ eye_dir: d, up: [0, 0, 1], ...(cam.pan ? { pan: cam.pan } : {}) }, cam.width_m / MPC);
+  const at: Vec3 = [target[0] + s[0], target[1] + s[1], target[2] + s[2]];
+  return { eye: [at[0] + d[0] * dist, at[1] + d[1] * dist, at[2] + d[2] * dist], target: at, dist_mpc: dist };
 }
 
 /**
@@ -239,9 +256,11 @@ export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir">, target: 
  * at the target. `look_at` names the target where it is not the frame's centre (a star cell in the disc), so the view
  * slides to it; at the centre it is an orbit. One sum for every level a journey travels through on a port.
  */
-export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up">, at: { about: string; target_m?: Vec3; look_at?: string; fov_deg: number }): Pose {
+export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up" | "pan">, at: { about: string; target_m?: Vec3; look_at?: string; fov_deg: number }): Pose {
   const dist = cam.width_m / 2 / Math.tan((at.fov_deg * Math.PI) / 360);
-  const t = at.target_m ?? [0, 0, 0];
+  const c = at.target_m ?? [0, 0, 0];
+  const s = panShift(cam, cam.width_m);
+  const t: Vec3 = [c[0] + s[0], c[1] + s[1], c[2] + s[2]];
   const d = cam.eye_dir;
   const eye: Vec3 = [t[0] + d[0] * dist, t[1] + d[1] * dist, t[2] + d[2] * dist];
   const r = Math.hypot(eye[0], eye[1], eye[2]) || dist;
@@ -253,7 +272,8 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
     fov_deg: at.fov_deg,
     exposure: { mode: "eye", ev: 0 },
     keep: [...KEEP_ALL],
-    ...(at.look_at ? { look: { at: at.look_at } } : {}),
+    // Off the target there is nothing to name: the line of sight itself says where it looks.
+    ...(cam.pan ? { look: { dir: [-d[0], -d[1], -d[2]] as Vec3 } } : at.look_at ? { look: { at: at.look_at } } : {}),
   };
 }
 
@@ -263,13 +283,13 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
  * `projectNearby`'s turn: tipped `tilt` from straight above our disc, turned `yaw` about its axis; the page's up is
  * the disc's axis as seen, the same up the web cube's camera keeps (z up, no roll), so the two agree at a seam.
  */
-export function nearbyAim(cam: Pick<JourneyCamera, "width_m" | "eye_dir">, size: number, pad = 24): { reach_mpc: number; turn: NearbyTurn } {
+export function nearbyAim(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan">, size: number, pad = 24): { reach_mpc: number; turn: NearbyTurn; pan?: [number, number] } {
   const reach = ((cam.width_m / MPC) * (size / 2 - pad)) / size;
   const [x, y, z] = cam.eye_dir;
   const tilt = (Math.acos(Math.max(-1, Math.min(1, z))) * 180) / Math.PI;
   const flat = Math.hypot(x, y);
   const yaw = flat < 1e-9 ? 0 : (Math.atan2(-x, -y) * 180) / Math.PI;
-  return { reach_mpc: reach, turn: { yaw_deg: yaw, tilt_deg: Math.max(0, Math.min(90, tilt)) } };
+  return { reach_mpc: reach, turn: { yaw_deg: yaw, tilt_deg: Math.max(0, Math.min(90, tilt)) }, ...(cam.pan ? { pan: cam.pan } : {}) };
 }
 
 /**
@@ -318,6 +338,10 @@ export interface JourneyRoom {
   /** The widest picture the screen drawing this rung can show, metres across, once it is prepared (GZB1: the journey
    * crosses wider widths than this by one cross-fade instead of holding the screen at its widest). Null: not known. */
   widest?(r: LadderRung): number | null;
+  /** Where the picture of the screen in front is on the page, in page pixels (GZM1: the mark on the destination goes over
+   * it), and `at`, the point in it the camera looks at (off its middle where a card covers part of it). Its height is the
+   * journey's width. Null: nothing drawn yet. */
+  box?(): { x: number; y: number; w: number; h: number; at: readonly [number, number] } | null;
 }
 
 /** How long the dip through the page's ground takes each way at a change of the room's screen, seconds. */
@@ -339,4 +363,16 @@ export function roomCam(frame: Pick<JourneyFrame, "views">, inRoom: (entry: numb
 /** The room's rungs a journey to `to` passes, given which rungs the room can draw. */
 export function roomRungsFor(to: LadderRung, can: readonly LadderRung[]): LadderRung[] {
   return RUNGS.filter((r) => can.includes(r) && rungRank(r) <= rungRank(to));
+}
+
+// --- the mark on the destination (GZM1) ------------------------------------------------------------------------------
+
+/** The mark's circle, across, in page pixels: the same at every width (Alex, 23 Dec 2026: "a fixed circle and label"). */
+export const MARK_PX = 44;
+
+/** How much of the mark shows, 1 to 0: all of it while the destination is well inside the circle, gone once it is as
+ * big as the circle. `picture_px` is how much of the page the picture's width covers. */
+export function markShows(size_m: number, width_m: number, picture_px: number): number {
+  const across = (size_m / width_m) * picture_px;
+  return Math.max(0, Math.min(1, (1 - across / MARK_PX) / 0.3));
 }

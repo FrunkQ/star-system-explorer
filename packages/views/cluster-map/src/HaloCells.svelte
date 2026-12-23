@@ -10,7 +10,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import FindHome from "./FindHome.svelte";
-  import { announcePlace, cellHalo, cellId, cellName, foamCells, parseCellId, haloRadius, overdensityWords, projectHalo, sci, type CellHalo, type HaloCell, type HomeGalaxy, type Json, type SystemScene, type ViewContext, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
+  import { announcePlace, canNameGalaxy, cellHalo, cellId, cellName, foamCells, galaxyLabel, nameGalaxy, type GalaxyNames, parseCellId, haloRadius, overdensityWords, projectHalo, sci, type CellHalo, type HaloCell, type HomeGalaxy, type Json, type SystemScene, type ViewContext, type WebSlice } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const first = untrack(() => ({ min: String(params.min_mass ?? "1e10"), web: params.web !== false }));
@@ -105,10 +106,16 @@
       return o && d.h.address < o.h.address ? [{ a: d, b: o }] : [];
     });
   });
+  // Given names are read again after every change.
+  let given = $state.raw<GalaxyNames>({});
+  $effect(() => {
+    void ctx.workspace.revision;
+    void ctx.session.galaxyNames().then((n) => (given = n));
+  });
   const one = $derived<CellHalo | null>(cell?.haloes.find((h) => h.address === picked) ?? null);
   const biggest = $derived(cell?.haloes[0] ?? null);
   // Named after the most important galaxy in it (Alex, 26 Nov): ours at home, else the biggest halo's.
-  const placeName = $derived(cellName(idx as [number, number, number], cell && cell.index.every((v, i) => v === idx[i]) ? biggest?.address : null, home?.cell ?? null));
+  const placeName = $derived(cellName(idx as [number, number, number], cell && cell.index.every((v, i) => v === idx[i]) ? biggest?.address : null, home?.cell ?? null, given, home?.halo ?? null));
   function pick(h: CellHalo) {
     touched = true;
     picked = h.address;
@@ -118,7 +125,7 @@
   $effect(() => {
     const c = cell;
     if (!c || !root) return;
-    announcePlace(root, { scale: "cluster", id: cellId(c.index), name: cellName(c.index, c.haloes[0]?.address, home?.cell ?? null), children: c.haloes.slice(0, PLACE_CHILDREN).map((h) => ({ id: h.address, name: nameOf(h.address) })) });
+    announcePlace(root, { scale: "cluster", id: cellId(c.index), name: cellName(c.index, c.haloes[0]?.address, home?.cell ?? null, given, home?.halo ?? null), children: c.haloes.slice(0, PLACE_CHILDREN).map((h) => ({ id: h.address, name: nameOf(h.address) })) });
   });
   function chart(h: CellHalo) {
     ctx.workspace.select(h.address);
@@ -132,7 +139,8 @@
     idx = [...f.cell];
   }
   const PLACE_CHILDREN = 24;
-  const nameOf = (a: string) => (home && a === home.halo ? "Our galaxy" : (a.split("/").at(-1)?.replace("halo:", "Halo ") ?? a));
+  // In its own cell a galaxy without a name is only its number.
+  const nameOf = (a: string) => galaxyLabel(a, given, home?.halo).split(", cell ")[0]!;
   const gyr = (t: number) => `${t.toFixed(t < 1 ? 2 : 1)} Gyr`;
   // The mass function: expected and drawn per bin, over the bins that matter.
   const bins = $derived(cell ? cell.bins.filter((b) => b.expected >= 0.05 || b.drawn > 0).sort((a, b) => a.log10_mass - b.log10_mass) : []);
@@ -250,6 +258,7 @@
       <aside class="ledger" data-halo-ledger={one?.key ?? ""}>
         {#if one}
           <h3>{nameOf(one.address)}</h3>
+          <GalaxyName name={nameOf(one.address)} given={!!given[one.address]} onname={canNameGalaxy(ctx.session, ws) ? (t) => nameGalaxy(ctx.session, ws, one!.address, t, given, home?.halo ?? null) : undefined} />
           <p class="mass"><strong>{sci(one.mass_msun)}</strong> suns of matter, mostly dark</p>
           <dl>
             <dt>Half its mass in place by</dt><dd>{gyr(one.half_mass_gyr)} after the Big Bang</dd>
