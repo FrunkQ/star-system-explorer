@@ -38,6 +38,10 @@ brightness from 3 kpc in 79 to 132 of 255 (was 77 to 151). Mended since:
   whether it is caught out too has not been checked.
 - **Vertical streaks edge on.** Heights were drawn at random, so a few tall emitters side by side stood up as columns.
   They are now taken in turn round the ring, and a tall part of the old disc is no narrower than 0.6 of its height.
+- **Combed dust.** Seven tiles of threads go round the disc, not five, and they bend more (0.17 of a tile, was 0.11), so
+  dust round the centre reads as clouds, not brush strokes. Seen slantwise the threads are read coarser, which softens the
+  far scratches; near ones are only a little softer. Some upright fur is left at 4 kpc: a cloud's height in the tile was
+  tried at 0.7, 2 and 4 times, and less makes fur, more makes level streaks, so it stays at 2.
 
 ## Checks
 

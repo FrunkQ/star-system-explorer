@@ -387,7 +387,10 @@ export function makeLightClouds(): LightClouds {
       const at = vec2(phi.add(up).mul(g.round), spiral.sub(phi).add(up).mul(g.across)).toVar();
       // The tile's dots to a pixel, worked out (not differenced: the angle jumps where it comes round).
       const steep = Math.max(g.round, g.across / Math.abs(g.pitch));
-      const level = log2(max(far.mul(t).mul(uPix).div(uSize).mul(steep * g.tile.size).div(r.mul(TURN)), float(1e-6))).toVar();
+      // Seen slantwise a pixel covers more dots one way than the other: read coarser by most of that stretch, or the far
+      // threads break into scratches.
+      const slant = max(ray.z.abs().div(max(far, float(1e-9))), float(0.02)).toVar();
+      const level = log2(max(far.mul(t).mul(uPix).div(uSize).mul(steep * g.tile.size).div(r.mul(TURN)), float(1e-6))).sub(log2(slant).mul(0.7)).toVar();
       const tex = tileOf(g.tile);
       let out: Node<"float"> = float(1);
       for (let k = 0; k < g.layings; k++) {
@@ -395,7 +398,7 @@ export function makeLightClouds(): LightClouds {
         out = out.mul(texture(tex, at.mul(f).add(0.37 * k)).level(max(level.add(Math.log2(f)), float(0))).r.mul(g.tile.top));
       }
       // Seen along the plane a line of sight crosses many threads, so they even out (drawn whole, they stood up as fur).
-      return mix(float(1), out, smoothstep(float(0.04), float(0.35), ray.z.abs().div(max(far, float(1e-9)))).mul(0.75).add(0.25));
+      return mix(float(1), out, smoothstep(float(0.04), float(0.35), slant).mul(0.75).add(0.25));
     };
 
     let glow: Sprite[] = [];
