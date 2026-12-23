@@ -98,9 +98,9 @@ test("Scale: Readable by default, Real where a view draws it; Real turns a flat 
   assert.deepEqual(pickScale(both, { style: "true", seen: "free" }, "real"), { style: "true", seen: "free", scale: "real" });
 });
 
-test("HUD: off in True (a photograph), on in the diagrams, one choice through every style once made", () => {
+test("HUD: on in every style until chosen (Alex, 22 Dec 2026), one choice through every style once made", () => {
   const spec: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, flat: true, hud: true };
-  assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.hud, false);
+  assert.equal(viewOptions(spec, { style: "true", seen: "free" }).shown.hud, true);
   assert.equal(viewOptions(spec, { style: "3d", seen: "free" }).shown.hud, true);
   assert.equal(viewOptions(spec, { style: "3d", seen: "free", hud: false }).shown.hud, false);
   assert.equal(viewOptions(spec, { style: "true", seen: "free", hud: true }).shown.hud, true);

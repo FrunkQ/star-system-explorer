@@ -521,6 +521,7 @@ export function clipAsSystem(c: Clip, system: string, taken: Iterable<string>, a
  * The view a postcard's front is drawn in (LN4; one lens design 3.0): its own, where a lens is read only if it was
  * taken in True (Chart, 3D and Wireframe keep their own look and carry none). `lens` draws the same card under another
  * lens without changing it (reference postcards compared under every lens); `ev` is the camera's exposure amount.
+ * A photograph has labels only if the HUD was chosen, though the views open with it on.
  */
 export function frontView(view: PostcardView | undefined, o: { lens?: string; ev?: number } = {}): PostcardView {
   const base: PostcardView = { ...(view ?? { style: "true", seen: "free" }) };
@@ -531,5 +532,6 @@ export function frontView(view: PostcardView | undefined, o: { lens?: string; ev
     delete base.blend;
     delete base.band;
   }
+  if (kept && base.hud === undefined) base.hud = false;
   return { ...base, ...(o.lens ? { lens: o.lens } : {}), ...(o.ev !== undefined && o.ev !== 0 ? { ev: o.ev } : {}) };
 }

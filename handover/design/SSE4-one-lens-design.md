@@ -291,7 +291,8 @@ Answer to "could it be anything else?": only in size and patience. So:
   ("sharpen at rest", `renderer/still.ts`, up to 32 averaged frames). A postcard's front is that same refinement at a
   larger size.
 - What is on screen is what is taken: lens, exposure, HUD on or off, style. A postcard of a Chart or Wireframe view
-  is allowed, since the view can draw it. True with HUD off is simply the default state of True. (Question 4.)
+  is allowed, since the view can draw it. True with HUD off is simply the default state of True. (Question 4. Since 22 Dec 2026, Alex: every view opens
+  with the HUD on so things are labelled, and a postcard has labels where the HUD was chosen; packages/UR3d.md.)
 - **Nothing belongs to the postcard alone.** Size and refining time are the only differences, and they are not
   settings of the picture. Exposure amount and stretch become live lens settings. Field of view and framing are
   already the live camera.

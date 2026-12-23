@@ -72,7 +72,7 @@ test("quick choices: Off, Names, Names and lines; Off and On where the view draw
   assert.deepEqual(hudPresets(sys), ["off", "names", "lines"]);
   assert.deepEqual(hudPresets(hudList(FOAM_CONTROLS, "filament")), ["off", "lines"], "the web draws its grid and the cube's edges (UF2)");
   assert.deepEqual(hudPresets(hudList(CLUSTER_CONTROLS, "nearby")), ["off", "names", "lines"]);
-  assert.deepEqual(hudPresets(hudList(GALAXY_CONTROLS, "galaxy")), ["off", "lines"], "the galaxy draws its lines, not names");
+  assert.deepEqual(hudPresets(hudList(GALAXY_CONTROLS, "galaxy")), ["off", "names", "lines"]);
   assert.equal(hudPresetOf(c, false, sys), "off");
   assert.equal(hudPresetOf(c, true, sys), "lines", "every element ticked by default");
   const names = withHudPreset(c, "names", sys);
@@ -116,7 +116,7 @@ test("the World level (UF3): the globe draws its grid one by one; every other el
   assert.deepEqual(hudPresets(world), ["off", "lines"]);
   // The one tick turns the grid off in every style the globe draws.
   for (const style of ["chart", "true", "wireframe"] as const) {
-    assert.equal(hudOn(BODY_CONTROLS, { style, seen: "tilted" }, true, "scale"), true, style);
+    assert.equal(hudOn(BODY_CONTROLS, { style, seen: "tilted", hud: true }, true, "scale"), true, style);
     assert.equal(hudOn(BODY_CONTROLS, withHudTick({ style, seen: "tilted" }, "scale", false), true, "scale"), false, style);
   }
   // A star's disc has no grid; its reasons say so.

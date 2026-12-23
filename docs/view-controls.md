@@ -21,7 +21,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | Web and Filament | Cosmic web | ✓ | —1 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Grid and scale rings, Structures, Life | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Galaxies nearby | Galaxies nearby | ✓ | —1 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Galaxies nearby | Halo cells | ✓ | —8 | —9 | —10 | Above | Readable | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| Galaxy | Galaxy chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable | Grid and scale rings, Paths of motion | ✓ | ✓ | ✓ | ✓ | ✓ | —11 | ✓ |
+| Galaxy | Galaxy chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable | Names, Grid and scale rings, Paths of motion | ✓ | ✓ | ✓ | ✓ | ✓ | —11 | ✓ |
 | Local stars | Sector map | ✓ | —12 | —13 | —14 | Above | Readable | as one piece | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Between stars | Voyages | ✓ | —15 | —13 | —14 | Above | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

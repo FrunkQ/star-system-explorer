@@ -65,11 +65,12 @@ try {
     await hudChip.click();
     const tray = gm.locator('[data-chip-tray="hud"]');
     assert.deepEqual(await tray.locator("[data-hud-element]").evaluateAll((xs) => xs.map((x) => x.dataset.hudElement)), ["names", "scale", "orbits", "places", "unsurveyed"], "the galaxy's elements, in the one order");
-    assert.equal(await tray.locator("[data-hud-element='names']").isDisabled(), true, "names wait for the galaxy's move onto the shared layer");
+    assert.equal(await tray.locator("[data-hud-element='names']").isChecked(), true, "the HUD opens with its names");
+    assert.deepEqual(await gal.locator("[data-galaxy-name]").allTextContents(), ["Centre", "The Sun's distance out"]);
     await tray.locator("[data-hud-element='scale']").uncheck();
     await gal.locator("[data-hud-edge]").first().waitFor({ state: "detached" });
     await gal.locator("[data-hud-sun]").waitFor();
-    assert.match(await hudChip.innerText(), /1 shown/);
+    assert.match(await hudChip.innerText(), /2 shown/);
     await tray.getByRole("group", { name: "HUD", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
     await gal.locator("[data-hud-sun]").waitFor({ state: "detached" });
     assert.match(await hudChip.innerText(), /Off/);

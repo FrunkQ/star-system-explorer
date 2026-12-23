@@ -42,6 +42,13 @@ export const NEAR = {
   /** A volume turns from a thing into fog as the eye comes within these many of its widths. */
   fog_from: 2.2,
   fog_to: 0.9,
+  /**
+   * A small volume right at the eye is let go: thinning within the second of these shares of the middling distance and
+   * gone within the first. One a few parsecs wide would fill the picture for a frame or two as the eye went through it,
+   * a black or a coloured flash.
+   */
+  gone: 0.04,
+  thins: 0.2,
 } as const;
 
 /** The longest widths of a kind's volumes; those `not` asked for never split. */
@@ -57,6 +64,9 @@ function givesWay(kinds: readonly VolumeKind[]): GivesWay {
   for (const k of kinds) for (let i = 0; i < within.length; i++) if (k.wide[i]! > 0) within[i] = k.wide[i]! / k.look.from;
   return { within, ease: 1 };
 }
+
+/** What stands in a volume's phase for the size of its detail where it is the fog: drawn whole however near its middle. */
+export const FOG = -1;
 
 const BYTES = 4;
 /** Floats a volume takes in the buffers: place 3, width 1, value 3, weight 1, shape 6, phase 4. */
@@ -92,16 +102,20 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
   const detail: VolumeDetail = { tile: volumeTile(), finer: NEAR.finer, layings: NEAR.layings };
   let stamp = 0;
 
-  const fill = (s: NonNullable<ReturnType<typeof side>>, live: readonly (LiveVolume & { source: number })[], eye: Vec3, mid: Vec3, forward: Vec3, ahead: number) => {
+  const fill = (s: NonNullable<ReturnType<typeof side>>, live: readonly (LiveVolume & { source: number })[], eye: Vec3, mid: Vec3, forward: Vec3, half: number) => {
+    const ahead = 0.02 * half;
     let n = 0;
     const fog: Vec3 = [0, 0, 0];
-    for (const { v, weight, distance, source } of live) {
+    for (const { v, weight: share, distance, source } of live) {
       const [xx, yy, zz, xy, xz, yz] = v.cov;
       const det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
       const sigma = Math.cbrt(Math.sqrt(Math.max(det, 1e-60)));
       const t = Math.max(0, Math.min(1, (distance / sigma - NEAR.fog_to) / (NEAR.fog_from - NEAR.fog_to)));
       const thing = t * t * (3 - 2 * t);
       const area = sigma * sigma;
+      const room = Math.max(0, Math.min(1, (Math.max(distance, sigma) / half - NEAR.gone) / (NEAR.thins - NEAR.gone)));
+      const weight = share * room * room * (3 - 2 * room);
+      if (!(weight > 0)) continue;
       if (thing < 1) {
         // From inside, half the way through is behind: what a line of sight still crosses, falling off from its middle.
         const f = (0.5 * weight * (1 - thing) * Math.exp((-0.5 * distance * distance) / area)) / area;
@@ -129,7 +143,7 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
       s.value.set(fog, 3 * n);
       s.weight[n] = 1;
       s.shape.set([wide * wide, wide * wide, wide * wide, 0, 0, 0], 6 * n);
-      s.phase.set([0, 0, 0, 0], 4 * n);
+      s.phase.set([0, 0, 0, FOG], 4 * n);
       n++;
     }
     s.n = n;
@@ -150,12 +164,14 @@ export function nearVolumes(key: string, kinds: { glow: readonly VolumeKind[]; d
       if (glow) glow.n = 0;
       if (dark) dark.n = 0;
       if (g.length + d.length === 0) return null;
-      // Depth order over the clouds there are: their middling distance.
-      const far = [...g, ...d].map((x) => x.distance).sort((a, b) => a - b);
-      const half = Math.max(far[Math.floor(far.length / 2)]!, 1e-9);
+      // Depth order over the clouds there are: their middling distance (the mean of its logs, which moves smoothly).
+      let logs = 0;
+      for (const x of g) logs += Math.log(Math.max(x.distance, 1e-9));
+      for (const x of d) logs += Math.log(Math.max(x.distance, 1e-9));
+      const half = Math.exp(logs / (g.length + d.length));
       const mid: Vec3 = [eye[0] + forward[0] * half, eye[1] + forward[1] * half, eye[2] + forward[2] * half];
-      if (glow) fill(glow, g, eye, mid, forward, 0.02 * half);
-      if (dark) fill(dark, d, eye, mid, forward, 0.02 * half);
+      if (glow) fill(glow, g, eye, mid, forward, half);
+      if (dark) fill(dark, d, eye, mid, forward, half);
       const e = glow ?? dark!;
       return {
         key,
