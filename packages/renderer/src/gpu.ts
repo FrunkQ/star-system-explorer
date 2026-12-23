@@ -303,6 +303,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const plains = new Map<string, MeshLambertMaterial>();
   const plain = (c: string) => plains.get(c) ?? (plains.set(c, new MeshLambertMaterial({ color: new Color(c) })), plains.get(c)!);
   const worlds = new Map<Object3D, string>();
+  // What a world wears that would look wrong without the rest (its cloud decks, their shadow, its air): the globe each
+  // belongs to, and the worlds drawn whole once.
+  const dress = new Map<Object3D, Mesh>();
+  const worldIds = new Map<Object3D, string>();
+  const wholeOnce = new Set<string>();
   // Whether anything has been drawn on this canvas yet.
   let pictured = false;
   // The shared finish, made on first use (a view that never asks for it never builds its passes).
@@ -909,7 +914,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);
         }
         scene.add(m);
-        if (lit) worlds.set(m, it.colour);
+        if (lit) (worlds.set(m, it.colour), worldIds.set(m, it.id));
         // PQ0: what ground this world wants at its size on screen, and which way it is seen from, in its own frame
         // (the face pictures turn with the mesh), for the finer-ground reader.
         // A lit world with no faces yet is noted too (have -1), so its first face is read in order of size.
@@ -941,6 +946,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           dm.renderOrder = 0.25;
           scene.add(dm);
+          dress.set(dm, m);
         }
         if (lit && it.clouds?.texture.filter) {
           const fm = new Mesh(globeFor(disc_px, dist, it.radius), filterMat(it.clouds, it.clouds.texture.filter));
@@ -949,6 +955,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           fm.renderOrder = 0.5;
           scene.add(fm);
+          dress.set(fm, m);
         }
         if (lit && it.clouds) {
           const cm = new Mesh(globeFor(disc_px, dist, it.radius), cloudMat(it.clouds, it.id));
@@ -957,6 +964,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           cm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           cm.renderOrder = 1;
           scene.add(cm);
+          dress.set(cm, m);
         }
         if (o.light && it.air && !it.shines && it.emit === undefined) {
           let sh = shells.get(it.air.key);
@@ -973,6 +981,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           am.scale.copy(m.scale).multiplyScalar(sh.top);
           am.renderOrder = 1;
           scene.add(am);
+          dress.set(am, m);
         }
         if (o.light && it.aurora && !it.shines && it.emit === undefined) {
           let au = auroras.get(it.aurora.key);
@@ -1184,14 +1193,20 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       cam.updateProjectionMatrix();
       renderer.setSize(o.width, o.height, false);
       let came = "drawn" as "drawn" | "part" | "held";
+      const balls = new Set<Object3D>();
       const standIn = (missed: ReadonlySet<Object3D>) => {
         came = "part";
         let put = false;
         if (late === "stand-in")
           for (const x of missed) {
-            const c = worlds.get(x);
-            if (c === undefined) continue;
-            (x as Mesh).material = plain(c);
+            // A world not yet seen whole stays a plain ball until all it wears is ready too: its ground alone, with no
+            // sea light, cloud or air, is a wrong picture of it.
+            const m = worlds.has(x) ? (x as Mesh) : dress.get(x);
+            const c = m && worlds.get(m);
+            if (!m || c === undefined || (m !== x && wholeOnce.has(worldIds.get(m)!))) continue;
+            m.material = plain(c);
+            if (!wholeOnce.has(worldIds.get(m)!)) for (const [part, of] of dress) if (of === m) part.visible = false;
+            balls.add(m);
             put = true;
           }
         return put ? ("again" as const) : ("show" as const);
@@ -1204,7 +1219,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const hidden: Object3D[] = [];
           scene.traverse((x) => {
             const c = worlds.get(x);
-            if (c !== undefined) (x as Mesh).material = plain(c);
+            if (c !== undefined) (((x as Mesh).material = plain(c)), balls.add(x));
             else if (x.visible && (x instanceof Mesh || x instanceof Line || x instanceof Points || x instanceof Sprite)) hidden.push(x);
           });
           for (const x of hidden) x.visible = false;
@@ -1217,7 +1232,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       resolveTiming();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || (x instanceof Sprite && x.userData.wireSpots)) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
+      if (came === "drawn" || (came === "part" && late === "stand-in")) for (const [m, id] of worldIds) if (!balls.has(m)) wholeOnce.add(id);
       worlds.clear();
+      worldIds.clear();
+      dress.clear();
       return came;
     },
     dispose() {

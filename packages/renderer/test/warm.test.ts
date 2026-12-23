@@ -15,11 +15,11 @@ function host(o: { able?: boolean; quiets?: number; fails?: string } = {}) {
   return { h, log };
 }
 
-test("each piece waits for the page to be quiet, and the ground is asked at the device's tier", async () => {
+test("each piece waits for the page to be quiet, and the ground is asked at the device's tier and the one under it", async () => {
   const { h, log } = host();
   const done = await prepareTrue(h);
-  assert.deepEqual(done.map((d) => d.piece), PIECES);
-  assert.deepEqual(log, ["quiet", "quiet", "system basic", "quiet", "world basic", "quiet", "globe basic", "quiet", "tier", "ground high", "close"]);
+  assert.deepEqual(done.map((d) => d.piece), [...PIECES, "ground"]);
+  assert.deepEqual(log, ["quiet", "quiet", "system basic", "quiet", "world basic", "quiet", "globe basic", "quiet", "tier", "ground high", "quiet", "ground basic", "close"]);
 });
 
 test("no worker is started on a device that draws in software", async () => {

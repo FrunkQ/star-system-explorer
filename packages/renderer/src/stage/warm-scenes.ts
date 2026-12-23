@@ -10,6 +10,7 @@ import { airLuts, type AirShape } from "../air-luts.ts";
 import { CLIPMAP_TIERS, GROUND_MARCH, GroundClipmap, type ClipmapTier } from "../ground-clipmap.ts";
 import { groundAir } from "../ground-air.ts";
 import type { SurfaceFrame, SurfaceMesh } from "../gpu-surface.ts";
+import type { StandingMesh } from "../gpu-standing.ts";
 import type { LanderPose } from "../surface-lander.ts";
 import type { TrueTexture } from "../true-look.ts";
 
@@ -88,7 +89,7 @@ export function worldScene(flatView: boolean): GpuDraw {
 }
 
 /** Standing on the ground in True, as the device's tier draws it (its shaders are written for the tier). */
-export function groundScene(tier: ClipmapTier): { clip: GroundClipmap; march: (typeof GROUND_MARCH)[ClipmapTier]; meshes: SurfaceMesh[]; lander: LanderPose; frame: SurfaceFrame } {
+export function groundScene(tier: ClipmapTier): { clip: GroundClipmap; march: (typeof GROUND_MARCH)[ClipmapTier]; meshes: SurfaceMesh[]; standing: StandingMesh; lander: LanderPose; frame: SurfaceFrame } {
   const R = 6e6;
   const clip = new GroundClipmap({ seed: 1, tiles: [], level: 12, samples: 32, spacing_m: 70, radius_m: R, site: { lat: 0, lon: 0 }, n: CLIPMAP_TIERS[tier].n, levels: 2, beyond: () => ({ z: 0, cover: 0, material: 0, albedo: 0.2 }), detail: { roughness_m: 1 }, air: true });
   const three = (v: number) => new Float32Array(9).fill(v);
@@ -96,6 +97,8 @@ export function groundScene(tier: ClipmapTier): { clip: GroundClipmap; march: (t
     clip,
     march: GROUND_MARCH[tier],
     meshes: [{ key: "far", positions: new Float32Array([-1e4, 1e4, -5, 1e4, 1e4, -5, 0, 2e4, -5]), albedo: three(0.2), chart: three(0.2), kernel_z: new Float32Array(3), indices: new Uint32Array([0, 1, 2]), layer: 0 }],
+    // The rock of a cave or an arch: one near most places worth a landing.
+    standing: { positions: new Float32Array([-2, 10, 0, 2, 10, 0, 0, 10, 3]), indices: new Uint32Array([0, 1, 2]), albedo: three(0.2), kind: new Float32Array(3) },
     lander: { at_m: [0, 20], ground_m: 0, heading_deg: 0, height_m: 5, ship: null, lights: false },
     frame: {
       look: "true",

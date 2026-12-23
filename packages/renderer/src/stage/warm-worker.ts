@@ -40,6 +40,7 @@ async function build(q: WarmAsk): Promise<boolean> {
       const s = groundScene(q.tier);
       layer.setMeshes(s.meshes);
       layer.setGround(s.clip, s.march);
+      layer.setStanding(s.standing);
       layer.setLander(s.lander);
       const builds = buildsOf(d.renderer);
       await until(() => layer.draw(s.frame), () => builds.idle());

@@ -12,6 +12,8 @@ export const QUIET_MS = 3000;
 /** The likeliest first: True is pressed on the system or on the way to a world, and the ground comes after a landing. */
 export const PIECES: readonly WarmPiece[] = ["system", "world", "globe", "ground"];
 
+const TIERS: readonly ClipmapTier[] = ["ultra", "high", "basic"];
+
 /** What the preparing needs of the page; a stand-in in tests. */
 export interface WarmHost {
   /** Resolves once the page has been quiet for `ms`; false when the page is going away. */
@@ -31,10 +33,15 @@ export async function prepareTrue(host: WarmHost): Promise<WarmAnswer[]> {
   try {
     for (const piece of PIECES) {
       if (!(await host.quiet(QUIET_MS))) break;
-      // Only the ground's shaders are written for the device's tier; finding it may measure the device, once.
-      const a = await w.ask({ piece, tier: piece === "ground" ? await host.tier() : "basic" });
-      if (!a.ok) break;
-      done.push(a);
+      // Only the ground's shaders are written for the device's tier; finding it may measure the device, once. The tier
+      // under it is prepared too: a heavy view, or a moving one, is drawn a step down.
+      const tiers = piece === "ground" ? TIERS.slice(TIERS.indexOf(await host.tier())).slice(0, 2) : (["basic"] as const);
+      for (const [i, tier] of tiers.entries()) {
+        if (i && !(await host.quiet(QUIET_MS))) return done;
+        const a = await w.ask({ piece, tier });
+        if (!a.ok) return done;
+        done.push(a);
+      }
     }
   } finally {
     w.close();
