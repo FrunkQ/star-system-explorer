@@ -10,7 +10,7 @@
 // only `oldest_unanswered_digest` and `vanished_told` are read here.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { LOOP_DAYS, awayState, loopChecks, pickForRun, quietToClose } from "./inbox-lib.mjs";
+import { LOOP_DAYS, awayState, isUnread, loopChecks, pickForRun, quietToClose } from "./inbox-lib.mjs";
 import { explorersReporter } from "./explorers-lib.mjs";
 import { api } from "./tars.mjs";
 
@@ -28,10 +28,11 @@ async function gh(path) {
   return JSON.parse(execFileSync("gh", ["api", "-X", "GET", path], { encoding: "utf8" }));
 }
 
-async function issues(repo, label) {
+/** A repository's open issues: those with the label, or all of them. */
+async function issues(repo, label = null) {
   const out = [];
   for (let page = 1; ; page++) {
-    const got = await gh(`repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100&page=${page}`);
+    const got = await gh(`repos/${repo}/issues?state=open${label ? `&labels=${encodeURIComponent(label)}` : ""}&per_page=100&page=${page}`);
     // A report Tars filed for an explorer (FB4, explorers.mjs) is from that explorer, named in its body.
     out.push(
       ...got
@@ -48,7 +49,8 @@ async function issues(repo, label) {
 const now = new Date().toISOString();
 const all = async (label) => (await Promise.all(spec.repos.map((r) => issues(r, label)))).flat();
 // A parked report comes back once Alex trusts its reporter (17 Dec 2026, issue 1223).
-const reports = [...(await all("new")), ...(await all("parked")).filter((r) => trusted.includes(r.user) && !r.labels.includes("new"))];
+const open = (await Promise.all(spec.repos.map((r) => issues(r)))).flat();
+const reports = open.filter((r) => isUnread(r.labels) || (r.labels.includes("parked") && trusted.includes(r.user)));
 const accounts = {};
 for (const who of new Set(reports.filter((r) => r.via !== "explorers").map((r) => r.user))) {
   try {

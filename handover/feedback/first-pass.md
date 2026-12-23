@@ -33,7 +33,7 @@ numbers, or anything on the Explorers database.
    digest and carry on with GitHub alone.
 2. `node scripts/feedback/inbox.mjs --state /mnt/project-files/sse4/feedback/state.json` (SSE4 repo). It prints:
    `away` (is Alex away, and the notice), `take` (read these now, oldest first: at most 20 a run, 3 a reporter a day,
-   10 if trusted), `park` (new or unknown accounts: cheap check only), `wait` (next run), `quiet` (`needs info` with
+   10 if trusted; an open issue with no label at all counts as new), `park` (new or unknown accounts: cheap check only), `wait` (next run), `quiet` (`needs info` with
    14 days of silence).
    It also prints the loop's two lists, over every issue Tars has acted on in the last 60 days (section 4):
    `replies` (someone wrote after Tars's last word, or GitHub counts comments it no longer shows: on a closed report
