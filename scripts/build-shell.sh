@@ -78,5 +78,7 @@ rm -rf packages/shell/public/scenes
 # Documents the screens composer edits and previews (U5).
 rm -rf packages/shell/public/documents && mkdir -p packages/shell/public/documents
 cp packages/shell/src/documents/players.screen.json packages/shell/src/documents/players.survey.screen.json packages/shell/src/documents/players.bridge-3d.screen.json packages/shell/src/documents/players.land.screen.json packages/shell/src/documents/players.orbit.screen.json packages/shell/src/documents/vocab.plain.json packages/shell/src/documents/orac.screen-request.json packages/shell/src/documents/reference-objects.json packages/shell/public/documents/
+# The acknowledgements page's list, gathered from the packs, NOTICE and the reference check at every build.
+node scripts/build-acknowledgements.mjs packages/shell/public/acknowledgements.json
 npx vite build --config packages/shell/vite.config.ts --logLevel warn
 echo "shell ready in packages/shell/dist/ (serve it over http, e.g. npm run shell)"

@@ -415,7 +415,7 @@
         {#if explained}
           <p class="formula">{explained.formula_display}</p>
           <Lenses text={explained.lenses} bind:lens />
-          {#if explained.references.length}<References refs={explained.references} inline />{/if}
+          {#if explained.references.length}<References refs={explained.references} inline block={node.atom} />{/if}
         {:else if !doc.publishes.some((p) => p.from.split(".")[0] === node.id)}
           <p class="muted">This node publishes nothing directly; its values feed the nodes after it.</p>
         {:else}

@@ -9,7 +9,7 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 Third-party material
 --------------------
 
-crates/sse-formation/src/hurley/ ports the main-sequence part of the SSE
+crates/sse-atoms/src/hurley/ ports the main-sequence part of the SSE
 single-star evolution fitting formulae (Hurley, Pols and Tout 2000, MNRAS
 315, 543; Tout et al. 1996, MNRAS 281, 257) from the SSE Fortran routines as
 distributed in COSMIC 4.3.4 (https://github.com/COSMIC-PopSynth/COSMIC),
