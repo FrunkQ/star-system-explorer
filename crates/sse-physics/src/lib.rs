@@ -372,6 +372,23 @@ impl Law {
         self.run_into(inputs, &mut out[..self.n_out])?;
         Ok(out[0])
     }
+    /// Its first output at many places, one per place of `out`: each input a
+    /// number per place, or one for them all. The same bits as [`Law::run1`]
+    /// place by place, each step run down the whole list.
+    pub fn run_many(&self, inputs: &[&[f64]], out: &mut [f64]) -> Result<(), String> {
+        if inputs.len() != self.n_in || inputs.iter().any(|l| l.len() != 1 && l.len() != out.len())
+        {
+            return Err(format!(
+                "{}: takes {} lists of 1 or {} numbers",
+                self.id,
+                self.n_in,
+                out.len()
+            ));
+        }
+        self.atom
+            .eval_many(inputs, &[], out)
+            .map_err(|e| format!("{}: {e}", self.id))
+    }
     /// Run it and give every output as a list (as [`run`] does).
     pub fn run_vec(&self, inputs: &[f64]) -> Result<Vec<f64>, String> {
         let mut out = vec![0.0; self.n_out];

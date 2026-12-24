@@ -58,3 +58,17 @@ The "Land on a world" walk went from 22 to 29 s online to 47 to 49 s with RB5, t
 
 Mars's six map tiles and its landmark survey, seconds, optimised native build on a busy machine: before RB5 3.7 to 4.6
 and 3.1 to 3.9; with RB5 7.6 to 7.9 and 7.1 to 9.3; now 4.9 and 4.1. No golden moves.
+
+### The rest of it, the same day
+
+Those times were native. In the browser's own kernel (wasm, run in Node) most of the slowdown was still there: each
+step of a block is a call the browser cannot fold away, and Mars asks the two crater blocks millions of times.
+
+- A crater's marks are now worked out for a whole tile at once (`streaks::over`), each block run down all the crater's
+  places (`Law::run_many`), in the old order, so the same bits.
+- The list form of a formula (`sse-formula` `many.rs`, RB8) refused any formula with a choice. It now works out the side
+  its places take, or both where they differ, and still hands the list back when any step fails on either side.
+
+Wasm kernel, seconds, Mars's six tiles and its landmark survey: before RB5 2.3 to 2.5 and 2.2 to 2.5; with the fix
+above 5.9 to 6.0 and 5.8 to 6.0; now 1.7 to 1.8 and 1.5. The tiles and surveys of Mars and Earth hash the same in all
+three. Time a change to a per-place law in wasm, not natively.

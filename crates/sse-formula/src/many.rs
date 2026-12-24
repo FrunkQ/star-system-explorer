@@ -4,11 +4,14 @@
 //! Each place gets the same operations in the same order as
 //! [`crate::compiled`], so the same bits (`many_matches_one_at_a_time`).
 //!
-//! It only ever gives answers: a formula with a choice in it does not build,
-//! and a run in which any step fails or is not finite gives none. The caller
+//! A choice works out the side its places take, or both where they differ,
+//! and each place keeps its own side's answer.
+//!
+//! It only ever gives answers: a run in which any step fails or is not
+//! finite, even on a side its place does not take, gives none. The caller
 //! then asks one place at a time, which works, or says what was wrong.
 
-use crate::{number, Bin, Expr, Func, Parsed};
+use crate::{number, Bin, Cmp, Expr, Func, Parsed};
 
 /// Places worked out together; a longer list is taken in turns.
 pub const BATCH: usize = 64;
@@ -17,6 +20,8 @@ const COLUMNS: usize = 16;
 
 type Column = [f64; BATCH];
 type Step = Box<dyn Fn(&mut Ctx<'_>, &mut Column) -> Option<()> + Send + Sync>;
+type Marks = [bool; BATCH];
+type Test = Box<dyn Fn(&mut Ctx<'_>, &mut Marks) -> Option<()> + Send + Sync>;
 
 struct Ctx<'a> {
     n: usize,
@@ -198,6 +203,82 @@ fn step(ex: &[Expr], e: usize) -> Option<Step> {
                 _ => return None,
             }
         }
+        Expr::If(t, a, b) => {
+            let (t, a, b) = (test(ex, *t)?, step(ex, *a)?, step(ex, *b)?);
+            Box::new(move |c, out| {
+                let mut yes = [false; BATCH];
+                t(c, &mut yes)?;
+                let yes = &yes[..c.n];
+                if yes.iter().all(|y| *y) {
+                    return a(c, out);
+                }
+                b(c, out)?;
+                if yes.iter().any(|y| *y) {
+                    let mut x = [0.0; BATCH];
+                    a(c, &mut x)?;
+                    for ((o, x), yes) in out.iter_mut().zip(&x).zip(yes) {
+                        if *yes {
+                            *o = *x;
+                        }
+                    }
+                }
+                Some(())
+            })
+        }
         _ => return None,
+    })
+}
+
+/// A yes or no at every place. The second test of an `and` (an `or`) is
+/// worked out only where some place's first leaves it open.
+fn test(ex: &[Expr], e: usize) -> Option<Test> {
+    Some(match &ex[e] {
+        Expr::Cmp(op, a, b) => {
+            let (a, b, op) = (step(ex, *a)?, step(ex, *b)?, *op);
+            Box::new(move |c, yes| {
+                let (mut x, mut y) = ([0.0; BATCH], [0.0; BATCH]);
+                a(c, &mut x)?;
+                b(c, &mut y)?;
+                let holds: fn(&f64, &f64) -> bool = match op {
+                    Cmp::Less => |p, q| p < q,
+                    Cmp::AtMost => |p, q| p <= q,
+                    Cmp::Greater => |p, q| p > q,
+                    Cmp::AtLeast => |p, q| p >= q,
+                    Cmp::Equal => |p, q| p == q,
+                };
+                for ((yes, x), y) in yes[..c.n].iter_mut().zip(&x).zip(&y) {
+                    *yes = holds(x, y);
+                }
+                Some(())
+            })
+        }
+        Expr::And(a, b) => either(test(ex, *a)?, test(ex, *b)?, true),
+        Expr::Or(a, b) => either(test(ex, *a)?, test(ex, *b)?, false),
+        Expr::Not(a) => {
+            let a = test(ex, *a)?;
+            Box::new(move |c, yes| {
+                a(c, yes)?;
+                yes[..c.n].iter_mut().for_each(|y| *y = !*y);
+                Some(())
+            })
+        }
+        _ => return None,
+    })
+}
+
+/// Two tests joined: the second decides where the first says `open`.
+fn either(a: Test, b: Test, open: bool) -> Test {
+    Box::new(move |c, yes| {
+        a(c, yes)?;
+        if yes[..c.n].contains(&open) {
+            let mut second = [false; BATCH];
+            b(c, &mut second)?;
+            for (y, s) in yes[..c.n].iter_mut().zip(&second) {
+                if *y == open {
+                    *y = *s;
+                }
+            }
+        }
+        Some(())
     })
 }
