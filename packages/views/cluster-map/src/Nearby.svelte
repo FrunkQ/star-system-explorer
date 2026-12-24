@@ -320,7 +320,7 @@
   let aftermaths = $state.raw<Record<string, GalaxyAftermath>>({});
   function pictureOf(g: NearGalaxy): string {
     const a = aftermaths[g.address];
-    const aftermath = a?.marks.length || a?.torn?.length ? { marks: a.marks, torn: a.torn, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
+    const aftermath = a?.marks.length || a?.torn?.length || a?.tails?.length ? { marks: a.marks, torn: a.torn, tails: a.tails, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
     const key = `${g.address}${aftermath ? " marked" : ""}`;
     let u = pictures.get(key);
     if (u) return u;
@@ -502,7 +502,7 @@
     <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
     <span class="chip">as it is at the campaign's date, shapes as seen from home</span>
     {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
-          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
+          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
     {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
     {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
   </div>
@@ -665,7 +665,7 @@
         <p class="chips">
           <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
           {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
-          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
+          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
           {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
           {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
         </p>

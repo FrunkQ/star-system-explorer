@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MOTION, movingGalaxy, satelliteAt, starAt, type MovingLights } from "../src/galaxy-motion.ts";
-import type { GalaxyLightPart, GalaxyMotion, MotionStrand } from "../../ui-contract/src/index.ts";
+import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, type MovingLights } from "../src/galaxy-motion.ts";
+import type { GalaxyLightPart, GalaxyMotion, GalaxyTails, MotionStrand, TailDisc } from "../../ui-contract/src/index.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
@@ -98,6 +98,69 @@ test("the light is kept: a strand gives its stars' light, a dwarf what it still 
   // The kernel's last step is a little before the present: one still there goes on from it.
   const on = satelliteAt(motion.satellites[1]!, T / 4 + MYR)!;
   assert.ok(near(on.at, ring(Math.PI / 2 + (2 * Math.PI * MYR) / T)) < 0.01, String(on.at));
+});
+
+/** A disc of two rings of cells, its corners on straight lines outwards, 40 kpc in its 100 million years. */
+const sheet = (of: "host" | "arriving", more: Partial<TailDisc> = {}): TailDisc => ({
+  of,
+  spin: [0, 0, 1],
+  prograde: 1,
+  from_s: T / 8,
+  to_s: T / 8 + 100 * MYR,
+  tick_s: MYR,
+  rings_kpc: [2, 4, 6],
+  spokes: 8,
+  depth_kpc: 0.1,
+  disc_msun: [2e6, 0],
+  holds_msun: [16e5, 0],
+  thrown_msun: 4e5,
+  each_msun: [[1e5, 0], [1e5, 0]],
+  thrown: Array.from({ length: 16 }, (_, i) => (i >= 8 && i < 12 ? 1 : 0)) as (0 | 1)[],
+  paths: [2, 4, 6].flatMap((r) =>
+    Array.from({ length: 8 }, (_, k): TailDisc["paths"][number] => {
+      const [c, s] = [Math.cos((2 * Math.PI * k) / 8), Math.sin((2 * Math.PI * k) / 8)];
+      const far = r === 6 ? 40 : 0;
+      const v = far / (100 * MYR);
+      return [[0, r * c, r * s, 0, v * c, v * s, 0], [100, (r + far) * c, (r + far) * s, 0, v * c, v * s, 0]];
+    }),
+  ),
+  ...more,
+});
+const pulled = (discs: TailDisc[]): GalaxyTails => ({ address: "g", meetings: [{ with: "stays", fate: "survives", ends_s: T / 4, stars_msun: 1e6, passes: [], discs }] });
+
+test("tails: a pulled disc's stars follow its corners, and the light it takes is taken from where it was", () => {
+  const each = 683 * 1e26;
+  const lit = [...parts, { part: "ring", young: { ...per, seen_w: 0 }, old: { ...per, seen_w: 1e26 * 1e8 } }] as unknown as GalaxyLightPart[];
+  const middle_s = T / 8 + 50 * MYR;
+  // The host: only what was thrown out is drawn, and the host's own picture gives up as much.
+  const h = movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("host")]), lit_msun: 1e8, host_msun: () => 1e8 });
+  h.to(middle_s);
+  assert.equal(h.streams.count, 4 * TAILS.thrown);
+  assert.ok(Math.abs(total(h.streams) / (each * 4e5) - 1) < 1e-6, String(total(h.streams)));
+  assert.ok(Math.abs(h.host - (1 - 4e5 / 1e8)) < 1e-12);
+  const out = (i: number) => Math.hypot(h.streams.at[3 * i]!, h.streams.at[3 * i + 1]!);
+  for (let i = 0; i < h.streams.count; i++) assert.ok(out(i) > 3.2 && out(i) < 26.8, `light ${i} at ${out(i)} kpc`);
+  // Played, a light keeps its place among the corners: none moves faster than they do.
+  const before = h.streams.at.slice();
+  h.to(middle_s + MYR);
+  for (let i = 0; i < h.streams.count; i++) assert.ok(near(before.subarray(3 * i), h.streams.at.subarray(3 * i)) < 0.41, `light ${i} jumped`);
+  // Before and after it, nothing.
+  for (const t of [T / 8 - MYR, T / 8 + 101 * MYR]) {
+    h.to(t);
+    assert.deepEqual([h.streams.count, h.host], [0, 1]);
+  }
+  // The arriving galaxy: what its sheet draws, its body does not, coming in and going too.
+  const d = sheet("arriving", { each_msun: [[4e4, 0], [4e4, 0]], shares: [[T / 8, 0.36, 1, 0], [T / 8 + 100 * MYR, 0.36, 1, 0]], strands: [] });
+  const a = movingGalaxy({ ...motion, satellites: [motion.satellites[1]!], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([d]), lit_msun: 1e8, host_msun: () => 1e8 });
+  for (const t of [T / 8 - MYR, T / 8 + 2 * MYR, T / 8 + 4 * MYR, T / 8 + 20 * MYR]) {
+    a.to(t);
+    assert.ok(Math.abs((total(a.dwarfs) + total(a.streams) + total(a.pulled)) / (each * 1e6) - 1) < 1e-6, `${t}: ${total(a.dwarfs)} ${total(a.streams)}`);
+  }
+  assert.ok(tailShown(d, T / 8 + 4 * MYR) > 0.3 && tailShown(d, T / 8 + 4 * MYR) < 0.7, "half in");
+  // Merged since: its stars are in the host's count, so the host gives up what the sheet still draws.
+  const m = movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("arriving", { shares: [[T / 8, 0, 0, 1.6]] })]), lit_msun: 1e8, host_msun: () => 1e8 });
+  m.to(middle_s);
+  assert.ok(Math.abs(total(m.streams) + total(m.pulled) + m.host * each * 1e8 - each * 1e8) < 1e-6 * each * 1e8);
 });
 
 test("today's moment is today's still picture: every torn star's strand lies where the galaxy's light has it", async () => {
