@@ -1,0 +1,1 @@
+{"key": "piqueux2015", "citation": "Piqueux et al. 2015", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/perihelion_tests.rs"], "claims": ["/// 251 (Piqueux et al. 2015), Saturn about 279 (Titan's year shares it,"], "tier": 3}

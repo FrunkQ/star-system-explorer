@@ -12,6 +12,7 @@
 // `place_chain`, GZ2, supplies that). The last rung ends exactly on the bookmark's pose.
 import { REDUCED_FADE_MS } from "./delivery.ts";
 import type { Pose, Vec3 } from "./pose.ts";
+import { constant } from "./sheet.ts";
 import { RUNG_INFO, RUNG_WORDS, fullApproach, rungDrawn, rungRank, RUNGS, type Approach, type FullApproach, type LadderRung } from "./approach.ts";
 
 export const JOURNEY_SCHEMA = "sse.journey/1";
@@ -75,6 +76,9 @@ export interface JourneyAsk {
   /** Where it ends: the bookmark's pose as a width and a direction (`journeyEnd`). Left out: the place's stop. */
   end?: { width_m: number; eye_dir?: Vec3; up?: Vec3 };
   reduced_motion?: boolean;
+  /** The way along the web's strands to the galaxy (the kernel's `home.route`): places in comoving Mpc, evenly spaced,
+   * the way in first and the galaxy last. A journey that starts on the web flies along it first (`travelAt`). */
+  route?: readonly Vec3[] | null;
   /** Which rungs a view can draw. Left out: every rung that is not held (`rungDrawn`). */
   drawn?: (r: LadderRung) => boolean;
 }
@@ -127,7 +131,18 @@ export interface JourneyGap {
   D: number;
   seen: number;
 }
-export type JourneyLeg = { kind: "move"; t0: number; t1: number; w0: number; w1: number; k: number; gaps?: JourneyGap[] } | { kind: "rest"; t0: number; t1: number; w: number };
+/** The flight along the web's strands before the zoom (Alex, 23 Dec 2026). */
+export interface JourneyTravel {
+  /** When it leaves the way in, and when it is over the galaxy: a little into the zoom, so it arrives as the zoom begins. */
+  t0: number;
+  t1: number;
+  /** The way, smoothed, from the galaxy (the last place, 0), Mpc. */
+  way: Vec3[];
+  length_mpc: number;
+  /** Which way the cinematic path comes round at the end: the shorter. */
+  turn: 1 | -1;
+}
+export type JourneyLeg = { kind: "travel"; t0: number; t1: number; w0: number; w1: number } | { kind: "move"; t0: number; t1: number; w0: number; w1: number; k: number; gaps?: JourneyGap[] } | { kind: "rest"; t0: number; t1: number; w: number };
 /** How many factors of ten of ordinary travel a gap between two rungs takes (GZB1): about a second at stately pace. */
 export const GAP_SEEN_DECADES = 0.5;
 /** A move's factors of ten as travelled in time (gaps shrunk to their `seen`), from real ones, and back. */
@@ -174,6 +189,8 @@ export interface JourneyPlan {
   /** The last leg is the kernel's flown descent (ends "landing" to a site): the player replaces it (GZ3). */
   landing: boolean;
   notes: JourneyNote[];
+  /** The flight along the web's strands, where there is one. */
+  travel?: JourneyTravel;
   /** Per entry, the camera's directions through time (journeyAt reads them). */
   keys: Key[][];
 }
@@ -193,6 +210,10 @@ export interface JourneyCamera {
   /** Where the target sits off the picture's middle, right and up, as parts of the picture's width (a cinematic path
    * only). Left out: in the middle. */
   pan?: [number, number];
+  /** On the flight along the web's strands: how far the place the camera looks at still is from the galaxy, Mpc. */
+  off_mpc?: Vec3;
+  /** On that flight, the side the strands' soft slice faces: it holds the way ahead, not just the place looked at. */
+  slice?: Vec3;
 }
 
 /** The journey at one moment. */
@@ -451,6 +472,11 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
   const legs: JourneyLeg[] = [];
   const stops: JourneyStop[] = [];
   const seams: JourneySeam[] = [];
+  const travel = from === "web" && a.from !== "here" && entries.length > 1 && !reduced && !short ? travelOf(ask.route, entries[0]!.aim.good ?? DEFAULT_GOOD) : null;
+  /** The flight's length at stately pace, s, and how wide it is flown. */
+  const travelS = travel ? travelSeconds(travel.length_mpc) : 0;
+  const flyW = Math.min(startW, Math.max(TRAVEL_WIDTH_M, (seamW[0] ?? 0) * 10 ** (SEAM_FADE_DECADES + 0.1)));
+  let travel_k = 0;
   const holdOf = (stop: boolean) => (stop ? (a.go_on === "press" ? null : a.go_on.after_s) : 0);
   let t = 0;
   if (reduced) {
@@ -480,7 +506,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     const rests = ways.map((w, i) => (w.rest ? i : -1)).filter((i) => i >= 0);
     const runs = rests.slice(1).map((r, j) => {
       const from = rests[j]!;
-      const w0 = ways[from]!.w;
+      const w0 = j === 0 && travel ? flyW : ways[from]!.w;
       const D = Math.abs(lg(ways[r]!.w / w0));
       // The gaps this run crosses, in factors of ten from its start.
       const gaps: JourneyGap[] = [];
@@ -493,7 +519,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
       }
       return { from, to: r, D, gaps, De: effOf(gaps, D) };
     });
-    const unit = runs.reduce((s, r) => s + unitTime(r.De), 0);
+    const unit = runs.reduce((s, r) => s + unitTime(r.De), 0) + (travel ? travelS / 2 : 0);
     const kOf = () => {
       if (typeof a.pace === "object") return unit > 0 ? a.pace.total_s / unit : 0;
       if (a.pace === "short") return unit > 0 ? (SHORT_RUNG_S * Math.max(1, n - 1)) / unit : 0;
@@ -509,8 +535,15 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
       t += hold ?? 0;
     };
     restAt(0);
+    if (travel) {
+      travel_k = k;
+      const dur = (travelS / 2) * k;
+      ((travel.t0 = t), (travel.t1 = t + dur));
+      legs.push({ kind: "travel", t0: t, t1: t + dur, w0: startW, w1: flyW });
+      t += dur;
+    }
     for (const run of runs) {
-      const w0 = ways[run.from]!.w;
+      const w0 = run.from === 0 && travel ? flyW : ways[run.from]!.w;
       const w1 = ways[run.to]!.w;
       const dur = unitTime(run.De) * k;
       const at = (p: number) => t + timeOf(run.De, effOf(run.gaps, Math.max(0, Math.min(run.D, p)))) * k;
@@ -531,6 +564,10 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     }
   }
   const total = t;
+  if (travel) {
+    // On into the zoom by its own easing-in, so the one never stops before the other starts; over before the first seam.
+    travel.t1 = Math.min(travel.t1 + 2 * R * travel_k, seams[0]?.fade[0] ?? total);
+  }
   // Seam windows stay inside the journey, so the first and last frames show one view.
   for (const s of seams) {
     const len = s.fade[1] - s.fade[0];
@@ -545,7 +582,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     const sOut = seams.find((s) => s.from_entry === i);
     return { rung: e.rung, side: e.side, ...(e.aim.target ? { target: e.aim.target } : {}), stop_m: stopW[i]!, t_in: sIn ? sIn.fade[0] : 0, t_out: sOut ? sOut.fade[1] : total };
   });
-  const plan: JourneyPlan = { schema: JOURNEY_SCHEMA, approach: a, from, path, legs, stops, seams, total_s: total, reduced, landing: a.ends === "landing" && to === "site", notes, keys: [] };
+  const plan: JourneyPlan = { schema: JOURNEY_SCHEMA, approach: a, from, path, legs, stops, seams, total_s: total, reduced, landing: a.ends === "landing" && to === "site", notes, ...(travel ? { travel } : {}), keys: [] };
   plan.keys = entries.map((e, i) => {
     const good = e.aim.good ?? DEFAULT_GOOD;
     const up = e.aim.up ?? DEFAULT_UP;
@@ -568,7 +605,7 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
 /** The first time in [t0, t1] the picture's width is w (to within a hundredth of a factor of ten), or null. */
 function crossing(plan: JourneyPlan, w: number, t0: number, t1: number): number | null {
   for (const l of plan.legs) {
-    if (l.t1 < t0 || l.t0 > t1) continue;
+    if (l.t1 < t0 || l.t0 > t1 || l.kind === "travel") continue;
     if (l.kind === "rest") {
       if (Math.abs(lg(l.w / w)) < 0.01) return Math.max(l.t0, t0);
       continue;
@@ -591,6 +628,8 @@ export function widthAt(plan: JourneyPlan, t: number): number {
   const l = found ?? plan.legs[0]!;
   if (l.kind === "rest") return l.w;
   if (tt >= l.t1) return l.w1;
+  // Down to the strand over the flight's first part, then level.
+  if (l.kind === "travel") return l.w0 * (l.w1 / l.w0) ** smooth((tt - l.t0) / (l.t1 - l.t0) / TRAVEL_DOWN);
   const D = Math.abs(lg(l.w1 / l.w0));
   const p = realOf(l.gaps, travelled(effOf(l.gaps, D), (tt - l.t0) / l.k));
   return l.w0 * 10 ** (l.w1 < l.w0 ? -p : p);
@@ -616,6 +655,81 @@ const smooth = (x: number) => {
   const c = Math.max(0, Math.min(1, x));
   return c * c * (3 - 2 * c);
 };
+
+// --- the flight along the strands (GZM2) -------------------------------------------------------------------------
+// Alex, 23 Dec 2026: "travelling and zooming along the filament to reach the right point before zooming in would look
+// awesome". The place the camera looks at goes along the kernel's way, from the way in to the galaxy, while the camera
+// follows behind and above it; over the last part it comes round to where the zoom starts. Straight keeps one heading, from
+// end to end; cinematic takes the way's own bends and goes lower. An artist's choice of numbers, not physics.
+/** How wide the flight is flown, m: narrow enough for the strands to go by. */
+export const TRAVEL_WIDTH_M = 55e6 * constant("pc");
+/** The share of the flight spent coming down to that. */
+const TRAVEL_DOWN = 0.5;
+/** Its length at stately pace, s: so long and so much for each Mpc, no more than the last. */
+export const TRAVEL_S = { least: 6, per_mpc: 0.09, most: 16 } as const;
+const travelSeconds = (mpc: number) => Math.min(TRAVEL_S.most, TRAVEL_S.least + TRAVEL_S.per_mpc * mpc);
+/** Where the camera starts to come round to the zoom's own line of sight, as a share of the flight. */
+const TRAVEL_ROUND = 0.4;
+/** How much lower the cinematic path skims, radians. */
+const TRAVEL_DIP = 0.26;
+/** How far ahead and behind the cinematic path reads its heading, as a share of the way. */
+const TRAVEL_AHEAD = 0.18;
+
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const wrapped = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** The turn about the pole a camera behind a heading has; null for a heading (nearly) along the pole. */
+const behind = (h: Vec3): number | null => (Math.hypot(h[0], h[1]) < 0.15 * Math.hypot(h[0], h[1], h[2]) ? null : Math.atan2(-h[1], -h[0]));
+
+function travelOf(route: readonly Vec3[] | null | undefined, good: Vec3): JourneyTravel | null {
+  if (!route || route.length < 2) return null;
+  const end = route[route.length - 1]!;
+  let way = route.map((p) => sub(p, end));
+  // Bends finer than the camera should follow are taken out; the ends hold.
+  for (let k = 0; k < 2; k++) way = way.map((p, i) => (i === 0 || i === way.length - 1 ? p : ([0, 1, 2].map((q) => (way[i - 1]![q]! + 2 * p[q]! + way[i + 1]![q]!) / 4) as unknown as Vec3)));
+  let length_mpc = 0;
+  for (let i = 1; i < way.length; i++) length_mpc += Math.hypot(...sub(way[i]!, way[i - 1]!));
+  if (!(length_mpc > 0)) return null;
+  const az = Math.atan2(good[1], good[0]);
+  const round = wrapped(az - (behind(sub(way[way.length - 1]!, way[0]!)) ?? az));
+  return { t0: 0, t1: 0, way, length_mpc, turn: round > 0 ? -1 : 1 };
+}
+
+/** The way at a share s of it (0 the way in, 1 the galaxy): a smooth curve through its places (Catmull-Rom). */
+function wayAt(way: readonly Vec3[], s: number): Vec3 {
+  const n = way.length - 1;
+  const x = Math.max(0, Math.min(1, s)) * n;
+  const i = Math.min(n - 1, Math.floor(x));
+  const f = x - i;
+  const [p1, p2] = [way[i]!, way[i + 1]!];
+  const p0 = way[i - 1] ?? p1;
+  const p3 = way[i + 2] ?? p2;
+  return [0, 1, 2].map((q) => p1[q]! + 0.5 * f * (p2[q]! - p0[q]! + f * (2 * p0[q]! - 5 * p1[q]! + 4 * p2[q]! - p3[q]! + f * (3 * (p1[q]! - p2[q]!) + p3[q]! - p0[q]!)))) as unknown as Vec3;
+}
+
+/** The camera on the flight: `dir` is the zoom's own line of sight, `yaw` how much of its turn is the cinematic swing's. */
+function travelling(plan: JourneyPlan, t: number, dir: Vec3, yaw: number, swing: number): { dir: Vec3; up: Vec3; off_mpc: Vec3; slice: Vec3 } | null {
+  const v = plan.travel;
+  if (!v || t >= v.t1) return null;
+  const x = Math.max(0, (t - v.t0) / (v.t1 - v.t0));
+  // Off gently, steady, and gently in.
+  const r = 0.25;
+  const s = x < r ? (x * x) / (2 * r * (1 - r)) : x > 1 - r ? 1 - (1 - x) ** 2 / (2 * r * (1 - r)) : (x - r / 2) / (1 - r);
+  const off_mpc = wayAt(v.way, s);
+  const chord = sub(v.way[v.way.length - 1]!, v.way[0]!);
+  const az = Math.atan2(dir[1], dir[0]);
+  const way = behind(chord) ?? wrapped(az - yaw);
+  const here = behind(sub(wayAt(v.way, s + TRAVEL_AHEAD), wayAt(v.way, s - TRAVEL_AHEAD)));
+  const bend = here === null ? 0 : wrapped(here - way) * swing;
+  const b = smooth((x - TRAVEL_ROUND) / (1 - TRAVEL_ROUND));
+  // The swing's share is added after the turn is measured, so changing the path on the way never sends it the other way round.
+  const a = way + bend + b * (wrapped(az - yaw - way) + yaw - bend);
+  const el = Math.asin(Math.max(-1, Math.min(1, dir[2]))) - TRAVEL_DIP * swing * Math.sin(Math.PI * x) ** 2;
+  const d: Vec3 = [Math.cos(el) * Math.cos(a), Math.cos(el) * Math.sin(a), Math.sin(el)];
+  // The slice lies along the way, turned toward the eye, and comes to face it as the camera comes round.
+  const c = norm(chord);
+  const k = dot(d, c);
+  return { dir: d, up: squareUp([0, 0, 1], d), off_mpc, slice: slerp([d[0] - k * c[0], d[1] - k * c[1], d[2] - k * c[2]], d, b) };
+}
 
 // --- the cinematic path (GZM1) -----------------------------------------------------------------------------------
 // The straight zoom, swung: the same widths at the same times, with the camera coming round the destination, rising
@@ -674,7 +788,7 @@ function swingAt(plan: JourneyPlan, t: number, amount: number): Swing | null {
   const ease = (p: number) => smooth(1 - p);
   const sin = Math.sin(Math.PI * drift.p);
   return {
-    yaw: SWING_YAW * turn.size * ease(turn.p),
+    yaw: (plan.travel?.turn ?? 1) * SWING_YAW * turn.size * ease(turn.p),
     tilt: SWING_TILT * turn.size * Math.sin(2 * Math.PI * turn.p) * Math.min(1, 4 * ease(turn.p)),
     pan: [SWING_DRIFT[0] * drift.size * sin * sin * Math.sin(2 * Math.PI * drift.p), SWING_DRIFT[1] * drift.size * sin * sin],
   };
@@ -709,7 +823,8 @@ export function journeyAt(plan: JourneyPlan, t: number, swing = plan.approach.pa
     const e = plan.path[entry]!;
     const aim = aimAt(plan, entry, tt, width);
     const { dir, up } = sw ? swung(aim.dir, aim.up, sw) : aim;
-    return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity, ...(pan ? { pan } : {}) };
+    const fly = e.rung === "web" ? travelling(plan, tt, dir, sw?.yaw ?? 0, swing) : null;
+    return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity, ...(pan ? { pan } : {}), ...(fly ? { eye_dir: fly.dir, up: fly.up, off_mpc: fly.off_mpc, slice: fly.slice } : {}) };
   };
   const seam = plan.seams.find((s) => tt > s.fade[0] && tt < s.fade[1]);
   // Across a gap each view holds at its own edge (the one above at its floor, the one below at its widest).
@@ -718,7 +833,7 @@ export function journeyAt(plan: JourneyPlan, t: number, swing = plan.approach.pa
   const views = seam ? [cam(seam.to_entry, inW, 1), cam(seam.from_entry, outW, 1 - smooth((tt - seam.fade[0]) / (seam.fade[1] - seam.fade[0])))] : [cam(front, w, 1)];
   const stop = plan.stops.find((s) => tt >= s.t - 1e-9 && tt <= s.t + (s.hold_s ?? 0) + 1e-9) ?? null;
   const leg = plan.legs.find((l) => tt >= l.t0 && tt < l.t1);
-  const moving = !stop && leg?.kind === "move";
+  const moving = !stop && !!leg && leg.kind !== "rest";
   const a = plan.approach;
   const hud = a.hud === "viewer" ? null : a.hud === "always" ? true : a.hud === "never" ? false : !!stop;
   const words = stop ? a.words : "none";

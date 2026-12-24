@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `crates/sse-surface/src/lib.rs` `keeps_one_face`, `HELD_TURN` = 0.5 % and `SAME_TURN` = 2 % (CT5) | A world whose known turn is within 0.5 % of 3:2, 2:1, 5:2 or 3:1 with its orbit, on any orbit that is not round, counts as held there and not locked | Mercury is held at 3:2 (Goldreich and Peale 1966, AJ 71, 425) and sits within 0.01 % of it. No other Solar System world comes near one | The world's own lopsidedness (B - A)/C against the tide's torque at its eccentricity, which says whether a resonance can hold and how likely the capture was | Reads a measured state; never predicts that a world will be caught |

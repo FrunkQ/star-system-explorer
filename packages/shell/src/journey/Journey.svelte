@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -105,7 +105,9 @@
   // round the system's place; the whole galaxy where the system has no place in it), the room's first screen no wider
   // than its camera reaches. The widths between are crossed in one cross-fade, never a picture blown up past itself.
   const down = $derived(ROOM.length && system ? { galaxy: { floor_m: closeIn ? HANDOVER_END_M : RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: roomWidest ?? ROOM_WIDEST_M } } : undefined);
-  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
+  /** The way along the web's strands to the galaxy, once the web is read (it is before the journey can leave its start). */
+  let route = $state.raw<Vec3[] | null>(null);
+  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(route ? { route } : {}), ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
   let t = $state(0);
@@ -327,6 +329,14 @@
   const GALAXY_M = 3e4 * constant("pc");
   const toGalaxy = $derived(!goes || (!handover && RUNGS.indexOf(to) <= RUNGS.indexOf("galaxy")));
   const goal = $derived(toGalaxy ? { name: galaxy, within: "", size_m: GALAXY_M } : { name: goes!.name, within: [goes!.within, galaxy].filter(Boolean).join(", "), size_m: goes!.size_m || (handover || !plan ? 0 : widthAt(plan, plan.total_s) / 2) });
+  /** What the start's caption says Zoom in will do. */
+  const goesWords = $derived.by(() => {
+    if (!plan) return "";
+    const last = plan.path.at(-1)!.rung;
+    const ours = galaxy === "Our galaxy" ? "our galaxy" : galaxy;
+    if (plan.travel && last === "galaxy" && !handover) return `fly along the strands to ${ours}`;
+    return `${plan.travel ? `fly along the strands to ${ours}, then ` : ""}travel down to ${handover ? "the place" : RUNG_WORDS[last].toLowerCase()}`;
+  });
   let roomEl = $state<HTMLDivElement | null>(null);
   let roomBox = $state.raw<ReturnType<NonNullable<JourneyRoom["box"]>>>(null);
   $effect(() => {
@@ -343,8 +353,11 @@
     const rm = roomBox && el ? { x: roomBox.at[0] - el.left, y: roomBox.at[1] - el.top, px: roomBox.h } : sq;
     const mix = (a: number, b: number) => a + (b - a) * roomy;
     const px = mix(sq.px, rm.px);
-    const x = mix(sq.x, rm.x) + frame.at[0] * px;
-    return { x, y: mix(sq.y, rm.y) - frame.at[1] * px, shows: markShows(goal.size_m, frame.width_m, px), flip: x > box * 0.62 };
+    // On the flight along the strands the galaxy is ahead, not in the middle: where it is, or the edge it lies beyond.
+    const go = v.length === 1 ? webGoalAt(turned(v[0]!)!, WEB_CUBE_FOV) : null;
+    const at = go?.at ?? frame.at;
+    const x = mix(sq.x, rm.x) + at[0] * px;
+    return { x, y: mix(sq.y, rm.y) - at[1] * px, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : goal.within, shows: markShows(goal.size_m, frame.width_m, px), flip: x > box * 0.62 };
   });
 
   // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
@@ -395,7 +408,7 @@
   const waitLine = $derived(plan && !allReady ? (void clock, journeyWaitLine(plan, ready, times, reading !== undefined ? performance.now() - (began[reading] ?? performance.now()) : 0)) : null);
   const gettingReady = $derived(!allReady && atStop && t === 0 && !done);
   // The web's camera turned by the start's slow turn.
-  const turned = (c: JourneyCamera | null): JourneyCamera | null => (c && turn !== 0 ? { ...c, eye_dir: turnedAboutUp(c.eye_dir, turn) } : c);
+  const turned = (c: JourneyCamera | null): JourneyCamera | null => (c && turn !== 0 ? { ...c, eye_dir: turnedAboutUp(c.eye_dir, turn), ...(c.slice ? { slice: turnedAboutUp(c.slice, turn) } : {}) } : c);
 </script>
 
 <svelte:window onkeydown={key} />
@@ -441,7 +454,7 @@
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
-              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} onready={readyOf(i)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
+              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
             {:else if e.rung === "galaxy"}
               <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={camFor(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
@@ -454,7 +467,7 @@
         {#if frame?.stop && atStop}
           <div class="caption" data-journey-caption>
             <b>{RUNG_WORDS[frame.rung]}</b>
-            <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : `Press Zoom in, or Space, to travel down to ${handover ? "the place" : RUNG_WORDS[plan.path.at(-1)!.rung].toLowerCase()}.`) : "Press Go on to travel on."}</span>
+            <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : `Press Zoom in, or Space, to ${goesWords}.`) : "Press Go on to travel on."}</span>
             {#if waitLine && t === 0}<span class="wait" data-journey-wait>{waitLine}</span>{/if}
           </div>
         {/if}
@@ -464,7 +477,7 @@
         {/if}
       </div>
     {/if}
-    {#if markAt}<JourneyMark {...markAt} name={goal.name} within={goal.within} />{/if}
+    {#if markAt}<JourneyMark {...markAt} name={goal.name} />{/if}
     {#if failed}<p class="say" role="alert">{failed}<ReportThis error={failed} /></p>{/if}
   </div>
   <!-- GZ-F1b: the dip through the page's ground while the room changes screen. -->
