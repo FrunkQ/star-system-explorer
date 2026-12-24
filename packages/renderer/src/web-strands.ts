@@ -65,6 +65,10 @@ export const WEB_STRANDS = {
   stretch: 0.08,
 };
 
+/** Where life is likelier (the HUD's Life) over dark matter and gas: a green mist wherever planets safe from supernovae
+ * are many, gathered in cells this wide, and a brighter core on each galaxy that holds them. A mark, not light. */
+export const WEB_LIFE = { colour: "#4dff9a", cell_mpc: 5, mist: 0.9, core_mpc: 0.9, grey: 0.09 };
+
 export const WEB_STRANDS_REFS = ["Vogelsberger et al. 2014, MNRAS 444, 1518: the Illustris simulation, whose prints lay dark matter in blue and gas in orange"];
 
 /** A layer ready for the GPU and its meter: emitters as gpu-light-cloud.ts takes them, `rgb` the colour times the column
@@ -205,6 +209,29 @@ export function strandCloud(s: WebStrands, haloes: readonly { position: readonly
     if (g.log_k >= Math.log10(WEB_STRANDS.gas_from_k)) for (const [share, wide] of WEB_STRANDS.gas_balls) gas.put(x * shrink, y * shrink, z * shrink, Math.max(wide * edge, bead(WEB_STRANDS.bead.gas)), mark * share * w, gasAt(g.log_k - (wide > 1 ? 0.3 : 0)));
   }
   return { dark: dark.done(), gas: gas.done(), parcels, haloes: count, halo_share };
+}
+
+/** The Life mark as a third layer, by the stars whose planets are safe (Suns), about the centre of a cube `extent` Mpc
+ * across, times `shrink`. */
+export function lifeLayer(centre: readonly number[], extent: number, haloes: readonly { position: readonly number[]; stars_msun: number; safe_share: number }[], shrink = 1): StrandLayer {
+  const cells = new Map<string, [number, number, number, number]>();
+  const out = new Laying(2 * haloes.length);
+  const c = lin(WEB_LIFE.colour);
+  for (const h of haloes) {
+    const p = [0, 1, 2].map((q) => h.position[q]! - centre[q]!) as [number, number, number];
+    // Let go toward the faces, as the strands are.
+    const near = Math.max(0, Math.min(1, (extent / 2 - Math.max(...p.map(Math.abs))) / (WEB_STRANDS.edge * extent)));
+    const safe = h.stars_msun * h.safe_share * near;
+    if (!(safe > 0)) continue;
+    out.put(p[0] * shrink, p[1] * shrink, p[2] * shrink, WEB_LIFE.core_mpc * shrink, safe * (1 - WEB_LIFE.mist), c);
+    const k = p.map((x) => Math.floor(x / WEB_LIFE.cell_mpc)).join();
+    const at = cells.get(k) ?? [0, 0, 0, 0];
+    for (let q = 0; q < 3; q++) at[q]! += p[q]! * safe;
+    at[3] += safe;
+    cells.set(k, at);
+  }
+  for (const [x, y, z, m] of cells.values()) out.put((x / m) * shrink, (y / m) * shrink, (z / m) * shrink, WEB_LIFE.cell_mpc * 0.7 * shrink, m * WEB_LIFE.mist, c);
+  return out.done();
 }
 
 /** How deep the soft slice of a cube `extent` Mpc across is, one sigma, Mpc. */

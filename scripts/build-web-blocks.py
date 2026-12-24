@@ -168,8 +168,32 @@ atoms.append(atom(
     "The thermal Sunyaev-Zel'dovich effect: y = ∫ σ_T n_e k T/(m_e c²) dl along the line of sight. Summed over area, a lump of gas counts its electrons times their temperature. It measures the gas's pressure, not its glow.",
     ex, constants={"st": "sheet/sigma_T", "mp": "sheet/m_p", "me": "sheet/m_e", "c": "sheet/c", "k": "sheet/k_B"}))
 
+# 5. How many of a galaxy's habitable planets supernovae leave alone.
+REF = 1.65 / 6.08e10 / 31557600.0
+DAY15 = "Dayal, P. et al. 2015, ApJL 810, L2: the quest for cradles of life, using the fundamental metallicity relation to hunt for the most habitable type of galaxy; habitable planets go with a galaxy's stars and fall with the supernovae for each of them. doi:10.1088/2041-8205/810/1/L2"
+LN15 = "Licquia, T. C. and Newman, J. A. 2015, ApJ 806, 96: the Milky Way holds 6.08 × 10¹⁰ M☉ of stars and forms 1.65 M☉ a year. doi:10.1088/0004-637X/806/1/96"
+YR = 31557600.0
+ex = [dict(M=M * MSUN, R=R * MSUN / YR, r=REF, p=M / YR * YR * REF / (M * REF + R / YR)) for M, R in [(6.08e10, 1.65), (1e11, 0.1), (1e9, 1.0)]]
+atoms.append(atom(
+    "sse.web.safe_share",
+    [("web.star_mass", "M"), ("web.star_rate", "R")],
+    [("web.safe_share", "p")],
+    [par("half_safe_rate", "r", REF, [1e-20, 1e-16], "stars formed each second for each unit of stars at which half the habitable planets are safe: the Milky Way's (Licquia and Newman 2015)")],
+    [DAY15, LN15],
+    "p = 1 / (1 + (R / M) / r)",
+    "How many of a galaxy's habitable planets supernovae leave alone",
+    "p = M * r / (M * r + R)",
+    {"M": port("web.star_mass", "kg", "mass of the galaxy's stars"),
+     "R": port("web.star_rate", "kg s-1", "mass of stars it forms each second"),
+     "r": port("model.half_safe_rate", "s-1", "star formation for each unit of stars at which half are safe")},
+    {"p": port("web.safe_share", "1", "share of its habitable planets left alone")},
+    {"text": "Dayal et al. 2015, ApJL 810, L2", "doi": "10.1088/2041-8205/810/1/L2", "where": "habitable planets fall with the supernovae for each star; the half-way rate is ours, set at the Milky Way's"},
+    "Big stars die young, in explosions that can strip the air of worlds nearby. A galaxy making lots of new stars has many explosions. A quiet galaxy with a lot of old stars gives life more places to last.",
+    "Supernova rate follows star formation, so the danger to each star goes as the specific star formation rate. The share falls as one over one plus that rate over the Milky Way's: half are safe at our own rate. Metallicity is left out (Buchhave et al. 2012: small planets form at every metallicity). It says where life is likelier, never where life is.",
+    ex))
+
 d = {"format": "sse.formulas/1", "family": "sse.web",
-     "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+     "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), and where life is likelier (V9w7). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
      "atoms": atoms}
 text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
 if "--check" in sys.argv:

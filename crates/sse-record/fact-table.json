@@ -337,6 +337,7 @@
     {"id": "thing.key_version", "shape": "number", "unit": "1", "stability": "settled", "describes": "version of its key", "owner": "collapse engine"},
     {"id": "thing.level", "shape": "text", "stability": "settled", "describes": "which collapse level a thing is", "owner": "collapse engine"},
     {"id": "time.j2000_from_present", "shape": "number", "unit": "s", "on": ["star"], "stability": "settled", "describes": "J2000.0 TT in seconds after the universe's present (0 for the real Sol)", "owner": "time pipeline"},
+    {"id": "universe.home_entry_mpc", "shape": "list", "on": ["u"], "stability": "internal", "describes": "where on the cosmic web the Grand Zoom sets out from, comoving Mpc"},
     {"id": "universe.home_halo", "shape": "ref", "on": ["u"], "stability": "internal", "describes": "the home galaxy's halo"},
     {"id": "v3.**", "shape": "any", "stability": "internal", "describes": "a V3 field the importer kept but nothing reads yet"},
     {"id": "vent.kind", "shape": "choice", "on": ["feature"], "stability": "settling", "describes": "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet", "owner": "collapse engine"},

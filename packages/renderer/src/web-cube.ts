@@ -216,6 +216,8 @@ export function webGlow(parcels: number): number {
 
 /** Space behind True, as the GPU path draws it (gpu.ts clears to black for `space`). */
 export const SPACE_CSS = "rgb(0, 0, 0)";
+/** What is drawn on space to point at a place (rings, a way, a name), whatever the theme. */
+export const SPACE_MARK_CSS = "rgb(255, 255, 255)";
 
 /**
  * Light from haloes (V9w): the kernel's galaxies in the same cube (`web_slice` with `cube` and `haloes`), G2's haloes
@@ -228,6 +230,8 @@ export interface WebGalaxyData {
   stars_msun: number;
   sfr_msun_yr: number;
   quenched: boolean;
+  /** The share of its habitable planets supernovae leave alone: the kernel's (block `sse.web.safe_share`). */
+  safe_share: number;
 }
 
 /** One group of galaxies drawn alike: a colour and a strength (the GPU path takes one of each per group). */

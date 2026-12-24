@@ -37,6 +37,7 @@ pub mod strands;
 pub mod structure;
 pub mod web;
 pub mod web_light;
+pub mod web_route;
 
 pub use birth::SystemBirth;
 pub use model::PatchModel;

@@ -9,7 +9,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
-  import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sayNumber, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands, type HomeGalaxy } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -104,6 +104,7 @@
   // Where the strands are read round: it follows the camera as it slides, by whole parcels, so the same matter is drawn.
   let strandsAt = $state.raw<[number, number, number]>([0, 0, 0]);
   const placeStrands = (to: [number, number, number]) => {
+    middle = to;
     const side = Number(extent) * STRANDS_OVER;
     if (Math.hypot(...to.map((x, i) => x - strandsAt[i]!)) < 0.08 * side && to.some((x) => x !== 0)) return;
     const cell = side / STRANDS_N;
@@ -131,6 +132,45 @@
     });
   });
   const matterHaloes = $derived(strandHaloes && strands && strandHaloes.extent === strands.extent && strandHaloes.centre.every((c, i) => c === strands!.centre[i]) && Math.abs(strandHaloes.t_gyr - strands.t_gyr) < 1e-6 ? strandHaloes : null);
+  // Picking a home from the web (V9w7; Alex, 23 Dec 2026: "identify areas that will have galaxies suitable for life so those
+  // can be selected to start determining the home galaxy"): press a galaxy, or one of the likeliest here, and make it home.
+  let home = $state.raw<HomeGalaxy | null>(null);
+  let chosen = $state<string | null>(null);
+  let homeNote = $state<string | null>(null);
+  // With the way there along the strands, from the place on the web the campaign keeps as its way in.
+  const readHome = () => ctx.session.homeGalaxy(true).then((r) => void (r.ok && (home = r.home)));
+  void untrack(readHome);
+  // The place in the middle of the picture now, and where this visit came in.
+  let middle = $state.raw<[number, number, number]>([0, 0, 0]);
+  const canMakeHome = $derived(ctx.workspace.mode === "edit" && ctx.session.seat.authority === "gm");
+  const listedHere = $derived((matterOn ? matterHaloes : galaxies)?.galaxies ?? []);
+  const one = $derived(listedHere.find((g) => g.address === chosen) ?? null);
+  const safeStars = (g: { stars_msun: number; safe_share: number }) => g.stars_msun * g.safe_share;
+  const likeliest = $derived.by(() => {
+    if (!turned) return [];
+    const by = [...listedHere].sort((a, b) => safeStars(b) - safeStars(a));
+    return [
+      { words: "Quiet, with old stars", list: by.filter((g) => g.quenched).slice(0, 3) },
+      { words: "Still making stars, as the Milky Way is", list: by.filter((g) => !g.quenched).slice(0, 3) },
+    ].filter((k) => k.list.length);
+  });
+  const pick = (address: string | null) => ((chosen = address), (homeNote = null), address && (cardOpen = true));
+  async function makeHome(address: string) {
+    homeNote = null;
+    const r = await ctx.session.setHome(address, home?.entry_mpc ?? [0, 0, 0]);
+    if (r.ok) await readHome();
+    else homeNote = r.message;
+  }
+  async function startHere() {
+    homeNote = null;
+    const r = await ctx.session.setHome(home?.by === "gm" ? home.halo : null, [...middle]);
+    if (r.ok) await readHome();
+    else homeNote = r.message;
+  }
+  function openChart(address: string) {
+    ctx.workspace.select(address);
+    canvas?.dispatchEvent(new CustomEvent("sse:explore", { bubbles: true, detail: { section: "galaxy" } }));
+  }
   const space = $derived(cube ? cubeShares(cube.volume) : null);
   // Slices, cubes and galaxies already grown are kept by the session's node store (UR3).
   async function slice(e: string, s: number): Promise<WebSlice | string> {
@@ -319,7 +359,7 @@
     {#if turned}
       {#if cube}
         <div class="frame3d">
-          <Web3D {cube} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
+          <Web3D {cube} {chosen} home={home?.halo ?? null} route={matterOn && !busy && step === STEPS.length - 1 ? (home?.route ?? null) : null} onpick={pick} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
         </div>
       {:else}
         <p class="note">Growing the cube…</p>
@@ -356,6 +396,42 @@
       <p class="lede" data-lede>
         {#if web}{web.t_gyr >= web.now_gyr - 0.05 ? "Today" : `${tWords(web.t_gyr)} after the Big Bang`} (redshift {zWords(web.z)}): {whole ? "every strand round home" : "a slice"} {web.slice.extent} megaparsecs across, about {sci(web.slice.extent * 3.2616)} million light years.{:else if failed}<span data-failed>{failed}</span>{:else}Growing the web…{/if}
       </p>
+      {#if one}
+        <h4>This galaxy</h4>
+        <dl data-web-galaxy={one.address}>
+          <div><dt>Planets safe from supernovae<small>of those that could host life</small></dt><dd data-safe-share>{Math.round(one.safe_share * 100)}%</dd></div>
+          <div><dt>Stars<small>Suns</small></dt><dd>{sci(one.stars_msun)}</dd></div>
+          <div><dt>New stars<small>Suns a year</small></dt><dd>{one.sfr_msun_yr < 0.01 ? "almost none" : sayNumber(one.sfr_msun_yr, 2)}</dd></div>
+          <div><dt>Dark matter and gas round it<small>Suns</small></dt><dd>{sci(one.halo_msun)}</dd></div>
+        </dl>
+        {#if home && one.address === home.halo}
+          <p class="hint" data-is-home>This is home.</p>
+        {:else if canMakeHome}
+          <button type="button" class="act" onclick={() => makeHome(one!.address)} data-make-home>Make this home</button>
+          <p class="hint">The sky, Galaxies nearby and the charts are then read from here.</p>
+        {:else if ctx.session.seat.authority === "gm"}
+          <p class="hint">To make it home, turn to the Edit desk.</p>
+        {/if}
+        {#if homeNote}<p class="hint" role="alert">{homeNote}</p>{/if}
+        <button type="button" class="act" onclick={() => openChart(one!.address)} data-chart-galaxy>Chart this galaxy</button>
+      {/if}
+      {#if home && matterOn}
+        <h4>The way home</h4>
+        <p class="hint" data-web-way={home.route ? "yes" : "no"}>{home.route ? "The dotted line follows the strands from where you came in to home." : home.entry_mpc ? "Home is too near the way in for a journey along the strands." : "No way in is kept yet: choosing a home keeps one."}</p>
+        {#if canMakeHome}<button type="button" class="act" onclick={startHere} data-web-start-here>Start the way home from the middle of this view</button>{/if}
+      {/if}
+      {#if likeliest.length}
+        <h4>Likeliest for life here</h4>
+        <div class="likely" data-web-likeliest>
+          {#each likeliest as k (k.words)}
+            <p class="hint">{k.words}</p>
+            {#each k.list as g (g.address)}
+              <button type="button" class="act" class:on={g.address === chosen} aria-pressed={g.address === chosen} onclick={() => pick(g.address)}>{sci(g.stars_msun)} Suns · {Math.round(g.safe_share * 100)}% of planets safe</button>
+            {/each}
+          {/each}
+        </div>
+        <p class="hint">Many stars and few supernovae. Tick Life in the HUD to see where they gather.</p>
+      {/if}
       <span class="hint" data-scale-bar={real ? "real" : "readable"}>{real ? "Real: drawn at its size then" : "Readable: comoving, drawn at today's size"}</span>
       <dl>
         {#if turned && space}
@@ -454,6 +530,23 @@
     display: flex;
     flex-wrap: wrap;
     margin-bottom: 8px;
+  }
+  .act {
+    font: inherit;
+    display: block;
+    width: 100%;
+    min-height: 34px;
+    margin: 0 0 4px;
+    padding: 4px 10px;
+    text-align: left;
+    border: 1px solid var(--sse-ink);
+    background: transparent;
+    color: var(--sse-ink);
+    cursor: pointer;
+  }
+  .act.on {
+    background: var(--sse-ink);
+    color: var(--sse-ground);
   }
   .seg button {
     font: inherit;

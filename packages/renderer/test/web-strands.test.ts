@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readGas, strandCloud, strandMeter, WEB_STRANDS } from "../src/web-strands.ts";
+import { lifeLayer, readGas, strandCloud, strandMeter, WEB_STRANDS } from "../src/web-strands.ts";
 import type { WebStrands } from "../../ui-contract/src/index.ts";
 
 const N = 8;
@@ -51,4 +51,10 @@ test("the meter reads the mean column, less out of the slice, and the same by sa
   assert.ok(Math.abs(all / (sum(c.dark.holds) / EXTENT ** 2) - 1) < 0.05, `${all}`);
   const slab = { at: [0, 0, 0] as [number, number, number], toward: [0, 0, -1] as [number, number, number], sigma: 8 };
   assert.ok(strandMeter(c.dark, view, slab) * 4 * Math.PI < 0.5 * all);
+});
+
+test("the life mark holds each galaxy's safe stars once, and none past the faces", () => {
+  const at = (x: number, stars_msun: number, safe_share: number) => ({ position: [x, 0, 0], stars_msun, safe_share });
+  const l = lifeLayer([0, 0, 0], EXTENT, [at(1, 1e11, 0.5), at(2, 1e11, 0), at(EXTENT, 1e11, 1)]);
+  assert.ok(Math.abs(sum(l.holds) / 5e10 - 1) < 1e-6, `${sum(l.holds)}`);
 });

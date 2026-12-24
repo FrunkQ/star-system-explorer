@@ -5072,17 +5072,27 @@ pub enum Request {
     /// GZ12: the universe's home galaxy, one of the web's own catalogued
     /// haloes: the GM's choice (`set_home`) if made, else the halo that best
     /// fits the cosmology pack's home wish, searched cell by cell outward
-    /// from the origin cell. Worked out once per universe; read only.
+    /// from the origin cell. Worked out once per universe; read only. With
+    /// `route` (V9w7): also `route`, the way along the web's strands from the
+    /// remembered entry place to home, 8 to 40 comoving `[x, y, z]` in Mpc
+    /// where the strands are drawn today; null with no entry place, or one
+    /// within 15 Mpc of home.
     #[op(
         medium,
         reads,
         answers = "home_galaxy",
-        edge = "the first time per universe, searches the halo cells round the origin for the best fit to the home wish (1 to 125 cells of big haloes, about 0.005 to 0.4 s native), then kept; read only"
+        edge = "the first time per universe, searches the halo cells round the origin for the best fit to the home wish (1 to 125 cells of big haloes, about 0.005 to 0.4 s native), then kept; `route` adds about 0.1 s; read only"
     )]
-    HomeGalaxy,
+    HomeGalaxy {
+        #[serde(default)]
+        #[ts(optional)]
+        route: Option<bool>,
+    },
     /// GZ12 "Make this home": choose another catalogued halo
     /// (`…/cell:x.y.z/halo:n`) as the universe's home, written as one record
-    /// event; `halo` absent or null returns to the web's own choice. Every
+    /// event; `halo` absent or null returns to the web's own choice. `entry`
+    /// (V9w7): the place on the web the Grand Zoom sets out from, comoving
+    /// Mpc, kept with the choice; absent, the one kept stays. Every
     /// op that reads the campaign's galaxy follows it. GM machine only.
     #[op(
         medium,
@@ -5096,6 +5106,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         halo: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        entry: Option<[f64; 3]>,
     },
     /// GZ13: a system's star slot, the drawn star of the home galaxy it
     /// stands for (given at adoption, or the GM's move), with where it is,
@@ -7693,7 +7706,8 @@ pub enum Response {
         arg: Option<String>,
     },
     /// `home_galaxy`: `{halo, key, cell, mass_msun, position_mpc, neighbour,
-    /// by ("web" or "gm"), fits_wish, why, cells_read, wish, model}`.
+    /// by ("web" or "gm"), fits_wish, why, cells_read, wish, model}`,
+    /// and `entry_mpc` once one is kept, `route` where asked for.
     HomeGalaxy {
         #[ts(type = "unknown")]
         home: serde_json::Value,
