@@ -2821,11 +2821,12 @@ pub enum Request {
         cell: Option<[i64; 3]>,
     },
     /// GE7: what a far galaxy's last collisions left on it, for a small
-    /// picture drawn by rule: a label (`ring`, `starburst`, `shells`,
+    /// picture drawn by rule: a label (`ring`, `tails`, `starburst`, `shells`,
     /// `torn dwarf`, `merger remnant` or `quiet`), and the marks to draw, the
     /// one that names it first, each dated, so a picture of older light fades
     /// them to its own time; and the companions it tore apart whose stars
-    /// show from afar, as soft blobs.
+    /// show from afar, and the tails and bridges heavy ones have pulled out,
+    /// as soft blobs.
     /// It follows only the heavy members of the galaxy's own merger tree, so
     /// it is quicker than its chart and says the same. Read only.
     #[op(
@@ -2855,6 +2856,32 @@ pub enum Request {
         address: String,
         /// Leave out satellites and strands that never held more stars than
         /// this, solar masses.
+        #[serde(default)]
+        #[ts(optional)]
+        over_msun: Option<f64>,
+        /// History edits to preview, as `galaxy_chart` takes them.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        edits: Option<Vec<serde_json::Value>>,
+    },
+    /// GH6: the tails and bridges a galaxy's heavy companions pulled out of
+    /// its disc and their own, for all its time in one read. Each disc is a
+    /// sheet of rings and spokes whose corners each go their own way from
+    /// before the close pass, so a picture can play it at any pace: the stars
+    /// and gas between four corners stay between them. For an arriving
+    /// galaxy it says, date by date, what of its stars is still to be drawn
+    /// as its body and as its strands (`galaxy_motion`). Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "galaxy_tails_read",
+        edge = "the galaxy's growth as its chart has it, kept once grown, then a few hundred test orbits for each heavy companion (about 0.4 s native)"
+    )]
+    GalaxyTails {
+        /// `home`, or a galaxy's halo address.
+        address: String,
+        /// Leave out discs that threw out no more stars than this, solar
+        /// masses.
         #[serde(default)]
         #[ts(optional)]
         over_msun: Option<f64>,
@@ -6858,7 +6885,7 @@ pub enum Response {
         #[ts(type = "unknown")]
         chart: serde_json::Value,
     },
-    /// `galaxy_aftermath`: `{address, label, marks, torn?}`
+    /// `galaxy_aftermath`: `{address, label, marks, torn?, tails?}`
     /// (GE7), each mark as in a galaxy chart's assembly.
     GalaxyAftermathRead {
         #[ts(type = "unknown")]
@@ -6869,6 +6896,13 @@ pub enum Response {
     GalaxyMotionRead {
         #[ts(type = "unknown")]
         motion: serde_json::Value,
+    },
+    /// `galaxy_tails`: `{address, meetings: [{with, fate, ends_s, stars_msun,
+    /// passes, discs}]}` (GH6, galaxy_light.rs `tails`); no meetings where no
+    /// companion was heavy enough.
+    GalaxyTailsRead {
+        #[ts(type = "unknown")]
+        tails: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
     /// shape_kpc, dust, dark, closure, units, references, children?, paths?}`

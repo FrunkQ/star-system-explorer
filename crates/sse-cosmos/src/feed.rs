@@ -25,6 +25,7 @@ use crate::infall::{self, Fate, Grip, Host, OrbitParams, Pass};
 use serde::{Deserialize, Serialize};
 use sse_core::{Address, Draws, Stream};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// How strongly the host answers, and how long its marks last.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -484,6 +485,10 @@ pub struct Assembled {
     /// sent; the scene node's light reads it).
     #[serde(skip)]
     pub satellites: Vec<crate::remains::Satellite>,
+    /// GH6: the pull they all moved in, for the tails they threw out (not
+    /// sent).
+    #[serde(skip)]
+    pub pull: Option<crate::tails::Pull>,
 }
 
 /// The host's running state the feed acts on (galaxy.rs steps it).
@@ -739,7 +744,7 @@ pub struct Fed {
     pub arrivals: Vec<Arrival>,
     pub galaxy: Galaxy,
     /// The pull every member moved in, through time.
-    pub host: Host,
+    pub host: Arc<Host>,
 }
 
 /// A host galaxy fed by its tree (Chart level), with authored edits.
@@ -791,14 +796,16 @@ pub fn evolve_fed(
         members,
         arrivals: arr,
         galaxy,
-        host: pot,
+        host: Arc::new(pot),
     })
 }
 
 /// GH4: give a fed galaxy its components, so its envelope holds the remains
 /// of what it tore apart.
+#[allow(clippy::too_many_arguments)]
 pub fn with_remains(
     fed: &mut Fed,
+    c: &Cosmology,
     gp: &GalaxyParams,
     op: &OrbitParams,
     rings: &crate::rings::RingParams,
@@ -807,10 +814,12 @@ pub fn with_remains(
 ) {
     let comps = crate::remains::components(&fed.members, &fed.host, gp, op, rings, rp, seed);
     crate::remains::name(fed, &comps, op, rp);
-    let sats = crate::remains::satellites(&fed.members, gp, rings, rp, seed);
+    let mut sats = crate::remains::satellites(&fed.members, gp, rings, rp, seed);
+    crate::tails::with_own(&mut sats, &fed.members, c, gp, op, seed);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.components = comps;
         a.satellites = sats;
+        a.pull = Some(crate::tails::Pull(fed.host.clone()));
         a.shapes_with = Some((op.clone(), rp.clone()));
     }
 }
