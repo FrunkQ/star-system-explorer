@@ -59959,6 +59959,20 @@
         "range": null
       },
       {
+        "description": "companion's mass over a galaxy's own, both inside the bright part of its disc",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.companion_mass_ratio",
+        "range": null
+      },
+      {
         "description": "scale height of a galaxy disc's stars",
         "dim": [
           1,
@@ -60155,6 +60169,20 @@
         "range": null
       },
       {
+        "description": "speed of a circular orbit in a galaxy over a companion's speed as it passes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.passing_slowness",
+        "range": null
+      },
+      {
         "description": "how unlike the wished stars and dust a place in a galaxy is, in squared errors: 0 is a match",
         "dim": [
           0,
@@ -60222,6 +60250,20 @@
           0
         ],
         "id": "galaxy.speed_slope",
+        "range": null
+      },
+      {
+        "description": "how far a disc's stars swing in and out after a companion fell through, as a share of their distance from the centre",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.splash_amplitude",
         "range": null
       },
       {
