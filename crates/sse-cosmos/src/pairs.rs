@@ -103,12 +103,14 @@ pub struct Drawn {
 }
 
 /// Separation (au) from period (days) and total mass (M☉), Kepler's third law.
+// plumbing: Kepler's orbit in the pair table's own units
 pub fn a_from_period(p_days: f64, mass: f64) -> f64 {
     let p = p_days / 365.25;
     m::cbrt(mass * p * p)
 }
 
 /// Period (days) from separation (au) and total mass (M☉).
+// plumbing: Kepler's orbit in the pair table's own units
 pub fn period_from_a(a_au: f64, mass: f64) -> f64 {
     365.25 * m::sqrt(a_au * a_au * a_au / mass)
 }
@@ -129,6 +131,11 @@ fn locate(xs: &[f64], x: f64) -> (usize, f64) {
 
 fn lerp(a: f64, b: f64, f: f64) -> f64 {
     a + (b - a) * f
+}
+
+/// A block of the pair laws in force, its first answer.
+fn run(id: &str, x: &[f64]) -> f64 {
+    sse_physics::run(id, x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
 }
 
 impl PairStarts {
@@ -168,6 +175,7 @@ impl PairStarts {
 
     /// Where a primary mass falls among the table's masses (row and share
     /// of the way to the next, in log mass), for `at_row`.
+    // plumbing: reading the pack's table between its rows
     fn mass_row(&self, m1: f64) -> (usize, f64) {
         let lm: Vec<f64> = self.masses.iter().map(|x| m::log10(*x)).collect();
         locate(&lm, m::log10(m1))
@@ -191,6 +199,7 @@ impl PairStarts {
     }
 
     /// Shares of no, one, and two or more companions for a primary mass.
+    // plumbing: reading the pack's table between its rows
     pub fn shares(&self, m1: f64) -> [f64; 3] {
         let lm: Vec<f64> = self.masses.iter().map(|x| m::log10(*x)).collect();
         let (i, f) = locate(&lm, m::log10(m1));
@@ -227,6 +236,7 @@ impl PairStarts {
 
     /// log10 period (days) from one uniform draw: the inverse of the
     /// per-decade frequency's shape at this primary mass, piecewise linear.
+    // plumbing: a draw from the pack's own table, no law of its own
     fn log_period(&self, m1: f64, u: f64) -> f64 {
         let [lo, hi] = self.log_p_range;
         // Fine steps; the shape is linear between the table's columns.
@@ -275,22 +285,11 @@ impl PairStarts {
             .at(&self.twin_excess, &self.log_p, m1, log_p)
             .clamp(0.0, 0.99);
         let (q0, qb, qt) = (self.q_table_min, self.q_break, self.twin_q);
-        // Integral of c x^g from a to b.
-        let int = |g: f64, a: f64, b: f64| -> f64 {
-            if (g + 1.0).abs() < 1e-9 {
-                m::ln(b / a)
-            } else {
-                (m::pow(b, g + 1.0) - m::pow(a, g + 1.0)) / (g + 1.0)
-            }
-        };
-        let inv = |g: f64, a: f64, b: f64, frac: f64| -> f64 {
-            if (g + 1.0).abs() < 1e-9 {
-                a * m::pow(b / a, frac)
-            } else {
-                let (pa, pb) = (m::pow(a, g + 1.0), m::pow(b, g + 1.0));
-                m::pow(pa + frac * (pb - pa), 1.0 / (g + 1.0))
-            }
-        };
+        // RB5: the power law's weight between two ratios and its draw are
+        // blocks; the pieces are joined here.
+        let int = |g: f64, a: f64, b: f64| run("sse.star.mass_ratio_share", &[g, a, b]);
+        let inv =
+            |g: f64, a: f64, b: f64, frac: f64| run("sse.star.mass_ratio_draw", &[g, a, b, frac]);
         // Pieces, each scaled to join the one above at its edge: q^gl above
         // the break (1 at the break), q^gs below it, then the flat-ish tail.
         let c_large = m::pow(qb, -gl);
@@ -331,9 +330,6 @@ impl PairStarts {
     fn closest_a(&self, m_a: f64, m_b: f64) -> f64 {
         let k = |id: &str| sse_physics::constant_or_base(id).expect("a sheet constant");
         let (m_sun, au) = (k("M_sun"), k("au"));
-        let run = |id: &str, x: &[f64]| {
-            sse_physics::run(id, x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
-        };
         let need = |mi: f64, mo: f64| {
             // BE6d: its zero-age size at the Sun's metals (Hurley and Tout).
             let r = run(
@@ -375,17 +371,21 @@ impl PairStarts {
                 a = a.max(self.stable_ratio * inner_apo);
             }
             let p = period_from_a(a, total);
-            let e_max = if p <= self.circular_days {
+            // RB5: block `sse.orbit.pair_eccentricity`.
+            let e = if p <= self.circular_days {
                 0.0
-            } else if inner_apo == 0.0 {
-                (1.0 - self.closest_a(m1, mass) / a).clamp(0.0, 0.95)
             } else {
-                (1.0 - self.stable_ratio * inner_apo / a).clamp(0.0, 0.95)
+                let closest = if inner_apo == 0.0 {
+                    self.closest_a(m1, mass)
+                } else {
+                    self.stable_ratio * inner_apo
+                };
+                let eta = self.at(&self.eta, &self.eta_log_p, m1, m::log10(p));
+                run(
+                    "sse.orbit.pair_eccentricity",
+                    &[closest, a, eta, u(b + 3).max(1e-300)],
+                )
             };
-            let eta = self
-                .at(&self.eta, &self.eta_log_p, m1, m::log10(p))
-                .max(-0.9);
-            let e = e_max * m::pow(u(b + 3).max(1e-300), 1.0 / (eta + 1.0));
             out.push(Drawn {
                 mass_msun: mass,
                 period_days: p,
