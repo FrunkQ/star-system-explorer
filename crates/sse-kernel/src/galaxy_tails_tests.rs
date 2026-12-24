@@ -56,7 +56,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     }
     let r = send(
         &mut k,
-        json!({"op":"galaxy_aftermath","address":"u:h2/cell:0.1.0/halo:2"}),
+        json!({"op":"galaxy_aftermath","address":"u:h2/cell:2.0.-1/halo:0"}),
     );
     assert_eq!(r["aftermath"]["label"], "tails", "{r}");
     assert_eq!(
