@@ -15,7 +15,7 @@
  {"op": "open_universe", "id": "h2", "seed": "h2"},
  {"op": "galaxy_aftermath", "address": "u:h2/cell:-1.0.-1/halo:1"},
  {"op": "galaxy_aftermath", "address": "u:h2/cell:2.0.-1/halo:0"},
- {"op": "galaxy_tails", "address": "u:h2/cell:2.1.-1/halo:3", "over_msun": 1e9},
- {"op": "galaxy_tails", "address": "u:h2/cell:2.1.-1/halo:3", "over_msun": 1e13},
+ {"op": "galaxy_tails", "address": "u:h2/cell:-1.1.-1/halo:1", "over_msun": 1e9},
+ {"op": "galaxy_tails", "address": "u:h2/cell:-1.1.-1/halo:1", "over_msun": 1e13},
  {"op": "galaxy_tails", "address": "sys:sol"}
 ]
