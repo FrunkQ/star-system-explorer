@@ -78,6 +78,8 @@ pub struct WeatherSettings {
     /// How the zonal weather draws its cloud layers (pack `clouds`).
     pub clouds: Clouds,
     pub photochemical: Vec<Photochemical>,
+    /// What sound reads of each gas (AS2, `sound_air`).
+    pub sound: crate::sound_air::SoundSettings,
     pub references: Vec<Reference>,
     /// The one climate this weather is drawn on (W7a): the climate pack in
     /// the same stack, or the base climate pack.

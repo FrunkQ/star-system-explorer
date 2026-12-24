@@ -1,0 +1,1 @@
+{"key": "gillier2024", "citation": "Gillier et al. 2024:", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-weather/src/sound_air_tests.rs"], "claims": ["// Maurice et al. 2022: about 240 m/s below 240 Hz, 250 m/s above; Gillier et al. 2024:"], "tier": 3}
