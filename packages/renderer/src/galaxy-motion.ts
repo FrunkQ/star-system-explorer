@@ -5,7 +5,7 @@
 // A star is one strand and one offset along it for as long as the strand can be told apart, so it is followed, never
 // dealt again: the picture moves as the stars do. This only reads the kernel's tables; no law is worked out here. Where
 // a star lies across its strand is keyed, as in the still picture (strewn.ts; fudge GE3b-strewn-stars).
-import { constant, type GalaxyLightPart, type GalaxyMotion, type MotionStrand } from "../../ui-contract/src/index.ts";
+import { constant, type GalaxyLightPart, type GalaxyMotion, type GalaxyTails, type MotionStrand, type TailDisc } from "../../ui-contract/src/index.ts";
 import { partIn, seedOf, telescopeColour, type GalaxyBand } from "./galaxy-light.ts";
 import { DWARF_LIGHTS, dwarfLights, FLAT, keyed01, STREWN } from "./strewn.ts";
 
@@ -120,8 +120,66 @@ const cloud = (n: number): MovingLights => ({ at: new Float32Array(3 * n), sigma
 export interface MovingGalaxy {
   dwarfs: MovingLights;
   streams: MovingLights;
+  /** What a galaxy pulled apart still holds together: as bright as the host, so it is shown as the host is. */
+  pulled: MovingLights;
+  /** The share of the host's own light that is still its own at the moment last gone to: the rest is on its tails. */
+  host: number;
   /** Put every light where it is at `t` (whole seconds from the origin). */
   to(t: number): void;
+}
+
+/** The tails and bridges to draw with them (GH6), and the host's stars, M☉: at the date its light (`parts`) was read, and at
+ * any moment, whose light its own tails take a share of. */
+export interface MovingTails {
+  read: GalaxyTails;
+  lit_msun: number;
+  host_msun(t: number): number;
+}
+
+export const TAILS = {
+  /** Tails with fewer stars than this, M☉, are not asked for: too faint to see beside a galaxy's own light. */
+  over_msun: 1e7,
+  /** Lights for each cell of a pulled disc that was thrown out, and for each that was not. */
+  thrown: 36,
+  kept: 8,
+  /** The share of them that are single grains, and of the light in those: less than a stream's, since these are a whole
+   * galaxy's stars and stand thicker. */
+  grains: 0.5,
+  in_grains: 0.15,
+  /** A sheet comes in and gives way to the rest over this share of its time: the kernel starts and ends it at once. */
+  fade: 0.08,
+  /** A wash light's width over the room it has, and the most and least of it, kpc and the disc's own depth. */
+  wide: 0.75,
+  widest: 2.5,
+} as const;
+
+/** How far a sheet is drawn at `t`, 0 to 1: nothing outside its dates. */
+export function tailShown(d: TailDisc, t: number): number {
+  if (t <= d.from_s || t >= d.to_s) return 0;
+  const u = Math.min(1, Math.min(t - d.from_s, d.to_s - t) / (TAILS.fade * (d.to_s - d.from_s)));
+  return u * u * (3 - 2 * u);
+}
+
+/** Where a corner of a sheet is at `t`. */
+function cornerAt(d: TailDisc, corner: number, t: number, out: Float64Array): void {
+  const p = d.paths[corner]!;
+  const tick = (t - d.from_s) / d.tick_s;
+  if (p.length < 2) return void out.set(p[0]!.slice(1, 4));
+  const i = after(p.length, (k) => p[k]![0], tick);
+  const [a, b] = [p[i - 1]!, p[i]!];
+  const u = Math.min(1, Math.max(0, (tick - a[0]) / (b[0] - a[0] || 1)));
+  between(a.slice(1), b.slice(1), (b[0] - a[0]) * d.tick_s, u, out);
+}
+
+/** An arriving galaxy's stars at `t`: in its body, the part of each strand still to draw, and what comes off the host. */
+export function tailShares(d: TailDisc, t: number): [number, number, number] | null {
+  const r = d.shares;
+  if (!r?.length) return null;
+  if (r.length < 2) return [r[0]![1], r[0]![2], r[0]![3]];
+  const i = after(r.length, (k) => r[k]![0], t);
+  const [a, b] = [r[i - 1]!, r[i]!];
+  const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1)));
+  return [1, 2, 3].map((k) => a[k]! + (b[k]! - a[k]!) * u) as [number, number, number];
 }
 
 /** Light per solar mass of stars, and its colour, for each satellite: its own where the galaxy's light tells it, the
@@ -145,8 +203,97 @@ function lightOf(m: GalaxyMotion, parts: readonly GalaxyLightPart[], band: Galax
   return (from: string) => own.get(from) ?? mid;
 }
 
+/** The host's own light per solar mass of its stars, and its colour, from its rings. */
+function hostLight(parts: readonly GalaxyLightPart[], msun: number, band: GalaxyBand, telescope: boolean): { per: number; rgb: [number, number, number] } {
+  let sum = 0;
+  const rgb: [number, number, number] = [0, 0, 0];
+  for (const p of parts) {
+    if (p.part !== "ring") continue;
+    for (const l of [p.old, p.young]) {
+      const { out, rgb: c } = partIn(l, band);
+      sum += out;
+      for (let j = 0; j < 3; j++) rgb[j]! += out * c[j]!;
+    }
+  }
+  if (!(sum > 0 && msun > 0)) return { per: 0, rgb: [1, 1, 1] };
+  const mean = rgb.map((c) => c / sum) as [number, number, number];
+  return { per: sum / msun, rgb: telescope && band === "visible" ? telescopeColour(mean) : mean };
+}
+
+/**
+ * GH6: a disc a heavy companion pulled apart, as lights between the corners of the kernel's sheet. The stars between four
+ * corners stay between them, so each light keeps its own place in its cell for as long as the sheet lasts. The arriving
+ * galaxy is all drawn from its sheet; of the host, whose disc has its own picture, only what was thrown out. Where in a cell
+ * a light lies and how many show as grains is keyed, as on a strand (fudge GE3b-strewn-stars).
+ */
+function sheetOf(d: TailDisc, from: string, brought: number, l: { per: number; rgb: [number, number, number] }) {
+  const seed = seedOf(`${from}/${d.of}/${d.from_s}`);
+  const rings = d.each_msun.length;
+  const cells: { thrown: boolean; ring: number; spoke: number; stars: number; n: number; first: number }[] = [];
+  let n = 0;
+  let msun = 0;
+  for (let ring = 0; ring < rings; ring++)
+    for (let k = 0; k < d.spokes; k++) {
+      const thrown = !!d.thrown[ring * d.spokes + k];
+      if (d.of === "host" && !thrown) continue;
+      const many = thrown ? TAILS.thrown : TAILS.kept;
+      cells.push({ thrown, ring, spoke: k, stars: d.each_msun[ring]![0], n: many, first: n });
+      n += many;
+      msun += d.each_msun[ring]![0];
+    }
+  const all = Array.from({ length: d.paths.length }, () => new Float64Array(3));
+  const g = (q: number, a: number) => Math.sqrt(-2 * Math.log(1 - 0.999 * keyed01(seed, q, a))) * Math.cos(2 * Math.PI * keyed01(seed, q, a + 1));
+  // Smooth through the corners, both ways (Catmull and Rom's cubic), so a sheet has no creases along its cells' edges.
+  const along = (u: number) => [((2 - u) * u - 1) * u, (3 * u - 5) * u * u + 2, ((4 - 3 * u) * u + 1) * u, (u - 1) * u * u].map((w) => w / 2) as [number, number, number, number];
+  /** A corner's place, straight on past the first ring and the last. */
+  const corner = (ring: number, k: number, j: number): number => {
+    const at = (r: number) => all[r * d.spokes + ((k + d.spokes) % d.spokes)]![j]!;
+    return ring < 0 ? 2 * at(0) - at(1) : ring > rings ? 2 * at(rings) - at(rings - 1) : at(ring);
+  };
+  // Where each light lies in its cell never changes.
+  const inCell = cells.map((cell) => {
+    const washes = cell.n - Math.round(cell.n * TAILS.grains);
+    return Array.from({ length: cell.n }, (_, i) => {
+      const id = cell.first + i;
+      const wash = i < washes;
+      // Evenly through the cell, each light in its own strip.
+      const u = ((wash ? i : i - washes) + keyed01(seed, id, 0)) / (wash ? washes : cell.n - washes);
+      const share = wash ? (1 - TAILS.in_grains) / washes : TAILS.in_grains / (cell.n - washes);
+      return { wash, u: along(u), v: along(keyed01(seed, id, 1)), off: [g(id, 2), g(id, 4), g(id, 6)] as const, share: cell.n > washes ? share : 1 / washes };
+    });
+  });
+  return {
+    d,
+    from,
+    brought,
+    msun,
+    n,
+    rgb: l.rgb,
+    draw(t: number, shown: number, put: (thrown: boolean, x: number, y: number, z: number, size: number, out: number) => void) {
+      for (const [k, at] of all.entries()) cornerAt(d, k, t, at);
+      const p = [0, 0, 0];
+      const near = new Float64Array(48);
+      for (const [n, cell] of cells.entries()) {
+        for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) near[3 * (4 * r + k) + j] = corner(cell.ring + r - 1, cell.spoke + k - 1, j);
+        // Its room: half the size of its diagonals' cross product.
+        const [a, b] = [0, 1].map((x) => [0, 1, 2].map((j) => near[3 * (10 - x) + j]! - near[3 * (5 + x) + j]!)) as [number[], number[]];
+        const room = Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!) / 2;
+        const wide = Math.min(TAILS.widest, Math.max(d.depth_kpc, TAILS.wide * Math.sqrt(room / Math.max(1, cell.n * (1 - TAILS.grains)))));
+        for (const x of inCell[n]!) {
+          for (let j = 0; j < 3; j++) {
+            let sum = 0;
+            for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) sum += x.v[r]! * x.u[k]! * near[3 * (4 * r + k) + j]!;
+            p[j] = sum + d.depth_kpc * x.off[j]!;
+          }
+          put(cell.thrown, p[0]!, p[1]!, p[2]!, x.wash ? wide : STREWN.grain_most, shown * l.per * cell.stars * x.share);
+        }
+      }
+    },
+  };
+}
+
 /** A galaxy's dwarfs and torn stars as lights that move. `parts` is its light at any date (their colours; `telescope`, through its filters). */
-export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[], band: GalaxyBand = "visible", telescope = false, most: number = MOTION.most): MovingGalaxy {
+export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[], band: GalaxyBand = "visible", telescope = false, most: number = MOTION.most, tails: MovingTails | null = null): MovingGalaxy {
   const light = lightOf(m, parts, band, telescope);
   const strands = m.strands.map((s) => {
     const l = light(s.from);
@@ -185,9 +332,11 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
     for (let q = washes; q < n; q++) share[q]! *= STREWN.grains / sum;
     return { s, n, washes, lam, share, turn, off, deep, per, rgb };
   });
+  const sheets = tails ? tails.read.meetings.flatMap((g) => g.discs.map((d) => sheetOf(d, g.with, g.stars_msun, d.of === "host" ? hostLight(parts, tails.lit_msun, band, telescope) : light(g.with)))) : [];
   const own = m.satellites.map((s) => dwarfLights(seedOf(s.address)));
   const dwarfs = cloud(DWARF_LIGHTS * m.satellites.length);
-  const streams = cloud(stars.reduce((a, x) => a + x.n, 0));
+  const streams = cloud(stars.reduce((a, x) => a + x.n, 0) + sheets.reduce((a, x) => a + x.n, 0));
+  const pulled = cloud(sheets.reduce((a, x) => a + x.n, 0));
   const kpc = KPC_M();
   /** One light: its whole light over a round Gaussian of its width (galaxy-light.ts). */
   const put = (c: MovingLights, x: number, y: number, z: number, size: number, out: number, rgb: readonly number[]) => {
@@ -206,13 +355,27 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
   return {
     dwarfs,
     streams,
+    pulled,
+    host: 1,
     to(t) {
+      // The sheets that show now, and what each leaves to draw of the galaxy it is made of.
+      const now = sheets.flatMap((x) => {
+        const shown = tailShown(x.d, t);
+        if (!(shown > 0)) return [];
+        const left = tailShares(x.d, t);
+        return [{ x, shown, left, strands: new Set(x.d.strands ?? []) }];
+      });
+      let off = 0;
+      for (const { x, shown, left } of now) off += shown * (left ? left[2] * x.brought : x.msun);
+      this.host = tails && off > 0 ? Math.max(0, 1 - off / tails.host_msun(t)) : 1;
       dwarfs.count = 0;
       for (const [k, s] of m.satellites.entries()) {
         const here = satelliteAt(s, t);
         if (!here) continue;
         const { per, rgb } = light(s.address);
-        const out = per * s.stars_msun * here.kept;
+        let kept = here.kept;
+        for (const { x, shown, left } of now) if (left && x.from === s.address) kept += shown * (left[0] - kept);
+        const out = per * s.stars_msun * kept;
         if (!(out > 0)) continue;
         const h = Math.max(0.02, s.half_kpc);
         const [x, y, z] = here.at;
@@ -221,8 +384,11 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
       }
       dwarfs.stamp++;
       streams.count = 0;
+      pulled.count = 0;
       for (const { s, n, washes, lam, share, turn, off, deep, per, rgb } of stars) {
-        const [on, wide, thick] = strandThen(s, t);
+        const [all, wide, thick] = strandThen(s, t);
+        let on = all;
+        for (const { x, shown, left, strands } of now) if (left && x.from === s.from && strands.has(s.strand)) on *= 1 + shown * (left[1] - 1);
         if (!(on > 0)) continue;
         for (let q = 0; q < n; q++) {
           starAt(s, lam[q]!, t, p);
@@ -249,6 +415,8 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
           put(streams, ca * ux + sa * (ct * e + st * h), ca * uy + sa * (ct * f + st * i), ca * uz + sa * (ct * g + st * j), size, per * on * share[q]!, rgb);
         }
       }
+      for (const { x, shown } of now) x.draw(t, shown, (thrown, px, py, pz, size, out) => put(thrown ? streams : pulled, px, py, pz, size, out, x.rgb));
+      pulled.stamp++;
       streams.stamp++;
     },
   };
