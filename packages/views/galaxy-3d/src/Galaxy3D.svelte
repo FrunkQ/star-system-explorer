@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -35,6 +35,7 @@
     telescope = true,
     multi = false,
     motion = null,
+    tails = null,
     moment = null,
     hidden = [],
     onmetered,
@@ -80,6 +81,8 @@
     /** True: how its dwarfs and torn stars move, and the moment to show them at (whole seconds from the origin); null, and
      * they are where the chart's own light has them. */
     motion?: GalaxyMotion | null;
+    /** GH6: the tails and bridges its heavy companions pulled out, drawn with them. */
+    tails?: GalaxyTails | null;
     moment?: number | null;
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
@@ -384,8 +387,12 @@
     if (!motion || !isTrue || wire) return null;
     const m = motion;
     const band = shownBand;
+    const read = tails;
     // Their colours are read once, from the light in hand: a new chart as time plays never deals the stars again.
-    return untrack(() => ({ of: movingGalaxy(m, chart.light?.children ?? [], band, telescope), key: `moving:${chart.halo}:${band}:${++movingVersion}`, cds: new Map<number, { dwarfs: number; streams: number }>() }));
+    /** The host's stars at a date, from its history as charted. */
+    const starsAt = (c: GalaxyChart, gyr: number) => (gyr >= c.now_gyr ? c.now : (c.history.filter((h) => h.t_gyr <= gyr).at(-1) ?? c.now)).stars;
+    const pulled = read?.meetings.length ? untrack(() => ({ read, lit_msun: starsAt(chart, chart.at_gyr), host_msun: ((c) => (t: number) => starsAt(c, t / (1e9 * constant("yr_julian"))))(chart) })) : null;
+    return untrack(() => ({ of: movingGalaxy(m, chart.light?.children ?? [], band, telescope, undefined, pulled), key: `moving:${chart.halo}:${band}:${++movingVersion}`, cds: new Map<number, { dwarfs: number; streams: number }>() }));
   });
   /** How often, in seconds of the galaxy's time, their brightness is measured for their exposures: between two, in stops. */
   const MEASURED = 1e8 * constant("yr_julian");
@@ -470,7 +477,10 @@
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
-    return [...(composed && hidden.includes(SUBJECT) ? [] : [{ ...its, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale, pixel_sr } as LightCloud, ...(near ? [{ ...near, scale, pixel_sr }] : [])]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
+    // A galaxy the host is pulling apart is as bright as the host, so it is shown with it.
+    const p = played ? moving!.of.pulled : null;
+    const pulled = p?.count ? [{ key: `${moving!.key}:pulled`, at: p.at, sigma: p.sigma, rgb: p.rgb, live: { stamp: p.stamp, count: p.count, dark: 0 }, origin: [eye[0], eye[1], eye[2]] as Vec3, scale, pixel_sr }] : [];
+    return [...(composed && hidden.includes(SUBJECT) ? [] : [{ ...its, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale: scale * (played ? moving!.of.host : 1), pixel_sr } as LightCloud, ...(near ? [{ ...near, scale, pixel_sr }] : []), ...pulled]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       ...("live" in g ? { live: g.live } : { shape: g.shape }),
     }))];
