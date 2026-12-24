@@ -75,11 +75,33 @@ fn compiled_matches_the_walk() {
 #[test]
 fn many_matches_one_at_a_time() {
     use sse_flow::Atom;
-    let (mut lists, mut built) = (0, 0);
+    let (mut lists, mut built, mut sides) = (0, 0, 0);
     for a in formulas::loaded() {
         let d = a.decl();
         let settings: Vec<f64> = d.params.iter().map(|p| p.default).collect();
-        built += usize::from(sse_formula::many::Many::new(a.parsed()).is_some());
+        let many = sse_formula::many::Many::new(a.parsed());
+        built += usize::from(many.is_some());
+        // Blocks with a choice, asked by a tile's loop: places on both sides
+        // of it are answered in one go, never handed back.
+        if d.id == "sse.surface.crater_lee" || d.id == "sse.surface.crater_sand_trap" {
+            let mut out = [0.0; 100];
+            let done = many
+                .expect("a choice builds")
+                .run(&mut out, |k, from, column| {
+                    let letter = a.parsed().inputs[k].as_str();
+                    for (i, x) in column.iter_mut().enumerate() {
+                        *x = match letter {
+                            "x" => 0.05 * (from + i) as f64 - 2.0,
+                            "y" => 0.3,
+                            _ => 1.0,
+                        };
+                    }
+                });
+            assert!(done.is_some(), "{}", d.id);
+            let taken = out.iter().filter(|o| **o != out[0]).count();
+            assert!((20..80).contains(&taken), "{} {out:?}", d.id);
+            sides += 1;
+        }
         // Every place near one, then lists that cross guards and refusals.
         for spread in [0.01, 3.0] {
             let n = 150;
@@ -107,4 +129,5 @@ fn many_matches_one_at_a_time() {
         }
     }
     assert!(lists > 800 && built > 100, "{lists} lists, {built} built");
+    assert_eq!(sides, 2);
 }

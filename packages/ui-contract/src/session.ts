@@ -427,6 +427,9 @@ export interface ViewSession {
   /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), for its type picture. Asked in the
    * picture lane, behind everything a person waits on. Null when the kernel cannot say. */
   galaxyAftermath?(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
+  /** GE3b: how a charted galaxy's satellites and torn stars move (kernel `galaxy_motion`), read once to play time.
+   * Null when the kernel cannot say. */
+  galaxyMotion?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background?: boolean): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -2161,6 +2164,12 @@ export class Session implements ViewSession {
     if (!this.#mayChart()) return null;
     const r = await this.#node("galaxy_aftermath", { address }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_aftermath_read", aftermath: (r as unknown as { aftermath?: import("./galaxy.ts").GalaxyAftermath }).aftermath ?? null }), true);
     return r.aftermath;
+  }
+
+  async galaxyMotion(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyMotion | null> {
+    if (!this.#mayChart()) return null;
+    const r = await this.#node("galaxy_motion", { address: chart.halo, over_msun, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_motion_read", motion: (r as unknown as { motion?: import("./galaxy.ts").GalaxyMotion }).motion ?? null }), true);
+    return r.motion;
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background = false): Promise<import("./galaxy.ts").GalaxyLight | null> {

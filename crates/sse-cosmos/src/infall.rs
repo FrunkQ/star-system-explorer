@@ -696,6 +696,12 @@ pub struct Coast {
 const LAP_POINTS: usize = 48;
 
 impl Coast {
+    /// Its axis, how far round each lap is from the last (radians), and the
+    /// first lap at even steps (kpc, kpc/Gyr): what `at` reads.
+    pub fn table(&self) -> ([f64; 3], f64, &[Motion]) {
+        (self.axis, self.turn, &self.lap)
+    }
+
     /// Where it is `s` seconds after it was let go.
     // plumbing: reading a table, and a turn about an axis (Rodrigues).
     pub fn at(&self, s: f64) -> [f64; 3] {

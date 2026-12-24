@@ -1410,6 +1410,20 @@ GE7: what a far galaxy's last collisions left on it, for a small picture drawn b
 |---|---|---|---|
 | `address` | address | required | `home`, or a galaxy's halo address. |
 
+## `galaxy_motion`
+
+GE3b: how the small galaxies round a galaxy move and come apart, for all its time in one read, so a picture can play it at any pace: every satellite's path while it was whole, and for every strand of torn stars the orbit its stars keep, how they spread along it, and how many are on it as it ages. It needs only the galaxy's growth, so it is quicker than `scene_node`. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_motion_read`
+- Edge: the galaxy's growth as its chart has it, kept once grown, then a table for each strand
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+| `over_msun` | number | optional | Leave out satellites and strands that never held more stars than this, solar masses. |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
+
 ## `scene_node`
 
 UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. `dust` says how much more or less of each screen channel and band a depth in V takes, so a picture can lay the rings' dust in front of their light; `dark` is its dark matter: the whole, the share in satellites and the smooth halo's profile. At `at_s` (default now), with `edits` previewed as the chart does. Read only.

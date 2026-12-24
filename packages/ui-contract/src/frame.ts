@@ -34,8 +34,17 @@ export interface FrameTime {
   rates: readonly [number, number, number];
   /** Run's pace, in `unit` a second. */
   run: number;
+  /** Run's paces to choose from, in `unit` a second, with their words; `run` is the one chosen. Left out: only `run`. */
+  paces?: readonly { rate: number; label: string }[];
+  /** Choose one of `paces`. */
+  pace?(rate: number): void;
+  /** Where Run starts when it is pressed at the end of the line (left out: it stays there). */
+  again?: number;
   /** Go to a moment (worked out once, there). */
   go(t: number): void;
+  /** The level can show every moment as it passes (one read places everything for all time): told the time shown each
+   * frame while it runs or is wound, and `go` only where it comes to rest. */
+  follow?(t: number): void;
   /** Read only (Play from Web to Galaxy, 17.5): the date and the marks show, nothing moves time. */
   readOnly?: boolean;
   /** Still being worked out at the time asked (the kernel's read in flight). */

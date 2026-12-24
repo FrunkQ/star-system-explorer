@@ -140,44 +140,97 @@ impl InWind {
     }
 }
 
-/// The marks the craters `near` lay at `v` on a world of `radius_km`.
-pub fn at<'c>(
+/// The marks every crater lays at the places `at` of a world of `radius_km`.
+/// `near` gives each crater with the places it may reach. A crater's laws run
+/// down all its places at once: a tile asks them millions of times.
+pub fn over<'c, P: Iterator<Item = usize>>(
     laws: &StreakLaws,
-    near: impl Iterator<Item = &'c InWind>,
-    v: [f64; 3],
+    near: impl Iterator<Item = (&'c InWind, P)>,
+    at: &[[f64; 3]],
     radius_km: f64,
-) -> WindMarks {
-    let mut out = WindMarks::default();
-    for c in near {
-        if dot(c.dir, v) <= 0.0 {
-            continue;
-        }
+) -> Vec<WindMarks> {
+    let mut out = vec![WindMarks::default(); at.len()];
+    let (mut floor, mut lee) = (Asked::default(), Asked::default());
+    for (c, places) in near {
+        floor.clear();
+        lee.clear();
         let r = c.rim_km;
-        // Distances on the tangent plane, km: downwind and across.
-        let x = c.way * dot(v, c.east) * radius_km;
-        // Upwind of the floor nothing is marked.
-        if x <= -2.0 * r {
-            continue;
+        for k in places {
+            let v = at[k];
+            if dot(c.dir, v) <= 0.0 {
+                continue;
+            }
+            // Distances on the tangent plane, km: downwind and across.
+            let x = c.way * dot(v, c.east) * radius_km;
+            // Upwind of the floor nothing is marked.
+            if x <= -2.0 * r {
+                continue;
+            }
+            let y = dot(v, c.north) * radius_km;
+            // The floor, offset downwind where the sand piles, lies within the
+            // rim; the lee starts at the rim. Neither reaches the rest.
+            if x.abs() < 2.0 * r && y.abs() < r {
+                floor.push(k, x, y);
+            }
+            if x >= r && x - r <= laws.lee_past * r && y.abs() <= laws.lee_across * r {
+                lee.push(k, x, y);
+            }
         }
-        let y = dot(v, c.north) * radius_km;
-        // The floor, offset downwind where the sand piles, lies within the
-        // rim; the lee starts at the rim. Neither reaches the rest.
-        if let Some(law) = laws
-            .trap
-            .as_ref()
-            .filter(|_| x.abs() < 2.0 * r && y.abs() < r)
-        {
-            out.floor = out.floor.max(law.run1(&[x, y, r, c.fresh]).unwrap_or(0.0));
-        }
-        if let Some(law) = laws
-            .lee
-            .as_ref()
-            .filter(|_| x >= r && x - r <= laws.lee_past * r && y.abs() <= laws.lee_across * r)
-        {
-            out.wind *= law.run1(&[x, y, r, c.fresh]).unwrap_or(1.0);
-        }
+        floor.answer(laws.trap.as_ref(), c, 0.0, |k, f| {
+            out[k].floor = out[k].floor.max(f);
+        });
+        lee.answer(laws.lee.as_ref(), c, 1.0, |k, w| out[k].wind *= w);
     }
     out
+}
+
+/// The places one crater asks a law about, and how they lie in its wind.
+#[derive(Default)]
+struct Asked {
+    places: Vec<usize>,
+    x: Vec<f64>,
+    y: Vec<f64>,
+    said: Vec<f64>,
+}
+
+impl Asked {
+    fn clear(&mut self) {
+        self.places.clear();
+        self.x.clear();
+        self.y.clear();
+    }
+
+    fn push(&mut self, place: usize, x: f64, y: f64) {
+        self.places.push(place);
+        self.x.push(x);
+        self.y.push(y);
+    }
+
+    /// The law's answer at each place; `or` where it refuses.
+    fn answer(
+        &mut self,
+        law: Option<&sse_physics::Law>,
+        c: &InWind,
+        or: f64,
+        mut lay: impl FnMut(usize, f64),
+    ) {
+        let Some(law) = law.filter(|_| !self.places.is_empty()) else {
+            return;
+        };
+        let (r, fresh) = (c.rim_km, c.fresh);
+        self.said.resize(self.places.len(), or);
+        if law
+            .run_many(&[&self.x, &self.y, &[r], &[fresh]], &mut self.said)
+            .is_err()
+        {
+            for ((said, x), y) in self.said.iter_mut().zip(&self.x).zip(&self.y) {
+                *said = law.run1(&[*x, *y, r, fresh]).unwrap_or(or);
+            }
+        }
+        for (k, said) in self.places.iter().zip(&self.said) {
+            lay(*k, *said);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -203,6 +256,11 @@ mod tests {
         }
     }
 
+    /// The marks one crater lays at one place.
+    fn at(c: &InWind, v: [f64; 3], rk: f64) -> WindMarks {
+        over(&StreakLaws::take(), std::iter::once((c, 0..1)), &[v], rk)[0]
+    }
+
     /// A point `x` km east and `y` km north of the crater at (1, 0, 0).
     fn at_km(x: f64, y: f64, rk: f64) -> [f64; 3] {
         let (a, b) = (x / rk, y / rk);
@@ -216,14 +274,7 @@ mod tests {
         let rk = 3389.5;
         let east = |_: f64| true;
         let stands = InWind::of(&c, east).unwrap();
-        let m_ = |x: f64, y: f64| {
-            at(
-                &StreakLaws::take(),
-                std::iter::once(&stands),
-                at_km(x, y, rk),
-                rk,
-            )
-        };
+        let m_ = |x: f64, y: f64| at(&stands, at_km(x, y, rk), rk);
         // Just past the rim downwind the wind is sheltered; upwind it is not.
         assert!(m_(15.0, 0.0).wind < 0.7, "{:?}", m_(15.0, 0.0));
         assert_eq!(m_(-15.0, 0.0).wind, 1.0);
@@ -233,8 +284,7 @@ mod tests {
         assert_eq!(m_(10.0 + 4.0 * 20.0 + 1.0, 0.0).wind, 1.0);
         // The wind the other way turns the streak round.
         let west = at(
-            &StreakLaws::take(),
-            std::iter::once(&InWind::of(&c, |_| false).unwrap()),
+            &InWind::of(&c, |_| false).unwrap(),
             at_km(-15.0, 0.0, rk),
             rk,
         );
@@ -245,15 +295,7 @@ mod tests {
     fn sand_lies_on_the_floors_downwind_side() {
         let c = crater(20.0);
         let rk = 3389.5;
-        let f = |x: f64| {
-            at(
-                &StreakLaws::take(),
-                std::iter::once(&InWind::of(&c, |_| true).unwrap()),
-                at_km(x, 0.0, rk),
-                rk,
-            )
-            .floor
-        };
+        let f = |x: f64| at(&InWind::of(&c, |_| true).unwrap(), at_km(x, 0.0, rk), rk).floor;
         assert!(f(2.5) > 0.9, "{}", f(2.5));
         assert!(f(2.5) > f(-2.5));
         assert_eq!(f(9.0), 0.0);

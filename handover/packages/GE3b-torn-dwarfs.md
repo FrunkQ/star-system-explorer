@@ -30,4 +30,4 @@ GE3b-strewn-stars.
 the meter the same however finely the light is strewn; the arcs from above and from the side.
 
 ## Next
-Dwarfs orbiting and coming apart as time plays; then the same marks on far galaxies (GE7).
+The same marks on far galaxies (GE7).
