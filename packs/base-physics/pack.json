@@ -53282,7 +53282,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), and how hard a splash hits it (GE3b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -54759,6 +54759,158 @@
               "Meidt, S. E. et al. 2021, ApJ 913, 113: the organization of cloud-scale gas density structure; the gas's arm contrast is the old stars' to a power of 3 to 4. doi:10.3847/1538-4357/abf35b"
             ],
             "shown": "s_Q = 0.35 − 0.075 Q²; s_c² = 0.34 u n (u f + 3πGσ_gΣ_g) / (G² M Σ Ω); s = s_Q s_c / √(s_Q² + s_c²); A = tanh(3.5 artanh s)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 8.022761711877554e+19,
+                  "h": 8.022761711877554e+19,
+                  "k": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "a": 1.51198201493077e+20,
+                  "h": 1.51198201493077e+20,
+                  "k": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Most spiral galaxies, ours among them, have a straight bar of stars across the middle. The stars in it move on long, narrow orbits that keep each other lined up. Bigger discs have bigger bars, and the spiral arms often start from the bar's ends.",
+                "science": "A measured average, not a law of motion: infrared pictures of about 600 nearby barred galaxies put the bar's end at 1.07 disc scale lengths in lenticulars, 1.21 in early spirals, 1.00 in middling ones, 0.72 in late ones and 0.95 in the latest."
+              },
+              "formula": "a = k * h",
+              "inputs": {
+                "h": {
+                  "kind": "galaxy.disc_scale_length",
+                  "name": "distance over which the disc's stars thin out by e",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.reach",
+                  "name": "bar's half-length over the disc's scale length",
+                  "unit": "1"
+                }
+              },
+              "name": "How far a galaxy's bar reaches from its centre",
+              "outputs": {
+                "a": {
+                  "kind": "galaxy.bar_half_length",
+                  "name": "from the galaxy's centre to the bar's end",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201526161",
+                "text": "Díaz-García et al. 2016, A&A 587, A160",
+                "where": "table 2, r_ε/h_R (the radius where the bar's outline is longest for its width)"
+              }
+            },
+            "id": "sse.galaxy.bar_length",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "galaxy.disc_scale_length"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "galaxy.bar_half_length"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "a bar's half-length over its disc's scale length: 1.00 on average in spirals of middling type, from 0.72 to 1.21 in the others (Díaz-García et al. 2016, table 2)",
+                "letter": "k",
+                "param": "reach",
+                "range": [
+                  0.72,
+                  1.21
+                ]
+              }
+            ],
+            "references": [
+              "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
+            ],
+            "shown": "a = 1.0 h",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.23334523779156072,
+                  "q": 0.33,
+                  "tolerance": 1e-9,
+                  "u": 0.5
+                },
+                {
+                  "A": 0.005656854249492381,
+                  "q": 0.01,
+                  "tolerance": 1e-9,
+                  "u": 0.4
+                }
+              ],
+              "explain": {
+                "curious": "When one galaxy falls straight through the middle of another, its pull draws every star inwards for a moment. Then it is gone, the stars swing back out, and where they crowd together a ring runs out through the disc like a ripple from a stone. A small galaxy leaves hardly a mark: it takes one a good part of the disc's own mass.",
+                "science": "Worked here from the impulse approximation: a mass m passing along the axis at speed v gives a star at R the inward kick 2Gm/(Rv). An orbit in a flat rotation curve then swings by kick/κ with κ = √2 v_c/R, so ΔR/R = √2 G m/(R v v_c), and v_c² = GM/R."
+              },
+              "formula": "A = sqrt(2) * q * u",
+              "inputs": {
+                "q": {
+                  "kind": "galaxy.companion_mass_ratio",
+                  "name": "companion's mass over the galaxy's own, both inside the disc's bright part",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "galaxy.passing_slowness",
+                  "name": "speed of a circular orbit there over the companion's speed as it passes",
+                  "unit": "1"
+                }
+              },
+              "name": "How hard a galaxy falling straight through a disc makes its stars swing",
+              "outputs": {
+                "A": {
+                  "kind": "galaxy.splash_amplitude",
+                  "name": "how far the disc's stars swing in and out, as a share of their distance from the centre",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1086/154730",
+                "text": "Lynds and Toomre 1976, ApJ 209, 382; Struck 2010, MNRAS 403, 1516",
+                "where": "the mechanism; the impulse and epicyclic approximations"
+              }
+            },
+            "id": "sse.galaxy.splash",
+            "inputs": [
+              {
+                "letter": "q",
+                "port": "galaxy.companion_mass_ratio"
+              },
+              {
+                "letter": "u",
+                "port": "galaxy.passing_slowness"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "galaxy.splash_amplitude"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730",
+              "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
+            ],
+            "shown": "A = √2 (m/M) (v_c/v)",
             "version": "1.0.0"
           }
         ],
@@ -59905,6 +60057,20 @@
         "range": null
       },
       {
+        "description": "distance from a galaxy's centre to the end of its bar",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.bar_half_length",
+        "range": null
+      },
+      {
         "description": "optical depth of a young population's birth cloud at one wavelength",
         "dim": [
           0,
@@ -59947,6 +60113,20 @@
         "range": null
       },
       {
+        "description": "companion's mass over a galaxy's own, both inside the bright part of its disc",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.companion_mass_ratio",
+        "range": null
+      },
+      {
         "description": "scale height of a galaxy disc's stars",
         "dim": [
           1,
@@ -59972,6 +60152,20 @@
           0
         ],
         "id": "galaxy.disc_mass",
+        "range": null
+      },
+      {
+        "description": "distance over which a galaxy disc's stars thin out by a factor e",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.disc_scale_length",
         "range": null
       },
       {
@@ -60129,6 +60323,20 @@
         "range": null
       },
       {
+        "description": "speed of a circular orbit in a galaxy over a companion's speed as it passes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.passing_slowness",
+        "range": null
+      },
+      {
         "description": "how unlike the wished stars and dust a place in a galaxy is, in squared errors: 0 is a match",
         "dim": [
           0,
@@ -60196,6 +60404,20 @@
           0
         ],
         "id": "galaxy.speed_slope",
+        "range": null
+      },
+      {
+        "description": "how far a disc's stars swing in and out after a companion fell through, as a share of their distance from the centre",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.splash_amplitude",
         "range": null
       },
       {

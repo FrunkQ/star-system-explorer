@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `feed.rs` mark `ring`, block `sse.galaxy.splash` (GE3b) | A companion falling through a disc makes its stars swing by √2 (m/M)(v_c/v) of their distance out, both masses taken inside 2.2 disc scale lengths; half strength at 0.2 | Worked from the impulse and epicyclic approximations for a flat rotation curve (Lynds and Toomre 1976; Struck 2010 has the theory, read only as an abstract). The half strength is ours: about a third of the galaxy's mass at twice the orbital speed | Struck's caustic theory with the companion's own spread of mass, and several rings from one hit | approximation |

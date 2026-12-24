@@ -141,7 +141,9 @@ impl Default for ResponseParams {
             ("tilt", k(0.1, 4.0)),
             ("thick_disc", k(0.1, 0.0)),
             ("driven_arms", k(0.05, 0.5)),
-            ("ring", k(0.05, 0.3)),
+            // A companion of a third of the galaxy's mass makes a clear ring
+            // (Struck 1997): an amplitude near 0.2 at twice the orbital speed.
+            ("ring", k(0.2, 0.3)),
             ("burst_knots", k(0.05, 0.05)),
             ("lopsided", k(0.05, 1.0)),
             ("gas_trail", k(0.01, 0.5)),
@@ -491,6 +493,17 @@ pub(crate) struct Pools<'a> {
     pub agn: &'a mut Vec<(f64, f64)>,
 }
 
+/// How far a disc's stars swing after a companion fell through it.
+fn splash(inner_share: f64, slowness: f64) -> f64 {
+    static LAW: std::sync::OnceLock<sse_physics::Law> = std::sync::OnceLock::new();
+    let law =
+        LAW.get_or_init(|| sse_physics::law("sse.galaxy.splash").unwrap_or_else(|e| panic!("{e}")));
+    let mut out = [0.0];
+    law.run_into(&[inner_share, slowness], &mut out)
+        .unwrap_or_else(|e| panic!("{e}"));
+    out[0]
+}
+
 impl Feeding<'_> {
     fn mark(&mut self, kind: &str, from: &str, t: f64, x: f64, shape: &[(&str, f64)]) {
         let (s, fades) = self.rp.strength(kind, x);
@@ -645,7 +658,8 @@ impl Feeding<'_> {
                             q * q
                         };
                         let inner = sse_core::math::exp(-p.big_r_kpc / p.disc_kpc.max(1.0e-3));
-                        self.mark("ring", &from, p.t_gyr, x * straight * inner, &shape);
+                        let splash = splash(p.inner_share, p.slowness);
+                        self.mark("ring", &from, p.t_gyr, splash * straight * inner, &shape);
                     } else {
                         let mu = p.bound_msun / p.host_inside_msun.max(1.0);
                         self.mark("warp", &from, p.t_gyr, mu, &shape);

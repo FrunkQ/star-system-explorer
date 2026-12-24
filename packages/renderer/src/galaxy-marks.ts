@@ -20,7 +20,7 @@ export const SCAR_SHAPES = {
   tilt: { max_deg: 10, from_rd: 3 },
   /** A collisional ring expands at about the Cartwheel's measured 50 to 90 km/s; its width is a share of its radius
    * and its middle is emptied by up to `hole` (Lynds and Toomre 1976; Appleton and Struck-Marcell 1996). */
-  ring: { expand_kms: 70, width: 0.12, hole: 0.7 },
+  ring: { expand_kms: 70, width: 0.12, hole: 0.7, lift: 1.5 },
   /** One-armed (lopsided) and two-armed (driven) brightness waves, at most these contrasts. */
   lopsided: { max: 0.35 },
   driven_arms: { max: 0.6 },
@@ -158,16 +158,43 @@ export function heightAt(sc: DiscScars, r: number, phi: number): number {
   return z;
 }
 
-/** Brightness of the disc at (r, φ) against the undisturbed disc (1): rings and their emptied middles, a lopsided
- * side, driven arms. */
-export function brightnessAt(sc: DiscScars, r: number, phi: number): number {
-  let b = 1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase) + sc.arms.amp * Math.cos(2 * (phi - sc.arms.phase));
+/** How much a splash's rings gather at radius r against the undisturbed disc (1), and how much they empty behind them. */
+export function ringsAt(sc: Pick<DiscScars, "rings">, r: number): number {
+  let b = 1;
   for (const g of sc.rings) {
     const d = (r - g.r_kpc) / Math.max(g.width_kpc, 1e-3);
-    b += 1.5 * g.strength * Math.exp(-0.5 * d * d);
+    b += SCAR_SHAPES.ring.lift * g.strength * Math.exp(-0.5 * d * d);
     if (r < g.r_kpc - g.width_kpc) b *= 1 - SCAR_SHAPES.ring.hole * g.strength * Math.min(1, (g.r_kpc - r) / g.r_kpc);
   }
   return Math.max(0, b);
+}
+
+/** Brightness of the disc at (r, φ) against the undisturbed disc (1): rings and their emptied middles, a lopsided
+ * side, driven arms. */
+export function brightnessAt(sc: DiscScars, r: number, phi: number): number {
+  return Math.max(0, ringsAt(sc, r) * (1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase) + sc.arms.amp * Math.cos(2 * (phi - sc.arms.phase))));
+}
+
+/**
+ * What a splash carries from one of the disc's rings to another: each ring's share over what it had, for amounts
+ * `held` in rings `edges` (inner, outer). The whole is kept. New stars answer the gathered gas by a `power`.
+ */
+export function carried(sc: Pick<DiscScars, "rings">, edges: readonly (readonly [number, number])[], held: readonly number[], power = 1): number[] {
+  if (sc.rings.length === 0) return edges.map(() => 1);
+  const steps = 8;
+  const f = edges.map(([a, b]) => {
+    let v = 0;
+    let area = 0;
+    for (let i = 0; i < steps; i++) {
+      const r = a + ((b - a) * (i + 0.5)) / steps;
+      v += r * ringsAt(sc, r) ** power;
+      area += r;
+    }
+    return area > 0 ? v / area : 1;
+  });
+  const before = held.reduce((s, h) => s + h, 0);
+  const after = held.reduce((s, h, i) => s + h * f[i]!, 0);
+  return after > 0 ? f.map((v) => (v * before) / after) : edges.map(() => 1);
 }
 
 export interface Frame {

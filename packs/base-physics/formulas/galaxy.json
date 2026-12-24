@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), and how hard a splash hits it (GE3b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -1478,6 +1478,158 @@
    },
    "constants": {
     "G": "sheet/G"
+   }
+  },
+  {
+   "id": "sse.galaxy.bar_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.disc_scale_length",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.bar_half_length",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "reach",
+     "letter": "k",
+     "default": 1.0,
+     "range": [
+      0.72,
+      1.21
+     ],
+     "description": "a bar's half-length over its disc's scale length: 1.00 on average in spirals of middling type, from 0.72 to 1.21 in the others (Díaz-García et al. 2016, table 2)"
+    }
+   ],
+   "references": [
+    "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
+   ],
+   "shown": "a = 1.0 h",
+   "equation": {
+    "name": "How far a galaxy's bar reaches from its centre",
+    "formula": "a = k * h",
+    "inputs": {
+     "h": {
+      "kind": "galaxy.disc_scale_length",
+      "unit": "m",
+      "name": "distance over which the disc's stars thin out by e"
+     },
+     "k": {
+      "kind": "model.reach",
+      "unit": "1",
+      "name": "bar's half-length over the disc's scale length"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "galaxy.bar_half_length",
+      "unit": "m",
+      "name": "from the galaxy's centre to the bar's end"
+     }
+    },
+    "source": {
+     "text": "Díaz-García et al. 2016, A&A 587, A160",
+     "doi": "10.1051/0004-6361/201526161",
+     "where": "table 2, r_ε/h_R (the radius where the bar's outline is longest for its width)"
+    },
+    "explain": {
+     "curious": "Most spiral galaxies, ours among them, have a straight bar of stars across the middle. The stars in it move on long, narrow orbits that keep each other lined up. Bigger discs have bigger bars, and the spiral arms often start from the bar's ends.",
+     "science": "A measured average, not a law of motion: infrared pictures of about 600 nearby barred galaxies put the bar's end at 1.07 disc scale lengths in lenticulars, 1.21 in early spirals, 1.00 in middling ones, 0.72 in late ones and 0.95 in the latest."
+    },
+    "examples": [
+     {
+      "h": 8.022761711877554e+19,
+      "k": 1.0,
+      "a": 8.022761711877554e+19,
+      "tolerance": 1e-09
+     },
+     {
+      "h": 1.51198201493077e+20,
+      "k": 1.0,
+      "a": 1.51198201493077e+20,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.splash",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.companion_mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "galaxy.passing_slowness",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.splash_amplitude",
+     "letter": "A"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730",
+    "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
+   ],
+   "shown": "A = √2 (m/M) (v_c/v)",
+   "equation": {
+    "name": "How hard a galaxy falling straight through a disc makes its stars swing",
+    "formula": "A = sqrt(2) * q * u",
+    "inputs": {
+     "q": {
+      "kind": "galaxy.companion_mass_ratio",
+      "unit": "1",
+      "name": "companion's mass over the galaxy's own, both inside the disc's bright part"
+     },
+     "u": {
+      "kind": "galaxy.passing_slowness",
+      "unit": "1",
+      "name": "speed of a circular orbit there over the companion's speed as it passes"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "galaxy.splash_amplitude",
+      "unit": "1",
+      "name": "how far the disc's stars swing in and out, as a share of their distance from the centre"
+     }
+    },
+    "source": {
+     "text": "Lynds and Toomre 1976, ApJ 209, 382; Struck 2010, MNRAS 403, 1516",
+     "doi": "10.1086/154730",
+     "where": "the mechanism; the impulse and epicyclic approximations"
+    },
+    "explain": {
+     "curious": "When one galaxy falls straight through the middle of another, its pull draws every star inwards for a moment. Then it is gone, the stars swing back out, and where they crowd together a ring runs out through the disc like a ripple from a stone. A small galaxy leaves hardly a mark: it takes one a good part of the disc's own mass.",
+     "science": "Worked here from the impulse approximation: a mass m passing along the axis at speed v gives a star at R the inward kick 2Gm/(Rv). An orbit in a flat rotation curve then swings by kick/κ with κ = √2 v_c/R, so ΔR/R = √2 G m/(R v v_c), and v_c² = GM/R."
+    },
+    "examples": [
+     {
+      "q": 0.33,
+      "u": 0.5,
+      "A": 0.23334523779156072,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 0.01,
+      "u": 0.4,
+      "A": 0.005656854249492381,
+      "tolerance": 1e-09
+     }
+    ]
    }
   }
  ]
