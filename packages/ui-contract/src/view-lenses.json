@@ -59,6 +59,14 @@
    "why": "This is how nearly every picture of a galaxy you have seen was made. The hydrogen filter lets through one line and little starlight, so clouds lit by new stars stand out pink. To an eye beside it the same galaxy is grey and the pink is all but gone: press Visible again for that."
   },
   {
+   "id": "dark-matter",
+   "name": "Dark matter and gas",
+   "mode": "mass",
+   "layers": [],
+   "legend": "Not light. Blue is dark matter, paler where it is crowded. Red to orange to white is gas, by how hot it is, and as strong as it marks the light of the Big Bang passing through it.",
+   "why": "Most matter gives no light, so no camera could take this. Astronomers map the dark matter by how it bends light from behind it, and the hot gas by the energy it adds to the oldest light (the Sunyaev-Zel'dovich effect). Blue and orange are the colours simulations are usually printed in. Press Visible again for the light an eye would see."
+  },
+  {
    "id": "eye",
    "name": "Eye",
    "mode": "eye",

@@ -9,7 +9,7 @@ import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
 import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraMode, type CameraSetting } from "./camera.ts";
-import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, TELESCOPE_LENS, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
+import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, LEVEL_LENSES, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
 export type ViewStyle = (typeof VIEW_STYLES)[number];
@@ -318,7 +318,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   // The lens (LN1): the chosen one where this view can draw it in this style, else Visible's first that it can (the
   // chart's own colours on a chart, the eye elsewhere). Never another band under the chosen one's name.
   const chosen = chosenLens(choice);
-  const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && (l.id !== TELESCOPE_LENS || spec.lens === TELESCOPE_LENS) && lensDrawn(l, style, drawable, compositeWhy);
+  const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && (!LEVEL_LENSES.includes(l.id) || spec.lens === l.id) && lensDrawn(l, style, drawable, compositeWhy);
   // The level's own lens (a telescope's, for a galaxy) in place of the eye, until the viewer asks for the eye there.
   const own = !choice.plain && (chosen.id === SYMBOLS_LENS || chosen.id === EYE_LENS) ? viewLensById(spec.lens) : undefined;
   const plain = viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!;

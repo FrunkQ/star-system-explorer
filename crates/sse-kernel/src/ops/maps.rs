@@ -136,6 +136,7 @@ impl Kernel {
         args::WebSlice {
             cube,
             haloes,
+            strands,
             galaxy_floor_msun,
             z,
             t_gyr,
@@ -155,6 +156,7 @@ impl Kernel {
             n,
             cube: cube.unwrap_or(false),
             haloes: haloes.unwrap_or(false),
+            strands: strands.unwrap_or(false),
             galaxy_floor_msun,
         })?;
         Ok(Response::WebSliced { web })

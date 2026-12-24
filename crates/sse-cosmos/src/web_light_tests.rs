@@ -66,7 +66,7 @@ fn galaxies_light_the_web_not_the_voids() {
     let median = MedianGalaxies::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
     let (centre, extent, n) = ([0.0, 0.0, 0.0], 100.0, 32);
     let upto = w.params.octaves - 1;
-    let gals = cube_galaxies(&hs, &median, &cp.web_light, 1.0, centre, extent, upto);
+    let gals = cube_galaxies(&hs, &median, &cp.web_light, 1.0, centre, extent, upto, None);
     println!("{} galaxies", gals.len());
     // About 0.01 haloes above 1e11 per cubic Mpc today: thousands in a 100 Mpc cube.
     assert!(
@@ -155,8 +155,17 @@ fn the_young_web_has_fewer_and_smaller_galaxies() {
     let hs = haloes(&c, &cp, &w);
     let median = MedianGalaxies::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
     let upto = w.params.octaves - 1;
-    let now = cube_galaxies(&hs, &median, &cp.web_light, 1.0, [0.0; 3], 60.0, upto);
-    let then = cube_galaxies(&hs, &median, &cp.web_light, 0.25, [0.0; 3], 60.0, upto);
+    let now = cube_galaxies(&hs, &median, &cp.web_light, 1.0, [0.0; 3], 60.0, upto, None);
+    let then = cube_galaxies(
+        &hs,
+        &median,
+        &cp.web_light,
+        0.25,
+        [0.0; 3],
+        60.0,
+        upto,
+        None,
+    );
     let stars = |g: &[crate::web_light::WebGalaxy]| g.iter().map(|g| g.stars_msun).sum::<f64>();
     println!("now {} galaxies, z = 3 {}", now.len(), then.len());
     assert!(then.len() < now.len() / 2);

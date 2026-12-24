@@ -265,7 +265,7 @@ at_s?: number,
 /**
  * History edits to preview, as `galaxy_chart` takes them.
  */
-edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, 
+edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, strands?: boolean, 
 /**
  * With `haloes`: the smallest halo drawn, solar masses (never below
  * the pack's floor), so a bigger cube can keep to the brighter ones.

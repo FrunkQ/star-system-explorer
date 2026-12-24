@@ -9,7 +9,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
-  import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sci, viewOptions, webId, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, constant, cubeShares, exposureScale, frameDate, hudOn, partShows, type CameraMetered, type FrameMark, foamCells, parseWebId, sci, viewOptions, webId, DARK_MATTER_LENS, DEFAULT_VIEW, FOAM_CONTROLS, WEB_SLICES_MPC, WHOLE_WEB_MPC, type Json, type SystemScene, type ViewContext, type ViewPort, type WebCube, type WebGalaxies, type WebSlice, type WebStrands } from "../../../ui-contract/src/index.ts";
   import Web3D from "./Web3D.svelte";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -83,7 +83,7 @@
   $effect(() => {
     // Not while time runs: each step's galaxies take seconds, so a run goes on the parcels and the galaxies come when
     // it stops.
-    if (!turned || !cube || busy) return;
+    if (!turned || !cube || busy || matterOn) return;
     const e = extent;
     const s = step;
     const g = ++ggen;
@@ -92,6 +92,45 @@
       galaxies = typeof r === "string" ? null : r;
     });
   });
+  // The Dark matter and gas lens (V9w6), what True opens on here: the same cube with every strand its parcels can show, and
+  // the haloes moved onto them. Fewer parcels on a phone.
+  const matterOn = $derived(shownView.style === "true" && viewOptions(FOAM_CONTROLS, view).lens.id === DARK_MATTER_LENS);
+  // A little more of the web than the place's own side is read, so its strands run off the picture's edges.
+  const STRANDS_OVER = 1.4;
+  const STRANDS_N = onPhone() ? 72 : 128;
+  let strands = $state.raw<WebStrands | null>(null);
+  let strandHaloes = $state.raw<WebGalaxies | null>(null);
+  let sgen = 0;
+  // Where the strands are read round: it follows the camera as it slides, by whole parcels, so the same matter is drawn.
+  let strandsAt = $state.raw<[number, number, number]>([0, 0, 0]);
+  const placeStrands = (to: [number, number, number]) => {
+    const side = Number(extent) * STRANDS_OVER;
+    if (Math.hypot(...to.map((x, i) => x - strandsAt[i]!)) < 0.08 * side && to.some((x) => x !== 0)) return;
+    const cell = side / STRANDS_N;
+    const at = to.map((x) => Math.round(x / cell) * cell) as [number, number, number];
+    if (at.some((x, i) => x !== strandsAt[i])) strandsAt = at;
+  };
+  $effect(() => {
+    if (!matterOn || !ctx.session.webStrands) return void (strands = null);
+    const ask = { ...(step === STEPS.length - 1 ? {} : { t_gyr: STEPS[step]! }), extent_mpc: Number(extent) * STRANDS_OVER, n: STRANDS_N, centre: strandsAt };
+    const running = busy;
+    const g = ++sgen;
+    // Slid along to another place at the same time and size: the old strands stay until the new ones have their haloes.
+    const was = untrack(() => strands);
+    const sliding = !!was && was.extent === ask.extent_mpc && was.centre.some((c, i) => c !== strandsAt[i]);
+    void ctx.session.webStrands(ask).then(async (r) => {
+      if (g !== sgen) return;
+      if (!r.ok) return void ((failed = r.message), (strands = null));
+      if (!sliding) strands = r.web;
+      if (!running && ctx.session.webGalaxies) {
+        const h = await ctx.session.webGalaxies({ ...ask, strands: true, galaxy_floor_msun: galaxyFloor(extent) * STRANDS_OVER ** 3 });
+        if (g !== sgen) return;
+        strandHaloes = h.ok ? h.web : null;
+      }
+      strands = r.web;
+    });
+  });
+  const matterHaloes = $derived(strandHaloes && strands && strandHaloes.extent === strands.extent && strandHaloes.centre.every((c, i) => c === strands!.centre[i]) && Math.abs(strandHaloes.t_gyr - strands.t_gyr) < 1e-6 ? strandHaloes : null);
   const space = $derived(cube ? cubeShares(cube.volume) : null);
   // Slices, cubes and galaxies already grown are kept by the session's node store (UR3).
   async function slice(e: string, s: number): Promise<WebSlice | string> {
@@ -280,7 +319,7 @@
     {#if turned}
       {#if cube}
         <div class="frame3d">
-          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} />
+          <Web3D {cube} onplace={placeStrands} galaxies={matterOn ? matterHaloes : galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={hudTick("structure")} edges={gridOn} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} {onport} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={(m) => ((metered = m), (ctx.workspace.metered = m))} lens={webLens} marks={hudTick("structure")} strands={matterOn && strands && Math.abs(strands.extent / STRANDS_OVER - cube.volume.extent) < 1e-6 ? strands : null} strandHaloes={matterHaloes} />
         </div>
       {:else}
         <p class="note">Growing the cube…</p>
