@@ -871,6 +871,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("galaxy.orbit_rate", "how fast a galaxy's disc turns at a place"),
     ("galaxy.disc_mass", "mass of a galaxy's whole disc, stars and gas"),
     ("galaxy.arm_contrast", "how much gas and new stars gather in a galaxy's arms: 0 is a smooth disc, 1 has nothing between the arms"),
+    ("galaxy.disc_scale_length", "distance over which a galaxy disc's stars thin out by a factor e"),
+    ("galaxy.bar_half_length", "distance from a galaxy's centre to the end of its bar"),
     ("web.linear_growth", "how much the universe's small ripples have grown since the start: 1 is today"),
     ("web.octave_spread", "spread of density today down to one size of structure, if ripples only grew evenly"),
     ("web.held_growth", "growth by which structure of one size has carried matter, held where it collapsed"),

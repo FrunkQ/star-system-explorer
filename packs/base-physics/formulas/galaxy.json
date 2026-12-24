@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), and how long its bar is (GA2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -1478,6 +1478,85 @@
    },
    "constants": {
     "G": "sheet/G"
+   }
+  },
+  {
+   "id": "sse.galaxy.bar_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.disc_scale_length",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.bar_half_length",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "reach",
+     "letter": "k",
+     "default": 1.0,
+     "range": [
+      0.72,
+      1.21
+     ],
+     "description": "a bar's half-length over its disc's scale length: 1.00 on average in spirals of middling type, from 0.72 to 1.21 in the others (Díaz-García et al. 2016, table 2)"
+    }
+   ],
+   "references": [
+    "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
+   ],
+   "shown": "a = 1.0 h",
+   "equation": {
+    "name": "How far a galaxy's bar reaches from its centre",
+    "formula": "a = k * h",
+    "inputs": {
+     "h": {
+      "kind": "galaxy.disc_scale_length",
+      "unit": "m",
+      "name": "distance over which the disc's stars thin out by e"
+     },
+     "k": {
+      "kind": "model.reach",
+      "unit": "1",
+      "name": "bar's half-length over the disc's scale length"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "galaxy.bar_half_length",
+      "unit": "m",
+      "name": "from the galaxy's centre to the bar's end"
+     }
+    },
+    "source": {
+     "text": "Díaz-García et al. 2016, A&A 587, A160",
+     "doi": "10.1051/0004-6361/201526161",
+     "where": "table 2, r_ε/h_R (the radius where the bar's outline is longest for its width)"
+    },
+    "explain": {
+     "curious": "Most spiral galaxies, ours among them, have a straight bar of stars across the middle. The stars in it move on long, narrow orbits that keep each other lined up. Bigger discs have bigger bars, and the spiral arms often start from the bar's ends.",
+     "science": "A measured average, not a law of motion: infrared pictures of about 600 nearby barred galaxies put the bar's end at 1.07 disc scale lengths in lenticulars, 1.21 in early spirals, 1.00 in middling ones, 0.72 in late ones and 0.95 in the latest."
+    },
+    "examples": [
+     {
+      "h": 8.022761711877554e+19,
+      "k": 1.0,
+      "a": 8.022761711877554e+19,
+      "tolerance": 1e-09
+     },
+     {
+      "h": 1.51198201493077e+20,
+      "k": 1.0,
+      "a": 1.51198201493077e+20,
+      "tolerance": 1e-09
+     }
+    ]
    }
   }
  ]

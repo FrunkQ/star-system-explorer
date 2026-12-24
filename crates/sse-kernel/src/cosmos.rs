@@ -158,6 +158,7 @@ thread_local! {
     static EVENT_MEMO: std::cell::RefCell<(String, sse_cosmos::event_tree::Memo)> =
         const { std::cell::RefCell::new((String::new(), std::collections::BTreeMap::new())) };
 }
+const BAR_LENGTH: &str = "sse.galaxy.bar_length";
 const EVENT_MEMO_CAP: usize = 250_000;
 
 /// Run `f` with the kept space weights for the galaxy named by `key`.
@@ -842,7 +843,15 @@ fn galaxy_chart_of(
     // GA1: each galaxy's own arms, and none where its disc makes none.
     let rd = g.now.disc_kpc.max(0.1);
     let outer = d.rings.last().map(|r| r.outer_kpc).unwrap_or(rd * 8.0);
-    let inner = rd * 0.5;
+    // A bar's half-length (GA2). The arms start at its ends, or without one
+    // half a scale length out.
+    let bar_half = if g.barred {
+        let kpc = 1000.0 * sse_core::sheet::PC;
+        Some(crate::galaxy_light::run(BAR_LENGTH, &[rd * kpc])? / kpc)
+    } else {
+        None
+    };
+    let inner = bar_half.unwrap_or(rd * 0.5);
     let own = env.arm_history().at(at);
     let shown = own.contrast > 0.0 && own.contrast >= cp.envelope.arm_least;
     let count = if shown { own.count } else { 0 };
@@ -859,11 +868,8 @@ fn galaxy_chart_of(
         })
         .collect();
     let deg = 180.0 / m::PI;
-    // A bar runs out to where the arms start and points at the first of them
-    // (fudge row GA1-bar-length).
-    let bar = g
-        .barred
-        .then(|| (inner, env.arm_crest(&own, inner, at) * deg));
+    // The bar points at the start of the first arm (fudge row GA1-bar-length).
+    let bar = bar_half.map(|half| (half, env.arm_crest(&own, half, at) * deg));
     let place = a.place_kpc.map(|r| {
         let l = env.local(
             Place {

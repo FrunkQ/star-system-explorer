@@ -389,3 +389,37 @@ test("a barred galaxy with no arms keeps its bar, laid the way the kernel says (
   const round = stretch({ ...chart, barred: false, bar_half_kpc: null, bar_angle_deg: null } as GalaxyChart);
   assert.ok(barred > 1.5 && round < 1.2 && round > 0.8, `barred ${barred.toFixed(2)}, round ${round.toFixed(2)}`);
 });
+
+test("a bar clears the dust from its reach but for lanes on its leading sides, and none is lost (GA2)", () => {
+  const dusty = { ...light().light, dust: DUST } as unknown as GalaxyLight;
+  const plain = { ...chartOf([]), arms: [], arm_contrast: 0 } as GalaxyChart;
+  const bar = { ...plain, barred: true, bar_half_kpc: 4, bar_angle_deg: 0 } as GalaxyChart;
+  const read = (c: GalaxyChart) => {
+    const d = galaxyLightCloud(c, dusty, "visible").dust!;
+    let [all, inside, leading, trailing] = [0, 0, 0, 0];
+    for (let i = 0; i < d.area.length; i++) {
+      const [x, y, a] = [d.at[3 * i]!, d.at[3 * i + 1]!, d.area[i]!];
+      all += a;
+      if (Math.hypot(x, y) > 3.4) continue;
+      inside += a;
+      if (Math.abs(x) < 1 || Math.abs(y) > 0.8) continue;
+      // The disc turns towards -φ, so the leading side is below the bar on the right and above it on the left.
+      if (x * y < 0) leading += a;
+      else trailing += a;
+    }
+    return { all, inside, leading, trailing };
+  };
+  const [a, b] = [read(plain), read(bar)];
+  assert.ok(Math.abs(b.all / a.all - 1) < 1e-9, "the dust is moved, not made");
+  assert.ok(b.inside < 0.3 * a.inside, `${b.inside} of ${a.inside} left inside`);
+  assert.ok(b.leading > 3 * b.trailing, `leading ${b.leading}, trailing ${b.trailing}`);
+});
+
+test("a bulge is smooth: its light falls evenly from the middle out, with no edge (GA2)", () => {
+  const S = GALAXY_SHAPES;
+  assert.ok(Math.abs(S.bulge_shares.reduce((s, v) => s + v, 0) - 1) < 1e-9);
+  // Its brightness against de Vaucouleurs' law from a twentieth to eight half-light radii: within a sixth all the way.
+  const got = (r: number) => S.bulge_sigmas.reduce((s, w, i) => s + (S.bulge_shares[i]! / (2 * Math.PI * w * w)) * Math.exp(-0.5 * (r / w) ** 2), 0);
+  const ratio = [0.05, 0.1, 0.2, 0.4, 0.7, 1, 1.5, 2, 3, 4, 6, 8].map((r) => got(r) / Math.exp(-7.669 * (r ** 0.25 - 1)));
+  assert.ok(Math.max(...ratio) / Math.min(...ratio) < 1.17, ratio.map((v) => (v / ratio[5]!).toFixed(2)).join(" "));
+});

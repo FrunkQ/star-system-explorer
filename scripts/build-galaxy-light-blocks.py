@@ -6,7 +6,8 @@ population the sky already uses, and runs these blocks for what the stars'
 light meets on its way out (dust), and for the light that is not starlight
 (X-ray binaries, the hydrogen line); the block the home star's place is
 found by (crates/sse-cosmos/src/envelope.rs, GZ12b); and the blocks each
-galaxy's spiral arms are worked out with (crates/sse-cosmos/src/arms.rs, GA1). Run from the repository root:
+galaxy's spiral arms are worked out with (crates/sse-cosmos/src/arms.rs, GA1);
+and how long its bar is (crates/sse-kernel/src/cosmos.rs, GA2). Run from the repository root:
 python3 scripts/build-galaxy-light-blocks.py"""
 import json, math
 
@@ -41,6 +42,8 @@ LER08 = "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency i
 MAC99 = "Mac Low, M.-M. 1999, ApJ 524, 169: the energy dissipation rate of supersonic, magnetohydrodynamic turbulence in molecular clouds; turbulence dies in about a crossing time. doi:10.1086/307784"
 SC84 = "Sellwood, J. A. and Carlberg, R. G. 1984, ApJ 282, 61: spiral instabilities provoked by accretion and star formation; arms heat a disc and fade unless something cools it. doi:10.1086/162176"
 MEI21 = "Meidt, S. E. et al. 2021, ApJ 913, 113: the organization of cloud-scale gas density structure; the gas's arm contrast is the old stars' to a power of 3 to 4. doi:10.3847/1538-4357/abf35b"
+
+DG16 = "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
 
 
 def inp(p, l):
@@ -386,9 +389,27 @@ atoms.append(atom(
     "Two limits joined. The height the disc's Q allows is Fujii et al.'s fit to N-body discs. The height that can last is where the arms' heating, which goes as height squared, equals the cooling by star birth (each new star starts cold) and by the gas's turbulence, which dies in a crossing time (Mac Low 1999). Gas and star formation then answer the stars' arms by a power of 3.5.",
     ex, constants={"G": "sheet/G"}))
 
+ex = [dict(h=h_ * KPC, k=1.0, a=h_ * KPC) for h_ in [2.6, 4.9]]
+atoms.append(atom(
+    "sse.galaxy.bar_length",
+    [("galaxy.disc_scale_length", "h")],
+    [("galaxy.bar_half_length", "a")],
+    [par("reach", "k", 1.0, [0.72, 1.21], "a bar's half-length over its disc's scale length: 1.00 on average in spirals of middling type, from 0.72 to 1.21 in the others (Díaz-García et al. 2016, table 2)")],
+    [DG16],
+    "a = 1.0 h",
+    "How far a galaxy's bar reaches from its centre",
+    "a = k * h",
+    {"h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc's stars thin out by e"},
+     "k": {"kind": "model.reach", "unit": "1", "name": "bar's half-length over the disc's scale length"}},
+    {"a": {"kind": "galaxy.bar_half_length", "unit": "m", "name": "from the galaxy's centre to the bar's end"}},
+    {"text": "Díaz-García et al. 2016, A&A 587, A160", "doi": "10.1051/0004-6361/201526161", "where": "table 2, r_ε/h_R (the radius where the bar's outline is longest for its width)"},
+    "Most spiral galaxies, ours among them, have a straight bar of stars across the middle. The stars in it move on long, narrow orbits that keep each other lined up. Bigger discs have bigger bars, and the spiral arms often start from the bar's ends.",
+    "A measured average, not a law of motion: infrared pictures of about 600 nearby barred galaxies put the bar's end at 1.07 disc scale lengths in lenticulars, 1.21 in early spirals, 1.00 in middling ones, 0.72 in late ones and 0.95 in the latest.",
+    ex))
+
 p = 'packs/base-physics/formulas/galaxy.json'
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), and how long its bar is (GA2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("ok", len(atoms))

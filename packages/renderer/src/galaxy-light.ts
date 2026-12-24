@@ -50,8 +50,12 @@ export const GALAXY_SHAPES = {
   young_arm_width: 0.7,
   /** The bar's width as a share of its half-length (the chart's `bar_half_kpc`), and the share of the old light inside the
    * bar's reach that it holds (bars carry a few tens of per cent of the inner light; Aguerri et al. 2005). */
-  bar_width: 0.3,
-  bar_share: 0.5,
+  bar_width: 0.2,
+  bar_share: 0.85,
+  /** Inside the bar's reach there is little gas but for two narrow lanes along its leading sides (Athanassoula 1992): the
+   * share of the dust there that stays (the rest lies outside the bar, as the rest of the dust does), the share of what
+   * stays that is in the lanes, and the lanes' way out from the bar's middle line and half-width over its half-length. */
+  bar_dust: { kept: 0.15, in_lanes: 0.6, out: 0.17, wide: 0.035 },
   /** Clouds: star-forming clumps a few hundred parsecs across, three octaves of noise at these sizes, this deep (0
    * smooth, 1 fully broken), raised to `young_power` for young light so the knots stand out. */
   clump_rd: [0.5, 0.25, 0.12],
@@ -103,12 +107,13 @@ export const GALAXY_SHAPES = {
   stray: 0.8,
   knot_in: 0.35,
   /** Scale heights, kpc: young stars, the old thin disc, and the thick disc the history built (Bland-Hawthorn and
-   * Gerhard 2016). */
+   * Gerhard 2016). The thick disc is as thick for its length as the Milky Way's (0.9 kpc over 2.6), so a great galaxy
+   * stirred right through is a fat disc, not a line. */
   young_kpc: 0.1,
   thin_kpc: 0.3,
-  thick_kpc: 0.9,
+  thick_rd: 0.35,
   /** The thick disc of one ring: so many parts round it, and so many bells of height at each. */
-  thick_parts: 8,
+  thick_parts: 14,
   thick_heights: 3,
   /** Past this many scale lengths a disturbed disc is ragged: its light broken by noise this deep at the strength of
    * the history's live marks. */
@@ -119,10 +124,10 @@ export const GALAXY_SHAPES = {
   young_cell_rd: 0.18,
   /** A knot of new stars from a collision takes this share of its ring's young light at size 1. */
   knot_share: 0.04,
-  /** The bulge as three round Gaussians (a multi-Gaussian stand-in for a de Vaucouleurs profile; Cappellari 2002):
+  /** The bulge as round Gaussians fitted to a de Vaucouleurs profile (Cappellari 2002), so it has no edge to be seen:
    * widths over its half-light radius and shares of its light; flattened to `bulge_flat` along the pole. */
-  bulge_sigmas: [0.25, 0.75, 2.0],
-  bulge_shares: [0.25, 0.45, 0.3],
+  bulge_sigmas: [0.05, 0.13, 0.33, 0.8, 1.9, 4.6],
+  bulge_shares: [0.036, 0.093, 0.197, 0.273, 0.248, 0.153],
   bulge_flat: 0.7,
   /** The bulge is cut into this many slices along the pole, so the dust plane crosses it: its near side is seen
    * through the lanes and its far side over them. */
@@ -437,7 +442,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     };
   };
   const slope = { young: profile(true), old: profile(false) };
-  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi) });
+  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar });
   // A ring's light comes from the kernel already dimmed by its dust spread evenly. The dark clouds now take light away
   // where they are, so each population is lifted, channel by channel, by what they take on average seen face on: the
   // ring's light as seen stays the kernel's, and the clouds only move it (dark in the lanes, brighter between).
@@ -573,9 +578,9 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         for (let i = 0; i < n; i++) {
           const phi = (2 * Math.PI * i) / n;
           for (let k = 0; k < S.thick_heights; k++) {
-            const h = standing(S.thick_kpc, (k + 0.5) / S.thick_heights);
+            const h = standing(S.thick_rd * rd, (k + 0.5) / S.thick_heights);
             const wide = Math.max(0.6 * h, 0.6 * (r1 - r0));
-            out.push({ x: rm * Math.cos(phi), y: rm * Math.sin(phi), z: heightAt(sc, rm, phi), c: discCov(phi, wide, Math.max(wide, (3.6 * rm) / n), h), out: (thick * total * pw[i]!) / S.thick_heights, rgb });
+            out.push({ x: rm * Math.cos(phi), y: rm * Math.sin(phi), z: heightAt(sc, rm, phi), c: discCov(phi, wide, Math.max(wide, (4.4 * rm) / n), h), out: (thick * total * pw[i]!) / S.thick_heights, rgb });
           }
         }
       }
@@ -596,7 +601,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       // The bar: inside its reach half the old light lies along it, an oval as wide as `bar_width` of its length.
       const rm = 0.5 * (r0 + r1);
       if (bar && !young && rm < bar.half) {
-        const share = S.bar_share * (1 - laid);
+        // It tapers to its end, as bars do, or it would stop square.
+        const share = S.bar_share * (1 - (rm / bar.half) ** 8) * (1 - laid);
         const tx = Math.cos(bar.angle);
         const ty = Math.sin(bar.angle);
         for (const sgn of [1, -1]) out.push({ x: sgn * rm * tx, y: sgn * rm * ty, z: 0, c: alongCov(tx, ty, Math.max(0.6 * (r1 - r0), 0.05 * bar.half), S.bar_width * bar.half, S.thin_kpc), out: 0.5 * share * total, rgb });
@@ -750,6 +756,7 @@ interface DustShape {
   dense: [number, number][][];
   brightness: (r: number, phi: number) => number;
   height: (r: number, phi: number) => number;
+  bar: { half: number; angle: number } | null;
 }
 
 /**
@@ -798,10 +805,28 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const n = 0.5 + 1.9 * (v / steps.length - 0.5);
     return Math.pow(2 * Math.max(0, n), S.dust_power);
   };
-  for (const ch of light.children ?? []) {
-    if (ch.part !== "ring" || !(ch.tau_v > 0)) continue;
-    const { inner_kpc: a, outer_kpc: b } = ch;
-    const whole = ch.tau_v * Math.PI * (b * b - a * a);
+  const dusty = (light.children ?? []).flatMap((ch) => (ch.part === "ring" && ch.tau_v > 0 ? [{ a: ch.inner_kpc, b: ch.outer_kpc, whole: ch.tau_v * Math.PI * (ch.outer_kpc ** 2 - ch.inner_kpc ** 2) }] : []));
+  const bar = q.bar;
+  const inBar = (p: { a: number; b: number }) => !!bar && 0.5 * (p.a + p.b) < bar.half;
+  const sum = (inside: boolean) => dusty.reduce((s, p) => s + (inBar(p) === inside ? p.whole : 0), 0);
+  const [held, free] = [sum(true), sum(false)];
+  // What the bar has cleared lies outside it, in the other rings' own shares.
+  const outside = free > 0 ? 1 + ((1 - S.bar_dust.kept) * held) / free : 1;
+  for (const p of dusty) {
+    const { a, b } = p;
+    // plumbing: dust area, kpc².
+    let whole = p.whole * (inBar(p) ? (free > 0 ? S.bar_dust.kept : 1) : outside);
+    if (bar && inBar(p)) {
+      // The leading side: the disc turns towards -φ (its arms trail to +φ).
+      const [tx, ty] = [Math.cos(bar.angle), Math.sin(bar.angle)];
+      const along = 0.5 * (a + b);
+      const off = S.bar_dust.out * bar.half * Math.min(1, along / (0.3 * bar.half));
+      for (const s of [1, -1]) {
+        const [x, y] = [s * (along * tx + off * ty), s * (along * ty - off * tx)];
+        clouds.push({ x, y, z: lifted(along, Math.atan2(y, x)), c: alongCov(tx, ty, 0.6 * (b - a), S.bar_dust.wide * bar.half, standing(S.dust_kpc, keyed(seed + 86, clouds.length, 0))), area: 0.5 * S.bar_dust.in_lanes * whole });
+      }
+      whole *= 1 - S.bar_dust.in_lanes;
+    }
     const lane = crestIn(lanes, a, b);
     const share = lane.length ? Math.min(0.8, S.lane_share * chart.arm_contrast) : 0;
     const across = S.lane_width_rd * rd;
