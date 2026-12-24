@@ -89,10 +89,6 @@ pub struct OrbitParams {
     /// Table 1) to a tenth, on orbits of every roundness; 0.55 (SatGen) leaves them
     /// half as much again too heavy.
     pub strip_alpha: f64,
-    /// How much a stripped halo's middle thins, [`Loosened`]: the power κ of
-    /// (1 + r_s / r_cut) it is divided by (Errani and Navarro 2021's fit to
-    /// simulated haloes).
-    pub loosen: f64,
     /// The drag over Chandrasekhar's with a Coulomb logarithm of ln(1 + M/m), M
     /// the host's mass inside the body's distance. A fitted number (fudge
     /// F46): 1.2 brings haloes of a tenth to three tenths of their host's
@@ -111,11 +107,6 @@ pub struct OrbitParams {
     pub stars_leave_below: f64,
     /// Torn apart: bound mass under this share of the infall mass.
     pub disrupt_below: f64,
-    /// What one jolt frees: the heat over the binding energy that frees half,
-    /// and how steeply the share freed over the share kept climbs with it.
-    /// Set by van den Bosch et al. 2018, section 4.1.1: heat of 1 and 10
-    /// times the binding frees 20 and 55 percent of a halo.
-    pub jolt: [f64; 2],
     /// Reached the centre: closer than this share of the host's r200.
     pub merge_radius_frac: f64,
     /// Disc passes count for shock heating inside this many disc scale
@@ -144,12 +135,10 @@ impl Default for OrbitParams {
             table_points: 96,
             table_kpc: [0.05, 2000.0],
             strip_alpha: 1.0,
-            loosen: 0.3,
             drag: 1.2,
             debris_drags: 0.5,
             stars_leave_below: 0.1,
             disrupt_below: 1.0e-3,
-            jolt: [7.5, 0.69],
             merge_radius_frac: 0.01,
             disc_reach: 5.0,
             mix_gyr: 5.0,
@@ -236,11 +225,12 @@ impl Host {
         let g = G_KPC * kms() * kms();
         // Slices fall on the same dates whoever fell in first, so a member's
         // orbit never turns on which others are followed with it.
-        let first = m::floor(t_from.max(0.0) / op.slice_gyr) as usize;
-        let k = (m::ceil(t_to / op.slice_gyr) as usize).max(first);
+        let slice = op.slice_gyr;
+        let first = m::floor(t_from.max(0.0) / slice) as usize;
+        let k = (m::ceil(t_to / slice) as usize).max(first);
         let mut slices = Vec::with_capacity(k - first + 1);
         for j in first..=k {
-            let t = (op.slice_gyr * j as f64).min(t_to);
+            let t = (slice * j as f64).min(t_to);
             let a = c.scale_of_time(t.max(1.0e-3)).min(1.0);
             let s = Structure::new(
                 c,
@@ -488,26 +478,14 @@ fn nfw_mu(x: f64) -> f64 {
     m::ln(1.0 + x) - x / (1.0 + x)
 }
 
-/// The mass inside a radius of a halo that has lost part of its own. A
-/// stripped halo settles again with its density cut by
-/// e^(−r / r_cut) / (1 + r_s / r_cut)^κ, one curve for every orbit, whatever
-/// it lost (Errani and Navarro 2021, doi:10.1093/mnras/stab1215). It shrinks
-/// faster than it thins, so what is left grows denser as it loses more and
-/// at last holds against the pull it is in: a cusp is never wholly undone by
-/// a steady tide (the same, and Errani et al. 2022,
-/// doi:10.1093/mnras/stac476). Read from a table of its own, built once at
-/// infall.
-struct Loosened {
-    /// Its mass (its stars left out) and scale radius at infall, and the NFW
-    /// sum to its edge.
-    m0: f64,
-    rs: f64,
-    mu_c: f64,
-    /// The share still bound at each place of the cut, least first, up to
-    /// the whole halo.
-    bound: Vec<f64>,
-    /// Mass inside a radius over what was inside it at infall: a row of
-    /// radii, evenly spaced in the logarithm, for each of `bound`.
+/// What is left inside a radius of a halo cut off nearer and nearer its middle
+/// (the block `sse.galaxy.stripped_halo`: Errani and Navarro 2021,
+/// doi:10.1093/mnras/stab1215), over what was there at infall. It shrinks
+/// faster than it thins, so it grows denser as it loses more and at last
+/// holds against the pull it is in: a cusp is never wholly undone by a steady
+/// tide (Errani et al. 2022, doi:10.1093/mnras/stac476). One table for every
+/// halo, in scale radii: a row for each place of the cut, then one uncut.
+struct CutHalo {
     ratio: Vec<f64>,
 }
 
@@ -520,24 +498,27 @@ const OUT_FROM: f64 = -6.907_755_278_982_137;
 const OUT_TO: f64 = 4.094_344_562_222_1;
 const OUT_N: usize = 64;
 
-/// The place of `ln_x` between the table's radii, and how far to the next.
-// plumbing: finding a place in a table.
-fn out_at(ln_x: f64) -> (usize, f64) {
-    let u = ((ln_x - OUT_FROM) / (OUT_TO - OUT_FROM)).clamp(0.0, 1.0) * (OUT_N - 1) as f64;
+/// The place of `x` scale radii between the table's radii, and how far to the
+/// next.
+// plumbing: finding a place in a table evenly spaced in the logarithm.
+fn out_at(x: f64) -> (usize, f64) {
+    let u = (m::ln(x.max(1.0e-300)) - OUT_FROM) / (OUT_TO - OUT_FROM);
+    let u = u.clamp(0.0, 1.0) * (OUT_N - 1) as f64;
     let i = (m::floor(u) as usize).min(OUT_N - 2);
     (i, u - i as f64)
 }
 
-impl Loosened {
-    fn new(b: &Body, m0: f64, op: &OrbitParams) -> Loosened {
-        let c = b.concentration.max(1.0e-3);
+impl CutHalo {
+    fn of_physics() -> std::sync::Arc<CutHalo> {
+        sse_physics::memo("infall.cut_halo", CutHalo::new)
+    }
+
+    fn new() -> CutHalo {
+        let left = sse_physics::law("sse.galaxy.stripped_halo").unwrap_or_else(|e| panic!("{e}"));
         let step = (OUT_TO - OUT_FROM) / (OUT_N - 1) as f64;
-        let (edge, over) = out_at(m::ln(c));
-        let mut bound = Vec::with_capacity(CUT_N + 1);
         let mut ratio = Vec::with_capacity((CUT_N + 1) * OUT_N);
         for j in 0..CUT_N {
             let cut = m::exp(CUT_FROM + (CUT_TO - CUT_FROM) * j as f64 / (CUT_N - 1) as f64);
-            let thin = m::pow(1.0 + 1.0 / cut, -op.loosen);
             // ∫ H x / (1 + x)² dx and the same without H, trapezium in ln x;
             // inside the first point both go as x².
             let mut last = (0.0, 0.0);
@@ -545,7 +526,7 @@ impl Loosened {
             for i in 0..OUT_N {
                 let x = m::exp(OUT_FROM + step * i as f64);
                 let was = x * x / ((1.0 + x) * (1.0 + x));
-                let is = was * thin * m::exp(-x / cut);
+                let is = was * left.run1(&[x, cut]).unwrap_or_else(|e| panic!("{e}"));
                 if i == 0 {
                     (now, then) = (0.5 * is, 0.5 * was);
                 } else {
@@ -555,18 +536,43 @@ impl Loosened {
                 last = (is, was);
                 ratio.push(now / then);
             }
-            let row = &ratio[j * OUT_N..];
-            bound.push(row[edge] + over * (row[edge + 1] - row[edge]));
         }
-        // Nothing lost yet.
-        bound.push(1.0);
         ratio.resize((CUT_N + 1) * OUT_N, 1.0);
+        CutHalo { ratio }
+    }
+
+    /// Row `j` at the place `at` between its radii.
+    fn row(&self, j: usize, (i, f): (usize, f64)) -> f64 {
+        let k = j * OUT_N + i;
+        self.ratio[k] + f * (self.ratio[k + 1] - self.ratio[k])
+    }
+}
+
+/// The mass inside a radius of one halo that has lost part of its own: how
+/// far its cut has come follows from the share still bound.
+struct Loosened {
+    /// Its mass (its stars left out) and scale radius at infall, and the NFW
+    /// sum to its edge.
+    m0: f64,
+    rs: f64,
+    mu_c: f64,
+    cut: std::sync::Arc<CutHalo>,
+    /// The share still bound at each row of the table, least first, up to
+    /// the whole halo.
+    bound: Vec<f64>,
+}
+
+impl Loosened {
+    fn new(b: &Body, m0: f64) -> Loosened {
+        let c = b.concentration.max(1.0e-3);
+        let cut = CutHalo::of_physics();
+        let edge = out_at(c);
         Loosened {
             m0,
             rs: b.r200_kpc / c,
             mu_c: nfw_mu(b.concentration),
-            bound,
-            ratio,
+            bound: (0..=CUT_N).map(|j| cut.row(j, edge)).collect(),
+            cut,
         }
     }
 
@@ -576,12 +582,9 @@ impl Loosened {
         let j = self.bound.partition_point(|b| *b <= bound).clamp(1, CUT_N) - 1;
         let (from, to) = (self.bound[j], self.bound[j + 1]);
         let w = ((bound - from) / (to - from)).clamp(0.0, 1.0);
-        let (i, f) = out_at(m::ln(x.max(1.0e-300)));
-        let row = |j: usize| {
-            let k = j * OUT_N + i;
-            self.ratio[k] + f * (self.ratio[k + 1] - self.ratio[k])
-        };
-        row(j) + w * (row(j + 1) - row(j))
+        let at = out_at(x);
+        let (near, far) = (self.cut.row(j, at), self.cut.row(j + 1, at));
+        near + w * (far - near)
     }
 
     /// Its mass inside `r` kpc when `mass` of it is still bound.
@@ -591,10 +594,12 @@ impl Loosened {
     }
 }
 
-/// The share of a halo that a jolt of `heat` times its binding energy leaves
-/// bound ([`OrbitParams::jolt`]).
-fn unshaken(op: &OrbitParams, heat: f64) -> f64 {
-    1.0 / (1.0 + m::pow(heat / op.jolt[0], op.jolt[1]))
+/// How much of a halo a jolt leaves bound (the block `sse.galaxy.jolt_kept`:
+/// van den Bosch et al. 2018, doi:10.1093/mnras/stx2956), by the heat over
+/// its binding energy.
+fn unshaken() -> impl Fn(f64) -> f64 {
+    let kept = sse_physics::law("sse.galaxy.jolt_kept").unwrap_or_else(|e| panic!("{e}"));
+    move |heat| kept.run1(&[heat]).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -1066,7 +1071,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     // of it in its halo. Deep in, the stars hold themselves together.
     let stars0 = b.grip.map_or(0.0, |gr| gr.stars_msun.clamp(0.0, 0.5 * m0));
     let dark0 = m0 - stars0;
-    let halo = Loosened::new(b, dark0, op);
+    let halo = Loosened::new(b, dark0);
+    let unshaken = unshaken();
     let star_scale = b.grip.map(|gr| gr.disc_kpc.max(1.0e-3));
     // The share of its stars inside r at infall: 1 − (1 + x) e^(−x), x = r / R_d.
     let within = |r: f64| {
@@ -1302,7 +1308,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                 heat += jolt;
                 // It frees the outermost, which it heats most (∝ r²) and
                 // which are held least.
-                let kept = unshaken(op, jolt);
+                let kept = unshaken(jolt);
                 let out = holding(kept);
                 dark = dark.min(halo.inside(out, dark));
                 if star_scale.is_some() {

@@ -549,7 +549,6 @@ fn dwarfs_lose_mass_as_fast_as_simulated_ones() {
 /// (V / r)^2, and can come to hold against the pull it is in.
 #[test]
 fn a_loosened_halo_follows_the_simulated_track() {
-    let op = OrbitParams::default();
     for c in [5.0, 10.0, 20.0] {
         let b = Body {
             address: "loose".into(),
@@ -561,7 +560,7 @@ fn a_loosened_halo_follows_the_simulated_track() {
             vel_kpc_gyr: [0.0; 3],
             grip: None,
         };
-        let l = Loosened::new(&b, 1.0e10, &op);
+        let l = Loosened::new(&b, 1.0e10);
         // Where a circular orbit in it is fastest, and that speed squared.
         let peak = |left: f64| {
             (0..1200)
@@ -593,9 +592,11 @@ fn a_loosened_halo_follows_the_simulated_track() {
 /// sink and stay out there; see the fudge row.
 #[test]
 fn heavy_haloes_sink_as_fast_as_simulated_ones() {
-    let mut op = OrbitParams::default();
-    op.merge_radius_frac = 0.0;
-    op.disrupt_below = 0.0;
+    let op = OrbitParams {
+        merge_radius_frac: 0.0,
+        disrupt_below: 0.0,
+        ..OrbitParams::default()
+    };
     let c = 8.5;
     let (mut host, edge) = still_host(1.0e12, c);
     let rs = edge / c;
@@ -646,9 +647,9 @@ fn heavy_haloes_sink_as_fast_as_simulated_ones() {
 /// et al. 2018, section 4.1.1 and its summary).
 #[test]
 fn a_jolt_frees_part_of_a_halo_and_never_all() {
-    let op = OrbitParams::default();
+    let unshaken = unshaken();
     for (heat, freed) in [(1.0, 0.20), (10.0, 0.55), (100.0, 0.80)] {
-        let ours = 1.0 - unshaken(&op, heat);
+        let ours = 1.0 - unshaken(heat);
         assert!((ours - freed).abs() < 0.07, "{heat}: {ours}");
     }
 }

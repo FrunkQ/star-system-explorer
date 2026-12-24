@@ -266,16 +266,21 @@ fn the_stellar_halo_is_made_of_what_was_swallowed() {
         biggest.push(s[0]);
         top2.push((s[0] + s.get(1).copied().unwrap_or(0.0)) / a.stellar_halo_msun);
         let e = env(&h.fed, &h.disc);
-        let l = e.local(
-            Place {
-                r_kpc: e.sun_radius_kpc(),
-                phi: 0.0,
-                z_pc: 0.0,
-                t_gyr: now,
-            },
-            &GreenParams::default(),
-        );
-        share.push(l.remains_pc3 / l.stars_pc3);
+        // Averaged all round the Sun's orbit: halo stars lie in streams, so
+        // one place on it can be between them (Alex's yes, 24 Dec 2026).
+        let round = (0..24).map(|k| {
+            e.local(
+                Place {
+                    r_kpc: e.sun_radius_kpc(),
+                    phi: m::PI * k as f64 / 12.0,
+                    z_pc: 0.0,
+                    t_gyr: now,
+                },
+                &GreenParams::default(),
+            )
+        });
+        let (halo, all) = round.fold((0.0, 0.0), |s, l| (s.0 + l.remains_pc3, s.1 + l.stars_pc3));
+        share.push(halo / all);
         // Spherically averaged density inside and beyond the biggest one's
         // farthest reach.
         let big = a

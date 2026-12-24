@@ -64,6 +64,21 @@ In 296 sample galaxies of four test universes:
 - `remains.rs`: a companion that ended after the date asked for wrote the same date several times, and a star placed on it came out
   as no number at all.
 
+## Settings
+New in `OrbitParams`: `drag` (1.2; the drag over Chandrasekhar's; 1 is the bare law, 0.8 to 1.6 is sensible) and `debris_drags`
+(0.5; the share of what came loose over the last orbit that still counts in the drag; 0 to 1). `strip_alpha` is now 1.0 on the
+host's clock (0.5 to 1.5).
+
+Two laws are editable blocks: `sse.galaxy.stripped_halo`, what is left of a halo's density, and `sse.galaxy.jolt_kept`, what a
+disc's jolt leaves bound.
+
+## Checks changed
+- `gh4_tests::the_stellar_halo_is_made_of_what_was_swallowed` reads the share of halo stars near the Sun as the mean all round
+  the Sun's orbit, not at one place on it. Halo stars now lie in streams, and one place can be between them. Its limits are the
+  same. Alex agreed, 24 Dec.
+- `audit-rust-laws.py`: a plumbing note counts only just above its `fn`. A note inside `follow_with` had taken that whole
+  function off the ledger; it is back as owed to RB6 (the coordinator granted the line, 24 Dec).
+
 ## Tried and left out
 Drawing infall orbits from Jiang et al. 2015's full distribution (doi:10.1093/mnras/stv053, Table 2) hardly changed any figure
 above, so the simpler range stays.
