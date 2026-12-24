@@ -153,7 +153,9 @@ on them is built. That package's row then goes into the area file it belongs to,
 | Donlon et al. 2020 | doi:10.3847/1538-4357/abb5f6 | unverified | added by GH4b; not yet read at source |
 | Iye, Tadaki and Fukumoto 2019 | arXiv:1910.10926 | verified (abstract) | Read at source 24 Nov 2026 (design 9.4): all 146 spirals with confirmed spin and tilt trail; NGC 4622 and NGC 722 "somewhat questionable". Quoted by the galaxy chart beside a leading arm (GH8). |
 | King 1962 | doi:10.1086/108756 | unverified | added by GH2b (24 Dec 2026): the tidal radius with the satellite's own turning; not yet read at source |
-| Green and van den Bosch 2019 | doi:10.1093/mnras/stz2767 | verified (Consensus) | GH2b: how a stripped halo's profile loosens, the fitted numbers |
+| Boylan-Kolchin, Ma and Quataert 2008 | doi:10.1111/j.1365-2966.2007.12530.x | verified (Consensus abstract) | GH2b (24 Dec 2026): how long heavy haloes take to sink, eqs. 5 and 6 |
+| Fellhauer and Lin 2007 | doi:10.1111/j.1365-2966.2006.11308.x | verified (Consensus) | GH2b: about half of what comes loose still counts in the drag |
+| Errani et al. 2022 | doi:10.1093/mnras/stac476 | unverified | GH2b: stars and the cut halo they sit in; not yet read at source |
 | van den Bosch 2017 | doi:10.1093/mnras/stx520 | verified (Consensus) | GH2b: mass kept since redshift 0.32 and 1 in the Bolshoi simulation |
 | Monzon et al. 2026 | doi:10.33232/001c.160221 | verified (Consensus) | GH2b: the host's dynamical time as SatGen uses it |
 | Riley et al. 2026 | doi:10.48550/arXiv.2610.37328 | verified (Consensus) | GH2b: how many living satellites have lost stars |

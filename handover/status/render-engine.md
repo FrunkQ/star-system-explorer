@@ -19,6 +19,6 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR3h the bar read from the kernel, so a barred galaxy with no arms keeps it | done (this PR) | packages/UR3h.md |
 | GA2 bars as long as measured ones with their dust lanes, no dust in galaxies whose gas is gone, smooth bulges | done (this PR) | packages/GA2-bars-and-spent-discs.md |
 | GE3b collision marks close up: rings drawn and as rare as the hit is hard; torn dwarfs and shells as strewn stars in True and Chart; dwarfs orbit and come apart as time plays in True | done | packages/GE3b-collision-rings.md, packages/GE3b-torn-dwarfs.md, packages/GE3b-time-plays.md |
-| GE7 far galaxies drawn with their own collisions: rings, starbursts, lopsided remnants, torn dwarfs and shells; pairs and tails after GH6 | in progress | packages/GE7-far-marks.md, packages/GE7-far-torn.md |
+| GE7 far galaxies drawn with their own collisions: rings, starbursts, lopsided remnants, torn dwarfs and shells; tails and bridges, close up and played too; pairs after GW3 | in progress | packages/GE7-far-marks.md, packages/GE7-far-torn.md, packages/GE3b-tails.md |
 | GH2b (kernel) dwarf galaxies lose mass as fast as in simulations, so many more are torn into streams | done (this PR) | packages/GH2b-dwarfs-lose-mass-as-simulated.md |
 | UR4 to UR9 | not started | |

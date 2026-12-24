@@ -43,7 +43,7 @@ export interface GalaxyTypeFacts {
   stellar_mass_msun: number;
   sfr_msun_yr: number;
   /** GE7: what its last collisions left on it (the kernel's `galaxy_aftermath`), and when its light left it. */
-  aftermath?: { marks: readonly GalaxyMark[]; torn?: readonly FarTorn[]; at_gyr: number } | null;
+  aftermath?: { marks: readonly GalaxyMark[]; torn?: readonly FarTorn[]; tails?: readonly FarTorn[]; at_gyr: number } | null;
 }
 
 /** The marks on a far galaxy's disc, by the same rule as its close picture, so the two agree. Null when it has none, or
@@ -192,7 +192,7 @@ export function typeLight(f: GalaxyTypeFacts, x: number, y: number, sc: DiscScar
  * the disc is; `pixel_kpc` widens them to what one pixel can hold. Null when none shows.
  */
 export function tornLight(f: GalaxyTypeFacts, pixel_kpc: number): ((x: number, y: number) => number) | null {
-  const blobs = (f.aftermath?.torn ?? []).flatMap((t) => t.blobs);
+  const blobs = [...(f.aftermath?.torn ?? []), ...(f.aftermath?.tails ?? [])].flatMap((t) => t.blobs);
   if (!blobs.length) return null;
   const q = Math.min(1, Math.max(0.08, f.axis_ratio));
   const pa = (f.position_angle_deg * Math.PI) / 180;

@@ -9,7 +9,7 @@ it tore apart.
 - Read from the heavy members only, like the marks: over 200 galaxies every one that shows (9) came from a member above 0.03
   of its host, and the quick reading found the same companions as the full history, within a fifth in thickness. One right at
   the edge of showing may fall either side of it.
-- **Since GH2b** members of 1.5 × 10¹⁰ M☉ or more are followed too, and torn dwarfs are much more common.
+- **Since GH2b** members of 8 × 10⁹ M☉ or more are followed too, and torn dwarfs are much more common.
 - In four test universes 22 of 414 galaxies have one. The op takes about 280 ms a galaxy in WebAssembly on the cloud machine, in the
   background.
 

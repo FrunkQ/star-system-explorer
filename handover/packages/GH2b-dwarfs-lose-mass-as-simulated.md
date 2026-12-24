@@ -9,50 +9,68 @@ apart and 114 merged. The cause was in how a satellite loses mass (`crates/sse-c
 |---|---|
 | Mass left on the satellite's own clock, a full turn (2π √(r³/GM)) | A quarter of a turn in the host, π/2 √(r³/GM), the clock SatGen's law is written with (Jiang et al. 2021, doi:10.1093/mnras/staa4034; Monzon et al. 2026, doi:10.33232/001c.160221) |
 | The tidal radius left out the satellite's own turning round the host | King's (1962, doi:10.1086/108756) term v_t²/v_c² is in |
-| What was left kept the shape it fell in with | It loosens as it is stripped, by Green and van den Bosch's (2019, doi:10.1093/mnras/stz2767) fit to simulations |
+| What was left kept the shape it fell in with | Its halo is cut off more and more sharply, so it gets smaller and denser along the track simulated haloes follow (Errani and Navarro 2021, doi:10.1093/mnras/stab1215) |
 | Its own stars and gas did not help hold it together | They do, up to half its mass |
-| Repeated heating by the host's disc tore a satellite apart once it matched the satellite's binding | A pass frees part and never all: a satellite heated by a hundred times its binding can still keep a fifth of its mass (van den Bosch et al. 2018, doi:10.1093/mnras/stx2956). It is torn apart only below a thousandth of its mass |
+| Repeated heating by the host's disc tore a satellite apart once it matched the satellite's binding | A pass frees part and never all (van den Bosch et al. 2018, doi:10.1093/mnras/stx2956). It is torn apart only below a thousandth of its mass |
+| Drag from the satellite's bound mass alone | Half of what came loose over the last orbit still counts (Fellhauer and Lin 2007, doi:10.1111/j.1365-2966.2006.11308.x), and the drag is 1.2 times Chandrasekhar's |
 
-The strength α goes from 0.55 to 1.0. It is fitted to 50 simulated single dwarfs (van den Bosch et al. 2018, Table 1), not to
-any count of streams: 0.55 leaves an rms error of 0.27 there, 0.8 gives 0.14, 1.0 gives 0.09 and 1.2 gives 0.15.
+Three numbers are fitted, each to published simulations and none to a count of streams:
+- The strength of stripping goes from 0.55 to 1.0, from 50 simulated single dwarfs (van den Bosch et al. 2018, Table 1).
+- The drag's 1.2, from the time heavy haloes take to sink (Boylan-Kolchin, Ma and Quataert 2008,
+  doi:10.1111/j.1365-2966.2007.12530.x).
+- The two numbers of the shaking law, from section 4.1.1 of van den Bosch et al. 2018.
+
+The power 0.3 in the halo's cut was written from memory of Errani and Navarro 2021, whose full text could not be read here. With it
+the halo follows that paper's track, also recalled, which is a check of one against the other and not of either at source.
 
 ## Against simulations
 | | Before | Now | Simulated |
 |---|---|---|---|
-| Single dwarfs on circles, rms error in the share kept | 0.56 | 0.09 | |
-| Mass kept since redshift 0.32, median | 0.95 | 0.58 | 0.5 (van den Bosch 2017, doi:10.1093/mnras/stx520) |
-| Mass kept since redshift 1, median | 0.86 | 0.24 | 0.1 (same) |
-| Living satellites with under 90 % of their stars left | 4 % | 20 % | 20 to 30 % (Riley et al. 2026, doi:10.48550/arXiv.2610.37328) |
-| Living satellites with under 50 % left | 0 % | 5 % | 5 to 10 % (same) |
+| Single dwarfs on circles, rms error in the share kept | 0.56 | 0.10 | |
+| Mass kept since redshift 0.32, median | 0.95 | 0.55 | 0.5 (van den Bosch 2017, doi:10.1093/mnras/stx520) |
+| Mass kept since redshift 1, median | 0.86 | 0.22 | 0.1 (same) |
+| Time for a halo of 0.1 to 0.3 of its host to sink, 12 cases | | mean within 15 %, each within 35 % | (Boylan-Kolchin et al. 2008) |
+| Living satellites with under 90 % of their stars left | 4 % | 17 % | 20 to 30 % (Riley et al. 2026, doi:10.48550/arXiv.2610.37328) |
+| Living satellites with under 50 % left | 0 % | 3 % | 5 to 10 % (same) |
 
-The first three are tests, in `gh2_tests.rs`. The two mass-loss tests fail on the old code.
+The first four are tests, in `gh2_tests.rs`, with one for the track. The mass-loss tests fail on the old code. The last two are
+counts over 511 satellites of 64 hosts between 7 × 10¹¹ and 2 × 10¹² M☉, and nothing was changed to move them.
+
+**A first version was wrong and is not in the record.** It loosened the halo by Green and van den Bosch's (2019) fit, which does
+not keep a halo dense enough once under a tenth of its mass. Heavy companions then lost their mass in a runaway and dissolved
+before they arrived. The sinking test was written to catch that.
 
 ## What changes in the sky
 In 296 sample galaxies of four test universes:
-- Companions of over 10⁸ M☉ of stars that ended in the last 5 Gyr: 65 torn apart, 34 merged.
-- 95 galaxies are marked with a torn dwarf or shells from afar, against about one in twenty before.
-- Streams outside three scale lengths that a survey to 28 mag per square arcsecond would reach: 51 % of galaxies, 33 % at 27.
+- Companions of over 10⁸ M☉ of stars that ended in the last 5 Gyr: 45 torn apart, 68 merged.
+- 62 galaxies (21 %) are marked from afar with a torn dwarf, shells or a tail made of one, against 24 (8 %) before.
+- Streams outside three scale lengths whose brightest part is over 28 mag per square arcsecond: 30 % of galaxies, and 20 % at 27.
   Surveys see 9 to 12 % near 28.65, simulations 10 to 30 % at 28.5. Ours counts a galaxy when the thickest part of one stream is
   bright enough, which is more generous than finding it by eye. **Ours may now be more common than surveys see.** Nothing was
   tuned to these numbers.
-- Shells are rare (1 of the 95), where simulations find them common. Open.
+- Shells are rare, where simulations find them common. Open.
 
-## Two faults the new physics brought out
+## Faults the new physics brought out
+- `sky.rs`: **the search for stars near an observer was centred in the wrong place**, on the sky grid's angle at the start of its
+  frame and not now: some 20 pc off at the Sun's distance from the centre. The Local galaxy map listed 47 systems within 10 pc
+  where it now lists about 400. Test `a_short_read_holds_what_a_wide_one_does`: before, a read out to 10 pc held 47 of the 283
+  stars a wider read finds there.
 - `galaxy.rs`: stars shed in the last slice before the date a galaxy is read at were never added to its halo. They are now.
 - `infall.rs`: the host's pull was tabled from the first member's infall on, so an orbit turned slightly on who else was
   followed. Slices now fall on fixed dates, and a far galaxy's companions move exactly as in its full history.
 - `aftermath.rs`: far galaxies follow members of 0.03 of the host or more. The biggest hosts turn little of their gas into stars,
-  so lighter members show round them: 19 were missed in 50 hosts of 5 × 10¹² M☉. Any member of 1.5 × 10¹⁰ M☉ or more is now
-  followed too, and all 200 test galaxies agree with their full history. A far galaxy of 10¹² M☉ takes 17 % longer to read, one of
-  5 × 10¹² about six times as long (0.38 s natively).
+  so lighter members show round them. Any member of 8 × 10⁹ M☉ or more is now followed too, and all 200 test galaxies agree with
+  their full history. COSTLINE
+- `remains.rs`: a companion that ended after the date asked for wrote the same date several times, and a star placed on it came out
+  as no number at all.
 
 ## Tried and left out
 Drawing infall orbits from Jiang et al. 2015's full distribution (doi:10.1093/mnras/stv053, Table 2) hardly changed any figure
 above, so the simpler range stays.
 
-## Cost
-0.21 µs a step against 0.16. One 10¹² M☉ host at Survey level takes 1.24 s natively against 0.92.
-
 ## Still open (F46)
-Stars leaving by measured tidal tracks (Errani et al. 2022), a flattened disc, the full distribution of infall orbits, and a
-satellite counted as merged when it flies fast through the middle.
+- A dark halo of about 0.05 of its host or less is stripped faster than it sinks, and stays out. Boylan-Kolchin et al.'s formula has
+  it arrive, so here ours and theirs disagree. A newer paper also finds sinking stall under about 0.04 (Ando 2026,
+  doi:10.48550/arXiv.2610.06220, abstract only).
+- Stars leaving by measured tidal tracks (Errani et al. 2022, doi:10.1093/mnras/stac476), a flattened disc, the full distribution of
+  infall orbits, and a satellite counted as merged when it flies fast through the middle.

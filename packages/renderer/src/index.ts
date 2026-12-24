@@ -8,7 +8,7 @@ export * from "./wire-look.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export * from "./torn-marks.ts";
-export { movingGalaxy, MOTION, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights } from "./galaxy-motion.ts";
+export { movingGalaxy, MOTION, TAILS, tailShares, tailShown, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails } from "./galaxy-motion.ts";
 export { columnLight, faintLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, SPACE_MARK_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";

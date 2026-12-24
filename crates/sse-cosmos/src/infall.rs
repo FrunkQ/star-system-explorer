@@ -6,17 +6,17 @@
 //! governing ratio. There are no gates: fate is a label read afterwards.
 //!
 //! - **Sinking**: Chandrasekhar's dynamical friction (Chandrasekhar 1943,
-//!   doi:10.1086/144517), Coulomb logarithm ln(1 + M/m).
+//!   doi:10.1086/144517), Coulomb logarithm ln(1 + M/m), at the strength that
+//!   sinks heavy haloes as whole-merger particle runs do (Boylan-Kolchin, Ma
+//!   and Quataert 2008, doi:10.1111/j.1365-2966.2007.12530.x).
 //! - **Tidal stripping**: the satellite loses the mass outside its tidal
 //!   radius (King 1962, doi:10.1086/108756) on the host's dynamical time
 //!   where it is (the SatGen method, Jiang et al. 2021,
-//!   doi:10.1093/mnras/staa4034; stripping from the outside in, Peñarrubia
-//!   et al. 2008, doi:10.1086/523686). What is left settles looser, its
-//!   middle too, by the share still bound (Green and van den Bosch 2019,
-//!   doi:10.1093/mnras/stz2767; [`Loosened`]), which lets the next pass take
-//!   more. Its stars start to leave only when about nine tenths of its dark
-//!   matter has gone (Peñarrubia et al. 2008), fudge F46 for the shape after
-//!   that.
+//!   doi:10.1093/mnras/staa4034). What is left is its old halo cut off more
+//!   and more sharply, so it grows denser as it shrinks and its core holds on
+//!   (Errani and Navarro 2021, doi:10.1093/mnras/stab1215; [`Loosened`]).
+//!   Stars go with the dark matter around them once the tidal radius reaches
+//!   into them (fudge F46).
 //! - **Gas stripping**: the host's hot gas pushes on the satellite's gas as
 //!   it moves (ram pressure ρ v²); once that beats the satellite's grip on
 //!   its gas, 2πG Σ_tot Σ_gas at its disc scale (Gunn and Gott 1972,
