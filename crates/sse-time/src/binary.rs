@@ -33,12 +33,16 @@ pub const REF_WEBBINK: &str = "Webbink, R. F. 1984, ApJ 277, 355; de Kool, M. 19
 #[serde(default)]
 pub struct BinaryRules {
     pub q_crit_main_sequence: f64,
-    /// Low-mass (deeply convective) main-sequence donors below 0.7 solar masses:
-    /// 0.695 (Hurley, Tout and Pols 2002, section 2.6.1).
+    /// Low-mass (deeply convective) main-sequence donors, below
+    /// `low_mass_main_sequence_msun`: 0.695 (Hurley, Tout and Pols 2002, section 2.6.1).
     pub q_crit_low_mass_main_sequence: f64,
+    /// Below this mass, solar, a main-sequence donor is deeply convective: 0.7
+    /// (Hurley, Tout and Pols 2002; Claeys et al. 2014, table 2).
+    pub low_mass_main_sequence_msun: f64,
     pub q_crit_gap: f64,
-    /// BX3: a main-sequence donor feeding a white dwarf, neutron star or black
-    /// hole: 1.0 (Claeys et al. 2014, table 2, from memory).
+    /// BX3: a low-mass main-sequence donor feeding a white dwarf, neutron star
+    /// or black hole: 1.0 (Claeys et al. 2014, table 2). The table defines no
+    /// limit for a heavier one, which keeps `q_crit_main_sequence`.
     #[serde(default = "one")]
     pub q_crit_main_sequence_onto_degenerate: f64,
     /// A white dwarf donor: 0.628 (Hurley, Tout and Pols 2002, section 2.6.1).
@@ -65,6 +69,7 @@ impl Default for BinaryRules {
         BinaryRules {
             q_crit_main_sequence: 3.0,
             q_crit_low_mass_main_sequence: 0.695,
+            low_mass_main_sequence_msun: 0.7,
             q_crit_gap: 4.0,
             q_crit_main_sequence_onto_degenerate: 1.0,
             q_crit_white_dwarf: 0.628,
@@ -98,11 +103,17 @@ pub fn roche_lobe(q: f64, a: f64) -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Critical mass ratio above which transfer is unstable.
-pub fn q_crit(r: &BinaryRules, phase: Phase, mass: f64, core: f64) -> f64 {
+/// Critical mass ratio above which transfer is unstable, for a donor of this
+/// phase, mass and core; `onto_compact` when the other star is a white dwarf,
+/// neutron star or black hole.
+pub fn q_crit(r: &BinaryRules, phase: Phase, mass: f64, core: f64, onto_compact: bool) -> f64 {
     match phase {
-        Phase::PreMainSequence | Phase::MainSequence if mass < 0.7 => {
-            r.q_crit_low_mass_main_sequence
+        Phase::PreMainSequence | Phase::MainSequence if mass < r.low_mass_main_sequence_msun => {
+            if onto_compact {
+                r.q_crit_main_sequence_onto_degenerate
+            } else {
+                r.q_crit_low_mass_main_sequence
+            }
         }
         Phase::PreMainSequence | Phase::MainSequence => r.q_crit_main_sequence,
         Phase::HertzsprungGap => r.q_crit_gap,
@@ -266,7 +277,8 @@ fn contact(a: &Side, b: &Side, sep: f64, e: f64, rules: &BinaryRules) -> Option<
     let m0 = d.star.line.initial_mass + acc.star.line.initial_mass;
     let a_i = sep * m0 / (md + ma);
     let q = md / ma;
-    let qc = q_crit(rules, sd.star.phase, md, mc);
+    let onto_compact = acc.star.state_at(t).star.phase.is_remnant();
+    let qc = q_crit(rules, sd.star.phase, md, mc, onto_compact);
     let phase = sd.star.phase.label();
     let mut numbers = BTreeMap::new();
     numbers.insert("donor_mass".into(), md);

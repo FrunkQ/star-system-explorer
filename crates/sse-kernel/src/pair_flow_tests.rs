@@ -86,7 +86,7 @@ fn an_algol_streams_from_its_inner_lagrange_point() {
 #[test]
 fn a_white_dwarf_is_fed_through_a_hot_disc() {
     let mut k = kernel();
-    let f = flow_at(&mut k, &pair(1, 5.0, 2.2, 5.0), 893.6);
+    let f = flow_at(&mut k, &pair(1, 5.0, 2.2, 5.0), 892.75);
     let s = &f["stream"];
     assert_eq!(s["fed"], "u:f/sys:1/star:0", "{f}");
     assert_eq!(s["ends"], "disc", "{f}");

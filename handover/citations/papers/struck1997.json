@@ -1,0 +1,1 @@
+{"key": "struck1997", "citation": "Struck 1997", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-cosmos/src/feed.rs"], "claims": ["// (Struck 1997): an amplitude near 0.2 at twice the orbital speed."], "tier": 3}
