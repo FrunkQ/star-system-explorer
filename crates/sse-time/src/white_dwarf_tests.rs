@@ -167,6 +167,7 @@ fn a_belt_raining_in_shows_its_metals_and_they_fade_with_the_supply() {
     } else {
         &s.retention_helium
     };
+    assert_eq!(s.sinking_elements[4], "ca");
     let ca_share = sse_atoms::remnant::debris_elements()
         .iter()
         .find(|e| e.0 == "ca")
@@ -181,11 +182,11 @@ fn a_belt_raining_in_shows_its_metals_and_they_fade_with_the_supply() {
                 let f = (t - w[1].0) / (w[0].0 - w[1].0);
                 (
                     w[1].1 + f * (w[0].1 - w[1].1),
-                    w[1].2 + f * (w[0].2 - w[1].2),
+                    w[1].2[4] + f * (w[0].2[4] - w[1].2[4]),
                 )
             }
-            None if t > gas[0].0 => (gas[0].1, gas[0].2),
-            None => (gas[gas.len() - 1].1, gas[gas.len() - 1].2),
+            None if t > gas[0].0 => (gas[0].1, gas[0].2[4]),
+            None => (gas[gas.len() - 1].1, gas[gas.len() - 1].2[4]),
         }
     };
     let mwd = r.mass_msun * sse_core::quantity::consts::GM_SUN / sse_core::quantity::consts::G;
@@ -294,15 +295,46 @@ fn it_refuses_what_is_not_a_white_dwarf() {
 }
 
 /// Koester 2009 worked the metal-fed white dwarf G 29-38 (11690 K, log g 8.11) out
-/// apart from his grid: calcium sinks out of it in 0.79 years (his table 7).
-/// The tables, read between their rows, give the same within a tenth.
+/// apart from his grid: calcium sinks out of it in 0.79 years, magnesium in
+/// 0.97 and iron in 0.80 (his table 7). The tables, read between their rows,
+/// give the same within a tenth.
 #[test]
-fn calcium_sinks_out_of_g29_38_in_under_a_year() {
+fn metals_sink_out_of_g29_38_in_under_a_year() {
     let s = settings();
-    let (_, log_tau) = retention(&s.retention_hydrogen, 11_690.0);
-    let tau = sse_core::math::pow(10.0, log_tau);
-    assert!((tau / 0.79 - 1.0).abs() < 0.1, "{tau}");
+    let years = |rows: &[RetentionRow], t: f64, el: &str| {
+        let a = sse_atoms::remnant::debris_elements()
+            .iter()
+            .find(|e| e.0 == el)
+            .unwrap()
+            .2;
+        let r = retention(rows, &s.sinking_elements, t).unwrap();
+        sse_core::math::pow(10.0, r.log_years(a))
+    };
+    for (el, want) in [("ca", 0.79), ("mg", 0.97), ("fe", 0.80)] {
+        let tau = years(&s.retention_hydrogen, 11_690.0, el);
+        assert!((tau / want - 1.0).abs() < 0.1, "{el} {tau}");
+    }
+    // Carbon stays four times as long as sodium in a hot hydrogen star
+    // (-1.21 against -1.83 in the log); oxygen, which has no column, falls between carbon
+    // and sodium.
+    let hot = |el| years(&s.retention_hydrogen, 20_000.0, el);
+    assert!((hot("c") / hot("na") - 4.17).abs() < 0.05, "{}", hot("c"));
+    assert!(hot("o") < hot("c") && hot("o") > hot("na"));
     // A cool helium star holds its metals for millions of years.
-    let (_, log_tau) = retention(&s.retention_helium, 6000.0);
-    assert!((6.5..6.6).contains(&log_tau), "{log_tau}");
+    let cool = years(&s.retention_helium, 6000.0, "ca");
+    assert!((3.5e6..3.8e6).contains(&cool), "{cool}");
+}
+
+/// A retention table whose rows do not match its elements is refused in words.
+#[test]
+fn a_retention_row_needs_a_time_for_every_element() {
+    let s = settings();
+    let short = vec!["ca".to_string()];
+    assert!(retention(&s.retention_hydrogen, &short, 9000.0).is_err());
+    let mut odd = s.sinking_elements.clone();
+    odd[0] = "xx".into();
+    let e = retention(&s.retention_hydrogen, &odd, 9000.0)
+        .err()
+        .unwrap();
+    assert!(e.contains("xx"), "{e}");
 }
