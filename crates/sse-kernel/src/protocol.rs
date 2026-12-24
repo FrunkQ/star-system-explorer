@@ -5946,6 +5946,25 @@ pub enum Request {
         #[ts(optional)]
         pack: Option<String>,
     },
+    /// The figures a person can tweak: every number in the packs' settings and
+    /// in the physics blocks, each with what it is in words, its value now and
+    /// as shipped, and whether a change reaches anything. With nothing asked,
+    /// the families they come in. A change set's `set` item changes one.
+    #[op(medium, reads, answers = "figures", edge = "runs on every device")]
+    Figures {
+        /// Plain words ("how often dust storms"): the nearest figures, best first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        find: Option<String>,
+        /// Only ids that start with this (`weather_formations/`, `block:sse.tides.`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        under: Option<String>,
+        /// These figures, by id.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        ids: Option<Vec<String>>,
+    },
     /// A shipped block as a form a person can change (block editing
     /// design 10): its formula, every letter with the line it comes in on,
     /// the ports it keeps, and what the form cannot carry, in words. A
@@ -7964,6 +7983,14 @@ pub enum Response {
     PackReports {
         #[ts(type = "unknown")]
         reports: serde_json::Value,
+    },
+    /// `figures`: the figures asked for, or with nothing asked the families.
+    Figures {
+        /// How many were met: with nothing asked, every figure the stack holds;
+        /// for a search, more than `rows` lists when it gives only its best.
+        total: u32,
+        rows: Vec<crate::figures::FigureRow>,
+        groups: Vec<crate::figures::FigureGroup>,
     },
     /// `form_of_block`: the block's form, the pack its formula is from, and
     /// what the form cannot carry, in words.

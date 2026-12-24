@@ -57,7 +57,8 @@
   import { oracMay } from "../../agents/src/orac.ts";
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
-  import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
+  import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
   import { handbookEntries, sheetEntries, substanceTarget } from "../../agents/src/orac-sheet.ts";
@@ -2478,6 +2479,7 @@
     const fields = () => Object.fromEntries(Object.entries(lensFields).filter(([k]) => k !== "*").map(([k, v]) => [k, v.map((f) => f.id)]));
     return {
       targets: () => [
+        settingTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),
@@ -2504,7 +2506,8 @@
         // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
         atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
-      catalogue: () => [...flowEntries(s, atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
+      live: () => figureLookup(s),
+      catalogue: () => [...figureEntries(s), ...flowEntries(s, atoms), ...atomEntries(atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
     };
   });

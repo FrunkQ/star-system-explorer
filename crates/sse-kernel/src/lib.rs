@@ -73,6 +73,9 @@ mod fact_units_tests;
 #[cfg(test)]
 mod feed_jet_tests;
 mod fields;
+mod figures;
+#[cfg(test)]
+mod figures_tests;
 mod flight_figures;
 #[cfg(test)]
 mod flight_figures_tests;

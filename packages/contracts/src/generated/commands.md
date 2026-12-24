@@ -3216,6 +3216,20 @@ ND6 (new-physics demo 2.5): each pack's sources, fudge list (declared, plus ever
 |---|---|---|---|
 | `pack` | text | optional |  |
 
+## `figures`
+
+The figures a person can tweak: every number in the packs' settings and in the physics blocks, each with what it is in words, its value now and as shipped, and whether a change reaches anything. With nothing asked, the families they come in. A change set's `set` item changes one.
+
+- medium, reads; needs seat; settling
+- Answers: `figures`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `find` | text | optional | Plain words ("how often dust storms"): the nearest figures, best first. |
+| `under` | text | optional | Only ids that start with this (`weather_formations/`, `block:sse.tides.`). |
+| `ids` | list of text | optional | These figures, by id. |
+
 ## `form_of_block`
 
 A shipped block as a form a person can change (block editing design 10): its formula, every letter with the line it comes in on, the ports it keeps, and what the form cannot carry, in words. A block written in Rust has no form and says so. `box` is the id the edited working will take (default `local.<block's last word>`). Read-only: the edited form goes into a change set as `make block` then `fill`.

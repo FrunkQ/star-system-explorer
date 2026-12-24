@@ -1,0 +1,6 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "figures", "ids": ["weather_formations/tropical.per_year_earth", "block:sse.coorbital.capture_share/k", "cosmology/params.present_s"]},
+  {"op": "try_changes", "draft": {"said": "Worlds go quiet a little sooner", "by": "orac", "items": [{"set": "block:sse.heat.active_geology_lifetime/q_crit", "value": 0.0191}]}},
+  {"op": "try_changes", "draft": {"said": "A universe that is not read yet", "by": "gm", "items": [{"set": "cosmology/params.present_s", "value": 1}]}}
+]

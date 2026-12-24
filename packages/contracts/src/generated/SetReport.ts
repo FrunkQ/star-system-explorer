@@ -26,4 +26,10 @@ fudges: Array<string>,
  * Each block it gives a new working: "Follows" or "Does not reach
  * yet: " and the reason, for the kernel's own working of it.
  */
-reach: Array<string>, };
+reach: Array<string>, 
+/**
+ * What a person should know before adopting it: a figure whose change
+ * redraws what generated places hold or when things happened, or one
+ * outside its usual span (FG1). It never keeps the set out.
+ */
+warns?: Array<string>, };

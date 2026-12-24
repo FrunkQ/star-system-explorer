@@ -220,6 +220,7 @@ export const OPS = {
   rename: { cost: "trivial", reads: false, needs: "gm", door: "shared", touches: ["system", "record"], stability: "settling", answers: ["authored"], args: [{ name: "address" }, { name: "layer", optional: true }, { name: "text", optional: true }, { name: "at_s", date: "universe" }] },
   fix_names: { cost: "light", reads: false, needs: "gm", door: "shared", touches: ["system", "record"], stability: "settling", answers: ["authored"], args: [{ name: "address" }, { name: "at_s", date: "universe" }] },
   pack_reports: { cost: "trivial", reads: true, needs: "seat", stability: "settling", answers: ["pack_reports"], args: [{ name: "pack", optional: true }] },
+  figures: { cost: "medium", reads: true, needs: "seat", stability: "settling", answers: ["figures"], args: [{ name: "find", optional: true }, { name: "under", optional: true }, { name: "ids", optional: true }] },
   form_of_block: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["block_form"], args: [{ name: "block" }, { name: "r#box", optional: true }] },
   check_block: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["block_checked"], args: [{ name: "form", optional: true }, { name: "doc", optional: true }] },
   edit_flow: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["flow_edited"], args: [{ name: "flow" }, { name: "edits" }, { name: "boxes", optional: true }, { name: "inputs", optional: true }, { name: "world", optional: true }] },

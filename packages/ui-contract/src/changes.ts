@@ -149,6 +149,17 @@ export async function adoptDraft(session: ViewSession, ws: Workspace, said?: str
   return res;
 }
 
+/** Adopt one ready set by itself (a figure Orac changed), leaving any open draft alone: it joins the adopted sets, with one Undo. */
+export async function adoptSet(session: ViewSession, ws: Workspace, set: ChangeSet): Promise<IntentResult> {
+  const c = changesOf(ws);
+  const res = await buildPhysics(session, [...c.adopted, set]);
+  if (res.status === "applied") {
+    c.adopted = [...c.adopted, set];
+    ws.notePhysics();
+  }
+  return res;
+}
+
 /** The ids each set makes (blocks, Numbers, Tables). */
 function made(set: ChangeSet): string[] {
   return set.items.flatMap((it) => {
@@ -205,6 +216,8 @@ export function setWords(set: ChangeSet): string {
   if ("make" in first && first.chain) return `Made chain ${first.chain.id}`;
   if ("make" in first) return `Made ${first.number?.name ?? first.form?.name ?? first.table?.id ?? "a block"}`;
   if ("flow" in first) return `Changed ${first.flow}`;
+  if ("set" in first && first.value !== undefined) return set.items.length > 1 ? `Changed ${set.items.length} settings` : `Changed ${first.set}`;
+  if ("set" in first) return `Changed what starts ${first.set}`;
   return "A change to the physics";
 }
 
