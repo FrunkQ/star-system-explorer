@@ -142,7 +142,7 @@ impl Kernel {
                 _ => None,
             })
             .unwrap_or_default();
-        let home_v = cosmos::home_galaxy(&seed, &root, home.halo())?;
+        let home_v = cosmos::home_galaxy(&seed, &root, &home, false)?;
         let mut rungs: Vec<serde_json::Value> = vec![];
         let mut chain_marks: Vec<serde_json::Value> = vec![];
         let t_galaxy = cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {

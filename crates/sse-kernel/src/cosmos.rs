@@ -337,6 +337,8 @@ pub(crate) fn galaxy_chart(a: GalaxyAsk) -> Result<serde_json::Value, Response> 
 /// GZ12: the record fact on the universe's root that names the GM's own
 /// choice of home halo ("Make this home"); absent or null, the web's.
 pub const HOME_HALO: &str = "universe.home_halo";
+/// V9w7: the place on the web, comoving Mpc, the Grand Zoom sets out from.
+pub const HOME_ENTRY: &str = "universe.home_entry_mpc";
 /// Event kind of a home choice.
 pub const HOME_KIND: &str = "universe.home";
 
@@ -387,6 +389,8 @@ pub const GALAXY_EDITS: &str = "galaxy.history_edits";
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub(crate) struct Galaxies {
     halo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    entry: Option<[f64; 3]>,
     inks: std::collections::BTreeMap<String, Vec<sse_cosmos::galaxy::Edit>>,
 }
 
@@ -408,6 +412,10 @@ pub(crate) fn stored(state: &sse_chronicle::State, root: &Address) -> Galaxies {
         Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
         _ => None,
     };
+    let entry = state
+        .get(root, HOME_ENTRY)
+        .and_then(|v| serde_json::to_value(v).ok())
+        .and_then(|j| serde_json::from_value(j).ok());
     let mut inks = std::collections::BTreeMap::new();
     for (a, fields) in &state.facts {
         if let Some(v) = fields.get(GALAXY_EDITS) {
@@ -419,7 +427,7 @@ pub(crate) fn stored(state: &sse_chronicle::State, root: &Address) -> Galaxies {
             }
         }
     }
-    Galaxies { halo, inks }
+    Galaxies { halo, entry, inks }
 }
 
 /// The universe's home galaxy (GZ12): the GM's stored choice, else the
@@ -525,11 +533,13 @@ pub(crate) fn home_json(
     })
 }
 
-/// `home_galaxy`: the universe's home with the wish it was chosen by.
+/// `home_galaxy`: the universe's home with the wish it was chosen by, and
+/// with `route` the way to it along the strands from the entry place kept.
 pub(crate) fn home_galaxy(
     seed: &Seed,
     root: &Address,
-    chosen: Option<&str>,
+    kept: &Galaxies,
+    route: bool,
 ) -> Result<serde_json::Value, Response> {
     let cp = settings()?;
     let c = cosmology(&cp.params);
@@ -541,7 +551,7 @@ pub(crate) fn home_galaxy(
         seed: *seed,
         universe: root.clone(),
     };
-    let h = home_of(&hs, &cp, chosen)?;
+    let h = home_of(&hs, &cp, kept.halo())?;
     let at = hs.place(&mut sse_cosmos::web::Cache::default(), &h.halo, 1.0);
     let mut v = home_json(&h, &cp.home, &at);
     // What the home is, from the physics in force: its size and circular
@@ -552,6 +562,20 @@ pub(crate) fn home_galaxy(
     v["r200_kpc"] = serde_json::json!(r200);
     v["v200_kms"] = serde_json::json!(v200);
     v["half_mass_z"] = serde_json::json!(z_half);
+    if let Some(e) = kept.entry {
+        v["entry_mpc"] = serde_json::json!(e);
+    }
+    if route {
+        let f = web_to(&c, &cp, seed, root, u32::MAX)?;
+        let d = c.growth(1.0);
+        // Home where the strands have carried it, as the web draws it.
+        let to = f.stranded(
+            &mut sse_cosmos::web::Cache::default(),
+            at.start,
+            &f.octave_growths(d, u32::MAX),
+        );
+        v["route"] = serde_json::json!(kept.entry.and_then(|from| f.route(d, from, to)));
+    }
     v["model"] = serde_json::json!([
         "home: the catalogued halo (G2) nearest the middle of the wished mass range among those that meet every wish, in the first shell of halo cells round the origin cell that holds one; with none in the searched shells, the one nearest the wished mass, marked fits_wish false (GZ12)",
         "the GM may choose another catalogued halo (set_home); it is a fact in the record, and clearing it returns to the web's choice",

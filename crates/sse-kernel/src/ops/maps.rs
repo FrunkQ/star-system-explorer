@@ -502,9 +502,12 @@ impl Kernel {
         })
     }
 
-    pub(crate) fn home_galaxy(&mut self) -> Result<Response, Response> {
+    pub(crate) fn home_galaxy(
+        &mut self,
+        args::HomeGalaxy { route }: args::HomeGalaxy,
+    ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, &u.home(), route.unwrap_or(false))?;
         Ok(Response::HomeGalaxy { home })
     }
 
@@ -816,18 +819,27 @@ impl Kernel {
     /// universe's root, or clear it (null) to return to the web's choice.
     pub(crate) fn set_home(
         &mut self,
-        args::SetHome { halo }: args::SetHome,
+        args::SetHome { halo, entry }: args::SetHome,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
         // Checked first: it must be one of this universe's catalogued haloes.
         if let Some(h) = &halo {
-            cosmos::home_galaxy(&u.seed, &u.root, Some(h))?;
+            cosmos::catalogued_halo(&u.seed, &u.root, h)?;
+        }
+        if entry.is_some_and(|e| e.iter().any(|x| !x.is_finite() || x.abs() > 1.0e4)) {
+            return Err(err("bad_request", "entry is a place within 10,000 Mpc"));
         }
         let mut f = BTreeMap::new();
         f.insert(
             cosmos::HOME_HALO.to_string(),
             halo.clone().map_or(Value::Null, Value::Text),
         );
+        if let Some(e) = entry {
+            f.insert(
+                cosmos::HOME_ENTRY.to_string(),
+                Value::Array(e.iter().map(|x| Value::Float(*x)).collect()),
+            );
+        }
         let e = clock::timeless_set(
             &u.chronicle,
             &u.root,
@@ -842,7 +854,7 @@ impl Kernel {
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, &u.home(), false)?;
         Ok(Response::HomeSet {
             home,
             event_id: id.hex(),

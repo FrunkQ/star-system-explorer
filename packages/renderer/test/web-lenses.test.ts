@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webLightCloud } from "../src/web-light.ts";
 import { constant } from "../../ui-contract/src/index.ts";
-import { lifeSafety, r200Mpc, unitColour, webLensLight, WEB_LENS } from "../src/web-lenses.ts";
+import { r200Mpc, unitColour, webLensLight, WEB_LENS } from "../src/web-lenses.ts";
 
 // A 2-a-side cube 8 Mpc across, as web-light.test: one squeezed knot parcel, one spread void.
 const v = {
@@ -14,8 +14,8 @@ const v = {
   room: [4, 1, 1, 1, 0.1, 1, 1, 1],
 };
 // A quiet giant in a cluster near the knot at (-2,-2,2), and a busy small galaxy near the void at (-2,-2,-2).
-const giant = { position: [-1.8, -1.8, 1.8] as [number, number, number], halo_msun: 3e14, stars_msun: 1e10, sfr_msun_yr: 0.01, quenched: true };
-const busy = { position: [-1.8, -1.8, -1.8] as [number, number, number], halo_msun: 5e11, stars_msun: 1e8, sfr_msun_yr: 0.1, quenched: false };
+const giant = { position: [-1.8, -1.8, 1.8] as [number, number, number], halo_msun: 3e14, stars_msun: 1e10, sfr_msun_yr: 0.01, quenched: true, safe_share: 0.96 };
+const busy = { position: [-1.8, -1.8, -1.8] as [number, number, number], halo_msun: 5e11, stars_msun: 1e8, sfr_msun_yr: 0.1, quenched: false, safe_share: 0.026 };
 const MPC = 1e6 * constant("pc");
 const Y = (a: ArrayLike<number>, i: number) => 0.2126 * a[3 * i]! + 0.7152 * a[3 * i + 1]! + 0.0722 * a[3 * i + 2]!;
 const near = (a: number, b: number, tol = 1e-4) => Math.abs(a - b) <= tol * Math.max(Math.abs(a), Math.abs(b));
@@ -49,8 +49,6 @@ test("a halo's R₂₀₀ is about a megaparsec and a half for a rich cluster", 
 });
 
 test("life follows safe stars, not light, and keeps the whole so the meter holds", () => {
-  assert.ok(near(lifeSafety({ stars_msun: 6.08e10, sfr_msun_yr: 1.65 }), 0.5), "half safe at the Milky Way's rate");
-  assert.equal(lifeSafety({ stars_msun: 1e10, sfr_msun_yr: 0 }), 1);
   const w = webLightCloud(v, [giant, busy]);
   const l = webLensLight(w, v, [giant, busy], "life");
   // Whole light kept: Σ luminance × σ² (a Gaussian's output) plus the points'.
@@ -72,7 +70,6 @@ test("life follows safe stars, not light, and keeps the whole so the meter holds
   const toward = (i: number, c: [number, number, number]) => Math.abs(l.points_rgb[3 * i]! / Y(l.points_rgb, i) - c[0]);
   assert.ok(toward(gi, safe) < toward(gi, unsafe), "the giant is drawn safe");
   assert.ok(toward(bi, unsafe) < toward(bi, safe), "the busy dwarf is drawn less safe");
-  assert.ok(lifeSafety(giant) > lifeSafety(busy));
   assert.equal(l.at.length, w.at.length);
   assert.equal(l.shape.length, w.shape.length);
   assert.equal(webLensLight(w, v, [giant, busy], "life", 1, true).clusters, 1);

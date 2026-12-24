@@ -151,44 +151,10 @@ impl Web {
 /// the cube.
 // plumbing: counting.
 pub fn crowding(at: &[f32], extent: f64, n: u32) -> Vec<f32> {
-    let g = n as usize;
-    let cell = extent / f64::from(n);
-    let mut grid = vec![0.0_f32; g * g * g];
-    let eight = |p: &[f32]| {
-        let mut out = [(usize::MAX, 0.0_f32); 8];
-        let mut lo = [0_i64; 3];
-        let mut f = [0.0_f64; 3];
-        for d in 0..3 {
-            let u = (f64::from(p[d]) + 0.5 * extent) / cell - 0.5;
-            let b = m::floor(u);
-            (lo[d], f[d]) = (b as i64, u - b);
-        }
-        for (c, o) in out.iter_mut().enumerate() {
-            let (mut i, mut w) = (0, 1.0);
-            let mut inside = true;
-            for d in (0..3).rev() {
-                let up = c >> d & 1;
-                let x = lo[d] + up as i64;
-                inside &= x >= 0 && x < g as i64;
-                i = i * g + x.max(0) as usize;
-                w *= if up == 1 { f[d] } else { 1.0 - f[d] };
-            }
-            if inside {
-                *o = (i, w as f32);
-            }
-        }
-        out
-    };
-    for p in at.chunks_exact(3) {
-        for (i, w) in eight(p) {
-            if i != usize::MAX {
-                grid[i] += w;
-            }
-        }
-    }
+    let grid = grid_of(at, extent, n);
     at.chunks_exact(3)
         .map(|p| {
-            let e = eight(p);
+            let e = eight(p, extent, n);
             // At a face only the cells inside are read.
             let (sum, share) = e
                 .iter()
@@ -201,6 +167,52 @@ pub fn crowding(at: &[f32], extent: f64, n: u32) -> Vec<f32> {
             }
         })
         .collect()
+}
+
+/// The parcels' matter over the mean, cell by cell (x fastest).
+// plumbing: counting.
+pub(crate) fn grid_of(at: &[f32], extent: f64, n: u32) -> Vec<f32> {
+    let g = n as usize;
+    let mut grid = vec![0.0_f32; g * g * g];
+    for p in at.chunks_exact(3) {
+        for (i, w) in eight(p, extent, n) {
+            if i != usize::MAX {
+                grid[i] += w;
+            }
+        }
+    }
+    grid
+}
+
+/// The eight cells round a place and its share in each (`usize::MAX` for one
+/// outside the cube).
+// plumbing: counting.
+fn eight(p: &[f32], extent: f64, n: u32) -> [(usize, f32); 8] {
+    let g = n as usize;
+    let cell = extent / f64::from(n);
+    let mut out = [(usize::MAX, 0.0_f32); 8];
+    let mut lo = [0_i64; 3];
+    let mut f = [0.0_f64; 3];
+    for d in 0..3 {
+        let u = (f64::from(p[d]) + 0.5 * extent) / cell - 0.5;
+        let b = m::floor(u);
+        (lo[d], f[d]) = (b as i64, u - b);
+    }
+    for (c, o) in out.iter_mut().enumerate() {
+        let (mut i, mut w) = (0, 1.0);
+        let mut inside = true;
+        for d in (0..3).rev() {
+            let up = c >> d & 1;
+            let x = lo[d] + up as i64;
+            inside &= x >= 0 && x < g as i64;
+            i = i * g + x.max(0) as usize;
+            w *= if up == 1 { f[d] } else { 1.0 - f[d] };
+        }
+        if inside {
+            *o = (i, w as f32);
+        }
+    }
+    out
 }
 
 /// What the gas does, tabled evenly in the logarithm of what it depends on.

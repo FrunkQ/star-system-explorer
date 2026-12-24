@@ -54612,7 +54612,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+        "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), and where life is likelier (V9w7). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
         "atoms": [
           {
             "cost": "trivial",
@@ -55206,6 +55206,104 @@
               "Carlstrom, J. E., Holder, G. P. and Reese, E. D. 2002, ARA&A 40, 643: cosmology with the Sunyaev-Zel'dovich effect; y = ∫ n_e (k T_e / m_e c²) σ_T dl. doi:10.1146/annurev.astro.40.060401.093803"
             ],
             "shown": "Y = σ_T N_e k T / (m_e c²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1.20895320096e+41,
+                  "R": 1.0396469584188912e+23,
+                  "p": 0.5,
+                  "r": 8.59956330479404e-19,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 1.98840987e+41,
+                  "R": 6.30089065708419e+21,
+                  "p": 0.9644610708440495,
+                  "r": 8.59956330479404e-19,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 1.98840987e+39,
+                  "R": 6.300890657084189e+22,
+                  "p": 0.026421136909527625,
+                  "r": 8.59956330479404e-19,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Big stars die young, in explosions that can strip the air of worlds nearby. A galaxy making lots of new stars has many explosions. A quiet galaxy with a lot of old stars gives life more places to last.",
+                "science": "Supernova rate follows star formation, so the danger to each star goes as the specific star formation rate. The share falls as one over one plus that rate over the Milky Way's: half are safe at our own rate. Metallicity is left out (Buchhave et al. 2012: small planets form at every metallicity). It says where life is likelier, never where life is."
+              },
+              "formula": "p = M * r / (M * r + R)",
+              "inputs": {
+                "M": {
+                  "kind": "web.star_mass",
+                  "name": "mass of the galaxy's stars",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "web.star_rate",
+                  "name": "mass of stars it forms each second",
+                  "unit": "kg s-1"
+                },
+                "r": {
+                  "kind": "model.half_safe_rate",
+                  "name": "star formation for each unit of stars at which half are safe",
+                  "unit": "s-1"
+                }
+              },
+              "name": "How many of a galaxy's habitable planets supernovae leave alone",
+              "outputs": {
+                "p": {
+                  "kind": "web.safe_share",
+                  "name": "share of its habitable planets left alone",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/2041-8205/810/1/L2",
+                "text": "Dayal et al. 2015, ApJL 810, L2",
+                "where": "habitable planets fall with the supernovae for each star; the half-way rate is ours, set at the Milky Way's"
+              }
+            },
+            "id": "sse.web.safe_share",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "web.star_mass"
+              },
+              {
+                "letter": "R",
+                "port": "web.star_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "web.safe_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 8.59956330479404e-19,
+                "description": "stars formed each second for each unit of stars at which half the habitable planets are safe: the Milky Way's (Licquia and Newman 2015)",
+                "letter": "r",
+                "param": "half_safe_rate",
+                "range": [
+                  1e-20,
+                  1e-16
+                ]
+              }
+            ],
+            "references": [
+              "Dayal, P. et al. 2015, ApJL 810, L2: the quest for cradles of life, using the fundamental metallicity relation to hunt for the most habitable type of galaxy; habitable planets go with a galaxy's stars and fall with the supernovae for each of them. doi:10.1088/2041-8205/810/1/L2",
+              "Licquia, T. C. and Newman, J. A. 2015, ApJ 806, 96: the Milky Way holds 6.08 × 10¹⁰ M☉ of stars and forms 1.65 M☉ a year. doi:10.1088/0004-637X/806/1/96"
+            ],
+            "shown": "p = 1 / (1 + (R / M) / r)",
             "version": "1.0.0"
           }
         ],
@@ -71944,6 +72042,48 @@
           0
         ],
         "id": "web.pressure_mark",
+        "range": null
+      },
+      {
+        "description": "share of a galaxy's habitable planets that supernovae leave alone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.safe_share",
+        "range": null
+      },
+      {
+        "description": "mass of a galaxy's stars",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.star_mass",
+        "range": null
+      },
+      {
+        "description": "mass of stars a galaxy forms each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.star_rate",
         "range": null
       },
       {

@@ -229,3 +229,47 @@ fn a_cube_of_strands_comes_on_the_lane() {
     assert!(fine.len() > 10 && plain.len() > 10);
     assert_ne!(fine[0]["position"], plain[0]["position"]);
 }
+
+/// V9w7: a home picked from the web, the way in kept with it, and the way
+/// along the strands between them.
+#[test]
+fn a_home_keeps_its_way_in_and_the_route_to_it() {
+    let mut k = open("v9w7");
+    let before = send(&mut k, json!({"op": "home_galaxy", "route": true}))["home"].clone();
+    assert!(before["route"].is_null() && before.get("entry_mpc").is_none());
+    let cube = send(
+        &mut k,
+        json!({"op": "web_slice", "cube": true, "haloes": true, "strands": true, "n": 64,
+               "galaxy_floor_msun": 3.0e12, "centre": [0.0, 0.0, 0.0], "extent_mpc": 140.0}),
+    );
+    let far = cube["web"]["galaxies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| dist(v3(&g["position"]), [0.0; 3]) > 50.0)
+        .unwrap()
+        .clone();
+    let safe = far["safe_share"].as_f64().unwrap();
+    assert!(safe > 0.0 && safe <= 1.0);
+    let set = send(
+        &mut k,
+        json!({"op": "set_home", "halo": far["address"], "entry": [2.0, 0.0, -1.0]}),
+    );
+    assert_eq!(set["type"], "home_set", "{set}");
+    let home = send(&mut k, json!({"op": "home_galaxy", "route": true}))["home"].clone();
+    assert_eq!(home["halo"], far["address"]);
+    assert_eq!(home["entry_mpc"], json!([2.0, 0.0, -1.0]));
+    let way = home["route"].as_array().unwrap();
+    assert_eq!(v3(&way[0]), [2.0, 0.0, -1.0]);
+    let end = v3(&way[way.len() - 1]);
+    let off = dist(end, v3(&far["position"]));
+    assert!(off < 3.0, "ends {off} Mpc from the galaxy as drawn");
+    // A new home without a way in keeps the old one; a wild one is refused.
+    let set = send(&mut k, json!({"op": "set_home"}));
+    assert_eq!(set["home"]["entry_mpc"], json!([2.0, 0.0, -1.0]));
+    let bad = send(
+        &mut k,
+        json!({"op": "set_home", "entry": [1.0e9, 0.0, 0.0]}),
+    );
+    assert_eq!(bad["code"], "bad_request");
+}

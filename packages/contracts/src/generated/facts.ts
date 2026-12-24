@@ -305,6 +305,7 @@ export const FACTS = {
   "thing.key_version": { shape: "number", unit: "1", stability: "settled", describes: "version of its key" },
   "thing.level": { shape: "text", stability: "settled", describes: "which collapse level a thing is" },
   "time.j2000_from_present": { shape: "number", unit: "s", stability: "settled", describes: "J2000.0 TT in seconds after the universe's present (0 for the real Sol)" },
+  "universe.home_entry_mpc": { shape: "list", stability: "internal", describes: "where on the cosmic web the Grand Zoom sets out from, comoving Mpc" },
   "universe.home_halo": { shape: "ref", stability: "internal", describes: "the home galaxy's halo" },
   "vent.kind": { shape: "choice", stability: "settling", describes: "what kind of vent: pele (tall sulphur plume), prometheus (short frost plume over a flow) or quiet" },
   "vent.patera_radius": { shape: "number", unit: "m", stability: "settling", describes: "radius of the vent's hot floor (patera)" },
