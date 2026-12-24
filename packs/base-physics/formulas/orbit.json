@@ -1332,10 +1332,478 @@
     },
     "examples": [
      {
-      "M": 2.0e+30,
+      "M": 2e+30,
       "a": 57909000000.0,
       "q": 0.9577163031,
       "w": 6.660876538256135e-14
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.orbit.pair_eccentricity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closest",
+     "letter": "x"
+    },
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    },
+    {
+     "port": "slope",
+     "letter": "n"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "largest",
+     "letter": "cap",
+     "default": 0.95,
+     "range": [
+      0.1,
+      0.999
+     ],
+     "description": "largest eccentricity a pair is born with"
+    },
+    {
+     "param": "least_slope",
+     "letter": "lo",
+     "default": -0.9,
+     "range": [
+      -0.99,
+      0
+     ],
+     "description": "least slope the draw takes (at -1 the law has no finite total)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "semi_major_axis",
+     "says": "orbit size"
+    }
+   ],
+   "references": [
+    "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars. doi:10.3847/1538-4365/aa6fb6"
+   ],
+   "shown": "e = min(1 − a_min/a, e_cap) u^(1/(η + 1))",
+   "equation": {
+    "name": "How stretched a newborn star pair's orbit is",
+    "formula": "m = clamp(1 - x / a, 0, cap)\ne = m * u ^ (1 / (max(n, lo) + 1))",
+    "inputs": {
+     "x": {
+      "kind": "orbit.closest_separation",
+      "unit": "au",
+      "name": "the nearest the two may ever come"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "au",
+      "name": "the orbit's size"
+     },
+     "n": {
+      "kind": "orbit.eccentricity_slope",
+      "unit": "1",
+      "name": "how strongly stretched orbits are favoured at this mass and period"
+     },
+     "u": {
+      "kind": "orbit.pair_draw",
+      "unit": "1",
+      "name": "the pair's own draw, 0 to 1"
+     },
+     "cap": {
+      "kind": "model.largest_birth_eccentricity",
+      "unit": "1",
+      "name": "the most stretched orbit a pair is born with"
+     },
+     "lo": {
+      "kind": "model.least_eccentricity_slope",
+      "unit": "1",
+      "name": "the least slope the draw takes"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "orbit.eccentricity",
+      "unit": "1",
+      "name": "the orbit's eccentricity"
+     }
+    },
+    "source": {
+     "text": "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars",
+     "doi": "10.3847/1538-4365/aa6fb6",
+     "where": "the eccentricity distribution, p(e) ∝ e^η"
+    },
+    "explain": {
+     "curious": "Stars born side by side circle each other neatly; wide pairs often swing in and out on long, stretched orbits.",
+     "science": "Eccentricities are drawn from p(e) ∝ e^η up to the largest that keeps the closest approach outside the stars' Roche lobes, or outside the inner pair for a third star (Moe and Di Stefano 2017)."
+    },
+    "examples": [
+     {
+      "x": 0.1,
+      "a": 1.0,
+      "n": 0.4,
+      "u": 0.5,
+      "e": 0.548556144392014
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.orbit.separation_after_transfer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "donor_mass",
+     "letter": "d"
+    },
+    {
+     "port": "accretor_mass",
+     "letter": "c"
+    },
+    {
+     "port": "separation",
+     "letter": "a"
+    },
+    {
+     "port": "given",
+     "letter": "x"
+    },
+    {
+     "port": "kept",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "separation_after",
+     "letter": "A"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_momentum",
+     "letter": "tiny",
+     "default": 1e-12,
+     "range": [
+      1e-300,
+      1e-06
+     ],
+     "description": "least angular momentum left to the pair (a guard)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "donor_mass",
+     "says": "giving star's mass"
+    },
+    {
+     "port": "accretor_mass",
+     "says": "fed star's mass"
+    },
+    {
+     "port": "separation",
+     "says": "separation"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Monthly Notices of the Royal Astronomical Society 329, 897: evolution of binary stars and the effect of tides on binary populations. doi:10.1046/j.1365-8711.2002.05038.x"
+   ],
+   "shown": "J = m₁m₂√(Ga/M); gas lost beside the fed star carries (m₁/M)²√(GMa) each",
+   "equation": {
+    "name": "Where two stars end up after one feeds the other",
+    "formula": "G = 4 * pi * pi\nM = d + c\nJ = d * c * sqrt(G * a / M)\nl = (x - k) * (d / M) * (d / M) * sqrt(G * M * a)\nd2 = d - x\nc2 = c + k\nM2 = d2 + c2\ny = max(J - l, tiny) * M2 / (d2 * c2)\nA = y * y / (G * M2)",
+    "inputs": {
+     "d": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the giving star's mass, in solar masses"
+     },
+     "c": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the fed star's mass, in solar masses"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are, in astronomical units"
+     },
+     "x": {
+      "kind": "star.mass_given_msun",
+      "unit": "1",
+      "name": "the gas given, in solar masses"
+     },
+     "k": {
+      "kind": "star.mass_kept_msun",
+      "unit": "1",
+      "name": "the gas the fed star keeps, in solar masses"
+     },
+     "tiny": {
+      "kind": "model.least_orbit_momentum",
+      "unit": "1",
+      "name": "the least angular momentum left, in solar masses au² a year"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are afterwards, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Monthly Notices of the Royal Astronomical Society 329, 897: evolution of binary stars and the effect of tides on binary populations",
+     "doi": "10.1046/j.1365-8711.2002.05038.x",
+     "where": "section 2.6, mass transfer and the orbit"
+    },
+    "explain": {
+     "curious": "When a heavy star feeds a lighter one they spiral together; once the giver is the lighter, they drift apart.",
+     "science": "The orbit's angular momentum J = m₁m₂√(Ga/M) is kept, less what gas not kept carries off from beside the fed star (Hurley, Tout and Pols 2002). Solar masses, astronomical units and years, in which G is 4π²."
+    },
+    "examples": [
+     {
+      "d": 1.0,
+      "c": 0.8,
+      "a": 0.01,
+      "x": 0.01,
+      "k": 0.004,
+      "A": 0.009984371670956645
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.orbit.separation_after_drain",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "first_mass",
+     "letter": "d"
+    },
+    {
+     "port": "second_mass",
+     "letter": "c"
+    },
+    {
+     "port": "separation",
+     "letter": "a"
+    },
+    {
+     "port": "momentum_change",
+     "letter": "j"
+    },
+    {
+     "port": "separation_change",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "separation_after",
+     "letter": "A"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_share",
+     "letter": "f",
+     "default": 0.5,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "least share of the angular momentum one step may leave (a guard on long steps)"
+    },
+    {
+     "param": "least_separation",
+     "letter": "tiny",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "least separation left (a guard)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "first_mass",
+     "says": "mass"
+    },
+    {
+     "port": "second_mass",
+     "says": "mass"
+    },
+    {
+     "port": "separation",
+     "says": "separation"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Monthly Notices of the Royal Astronomical Society 329, 897: evolution of binary stars and the effect of tides on binary populations. doi:10.1046/j.1365-8711.2002.05038.x"
+   ],
+   "shown": "a' = a (1 + ΔJ/J)² + Δa",
+   "equation": {
+    "name": "How a pair draws together as its orbit runs down",
+    "formula": "J = d * c * sqrt(4 * pi * pi * a / (d + c))\nr = max(1 + j / J, f)\nA = max(a * r * r + g, tiny)",
+    "inputs": {
+     "d": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "one star's mass, in solar masses"
+     },
+     "c": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the other's, in solar masses"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are, in astronomical units"
+     },
+     "j": {
+      "kind": "orbit.momentum_change",
+      "unit": "1",
+      "name": "the angular momentum their winds and fields take, in solar masses au² a year (below zero for a loss)"
+     },
+     "g": {
+      "kind": "orbit.separation_change_au",
+      "unit": "1",
+      "name": "the change gravitational waves make, in astronomical units (below zero for a loss)"
+     },
+     "f": {
+      "kind": "model.least_momentum_share",
+      "unit": "1",
+      "name": "the least share of the angular momentum one step may leave"
+     },
+     "tiny": {
+      "kind": "model.least_separation",
+      "unit": "1",
+      "name": "the least separation, in astronomical units"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are afterwards, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Monthly Notices of the Royal Astronomical Society 329, 897: evolution of binary stars and the effect of tides on binary populations",
+     "doi": "10.1046/j.1365-8711.2002.05038.x",
+     "where": "section 2.4, magnetic braking and gravitational radiation"
+    },
+    "explain": {
+     "curious": "Close stars lose a little of their orbit every year to magnetic winds and ripples in space, until they touch.",
+     "science": "At fixed masses the separation goes as the square of the angular momentum, so a loss ΔJ takes a to a(1 + ΔJ/J)²; gravitational waves' own shrinking is added. Solar masses, astronomical units and years, in which G is 4π²."
+    },
+    "examples": [
+     {
+      "d": 1.0,
+      "c": 0.8,
+      "a": 0.01,
+      "j": -0.001,
+      "g": -1e-06,
+      "A": 0.009945689050700961
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.orbit.separation_after_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "separation",
+     "letter": "a"
+    },
+    {
+     "port": "mass_before",
+     "letter": "b"
+    },
+    {
+     "port": "mass_after",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "separation_after",
+     "letter": "A"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "mass_after",
+     "says": "mass left"
+    }
+   ],
+   "references": [
+    "Jeans, J. H. 1924, Monthly Notices of the Royal Astronomical Society 85, 2: cosmogonic problems associated with a secular decrease of mass. doi:10.1093/mnras/85.1.2"
+   ],
+   "shown": "a M = constant",
+   "equation": {
+    "name": "How a pair drifts apart as winds carry its mass away",
+    "formula": "A = a * (b / m)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are, in astronomical units"
+     },
+     "b": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the pair's mass before, in solar masses"
+     },
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the pair's mass after, in solar masses"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far apart they are afterwards, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Jeans, J. H. 1924, Monthly Notices of the Royal Astronomical Society 85, 2: cosmogonic problems associated with a secular decrease of mass",
+     "doi": "10.1093/mnras/85.1.2",
+     "where": "a M constant for slow, even mass loss"
+    },
+    "explain": {
+     "curious": "As the Sun blows itself away in old age, the planets' orbits will widen.",
+     "science": "When mass leaves slowly and evenly in all directions, the size of an orbit times the mass inside it stays the same (Jeans 1924)."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "b": 2.0,
+      "m": 1.6,
+      "A": 1.25
      }
     ]
    }

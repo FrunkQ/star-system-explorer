@@ -22,7 +22,7 @@
 //!
 //! The language (design section 3): the block's inputs and nothing else as
 //! names; `+ - * / ^`, brackets, unary minus; `exp expm1 ln log10 sqrt cbrt abs
-//! min max clamp sin cos tan atan2`; `if <condition> then a else b` with
+//! min max clamp sin cos tan atan2 asin`; `if <condition> then a else b` with
 //! comparisons joined by `and`, `or`, `not`; several lines `name = ...`, a
 //! later line using an earlier one; `pi`. Bare numbers are whole numbers
 //! from 0 to [`MAX_WHOLE`] and their ratios, because they are part of the
@@ -65,9 +65,9 @@ pub const ID: &str = "sse.math.equation";
 pub const MAX_OPS: usize = 64;
 /// Largest whole number a formula may hold as a bare number.
 pub const MAX_WHOLE: u32 = 32;
-const FUNCS: [&str; 17] = [
+const FUNCS: [&str; 18] = [
     "exp", "expm1", "ln", "log10", "sqrt", "cbrt", "abs", "min", "max", "clamp", "sin", "cos",
-    "tan", "atan2", "tanh", "erfc", "tgamma",
+    "tan", "atan2", "tanh", "erfc", "tgamma", "asin",
 ];
 const WORDS: [&str; 7] = ["if", "then", "else", "and", "or", "not", "pi"];
 
@@ -435,6 +435,7 @@ impl P<'_> {
                         Func::Tanh,
                         Func::Erfc,
                         Func::Gamma,
+                        Func::Asin,
                     ][f];
                     let arity = match op {
                         Func::Min | Func::Max | Func::Atan2 => 2,
@@ -659,7 +660,8 @@ impl Dims<'_> {
                 | Func::Tan
                 | Func::Tanh
                 | Func::Erfc
-                | Func::Gamma => {
+                | Func::Gamma
+                | Func::Asin => {
                     self.pure(args[0], op.id().trim_start_matches("math."))?;
                     Dv::D(Dimension::NONE)
                 }
@@ -1316,10 +1318,11 @@ pub enum Func {
     Tanh,
     Erfc,
     Gamma,
+    Asin,
 }
 
 impl Func {
-    pub const ALL: [Func; 22] = [
+    pub const ALL: [Func; 23] = [
         Func::Add,
         Func::Subtract,
         Func::Multiply,
@@ -1342,6 +1345,7 @@ impl Func {
         Func::Tanh,
         Func::Erfc,
         Func::Gamma,
+        Func::Asin,
     ];
     /// The number block that does the same.
     pub fn id(self) -> &'static str {
@@ -1368,6 +1372,7 @@ impl Func {
             Func::Tanh => "math.tanh",
             Func::Erfc => "math.erfc",
             Func::Gamma => "math.gamma",
+            Func::Asin => "math.asin",
         }
     }
 }
@@ -1406,6 +1411,7 @@ pub fn number(op: Func, x: &[f64]) -> Result<f64, String> {
         Tanh => m::tanh(x[0]),
         Erfc => m::erfc(x[0]),
         Gamma => m::tgamma(x[0]),
+        Asin => m::asin(x[0]),
         Atan2 => m::atan2(x[0], x[1]),
     };
     if !r.is_finite() {

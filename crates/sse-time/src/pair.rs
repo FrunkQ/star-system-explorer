@@ -728,7 +728,9 @@ pub(crate) fn orbit_loss_rates(
 /// partner that keeps `kept` of it, the rest leaving from beside the partner
 /// with its orbital angular momentum: its radius over its Roche lobe after,
 /// its radius going as its mass to the `zeta`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn fill_after_giving(
+    laws: &PairLaws,
     md: f64,
     ma: f64,
     a: f64,
@@ -736,16 +738,11 @@ pub(crate) fn fill_after_giving(
     zeta: f64,
     dm: f64,
     kept: f64,
-) -> f64 {
+) -> Result<f64, String> {
     let (md2, ma2) = (md - dm, ma + kept);
-    let mt = md + ma;
-    let j = md * ma * m::sqrt(G_AU * a / mt);
-    let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
-    let mt2 = md2 + ma2;
-    let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
-    let a2 = x * x / (G_AU * mt2);
+    let a2 = laws.transfer.run1(&[md, ma, a, dm, kept])?;
     let r2 = r0 * m::pow(md2 / md, zeta);
-    r2 / crate::binary::roche_lobe(md2 / ma2, a2)
+    Ok(r2 / crate::binary::roche_lobe(md2 / ma2, a2))
 }
 
 /// BX3 and GP6: the gas a donor driven by the orbit's loss gives to stay at its
@@ -804,6 +801,10 @@ pub(crate) struct PairLaws {
     burning: sse_physics::Law,
     ignition: sse_physics::Law,
     peak: sse_physics::Law,
+    /// RB5: the orbit after gas is given, after its losses, after winds.
+    transfer: sse_physics::Law,
+    drain: sse_physics::Law,
+    wind: sse_physics::Law,
 }
 
 impl PairLaws {
@@ -819,6 +820,9 @@ impl PairLaws {
             burning: sse_physics::law("sse.star.white_dwarf_burning")?,
             ignition: sse_physics::law("sse.star.nova_ignition")?,
             peak: sse_physics::law("sse.star.nova_peak")?,
+            transfer: sse_physics::law("sse.orbit.separation_after_transfer")?,
+            drain: sse_physics::law("sse.orbit.separation_after_drain")?,
+            wind: sse_physics::law("sse.orbit.separation_after_wind")?,
         })
     }
 
@@ -1035,8 +1039,7 @@ pub fn giving_now(
     // A span short against the orbit's own time to drain (years).
     let drain = (j / (-jdot).max(1e-300)).min(a / (-adot).max(1e-300));
     let span = 1e-6 * drain.min(1e12);
-    let jr = (1.0 + jdot * span / j).max(0.5);
-    let a2 = (a * jr * jr + adot * span).max(1e-9);
+    let a2 = laws.drain.run1(&[md, ma, a, jdot * span, adot * span])?;
     let r0 = crate::binary::roche_lobe(md / ma, a);
     let zeta = if dwarf {
         set.degenerate_radius_exponent
@@ -1051,7 +1054,7 @@ pub fn giving_now(
         } else {
             0.0
         };
-        Ok(fill_after_giving(md, ma, a2, r0, zeta, dm, kept))
+        fill_after_giving(&laws, md, ma, a2, r0, zeta, dm, kept)
     };
     // Whether giving brings it back inside: if its lobe shrinks faster than
     // the star as it gives, no rate holds it there.
@@ -1099,6 +1102,7 @@ pub fn giving_now(
     })
 }
 
+// plumbing: Kepler's period in au, solar masses and days
 fn kepler_days(a_au: f64, m: f64) -> f64 {
     m::sqrt(a_au * a_au * a_au / m.max(1e-9)) * JULIAN_YEAR / DAY
 }
@@ -1131,6 +1135,7 @@ pub(crate) fn draws_on(seed: &Seed, address: &str, stream: &str) -> Draws {
 /// BX2: where a body is on an orbit of `a_au` and `e` round `m_msun` at the
 /// mean anomaly `turn` (a share of the orbit): the distance (m) and the
 /// relative speed across and along the line between them (m/s).
+// plumbing: a place on a Kepler orbit
 pub(crate) fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64) {
     let mean = 2.0 * m::PI * turn;
     let mut ea = if e > 0.8 { m::PI } else { mean };
@@ -1148,6 +1153,7 @@ pub(crate) fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64
 /// BX2: a kick (m/s, in the orbits' plane and out of it) seen from an orbit
 /// whose line between the two points at `angle` (radians): (along the
 /// motion, outward, out of the plane).
+// plumbing: turning a vector to the orbit's own axes
 pub(crate) fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
     let (c, sn) = (m::cos(angle), m::sin(angle));
     [
@@ -1322,6 +1328,7 @@ fn accretion_words(acc: &Accretion, mass: f64, what: &str) -> (&'static str, Str
 }
 
 /// Two significant figures, as words write a year count.
+// plumbing: rounding for words
 fn sig(x: f64) -> String {
     if x >= 100.0 {
         let p = m::pow(10.0, m::floor(m::log10(x)) - 1.0);
@@ -1501,14 +1508,17 @@ fn age_two(
         }
         let m_after = s[0].mass + if merged { 0.0 } else { s[1].mass };
         if !merged && !apart {
-            a *= m_before / m_after;
+            a = laws.wind.run1(&[a, m_before, m_after])?;
             // BX3: gravitational waves and magnetic braking draw the orbit in.
             let (jdot, adot) = orbit_losses(&s, t1, a, &laws, set, &mut braking)?;
-            let mt = s[0].mass + s[1].mass;
-            let j = s[0].mass * s[1].mass * m::sqrt(G_AU * a / mt);
             let a0 = a;
-            let jr = (1.0 + jdot * step * 1e6 / j).max(0.5);
-            a = (a * jr * jr + adot * step * 1e6).max(1e-9);
+            a = laws.drain.run1(&[
+                s[0].mass,
+                s[1].mass,
+                a,
+                jdot * step * 1e6,
+                adot * step * 1e6,
+            ])?;
             drawn_in += (a0 - a).max(0.0);
             loss_rate = ((a0 - a) / a0).max(0.0) / (step * 1e6).max(1e-30);
         }
@@ -1948,7 +1958,7 @@ fn age_two(
                             let rate = dm * msun_kg() / (step * 1e6 * JULIAN_YEAR).max(1e-30);
                             let phase = s[ai].now(t1).phase;
                             let kept = dm * compact_keeps(phase, s[ai].mass, rate, &laws, set)?;
-                            Ok(fill_after_giving(md, ma, a, r0, zeta, dm, kept))
+                            fill_after_giving(&laws, md, ma, a, r0, zeta, dm, kept)
                         };
                         // A degenerate dwarf has no thermal brake on how fast it can give.
                         let thermal_cap = if dwarf {
@@ -1997,15 +2007,9 @@ fn age_two(
                     };
                     let kept = dm.min(take);
                     let gone = dm - kept;
-                    // Angular momentum: the lost gas leaves from beside the accretor.
-                    let mt = md + ma;
-                    let j = md * ma * m::sqrt(G_AU * a / mt);
-                    let j_lost = gone * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
+                    // The lost gas leaves from beside the accretor.
                     let (md2, ma2) = (md - dm, ma + kept);
-                    let mt2 = md2 + ma2;
-                    let j2 = (j - j_lost).max(1e-12);
-                    let x = j2 * mt2 / (md2 * ma2);
-                    a = x * x / (G_AU * mt2);
+                    a = laws.transfer.run1(&[md, ma, a, dm, kept])?;
                     s[di].mass = md2;
                     s[ai].mass = ma2;
                     lost += gone;

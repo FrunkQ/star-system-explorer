@@ -156,13 +156,6 @@ crates/sse-cosmos/src/nucleus.rs::tde_rate
 crates/sse-cosmos/src/origin.rs::disc_origin
 crates/sse-cosmos/src/origin.rs::disc_weight
 crates/sse-cosmos/src/origin.rs::from_remains
-crates/sse-cosmos/src/pairs.rs::a_from_period
-crates/sse-cosmos/src/pairs.rs::draw
-crates/sse-cosmos/src/pairs.rs::log_period
-crates/sse-cosmos/src/pairs.rs::mass_ratio
-crates/sse-cosmos/src/pairs.rs::mass_row
-crates/sse-cosmos/src/pairs.rs::period_from_a
-crates/sse-cosmos/src/pairs.rs::shares
 crates/sse-cosmos/src/patch.rs::alpha_fe_ism
 crates/sse-cosmos/src/patch.rs::conditions
 crates/sse-cosmos/src/patch.rs::feh_ism
@@ -721,11 +714,7 @@ crates/sse-surface/src/plates.rs::new
 crates/sse-surface/src/plates.rs::norm
 crates/sse-surface/src/plates.rs::pin
 crates/sse-surface/src/plumes.rs::plumes
-crates/sse-surface/src/rays.rs::ejecta_thickness_m
 crates/sse-surface/src/rays.rs::of
-crates/sse-surface/src/rays.rs::ray_cover
-crates/sse-surface/src/rays.rs::ray_reach_m
-crates/sse-surface/src/rays.rs::share
 crates/sse-surface/src/regimes.rs::at_with
 crates/sse-surface/src/regimes.rs::cloud_deck
 crates/sse-surface/src/regimes.rs::cover_fraction
@@ -765,7 +754,6 @@ crates/sse-surface/src/sketch.rs::moments
 crates/sse-surface/src/sketch.rs::new
 crates/sse-surface/src/sketch.rs::new#2
 crates/sse-surface/src/sketch.rs::unit_vec
-crates/sse-surface/src/solids.rs::form
 crates/sse-surface/src/stains.rs::haze_yield
 crates/sse-surface/src/stains.rs::plume_stains
 crates/sse-surface/src/stains.rs::stains
@@ -780,7 +768,6 @@ crates/sse-surface/src/stamps.rs::stamps_for
 crates/sse-surface/src/stamps.rs::stamps_in
 crates/sse-surface/src/stamps.rs::stamps_over
 crates/sse-surface/src/stamps.rs::tolerance_m
-crates/sse-surface/src/streaks.rs::at
 crates/sse-surface/src/survey.rs::chain
 crates/sse-surface/src/survey.rs::day_hours
 crates/sse-surface/src/survey.rs::plume_volcanoes
@@ -788,9 +775,7 @@ crates/sse-surface/src/top_layer.rs::rgb
 crates/sse-surface/src/top_layer.rs::table
 crates/sse-surface/src/tubes.rs::forming_strength
 crates/sse-surface/src/tubes.rs::lava_tubes
-crates/sse-surface/src/vents.rs::deposit_at
 crates/sse-surface/src/vents.rs::lat_lon
-crates/sse-surface/src/vents.rs::vent_at
 crates/sse-surface/src/vents.rs::vents
 crates/sse-surface/src/wear.rs::compensation
 crates/sse-surface/src/wear.rs::wear
@@ -823,12 +808,6 @@ crates/sse-time/src/kepler.rs::to_state
 crates/sse-time/src/nbody.rs::kick
 crates/sse-time/src/nbody.rs::run
 crates/sse-time/src/neutron_star.rs::poisson
-crates/sse-time/src/pair.rs::age_two
-crates/sse-time/src/pair.rs::fill_after_giving
-crates/sse-time/src/pair.rs::kepler_days
-crates/sse-time/src/pair.rs::kick_on
-crates/sse-time/src/pair.rs::place
-crates/sse-time/src/pair.rs::sig
 crates/sse-time/src/pair.rs::strip
 crates/sse-time/src/series.rs::position_m
 crates/sse-time/src/series.rs::sum
@@ -889,7 +868,6 @@ crates/sse-weather/src/giants.rs::band_wind
 crates/sse-weather/src/giants.rs::banded_wind
 crates/sse-weather/src/giants.rs::blend_jet
 crates/sse-weather/src/giants.rs::condensables
-crates/sse-weather/src/giants.rs::contact
 crates/sse-weather/src/giants.rs::deformation_m
 crates/sse-weather/src/giants.rs::distance_km
 crates/sse-weather/src/giants.rs::drift_lon
@@ -900,14 +878,11 @@ crates/sse-weather/src/giants.rs::half_km
 crates/sse-weather/src/giants.rs::held_colourants
 crates/sse-weather/src/giants.rs::held_shares
 crates/sse-weather/src/giants.rs::layout
-crates/sse-weather/src/giants.rs::merge_vortices
-crates/sse-weather/src/giants.rs::north_south_to_size
 crates/sse-weather/src/giants.rs::poisson
 crates/sse-weather/src/giants.rs::polygon_edge_km
 crates/sse-weather/src/giants.rs::polygon_edge_slope_km
 crates/sse-weather/src/giants.rs::polygon_hold
 crates/sse-weather/src/giants.rs::set_heights
-crates/sse-weather/src/giants.rs::sheared_aspect
 crates/sse-weather/src/giants.rs::storm_r_at
 crates/sse-weather/src/giants.rs::storm_wind
 crates/sse-weather/src/giants.rs::storm_xy

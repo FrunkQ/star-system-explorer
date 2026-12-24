@@ -2345,8 +2345,7 @@ impl Layers {
                 // their own hopping, so they lie dark over the mantle.
                 if marks.floor > 0.0 {
                     let lift = self.dust_lift_at(v).unwrap_or(0.0);
-                    let sand =
-                        marks.floor * (1.0 - m::exp(-lift.max(0.0) / crate::streaks::SAND_LIFT));
+                    let sand = crate::streaks::sand_share(marks.floor, lift);
                     if sand > 0.0 {
                         let r = rock.unwrap_or(go.basalt);
                         albedo = sand * r + (1.0 - sand) * albedo;

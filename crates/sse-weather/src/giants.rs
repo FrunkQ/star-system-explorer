@@ -1585,7 +1585,11 @@ pub fn sheared_aspect(
     }
     let h = if lat >= 0.0 { 1.0 } else { -1.0 };
     let sense = if cyclonic { 1.0 } else { -1.0 };
-    let omega = sense * h * spin_sign(l) * 2.0 * m::exp(0.5) * strength / r;
+    // RB5: block `sse.weather.vortex_core_vorticity`; no shape where it refuses.
+    let Ok(core) = sse_physics::run("sse.weather.vortex_core_vorticity", &[strength, r]) else {
+        return 0.0;
+    };
+    let omega = sense * h * spin_sign(l) * core[0];
     crate::eddies::torn_by_shear(zonal_vorticity(gs, l, a_m, lat), omega).aspect
 }
 
@@ -1605,7 +1609,9 @@ pub fn north_south_to_size(
     least_core_s: f64,
 ) -> f64 {
     let cap_km = if least_core_s > 0.0 {
-        2.0 * (2.0 * m::exp(0.5) * strength / least_core_s) / 1000.0
+        // RB5: block `sse.weather.vortex_largest_size`.
+        sse_physics::run("sse.weather.vortex_largest_size", &[strength, least_core_s])
+            .map_or(f64::INFINITY, |v| v[0] / 1000.0)
     } else {
         f64::INFINITY
     };
@@ -1931,7 +1937,8 @@ fn contact(l: &GiantLayout, a: f64, p: &Drawn, q: &Drawn) -> Option<f64> {
     if dy >= yp + yq {
         return None;
     }
-    let along = (xp + xq) * m::sqrt(1.0 - (dy / (yp + yq)) * (dy / (yp + yq)));
+    // RB5: block `sse.weather.vortex_contact`.
+    let along = sse_physics::run("sse.weather.vortex_contact", &[xp, xq, yp, yq, dy]).ok()?[0];
     let cos = m::cos(0.5 * (p.s.lat_deg + q.s.lat_deg) / DEG).max(1e-6);
     let reach = (along * 1000.0 / (a * cos) * DEG).min(180.0);
     let gap = wrap(p.lon_at(a, t0) - q.lon_at(a, t0));
@@ -1991,7 +1998,9 @@ fn merge_vortices(gs: &GiantSettings, l: &GiantLayout, a: f64, drawn: &mut Vec<D
         let b = &drawn[big];
         let sm = &drawn[small].s;
         let _ = small;
-        let size = m::sqrt(b.s.size_km * b.s.size_km + sm.size_km * sm.size_km);
+        // RB5: block `sse.weather.vortex_merger` (the areas add).
+        let size = sse_physics::run("sse.weather.vortex_merger", &[b.s.size_km, sm.size_km])
+            .map_or(b.s.size_km, |v| v[0]);
         let lat = b.s.lat_deg;
         let aspect = if b.s.aspect > 0.0 {
             sheared_aspect(gs, l, a, lat, size, b.s.strength, false)

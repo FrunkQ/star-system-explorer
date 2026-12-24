@@ -12,26 +12,16 @@
 //! look fresher than the mature ground around them are counted at all, and on
 //! worlds where nothing weathers the ground (any air) none are.
 //!
-//! The stand-ins (the rays' share of the bearings, the soil depth that hides
-//! a thin deposit, the number of rays) are in the fudge register.
+//! The laws are blocks (RB5, [`RayLaws`]); this file lays the arms out and
+//! reads them. The stand-ins (the rays' share of the bearings, the soil depth
+//! that hides a thin deposit, the number of rays) are in the fudge register.
 
 use crate::impacts::Crater;
 use sse_core::math as m;
 
-/// The share of a crater's bearings its rays take: the ejecta beyond the
-/// continuous blanket travel in rays covering about this much of the circle.
-/// A stand-in in the fudge register (`pq9-ray-share`).
-pub const RAY_SHARE: f64 = 0.3;
-/// Depth of mixed soil a deposit must reach to show its own face, m: thinner
-/// layers are gardened into the old soil. A stand-in in the fudge register
-/// (`pq9-ray-depth`).
-pub const RAY_DEPTH_M: f64 = 1.0;
 /// Fewest and most rays a crater throws (keyed per crater). A stand-in in the
 /// fudge register (`pq9-ray-count`).
 pub const RAY_ARMS: (u32, u32) = (6, 18);
-/// A ray is followed out until the share of fresh soil it lays falls below
-/// this (it then changes a sample's reflectance by under one part in fifty).
-pub const RAY_SHARE_FLOOR: f64 = 0.02;
 /// A crater's rays are counted only while their soil reflects at least this
 /// many times what fully mature ground does at 550 nm (under 2% brighter is
 /// lost in the ground's own variation; older rays have faded).
@@ -55,7 +45,10 @@ pub struct Rays {
     blanket_cos: f64,
     /// Ejecta thickness at the rim, m.
     t_rim_m: f64,
-    /// x² past which an arm's exp(−x²) is below [`RAY_SHARE_FLOOR`].
+    /// Old soil hidden by 1 − 1/e under this much of a ray's mean, m.
+    hide_m: f64,
+    cover: std::sync::Arc<sse_physics::Law>,
+    /// x² past which an arm's exp(−x²) is too little to draw.
     arm_cut: f64,
     /// The cosine past which the rays lay too little to show.
     pub reach_cos: f64,
@@ -69,23 +62,48 @@ pub struct Rays {
     pub factors: [f64; 3],
 }
 
-/// Ejecta thickness, m, at `r_m` from the centre of a crater of rim radius
-/// `rim_m` (McGetchin et al. 1973, their eq. 6).
-pub fn ejecta_thickness_m(rim_m: f64, r_m: f64) -> f64 {
-    0.14 * m::pow(rim_m, 0.74) * m::pow((r_m / rim_m).max(1.0), -3.0)
+/// The rays' laws held once for a tile (RB5): blocks `sse.surface.crater_rays`
+/// (thickness at the rim, reach, how much soil hides the old, the share of the
+/// bearings) and `sse.surface.ray_cover` (the fresh soil showing at a
+/// distance).
+#[derive(Clone, Debug)]
+pub struct RayLaws {
+    crater: std::sync::Arc<sse_physics::Law>,
+    cover: std::sync::Arc<sse_physics::Law>,
 }
 
-/// The share of fresh soil a ray lays at `r_m`, along the ray's middle.
-pub fn ray_cover(rim_m: f64, r_m: f64) -> f64 {
-    1.0 - m::exp(-ejecta_thickness_m(rim_m, r_m) / (RAY_SHARE * RAY_DEPTH_M))
+/// What `sse.surface.crater_rays` says of one crater.
+struct Splash {
+    t_rim_m: f64,
+    reach_m: f64,
+    hide_m: f64,
+    share: f64,
+    cut: f64,
 }
 
-/// How far out a crater's rays still lay [`RAY_SHARE_FLOOR`], m.
-pub fn ray_reach_m(rim_m: f64) -> f64 {
-    // 1 − e^(−x) = floor at x = −ln(1 − floor); T = 0.14 R^0.74 (r/R)^-3.
-    let x = -m::ln(1.0 - RAY_SHARE_FLOOR) * RAY_SHARE * RAY_DEPTH_M;
-    let t_rim = 0.14 * m::pow(rim_m, 0.74);
-    rim_m * m::pow((t_rim / x).max(1.0), 1.0 / 3.0)
+impl RayLaws {
+    /// The blocks in force; None where the physics in force has none (then no
+    /// crater throws rays).
+    pub fn take() -> Option<RayLaws> {
+        let held = |id: &str| sse_physics::law(id).ok().map(std::sync::Arc::new);
+        Some(RayLaws {
+            crater: held("sse.surface.crater_rays")?,
+            cover: held("sse.surface.ray_cover")?,
+        })
+    }
+
+    fn ejecta_of(&self, rim_m: f64) -> Option<Splash> {
+        let mut o = [0.0; 5];
+        self.crater.run_into(&[rim_m], &mut o).ok()?;
+        let [t_rim_m, reach_m, hide_m, share, cut] = o;
+        Some(Splash {
+            t_rim_m,
+            reach_m,
+            hide_m,
+            share,
+            cut,
+        })
+    }
 }
 
 fn mix(mut x: u64) -> u64 {
@@ -101,11 +119,11 @@ fn unit(seed: u64, i: u64) -> f64 {
 impl Rays {
     /// The rays of `c` on a world of `radius_km`, their soil's factors today.
     /// None when they reach no farther than the continuous ejecta.
-    pub fn of(c: &Crater, radius_km: f64, factors: [f64; 3]) -> Option<Rays> {
+    pub fn of(laws: &RayLaws, c: &Crater, radius_km: f64, factors: [f64; 3]) -> Option<Rays> {
         let rim_m = 0.5 * c.d_km * 1000.0;
         let blanket_m = BLANKET_DIAMETERS * c.d_km * 1000.0;
-        let reach_m = ray_reach_m(rim_m);
-        if reach_m <= blanket_m {
+        let k = laws.ejecta_of(rim_m)?;
+        if k.reach_m <= blanket_m {
             return None;
         }
         let r_m = radius_km * 1000.0;
@@ -113,9 +131,9 @@ impl Rays {
         let (lo, hi) = RAY_ARMS;
         let n = lo + (unit(seed, 0) * (hi - lo + 1) as f64) as u32;
         let n = n.min(hi);
-        // Each arm a Gaussian in bearing; together they take RAY_SHARE of
-        // the circle: n w √π = RAY_SHARE × 2π, varied ±50% per arm.
-        let w = RAY_SHARE * 2.0 * m::PI / (n as f64 * m::sqrt(m::PI));
+        // Each arm a Gaussian in bearing; together they take the rays' share
+        // of the circle: n w √π = share × 2π, varied ±50% per arm.
+        let w = k.share * 2.0 * m::PI / (n as f64 * m::sqrt(m::PI));
         let arms = (0..n as u64)
             .map(|i| {
                 (
@@ -129,9 +147,11 @@ impl Rays {
             dir: c.dir,
             frame: crate::impacts::vent_frame(c.dir),
             blanket_cos: m::cos(blanket_m / r_m),
-            t_rim_m: ejecta_thickness_m(rim_m, rim_m),
-            arm_cut: -m::ln(RAY_SHARE_FLOOR),
-            reach_cos: m::cos((reach_m / r_m).min(m::PI)),
+            t_rim_m: k.t_rim_m,
+            hide_m: k.hide_m,
+            cover: laws.cover.clone(),
+            arm_cut: k.cut,
+            reach_cos: m::cos((k.reach_m / r_m).min(m::PI)),
             rim_m,
             arms,
             formed_myr: c.formed_myr,
@@ -168,8 +188,10 @@ impl Rays {
         }
         let ang = m::acos(cd.clamp(-1.0, 1.0));
         let r = ang * radius_km * 1000.0;
-        let q = self.rim_m / r;
-        let t = self.t_rim_m * q * q * q;
+        let cover = self
+            .cover
+            .run1(&[self.t_rim_m, self.rim_m / r, self.hide_m])
+            .unwrap_or(0.0);
         // Across the arm, its soil lies in filaments of fixed width: the
         // distance off the arm's line over the filament spacing.
         let across = d * m::sin(ang) * radius_km * 1000.0;
@@ -182,7 +204,7 @@ impl Rays {
         };
         let seen = if z >= m::PI { 0.0 } else { seen };
         let braid = 1.0 + seen * m::cos(2.0 * m::PI * across / p + ph);
-        (braid * m::exp(-x2) * (1.0 - m::exp(-t / (RAY_SHARE * RAY_DEPTH_M)))).min(1.0)
+        (braid * m::exp(-x2) * cover).min(1.0)
     }
 }
 
@@ -195,11 +217,17 @@ mod tests {
         // Tycho: 85 km across. Its rays run far past its blanket (about 39
         // rim radii here; the real ones are traced to about 35).
         let rim = 42_500.0;
+        let laws = RayLaws::take().expect("the ray blocks");
+        let ray_reach_m = |rim: f64| laws.ejecta_of(rim).expect("a crater").reach_m;
+        let ray_cover = |rim: f64, r: f64| {
+            let k = laws.ejecta_of(rim).expect("a crater");
+            laws.cover.run1(&[k.t_rim_m, rim / r, k.hide_m]).unwrap()
+        };
         let reach = ray_reach_m(rim);
         assert!(reach > 10.0 * rim && reach < 40.0 * rim, "{reach}");
         assert!(ray_cover(rim, 3.0 * rim) > 0.9);
         assert!(ray_cover(rim, 10.0 * rim) > ray_cover(rim, 15.0 * rim));
-        assert!((ray_cover(rim, reach) - RAY_SHARE_FLOOR).abs() < 1e-9);
+        assert!((ray_cover(rim, reach) - 0.02).abs() < 1e-9);
         // A 1 km crater throws rays only a few kilometres: relative reach
         // grows slowly with size (R^0.25).
         let small = ray_reach_m(500.0);
@@ -224,7 +252,13 @@ mod tests {
             flooded: false,
             cause: String::new(),
         };
-        let r = Rays::of(&c, 1737.4, [1.0; 3]).expect("rays");
+        let r = Rays::of(
+            &RayLaws::take().expect("the ray blocks"),
+            &c,
+            1737.4,
+            [1.0; 3],
+        )
+        .expect("rays");
         // Walk a circle at 8 crater radii: some bearings are in a ray, most
         // are not, and the mean share is near the ray share times the cover.
         let ang = 8.0 * 42.5 / 1737.4;
@@ -262,7 +296,13 @@ mod tests {
             flooded: false,
             cause: String::new(),
         };
-        let r = Rays::of(&c, 1737.4, [1.0; 3]).expect("rays");
+        let r = Rays::of(
+            &RayLaws::take().expect("the ray blocks"),
+            &c,
+            1737.4,
+            [1.0; 3],
+        )
+        .expect("rays");
         let (e, n) = r.frame;
         // The mean width of the lit runs across the circle at a distance, km.
         let width = |rims: f64| {

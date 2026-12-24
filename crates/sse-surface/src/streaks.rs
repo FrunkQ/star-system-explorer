@@ -19,25 +19,28 @@
 use crate::impacts::Crater;
 use sse_core::math as m;
 
-/// A streak's length past the rim, crater diameters. Mars's wind streaks run
-/// a few to about ten crater diameters (Thomas et al. 1981). A stand-in in
-/// the fudge register (`l5-streak-shape`).
-pub const STREAK_DIAMETERS: f64 = 4.0;
-/// The share of the open wind lost in a crater's lee, at the rim and on the
-/// streak's line (wind tunnel lees run near half the free stream; Greeley et
-/// al. 1974). Fudge register `l5-streak-shape`.
-pub const LEE_SHELTER: f64 = 0.5;
-/// The share by which the vortices round the rim raise the wind on the lee's
-/// flanks. Fudge register `l5-streak-shape`.
-pub const FLANK_SCOUR: f64 = 0.3;
-/// The share of a crater's radius its floor takes (complex craters' flat
-/// floors run about half their rim radius; Pike 1977). Fudge register
-/// `l5-sand-trap`.
-pub const FLOOR_RIMS: f64 = 0.5;
-/// The air's lifting ratio (the mantle's `r`, PQ19) at which a floor holds
-/// 63% of the sand it can: where the wind moves little sand the floors gather
-/// little. Fudge register `l5-sand-trap`.
-pub const SAND_LIFT: f64 = 0.5;
+/// A crater's lee and sand trap held for a tile (RB5): blocks
+/// `sse.surface.crater_lee` and `sse.surface.crater_sand_trap`.
+pub struct StreakLaws {
+    lee: Option<sse_physics::Law>,
+    trap: Option<sse_physics::Law>,
+}
+
+impl StreakLaws {
+    /// The blocks in force; a missing one lays no marks of its kind.
+    pub fn take() -> StreakLaws {
+        StreakLaws {
+            lee: sse_physics::law("sse.surface.crater_lee").ok(),
+            trap: sse_physics::law("sse.surface.crater_sand_trap").ok(),
+        }
+    }
+}
+
+/// The sand lying on a crater's floor, 0 to 1, from how much of the place is
+/// floor and the air's lifting (block `sse.surface.trapped_sand_share`).
+pub fn sand_share(floor: f64, lift: f64) -> f64 {
+    sse_physics::run("sse.surface.trapped_sand_share", &[floor, lift]).map_or(0.0, |v| v[0])
+}
 
 /// What the craters round a place do to its wind and ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,7 +67,7 @@ pub fn reach_km(c: &Crater) -> f64 {
 
 /// How far from its centre a crater `d_km` across lays marks, km.
 pub fn reach_km_of(d_km: f64) -> f64 {
-    d_km * (0.5 + STREAK_DIAMETERS)
+    d_km * (0.5 + sse_physics::setting("sse.surface.crater_lee", "length").unwrap_or(0.0))
 }
 
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -83,6 +86,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 /// wind at each crater blowing toward the east where `toward_east(lat_rad)`
 /// says so, else toward the west.
 pub fn at<'c>(
+    laws: &StreakLaws,
     near: impl Iterator<Item = &'c Crater>,
     v: [f64; 3],
     radius_km: f64,
@@ -113,25 +117,18 @@ pub fn at<'c>(
         let x = s * dot(v, e) * radius_km;
         let y = dot(v, n) * radius_km;
         let keep = c.fresh.clamp(0.0, 1.0);
-        // The floor: offset downwind, where the sand piles.
-        let fr = FLOOR_RIMS * r;
-        let (fx, fy) = (x - 0.5 * fr, y);
-        let q = (fx * fx + fy * fy) / (fr * fr);
-        if q < 1.0 {
-            out.floor = out.floor.max(keep * (1.0 - q));
+        // The floor, offset downwind where the sand piles, lies within the
+        // rim; the lee starts at the rim. Neither reaches the rest.
+        if let Some(law) = laws
+            .trap
+            .as_ref()
+            .filter(|_| x.abs() < 2.0 * r && y.abs() < r)
+        {
+            out.floor = out.floor.max(law.run1(&[x, y, r, keep]).unwrap_or(0.0));
         }
-        // The lee: from the rim out to the streak's end, narrowing.
-        let len = STREAK_DIAMETERS * c.d_km;
-        let xi = (x - r) / len;
-        if !(0.0..1.0).contains(&xi) {
-            continue;
+        if let Some(law) = laws.lee.as_ref().filter(|_| x >= r) {
+            out.wind *= law.run1(&[x, y, r, keep]).unwrap_or(1.0);
         }
-        let t = (1.0 - xi) * (1.0 - xi);
-        let w = r * (1.0 - 0.5 * xi);
-        let lee = m::exp(-(y / (0.6 * w)) * (y / (0.6 * w)));
-        let fl = (y.abs() - w) / (0.3 * w);
-        let flank = m::exp(-fl * fl);
-        out.wind *= 1.0 - keep * t * (LEE_SHELTER * lee - FLANK_SCOUR * flank);
     }
     out
 }
@@ -171,7 +168,15 @@ mod tests {
         let c = crater(20.0);
         let rk = 3389.5;
         let east = |_: f64| true;
-        let m_ = |x: f64, y: f64| at(std::iter::once(&c), at_km(x, y, rk), rk, east);
+        let m_ = |x: f64, y: f64| {
+            at(
+                &StreakLaws::take(),
+                std::iter::once(&c),
+                at_km(x, y, rk),
+                rk,
+                east,
+            )
+        };
         // Just past the rim downwind the wind is sheltered; upwind it is not.
         assert!(m_(15.0, 0.0).wind < 0.7, "{:?}", m_(15.0, 0.0));
         assert_eq!(m_(-15.0, 0.0).wind, 1.0);
@@ -180,7 +185,13 @@ mod tests {
         // The streak ends a few diameters out.
         assert_eq!(m_(10.0 + 4.0 * 20.0 + 1.0, 0.0).wind, 1.0);
         // The wind the other way turns the streak round.
-        let west = at(std::iter::once(&c), at_km(-15.0, 0.0, rk), rk, |_| false);
+        let west = at(
+            &StreakLaws::take(),
+            std::iter::once(&c),
+            at_km(-15.0, 0.0, rk),
+            rk,
+            |_| false,
+        );
         assert!(west.wind < 0.7);
     }
 
@@ -188,7 +199,16 @@ mod tests {
     fn sand_lies_on_the_floors_downwind_side() {
         let c = crater(20.0);
         let rk = 3389.5;
-        let f = |x: f64| at(std::iter::once(&c), at_km(x, 0.0, rk), rk, |_| true).floor;
+        let f = |x: f64| {
+            at(
+                &StreakLaws::take(),
+                std::iter::once(&c),
+                at_km(x, 0.0, rk),
+                rk,
+                |_| true,
+            )
+            .floor
+        };
         assert!(f(2.5) > 0.9, "{}", f(2.5));
         assert!(f(2.5) > f(-2.5));
         assert_eq!(f(9.0), 0.0);

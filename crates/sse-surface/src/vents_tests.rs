@@ -179,7 +179,13 @@ fn a_plume_lays_its_deposit_in_a_ring() {
     };
     let at = |x_m: f64| {
         let a = x_m / r;
-        deposit_at(&s, &v, [m::cos(a), m::sin(a), 0.0], r)
+        deposit_at(
+            sse_physics::law("sse.surface.plume_deposit").ok().as_ref(),
+            &s,
+            &v,
+            [m::cos(a), m::sin(a), 0.0],
+            r,
+        )
     };
     assert!((at(6e5) - 1.0).abs() < 1e-6);
     assert!((at(1e5) - s.ring_fill).abs() < 1e-6);

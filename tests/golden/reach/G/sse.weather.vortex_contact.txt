@@ -1,0 +1,1 @@
+G follows {"block":"sse.weather.vortex_contact","reads":[],"uses_it":false}
