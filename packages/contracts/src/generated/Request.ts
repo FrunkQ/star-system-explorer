@@ -10,8 +10,10 @@ import type { GroundSite } from "./GroundSite";
 import type { HoldPoint } from "./HoldPoint";
 import type { InputSpec } from "./InputSpec";
 import type { JobSpec } from "./JobSpec";
+import type { OwnThing } from "./OwnThing";
 import type { ReferenceTile } from "./ReferenceTile";
 import type { SkyCone } from "./SkyCone";
+import type { StartFact } from "./StartFact";
 import type { SurfaceTile } from "./SurfaceTile";
 import type { TileRequest } from "./TileRequest";
 
@@ -47,7 +49,8 @@ changes?: boolean, } | { "op": "state_hash", scope?: string, at_s: bigint, } | {
 /**
  * RB7: the world a flow that reads a climate is asked for. Its
  * inputs of kind `climate.conditions` and `climate.key` are filled
- * from it, so `inputs` holds only the flow's numbers.
+ * from it, so `inputs` holds only the flow's numbers. A number left
+ * out of `inputs` is the world's own fact, where the kernel knows it.
  */
 world?: FlowWorld, 
 /**
@@ -56,7 +59,88 @@ world?: FlowWorld,
  * at that date; with none, the date changes nothing. Left out, the
  * campaign's now.
  */
-at_s?: bigint, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
+at_s?: bigint, 
+/**
+ * CT1: the start point (`flow_starts`) this run is made for, such as
+ * `page.built`. The flow must declare it. Left out: it only runs
+ * here, because somebody asked.
+ */
+start?: string, 
+/**
+ * CT1: the address of the thing the run is for, so `flow_starts` can
+ * say when the flow last ran for it.
+ */
+thing?: string, 
+/**
+ * CT1: with `start`, what is known of the thing, by fact name (a
+ * number with its unit, a flag or a text; `parent.` for its host's).
+ * The flow's own condition is asked of these and of the inputs, and
+ * a value whose condition does not hold is left out and said in
+ * `held`.
+ */
+facts?: { [key in string]: StartFact }, } | { "op": "flow_starts", 
+/**
+ * One flow; left out, all of them.
+ */
+flow?: string, 
+/**
+ * The address of the star or world to say the last run for.
+ */
+thing?: string, } | { "op": "own_chains", 
+/**
+ * A start point (see `flow_starts`).
+ */
+start: string, 
+/**
+ * The system to read.
+ */
+system?: string, 
+/**
+ * The things themselves, for a system the kernel holds no record of.
+ */
+things?: Array<OwnThing>, 
+/**
+ * Only this star or world.
+ */
+thing?: string, 
+/**
+ * The date to read the system at; left out, its present.
+ */
+at_s?: bigint, } | { "op": "starts_preview", 
+/**
+ * A flow of the stack, or the id of a chain not made yet.
+ */
+flow: string, 
+/**
+ * The starts to try, as a flow document writes them: a start point's
+ * id, or `{"at", "when", "gives"}`.
+ */
+starts: Array<unknown>, 
+/**
+ * For a chain of one's own, the kind of thing it is to run for;
+ * left out, the kind it has, or any.
+ */
+to?: string, 
+/**
+ * The facts it is to set, to say on how many things.
+ */
+sets?: Array<string>, 
+/**
+ * The system to read.
+ */
+system?: string, 
+/**
+ * The things themselves, for a system the kernel holds no record of.
+ */
+things?: Array<OwnThing>, 
+/**
+ * The date to read the system at; left out, its present.
+ */
+at_s?: bigint, } | { "op": "redo_world", 
+/**
+ * The star or world.
+ */
+world: string, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
 /**
  * RB7: as `derive`.
  */

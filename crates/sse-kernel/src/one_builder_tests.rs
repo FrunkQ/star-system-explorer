@@ -172,7 +172,7 @@ fn a_hand_edit_to_a_grown_worlds_makeup_reaches_it() {
         .ok()
         .unwrap()
         .1;
-        crate::adopt::worlds_at(&u.chronicle, &sys, None, Some(&run), &s)
+        crate::adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, Some(&run), &s)
             .ok()
             .unwrap()
             .bodies

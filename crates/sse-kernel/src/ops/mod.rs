@@ -18,3 +18,4 @@ mod small;
 mod stars;
 mod systems;
 mod things;
+pub(crate) use door::FactWords;

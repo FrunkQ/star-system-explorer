@@ -135,7 +135,7 @@ fn block(id: &str, ins: Ports, outs: Ports) -> serde_json::Value {
     serde_json::json!({ "block": id, "inputs": ins, "results": outs })
 }
 
-fn gas_name(g: &str) -> &str {
+pub(crate) fn gas_name(g: &str) -> &str {
     match g {
         "h2" => "hydrogen",
         "h2o" => "water",

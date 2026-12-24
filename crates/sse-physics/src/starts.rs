@@ -1,0 +1,510 @@
+//! CT1 (chain triggers design, sections 2 and 3): the one list of start
+//! points, and the flows of the physics in force that start at each.
+//!
+//! A start point is a named place where the kernel or the screen runs
+//! flows. A flow declares its own (`starts` in the flow document); a caller
+//! asks here for the flow starting at its point that publishes what it
+//! needs, instead of naming a flow by id. The list is closed: a row is
+//! added only together with its caller.
+//!
+//! What ran is noted beside the physics it ran under ([`note`],
+//! [`last_ran`]), so a screen can say when a flow last ran for a world. The
+//! note is a report: nothing worked out ever reads it.
+
+use crate::{in_force, now, Physics};
+use sse_core::cbor::Value;
+use sse_core::predicate::{Said, Subject};
+use sse_core::{Quantity, Units};
+use sse_flow::{Context, Evaluation, Flow, FlowDoc, InputValue, SourceLabel};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// One start point.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StartPoint {
+    pub id: &'static str,
+    /// As the screen says it.
+    pub words: &'static str,
+    /// What a flow there is run for, in words.
+    pub runs_for: &'static str,
+    /// Run by the screen, not by the kernel's own work.
+    pub on_screen: bool,
+    /// Something in the app runs a user's own chains here (CT2).
+    pub own: bool,
+}
+
+pub const SYSTEM_FORMED: &str = "system.formed";
+pub const WORLD_PLACED: &str = "world.placed";
+pub const WORLD_RESOLVED: &str = "world.resolved";
+pub const LIGHT_ASKED: &str = "light.asked";
+pub const PAGE_BUILT: &str = "page.built";
+pub const PICTURE_DRAWN: &str = "picture.drawn";
+/// A flow that declares no start point: it runs only when somebody asks.
+pub const ASKED: &str = "asked";
+
+const fn row(
+    id: &'static str,
+    words: &'static str,
+    runs_for: &'static str,
+    on_screen: bool,
+) -> StartPoint {
+    StartPoint {
+        id,
+        words,
+        runs_for,
+        on_screen,
+        own: true,
+    }
+}
+
+impl StartPoint {
+    const fn not_own(self) -> Self {
+        StartPoint { own: false, ..self }
+    }
+}
+
+/// Every start point, in the order things happen to a world.
+pub const TABLE: [StartPoint; 7] = [
+    row(
+        SYSTEM_FORMED,
+        "When a system is formed",
+        "each solid world",
+        false,
+    ),
+    row(
+        WORLD_PLACED,
+        "When a world is placed",
+        "each star and planet",
+        false,
+    )
+    // Only the placing engine's own scenarios reach it so far.
+    .not_own(),
+    row(
+        WORLD_RESOLVED,
+        "When a world's facts are worked out",
+        "each star and world",
+        false,
+    ),
+    row(
+        LIGHT_ASKED,
+        "When a world's light is asked for",
+        "each star and world",
+        false,
+    ),
+    row(
+        PAGE_BUILT,
+        "Each time a system's page is built",
+        "each star and planet",
+        true,
+    ),
+    row(
+        PICTURE_DRAWN,
+        "When True draws this world",
+        "each world drawn",
+        true,
+    ),
+    row(ASKED, "Runs only here", "the world on the bench", true).not_own(),
+];
+
+/// The start point `id`, if the table has it.
+pub fn point(id: &str) -> Option<&'static StartPoint> {
+    TABLE.iter().find(|p| p.id == id)
+}
+
+/// Why a flow's declared starts are not good ones, in words. `known` says
+/// whether a name is a fact. `shipped`: the flow is a base pack's, whose
+/// starts may never read a label (design 6.5); a user's or a mod's may.
+pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool, shipped: bool) -> Vec<String> {
+    let mut out = vec![];
+    let mut given: BTreeSet<(&str, &str)> = BTreeSet::new();
+    for s in &doc.starts {
+        if point(&s.at).is_none() {
+            let ids: Vec<&str> = TABLE.iter().map(|p| p.id).collect();
+            out.push(format!(
+                "starts at {:?}, which is no start point; they are {}",
+                s.at,
+                ids.join(", ")
+            ));
+        } else if s.at == ASKED && (shipped || doc.starts.len() > 1 || s.when.is_some()) {
+            out.push("a flow that runs only when asked declares no start point".into());
+        }
+        for k in &s.gives {
+            if !doc.publishes.iter().any(|p| p.kind == *k) {
+                out.push(format!(
+                    "its start at {} gives {k}, which it does not publish",
+                    s.at
+                ));
+            }
+        }
+        for k in gives(doc, s) {
+            if !given.insert((s.at.as_str(), k)) {
+                out.push(format!("starts at {} twice for {k}", s.at));
+            }
+        }
+        if let Some(w) = &s.when {
+            if shipped && w.reads_tags() {
+                out.push(format!(
+                    "its start at {} reads a class or a tag; the physics that ships starts on facts only",
+                    s.at
+                ));
+            }
+            for f in w.fields() {
+                let bare = f.strip_prefix("parent.").unwrap_or(f);
+                if !known(bare) && !doc.inputs.iter().any(|i| i.kind == bare) {
+                    out.push(format!(
+                        "its start at {} reads {f}, which is no fact and no input of the flow",
+                        s.at
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The kinds one start gives.
+fn gives<'a>(doc: &'a FlowDoc, s: &'a sse_flow::StartDoc) -> Vec<&'a str> {
+    if s.gives.is_empty() {
+        doc.publishes.iter().map(|p| p.kind.as_str()).collect()
+    } else {
+        s.gives.iter().map(String::as_str).collect()
+    }
+}
+
+/// Whether `pack` is one of the base packs, whose physics never starts on a
+/// class or a tag.
+pub fn is_base_pack(pack: &str) -> bool {
+    pack.starts_with("sse.")
+}
+
+/// Whether a flow declares `at`.
+pub fn declares(doc: &FlowDoc, at: &str) -> bool {
+    doc.starts.iter().any(|s| s.at == at)
+}
+
+/// What a flow's starts at `at` say for one thing.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Verdict {
+    /// The kinds it gives there. Empty: the flow does not start for it.
+    pub gives: BTreeSet<String>,
+    /// The kinds held back, with why in words.
+    pub held: BTreeMap<String, String>,
+}
+
+/// Ask the flow's own conditions, instead of deciding for it (design 6A).
+/// `facts` are the thing's, by fact name; the flow's inputs count too, by
+/// kind.
+pub fn verdict(doc: &FlowDoc, at: &str, subject: &Subject, said: &dyn Said) -> Verdict {
+    let mut out = Verdict::default();
+    for s in doc.starts.iter().filter(|s| s.at == at) {
+        let why = s
+            .when
+            .as_ref()
+            .map_or_else(Vec::new, |w| w.unmet(subject, said));
+        for k in gives(doc, s) {
+            if why.is_empty() {
+                out.gives.insert(k.into());
+            } else {
+                out.held.insert(k.into(), why.join(" and "));
+            }
+        }
+    }
+    out
+}
+
+/// Facts said by their ids: what a caller with no fact table uses.
+pub struct ById;
+impl Said for ById {
+    fn name(&self, field: &str) -> String {
+        field.into()
+    }
+    fn unit(&self, _: &str) -> String {
+        String::new()
+    }
+}
+
+/// The kernel's own flow starting at `at` that publishes `kind`: the one a
+/// caller needs. Attached flows (a user's own) are never the kernel's. In
+/// id order, so the answer never hangs on anything but the stack.
+pub fn publishing<'a>(
+    flows: impl IntoIterator<Item = &'a Flow>,
+    at: &str,
+    kind: &str,
+) -> Option<&'a Flow> {
+    flows
+        .into_iter()
+        .filter(|f| f.doc.attach.is_none() && declares(&f.doc, at))
+        .find(|f| f.published_kinds().any(|k| k == kind))
+}
+
+/// The user's own flows attached at `at`, in id order.
+pub fn attached<'a>(p: &'a Physics, at: &'a str) -> impl Iterator<Item = &'a Flow> {
+    p.flows()
+        .values()
+        .filter(move |f| f.doc.attach.is_some() && declares(&f.doc, at))
+}
+
+/// A flow a caller runs at its start point, held with the blocks it was
+/// compiled against and the units it was read with.
+pub struct Started {
+    pub flow: Flow,
+    pub at: &'static str,
+    atoms: sse_flow::AtomRegistry,
+    kinds: BTreeMap<String, sse_core::QuantityKind>,
+    units: Units,
+}
+
+/// The flow in force that starts at `at` and publishes `kind`; where the
+/// stack in force has none (no stack loaded, or one that says nothing of
+/// this point), the shipped one in `shipped`, compiled against the blocks
+/// in force. A caller keeps it with [`crate::memo`].
+pub fn started(
+    at: &'static str,
+    kind: &str,
+    shipped: &sse_pack::ResolvedStack,
+) -> Result<Started, String> {
+    let atoms = crate::registry();
+    let p = in_force();
+    let held = |flow: Flow, atoms| Started {
+        flow,
+        at,
+        atoms,
+        kinds: shipped.kinds.clone(),
+        units: shipped.units.clone(),
+    };
+    if let Some(f) = publishing(p.flows().values(), at, kind) {
+        return Ok(held(f.clone(), atoms));
+    }
+    let doc = shipped
+        .flows
+        .values()
+        .map(|f| &f.doc)
+        .find(|d| {
+            d.attach.is_none() && declares(d, at) && d.publishes.iter().any(|p| p.kind == kind)
+        })
+        .ok_or_else(|| format!("no flow starts at {at} and publishes {kind}"))?
+        .clone();
+    // The stack in force has the flow and starts it elsewhere: its start is
+    // honoured, so here it gives nothing. A pack from before starts says
+    // nothing of them, and its flow starts as the shipped one does.
+    if let Some(f) = p.flows().get(&doc.id).filter(|f| !f.doc.starts.is_empty()) {
+        return Ok(held(f.clone(), atoms));
+    }
+    let id = doc.id.clone();
+    let flow = Flow::compile_with(
+        doc,
+        &Context {
+            atoms: &atoms,
+            kinds: &shipped.kinds,
+            units: &shipped.units,
+        },
+        &shipped.boxes,
+    )
+    .map_err(|e| format!("{id}: {e:?}"))?;
+    Ok(held(flow, atoms))
+}
+
+/// One run at a start point: the values the flow's starts give there.
+pub struct Run<'a> {
+    ev: Option<Evaluation<'a>>,
+    pub verdict: Verdict,
+}
+
+impl Run<'_> {
+    /// A published value, when the flow's start gives it for this thing.
+    pub fn published(&self, kind: &str) -> Option<f64> {
+        self.verdict
+            .gives
+            .contains(kind)
+            .then(|| self.ev.as_ref()?.published(kind).map(|q| q.value))
+            .flatten()
+    }
+}
+
+impl Started {
+    /// Run it on SI values by input name, for `thing` (an address, or empty
+    /// where the caller has none), and note that it ran. The flow's own
+    /// condition decides: `facts` are what the caller knows of the thing
+    /// beside the inputs. Where nothing holds, nothing runs.
+    pub fn run(
+        &self,
+        inputs: &BTreeMap<String, f64>,
+        facts: &[(&str, f64)],
+        thing: &str,
+    ) -> Result<Run<'_>, String> {
+        let doc = &self.flow.doc;
+        let mut subject = Subject::default();
+        for i in &doc.inputs {
+            if let Some(v) = inputs.get(&i.name) {
+                subject.facts.insert(i.kind.clone(), Value::Float(*v));
+            }
+        }
+        for (k, v) in facts {
+            subject.facts.insert((*k).into(), Value::Float(*v));
+        }
+        note_asked(&doc.id, self.at, thing, &subject);
+        let verdict = verdict(doc, self.at, &subject, &ById);
+        if verdict.gives.is_empty() {
+            return Ok(Run { ev: None, verdict });
+        }
+        let ev = self
+            .flow
+            .eval(
+                &Context {
+                    atoms: &self.atoms,
+                    kinds: &self.kinds,
+                    units: &self.units,
+                },
+                &given(&self.flow, inputs),
+            )
+            .map_err(|e| e.message)?;
+        note(&doc.id, self.at, thing);
+        Ok(Run {
+            ev: Some(ev),
+            verdict,
+        })
+    }
+}
+
+/// SI values as a flow's inputs, each in its own dimension. An input the
+/// caller does not give is left out (and the flow says which it lacks).
+pub fn given(flow: &Flow, inputs: &BTreeMap<String, f64>) -> BTreeMap<String, InputValue> {
+    flow.input_numbers()
+        .filter_map(|(name, dim)| {
+            inputs.get(name).map(|v| {
+                (
+                    name.to_string(),
+                    InputValue {
+                        q: Quantity::si(*v, dim),
+                        source: SourceLabel::Authored,
+                    },
+                )
+            })
+        })
+        .collect()
+}
+
+/// The last time a flow ran: at which start point, and the date it was read
+/// at (none where the caller has no date).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Ran {
+    pub at: &'static str,
+    pub at_s: Option<i64>,
+}
+
+/// Notes kept at most (the oldest addresses in order go first): a report,
+/// never a growing store.
+const MOST_NOTES: usize = 4096;
+
+/// Flow id, start point and thing.
+type Key = (String, &'static str, String);
+
+/// The last run of each flow at each start point for each thing, and the
+/// ones of the call being answered, whose date is not yet said.
+#[derive(Default, Debug)]
+pub(crate) struct Notes {
+    ran: BTreeMap<Key, Ran>,
+    fresh: Vec<Key>,
+    /// What each flow's condition was last asked of: a caller at a start
+    /// point knows more of a thing than its facts say.
+    asked: BTreeMap<Key, Subject>,
+}
+
+/// Carry a stack's notes to the one that takes its place: results worked out
+/// before are kept across a load, so a flow may not be asked again under
+/// the new one. A run is carried where the flow is the same one still.
+pub fn carry(from: &Physics, to: &Physics) {
+    let n = from.ran.lock().expect("notes lock");
+    let (old, new) = (from.flows(), to.flows());
+    let mut out = to.ran.lock().expect("notes lock");
+    for (k, v) in &n.asked {
+        if new.contains_key(&k.0) {
+            out.asked.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+    for (k, v) in &n.ran {
+        let doc = |f: &BTreeMap<String, Flow>| f.get(&k.0).map(|f| f.doc.clone());
+        if v.at_s.is_some() && doc(old).is_some_and(|d| doc(new) == Some(d)) {
+            out.ran.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+}
+
+/// Note what `flow`'s condition is asked of at `at` for `thing`.
+pub fn note_asked(flow: &str, at: &'static str, thing: &str, subject: &Subject) {
+    let Some(p) = now().filter(|_| !thing.is_empty()) else {
+        return;
+    };
+    let mut n = p.ran.lock().expect("notes lock");
+    if n.asked.len() >= MOST_NOTES {
+        n.asked.pop_first();
+    }
+    n.asked
+        .insert((flow.to_string(), at, thing.to_string()), subject.clone());
+}
+
+/// What a flow's condition was last asked of at `at` for `thing` under `p`:
+/// for a report that asks another condition in its place, never for physics.
+pub fn last_asked(p: &Physics, flow: &str, at: &str, thing: &str) -> Option<Subject> {
+    let at = point(at)?.id;
+    p.ran
+        .lock()
+        .expect("notes lock")
+        .asked
+        .get(&(flow.to_string(), at, thing.to_string()))
+        .cloned()
+}
+
+/// Note that `flow` ran at `at` for `thing`, under the physics in force.
+/// Outside a kernel call there is nothing to report to, and a test that
+/// wants the notes puts a physics in force.
+pub fn note(flow: &str, at: &'static str, thing: &str) {
+    let Some(p) = now() else { return };
+    let mut n = p.ran.lock().expect("notes lock");
+    if n.ran.len() >= MOST_NOTES {
+        n.ran.pop_first();
+    }
+    let key = (flow.to_string(), at, thing.to_string());
+    n.ran.insert(key.clone(), Ran { at, at_s: None });
+    if n.fresh.last() != Some(&key) && n.fresh.len() < MOST_NOTES {
+        n.fresh.push(key);
+    }
+}
+
+/// Put the date a call was asked at on what ran during it. `at_s` is worked
+/// out only when something ran.
+pub fn date_notes(p: &Physics, at_s: impl FnOnce() -> i64) {
+    let mut n = p.ran.lock().expect("notes lock");
+    if n.fresh.is_empty() {
+        return;
+    }
+    let at = at_s();
+    for k in std::mem::take(&mut n.fresh) {
+        if let Some(r) = n.ran.get_mut(&k) {
+            r.at_s = Some(at);
+        }
+    }
+}
+
+/// What is noted of `flow` for `thing` under `p`, one per start point.
+pub fn last_ran(p: &Physics, flow: &str, thing: &str) -> Vec<Ran> {
+    p.ran
+        .lock()
+        .expect("notes lock")
+        .ran
+        .iter()
+        .filter(|((f, _, t), _)| f == flow && t == thing)
+        .map(|(_, r)| r.clone())
+        .collect()
+}
+
+/// Every (start point, flow) that ran under `p`: what the both-ways test
+/// holds against what the flows declare.
+pub fn all_ran(p: &Physics) -> BTreeSet<(String, String)> {
+    p.ran
+        .lock()
+        .expect("notes lock")
+        .ran
+        .keys()
+        .map(|(f, at, _)| (at.to_string(), f.clone()))
+        .collect()
+}

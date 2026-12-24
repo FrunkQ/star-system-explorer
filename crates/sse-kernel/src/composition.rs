@@ -75,8 +75,10 @@ pub(crate) fn holdings(
     sse_surface::composition::holdings(&c, layers, ores).map_err(|e| err("bad_physics", e))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn read(
     ch: &Chronicle,
+    seed: &sse_core::Seed,
     system: &Address,
     body: Option<&str>,
     level: Option<&str>,
@@ -99,7 +101,7 @@ pub(crate) fn read(
         None => None,
     };
     let ss = sse_surface::settings();
-    let w = worlds_at(ch, system, at_s, run, &ss)?;
+    let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
     let rows = Sheet::read(sheet);
     let ratio = star_ratio(run, sheet)?;
     let mut out = vec![];

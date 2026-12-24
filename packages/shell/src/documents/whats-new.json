@@ -2,6 +2,17 @@
   "about": "What's new, newest first (V3 gap 31). One entry per stage end or notable release, in plain words for a keen amateur. The Help door in More shows these; a dot on Help marks an entry the device has not seen. The chart room thread adds an entry as each stage of handover/design/SSE4-coming-together.md lands.",
   "entries": [
     {
+      "id": "2026-12-24-chain-starts",
+      "date": "2026-12-24",
+      "title": "What starts each physics chain, and starting your own",
+      "items": [
+        "On the Edit desk, press P for the physics. Each chain now says what starts it and when it last ran, and Run now works it out for the world you have selected.",
+        "Make a chain of your own and pick what starts it. Give it conditions, such as a mass above a number and oxygen below a quarter, and it runs only for the worlds that meet them.",
+        "Your chain can set a value of the world, and the climate and the pictures follow. The world's card says your chain set it. Withdraw it and the old value is back.",
+        "You can also change what starts a chain that came with the app, and give it back, or redo a world from the start."
+      ]
+    },
+    {
       "id": "2026-12-22-one-line",
       "date": "2026-12-22",
       "title": "One line from the cosmic web to the ground",

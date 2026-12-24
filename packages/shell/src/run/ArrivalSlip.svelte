@@ -2,20 +2,20 @@
      know, one slip on the table's line offers to tell them. Nothing is revealed by itself; the press is one set_known
      at the campaign's now, with Undo; Not now drops the offer. -->
 <script lang="ts">
-  import { arrivalOffer, arrivalReveal, tableOf, yearsToSeconds, type ArrivalOffer, type PartyShip, type SceneSubject, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { arrivalOffer, arrivalReveal, tableOf, type ArrivalOffer, type PartyShip, type SceneSubject, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
     party,
     subjects,
-    now_yr,
+    now,
     onchange,
   }: {
     session: ViewSession;
     party: PartyShip | null;
     subjects: readonly SceneSubject[];
-    /** The campaign's now, in years: reads and the reveal are made there. */
-    now_yr: number;
+    /** The campaign's now (`knownAt`): reads and the reveal are made there. */
+    now: { at_yr: number; at_s: string };
     /** The reveal was made or undone: what the table knows moved. */
     onchange: () => void;
   } = $props();
@@ -26,7 +26,6 @@
   let why = $state("");
   // The party as last seen, so only a move makes an offer (opening a campaign with the ship already there does not).
   let before: PartyShip | null | undefined = undefined;
-  const at = () => ({ at_yr: now_yr, at_s: String(yearsToSeconds(now_yr)) });
 
   $effect(() => {
     const p = party ? ($state.snapshot(party) as PartyShip) : null;
@@ -35,7 +34,7 @@
     if (was === undefined || !p) return;
     const name = subjects.find((s) => s.address === p.at)?.label ?? "";
     let live = true;
-    void session.knownTo(p.at, undefined, BigInt(at().at_s)).then((r) => {
+    void session.knownTo(p.at, undefined, BigInt(now.at_s)).then((r) => {
       if (!live) return;
       const o = arrivalOffer(was, p, name, r.ok ? tableOf(r.value) : null);
       if (o) ((offer = o), (undo = null), (told = ""), (why = ""));
@@ -45,7 +44,7 @@
 
   async function tell() {
     if (!offer) return;
-    const r = await session.send(arrivalReveal(offer, "everyone", at()));
+    const r = await session.send(arrivalReveal(offer, "everyone", now));
     if (r.status !== "applied") return void (why = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the GM");
     told = `The table knows ${subjects.find((s) => s.address === offer!.world)?.label ?? "it"} now.`;
     undo = r.event_id ?? null;
@@ -54,7 +53,7 @@
   }
   async function takeBack() {
     if (!undo) return;
-    const r = await session.send({ kind: "undo_known", undo, ...at() });
+    const r = await session.send({ kind: "undo_known", undo, ...now });
     if (r.status === "applied") ((undo = null), (told = ""), onchange());
   }
 </script>

@@ -38,6 +38,7 @@ pub mod probe;
 pub mod repeat;
 pub use repeat::{repeat, Repeat, RepeatDoc};
 pub mod sizes;
+pub mod starts;
 /// ER11a: the `sse.table/1` format the kernel bakes tables in for the renderer.
 pub mod table;
 pub mod warmth;
@@ -71,6 +72,8 @@ pub struct Physics {
     /// Values worked out once from this physics ([`memo`]); they die with it.
     memo: Mutex<BTreeMap<&'static str, Arc<dyn Any + Send + Sync>>>,
     hash: ContentHash,
+    /// CT1: which flow last ran where ([`starts::note`]): a report only.
+    ran: Mutex<starts::Notes>,
 }
 
 impl std::fmt::Debug for Physics {
@@ -184,6 +187,7 @@ impl Physics {
             blocks,
             memo: Mutex::new(BTreeMap::new()),
             hash,
+            ran: Mutex::default(),
         }
     }
 

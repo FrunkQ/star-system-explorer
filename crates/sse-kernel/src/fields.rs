@@ -67,7 +67,7 @@ pub(crate) fn read_system(
     sheet: &sse_reference::Reference,
 ) -> Result<Response, Response> {
     let ss = sse_surface::settings();
-    let w = worlds_at(ch, system, at_s, run, &ss)?;
+    let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
             "no_orbits",

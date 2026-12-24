@@ -8,7 +8,7 @@
 // (SwiftShader's own are off by 1e-3); loop counts are read from data, never constants; WebGL reads targets back from the bottom row up.
 
 import { ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
-import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, textureLoad, vec2, vec3, vec4 } from "three/tsl";
+import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, texture, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
 import { MOST_HOLDS, TURNER_TEXELS, type FoldPack, type Folds } from "./stirred-folds.ts";
@@ -48,22 +48,23 @@ function raw(): MeshBasicNodeMaterial {
 /** A place's storm drift that means none (deg/s; no storm drifts a fifth of a turn a second). */
 const NO_STORM = 1e6;
 
-/** The folds as a TSL program over a texture of places (lat, lon in degrees, storm drift, RGBA), one material per read age. */
-export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], places: DataTexture) {
-  const tex = {
-    turners: dataTexture(pk.turners, 4),
-    bins: dataTexture(pk.binStarts, 2),
-    list: dataTexture(pk.list, 1),
-    u: dataTexture(pk.u, 1),
-    ages: pk.ages.map((a) => dataTexture(a, 4)),
-  };
-  const at = (t: DataTexture, i: N): N => {
+/**
+ * The folds as a TSL program over a texture of places (lat, lon in degrees, storm drift, RGBA): one material for every
+ * world and read age. A world's radius, table step and ages are numbers it reads, never written into the shader, which
+ * is 1,400 lines and was built again for each age of each giant.
+ */
+function foldsProgram() {
+  const empty = () => texture(dataTexture(new Float32Array(4), 4));
+  const tex = { turners: empty(), bins: empty(), list: empty(), u: empty(), age: empty(), places: empty() };
+  const at = (t: N, i: N): N => {
     const node = textureLoad(t, ivec2(int(i).mod(int(W)), int(i).div(int(W))));
     (node as unknown as { setupUV: (b: unknown, uv: N) => N }).setupUV = (_b, uv) => uv;
     return node;
   };
-  const A = float(radius_m);
-  const uCount = pk.u.length;
+  const A = uniform(1);
+  const uCount = uniform(2);
+  const uStep = uniform(1);
+  const age_s = uniform(0);
 
   // Sine and cosine: a quarter turn taken off, then the series (stirred-gpu.ts `sinCos`).
   const sinCos = (a: N): N => {
@@ -116,8 +117,8 @@ export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], p
     return t.mul(t).mul(float(3).sub(t.mul(2)));
   };
   const zonal = (lat: N): N => {
-    const x = clamp(lat.add(90).div(pk.uStep), 0, uCount - 1).toVar();
-    const k = min(floor(x), float(uCount - 2)).toVar();
+    const x = clamp(lat.add(90).div(uStep), 0, uCount.sub(1)).toVar();
+    const k = min(floor(x), uCount.sub(2)).toVar();
     const f = x.sub(k);
     const u0 = at(tex.u, k).x;
     const u1 = at(tex.u, k.add(1)).x;
@@ -135,25 +136,23 @@ export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], p
     return select(x.lessThan(1e-6), q.mul(ex).mul(w).div(r.mul(r)).negate(), v.negate().div(x.mul(r)));
   };
 
-  const material = (k: number) => {
+  const material = () => {
     const m = raw();
-    const ageTex = tex.ages[k]!;
-    const age = ages[k]!;
     m.fragmentNode = Fn(() => {
-      const here = textureLoad(places, ivec2(int(screenCoordinate.x), int(screenCoordinate.y)));
+      const here = textureLoad(tex.places, ivec2(int(screenCoordinate.x), int(screenCoordinate.y)));
       const lat0 = here.x;
       // Inside a storm (stirred-folds.ts `stormRate`, B below NO_STORM): the storm's drift, never the row's.
       const held = here.z.lessThan(NO_STORM * 0.5).toVar();
       const pla = lat0.toVar();
       const rate = select(held, here.z, rowRate(lat0)).toVar();
-      const plo = wrapLon(here.y.sub(rate.mul(age * DAY_S))).toVar();
+      const plo = wrapLon(here.y.sub(rate.mul(age_s))).toVar();
       const bin = clamp(floor(lat0.add(90)), 0, 179);
       const bs = at(tex.bins, bin);
       const start = int(bs.x);
       const count = int(bs.y);
       Loop({ start: int(0), end: count, type: "int", condition: "<" }, ({ i }: { i: N }) => {
         const vi = at(tex.list, start.add(i)).x;
-        const ag = at(ageTex, vi).toVar();
+        const ag = at(tex.age, vi).toVar();
         const T = ag.x.toVar();
         If(T.lessThanEqual(0), () => Continue());
         const base = vi.mul(TURNER_TEXELS);
@@ -228,21 +227,38 @@ export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], p
         plo.assign(wrapLon(qlo.sub(rate.mul(s))));
       });
       // Inside a storm, read in the storm's own frame on the table's date (stirred-folds.ts `place`).
-      return vec4(pla, select(held, wrapLon(plo.add(rate.mul(age * DAY_S))), plo), 0, 1);
+      return vec4(pla, select(held, wrapLon(plo.add(rate.mul(age_s))), plo), 0, 1);
     })();
     return m;
   };
   return {
-    materials: ages.map((_, k) => material(k)),
-    dispose() {
-      tex.turners.dispose();
-      tex.bins.dispose();
-      tex.list.dispose();
-      tex.u.dispose();
-      for (const t of tex.ages) t.dispose();
+    material: material(),
+    /** Take a world's tables and a texture of places. Returns the read ages' own step, and how to let the tables go. */
+    load(pk: FoldPack, radius_m: number, ages: number[], places: DataTexture) {
+      const t = { turners: dataTexture(pk.turners, 4), bins: dataTexture(pk.binStarts, 2), list: dataTexture(pk.list, 1), u: dataTexture(pk.u, 1) };
+      const of = pk.ages.map((a) => dataTexture(a, 4));
+      tex.turners.value = t.turners;
+      tex.bins.value = t.bins;
+      tex.list.value = t.list;
+      tex.u.value = t.u;
+      tex.places.value = places;
+      A.value = radius_m;
+      uCount.value = pk.u.length;
+      uStep.value = pk.uStep;
+      return {
+        age(k: number) {
+          tex.age.value = of[k]!;
+          age_s.value = ages[k]! * DAY_S;
+        },
+        dispose() {
+          for (const x of [...Object.values(t), ...of]) x.dispose();
+        },
+      };
     },
   };
 }
+/** Each device's program, kept: and its folds one after another, since they share it. */
+const programs = new WeakMap<WebGPURenderer, { program: ReturnType<typeof foldsProgram>; last: Promise<unknown> }>();
 
 /** Places (lat, lon) for a face's pixels, row by row from the south. */
 export function facePlaces(width: number, height: number): Float32Array {
@@ -256,7 +272,16 @@ export function facePlaces(width: number, height: number): Float32Array {
  * Every place given (`width` × `height`, lat and lon in degrees, row by row), folded back on the GPU to each of the
  * folds' read ages: one draw an age. Returns per age a Float32Array of RGBA per place (lat, lon, 0, 1).
  */
-export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number } = {}): Promise<Float32Array[]> {
+export function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number } = {}): Promise<Float32Array[]> {
+  let p = programs.get(renderer);
+  if (!p) programs.set(renderer, (p = { program: foldsProgram(), last: Promise.resolve() }));
+  const { program } = p;
+  const run = p.last.then(() => foldWith(program, renderer, folds, places, width, height, opts));
+  p.last = run.catch(() => null);
+  return run;
+}
+
+async function foldWith(program: ReturnType<typeof foldsProgram>, renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number }): Promise<Float32Array[]> {
   const pk = folds.pack();
   // Lat, lon, and the drift of the storm holding the place (NO_STORM outside every storm).
   const four = new Float32Array(width * height * 4);
@@ -269,10 +294,10 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
   placeTex.minFilter = NearestFilter;
   placeTex.generateMipmaps = false;
   placeTex.needsUpdate = true;
-  const prog = foldsMaterials(pk, folds.a, folds.ages, placeTex);
+  const tables = program.load(pk, folds.a, folds.ages, placeTex);
   const rt = new RenderTarget(width, height, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
   const scene = new Scene();
-  const quad = new Mesh(new PlaneGeometry(2, 2));
+  const quad = new Mesh(new PlaneGeometry(2, 2), program.material);
   scene.add(quad);
   const cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   cam.position.z = 0.5;
@@ -289,8 +314,8 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
     // An age is drawn in bands of rows, each waited on, so no one draw holds the device long enough to be lost (a
     // software device's watchdog takes the whole context with it).
     const rows = Math.max(1, Math.floor((opts.bandPx ?? 65536) / width));
-    for (const m of prog.materials) {
-      quad.material = m;
+    for (let k = 0; k < folds.ages.length; k++) {
+      tables.age(k);
       renderer.setRenderTarget(rt);
       await renderer.compileAsync(scene, cam);
       // Cleared to alpha 0 before each age, so a band left undrawn shows (below) rather than keeping the last age's.
@@ -331,10 +356,9 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
     renderer.autoClear = cleared;
     renderer.setClearColor(clearColour, clearAlpha);
     renderer.setRenderTarget(was);
-    for (const m of prog.materials) m.dispose();
     rt.dispose();
     placeTex.dispose();
-    prog.dispose();
+    tables.dispose();
   }
 }
 

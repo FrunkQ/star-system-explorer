@@ -121,7 +121,19 @@ export interface DeriveRef {
   inputs: Record<string, InputValue>;
   /** RB7: the world a flow that reads a climate is asked for. */
   world?: NonNullable<Ask<"derive">["world"]>;
+  /** CT1: the start point this run is made for (the flow must declare it); left out, it runs because somebody asked. */
+  start?: string;
+  /** CT1: the address of the thing it runs for, so the flow editor can say when it last ran. */
+  thing?: string;
+  /** CT1: with `start`, what is known of the thing by fact name, for the flow's own condition. */
+  facts?: NonNullable<Ask<"derive">["facts"]>;
 }
+
+/** The kernel's `derive` for a ref: a "why?" is one too, and carries more than the op takes. */
+const deriveAsk = (r: DeriveRef) => ({ op: "derive" as const, flow: r.flow, inputs: r.inputs, ...(r.world ? { world: r.world } : {}), ...(r.start ? { start: r.start } : {}), ...(r.thing ? { thing: r.thing } : {}), ...(r.facts ? { facts: r.facts } : {}) });
+
+/** CT1: the start points in words, and where each flow starts (kernel `flow_starts`). */
+export type FlowStartsRead = Extract<Answer<"flow_starts">, { type: "flow_starts" }>;
 
 export interface Derived {
   /** SI value. */
@@ -603,8 +615,19 @@ export interface ViewSession {
   kernelVersion(): Promise<string>;
   /** The kernel's identity: crate version, build id and generator epoch (which universe a seed makes). */
   kernelIdentity(): Promise<KernelIdentity>;
-  /** Derived values of a flow (read only; no event). */
-  derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived> } | { ok: false; message: string }>;
+  /** Derived values of a flow (read only; no event). `held`: the kinds its start holds back for this thing, with why. */
+  derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived>; held?: Record<string, string> } | { ok: false; message: string }>;
+  /** What starts each flow, and when it last ran for a thing (kernel `flow_starts`). Read only. */
+  flowStarts?(ask: Omit<Ask<"flow_starts">, "op">): Promise<{ ok: true; result: FlowStartsRead } | { ok: false; message: string }>;
+  /** CT2: run the campaign's own chains that start at a point (kernel `own_chains`): what each gave, or why it did not start. */
+  ownChains?(ask: Omit<Ask<"own_chains">, "op">): Promise<{ ok: true; rows: import("../../contracts/src/generated/OwnRow.ts").OwnRow[] } | { ok: false; message: string }>;
+  /** CT3b: which stars and worlds a chain would start for with other starts (kernel `starts_preview`). Read only. */
+  startsPreview?(ask: Omit<Ask<"starts_preview">, "op">): Promise<{ ok: true; says: string; rows: import("../../contracts/src/generated/StartsForRow.ts").StartsForRow[] } | { ok: false; message: string }>;
+  /**
+   * CT4: work a star or world out from the start again (kernel `redo_world`): what the kernel and this session keep of
+   * it is dropped, so whoever shows it reads it anew. Changes no fact. The GM only.
+   */
+  redoWorld?(world: string): Promise<{ ok: true } | { ok: false; message: string }>;
   /** Why one derived quantity has its value. */
   explain(ref: DeriveRef, kind: string): Promise<{ ok: true; explanation: Explanation } | { ok: false; message: string }>;
   /** Flows the loaded pack stack offers. */
@@ -884,6 +907,8 @@ export class Session implements ViewSession {
   readonly #open = new Set<number>();
   #drainers: { upTo: number; res: () => void }[] = [];
   readonly #askWatchers: ((asking: number) => void)[] = [];
+  /** CT4: how many times each world was worked out anew on request: part of its picture's key. */
+  readonly #redone = new Map<string, number>();
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
   readonly #groundStages = new Map<string, "waiting" | "half">();
   /** What the levels from the web down to a galaxy draw from, kept once (UR3, node-store.ts), and the loader of what they want next. */
@@ -946,7 +971,7 @@ export class Session implements ViewSession {
   /** A request that may write is on its way: move the eras of the scopes it touches (every scope for an op unknown here). */
   #touch(op: unknown): void {
     this.#era++;
-    const t = typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
+    const t: readonly Scope[] = op === "redo_world" ? ["system"] : typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
     for (const sc of t.length ? t : ALL_SCOPES) {
       this.#scopeEras.set(sc, (this.#scopeEras.get(sc) ?? 0) + 1);
       this.#touched.add(sc);
@@ -1224,7 +1249,7 @@ export class Session implements ViewSession {
       const p: Probe = {
         stack: () => info,
         async derive(ref) {
-          const r = await call(client, { op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
+          const r = await call(client, deriveAsk(ref));
           return r.type === "derived" ? { ok: true as const, values: r.values as Record<string, Derived> } : { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
         },
         async nameSample(ask) {
@@ -1254,9 +1279,39 @@ export class Session implements ViewSession {
   }
 
   async derive(ref: DeriveRef) {
-    const r = await this.#call({ op: "derive", flow: ref.flow, inputs: ref.inputs, ...(ref.world ? { world: ref.world } : {}) });
-    if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived> };
+    const r = await this.#call(deriveAsk(ref));
+    if (r.type === "derived") return { ok: true as const, values: r.values as Record<string, Derived>, ...(r.held ? { held: r.held as Record<string, string> } : {}) };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async flowStarts(ask: Omit<Ask<"flow_starts">, "op">) {
+    const r = await this.#call({ op: "flow_starts", ...ask });
+    if (r.type === "flow_starts") return { ok: true as const, result: r as unknown as FlowStartsRead };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async ownChains(ask: Omit<Ask<"own_chains">, "op">) {
+    const r = await this.#call({ op: "own_chains", ...ask });
+    if (r.type === "own_chains") return { ok: true as const, rows: r.rows as import("../../contracts/src/generated/OwnRow.ts").OwnRow[] };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async startsPreview(ask: Omit<Ask<"starts_preview">, "op">) {
+    const r = await this.#call({ op: "starts_preview", ...ask });
+    if (r.type === "starts_previewed") return { ok: true as const, says: String(r.says), rows: r.rows as import("../../contracts/src/generated/StartsForRow.ts").StartsForRow[] };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async redoWorld(world: string) {
+    const r = await this.#call({ op: "redo_world", world });
+    if (r.type !== "world_redone") return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+    this.#redone.set(world, (this.#redone.get(world) ?? 0) + 1);
+    // Every read of a system goes to the kernel again; the world's picture key is a new one from here on, so nothing
+    // drawn from the old reads stands.
+    this.#systems.clear();
+    this.#touch("redo_world");
+    this.#moved();
+    return { ok: true as const };
   }
 
   async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
@@ -1577,7 +1632,8 @@ export class Session implements ViewSession {
     const rs = await this.resolvedSystem(system);
     if (!rs.ok) return undefined;
     const k = (rs.result.surfaces as { address?: string; kept?: { picture?: unknown } }[]).find((x) => x.address === body)?.kept?.picture;
-    return typeof k === "string" ? k : undefined;
+    const again = this.#redone.get(body);
+    return typeof k === "string" ? (again ? `${k}|redone ${again}` : k) : undefined;
   }
 
   /**

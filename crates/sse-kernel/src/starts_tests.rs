@@ -1,0 +1,193 @@
+//! CT1: every flow starts where it says it does, and nowhere else.
+//!
+//! The kernel's own start points are held here: each caller is really run,
+//! and what ran (`sse_physics::starts::all_ran`) must be exactly what the
+//! shipped flows declare. The two points the screen runs (`page.built`,
+//! `picture.drawn`) are held by `packages/ui-contract/test/flow-starts.test.ts`
+//! in the same way.
+
+use crate::Kernel;
+use serde_json::{json, Value as J};
+use sse_physics::starts;
+use std::collections::BTreeSet;
+
+fn packs() -> Vec<J> {
+    [
+        include_str!("../../../packs/base-physics/pack.json"),
+        include_str!("../../../packs/base-reference/pack.json"),
+        include_str!("../../../packs/base-climate/pack.json"),
+        include_str!("../../../packs/base-light/pack.json"),
+    ]
+    .iter()
+    .map(|p| serde_json::from_str(p).unwrap())
+    .collect()
+}
+
+fn ask(k: &mut Kernel, req: J) -> J {
+    serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
+}
+
+fn loaded(packs: &[J]) -> Kernel {
+    let mut k = Kernel::new();
+    let r = ask(&mut k, json!({"op": "load_stack", "packs": packs}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    k
+}
+
+/// (start point, flow) for every flow of `packs`, at the kernel's own points.
+fn declared(packs: &[J]) -> BTreeSet<(String, String)> {
+    let mut out = BTreeSet::new();
+    for f in packs
+        .iter()
+        .flat_map(|p| p["provides"]["flows"].as_array().into_iter().flatten())
+    {
+        for s in f["starts"].as_array().into_iter().flatten() {
+            let at = s.as_str().or(s["at"].as_str()).unwrap();
+            if !starts::point(at)
+                .expect("a start point of the table")
+                .on_screen
+            {
+                out.insert((at.to_string(), f["id"].as_str().unwrap().to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// Run every caller of the kernel's own start points under `packs`.
+fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
+    let mut k = loaded(packs);
+    let r = ask(&mut k, json!({"op": "run_formation", "seed": "starts"}));
+    assert_eq!(r["type"], "formation_ran", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "read_light", "fixture": "solar-system"}),
+    );
+    assert_eq!(r["type"], "light_read", "{r}");
+    let p = k.physics.clone();
+    sse_physics::with(&p, p.constants(), || {
+        let model = sse_place::scenario::model();
+        let sys = sse_place::scenario::system("sun");
+        let lum = model.luminosity_w(&sys).unwrap();
+        let causes: sse_place::Causes = serde_json::from_value(json!({
+            "a_au": 1.0, "ecc": 0.0, "mass_me": 1.0, "metal": 0.32, "rock": 0.68, "carbon": 0.0,
+            "ice": 0.0, "gas": 0.0, "albedo": 0.3, "pressure_bar": 1.0, "air_main": "n2",
+            "pp_o2_bar": 0.2, "pp_co2_bar": 4e-4, "liquid_inventory": 0.7, "liquid_kind": "h2o",
+            "subsurface_ocean": false
+        }))
+        .unwrap();
+        model.forward(&sys, lum, &causes).unwrap();
+    });
+    starts::all_ran(&p)
+}
+
+#[test]
+fn every_kernel_start_point_runs_the_flows_that_declare_it() {
+    let packs = packs();
+    let want = declared(&packs);
+    // Absolute: the five flows the kernel runs itself, by name.
+    let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
+    assert_eq!(
+        want,
+        BTreeSet::from([
+            pair("light.asked", "base-light.body-emission"),
+            pair("system.formed", "base.planet-heat"),
+            pair("world.placed", "base.planet-bulk"),
+            pair("world.placed", "base.planet-climate"),
+            pair("world.placed", "base.star-main-sequence"),
+        ])
+    );
+    assert_eq!(ran(&packs), want);
+}
+
+fn flow_mut<'a>(packs: &'a mut [J], id: &str) -> &'a mut J {
+    packs
+        .iter_mut()
+        .filter_map(|p| p["provides"].get_mut("flows")?.as_array_mut())
+        .flatten()
+        .find(|f| f["id"] == id)
+        .unwrap()
+}
+
+/// The check above catches a false declaration, and a start whose condition
+/// never holds is honoured by its caller: the flow does not run and the
+/// caller carries on without its values.
+#[test]
+fn a_false_declaration_is_caught_and_a_condition_that_never_holds_stops_the_flow() {
+    let never = json!({"if": "range", "field": "body.mass", "below": 0.0});
+    let mut packs = packs();
+    // Nothing runs moon-tides when a light is asked for.
+    flow_mut(&mut packs, "sse.base.moon-tides")["starts"] = json!(["light.asked"]);
+    for (id, at) in [
+        ("sse.base.planet-heat", "system.formed"),
+        ("sse.base-light.body-emission", "light.asked"),
+    ] {
+        flow_mut(&mut packs, id)["starts"] = json!([{"at": at, "when": never}]);
+    }
+    let (want, ran) = (declared(&packs), ran(&packs));
+    let missed: Vec<&str> = want.difference(&ran).map(|(_, f)| f.as_str()).collect();
+    assert_eq!(
+        missed,
+        [
+            "sse.base-light.body-emission",
+            "sse.base.moon-tides",
+            "sse.base.planet-heat"
+        ]
+    );
+    assert!(ran.is_subset(&want), "{ran:?}");
+}
+
+/// A run made for a start point the flow does not declare is refused by
+/// name, and a flow that declares a point there is none of does not load.
+#[test]
+fn a_wrong_start_is_refused() {
+    let mut k = loaded(&packs());
+    let run = |start: &str| {
+        json!({"op": "derive", "flow": "sse.base.planet-bulk", "start": start, "thing": "u:t/sys:x/body:1",
+            "inputs": {"mass": {"value": 1.0, "unit": "m_earth"}, "radius": {"value": 1.0, "unit": "r_earth"}}})
+    };
+    assert_eq!(
+        ask(&mut k, run("system.formed"))["code"],
+        "not_started_here"
+    );
+    assert_eq!(ask(&mut k, run("sunday"))["code"], "unknown_start");
+    assert_eq!(ask(&mut k, run("page.built"))["type"], "derived");
+
+    let mut bad = packs();
+    bad[0]["provides"]["flows"][0]["starts"] = json!(["sunday"]);
+    let r = ask(
+        &mut Kernel::new(),
+        json!({"op": "load_stack", "packs": bad}),
+    );
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    assert!(
+        r["issues"][0].as_str().unwrap().contains("\"sunday\""),
+        "{r}"
+    );
+}
+
+/// The last run is noted with the date it was asked at, for that thing only.
+#[test]
+fn a_flow_says_when_it_last_ran() {
+    let mut k = loaded(&packs());
+    let flow = "sse.base.planet-bulk";
+    let ran = |k: &mut Kernel, thing: &str| {
+        ask(
+            k,
+            json!({"op": "flow_starts", "flow": flow, "thing": thing}),
+        )["flows"][0]["ran"]
+            .clone()
+    };
+    assert_eq!(ran(&mut k, "u:t/sys:x/body:1"), J::Null);
+    let r = ask(
+        &mut k,
+        json!({"op": "derive", "flow": flow, "start": "page.built", "thing": "u:t/sys:x/body:1", "at_s": 1000,
+            "inputs": {"mass": {"value": 1.0, "unit": "m_earth"}, "radius": {"value": 1.0, "unit": "r_earth"}}}),
+    );
+    assert_eq!(r["type"], "derived", "{r}");
+    assert_eq!(
+        ran(&mut k, "u:t/sys:x/body:1"),
+        json!([{"start": "page.built", "at_s": 1000}])
+    );
+    assert_eq!(ran(&mut k, "u:t/sys:x/body:2"), J::Null);
+}

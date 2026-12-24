@@ -153,7 +153,7 @@ export async function adoptDraft(session: ViewSession, ws: Workspace, said?: str
 function made(set: ChangeSet): string[] {
   return set.items.flatMap((it) => {
     if (!("make" in it)) return [];
-    const id = it.form?.id ?? it.number?.id ?? it.table?.id ?? (it.doc as { id?: string } | undefined)?.id;
+    const id = it.form?.id ?? it.number?.id ?? it.table?.id ?? it.chain?.id ?? (it.doc as { id?: string } | undefined)?.id;
     return id ? [id] : [];
   });
 }
@@ -201,6 +201,8 @@ export function setWords(set: ChangeSet): string {
   const first = set.items[0];
   if (!first) return "A change to the physics";
   if ("fill" in first) return `A new working for ${first.fill}`;
+  if ("attach" in first) return `Changed what starts ${first.attach}`;
+  if ("make" in first && first.chain) return `Made chain ${first.chain.id}`;
   if ("make" in first) return `Made ${first.number?.name ?? first.form?.name ?? first.table?.id ?? "a block"}`;
   if ("flow" in first) return `Changed ${first.flow}`;
   return "A change to the physics";

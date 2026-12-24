@@ -2,7 +2,7 @@
 // Darwin-Radau flow `sse.base.body-shape` (packs/base-physics/flows/body-shape.json) on the world's own mass, radius,
 // day and moment of inertia factor from `resolved_system`. A result, never a setting: a world whose facts lack any of
 // the four is drawn round, and the reason is said. Nothing here is typed in.
-import { say, type Json } from "../../ui-contract/src/index.ts";
+import { PICTURE_DRAWN, say, type Json } from "../../ui-contract/src/index.ts";
 
 export interface TrueShape {
   /** Flattening (Re - Rp) / Re. */
@@ -21,7 +21,7 @@ export interface TrueShape {
 /** The kernel doors this needs (a ViewSession has them). */
 export interface ShapeReader {
   resolvedSystem(system: string): Promise<{ ok: true; result: { facts: Record<string, Record<string, Json>>; surfaces?: readonly { address: string; locked?: boolean }[] } } | { ok: false; message: string }>;
-  derive(ref: { flow: string; inputs: Record<string, { value: number; unit?: string }> }): Promise<{ ok: true; values: Record<string, { value: number }> } | { ok: false; message: string }>;
+  derive(ref: { flow: string; inputs: Record<string, { value: number; unit?: string }>; start?: string; thing?: string; facts?: Known }): Promise<{ ok: true; values: Record<string, { value: number }>; held?: Record<string, string> } | { ok: false; message: string }>;
 }
 
 export const SHAPE_FLOW = "sse.base.body-shape";
@@ -30,27 +30,32 @@ export const TIDAL_SHAPE_FLOW = "sse.base.body-tidal-shape";
 
 /** The facts the flow reads, by its input name. */
 const FACTS: Readonly<Record<string, string>> = { mass: "body.mass", radius: "body.radius", rotation_period: "body.rotation_period", inertia_factor: "body.moment_of_inertia_factor" };
-const UNITS: Readonly<Record<string, string>> = { mass: "kg", radius: "m", rotation_period: "s", inertia_factor: "one" };
 
 /** A number fact, whether stored bare or as { value }. */
 const num = (v: Json | undefined): number | null => (typeof v === "number" ? v : v && typeof v === "object" && !Array.isArray(v) && typeof v.value === "number" ? v.value : null);
 
+/** The facts the two shape flows' own conditions read (CT1): what the world and its host state, as numbers. */
+type Known = Record<string, { value: number } | boolean>;
+function known(facts: Record<string, Json>, host: Record<string, Json> | undefined, locked: boolean): Known {
+  const out: Known = { "spin.host_locked": locked };
+  for (const k of [...Object.values(FACTS), "orbit.semi_major_axis"]) {
+    const v = num(facts[k]);
+    if (v !== null && Number.isFinite(v)) out[k] = { value: v };
+  }
+  const m = num(host?.["body.mass"]);
+  if (m !== null && Number.isFinite(m)) out["parent.body.mass"] = { value: m };
+  return out;
+}
+
 /**
  * A moon locked to its host (the kernel's surface record says so, from its locking time against its age): its tidal
  * figure from the kernel's flow on its own mass, radius and inertia factor and its host's mass and its orbit. Null when
- * it is not locked or its facts lack one of these (then it is drawn as a free spinner, or round).
+ * the flow's own condition does not hold: it is not locked, or its facts lack one of these (then it is drawn as a free
+ * spinner, or round).
  */
-async function readTidalShape(k: ShapeReader, facts: Record<string, Json>, all: Record<string, Record<string, Json>>, locked: boolean): Promise<TrueShape | null> {
-  if (!locked) return null;
-  const host = typeof facts["orbit.host"] === "string" ? all[facts["orbit.host"] as string] : undefined;
-  const vals = { mass: num(facts["body.mass"]), radius: num(facts["body.radius"]), inertia_factor: num(facts["body.moment_of_inertia_factor"]), host_mass: num(host?.["body.mass"]), semi_major_axis: num(facts["orbit.semi_major_axis"]) };
-  const units: Record<keyof typeof vals, string> = { mass: "kg", radius: "m", inertia_factor: "one", host_mass: "kg", semi_major_axis: "m" };
-  const inputs: Record<string, { value: number; unit: string }> = {};
-  for (const [n, v] of Object.entries(vals) as [keyof typeof vals, number | null][]) {
-    if (v === null || !Number.isFinite(v) || v <= 0) return null;
-    inputs[n] = { value: v, unit: units[n] };
-  }
-  const d = await k.derive({ flow: TIDAL_SHAPE_FLOW, inputs });
+async function readTidalShape(k: ShapeReader, facts: Known, thing: string): Promise<TrueShape | null> {
+  const of: Record<string, string> = { mass: "body.mass", radius: "body.radius", inertia_factor: "body.moment_of_inertia_factor", host_mass: "parent.body.mass", semi_major_axis: "orbit.semi_major_axis" };
+  const d = await k.derive({ flow: TIDAL_SHAPE_FLOW, inputs: inputsOf(facts, of), start: PICTURE_DRAWN, thing, facts });
   if (!d.ok) return null;
   const a = d.values["shape.long_radius"]?.value;
   const b = d.values["shape.middle_radius"]?.value;
@@ -62,6 +67,17 @@ async function readTidalShape(k: ShapeReader, facts: Record<string, Json>, all: 
   return { f, equatorial_radius_m: a, polar_radius_m: c, stretch: [a / m, b / m, c / m], said: `stretched toward what it circles, which it always faces: ${km(a)} by ${km(b)} by ${km(c)} (tide and spin, Dermott and Thomas 1988)` };
 }
 
+/** The flow's inputs from the facts known, in SI; one that is not known is left out, and the flow's condition says so. */
+function inputsOf(facts: Known, of: Readonly<Record<string, string>>): Record<string, { value: number }> {
+  const out: Record<string, { value: number }> = {};
+  for (const [name, key] of Object.entries(of)) {
+    const v = facts[key];
+    // A world turning backwards flattens just the same.
+    if (typeof v === "object") out[name] = { value: Math.abs(v.value) };
+  }
+  return out;
+}
+
 const km = (m: number): string => say(m, "length", { class: "moon", what: "size" }, { sig: 3 }).text;
 
 /** A world's spin-flattened shape, or a locked moon's stretched one, or why it is drawn round. */
@@ -70,19 +86,14 @@ export async function readTrueShape(k: ShapeReader, system: string, body: string
   if (!rs.ok) return rs.message;
   const facts = rs.result.facts[body] ?? {};
   const locked = rs.result.surfaces?.find((x) => x.address === body)?.locked === true;
-  const tidal = await readTidalShape(k, facts, rs.result.facts, locked);
+  const host = typeof facts["orbit.host"] === "string" ? rs.result.facts[facts["orbit.host"]] : undefined;
+  const all = known(facts, host, locked);
+  const tidal = await readTidalShape(k, all, body);
   if (tidal) return tidal;
-  const inputs: Record<string, { value: number; unit: string }> = {};
-  const missing: string[] = [];
-  for (const [name, key] of Object.entries(FACTS)) {
-    const v = num(facts[key]);
-    if (v === null || !Number.isFinite(v) || v === 0) missing.push(key);
-    // A world turning backwards flattens just the same.
-    else inputs[name] = { value: Math.abs(v), unit: UNITS[name]! };
-  }
-  if (missing.length) return `drawn round: its facts lack ${missing.join(", ")}`;
-  const d = await k.derive({ flow: SHAPE_FLOW, inputs });
+  const d = await k.derive({ flow: SHAPE_FLOW, inputs: inputsOf(all, FACTS), start: PICTURE_DRAWN, thing: body, facts: all });
   if (!d.ok) return `drawn round: ${d.message}`;
+  const why = d.held?.["shape.flattening"];
+  if (why) return `drawn round: ${why}`;
   const f = d.values["shape.flattening"]?.value;
   const re = d.values["shape.equatorial_radius"]?.value;
   const rp = d.values["shape.polar_radius"]?.value;

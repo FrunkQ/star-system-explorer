@@ -13,7 +13,7 @@
   import OnThisComputer from "./OnThisComputer.svelte";
   import { kept, openKept } from "./displays.svelte.ts";
   import GroundPick from "./GroundPick.svelte";
-  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, yearsToSeconds, readyWords } from "../../../ui-contract/src/index.ts";
+  import { SHIPPED_LAYOUTS, SYSTEM_INSTRUMENT, cardLabel, outputLink, addCard, addPreset, makeCard, back, drive, setFreedom, freedomOf, FREEDOMS, FREEDOM_WORDS, FREEDOM_GIVES, type Freedom, emptyPlaybook, findPage, findPreset, fire, hold, holdAll, lift, moveScreen, presetsInView, rejoin, release, releaseAll, resolve, send, swapScreens, type Board, type Dest, type HoldCard, type HoldKind, holdKind, holdText, withWords, type Playbook as PlaybookDoc, type Preset, type Shown, type TablePort, type ViewSession, type Workspace, revealsOf, knownAt, readyWords } from "../../../ui-contract/src/index.ts";
   import Playbook from "./Playbook.svelte";
   import PresetMonitor from "./PresetMonitor.svelte";
   import { justSent, noteFired, noteSent, type JustSent } from "./fired.svelte.ts";
@@ -84,9 +84,9 @@
     const dest = at ?? (p.to === "everyone" ? "everyone" : `role:${p.to}`);
     const role = dest.startsWith("role:") ? dest.slice(5) : dest.startsWith("screen:") ? (board.screens[dest.slice(7)]?.role ?? "") : "";
     const audience = role ? (st.roles.find((r) => r.id === role)?.audience ?? "everyone") : "everyone";
-    const now = ws.campaign_now_yr ?? ws.now_yr;
+    const now = knownAt(ws);
     for (const r of rs) {
-      const res = await session.send({ kind: "set_known", address: r.address, audience, landmark: r.landmark, scope: "this", at_yr: now, at_s: String(yearsToSeconds(now)) });
+      const res = await session.send({ kind: "set_known", address: r.address, audience, landmark: r.landmark, scope: "this", ...now });
       revealNote = res.status === "applied" ? `${p.title}: told ${audience === "everyone" ? "the table" : destName(dest)}.` : `${p.title}: not told (${res.status === "refused" ? res.reason : res.status === "error" ? res.message : res.status}).`;
     }
     ws.notePhysics();

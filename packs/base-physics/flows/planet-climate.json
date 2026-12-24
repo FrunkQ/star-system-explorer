@@ -3,6 +3,11 @@
   "id": "sse.base.planet-climate",
   "version": "0.1.0",
   "hook": "planet.climate",
+  "starts": [
+    "world.placed",
+    {"at": "page.built", "gives": ["planet.insolation", "planet.equilibrium_temperature"]},
+    {"at": "page.built", "when": {"if": "any", "of": [{"if": "range", "field": "atmosphere.h2_envelope_fraction", "max": 0.001}, {"if": "all", "of": [{"if": "not", "p": {"if": "has", "field": "atmosphere.h2_envelope_fraction"}}, {"if": "not", "p": {"if": "all", "of": [{"if": "range", "field": "body.mass", "above": 5.972e+25}, {"if": "range", "field": "body.bulk_density", "below": 2500}]}}]}]}, "gives": ["planet.surface_temperature"]}
+  ],
   "inputs": [
     { "name": "luminosity", "kind": "star.luminosity" },
     { "name": "distance", "kind": "orbit.semi_major_axis" },
