@@ -21,6 +21,7 @@ pub mod mixing;
 pub mod rules;
 pub mod scenario;
 pub mod settings;
+pub mod sound_air;
 pub mod stirred;
 pub mod swap;
 pub mod synoptic;

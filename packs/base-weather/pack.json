@@ -77,6 +77,183 @@
       "source": "Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
      }
     ],
+    "sound": {
+     "about": "What the sound blocks (sse.sound.*, base physics) read about each gas (AS2). vibrations_k: each way a molecule shakes, the temperature it wakes at (K, 1.438777 times its wavenumber in cm-1) and how many equal ways it has; bulk_over_shear: extra stickiness from molecules that spin; pairs: how long a gas takes to start shaking when bumped by another (pressure times time), measured.",
+     "bands": {
+      "from_hz": 31.25,
+      "per_octave": 3,
+      "count": 28,
+      "source": "A third of an octave a band, from 31 Hz to 16 kHz: about as finely as an ear tells loudness by pitch"
+     },
+     "shout_hz": 500.0,
+     "default_bulk_over_shear": 0.7,
+     "gases": {
+      "co2": {
+       "vibrations_k": [
+        [959.7, 2],
+        [1917.9, 1],
+        [3379.7, 1]
+       ],
+       "bulk_over_shear": 0.41,
+       "source": "Shimanouchi 1972; spin: Wang, Ubachs and van de Water 2019"
+      },
+      "n2": {
+       "vibrations_k": [
+        [3352.4, 1]
+       ],
+       "bulk_over_shear": 0.73,
+       "source": "Huber and Herzberg's fundamental; spin: Prangsma, Alberga and Beenakker 1973 through Cramer 2012"
+      },
+      "o2": {
+       "vibrations_k": [
+        [2238.7, 1]
+       ],
+       "bulk_over_shear": 0.4,
+       "source": "Huber and Herzberg's fundamental; spin: estimate"
+      },
+      "co": {
+       "vibrations_k": [
+        [3083.3, 1]
+       ],
+       "bulk_over_shear": 0.55,
+       "source": "Huber and Herzberg's fundamental; spin: Prangsma, Alberga and Beenakker 1973 through Cramer 2012"
+      },
+      "h2": {
+       "vibrations_k": [
+        [5986.8, 1]
+       ],
+       "bulk_over_shear": 29.0,
+       "source": "Huber and Herzberg's fundamental; spin: Cramer 2012, read as an estimate"
+      },
+      "h2o": {
+       "vibrations_k": [
+        [2294.8, 1],
+        [5261.6, 1],
+        [5404.0, 1]
+       ],
+       "bulk_over_shear": 7.3,
+       "source": "Shimanouchi 1972; spin: Cramer 2012, read as an estimate"
+      },
+      "ch4": {
+       "vibrations_k": [
+        [1879.0, 3],
+        [2207.1, 2],
+        [4196.9, 1],
+        [4343.7, 3]
+       ],
+       "bulk_over_shear": 1.33,
+       "source": "Shimanouchi 1972; spin: Prangsma, Alberga and Beenakker 1973 through Cramer 2012"
+      },
+      "nh3": {
+       "vibrations_k": [
+        [1366.8, 1],
+        [2340.9, 2],
+        [4801.2, 1],
+        [4955.1, 2]
+       ],
+       "bulk_over_shear": 1.3,
+       "source": "Shimanouchi 1972; spin: estimate"
+      },
+      "so2": {
+       "vibrations_k": [
+        [745.3, 1],
+        [1656.0, 1],
+        [1959.6, 1]
+       ],
+       "bulk_over_shear": 0.7,
+       "source": "Shimanouchi 1972; spin: estimate"
+      },
+      "ar": {
+       "vibrations_k": [],
+       "bulk_over_shear": 0.0,
+       "source": "One atom: nothing to shake or spin"
+      },
+      "ne": {
+       "vibrations_k": [],
+       "bulk_over_shear": 0.0,
+       "source": "One atom: nothing to shake or spin"
+      },
+      "he": {
+       "vibrations_k": [],
+       "bulk_over_shear": 0.0,
+       "source": "One atom: nothing to shake or spin"
+      }
+     },
+     "pairs": [
+      {
+       "gas": "co2",
+       "by": "co2",
+       "lag_pa_s": 0.841,
+       "at_k": 289.75,
+       "steepness": 7.595,
+       "to_k": 3000.0,
+       "source": "Van Itterbeek and Mariëns 1938: 8.3 µs at 16.6 °C and 13.3 µs at -31.3 °C, at one atmosphere"
+      },
+      {
+       "gas": "co2",
+       "by": "h2o",
+       "lag_pa_s": 0.0002736,
+       "at_k": 296.15,
+       "steepness": -5.401,
+       "to_k": 500.0,
+       "source": "Lewis and Lee 1965: 2.7 ns at 23 °C and 5.8 ns at 195 °C, at one atmosphere"
+      },
+      {
+       "gas": "n2",
+       "by": "n2",
+       "lag_pa_s": 1792.0,
+       "at_k": 293.15,
+       "steepness": 0.0,
+       "to_k": 400.0,
+       "source": "ISO 9613-1: nitrogen in dry air relaxes at 9 Hz at one atmosphere"
+      },
+      {
+       "gas": "n2",
+       "by": "o2",
+       "lag_pa_s": 1792.0,
+       "at_k": 293.15,
+       "steepness": 0.0,
+       "to_k": 400.0,
+       "source": "ISO 9613-1, dry air"
+      },
+      {
+       "gas": "o2",
+       "by": "o2",
+       "lag_pa_s": 672.0,
+       "at_k": 293.15,
+       "steepness": 0.0,
+       "to_k": 400.0,
+       "source": "ISO 9613-1: oxygen in dry air relaxes at 24 Hz at one atmosphere"
+      },
+      {
+       "gas": "o2",
+       "by": "n2",
+       "lag_pa_s": 672.0,
+       "at_k": 293.15,
+       "steepness": 0.0,
+       "to_k": 400.0,
+       "source": "ISO 9613-1, dry air"
+      },
+      {
+       "gas": "n2",
+       "by": "h2o",
+       "lag_pa_s": 0.576,
+       "at_k": 293.15,
+       "steepness": 4.17,
+       "to_k": 400.0,
+       "source": "ISO 9613-1: 280 Hz for each percent of water vapour"
+      },
+      {
+       "gas": "o2",
+       "by": "h2o",
+       "lag_pa_s": 0.00544,
+       "at_k": 293.15,
+       "steepness": 0.0,
+       "to_k": 400.0,
+       "source": "ISO 9613-1, read at about one percent of water vapour, where its curve is close to straight"
+      }
+     ]
+    },
     "references": [
      {
       "text": "Tomasko, M. G. et al. 2008, A model of Titan's aerosols based on measurements made inside the atmosphere, Planet. Space Sci. 56, 669",
@@ -145,6 +322,30 @@
      {
       "text": "NIST Chemistry WebBook, phase change data: nitrogen",
       "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=4"
+     },
+     {
+      "text": "Shimanouchi, T. 1972, Tables of Molecular Vibrational Frequencies, Consolidated Volume I, NSRDS-NBS 39",
+      "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/NSRDS/nbsnsrds39.pdf"
+     },
+     {
+      "text": "Van Itterbeek, A. and Mariëns, P. 1938, Measurements on the absorption of sound in carbon dioxide gas, Physica 5",
+      "doi": "10.1016/S0031-8914(38)80053-7"
+     },
+     {
+      "text": "Lewis, J. W. L. and Lee, K. P. 1965, Vibrational relaxation in carbon dioxide/water-vapor mixtures, J. Acoust. Soc. Am. 38",
+      "doi": "10.1121/1.1909808"
+     },
+     {
+      "text": "Cramer, M. S. 2012, Numerical estimates for the bulk viscosity of ideal gases, Phys. Fluids 24, 066102",
+      "doi": "10.1063/1.4729611"
+     },
+     {
+      "text": "Wang, Y., Ubachs, W. and van de Water, W. 2019, Bulk viscosity of CO2 from Rayleigh-Brillouin light scattering spectroscopy at 532 nm, J. Chem. Phys. 150, 154502",
+      "doi": "10.1063/1.5093541"
+     },
+     {
+      "text": "ISO 9613-1:1993, Acoustics, attenuation of sound during propagation outdoors, part 1: calculation of the absorption of sound by the atmosphere",
+      "url": "https://www.iso.org/standard/17426.html"
      }
     ]
    },

@@ -15,7 +15,7 @@ First cut built (thread "Build the views from inside a giant", Dec 2026): FH1 to
 | FH4 how far a thing shows, the lost-because reasons, lamp reach | next | light and nebulae |
 | FH5 the eye: `sse.eye.*` blocks, observer row, patch-pair distances | next; needs nothing | light and nebulae |
 | FH6 sheet rows: card substances, gas relaxation rows, the standard lamp | next; needs nothing | data sheet |
-| FH7 sound in a gas: `sse.sound.*` blocks, reach of a shout | next | light and nebulae (question 9) |
+| FH7 sound in a gas: `sse.sound.*` blocks, reach of a shout (AS2 in the audioscope design) | done, log `packages/AS2.md`; FH13 can read `air` from `weather {want: "sound"}` | Build sound in a gas |
 | FH8 standing view at any height, fog term by colour, As lit, Eye with settling | first cut: giants only, As lit and Long exposure; Eye (needs FH5) not yet | Build the views from inside a giant |
 | FH9 decks from inside: volumes, shafts, towers, thick-air sky, glow | first cut: decks as billowed layers, thick-air sky, glow; GPU volumes, shafts, towers next | Build the views from inside a giant |
 | FH10 range markers as constructs, floater sizing block, labels | next | renderer |
