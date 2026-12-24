@@ -61,8 +61,9 @@
      * cube's own units (comoving Mpc, absolute like the cube's centre). Set: the cube does not turn by itself, takes no
      * drag, and draws only the picture (no buttons, no note), so it can be cross-faded with the level below.
      * `about`: the place it travels to, where the camera looks beside it (a cinematic path); left out, the target.
+     * `slice`: the side the strands' soft slice faces (a unit direction); left out, the eye.
      */
-    aim?: { eye: Vec3; target: Vec3; about?: Vec3 } | null;
+    aim?: { eye: Vec3; target: Vec3; about?: Vec3; slice?: Vec3 } | null;
     /**
      * On a journey, at the seam to the galaxies nearby: the galaxies within `radius_mpc` of the journey's target are
      * drawn at `alpha` of their light (the level below draws those, from its catalogue), the rest at full light, so
@@ -392,12 +393,13 @@
     const from = (p: Vec3): Vec3 => [p[0] - off[0]!, p[1] - off[1]!, p[2] - off[2]!];
     const origin = from(eye);
     const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
-    const slab = { at: from(lookAt), toward: fw, sigma: sliceDepth(strands!.extent) * shrink };
+    const slab = { at: from(lookAt), toward: aim?.slice ?? fw, sigma: sliceDepth(strands!.extent) * shrink };
     const view = { eye: origin, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
+    const fade = inner && aim ? { centre: from(innerAt), radius: inner.radius_mpc, inside: inner.alpha } : null;
     const layer = (l: typeof m.dark, name: "dark" | "gas" | "life"): LightCloud => {
       const read = strandMeter(l, view, slab, Math.max(1, Math.floor(l.sigma.length / 40000)));
       columns[name] = read * 4 * Math.PI;
-      return { key: `${matterKey}:${name}`, at: l.at, sigma: l.sigma, rgb: l.rgb, origin, scale: read > 0 ? (name === "life" ? WEB_LIFE.grey : WEB_STRANDS.grey[name]) / read : 0, pixel_sr, slab };
+      return { key: `${matterKey}:${name}`, at: l.at, sigma: l.sigma, rgb: l.rgb, origin, scale: read > 0 ? (name === "life" ? WEB_LIFE.grey : WEB_STRANDS.grey[name]) / read : 0, pixel_sr, slab, fade };
     };
     return [layer(m.dark, "dark"), layer(m.gas, "gas"), ...(life ? [layer(life, "life")] : [])];
   }

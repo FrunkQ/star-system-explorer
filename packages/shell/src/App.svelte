@@ -611,8 +611,11 @@
   type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
-    const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
     const sys = pl?.system || system;
+    // From the web itself there is nowhere further out to start, so it goes down to our galaxy (GZM2): where one looks
+    // from after choosing a home there.
+    const place: LadderRung = pl ? rungOfPlace(pl) : "cluster";
+    const to: LadderRung = place === "web" ? (sys ? "galaxy" : "cluster") : place;
     return { to, system: sys, world: pl?.world ?? null, handover: !!sys && rungRank(to) > rungRank("galaxy"), approach: { ...ZOOM_IN_FROM, ...myZoom(), ...splitApproach(hash).approach } };
   }
   /** The viewer's own zoom goes as they last had it: straight or cinematic, the destination marked or not (GZM1). */

@@ -46,6 +46,8 @@ export interface StillOptions {
   frames?: number;
   /** Time to spend averaging, ms: it stops before a frame that would pass it (the first frame is always made). Default 3000. */
   budget_ms?: number;
+  /** Building its shaders counts against that time too: for a picture someone is waiting on (a photograph). Default false. */
+  budget_from_ask?: boolean;
   /**
    * Shaders compile on the first draws and draw nothing until ready: drawn over until `shows` says the picture is
    * there (or `warm_ms` passes). Absent, the first frame is taken as it is.
@@ -158,6 +160,7 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
   const frames = most;
   if (!first) t1 = performance.now();
   const budget = o.budget_ms ?? 3000;
+  const from = o.budget_from_ask ? t0 : t1;
   let n = 0;
   let slowest = 0;
   for (let k = 0; k < frames; k++) {
@@ -172,7 +175,7 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
     // recipe globe it replaced (STG2) had kept to.
     const took = performance.now() - f0;
     if (k > 0) slowest = Math.max(slowest, took);
-    if (performance.now() - t1 + (k > 0 ? slowest : took) > budget) break;
+    if (performance.now() - from + (k > 0 ? slowest : took) > budget) break;
   }
   return { canvas: out, backend: gpu.backend, frames: n, ms: performance.now() - t0, lit };
 }
