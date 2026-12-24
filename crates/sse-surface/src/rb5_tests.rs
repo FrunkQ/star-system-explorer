@@ -73,7 +73,7 @@ fn an_edit_to_the_sand_block_reaches_the_crater_floors() {
     let (base, edited) = (physics(None), physics(Some(EDIT)));
     let real = sse_core::constants::Constants::REAL;
     // Grains that lift five times as easily fill a floor in a light wind.
-    let cover = || crate::streaks::sand_share(1.0, 0.1);
+    let cover = || crate::streaks::StreakLaws::take().sand_share(1.0, 0.1);
     let (c0, c1) = (
         sse_physics::with(&base, real, cover),
         sse_physics::with(&edited, real, cover),
