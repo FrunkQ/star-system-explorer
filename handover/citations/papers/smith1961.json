@@ -1,0 +1,1 @@
+{"key": "smith1961", "citation": "Smith 1961", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["packages/renderer/src/soft-volumes.ts"], "claims": ["// The largest eigenvalue of a symmetric 3 by 3, in closed form (Smith 1961)."], "tier": 3}

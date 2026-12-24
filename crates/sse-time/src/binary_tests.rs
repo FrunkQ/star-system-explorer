@@ -100,3 +100,16 @@ fn patch_binaries() {
     eprintln!("F7 binaries: {pairs} pairs, {outcomes:?}");
     assert!(pairs > 0);
 }
+
+/// Claeys et al. 2014, table 2: 1.0 onto a compact star for a main-sequence
+/// donor below 0.7 solar masses; no limit of its own above, so a heavier one
+/// keeps the ordinary 3. Onto an ordinary star the light one's is 0.695.
+#[test]
+fn only_light_donors_have_a_lower_limit_onto_a_compact_star() {
+    use sse_formation::Phase::MainSequence;
+    let r = BinaryRules::default();
+    assert_eq!(q_crit(&r, MainSequence, 0.69, 0.0, true), 1.0);
+    assert_eq!(q_crit(&r, MainSequence, 0.71, 0.0, true), 3.0);
+    assert_eq!(q_crit(&r, MainSequence, 0.69, 0.0, false), 0.695);
+    assert_eq!(q_crit(&r, MainSequence, 0.71, 0.0, false), 3.0);
+}

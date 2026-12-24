@@ -92,6 +92,10 @@ record and this list reads its statuses into `earlier`.
 
 ## Where it stands and when it restarts (25 Nov 2026)
 
+**Restarted 24 Dec 2026** with batch 10 (20 papers, about 4% of a month's Consensus usage); replies now sit in
+`handover/citations/batches/`, and the current counts are in `handover/status/citations.md`. What follows is the
+25 Nov record.
+
 Batches 1 to 9 went out. Batches 1 to 5 came back whole; batches 6 to 9 came back in part, because Alex's
 Consensus plan reached 100% of its month. **The plan resets on 1 December 2026: no new batch before then.**
 

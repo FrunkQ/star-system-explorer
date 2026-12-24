@@ -1681,13 +1681,9 @@ fn age_two(
                         let q = md / ma;
                         let main_seq =
                             matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
-                        // BX3: a dwarf feeding a compact star has its own limit.
+                        // BX3: a low-mass dwarf feeding a compact star has its own limit.
                         let onto_compact = s[ai].remnant(t1);
-                        let qc = if main_seq && onto_compact {
-                            rules.q_crit_main_sequence_onto_degenerate
-                        } else {
-                            q_crit(rules, nd.phase, md, nd.core)
-                        };
+                        let qc = q_crit(rules, nd.phase, md, nd.core, onto_compact);
                         let mut numbers = BTreeMap::new();
                         numbers.insert("donor_mass".into(), md);
                         numbers.insert("accretor_mass".into(), ma);
@@ -1911,6 +1907,9 @@ fn age_two(
                     // what keeps it at its lobe: the gas lost from beside the accretor
                     // and the dwarf shrinking with its mass widen the lobe back to it.
                     let driven = !giant && s[ai].remnant(t1);
+                    // Solar masses this step's donor would give if a step might
+                    // let that much through, where that is more than it gives.
+                    let mut wants = 0.0;
                     if driven {
                         // The dwarf's radius as the star model gives it at its new
                         // mass (rebuilt, as it will be after the step), so the step
@@ -1960,18 +1959,35 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
-                        // Once more with the radius slope over the mass really
-                        // given, so the step ends at the lobe by the very radius
-                        // the next step reads (a slope probed over a smaller
-                        // change left it a little over its lobe on long steps).
-                        if let Some(z) = slope(md - dm, radius_at(md - dm)?) {
+                        // Whether giving brings it back inside, as `giving_now`
+                        // asks. A donor well above its partner's mass has a lobe
+                        // that shrinks faster than it does: no rate holds it
+                        // there, and it pours its gas out as its own heat lets it
+                        // (`dm` as set above, no faster than its thermal rate)
+                        // until the masses even out (Hurley, Tout and Pols 2002,
+                        // eqs. 58 and 61).
+                        let probe = 1e-9 * md;
+                        let held = dwarf || fill_after(probe, first)? < fill_after(0.0, first)?;
+                        if held {
+                            dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
+                            // Once more with the radius slope over the mass really
+                            // given, so the step ends at the lobe by the very radius
+                            // the next step reads (a slope probed over a smaller
+                            // change left it a little over its lobe on long steps).
+                            let z = slope(md - dm, radius_at(md - dm)?).unwrap_or(first);
                             dm = hold_at_lobe(cap, |x| fill_after(x, z))?;
+                            // All a step lets through left it over its lobe: the
+                            // next step is paced by what would bring it back
+                            // (below), not by what this one let through.
+                            if !dwarf && cap < thermal_cap && dm >= cap {
+                                let most = thermal_cap.min(0.5 * envelope);
+                                wants = hold_at_lobe(most, |x| fill_after(x, z))?;
+                            }
                         }
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);
-                    rate_pace = dm / (step * 1e6);
+                    rate_pace = dm.max(wants) / (step * 1e6);
                     if dm > most {
                         dm = most;
                     }

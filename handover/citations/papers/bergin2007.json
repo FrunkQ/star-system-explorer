@@ -1,0 +1,1 @@
+{"key": "bergin2007", "citation": "Bergin and Tafalla 2007, ARA&A 45, 339", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-nebula/src/outflow.rs"], "claims": ["/// given, m/s (gas at about 20 K: Bergin and Tafalla 2007, ARA&A 45, 339)."], "tier": 3}

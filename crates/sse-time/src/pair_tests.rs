@@ -1300,3 +1300,49 @@ fn a_donor_gives_as_fast_as_it_overfills() {
     let lo_late = fed.last().unwrap().transfer_msun_yr;
     assert!(hi > 10.0 * lo_late, "{hi} then {lo_late}");
 }
+
+/// Claeys et al. 2014, table 2: the limit of 1.0 onto a white dwarf is for main-sequence
+/// donors below 0.7 solar masses only. A Sun-like star at 2.3 times its white
+/// dwarf's mass pours its gas over steadily instead of swallowing it: a rush on
+/// its thermal timescale until the masses even out, then an ordinary
+/// cataclysmic variable. The orbit never runs away under the rush: a donor whose
+/// lobe shrinks faster than it does is not held at its lobe, and one that is
+/// catching its lobe up is stepped by what it would give.
+#[test]
+fn a_heavier_star_feeds_its_white_dwarf_steadily() {
+    let l = two(2.0, 1.0, 1.0, 0.0, 13_700.0, &[]);
+    let cv = l
+        .events
+        .iter()
+        .find(|e| e.kind == "cataclysmic-variable")
+        .expect("a cataclysmic variable");
+    assert!(cv.numbers["mass_ratio"] > 2.0, "{:?}", cv.numbers);
+    assert_eq!(cv.numbers["critical_ratio"], 3.0);
+    let fed: Vec<&PairRow> = l
+        .rows
+        .iter()
+        .filter(|r| r.age_myr > cv.age_myr && r.transfer_msun_yr > 0.0)
+        .collect();
+    // It is never more than twice its lobe, nor the orbit under an hour's.
+    for r in &fed {
+        let b = r.b.as_ref().unwrap();
+        assert!(b.lobe_fill < 2.0, "{} {}", r.age_myr, b.lobe_fill);
+        assert!(
+            r.period_days * 24.0 > 0.8,
+            "{} {}",
+            r.age_myr,
+            r.period_days
+        );
+    }
+    // The rush: the masses even out soon after they touch.
+    let even = fed
+        .iter()
+        .find(|r| r.b.as_ref().unwrap().mass_msun < r.a.mass_msun)
+        .expect("the masses even out");
+    assert!(even.age_myr - cv.age_myr < 200.0, "{}", even.age_myr);
+    // Then the slow feed, held at its lobe, to the end of the line.
+    let last = l.rows.last().unwrap();
+    assert_eq!(last.age_myr, 13_700.0);
+    assert!(last.transfer_msun_yr < 1e-9);
+    assert!((last.b.as_ref().unwrap().lobe_fill - 1.0).abs() < 0.01);
+}

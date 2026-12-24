@@ -1,0 +1,1 @@
+{"key": "patat2003", "citation": "Patat 2003", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["packages/ui-contract/src/camera.ts"], "claims": ["/** The dark sky over a good mountain, V mag/arcsec² (Patat 2003). */"], "tier": 3}

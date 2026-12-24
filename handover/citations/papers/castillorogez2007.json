@@ -1,0 +1,1 @@
+{"key": "castillorogez2007", "citation": "Castillo-Rogez et al. 2007", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/faces_tests.rs"], "claims": ["// needs a warm early interior (Castillo-Rogez et al. 2007). It turns by"], "tier": 3}

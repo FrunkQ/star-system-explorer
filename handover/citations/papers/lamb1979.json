@@ -1,0 +1,1 @@
+{"key": "lamb1979", "citation": "Lamb 1979", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-time/src/pair_tests.rs"], "claims": ["/// and Lamb 1979). Spin relaxes towards the equilibrium period with an"], "tier": 3}
