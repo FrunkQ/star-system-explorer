@@ -139,13 +139,12 @@ crates/sse-cosmos/src/home.rs::disc_kpc_of
 crates/sse-cosmos/src/infall.rs::at
 crates/sse-cosmos/src/infall.rs::concentration_dm14
 crates/sse-cosmos/src/infall.rs::energy
-crates/sse-cosmos/src/infall.rs::follow_with
 crates/sse-cosmos/src/infall.rs::infall
 crates/sse-cosmos/src/infall.rs::new
 crates/sse-cosmos/src/infall.rs::new#2
 crates/sse-cosmos/src/infall.rs::nfw_mu
 crates/sse-cosmos/src/infall.rs::slice
-crates/sse-cosmos/src/infall.rs::step_for
+crates/sse-cosmos/src/infall.rs::step_from
 crates/sse-cosmos/src/ledger.rs::at
 crates/sse-cosmos/src/ledger.rs::cell
 crates/sse-cosmos/src/ledger.rs::new
@@ -163,10 +162,9 @@ crates/sse-cosmos/src/patch.rs::feh_ism_reaches
 crates/sse-cosmos/src/patch.rs::glow_rates
 crates/sse-cosmos/src/patch.rs::pop_density
 crates/sse-cosmos/src/patch.rs::sigma_kms
+crates/sse-cosmos/src/remains.rs::add
 crates/sse-cosmos/src/remains.rs::births_of
-crates/sse-cosmos/src/remains.rs::components
 crates/sse-cosmos/src/remains.rs::density
-crates/sse-cosmos/src/remains.rs::shapes
 crates/sse-cosmos/src/rings.rs::abundance
 crates/sse-cosmos/src/rings.rs::dtd_weights
 crates/sse-cosmos/src/rings.rs::evolve_clocked

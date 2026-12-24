@@ -1423,6 +1423,8 @@ UR2 (one render engine design, section 6): one node of the one scene, for the pi
 | `address` | address | required | The node's address: `home`, or a galaxy's halo address. |
 | `detail` | integer | optional | 0: the summary alone; 1: its parts as well. |
 | `at_s` | date (universe seconds) | optional | When, in whole seconds from the origin on the one time axis (default now). |
+| `paths_from_s` | integer (seconds) | optional | GH4b: also give `paths`: every satellite's path between this time and `paths_to_s` (whole seconds from the origin; the other end defaults to the galaxy's start or to now), whatever `detail` is. |
+| `paths_to_s` | integer (seconds) | optional |  |
 | `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
 
 ## `web_slice`

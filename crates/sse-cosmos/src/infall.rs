@@ -51,6 +51,9 @@ pub fn kms() -> f64 {
     crate::origin::kms_kpc_gyr()
 }
 
+/// Seconds in a billion years: the unit the orbits are followed in.
+pub const GYR: f64 = 1.0e9 * sse_core::sheet::YR_JULIAN;
+
 /// The processes' settings (in `SkyParams.satellites`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -90,10 +93,13 @@ pub struct OrbitParams {
     /// Disc passes count for shock heating inside this many disc scale
     /// lengths.
     pub disc_reach: f64,
-    /// Remains older than this are phase-mixed ("mixed remains"), Gyr.
+    /// A torn body that left no stars to follow is called mixed remains once
+    /// this much time has passed, Gyr. (Where there are stars, their strands'
+    /// own crossings say when they are mixed: `remains`.)
     pub mix_gyr: f64,
     /// Remains on an orbit with closest over farthest approach under this
-    /// are shells (radial orbits), above it streams.
+    /// are called shells (radial orbits), above it streams. Only a name: both
+    /// are laid out by the same rule.
     pub shell_below: f64,
     /// The finer path a stream is drawn along, points this far apart, Gyr.
     pub path_gyr: f64,
@@ -518,54 +524,269 @@ pub struct Fate {
     /// Where it was every `path_gyr` (GH4 draws streams along it; not sent).
     #[serde(skip)]
     pub path: Vec<(f64, [f64; 3])>,
+    /// How fast it was going at each point of `path`, kpc/Gyr (not sent).
+    #[serde(skip)]
+    pub path_v: Vec<[f64; 3]>,
+    /// The stars that left, in batches that set off together (not sent).
+    #[serde(skip)]
+    pub leaving: Vec<Leaving>,
     /// Each closest approach and each pass through the disc while bound
     /// (GH3 reads the host's responses off these).
     pub passes: Vec<Pass>,
 }
 
+/// Stars a body lost together: a batch, let go where the loss was fastest,
+/// which is close to the nearest approach (Johnston 1998 lets them go at the
+/// nearest approach itself). A new one starts every `BATCH_SHARE` of the
+/// body's stars or `slice_gyr`, so stars lost early keep their early orbit
+/// though the body sinks on.
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Leaving {
+    /// They left evenly between these times (seconds after it fell in).
+    pub starts_s: f64,
+    pub ends_s: f64,
+    /// When they were let go.
+    pub leaves_s: f64,
+    /// Share of the body's stars at infall.
+    pub share: f64,
+    pub pos_kpc: [f64; 3],
+    pub vel_kms: [f64; 3],
+    /// The body's mass inside the outermost stars it still held then, where
+    /// the next to go sit (its tidal radius, or further out when it plunges
+    /// faster than it can shed them), and the host's inside its distance.
+    pub held_msun: f64,
+    pub host_inside_msun: f64,
+    /// They were let go as the body came apart, not pulled off a body that
+    /// went on.
+    pub torn: bool,
+}
+
+/// What became of a satellite.
+pub const TORN: &str = "torn apart";
+pub const MERGED: &str = "merged";
+pub const SURVIVES: &str = "survives";
+
+/// The most of a body's stars in one batch, unless it comes apart at once.
+const BATCH_SHARE: f64 = 0.05;
+
+impl Leaving {
+    /// The share of the body's stars out in this batch `t` seconds after it fell in.
+    pub fn out_by(&self, t: f64) -> f64 {
+        if t >= self.ends_s {
+            self.share
+        } else if t <= self.starts_s {
+            0.0
+        } else {
+            self.share * (t - self.starts_s) / (self.ends_s - self.starts_s)
+        }
+    }
+}
+
+/// Where something is, kpc, and how fast it goes, kpc/Gyr.
+pub type Motion = ([f64; 3], [f64; 3]);
+
+/// Between two points of a path with their speeds (cubic Hermite).
+// plumbing: interpolation.
+fn between(a: (f64, Motion), b: (f64, Motion), t: f64) -> Motion {
+    let h = b.0 - a.0;
+    if h <= 0.0 {
+        return a.1;
+    }
+    let u = ((t - a.0) / h).clamp(0.0, 1.0);
+    let (u2, u3) = (u * u, u * u * u);
+    let (mut x, mut v) = ([0.0; 3], [0.0; 3]);
+    for k in 0..3 {
+        let (p, q, m0, m1) = (a.1 .0[k], b.1 .0[k], h * a.1 .1[k], h * b.1 .1[k]);
+        x[k] = (2.0 * u3 - 3.0 * u2 + 1.0) * p
+            + (u3 - 2.0 * u2 + u) * m0
+            + (3.0 * u2 - 2.0 * u3) * q
+            + (u3 - u2) * m1;
+        v[k] = ((6.0 * u2 - 6.0 * u) * (p - q)
+            + (3.0 * u2 - 4.0 * u + 1.0) * m0
+            + (3.0 * u2 - 2.0 * u) * m1)
+            / h;
+    }
+    (x, v)
+}
+
 impl Fate {
+    /// When it stopped being a satellite and how: torn apart, merged, or (at
+    /// the end of its follow) neither yet.
+    pub fn ended(&self) -> (f64, &'static str) {
+        match (self.disrupted_gyr, self.merged_gyr) {
+            (Some(d), m) if m.is_none_or(|m| d <= m) => (d, TORN),
+            (_, Some(m)) => (m, MERGED),
+            _ => (self.t_gyr, SURVIVES),
+        }
+    }
+
+    /// Where it was and how fast it went at `t`, on its whole path, bound or not.
+    pub fn motion_at(&self, t: f64) -> Option<Motion> {
+        let p = &self.path;
+        let i = p.partition_point(|q| q.0 <= t);
+        let at = |i: usize| Some((p.get(i)?.0, (p[i].1, *self.path_v.get(i)?)));
+        let a = at(i.max(1) - 1)?;
+        Some(between(a, at(i.max(1)).unwrap_or(a), t))
+    }
+
+    /// The slice `t` falls in and how far through it is; the last slice of a
+    /// torn body ends when it came apart.
+    fn slice_at(&self, t: f64) -> (usize, f64) {
+        let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
+        let Some(next) = self.track.get(i + 1) else {
+            return (i, 0.0);
+        };
+        let from = self.track[i].0;
+        let until = next.0.min(self.ended().0);
+        let w = if until > from {
+            ((t - from) / (until - from)).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        (i, w)
+    }
+
     /// Where it was (kpc, the host's frame) and the share of its stars at
     /// infall still bound, at `t` on the galaxy's clock, while it was a
     /// satellite: from infall until it merged, was torn apart or the follow
-    /// ended. Places between path points are linear (UR2b: the satellites
-    /// in a galaxy's light).
+    /// ended (UR2b: the satellites in a galaxy's light).
     pub fn bound_at(&self, t: f64) -> Option<([f64; 3], f64)> {
         let first = self.track.first()?;
-        let gone = self.merged_gyr.or(self.disrupted_gyr);
-        if t < first.0 || t > self.t_gyr || gone.is_some_and(|g| t >= g) {
+        let (end, how) = self.ended();
+        if t < first.0 || t > end || (t >= end && how != SURVIVES) {
             return None;
         }
-        let lerp = |a: (f64, [f64; 3]), b: (f64, [f64; 3])| {
-            let w = if b.0 > a.0 {
-                (t - a.0) / (b.0 - a.0)
-            } else {
-                0.0
-            };
-            [
-                a.1[0] + w * (b.1[0] - a.1[0]),
-                a.1[1] + w * (b.1[1] - a.1[1]),
-                a.1[2] + w * (b.1[2] - a.1[2]),
-            ]
-        };
-        let along = |p: &[(f64, [f64; 3])]| {
-            let i = p.partition_point(|q| q.0 <= t);
-            match i {
-                0 => p.first().map(|q| q.1),
-                n if n >= p.len() => p.last().map(|q| q.1),
-                n => Some(lerp(p[n - 1], p[n])),
-            }
-        };
-        let at = along(&self.path).or_else(|| along(&self.track))?;
-        let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
-        let kept = self.kept.get(i).copied().unwrap_or(self.stars_kept);
+        let at = self.motion_at(t)?.0;
+        let since = (t - first.0) * GYR;
+        let kept = 1.0 - self.leaving.iter().map(|l| l.out_by(since)).sum::<f64>();
         (kept > 0.0).then_some((at, kept))
     }
 
     /// The share of its mass at infall still bound at `t`, over the same span
     /// as `bound_at`, whether or not any star lights it.
     pub fn bound_mass_at(&self, t: f64) -> f64 {
-        let i = self.track.partition_point(|q| q.0 <= t).max(1) - 1;
-        self.bound.get(i).copied().unwrap_or(self.dark_kept)
+        let (i, w) = self.slice_at(t);
+        let a = self.bound.get(i).copied().unwrap_or(self.dark_kept);
+        let b = self.bound.get(i + 1).copied().unwrap_or(a);
+        a + w * (b - a)
+    }
+}
+
+/// The orbit of something let go in the host: no drag, no mass of its own.
+/// One lap in and out is followed; in a round host every lap after it is the
+/// same one turned about the orbit's axis. The host's growth since is left
+/// out (fudge row).
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Coast {
+    /// Nearest and farthest distance, kpc, the time from one nearest approach
+    /// to the next, seconds, and the mean speed, kpc/Gyr.
+    pub peri_kpc: f64,
+    pub apo_kpc: f64,
+    pub period_s: f64,
+    pub speed: f64,
+    /// Its axis (a unit vector) and how far round each lap is from the last,
+    /// radians.
+    axis: [f64; 3],
+    turn: f64,
+    /// The first lap at even steps.
+    lap: Vec<Motion>,
+}
+
+/// Points kept on a lap.
+const LAP_POINTS: usize = 48;
+
+impl Coast {
+    /// Where it is `s` seconds after it was let go.
+    // plumbing: reading a table, and a turn about an axis (Rodrigues).
+    pub fn at(&self, s: f64) -> [f64; 3] {
+        if self.lap.len() < 2 {
+            return self.lap.first().map_or([0.0; 3], |p| p.0);
+        }
+        // plumbing: the lap's speeds are per Gyr.
+        let (s, period) = (s.max(0.0) / GYR, self.period_s / GYR);
+        let step = period / LAP_POINTS as f64;
+        let laps = m::floor(s / period);
+        let into = s - laps * period;
+        let i = (m::floor(into / step) as usize).min(LAP_POINTS - 1);
+        let t = step * i as f64;
+        let x = between((t, self.lap[i]), (t + step, self.lap[i + 1]), into).0;
+        let (c, n) = (m::cos(laps * self.turn), m::sin(laps * self.turn));
+        let k = cross(self.axis, x);
+        [0, 1, 2].map(|j| c * x[j] + n * k[j])
+    }
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// Follow something let go at `t0` until it has gone once in and out.
+// plumbing: the same leapfrog as `follow_with`, with the host's pull alone.
+pub fn coast(host: &Host, t0: f64, (x0, v0): Motion, op: &OrbitParams) -> Coast {
+    let dt = step_from(host, t0, (x0, v0), op);
+    let pull = |x: [f64; 3]| {
+        let r = m::sqrt(dot(x, x)).max(1.0e-6);
+        let g = host.at(t0, r).pull / r;
+        [-g * x[0], -g * x[1], -g * x[2]]
+    };
+    let (mut x, mut v, mut t, mut a) = (x0, v0, 0.0, pull(x0));
+    let r0 = m::sqrt(dot(x, x));
+    let (mut lo, mut hi, mut way) = (r0, r0, 0.0);
+    // Three turning points, and the time from the first to the third.
+    let mut turns: Vec<f64> = vec![];
+    let mut out = dot(x, v);
+    let mut went: Vec<(f64, Motion)> = vec![(t, (x, v))];
+    // An orbit slower than this is taken as going round once in it.
+    let slowest = 20.0;
+    while turns.len() < 3 && t < slowest {
+        for k in 0..3 {
+            v[k] += 0.5 * dt * a[k];
+            x[k] += dt * v[k];
+        }
+        t += dt;
+        a = pull(x);
+        for k in 0..3 {
+            v[k] += 0.5 * dt * a[k];
+        }
+        way += dt * m::sqrt(dot(v, v));
+        let r = m::sqrt(dot(x, x));
+        (lo, hi) = (lo.min(r), hi.max(r));
+        let now = dot(x, v);
+        if (now > 0.0) != (out > 0.0) {
+            turns.push(t - dt * now / (now - out));
+        }
+        out = now;
+        went.push((t, (x, v)));
+    }
+    let period = if turns.len() == 3 {
+        turns[2] - turns[0]
+    } else {
+        t
+    };
+    let read = |s: f64| {
+        let i = went.partition_point(|w| w.0 <= s).clamp(1, went.len() - 1);
+        between(went[i - 1], went[i], s)
+    };
+    let lap: Vec<Motion> = (0..=LAP_POINTS)
+        .map(|k| read(period * k as f64 / LAP_POINTS as f64))
+        .collect();
+    let l = cross(x0, v0);
+    let size = m::sqrt(dot(l, l)).max(1.0e-300);
+    let axis = l.map(|c| c / size);
+    let end = lap[LAP_POINTS].0;
+    let turn = m::atan2(dot(cross(x0, end), axis), dot(x0, end));
+    Coast {
+        peri_kpc: lo,
+        apo_kpc: hi,
+        period_s: period * GYR,
+        speed: way / t,
+        axis,
+        turn,
+        lap,
     }
 }
 
@@ -606,9 +827,11 @@ const BRIGHT_SCALES: f64 = 2.2;
 /// The step a body takes, from its own orbit near closest approach in the
 /// host at infall (cut 2): a function of the body alone.
 pub fn step_for(host: &Host, b: &Body, op: &OrbitParams) -> f64 {
-    let t = b.t_infall_gyr;
-    let r0 = m::sqrt(dot(b.pos_kpc, b.pos_kpc));
-    let (x0, v0) = (b.pos_kpc, b.vel_kpc_gyr);
+    step_from(host, b.t_infall_gyr, (b.pos_kpc, b.vel_kpc_gyr), op)
+}
+
+fn step_from(host: &Host, t: f64, (x0, v0): Motion, op: &OrbitParams) -> f64 {
+    let r0 = m::sqrt(dot(x0, x0));
     let v2 = dot(v0, v0);
     let e = 0.5 * v2 + host.at(t, r0).phi;
     let lx = x0[1] * v0[2] - x0[2] * v0[1];
@@ -662,6 +885,12 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let (mut peri, mut apo) = (r_start, r_start);
     let mut track = vec![(t, x)];
     let mut path = vec![(t, x)];
+    let mut path_v = vec![v];
+    let mut leaving: Vec<Leaving> = vec![];
+    // The batch leaving now, its fastest loss so far, and the stars left.
+    let mut batch = Leaving::default();
+    let mut fastest = 0.0;
+    let mut k_last = 1.0;
     let mut next_path = t + op.path_gyr;
     let mut passes: Vec<Pass> = vec![];
     let kms_k = kms();
@@ -719,7 +948,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     };
     let mut kept = vec![1.0];
     let mut bound_mass = vec![1.0];
-    let mut next_slice = t + op.slice_gyr;
+    let slice = op.slice_gyr;
+    let mut next_slice = t + slice;
     let mut steps = 0u64;
     // The grip on its gas at its disc scale (Gunn and Gott): 2πG Σ_tot Σ_gas.
     let grip = b.grip.map(|gr| {
@@ -751,6 +981,25 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let (mut a, _) = accel(x, v, t, mass, bound);
     let mut r_prev = r_start;
     let mut dr_prev = -1.0;
+    // How far out its outermost stars are: for a disc of stars, the radius
+    // that holds `held` of them.
+    // plumbing: an exponential disc's mass inside a radius, turned round by
+    // halving.
+    let edge = |held: f64, rt: f64| {
+        let Some(rd) = star_scale else {
+            return rt;
+        };
+        let (mut lo, mut hi) = (0.0, 20.0);
+        for _ in 0..30 {
+            let y = 0.5 * (lo + hi);
+            if 1.0 - (1.0 + y) * m::exp(-y) < held {
+                lo = y;
+            } else {
+                hi = y;
+            }
+        }
+        rt.max(hi * rd)
+    };
     while t < t_to && merged.is_none() {
         let h = (t_to - t).min(dt);
         // Kick, drift, kick.
@@ -839,21 +1088,62 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
             }
         }
         let k_now = kept_of(held, mass, disrupted.is_some());
+        let gone = k_last - k_now;
+        let since = (t - track[0].0) * GYR;
+        // Coming apart is a batch of its own.
+        let torn = disrupted == Some(t);
+        if batch.share > 0.0 && torn {
+            leaving.push(batch);
+            batch = Leaving::default();
+            fastest = 0.0;
+        }
+        if gone > 0.0 {
+            if batch.share <= 0.0 {
+                batch.starts_s = if torn { since } else { since - h * GYR };
+            }
+            batch.share += gone;
+            batch.ends_s = since;
+            if gone > fastest {
+                fastest = gone;
+                batch.leaves_s = since;
+                (batch.pos_kpc, batch.vel_kms) = (x, v.map(|c| c / kms()));
+                let out = edge(k_last, rt);
+                batch.held_msun = (m0 * nfw_mu(out / rs) / mu_c).min(mass);
+                batch.host_inside_msun = here.mass;
+                batch.torn = torn;
+            }
+        }
+        k_last = k_now;
+        if batch.share >= BATCH_SHARE
+            || (batch.share > 0.0 && since >= batch.starts_s + slice * GYR)
+        {
+            leaving.push(batch);
+            batch = Leaving::default();
+            fastest = 0.0;
+        }
         if t >= next_path {
             path.push((t, x));
+            path_v.push(v);
             next_path += op.path_gyr;
         }
         if t >= next_slice {
             track.push((t, x));
             kept.push(k_now);
             bound_mass.push(mass / m0);
-            next_slice += op.slice_gyr;
+            next_slice += slice;
         }
+    }
+    if path.last().is_some_and(|l| l.0 < t) {
+        path.push((t, x));
+        path_v.push(v);
     }
     if track.last().is_some_and(|l| l.0 < t) {
         track.push((t, x));
         kept.push(kept_of(held, mass, disrupted.is_some()));
         bound_mass.push(mass / m0);
+    }
+    if batch.share > 0.0 {
+        leaving.push(batch);
     }
     let dark_kept = mass / m0;
     let stars_kept = if disrupted.is_some() {
@@ -907,6 +1197,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         kept,
         bound: bound_mass,
         path,
+        path_v,
+        leaving,
         passes,
     }
 }
