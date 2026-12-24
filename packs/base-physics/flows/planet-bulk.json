@@ -3,6 +3,7 @@
   "id": "sse.base.planet-bulk",
   "version": "0.1.0",
   "hook": "planet.bulk",
+  "starts": ["world.placed", "page.built"],
   "inputs": [
     { "name": "mass", "kind": "body.mass" },
     { "name": "radius", "kind": "body.radius" }

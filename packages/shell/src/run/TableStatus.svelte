@@ -23,7 +23,7 @@
     onswitchboard,
     chip = true,
     party,
-    now_yr,
+    now,
     onchange,
   }: {
     share: Share;
@@ -51,7 +51,7 @@
     /** The party's ship, for the offer to tell the table about a world it arrives at. */
     party: PartyShip | null;
     /** The campaign's now, in years. */
-    now_yr: number;
+    now: { at_yr: number; at_s: string };
     /** A change the table made (an approved request, a seat's grant): the physics moved. */
     onchange: () => void;
   } = $props();
@@ -72,7 +72,7 @@
     {#if "off" in shown || shown.scope !== system || (landingUnsent && !shown.landing) || focus !== (shown.selected ?? undefined) || orbitUnsent || sentOther(shown)}<button type="button" class="linkbtn" data-send-view onclick={async () => { await prepare?.(); const h = here(); noteSent(h, "everyone"); share.show(h); }} title="Show every screen {title}, as far as each knows it">Send this view</button>{/if}
     <a class="quietlink" href={share.state.link} target="_blank" rel="noopener" data-players-link={share.state.link}>players' link</a>
     <button type="button" class="linkbtn quiet" data-roles onclick={onswitchboard} title="Roles, their links and requests are on the Switchboard">{share.state.plan.seats.length > 1 ? `${share.state.plan.seats.length} roles` : "Roles"}</button>
-    <ArrivalSlip {session} {party} {subjects} {now_yr} {onchange} />
+    <ArrivalSlip {session} {party} {subjects} {now} {onchange} />
   {:else}
     <button type="button" class="linkbtn" onclick={() => window.open(share.start(here()), "_blank", "noopener")}>Share with players</button>
   {/if}

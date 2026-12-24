@@ -263,6 +263,50 @@ fn rival_bulk(version: &str, replaces: bool) -> PackManifest {
 
 /// J3: boxes come from packs; replacing one is explicit, as for flows, and
 /// a fictional box marks everything downstream.
+/// CT1: a replacement that says nothing of when it starts runs where the
+/// flow it replaces did, for the kinds it still gives; one that says keeps
+/// its own.
+#[test]
+fn a_replacement_keeps_the_starts_of_the_flow_it_replaces() {
+    let mut toy: serde_json::Value = serde_json::from_str(TOY).unwrap();
+    let id = toy["id"].as_str().unwrap().to_string();
+    let kind = toy["publishes"][0]["kind"].as_str().unwrap().to_string();
+    let mut below = base();
+    let f = below
+        .provides
+        .flows
+        .iter_mut()
+        .find(|f| f.id == id)
+        .unwrap();
+    f.starts = serde_json::from_value(json!([
+        {"at": "page.built", "gives": [kind]},
+        {"at": "world.placed", "gives": ["gone.kind"]}
+    ]))
+    .unwrap();
+    let mine = |doc: &serde_json::Value| {
+        pack(
+            "acme.mine",
+            "1.0.0",
+            json!({
+                "requires": [{"id": "sse.base-toy", "range": "^0.1"}],
+                "replaces": [{"flow": id, "pack": "sse.base-toy", "range": "^0.1"}],
+                "provides": {"flows": [doc]}
+            }),
+        )
+    };
+    let starts = |m: PackManifest| {
+        resolve(&[below.clone(), m], KERNEL).unwrap().flows[&id]
+            .doc
+            .starts
+            .iter()
+            .map(|s| s.at.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(starts(mine(&toy)), ["page.built"]);
+    toy["starts"] = json!(["light.asked"]);
+    assert_eq!(starts(mine(&toy)), ["light.asked"]);
+}
+
 #[test]
 fn a_pack_replaces_a_box_explicitly() {
     let s = resolve(&[boxed_base()], KERNEL).unwrap();

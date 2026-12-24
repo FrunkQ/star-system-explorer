@@ -20,18 +20,28 @@ export function declineRequest(ws: Workspace, id: string): void {
  * A sample system is a picture the kernel holds no worlds for, so there Earth
  * stands in, and says so.
  */
-export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: FlowDoc): { ref: DeriveRef; label: string } | null {
-  if (ws.bench?.flow === flow && ws.bench.ref) return { ref: ws.bench.ref, label: ws.bench.label ?? "" };
+export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: FlowDoc): { ref: DeriveRef; label: string; thing?: string } | null {
+  if (ws.bench?.flow === flow && ws.bench.ref) return { ref: ws.bench.ref, label: ws.bench.label ?? "", ...(ws.bench.thing ? { thing: ws.bench.thing } : {}) };
   const subjects = [...scene.subjects].sort((a, b) => Number(b.address === ws.selection) - Number(a.address === ws.selection));
   for (const s of subjects) {
     const f = s.facts.find((x) => x.why?.flow === flow);
-    if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label };
+    if (f?.why) return { ref: { flow, inputs: f.why.inputs }, label: s.label, thing: s.address };
+  }
+  // A chain of the campaign's own (CT2): what the kernel read for the selected thing, else for the first it ran for.
+  if (doc?.attach) {
+    const rows = Object.values(ws.own ?? {}).flat().filter((r) => r.flow === flow);
+    const r = rows.find((x) => x.thing === ws.selection) ?? rows.find((x) => !x.held);
+    const s = r && scene.subjects.find((x) => x.address === r.thing);
+    if (r && s) return { ref: { flow, inputs: Object.fromEntries(Object.entries(r.inputs).map(([k, v]) => [k, { value: v! }])) }, label: s.label, thing: s.address };
   }
   if (doc?.inputs.length && doc.inputs.every(givenByWorld)) {
     if (scene.fixture) return { ref: { flow, inputs: {}, world: { fixture: "Earth" } }, label: "Earth, as an example" };
     const w = subjects.find((s) => s.address === ws.selection && s.orbit && s.kind !== "star") ?? scene.subjects.find((s) => s.kind === "planet");
-    if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label };
+    if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label, thing: w.address };
   }
+  // CT1: any other flow, for the star or world selected in a real system: the kernel reads its inputs from what it knows.
+  const s = !scene.fixture && doc && !doc.inputs.some(givenByWorld) && scene.subjects.find((x) => x.address === ws.selection && (x.kind === "star" || x.orbit));
+  if (s) return { ref: { flow, inputs: {}, world: { system: scene.system, body: s.address } }, label: s.label, thing: s.address };
   return null;
 }
 

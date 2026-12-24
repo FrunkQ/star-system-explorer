@@ -51,6 +51,7 @@ export function createWorkspace(age_yr: number): Workspace {
     redo: [],
     screen: "system",
     bench: null,
+    flowRun: null,
     metered: null,
     zoom: null,
     zoomAsk: null,
@@ -62,7 +63,7 @@ export function createWorkspace(age_yr: number): Workspace {
     select(address: string | null) {
       ws.selection = address;
     },
-    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string; block?: string } = {}) {
+    openFlow(flow: string, from: { node?: string; ref?: DeriveRef; label?: string; thing?: string; block?: string } = {}) {
       ws.bench = { flow, ...from };
       ws.screen = "physics";
     },

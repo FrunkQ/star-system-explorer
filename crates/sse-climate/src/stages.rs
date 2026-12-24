@@ -28,6 +28,12 @@ use sse_flow::{
 /// (`packs/base-climate`) carries it.
 pub const WORLD_CLIMATE_FLOW: &str = "sse.base.world-climate";
 
+/// Whether the kernel works the steps of flow `id` out itself, by calling
+/// the same stages, so the flow only shows them.
+pub fn is_kernel_flow(id: &str) -> bool {
+    id == WORLD_CLIMATE_FLOW
+}
+
 /// The inputs any flow may name to be given a world: what its climate needs
 /// to know of it, and the climate's name for that world and date.
 pub const CONDITIONS_KIND: &str = "climate.conditions";

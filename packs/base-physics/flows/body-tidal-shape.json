@@ -3,6 +3,9 @@
   "id": "sse.base.body-tidal-shape",
   "version": "0.1.0",
   "hook": "body.tidal_shape",
+  "starts": [
+    {"at": "picture.drawn", "when": {"if": "all", "of": [{"if": "is", "field": "spin.host_locked", "value": true}, {"if": "range", "field": "body.mass", "above": 0}, {"if": "range", "field": "body.radius", "above": 0}, {"if": "range", "field": "body.moment_of_inertia_factor", "above": 0}, {"if": "range", "field": "parent.body.mass", "above": 0}, {"if": "range", "field": "orbit.semi_major_axis", "above": 0}]}}
+  ],
   "inputs": [
     {
       "name": "mass",

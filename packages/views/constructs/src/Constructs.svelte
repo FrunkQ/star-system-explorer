@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, yearsToSeconds, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -168,14 +168,10 @@
   let known = $state.raw<Record<string, KnownRead>>({});
   // Who knows what is read and changed at one exact second of the campaign's now (the story's date), never the sky's
   // time, as on the body card: a change made where the read does not reach would leave the eye where it was.
-  function knownAt(): { at_yr: number; at_s: string } {
-    const at_yr = ws.campaign_now_yr ?? ws.now_yr;
-    return { at_yr, at_s: String(ws.time?.now_s ?? yearsToSeconds(at_yr)) };
-  }
   $effect(() => {
     const list = listed.map((x) => x.address);
     void ws.revision;
-    const at = BigInt(knownAt().at_s);
+    const at = BigInt(knownAt(ws).at_s);
     if (!gm || (ws.desk !== "build" && ws.desk !== "run")) return void (known = {});
     let live = true;
     void Promise.all(list.map(async (a) => [a, await session.knownTo(a, undefined, at)] as const)).then((rs) => {
@@ -190,12 +186,12 @@
   const rows = $derived(unknownFirst ? [...listed].sort((a, b) => RANK[landmarkOf(a.address)] - RANK[landmarkOf(b.address)]) : listed);
   const why = (r: IntentResult) => (r.status === "refused" ? r.reason : r.status === "pending" ? "sent to the GM" : r.status === "error" ? r.message : "");
   const setKnownOf = (address: string) => async (c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> => {
-    const r = await session.send({ kind: "set_known", address, ...c, ...knownAt() });
+    const r = await session.send({ kind: "set_known", address, ...c, ...knownAt(ws) });
     if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: why(r) };
   };
   async function undoKnown(undo: string): Promise<string | null> {
-    const r = await session.send({ kind: "undo_known", undo, ...knownAt() });
+    const r = await session.send({ kind: "undo_known", undo, ...knownAt(ws) });
     return r.status === "applied" ? null : why(r);
   }
 

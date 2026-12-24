@@ -9,27 +9,35 @@
 -->
 <script lang="ts">
   import {
+    PRESENT_S,
+    ageYears,
+    ownRowsOf,
     benchRef,
     diffFlow,
     draftParam,
     draftParamValue,
     flowColumns,
     givenByWorld,
+    lastRan,
     paramText,
     publishedText,
     readable,
+    say,
+    startsWhen,
     tryDraft,
     type AtomInfo,
     type ChangesTried,
     type Derived,
     type Explanation,
     type FlowDoc,
+    type FlowStartsRead,
     type Json,
     type SystemScene,
     type ViewContext,
   } from "../../../ui-contract/src/index.ts";
-  import { Lenses, Padlock, References, Stamp } from "../../../chart-grammar/src/index.ts";
+  import { Lenses, Padlock, References, Stamp, dateWords, defaultCalendarAt, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import BlockPage from "./BlockPage.svelte";
+  import StartsForm, { type Making } from "./StartsForm.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const ws = $derived(ctx.workspace);
@@ -99,6 +107,50 @@
     return v === undefined ? null : { value: v };
   };
 
+  // CT1: what starts this flow, and when it last ran for the world on the bench (the kernel's own note of it).
+  let starts = $state.raw<FlowStartsRead | null>(null);
+  const run = $derived(ws.flowRun?.flow === flow && ws.flowRun.thing === (bench?.thing ?? "") ? ws.flowRun : null);
+  let startsGen = 0;
+  $effect(() => {
+    void ws.revision;
+    void ws.flowRun;
+    const id = flow;
+    const thing = bench?.thing;
+    const g = ++startsGen;
+    session.flowStarts?.({ flow: id, ...(thing ? { thing } : {}) }).then((r) => g === startsGen && (starts = r.ok ? r.result : null));
+  });
+  const points = $derived(starts ? startsWhen(starts, flow) : []);
+  const startsRow = $derived(starts?.flows.find((f) => f.flow === flow));
+  // CT3b: what it shipped with, where the campaign has changed that.
+  const shippedWords = $derived(
+    startsRow?.shipped?.length ? startsRow.shipped.map((s) => `${(starts!.points.find((p) => p.id === s.at)?.words ?? s.at).toLowerCase()}${s.when ? `, if ${s.when}` : ""}`).join("; ") : "only when asked",
+  );
+  const last = $derived(starts ? lastRan(starts, flow) : null);
+  const calendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : ws.time ? defaultCalendarAt(ws.time.epoch_s, ws.birth_s ?? null) : null);
+  const lastWords = $derived(last && calendar ? dateWords(ageYears(last.at_s, ws.birth_s ?? PRESENT_S), calendar) : null);
+
+  // CT2: a chain of the campaign's own: why it does not start for the world on the bench, and the form that says what
+  // starts one (a new one from this flow or a block of it, or this one's own start).
+  const mine = $derived(!!doc?.attach);
+  const held = $derived.by(() => {
+    if (!mine || !ws.selection) return null;
+    const rows = ownRowsOf(ws, ws.selection).filter((r) => r.flow === flow);
+    return rows.length ? (rows.find((r) => r.held)?.held ?? null) : (scene.subjects.find((s) => s.address === ws.selection) ? "it runs for another kind of thing, or nothing has reached its start yet" : null);
+  });
+  const heldFor = $derived(scene.subjects.find((s) => s.address === ws.selection)?.label ?? "this world");
+  // CT4: the one confirm of "Redo this world".
+  let redoing = $state(false);
+  let making = $state.raw<Making | null>(null);
+  const seen = $derived([...new Set(scene.subjects.flatMap((s) => s.facts.map((f) => f.field)))].sort());
+  $effect(() => {
+    void flow;
+    making = null;
+    redoing = false;
+  });
+  function makeFromBlock(atom: string) {
+    void session.atoms?.([atom]).then((r) => r.ok && r.atoms[0] && (making = { mode: "new", id: atom, feeds: r.atoms[0] }));
+  }
+
   // A node whose block is a formula can be opened as a block page.
   let openable = $state<string | null>(null);
   $effect(() => {
@@ -127,13 +179,15 @@
 
   // Explanation of the selected node, through the first quantity it publishes.
   let explained = $state<Explanation | null>(null);
+  let explaining = 0;
   let lens = $state<"curious" | "science" | "engine">("curious");
   $effect(() => {
     void ws.revision;
     const kind = doc?.publishes.find((p) => p.from.split(".")[0] === node?.id)?.kind;
     const b = bench;
     explained = null;
-    if (kind && b) session.explain(b.ref, kind).then((r) => (explained = r.ok ? r.explanation : null));
+    const g = ++explaining;
+    if (kind && b) session.explain(b.ref, kind).then((r) => g === explaining && (explained = r.ok ? r.explanation : null));
   });
 
   // Layout, in CSS pixels. Columns: flow inputs, atoms by depth, published quantities.
@@ -239,6 +293,33 @@
       {#if doc}<span class="meta">v{doc.version} · from {inForce?.pack}</span>{/if}
       {#if !isBase}<Stamp kind="changed-physics" title="Published by the campaign's own physics pack" />{/if}
     </div>
+    <div class="starts" aria-label="What starts this flow">
+      {#if points.length}
+        <span class="k">Starts when</span>
+        {#each points as p (p.id)}<span class="start" data-start={p.id} title="Runs for {p.runs_for}">{p.words}{#each p.when as w (w.words)}<span class="if">{w.gives.length ? `${w.gives.map(pretty).join(", ")}: ` : ""}if {w.words}</span>{/each}</span>{/each}
+        {#if editable && doc}
+          <button type="button" class="run" data-change-start onclick={() => (making = { mode: mine ? "own" : "shipped", id: doc.id, feeds: doc, flow: doc })}>Change what starts it</button>
+          {#if !mine}<button type="button" class="run" data-make-own onclick={() => (making = { mode: "new", id: doc.id, feeds: doc })}>Make my own from this</button>{/if}
+        {/if}
+        {#if startsRow?.shipped}<span class="muted" data-starts-changed>Changed. Shipped was: {shippedWords}.</span>{/if}
+        {#if startsRow?.shown_only}<span class="muted" data-shown-only>Shown only; the kernel works this out directly.</span>{/if}
+        {#if held}<span class="muted" data-held>Does not start for {heldFor}: {held}.</span>{/if}
+        {#if startsRow?.kernel_direct && !startsRow.shown_only}<span class="muted">The kernel runs these same steps directly.</span>{/if}
+      {/if}
+      {#if bench?.thing}
+        <span class="k">Last ran</span>
+        <span class="last" title={last ? last.words : undefined}>{run ? `now, in ${say(run.ms / 1000, "time").text}` : (lastWords ?? "not yet for this world")}</span>
+        <button type="button" class="run" onclick={() => ctx.runFlow?.(flow)}>Run now for this world</button>
+        {#if editable && ctx.redoWorld}
+          {#if redoing}
+            <span class="muted">Works {bench.label} out from the start. The same physics gives the same world. It can take tens of seconds, and other worlds are worked out again when you next open them.</span>
+            <button type="button" class="run" data-redo-yes onclick={() => ((redoing = false), ctx.redoWorld?.(bench!.thing!))}>Redo it</button>
+            <button type="button" class="run" onclick={() => (redoing = false)}>Leave it</button>
+          {:else}<button type="button" class="run" data-redo onclick={() => (redoing = true)}>Redo this world…</button>{/if}
+        {/if}
+      {/if}
+    </div>
+    {#if making && starts}{#key making}<StartsForm {making} {starts} {seen} {ctx} onclose={() => (making = null)} />{/key}{/if}
     <div class="for">
       {#if bench}<span class="k">Values for</span> <span class="who">{bench.label}</span>{#if noValues}<span class="muted"> · {noValues}</span>{/if}{:else}<span class="muted">No body uses this flow yet; values show once one does.</span>{/if}
     </div>
@@ -329,6 +410,7 @@
           {#if openable === node.atom}<button type="button" class="change" onclick={() => openBlock(node)}>{editable ? "Change this block" : "Open this block"}</button>
           {:else if locked.has(node.atom)}<button type="button" class="change locked" onclick={() => openBlock(node)}><Padlock size={12} /> What this block does</button>{/if}
         </div>
+        {#if editable && node.atom}<button type="button" class="change" data-chain-from-block onclick={() => makeFromBlock(node.atom)}>Make a chain from this block</button>{/if}
         {#if locked.get(node.atom)?.note}<p class="locknote">{locked.get(node.atom)!.note}</p>{/if}
         {#if explained}
           <p class="formula">{explained.formula_display}</p>
@@ -356,7 +438,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    padding: 14px 24px 10px 88px;
+    padding: 14px 404px 10px 88px;
     border-bottom: var(--sse-line) solid var(--sse-rule);
   }
   .title {
@@ -385,6 +467,35 @@
   .muted {
     font-size: 12px;
     color: var(--sse-ink-muted);
+  }
+  .starts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .start {
+    padding: 2px 8px;
+    border: var(--sse-line) solid var(--sse-ink-faint);
+    font-size: 12px;
+  }
+  .if {
+    display: block;
+    max-width: 60ch;
+    color: var(--sse-ink-muted);
+  }
+  .last {
+    font-size: 13px;
+  }
+  .run {
+    font: inherit;
+    font-size: 13px;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: transparent;
+    color: var(--sse-ink);
+    cursor: pointer;
   }
   .who {
     font-family: var(--sse-font-display);

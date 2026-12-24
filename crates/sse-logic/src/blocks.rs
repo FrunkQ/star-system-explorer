@@ -98,7 +98,7 @@ const OPS: &[(Op, &str, &str, &str, &str)] = &[
     (Op::AtLeast, "logic.at_least", "True when the first value is at least the second.", "a >= factor x b, widened by (1 - margin) while staying.", "a >= f b"),
     (Op::Equal, "logic.equal", "True when two values are the same.", "Exact equality of two values of one shape.", "a = b"),
     (Op::Near, "logic.near", "True when two values are close (a day nearly a year long).", "|a - b| <= tolerance x |b|; the tolerance grows by margin while staying.", "|a - b| <= t |b|"),
-    (Op::InRange, "logic.in_range", "True when a value sits between two limits.", "min <= x <= max, inclusive; each limit moves out by margin while staying.", "min <= x <= max"),
+    (Op::InRange, "logic.in_range", "True when a value sits between two limits.", "min <= x <= max, inclusive (above and below are strict); each limit moves out by margin while staying.", "min <= x <= max"),
     (Op::And, "logic.and", "True when every input is true.", "Reads its inputs in order and stops at the first false one; only the inputs it read are evidence.", "a and b and ..."),
     (Op::Or, "logic.or", "True when any input is true.", "Reads its inputs in order and stops at the first true one; only the inputs it read are evidence.", "a or b or ..."),
     (Op::Not, "logic.not", "The opposite of its input.", "Logical negation.", "not a"),
@@ -166,6 +166,8 @@ struct Cfg {
     tolerance: Option<f64>,
     min: Option<f64>,
     max: Option<f64>,
+    above: Option<f64>,
+    below: Option<f64>,
     cases: Option<Vec<String>>,
     table: Option<BTreeMap<String, J>>,
     default: Option<J>,
@@ -186,7 +188,7 @@ impl Op {
             Less | AtMost | Greater | AtLeast => &["factor", "margin"],
             Equal => &["shape"],
             Near => &["tolerance", "margin"],
-            InRange => &["min", "max", "margin"],
+            InRange => &["min", "max", "above", "below", "margin"],
             And | Or | CountTrue => &["inputs"],
             Select => &["shape"],
             Switch => &["cases", "shape"],
@@ -491,6 +493,8 @@ fn check(op: Op, c: &Cfg) -> Result<(), String> {
         ("tolerance", c.tolerance),
         ("min", c.min),
         ("max", c.max),
+        ("above", c.above),
+        ("below", c.below),
     ] {
         if v.is_some_and(|x| !x.is_finite()) {
             return Err(format!("{id}: {k} must be a finite number"));
@@ -687,7 +691,10 @@ impl Atom for Block {
                     0.0
                 };
                 one(Val::Flag(
-                    c.min.is_none_or(|lo| x >= lo - mg) && c.max.is_none_or(|hi| x <= hi + mg),
+                    c.min.is_none_or(|lo| x >= lo - mg)
+                        && c.max.is_none_or(|hi| x <= hi + mg)
+                        && c.above.is_none_or(|lo| x > lo - mg)
+                        && c.below.is_none_or(|hi| x < hi + mg),
                 ))
             }
             And | Or => {

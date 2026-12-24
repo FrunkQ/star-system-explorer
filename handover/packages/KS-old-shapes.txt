@@ -55,7 +55,7 @@ years crates/sse-formation/src/scenario.rs 8
 years crates/sse-formation/src/spectral.rs 2
 years crates/sse-formation/src/violent.rs 72
 years crates/sse-import-v3/src/reconstruct.rs 5
-years crates/sse-kernel/src/adopt.rs 101
+years crates/sse-kernel/src/adopt.rs 97
 years crates/sse-kernel/src/caves.rs 1
 years crates/sse-kernel/src/clock.rs 8
 years crates/sse-kernel/src/composition.rs 3

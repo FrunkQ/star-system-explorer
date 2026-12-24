@@ -126,7 +126,7 @@ impl crate::Kernel {
             .universe
             .as_ref()
             .ok_or_else(|| err("no_universe", "open a universe first"))?;
-        let w = adopt::worlds_at(&u.chronicle, &sys, None, u.runs.get(&system), &s)?;
+        let w = adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, u.runs.get(&system), &s)?;
         let star_teff = {
             use sse_formation::hurley::Fits;
             use sse_surface::Climate;

@@ -1,0 +1,91 @@
+// CT1: the flows the screen runs start where they say they do, and nowhere else. The kernel's own start points are held
+// the same way by crates/sse-kernel/src/starts_tests.rs. And: what the flow editor's header says, and "Run now".
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Session, type DeriveRef } from "../src/session.ts";
+import { gmSeat } from "../src/seat.ts";
+import { deriveScene, type DerivationDoc } from "../src/derivation.ts";
+import { ASKED, PAGE_BUILT, PICTURE_DRAWN, lastRan, runFlowNow, startsWhen } from "../src/flow-starts.ts";
+import { readTrueShape, type ShapeReader } from "../../renderer/src/true-shape.ts";
+import type { SystemScene } from "../src/scene.ts";
+import type { Workspace } from "../src/view.ts";
+import type { FlowDoc } from "../src/physics.ts";
+import { nodeKernel } from "./node-kernel.ts";
+
+const root = new URL("../../../", import.meta.url);
+const json = (p: string) => JSON.parse(readFileSync(new URL(p, root), "utf8"));
+const scene: SystemScene = json("packages/shell/src/documents/kestrel.scene.json");
+const doc: DerivationDoc = json("packages/shell/src/documents/derivations.base.json");
+const packs = ["base-physics", "base-reference", "base-climate", "base-light"].map((p) => json(`packs/${p}/pack.json`));
+const TARN = "u:kestrel/sys:1/body:3";
+const BULK = "sse.base.planet-bulk";
+
+const declared = (at: string) => packs.flatMap((p) => (p.provides.flows ?? []) as FlowDoc[]).filter((f) => f.starts?.some((x) => (typeof x === "string" ? x : x.at) === at)).map((f) => f.id).sort();
+
+test("the screen's two start points run exactly the flows that declare them", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), scene.universe, packs, k.scratch);
+    // Every derive the callers make, with whether the kernel let it run at that start point.
+    const ran = new Set<string>();
+    const spy = async (ref: DeriveRef) => {
+      const r = await s.derive(ref);
+      assert.ok(r.ok, `${ref.flow} at ${ref.start}: ${r.ok ? "" : r.message}`);
+      ran.add(`${ref.start} ${ref.flow}`);
+      return r;
+    };
+    await deriveScene({ derive: spy, stack: () => s.stack() }, scene, doc);
+    const at = "u:x/sys:0/body:1";
+    const facts = { "body.mass": 7.3e22, "body.radius": 1.74e6, "body.rotation_period": 9e4, "body.moment_of_inertia_factor": 0.39, "orbit.host": "u:x/sys:0/body:0", "orbit.semi_major_axis": 3.8e8 };
+    const reader = (locked: boolean): ShapeReader => ({ resolvedSystem: async () => ({ ok: true, result: { facts: { [at]: facts, "u:x/sys:0/body:0": { "body.mass": 6e24 } }, surfaces: [{ address: at, locked }] } }), derive: spy as never });
+    for (const locked of [true, false]) assert.notEqual(typeof (await readTrueShape(reader(locked), "u:x/sys:0", at)), "string");
+
+    // Absolute: the six by name.
+    const page = ["sse.base.orbit-basics", BULK, "sse.base.planet-climate", "sse.base.star-main-sequence"];
+    const picture = ["sse.base.body-shape", "sse.base.body-tidal-shape"];
+    assert.deepEqual(declared(PAGE_BUILT), page);
+    assert.deepEqual(declared(PICTURE_DRAWN), picture);
+    assert.deepEqual([...ran].sort(), [...page.map((f) => `${PAGE_BUILT} ${f}`), ...picture.map((f) => `${PICTURE_DRAWN} ${f}`)].sort());
+  } finally {
+    await k.close();
+  }
+});
+
+test("the header's words come from the kernel: where a flow starts, when it last ran, and a run now", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), scene.universe, packs, k.scratch);
+    const read = async (flow: string, thing?: string) => {
+      const r = await s.flowStarts({ flow, ...(thing ? { thing } : {}) });
+      assert.ok(r.ok, r.ok ? "" : r.message);
+      return r.result;
+    };
+    assert.deepEqual(startsWhen(await read(BULK), BULK).map((x) => x.words), ["When a world is placed", "Each time a system's page is built"]);
+    assert.deepEqual(startsWhen(await read("sse.base.moon-tides"), "sse.base.moon-tides").map((x) => x.words), ["Runs only here"]);
+    assert.equal((await read("sse.base.world-climate")).flows[0]!.kernel_direct, true);
+    assert.equal(lastRan(await read(BULK, TARN), BULK), null, "nothing is said before it has run");
+
+    const d = await deriveScene(s, scene, doc);
+    const last = lastRan(await read(BULK, TARN), BULK);
+    assert.equal(last?.id, PAGE_BUILT);
+    assert.ok(last!.at_s > 0n, "dated by the campaign's now");
+
+    // Run now: the same values as the page's, the time measured, and nothing changed.
+    const before = await s.stateHash();
+    const ws = { selection: TARN, bench: { flow: BULK } } as unknown as Workspace;
+    let t = 0;
+    const run = await runFlowNow(s, ws, d, BULK, () => (t += 5));
+    assert.ok(typeof run !== "string", String(run));
+    assert.equal(run.thing, TARN);
+    assert.equal(run.ms, 5);
+    const page = await s.derive(d.subjects.find((x) => x.address === TARN)!.facts.find((f) => f.field === "gravity_g")!.why!);
+    assert.ok(page.ok);
+    assert.deepEqual(run.values, page.values);
+    assert.equal(await s.stateHash(), before);
+    assert.ok((await read(BULK, TARN)).flows[0]!.ran!.some((r) => r.start === ASKED));
+    assert.equal(await runFlowNow(s, { selection: null, bench: null } as unknown as Workspace, { ...d, subjects: [] }, BULK), "Pick a world this flow serves, then run it");
+  } finally {
+    await k.close();
+  }
+});

@@ -37,7 +37,7 @@ fn nav_reads_each_world_from_its_row() {
         run: None,
         ports: &[],
         air: false,
-        seed: Some(&u.seed),
+        seed: &u.seed,
     })
     .unwrap_or_else(|_| panic!("Sol as NAV reads it"));
     let e = sys

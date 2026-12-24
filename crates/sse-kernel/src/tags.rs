@@ -386,17 +386,27 @@ pub const GAME_READERS: [&str; 3] = ["world.has_tag", "world.read_kept", "world.
 /// tag or a kept value is refused when the stack loads. Tags and the record
 /// can reach physics only through an explicit, marked pin (record design).
 pub fn physics_wall(stack: &sse_pack::ResolvedStack) -> Vec<String> {
+    stack
+        .flows
+        .values()
+        .flat_map(|af| {
+            flow_wall(&af.doc, stack)
+                .into_iter()
+                .map(|m| format!("{}: {m}", af.pack))
+        })
+        .collect()
+}
+
+/// The physics wall for one flow, with the boxes of `stack`.
+pub fn flow_wall(doc: &sse_flow::FlowDoc, stack: &sse_pack::ResolvedStack) -> Vec<String> {
     let mut out = vec![];
-    for (id, af) in &stack.flows {
-        let mut seen: Vec<String> = vec![];
-        wall_nodes(
-            &af.doc.nodes,
-            stack,
-            &format!("flow {id}"),
-            &mut seen,
-            &mut |m| out.push(format!("{}: {m}", af.pack)),
-        );
-    }
+    wall_nodes(
+        &doc.nodes,
+        stack,
+        &format!("flow {}", doc.id),
+        &mut vec![],
+        &mut |m| out.push(m),
+    );
     out
 }
 

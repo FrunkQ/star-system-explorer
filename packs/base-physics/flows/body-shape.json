@@ -3,6 +3,9 @@
   "id": "sse.base.body-shape",
   "version": "0.1.0",
   "hook": "body.shape",
+  "starts": [
+    {"at": "picture.drawn", "when": {"if": "all", "of": [{"if": "range", "field": "body.mass", "above": 0}, {"if": "range", "field": "body.radius", "above": 0}, {"if": "has", "field": "body.rotation_period"}, {"if": "not", "p": {"if": "is", "field": "body.rotation_period", "value": 0}}, {"if": "range", "field": "body.moment_of_inertia_factor", "above": 0}]}}
+  ],
   "inputs": [
     {
       "name": "mass",

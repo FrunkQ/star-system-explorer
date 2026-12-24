@@ -3,6 +3,7 @@
   "id": "sse.base.orbit-basics",
   "version": "0.1.0",
   "hook": "orbit.basics",
+  "starts": ["page.built"],
   "inputs": [
     { "name": "host_mass", "kind": "orbit.host_mass" },
     { "name": "body_mass", "kind": "body.mass" },

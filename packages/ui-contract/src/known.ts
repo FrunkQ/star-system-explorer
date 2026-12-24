@@ -3,7 +3,9 @@
 // open) and Known (open). Pressing the eye reveals to the table, or hides again; everything finer is in the popup.
 // While players are connected a reveal is held for two seconds, so Undo within that time means they never saw it.
 
+import { ageYears, type SessionClock } from "./clock.ts";
 import { partShows, type Desk } from "./desk.ts";
+import { PRESENT_S } from "./present.ts";
 
 /** The three landmarks every ladder has (design section 3). */
 export const LANDMARKS = ["gm_only", "heard_of", "known"] as const;
@@ -151,6 +153,15 @@ export function holdReveal(send: () => void, opts: { hold: boolean; ms?: number;
       return sent;
     },
   };
+}
+
+/**
+ * Where who-knows-what is read and changed: one exact second of the campaign's now. It is a date, seconds from the
+ * origin, never the viewed star's age in seconds, which is a date billions of years earlier.
+ */
+export function knownAt(ws: { time?: SessionClock; birth_s?: bigint | null }): { at_yr: number; at_s: string } {
+  const now_s = ws.time?.now_s ?? PRESENT_S;
+  return { at_yr: ageYears(now_s, ws.birth_s ?? PRESENT_S), at_s: String(now_s) };
 }
 
 /**

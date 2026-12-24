@@ -30,7 +30,7 @@ fn a_moon_of_a_moon_takes_its_planets_year() {
     let u = k.universe().ok().unwrap();
     let sys: sse_core::Address = SOL.parse().unwrap();
     let s = sse_surface::scenario::settings();
-    let w = crate::adopt::worlds_at(&u.chronicle, &sys, None, None, &s).unwrap();
+    let w = crate::adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, None, &s).unwrap();
     let at = |a: &str| {
         let a: sse_core::Address = a.parse().unwrap();
         w.bodies
