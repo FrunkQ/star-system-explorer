@@ -558,8 +558,10 @@ pub(crate) fn tails(
                     "each_msun": d.each.iter().map(|e| e.map(four_figures)).collect::<Vec<_>>(),
                     "thrown": d.thrown.iter().map(|t| u8::from(*t)).collect::<Vec<_>>(),
                     "paths": d.paths.iter().map(path).collect::<Vec<_>>(),
-                    "dwarfs": dwarfs,
                 });
+                if !dwarfs.is_empty() {
+                    out["dwarfs"] = serde_json::json!(dwarfs);
+                }
                 if d.arriving {
                     let shares = d.shares(s, comp, SHARES);
                     let rows = shares.iter().map(|r| {
