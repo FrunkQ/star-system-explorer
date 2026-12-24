@@ -31,7 +31,7 @@ fn with(set: &J) -> Kernel {
     k
 }
 
-fn says(r: &J) -> String {
+pub(crate) fn says(r: &J) -> String {
     r["sets"][0]["problems"]
         .as_array()
         .unwrap()

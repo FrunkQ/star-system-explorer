@@ -615,6 +615,13 @@ export interface ViewSession {
   flowStarts?(ask: Omit<Ask<"flow_starts">, "op">): Promise<{ ok: true; result: FlowStartsRead } | { ok: false; message: string }>;
   /** CT2: run the campaign's own chains that start at a point (kernel `own_chains`): what each gave, or why it did not start. */
   ownChains?(ask: Omit<Ask<"own_chains">, "op">): Promise<{ ok: true; rows: import("../../contracts/src/generated/OwnRow.ts").OwnRow[] } | { ok: false; message: string }>;
+  /** CT3b: which stars and worlds a chain would start for with other starts (kernel `starts_preview`). Read only. */
+  startsPreview?(ask: Omit<Ask<"starts_preview">, "op">): Promise<{ ok: true; says: string; rows: import("../../contracts/src/generated/StartsForRow.ts").StartsForRow[] } | { ok: false; message: string }>;
+  /**
+   * CT4: work a star or world out from the start again (kernel `redo_world`): what the kernel and this session keep of
+   * it is dropped, so whoever shows it reads it anew. Changes no fact. The GM only.
+   */
+  redoWorld?(world: string): Promise<{ ok: true } | { ok: false; message: string }>;
   /** Why one derived quantity has its value. */
   explain(ref: DeriveRef, kind: string): Promise<{ ok: true; explanation: Explanation } | { ok: false; message: string }>;
   /** Flows the loaded pack stack offers. */
@@ -894,6 +901,8 @@ export class Session implements ViewSession {
   readonly #open = new Set<number>();
   #drainers: { upTo: number; res: () => void }[] = [];
   readonly #askWatchers: ((asking: number) => void)[] = [];
+  /** CT4: how many times each world was worked out anew on request: part of its picture's key. */
+  readonly #redone = new Map<string, number>();
   /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
   readonly #groundStages = new Map<string, "waiting" | "half">();
   /** What the levels from the web down to a galaxy draw from, kept once (UR3, node-store.ts), and the loader of what they want next. */
@@ -956,7 +965,7 @@ export class Session implements ViewSession {
   /** A request that may write is on its way: move the eras of the scopes it touches (every scope for an op unknown here). */
   #touch(op: unknown): void {
     this.#era++;
-    const t = typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
+    const t: readonly Scope[] = op === "redo_world" ? ["system"] : typeof op === "string" ? touchesOf(op) : ALL_SCOPES;
     for (const sc of t.length ? t : ALL_SCOPES) {
       this.#scopeEras.set(sc, (this.#scopeEras.get(sc) ?? 0) + 1);
       this.#touched.add(sc);
@@ -1281,6 +1290,24 @@ export class Session implements ViewSession {
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async startsPreview(ask: Omit<Ask<"starts_preview">, "op">) {
+    const r = await this.#call({ op: "starts_preview", ...ask });
+    if (r.type === "starts_previewed") return { ok: true as const, says: String(r.says), rows: r.rows as import("../../contracts/src/generated/StartsForRow.ts").StartsForRow[] };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async redoWorld(world: string) {
+    const r = await this.#call({ op: "redo_world", world });
+    if (r.type !== "world_redone") return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+    this.#redone.set(world, (this.#redone.get(world) ?? 0) + 1);
+    // Every read of a system goes to the kernel again; the world's picture key is a new one from here on, so nothing
+    // drawn from the old reads stands.
+    this.#systems.clear();
+    this.#touch("redo_world");
+    this.#moved();
+    return { ok: true as const };
+  }
+
   async formOfBlock(ask: Omit<Ask<"form_of_block">, "op">) {
     const r = await this.#call({ op: "form_of_block", ...ask });
     if (r.type === "block_form") return { ok: true as const, result: r as unknown as BlockFormAnswer };
@@ -1581,7 +1608,8 @@ export class Session implements ViewSession {
     const rs = await this.resolvedSystem(system);
     if (!rs.ok) return undefined;
     const k = (rs.result.surfaces as { address?: string; kept?: { picture?: unknown } }[]).find((x) => x.address === body)?.kept?.picture;
-    return typeof k === "string" ? k : undefined;
+    const again = this.#redone.get(body);
+    return typeof k === "string" ? (again ? `${k}|redone ${again}` : k) : undefined;
   }
 
   /**

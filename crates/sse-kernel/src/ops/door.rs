@@ -12,7 +12,12 @@ impl sse_core::predicate::Said for FactWords {
             Some(f) => (f, true),
             None => (field, false),
         };
+        let gas = bare.strip_prefix("atmosphere.composition.");
         let words = match self.0.get(bare) {
+            _ if gas.is_some() => format!(
+                "share of {} in the air",
+                crate::atmos::gas_name(gas.unwrap_or_default())
+            ),
             Some(k) if !k.describes.is_empty() => k.describes.clone(),
             _ => crate::block_maker::kind_says(bare)
                 .map_or_else(|| bare.to_string(), |w| w.to_string()),
@@ -193,14 +198,18 @@ impl Kernel {
                 };
                 for (id, af) in &stack.flows {
                     problems.extend(
-                        sse_physics::starts::problems(&af.doc, &|f| facts_named.knows(f))
-                            .into_iter()
-                            .chain(crate::own_chains::check(
-                                &af.doc,
-                                &facts_named,
-                                &stack.kinds,
-                            ))
-                            .map(|m| format!("{} (flow {id}): {m}", af.pack)),
+                        sse_physics::starts::problems(
+                            &af.doc,
+                            &|f| facts_named.knows(f),
+                            sse_physics::starts::is_base_pack(&af.pack),
+                        )
+                        .into_iter()
+                        .chain(crate::own_chains::check(
+                            &af.doc,
+                            &facts_named,
+                            &stack.kinds,
+                        ))
+                        .map(|m| format!("{} (flow {id}): {m}", af.pack)),
                     );
                     match Flow::compile_with(af.doc.clone(), &cx, &stack.boxes) {
                         Ok(f) => {
@@ -212,6 +221,10 @@ impl Kernel {
                         ),
                     }
                 }
+                // CT3: one chain sets one fact of a thing, never two.
+                problems.extend(crate::own_chains::two_writers(
+                    stack.flows.values().map(|f| &f.doc),
+                ));
                 // Each flow's own golden cases (H5.5) run here too, so an
                 // edited flow whose cases no longer hold is refused with
                 // the failing case named, not loaded to drift silently.
@@ -256,6 +269,10 @@ impl Kernel {
                     blocks,
                 ));
                 let _in_force = sse_physics::Scope::new(&physics);
+                // CT3: the chains that start when a world's facts are worked
+                // out, held with this physics so every reader of a system
+                // finds them.
+                crate::world_chains::hold(&stack, &flows, &ms, &facts_named);
                 // SD1: every block the door reads parses, and no by-id
                 // thing is redefined without `replaces`.
                 let refused = crate::settings_door::refusals(&physics, &ms);
@@ -292,6 +309,7 @@ impl Kernel {
                     fictional_kinds: stack.fictional_kinds.iter().cloned().collect(),
                     adopted,
                 };
+                sse_physics::starts::carry(&self.physics, &physics);
                 self.physics = physics;
                 self.atoms = atoms;
                 self.stack = Some((stack, flows));
@@ -508,7 +526,7 @@ impl Kernel {
             facts,
         }: args::Derive,
     ) -> Result<Response, Response> {
-        let given = self.world_given(world.as_ref(), at_s)?;
+        let given = self.world_given(world.as_ref(), at_s, [(flow.as_str(), &inputs)])?;
         let (stack, flows) = self
             .stack
             .as_ref()
@@ -534,7 +552,13 @@ impl Kernel {
                 }
                 // The flow's own condition decides, before its inputs are
                 // asked for: a fact that is not known is then said as such.
-                let v = self.start_verdict(f, p.id, &inputs, facts.unwrap_or_default())?;
+                let v = self.start_verdict(
+                    f,
+                    p.id,
+                    thing.as_deref().unwrap_or(""),
+                    &inputs,
+                    facts.unwrap_or_default(),
+                )?;
                 if v.gives.is_empty() {
                     return Ok(Response::Derived {
                         values: BTreeMap::new(),
@@ -589,7 +613,8 @@ impl Kernel {
     fn start_verdict(
         &self,
         f: &Flow,
-        at: &str,
+        at: &'static str,
+        thing: &str,
         inputs: &BTreeMap<String, InputSpec>,
         facts: BTreeMap<String, StartFact>,
     ) -> Result<sse_physics::starts::Verdict, Response> {
@@ -619,6 +644,7 @@ impl Kernel {
                 None => subject.facts.insert(k, v),
             };
         }
+        sse_physics::starts::note_asked(&f.doc.id, at, thing, &subject);
         Ok(sse_physics::starts::verdict(
             &f.doc,
             at,
@@ -643,6 +669,21 @@ impl Kernel {
             }
         }
         let said = FactWords(self.facts());
+        let shipped = |id: &str| self.base_physics.starts_of(id);
+        let rows_of = |of: &[sse_flow::StartDoc]| -> Vec<FlowStart> {
+            of.iter()
+                .filter(|s| s.at != starts::ASKED)
+                .map(|s| FlowStart {
+                    at: s.at.clone(),
+                    when: s.when.as_ref().map(|w| w.words(&said)),
+                    condition: s
+                        .when
+                        .as_ref()
+                        .map(|w| serde_json::to_value(w).expect("a condition is JSON")),
+                    gives: s.gives.clone(),
+                })
+                .collect()
+        };
         Ok(Response::FlowStarts {
             reads_as: crate::own_chains::READS_AS
                 .iter()
@@ -663,20 +704,29 @@ impl Kernel {
                 .filter(|(id, _)| flow.as_ref().is_none_or(|want| want == *id))
                 .map(|(id, f)| FlowStartsRow {
                     flow: id.clone(),
-                    starts: f
-                        .doc
-                        .starts
-                        .iter()
-                        .map(|s| FlowStart {
-                            at: s.at.clone(),
-                            when: s.when.as_ref().map(|w| w.words(&said)),
-                            condition: s
-                                .when
-                                .as_ref()
-                                .map(|w| serde_json::to_value(w).expect("a condition is JSON")),
-                            gives: s.gives.clone(),
-                        })
-                        .collect(),
+                    starts: rows_of(&f.doc.starts),
+                    shipped: shipped(id)
+                        .filter(|was| f.doc.attach.is_none() && **was != f.doc.starts)
+                        .map(|was| rows_of(was)),
+                    shown_only: f.doc.attach.is_none()
+                        && starts::declares(&f.doc, starts::WORLD_RESOLVED),
+                    not_at: if flow.is_none() || f.doc.attach.is_some() {
+                        BTreeMap::new()
+                    } else {
+                        starts::TABLE
+                            .iter()
+                            .filter(|p| p.id != starts::ASKED)
+                            .filter_map(|p| {
+                                crate::own_chains::may_start(
+                                    &f.doc,
+                                    shipped(id).unwrap_or(&f.doc.starts),
+                                    p.id,
+                                    &said.0,
+                                )
+                                .map(|why| (p.id.to_string(), why))
+                            })
+                            .collect()
+                    },
                     kernel_direct: sse_climate::stages::is_kernel_flow(id),
                     ran: thing.as_deref().map_or_else(Vec::new, |t| {
                         starts::last_ran(&self.physics, id, t)
@@ -702,7 +752,7 @@ impl Kernel {
             at_s,
         }: args::Explain,
     ) -> Result<Response, Response> {
-        let given = self.world_given(world.as_ref(), at_s)?;
+        let given = self.world_given(world.as_ref(), at_s, [(flow.as_str(), &inputs)])?;
         let (stack, flows) = self
             .stack
             .as_ref()

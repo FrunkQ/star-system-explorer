@@ -46,4 +46,10 @@ reads?: { [key in string]: string },
  * Only where this condition over its facts holds:
  * `{"if": "range", "field": "body.mass", "above": 1e24}`.
  */
-when?: unknown, } | { set: string, value: number, };
+when?: unknown, 
+/**
+ * A quantity it publishes to the fact it sets, in place of the
+ * value the kernel works out: `{"albedo": "body.albedo"}`. Only
+ * from `world.resolved`.
+ */
+sets?: { [key in string]: string }, } | { set: string, starts?: Array<unknown>, value?: number, };

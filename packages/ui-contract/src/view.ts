@@ -264,6 +264,10 @@ export interface ViewContext {
   runFlow?(flow: string): void;
   /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
   startChain?(a: import("./own-chains.ts").ChainAsk): void;
+  /** CT4: work a world out from the start again (the `redo_world` command). */
+  redoWorld?(world: string): void;
+  /** CT3b: put other starts for a shipped flow in the draft (the `change_starts` command). */
+  changeStarts?(a: import("./own-chains.ts").StartsAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */

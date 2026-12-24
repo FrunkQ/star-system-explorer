@@ -1175,6 +1175,16 @@ pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
 
 // ------------------------------------------------------------ the ops
 
+/// Whether the world asked about lacks a number `f` needs: then it has no
+/// values to preview there, and the change stands or falls without them.
+fn wants(f: &Flow, spec: Option<&BTreeMap<String, InputSpec>>, given: &crate::WorldGiven) -> bool {
+    f.doc.inputs.iter().any(|i| {
+        i.is_number()
+            && spec.is_none_or(|s| !s.contains_key(&i.name))
+            && given.get(&i.kind).is_some_and(|v| v.num().is_none())
+    })
+}
+
 impl Kernel {
     pub(crate) fn form_of_block(
         &mut self,
@@ -1285,7 +1295,11 @@ impl Kernel {
             world,
         }: args::EditFlow,
     ) -> Result<Response, Response> {
-        let given = self.world_given(world.as_ref(), None)?;
+        let given = self.world_given(
+            world.as_ref(),
+            None,
+            inputs.iter().map(|given| (flow.as_str(), given)),
+        )?;
         let (stack, flows) = self
             .stack
             .as_ref()
@@ -1342,7 +1356,8 @@ impl Kernel {
             }
         };
         let mut values = vec![];
-        if let (Some(after), Some(spec)) = (&compiled, &inputs) {
+        let known = |f: &&Flow| !wants(f, inputs.as_ref(), &given);
+        if let (Some(after), Some(spec)) = (compiled.as_ref().filter(known), &inputs) {
             values =
                 self.before_after(Some(in_force), &cx, after, &cx, (spec, &given), &reach_of)?;
         }
@@ -1368,7 +1383,14 @@ impl Kernel {
             world,
         }: args::TryChanges,
     ) -> Result<Response, Response> {
-        let given = self.world_given(world.as_ref(), None)?;
+        let given = self.world_given(
+            world.as_ref(),
+            None,
+            inputs
+                .iter()
+                .flatten()
+                .map(|(flow, given)| (flow.as_str(), given)),
+        )?;
         let (stack, _) = self
             .stack
             .as_ref()
@@ -1595,6 +1617,7 @@ impl Kernel {
                         to,
                         reads,
                         when,
+                        sets,
                     } => {
                         let Some(d) = f2.get_mut(attach).filter(|d| d.id.starts_with("local.")) else {
                             problems.push(problem(
@@ -1617,9 +1640,45 @@ impl Kernel {
                                 to: to.as_deref(),
                                 reads,
                                 when: when.as_ref(),
+                                sets,
                             },
                             &crate::ops::FactWords(facts.clone()),
                         ));
+                    }
+                    ChangeItem::Set {
+                        set,
+                        starts: Some(to),
+                        ..
+                    } => {
+                        let Some(shipped) = base.flows.get(set).map(|x| x.2.clone()) else {
+                            problems.push(problem(
+                                &at,
+                                format!("no pack below the campaign's provides a flow {set}"),
+                            ));
+                            continue;
+                        };
+                        let mut d = f2.get(set).cloned().unwrap_or_else(|| shipped.clone());
+                        let said = to
+                            .iter()
+                            .map(|s| serde_json::from_value(s.clone()))
+                            .collect::<Result<Vec<sse_flow::StartDoc>, _>>()
+                            .map_err(|e| format!("its start does not read: {e}"))
+                            .and_then(|to| {
+                                crate::own_chains::restart(
+                                    &mut d,
+                                    &shipped.starts,
+                                    to,
+                                    &facts,
+                                    &crate::ops::FactWords(facts.clone()),
+                                )
+                            });
+                        match said {
+                            Ok(line) => {
+                                lines.push(line);
+                                f2.insert(set.clone(), d);
+                            }
+                            Err(m) => problems.push(problem(&at, m)),
+                        }
                     }
                     ChangeItem::Set { set, .. } => problems.push(problem(
                         &at,
@@ -1644,10 +1703,22 @@ impl Kernel {
             }
             problems.extend(publisher_problems(&f2, stack));
             let kinds = with_own_kinds(&f2, &cx, &others);
-            for (id, d) in f2.iter().filter(|(id, _)| id.starts_with("local.")) {
+            problems.extend(
+                crate::own_chains::two_writers(
+                    f2.values().chain(
+                        base.flows
+                            .iter()
+                            .filter(|(id, _)| !f2.contains_key(*id))
+                            .map(|(_, x)| &x.2),
+                    ),
+                )
+                .into_iter()
+                .map(|m| problem("sets", m)),
+            );
+            for (id, d) in f2.iter() {
                 let bad = crate::own_chains::check(d, &facts, &kinds)
                     .into_iter()
-                    .chain(sse_physics::starts::problems(d, &|f| facts.knows(f)))
+                    .chain(sse_physics::starts::problems(d, &|f| facts.knows(f), false))
                     .chain(crate::tags::flow_wall(d, stack));
                 problems.extend(bad.map(|m| problem(format!("{id} start"), m)));
             }
@@ -1969,6 +2040,9 @@ impl Kernel {
             };
             let before = below.map(|b| compile(b, &base_boxes, &cx)).transpose()?;
             let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
+            if wants(&after, Some(spec), given) {
+                continue;
+            }
             // A flow the sets edit is read by derive and explain only; one
             // they leave alone moves only through a new working, which the
             // kernel runs wherever it runs the block.
@@ -2162,6 +2236,11 @@ impl BasePhysics {
         b
     }
 
+    /// A flow's starts as the packs below the campaign's have them.
+    pub(crate) fn starts_of(&self, flow: &str) -> Option<&Vec<sse_flow::StartDoc>> {
+        self.flows.get(flow).map(|x| &x.2.starts)
+    }
+
     fn box_docs(&self) -> BTreeMap<String, BoxDoc> {
         self.boxes
             .iter()
@@ -2307,9 +2386,27 @@ pub enum ChangeItem {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         when: Option<J>,
+        /// A quantity it publishes to the fact it sets, in place of the
+        /// value the kernel works out: `{"albedo": "body.albedo"}`. Only
+        /// from `world.resolved`.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+        sets: BTreeMap<String, String>,
     },
-    /// Reserved: a built-in block's setting (through ER2's block edits).
-    Set { set: String, value: f64 },
+    /// CT3b: give a shipped flow (`set`) other starts, in place of the ones it
+    /// has: the same start point with another condition, or the point where a
+    /// world's facts are worked out. Each is a start point's id, or
+    /// `{"at", "when", "gives"}` as a flow document writes it. `value` is
+    /// reserved, for a built-in block's setting.
+    Set {
+        set: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "Array<unknown>")]
+        starts: Option<Vec<J>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        value: Option<f64>,
+    },
 }
 
 /// One set as `try_changes` found it.

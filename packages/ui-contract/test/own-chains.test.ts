@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { adoptDraft, draftOf } from "../src/changes.ts";
-import { chainId, chainItems, draftChain, inputsToFeed, ownRowsOf, ownValues, reachStart, type OwnThing } from "../src/own-chains.ts";
+import { chainId, chainItems, draftChain, draftStarts, inputsToFeed, ownRowsOf, ownValues, reachStart, setValues, type OwnThing } from "../src/own-chains.ts";
 import { WORLD_RESOLVED, PAGE_BUILT } from "../src/flow-starts.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -69,4 +69,61 @@ test("what a chain gave is said in units a person reads", () => {
   assert.equal(said(7.589e17, "s", "star"), "24 Gyr");
   assert.equal(said(0.31, "1", "planet"), "0.31");
   assert.equal(said(1361, "kg s^-3", "planet"), "1,360 W/m²");
+});
+
+test("a chain that sets a fact is said on the card with why and what it was", () => {
+  const rows = [{ flow: "local.warm-it", thing: "x", inputs: {}, values: {}, sets: { "body.albedo": { value: 0.65, was: 0.3, because: "mass above 1e24 kg" }, "body.mass": { value: 5.9722e24 } } }];
+  const said = setValues(rows as never, "planet");
+  assert.equal(said[0]!.says, "Set by your chain warm it, because mass above 1e24 kg. Without it, 0.3.");
+  assert.match(said[0]!.label, /: 0\.65$/);
+  assert.match(said[1]!.label, /^Mass: 5\.97 × 10²⁴ kg$/);
+  assert.equal(said[1]!.says, "Set by your chain warm it. Without it, not known.");
+});
+
+test("a shipped flow's starts are changed in the draft, previewed, adopted and given back", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), universe, packs, k.scratch);
+    const ws = plainWorkspace();
+    const BULK = "sse.base.planet-bulk";
+    const starts = [{ at: "world.resolved", when: { if: "range", field: "body.mass", above: 5e24 } }];
+    const seen = await s.startsPreview({ flow: BULK, starts, things });
+    assert.ok(seen.ok);
+    assert.equal(seen.rows.find((r) => r.thing === E)!.then, true);
+    assert.equal(seen.rows.find((r) => r.thing.endsWith("body:q"))!.then, false);
+
+    draftStarts(ws, { flow: BULK, starts: ["page.built"] });
+    draftStarts(ws, { flow: BULK, starts });
+    assert.equal(draftOf(ws).items.length, 1, "the later one replaces the earlier");
+    const r = await adoptDraft(s, ws);
+    assert.equal(r.status, "applied", JSON.stringify(r));
+    const row = async () => {
+      const x = await s.flowStarts({ flow: BULK });
+      assert.ok(x.ok);
+      return x.result.flows[0]!;
+    };
+    assert.deepEqual((await row()).shipped?.map((x) => x.at), ["world.placed", "page.built"]);
+    assert.equal((await row()).shown_only, true);
+    assert.match((await row()).not_at!["light.asked"]!, /nothing asks for what it gives/);
+  } finally {
+    await k.close();
+  }
+});
+
+test("a world worked out again is read again, and its picture's key is a new one", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), universe, packs, k.scratch);
+    let heard = 0;
+    s.watch(() => heard++, ["system"]);
+    const before = s.stamp("system");
+    const r = await s.redoWorld(`${s.universe.root}/sys:x/body:0`);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.notEqual(s.stamp("system"), before);
+    assert.equal(heard, 1);
+    assert.equal(s.systemsKept, 0);
+    assert.equal((await s.redoWorld("u:elsewhere/sys:x")).ok, false, "another universe's world is not ours to redo");
+  } finally {
+    await k.close();
+  }
 });

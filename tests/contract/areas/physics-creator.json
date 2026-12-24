@@ -14,5 +14,12 @@
  {"op": "flow_starts", "flow": "sse.base.planet-bulk", "thing": "u:t/sys:x/body:1"},
  {"op": "try_changes", "draft": {"said": "How hard it is to leave", "by": "orac", "items": [{"make": "chain", "chain": {"id": "local.leaving", "from": "sse.planet.escape_velocity"}}, {"attach": "local.leaving", "starts": "world.resolved", "to": "world", "when": {"if": "range", "field": "body.mass", "above": 1e24}}]}, "inputs": {"local.leaving": {"mass": {"value": 5.9722e24, "unit": "kg"}, "radius": {"value": 6371, "unit": "km"}}}},
  {"op": "own_chains", "start": "world.resolved", "things": [{"thing": "u:t/sys:x/body:e", "kind": "planet", "facts": {"body.mass": {"value": 5.9722e24}, "body.radius": {"value": 6.371e6}}}]},
- {"op": "own_chains", "start": "sunday"}
+ {"op": "own_chains", "start": "sunday"},
+ {"op": "try_changes", "draft": {"said": "Alex's example", "by": "gm", "items": [{"make": "chain", "chain": {"id": "local.slow", "from": "sse.base.orbit-basics"}}, {"attach": "local.slow", "starts": "world.resolved", "to": "planet", "when": {"if": "all", "of": [{"if": "range", "field": "body.mass", "above": 1e24}, {"if": "range", "field": "atmosphere.composition.o2", "below": 0.25}]}, "sets": {"period": "body.rotation_period"}}]}},
+ {"op": "try_changes", "draft": {"said": "A label is not a number of the world", "by": "gm", "items": [{"make": "chain", "chain": {"id": "local.slow", "from": "sse.base.orbit-basics"}}, {"attach": "local.slow", "starts": "world.resolved", "to": "planet", "sets": {"period": "body.mass"}}]}},
+ {"op": "try_changes", "draft": {"said": "Weigh only the heavy ones", "by": "gm", "items": [{"set": "sse.base.planet-bulk", "starts": [{"at": "world.resolved", "when": {"if": "range", "field": "body.mass", "above": 1e24}}]}]}},
+ {"op": "starts_preview", "flow": "sse.base.planet-bulk", "starts": [{"at": "world.resolved", "when": {"if": "range", "field": "body.mass", "above": 1e24}}], "things": [{"thing": "u:t/sys:x/body:e", "kind": "planet", "facts": {"body.mass": {"value": 5.9722e24}, "body.radius": {"value": 6.371e6}}}, {"thing": "u:t/sys:x/body:m", "kind": "planet", "facts": {"body.mass": {"value": 3.3e23}, "body.radius": {"value": 2.44e6}}}]},
+ {"op": "open_universe", "id": "redo", "seed": "redo"},
+ {"op": "redo_world", "world": "u:redo/sys:x/body:e"},
+ {"op": "redo_world", "world": "Earth"}
 ]

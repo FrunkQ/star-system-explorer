@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -116,7 +116,7 @@
     knownOf = a ?? null;
     if (!a || ctx.session.seat.authority !== "gm" || (ws.desk !== "build" && ws.desk !== "run")) return void (known = null);
     let live = true;
-    void ctx.session.knownTo(a, undefined, BigInt(knownAt().at_s)).then((r) => {
+    void ctx.session.knownTo(a, undefined, BigInt(knownAt(ws).at_s)).then((r) => {
       if (live && r.ok) known = r.value;
     });
     return () => (live = false);
@@ -127,18 +127,14 @@
   // Who knows what is read and changed at the campaign's now (the story's date, which players' screens follow), never
   // the sky's time: a change made at a time the read does not reach would leave the eye where it was. One exact
   // second for both, since a year in floating point is only good to about half a minute.
-  function knownAt(): { at_yr: number; at_s: string } {
-    const at_yr = ws.campaign_now_yr ?? ws.now_yr;
-    return { at_yr, at_s: String(yearsToSeconds(at_yr)) };
-  }
   async function setKnown(c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> {
     if (!subject) return { ok: false, why: "nothing selected" };
-    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt() });
+    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt(ws) });
     if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: failed(r) };
   }
   async function undoKnown(undo: string): Promise<string | null> {
-    const r = await ctx.session.send({ kind: "undo_known", undo, ...knownAt() });
+    const r = await ctx.session.send({ kind: "undo_known", undo, ...knownAt(ws) });
     return r.status === "applied" ? null : failed(r);
   }
   // Pencil on the card (secrets design 4): the lines the table is not sent are drawn quieter, each with its own eye.
@@ -154,6 +150,8 @@
   const through = $derived(asPlayers(L) && ws.lensScene ? ws.lensScene : null);
   // CT2: what the campaign's own physics chains gave this world.
   const own = $derived(subject && !through && ctx.session.seat.authority === "gm" ? ownValues(ownRowsOf(ws, subject.address), subject.kind) : []);
+  // CT3: the facts of this world one of those chains set, in place of the kernel's.
+  const setBy = $derived(own.length && subject ? setValues(ownRowsOf(ws, subject.address), subject.kind) : []);
   const theirs = $derived(through && subject ? (subject === primaryOf(scene) ? through.scope : subject.address) : null);
   let vocab = $state<Vocab | null>(null);
   $effect(() => {
@@ -288,6 +286,7 @@
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>
           <dl>{#each own as v (`${v.flow} ${v.kind}`)}<dt>{v.label}</dt><dd><button type="button" onclick={() => ws.openFlow(v.flow)} title="Open the chain {v.flow}">{v.text}</button></dd>{/each}</dl>
+          {#each setBy as s (s.fact)}<p class="set" data-set-by={s.flow}>{s.label}. <button type="button" onclick={() => ws.openFlow(s.flow)}>{s.says}</button></p>{/each}
         </section>
       {/if}
       {#if published.length}
@@ -435,6 +434,14 @@
   }
   .own dd {
     margin: 0;
+  }
+  .own .set {
+    margin: 6px 0 0;
+    font-size: 13px;
+  }
+  .own .set button {
+    font-family: inherit;
+    text-align: left;
   }
   .own button {
     padding: 0;

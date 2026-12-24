@@ -247,7 +247,7 @@ export { BRAND_LOGO_MAX, BRAND_MOTTO_MAX, BRAND_NAME_MAX, DEFAULT_JOIN, LIVE_OVE
 export type { JoinWords, SeatBrand } from "./brand.ts";
 export { FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, fuelGauges, fuelNow, tonnesWords, shipRecordOf, aboardLog, type FuelTank, type FuelGauge, type FuelShip, ABOARD, PERSON, CARGO, STATES, STATE_WORDS, STORES, entryFrom, aboard, crewAboard, living, ageNow, lifeSupportFrom, storeOf, massKg, lifeSupport, entryId, startingValues, seenAboard } from "./manifest.ts";
 export type { AboardEntry, AboardState, HeadingDays, LifeSupport, LifeSupportPack, LifeSupportRate, Store, StoreDays, SeenEntry } from "./manifest.ts";
-export { LANDMARKS, LANDMARK_WORDS, LANDMARK_MEANS, HOLD_MS, tableLandmarks, tableOf, fieldLandmark, hasException, lineChange, pressedLandmark, knownOverall, knownChangedWords, eyesShow, secrecyRelevant, holdReveal } from "./known.ts";
+export { LANDMARKS, LANDMARK_WORDS, LANDMARK_MEANS, HOLD_MS, knownAt, tableLandmarks, tableOf, fieldLandmark, hasException, lineChange, pressedLandmark, knownOverall, knownChangedWords, eyesShow, secrecyRelevant, holdReveal } from "./known.ts";
 export type { Landmark as KnownLandmark, KnownTo, KnownAudience, KnownException, KnownScope, KnownChange, Held } from "./known.ts";
 export { difficultyLadderOf, chanceToMeet, stepTarget, gameDifficulty } from "./difficulty.ts";
 export type { DifficultyLadder, DifficultyStep, GameDifficulty } from "./difficulty.ts";
@@ -256,7 +256,8 @@ export type { PowerBooks, PowerLedger, PowerFlow, PowerEngine } from "./power.ts
 export { PICTURES_FIELD, DESIGN_FIELD, SHOWN_FIELD, PICTURE_FIELDS, PICTURES_MAX, PICTURE_MAX, PICTURE_SIDE, checkPicture, picturesOf, shownOf, designOf, buildOf, fitSide, type PictureShown } from "./picture.ts";
 export { DESKS, DESK_WORDS, ACTION_GROUPS, OBJECT_ACTIONS, actionById, appliesTo, menuFor, listWords, keyWords } from "./actions.ts";
 export type { Desk, ActionGroup, ActionTarget, ActionState, ActionDef, MenuItem, ObjectMenu, OtherDesk } from "./actions.ts";
-export { CHAIN_THINGS, chainId, chainItems, draftChain, inputsToFeed, numberFacts, ownChains, ownRowsOf, ownValues, reachStart, type ChainAsk, type OwnFrom, type OwnRow, type OwnThing } from "./own-chains.ts";
+export { CLASS_FIELD, TAG_FIELD, conditionFields, conditionIn, conditionOps, conditionOut, conditionUnit, conditionWords, isConditionField, takesValue, type ConditionField, type ConditionForm, type ConditionOp, type ConditionRow } from "./conditions.ts";
+export { CHAIN_THINGS, chainId, chainItems, draftChain, inputsToFeed, numberFacts, ownChains, ownRowsOf, ownValues, reachStart, chainWords, draftStarts, setValues, startsItem, type ChainAsk, type SetValue, type StartsAsk, type OwnFrom, type OwnRow, type OwnThing } from "./own-chains.ts";
 export { ASKED, LIGHT_ASKED, PAGE_BUILT, PICTURE_DRAWN, SYSTEM_FORMED, WORLD_RESOLVED, lastRan, runFlowNow, startsWhen, type FlowRunNow } from "./flow-starts.ts";
 export { SCREEN_COMMANDS, PUBLISH_FIELDS, CAMERA_MOVES, GM_CALLER, checkArgs, commandById, commandForKey, describeCommands, driveCommand, keyName } from "./screen-commands.ts";
 export type { ArgKind, ArgSpec, CameraMove, CommandArgs, CommandKey, HelpPage, DriveCaller, DriveResult, Ran, ScreenCommand, ScreenSeat, SeatState, StarterId } from "./screen-commands.ts";

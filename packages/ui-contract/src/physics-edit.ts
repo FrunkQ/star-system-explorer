@@ -39,6 +39,9 @@ export function benchRef(scene: SystemScene, ws: Workspace, flow: string, doc?: 
     const w = subjects.find((s) => s.address === ws.selection && s.orbit && s.kind !== "star") ?? scene.subjects.find((s) => s.kind === "planet");
     if (w) return { ref: { flow, inputs: {}, world: { system: scene.system, body: w.address } }, label: w.label, thing: w.address };
   }
+  // CT1: any other flow, for the star or world selected in a real system: the kernel reads its inputs from what it knows.
+  const s = !scene.fixture && doc && !doc.inputs.some(givenByWorld) && scene.subjects.find((x) => x.address === ws.selection && (x.kind === "star" || x.orbit));
+  if (s) return { ref: { flow, inputs: {}, world: { system: scene.system, body: s.address } }, label: s.label, thing: s.address };
   return null;
 }
 

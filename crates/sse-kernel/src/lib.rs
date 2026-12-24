@@ -258,6 +258,9 @@ mod withdraw;
 mod withdraw_tests;
 #[cfg(test)]
 mod working_tests;
+mod world_chains;
+#[cfg(test)]
+mod world_chains_tests;
 mod world_stack;
 #[cfg(test)]
 mod world_stack_tests;
@@ -1162,6 +1165,7 @@ fn natural_kg(
     u.ensure_run(system, &sa)?;
     let r = inventory::read(
         &u.chronicle,
+        &u.seed,
         &sa,
         Some(&text),
         Some(&[kind.to_string()]),
@@ -1614,7 +1618,7 @@ impl<'r> NavAsk<'r> {
                     run: u.runs.get(*system),
                     ports,
                     air,
-                    seed: Some(&u.seed),
+                    seed: &u.seed,
                 }
             }
         }
@@ -1682,7 +1686,7 @@ impl Kernel {
         }
         u.ensure_run(system, &a)?;
         let s = sse_surface::settings();
-        let w = adopt::worlds_at(&u.chronicle, &a, at_s, u.runs.get(system), &s)?;
+        let w = adopt::worlds_at(&u.chronicle, &u.seed, &a, at_s, u.runs.get(system), &s)?;
         let b = w
             .bodies
             .iter()
@@ -1972,7 +1976,7 @@ impl Kernel {
         let key = a.to_string();
         u.ensure_run(&key, a)?;
         let s = sse_surface::settings();
-        let w = adopt::worlds_at(&u.chronicle, a, None, u.runs.get(&key), &s)?;
+        let w = adopt::worlds_at(&u.chronicle, &u.seed, a, None, u.runs.get(&key), &s)?;
         w.spec.ok_or_else(|| {
             err(
                 "no_star",
@@ -3270,10 +3274,22 @@ impl Kernel {
                 typed.insert(fi.name.clone(), v.clone());
                 continue;
             }
-            let spec = inputs
-                .get(&fi.name)
-                .ok_or_else(|| err("missing_input", format!("input {} is required", fi.name)))?;
             let dim = kinds[&fi.kind].dim;
+            let Some(spec) = inputs.get(&fi.name) else {
+                let missing = |m: String| err("missing_input", m);
+                let v = match world.get(&fi.kind) {
+                    Some(sse_flow::Val::Number(v)) => *v,
+                    // `known_of` says of what it has none.
+                    Some(_) => {
+                        let m = format!("{} is not known for this world", fi.kind);
+                        return Err(missing(m));
+                    }
+                    None => return Err(missing(format!("input {} is required", fi.name))),
+                };
+                let (q, source) = (Quantity::si(v, dim), SourceLabel::Resolved);
+                out.insert(fi.name.clone(), InputValue { q, source });
+                continue;
+            };
             let q = match &spec.unit {
                 Some(u) => units
                     .q(spec.value, u)
@@ -3292,14 +3308,47 @@ impl Kernel {
     /// for it: its climate conditions, built by the one function the weather
     /// reads (`body_conditions`), and the climate's name for that world and
     /// date. No world: nothing.
-    pub(crate) fn world_given(
+    ///
+    /// CT1: a number that `asked` (flows, each with the inputs it was given)
+    /// leaves out is the world's own fact, under the name a chain attached
+    /// to the world would read it by, so any flow can be run for any world.
+    pub(crate) fn world_given<'a>(
         &mut self,
         world: Option<&FlowWorld>,
         at_s: Option<i64>,
+        asked: impl IntoIterator<Item = (&'a str, &'a BTreeMap<String, InputSpec>)>,
     ) -> Result<WorldGiven, Response> {
         let Some(w) = world else {
             return Ok(WorldGiven::new());
         };
+        // A flow that is not in force yet (a draft of one) reads a climate.
+        let (mut climate, mut numbers) = (false, std::collections::BTreeSet::new());
+        for (flow, given) in asked {
+            match self.stack.as_ref().and_then(|(_, fs)| fs.get(flow)) {
+                None => climate = true,
+                Some(f) => {
+                    climate |= f.doc.inputs.iter().any(|i| !i.is_number());
+                    numbers.extend(
+                        f.doc
+                            .inputs
+                            .iter()
+                            .filter(|i| i.is_number() && !given.contains_key(&i.name))
+                            .map(|i| i.kind.clone()),
+                    );
+                }
+            }
+        }
+        let mut out = WorldGiven::new();
+        if let (false, Some(system), Some(body)) = (numbers.is_empty(), &w.system, &w.body) {
+            out = self.known_of(system, body, at_s, numbers)?;
+        }
+        if climate {
+            out.extend(self.climate_given(w, at_s)?);
+        }
+        Ok(out)
+    }
+
+    fn climate_given(&mut self, w: &FlowWorld, at_s: Option<i64>) -> Result<WorldGiven, Response> {
         let (c, epoch_myr): (sse_climate::Conditions, f64) = match (&w.fixture, &w.system, &w.body)
         {
             (Some(f), None, None) => (weather::fixture(f)?, 0.0),
@@ -3339,6 +3388,7 @@ impl Kernel {
         let scope: Address = scope
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
+        let sets = self.sets_around(&scope, at_s)?;
         let draft = match observe {
             None => None,
             Some(v) => Some(
@@ -3363,6 +3413,7 @@ impl Kernel {
         let mut state = u.chronicle.state_at(UniverseTime::seconds(at_s));
         // Paste support: withdrawn subjects are not in the scene.
         withdraw::drop_withdrawn(&mut state.facts);
+        world_chains::lay_over(&mut state.facts, &sets);
         // NM2: each subject's shown names, disclosed as `name.<layer>`.
         names::inject(&mut state, &self.observe.names, &u.seed, &u.root);
         // Authored tags out of the facts; rule tags from the stack.
@@ -3433,6 +3484,41 @@ impl Kernel {
             scene_hash: scene.hash().hex(),
             scene: serde_json::to_value(&scene).expect("scenes are plain data"),
         })
+    }
+
+    /// CT3: what the campaign's own chains set in the system `scope` is in.
+    /// A wider scope (a sector, the universe) reads the record as it is: its
+    /// systems are worked out when each is opened.
+    pub(crate) fn sets_around(
+        &mut self,
+        scope: &Address,
+        at_s: i64,
+    ) -> Result<world_chains::Sets, Response> {
+        if !world_chains::sets_any(|_| true) || self.universe.is_none() {
+            return Ok(world_chains::Sets::new());
+        }
+        let u = self.universe()?;
+        let mut system = None;
+        let mut up = Some(scope.clone());
+        while let Some(a) = up.filter(|a| a.segments().len() > u.root.segments().len()) {
+            up = a.parent();
+            if a.last().kind() == "sys" {
+                system = Some(a);
+            }
+        }
+        let Some(a) = system.filter(|a| u.root.contains(a)) else {
+            return Ok(world_chains::Sets::new());
+        };
+        let key = a.to_string();
+        u.ensure_run(&key, &a)?;
+        let at_s = (at_s != i64::MAX).then_some(at_s);
+        match world_chains::sets_of(&u.chronicle, &u.seed, &a, at_s, u.runs.get(&key)) {
+            // A system with no facts yet has nothing to set.
+            Err(Response::Error { code, .. }) if code == "unknown_system" => {
+                Ok(world_chains::Sets::new())
+            }
+            r => r,
+        }
     }
 
     /// `resolved_system`, outside `dispatch`: ops that resolve a system as

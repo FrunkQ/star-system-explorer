@@ -262,6 +262,8 @@ jobs:
       - run: node tests/ui/small-designer.e2e.mjs --screens ui-screens
       # Energy flow on the Body screen (track HF screen): the core history as a flow over the world's life.
       - run: node tests/ui/heat.e2e.mjs --screens ui-screens
+      # A chain of the GM's own on a threshold, a shipped chain's start changed, and Redo this world (track CT).
+      - run: node tests/ui/chains.e2e.mjs --screens ui-screens
       # Travelogues (TL4, GZ3): a postcard's Arrive by row, and its zoom in from the system on the chart room's own screens.
       - run: node tests/ui/travelogue.e2e.mjs --screens ui-screens/travelogue
       # Routes and the ride (TL2, TL3): the shutter keeps a followed ship's route, the back lists its events, the ride sweeps the screen's date.

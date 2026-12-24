@@ -196,6 +196,11 @@ pub struct AttachDoc {
     /// kind: `body.mass`, or `parent.body.mass` for what the thing circles.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reads: BTreeMap<String, String>,
+    /// CT3: a published kind to the fact of the thing it sets, in place of
+    /// the value the kernel works out (`body.albedo`). Only at the start
+    /// point where a world's facts are worked out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sets: BTreeMap<String, String>,
 }
 
 impl FlowDoc {

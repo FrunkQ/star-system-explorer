@@ -299,9 +299,11 @@
     { label: "Recent", entries: recentElsewhere.map((r, j) => ({ id: `recent:${j}`, label: placeWords(r) })) },
   ]);
 
-  // A phone's line scrolls sideways: the level in view is kept in sight.
+  // A phone's line scrolls sideways: the level in view is brought into sight when it changes, and only then. A scene
+  // read again at the same level leaves the line where the reader scrolled it, or a button moves from under their tap.
+  const levelNow = $derived(current?.level);
   $effect(() => {
-    const l = current?.level;
+    const l = levelNow;
     const nav = lineEl;
     if (!l || !nav || nav.scrollWidth <= nav.clientWidth + 1) return;
     const c = nav.querySelector<HTMLElement>(`.lv[data-level="${l}"]`);

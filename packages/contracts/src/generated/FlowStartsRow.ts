@@ -17,4 +17,18 @@ kernel_direct?: boolean,
 /**
  * The last run for the thing at each start point; none noted: empty.
  */
-ran?: Array<FlowRan>, };
+ran?: Array<FlowRan>, 
+/**
+ * CT3b: its starts as it ships, where the campaign has changed them.
+ */
+shipped?: Array<FlowStart>, 
+/**
+ * CT3b: what it gives at `world.resolved` is shown and nothing more; the
+ * kernel works the same quantities out itself.
+ */
+shown_only?: boolean, 
+/**
+ * CT3b: where a GM may not start it, by start point, with why. Asked of
+ * one flow only; a chain of one's own has none here.
+ */
+not_at?: { [key in string]: string }, };

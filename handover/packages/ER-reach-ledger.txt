@@ -153,3 +153,5 @@ untested transfer_propellant # outside the op table until 6 Dec 2026; its area c
 untested undo_known
 untested web_slice
 untested window_view
+quiet redo_world # drops what the kernel kept of a world and says so; the next read of it is gated on its own
+quiet starts_preview # says for how many things a changed start would run, asked of their facts: no physics number of its own

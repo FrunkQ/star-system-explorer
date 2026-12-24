@@ -3,10 +3,12 @@
 //! ([`doc_from`]), and attaches it to a start point and a kind of thing
 //! ([`attach`]). Whoever reaches that point then runs it ([`Kernel::run_own`])
 //! after the kernel's own flows, in id order: it reads any fact of the thing
-//! and publishes quantities of its own. It never writes over the kernel's.
+//! and publishes quantities of its own. CT3: one that starts when a world's
+//! facts are worked out may also set a fact of the world
+//! ([`crate::world_chains`]).
 
 use crate::ops::FactWords;
-use crate::protocol::{args, DerivedValue, OwnRow, OwnThing, Response, StartFact};
+use crate::protocol::{args, DerivedValue, OwnRow, OwnThing, Response, StartFact, StartsForRow};
 use crate::{err, Kernel};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
@@ -38,6 +40,7 @@ pub struct AttachTo<'a> {
     pub to: Option<&'a str>,
     pub reads: &'a BTreeMap<String, String>,
     pub when: Option<&'a Predicate>,
+    pub sets: &'a BTreeMap<String, String>,
 }
 
 /// The chain document of `form`, publishing quantities of its own named
@@ -203,9 +206,23 @@ pub fn attach(d: &mut FlowDoc, to: &AttachTo, said: &dyn Said) -> String {
     d.attach = Some(AttachDoc {
         to: thing.into(),
         reads: to.reads.clone(),
+        sets: to
+            .sets
+            .iter()
+            .map(|(k, fact)| {
+                let own = format!("{}.{k}", d.id);
+                let kind = if d.publishes.iter().any(|p| p.kind == own) {
+                    own
+                } else {
+                    k.clone()
+                };
+                (kind, fact.clone())
+            })
+            .collect(),
     });
+    let sets: Vec<String> = to.sets.values().map(|f| said.name(f)).collect();
     format!(
-        "{} starts: {}, for {}{}.",
+        "{} starts: {}, for {}{}{}.",
         d.id,
         starts::point(at).map_or(at.to_string(), |p| lower_first(p.words)),
         match thing {
@@ -215,6 +232,11 @@ pub fn attach(d: &mut FlowDoc, to: &AttachTo, said: &dyn Said) -> String {
         },
         to.when
             .map_or_else(String::new, |w| format!(", if {}", w.words(said))),
+        if sets.is_empty() {
+            String::new()
+        } else {
+            format!("; it sets {}", sets.join(" and "))
+        },
     )
 }
 
@@ -262,6 +284,36 @@ pub fn check(
             bad.push(format!("it has no input {name} to read a fact into"));
         }
     }
+    if !a.sets.is_empty() && d.starts.iter().any(|s| s.at != starts::WORLD_RESOLVED) {
+        bad.push(format!(
+            "it sets a fact of the thing, which a chain can do only from {}",
+            starts::WORLD_RESOLVED
+        ));
+    }
+    let mut set: BTreeMap<&str, &str> = BTreeMap::new();
+    for (kind, fact) in &a.sets {
+        if let Some(other) = set.insert(fact, kind) {
+            bad.push(format!("it sets {fact} twice, from {other} and {kind}"));
+        }
+        if !d.publishes.iter().any(|p| p.kind == *kind) {
+            bad.push(format!(
+                "it sets {fact} from {kind}, which it does not publish"
+            ));
+            continue;
+        }
+        let dim = match settable(fact, facts) {
+            Ok(dim) => dim,
+            Err(why) => {
+                bad.push(why);
+                continue;
+            }
+        };
+        if let Some(gives) = kinds.get(kind).map(|k| k.dim).filter(|g| *g != dim) {
+            bad.push(format!(
+                "it sets {fact}, which is [{dim}], from {kind}, which is [{gives}]"
+            ));
+        }
+    }
     for i in &d.inputs {
         if !i.is_number() {
             bad.push(format!(
@@ -298,6 +350,147 @@ pub fn check(
         }
     }
     bad
+}
+
+/// The dimension of a fact a chain may set, or why it may not.
+fn settable(fact: &str, facts: &FactTable) -> Result<sse_core::quantity::Dimension, String> {
+    if fact.starts_with("parent.") {
+        return Err(format!(
+            "it sets {fact}, a fact of what the thing circles; a chain sets facts of the thing it runs for"
+        ));
+    }
+    if fact.starts_with("system.") {
+        return Err(format!(
+            "it sets {fact}, which is the whole system's and not one thing's"
+        ));
+    }
+    facts
+        .get(fact)
+        .filter(|k| k.shape == FactShape::Number)
+        .and_then(|k| k.unit.as_deref())
+        .and_then(|u| sse_core::quantity::parse_unit(u).ok())
+        .map(|(_, dim)| dim)
+        .ok_or_else(|| format!("it sets {fact}, which is no number a world has"))
+}
+
+/// CT3: every fact two chains would set for one thing, naming both. One
+/// writer for each thing and fact, so which value stands is never a race.
+pub fn two_writers<'a>(docs: impl IntoIterator<Item = &'a FlowDoc>) -> Vec<String> {
+    let mut out = vec![];
+    let mut seen: Vec<(&str, &str, &str)> = vec![];
+    for d in docs {
+        let Some(a) = &d.attach else { continue };
+        for fact in a.sets.values() {
+            for (other, to, f) in &seen {
+                let both = THINGS[..4]
+                    .iter()
+                    .any(|k| runs_for(to, k) && runs_for(&a.to, k));
+                if f == fact && both {
+                    out.push(format!(
+                        "{other} and {} both set {fact} for the same thing; only one chain may set it",
+                        d.id
+                    ));
+                }
+            }
+        }
+        seen.extend(
+            a.sets
+                .values()
+                .map(|f| (d.id.as_str(), a.to.as_str(), f.as_str())),
+        );
+    }
+    out
+}
+
+/// Why the kernel's own flow `d` may not start at `at` (CT3b); `None`: it
+/// may. `shipped` are its starts as it ships. A start point asks for certain
+/// quantities and gives certain facts, so a flow goes back to where it ships
+/// starting, or to where a world's facts are worked out, where whatever it
+/// gives is shown beside them.
+pub fn may_start(d: &FlowDoc, shipped: &[StartDoc], at: &str, facts: &FactTable) -> Option<String> {
+    if shipped.iter().any(|s| s.at == at) {
+        return None;
+    }
+    let Some(point) = starts::point(at) else {
+        return Some(format!("{at:?} is no start point"));
+    };
+    if at != starts::WORLD_RESOLVED {
+        return Some(format!(
+            "nothing asks for what it gives {}",
+            lower_first(point.words)
+        ));
+    }
+    let missing: Vec<&str> = d
+        .inputs
+        .iter()
+        .filter(|i| {
+            !i.is_number()
+                || facts
+                    .get(bare(reads_as(&i.kind)))
+                    .is_none_or(|k| k.shape != FactShape::Number)
+        })
+        .map(|i| i.name.as_str())
+        .collect();
+    (!missing.is_empty()).then(|| {
+        format!(
+            "a world's facts do not hold its {}",
+            missing.join(", ").replace('_', " ")
+        )
+    })
+}
+
+/// Give the kernel's own flow other starts (CT3b), and say so in words, or
+/// say why not.
+pub fn restart(
+    d: &mut FlowDoc,
+    shipped: &[StartDoc],
+    to: Vec<StartDoc>,
+    facts: &FactTable,
+    said: &dyn Said,
+) -> Result<String, String> {
+    if d.attach.is_some() {
+        return Err(format!(
+            "{} is a chain of your own; attach it again to change what starts it",
+            d.id
+        ));
+    }
+    for s in &to {
+        if let Some(why) = may_start(d, shipped, &s.at, facts) {
+            return Err(format!("{} cannot start at {}: {why}", d.id, s.at));
+        }
+    }
+    let say = |of: &[StartDoc]| starts_words(of, said);
+    let line = format!(
+        "{} starts: {}. As shipped: {}.",
+        d.id,
+        say(&to),
+        say(shipped)
+    );
+    // A flow that says nothing of its starts keeps those it ships with, so
+    // "none" is said.
+    d.starts = if to.is_empty() {
+        vec![StartDoc::at(starts::ASKED)]
+    } else {
+        to
+    };
+    Ok(line)
+}
+
+/// A flow's starts in words.
+pub fn starts_words(of: &[StartDoc], said: &dyn Said) -> String {
+    if of.iter().all(|s| s.at == starts::ASKED) {
+        return "only when asked".into();
+    }
+    of.iter()
+        .map(|s| {
+            let at = starts::point(&s.at).map_or(s.at.clone(), |p| lower_first(p.words));
+            match &s.when {
+                Some(w) => format!("{at}, if {}", w.words(said)),
+                None => at,
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn lower_first(s: &str) -> String {
@@ -354,10 +547,59 @@ fn value_of(f: &StartFact, units: &sse_core::Units) -> Result<Value, Response> {
 }
 
 /// One thing a chain may run for: its facts, with its host's as `parent.*`.
-struct Thing {
-    id: String,
+pub(crate) struct Thing {
+    pub id: String,
     kind: String,
-    subject: Subject,
+    pub subject: Subject,
+    /// The facts of what its address is under: what a tag rule calls its
+    /// parent, as everywhere else tags are worked out.
+    pub under: BTreeMap<String, Value>,
+}
+
+const METALS: &str = "star.metallicity_z";
+
+/// The stars and worlds among a system's facts.
+pub(crate) fn things_in(facts: &crate::adopt::Facts) -> Vec<Thing> {
+    facts
+        .iter()
+        .filter(|(x, r)| matches!(x.last().kind(), "star" | "body") && r.contains_key("body.mass"))
+        .map(|(x, r)| {
+            let host = host_of(r);
+            let kind = kind_of(x, r, host.as_ref());
+            let mut subject = Subject {
+                address: Some(x.clone()),
+                ..with_host(r, host.and_then(|h| facts.get(&h)))
+            };
+            // Its age and its metals are its system's, as its light reads them.
+            if kind == "star" {
+                let of = |k: &str| x.parent().and_then(|p| facts.get(&p)?.get(k).cloned());
+                let own = &mut subject.facts;
+                if let Some(age) = of("system.age") {
+                    own.entry("system.age".into()).or_insert(age);
+                }
+                let z = of(METALS).unwrap_or(Value::Float(crate::adopt::DEFAULT_Z));
+                own.entry(METALS.into()).or_insert(z);
+            }
+            Thing {
+                id: x.to_string(),
+                kind,
+                subject,
+                under: x
+                    .parent()
+                    .and_then(|p| facts.get(&p).cloned())
+                    .unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
+/// What running the campaign's own chains needs beside the things.
+pub(crate) struct Bench<'a> {
+    pub flows: Vec<&'a Flow>,
+    pub packs: &'a BTreeMap<String, String>,
+    pub cx: Context<'a>,
+    pub said: &'a FactWords,
+    pub fictional: &'a std::collections::BTreeSet<String>,
 }
 
 impl Kernel {
@@ -383,11 +625,20 @@ impl Kernel {
             .as_ref()
             .ok_or_else(|| err("no_stack", "load a pack stack first"))?;
         // Nothing attached here: no system is read for it.
-        if !flows
-            .values()
-            .any(|f| f.doc.attach.is_some() && starts::declares(&f.doc, point.id))
-        {
+        if !flows.values().any(|f| runs_here(&f.doc, point.id)) {
             return Ok(Response::OwnChains { rows: vec![] });
+        }
+        // CT3: a system's chains at this point were run where its facts were
+        // worked out, as often as their own writes asked for.
+        if let (Some(s), None, starts::WORLD_RESOLVED) = (&system, &things, point.id) {
+            let a: Address = s.parse().map_err(|e| err("bad_address", format!("{e}")))?;
+            let mut rows = self.on_system_line(s, None, |ch, seed, run| {
+                crate::world_chains::rows(ch, seed, &a, at_s, run)
+            })?;
+            if let Some(t) = &thing {
+                rows.retain(|r| r.thing == *t);
+            }
+            return Ok(Response::OwnChains { rows });
         }
         let mut all = match (&system, things) {
             (Some(s), None) => self.things_of(s, at_s)?,
@@ -403,8 +654,160 @@ impl Kernel {
             all.retain(|x| x.id == *t);
         }
         Ok(Response::OwnChains {
-            rows: self.run_own(point.id, all)?,
+            rows: self.run_own(point.id, all),
         })
+    }
+
+    /// CT3b: which things a chain would start for with other starts.
+    pub(crate) fn starts_preview(
+        &mut self,
+        args::StartsPreview {
+            flow,
+            starts: to_try,
+            to,
+            sets,
+            system,
+            things,
+            at_s,
+        }: args::StartsPreview,
+    ) -> Result<Response, Response> {
+        if self.stack.is_none() {
+            return Err(err("no_stack", "load a pack stack first"));
+        }
+        let to_try = to_try
+            .into_iter()
+            .map(serde_json::from_value::<StartDoc>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| err("bad_request", format!("the start does not read: {e}")))?;
+        if let Some(t) = to.as_deref().filter(|t| !THINGS.contains(t)) {
+            return Err(err(
+                "bad_request",
+                format!("{t:?} is no kind of thing a chain runs for"),
+            ));
+        }
+        let mut all = match (&system, things) {
+            (Some(s), None) => self.things_of(s, at_s)?,
+            (None, Some(ts)) => self.things_given(&ts)?,
+            _ => {
+                return Err(err(
+                    "bad_request",
+                    "say which system, or give the things and their facts",
+                ))
+            }
+        };
+        let (_, flows) = self.stack.as_ref().expect("checked");
+        let table = self.facts();
+        let said = FactWords(table.clone());
+        let have = flows.get(&flow).map(|f| &f.doc);
+        let labels = |of: &[StartDoc]| {
+            of.iter()
+                .any(|s| s.when.as_ref().is_some_and(Predicate::reads_tags))
+        };
+        if labels(&to_try) || have.is_some_and(|d| labels(&d.starts)) {
+            crate::world_chains::label_with(
+                self.physics.stack(),
+                self.universe.as_ref().map(|u| &u.seed),
+                &mut all,
+            );
+        }
+        let own = have.and_then(|d| d.attach.as_ref()).map(|a| a.to.as_str());
+        let kind_then = to.as_deref().or(own).unwrap_or("any");
+        let mut rows = vec![];
+        for t in &mut all {
+            if !runs_for(kind_then, &t.kind) && !runs_for(own.unwrap_or(kind_then), &t.kind) {
+                continue;
+            }
+            // A shipped flow's conditions may read its own inputs by kind.
+            let mut lacks = None;
+            for i in have.iter().flat_map(|d| &d.inputs) {
+                let from = reads_as(&i.kind);
+                match t.subject.get(from).cloned() {
+                    Some(v) => {
+                        t.subject.facts.entry(i.kind.clone()).or_insert(v);
+                    }
+                    None if own.is_none() => {
+                        lacks.get_or_insert_with(|| {
+                            format!("{} is not known here", said.name(from))
+                        });
+                    }
+                    None => {}
+                }
+            }
+            let ask = |of: &[StartDoc]| -> Result<(), String> {
+                let mut why = None;
+                for s in of {
+                    // Whoever runs a shipped flow at this start asked its
+                    // condition of more than the facts: ask that again.
+                    let asked = starts::last_asked(&self.physics, &flow, &s.at, &t.id);
+                    if let (None, Some(l)) = (&asked, &lacks) {
+                        why.get_or_insert_with(|| l.clone());
+                        continue;
+                    }
+                    let mut subject = t.subject.clone();
+                    for (k, v) in asked.into_iter().flat_map(|a| a.facts) {
+                        subject.facts.insert(k, v);
+                    }
+                    let unmet = s
+                        .when
+                        .as_ref()
+                        .map_or_else(Vec::new, |w| w.unmet(&subject, &said));
+                    if unmet.is_empty() {
+                        return Ok(());
+                    }
+                    why.get_or_insert_with(|| unmet.join(" and "));
+                }
+                Err(why.unwrap_or_else(|| "it starts nowhere".into()))
+            };
+            let now = have
+                .is_some_and(|d| runs_for(own.unwrap_or("any"), &t.kind) && ask(&d.starts).is_ok());
+            let then = if runs_for(kind_then, &t.kind) {
+                ask(&to_try)
+            } else {
+                Err("it is not of that kind".into())
+            };
+            rows.push(StartsForRow {
+                thing: t.id.clone(),
+                now,
+                then: then.is_ok(),
+                held: then.err(),
+            });
+        }
+        let n = |f: &dyn Fn(&StartsForRow) -> bool| rows.iter().filter(|r| f(r)).count();
+        let (runs, starts, stops) = (
+            n(&|r| r.then),
+            n(&|r| r.then && !r.now),
+            n(&|r| r.now && !r.then),
+        );
+        let mut says = if have.is_none() {
+            format!("Starts for {runs} of {} here", rows.len())
+        } else if starts + stops == 0 {
+            format!("Starts for the same {runs} of {} here", rows.len())
+        } else {
+            let moved: Vec<String> = [("stops for", stops), ("starts for", starts)]
+                .iter()
+                .filter(|(_, n)| *n > 0)
+                .map(|(w, n)| format!("{w} {n}"))
+                .collect();
+            let moved = moved.join(", ");
+            format!(
+                "{}{}; then runs for {runs} of {} here",
+                moved[..1].to_uppercase(),
+                &moved[1..],
+                rows.len()
+            )
+        };
+        if !sets.is_empty() && runs > 0 {
+            let names: Vec<String> = sets.iter().map(|f| said.name(f)).collect();
+            let names = names.join(" and ");
+            says += &if system.is_some() {
+                format!("; sets {names} on {runs}")
+            } else {
+                // A page's own things: their facts are not the kernel's to set.
+                format!("; {names} is set only in a system of the universe, not in this sample")
+            };
+        }
+        says.push('.');
+        Ok(Response::StartsPreviewed { says, rows })
     }
 
     fn things_given(&self, ts: &[OwnThing]) -> Result<Vec<Thing>, Response> {
@@ -422,6 +825,11 @@ impl Kernel {
             .map(|t| Thing {
                 id: t.thing.clone(),
                 kind: t.kind.clone(),
+                under: t
+                    .parent
+                    .as_deref()
+                    .and_then(|p| facts.get(p).cloned())
+                    .unwrap_or_default(),
                 subject: with_host(
                     &facts[t.thing.as_str()],
                     t.parent.as_deref().and_then(|p| facts.get(p)),
@@ -438,78 +846,158 @@ impl Kernel {
         let facts = self.on_system_line(system, None, |ch, seed, run| {
             crate::adopt::facts_worked_out(ch, seed, &a, at_s, run)
         })?;
-        Ok(facts
-            .iter()
-            .filter(|(x, r)| {
-                matches!(x.last().kind(), "star" | "body") && r.contains_key("body.mass")
-            })
-            .map(|(x, r)| {
-                let host = host_of(r);
-                Thing {
-                    id: x.to_string(),
-                    kind: kind_of(x, r, host.as_ref()),
-                    subject: with_host(r, host.and_then(|h| facts.get(&h))),
-                }
+        Ok(things_in(&facts))
+    }
+
+    /// What the kernel knows of one star or world, for the quantity kinds
+    /// asked for: each read by the name an attached chain reads it by.
+    pub(crate) fn known_of(
+        &mut self,
+        system: &str,
+        thing: &str,
+        at_s: Option<i64>,
+        kinds: std::collections::BTreeSet<String>,
+    ) -> Result<crate::WorldGiven, Response> {
+        let t = self
+            .things_of(system, at_s)?
+            .into_iter()
+            .find(|t| t.id == thing)
+            .ok_or_else(|| {
+                err(
+                    "bad_request",
+                    format!("{thing} is not a star or world of {system}"),
+                )
+            })?;
+        Ok(kinds
+            .into_iter()
+            .map(|k| {
+                let v = t.subject.num(reads_as(&k));
+                let v = v.map_or(
+                    sse_flow::Val::Text("not known".into()),
+                    sse_flow::Val::Number,
+                );
+                (k, v)
             })
             .collect())
     }
 
-    /// Every attached chain at `at`, in id order, for each thing of its
-    /// kind: what it publishes, or why it did not start. A chain reads what
-    /// the chains before it published for the same thing.
-    fn run_own(&self, at: &'static str, mut things: Vec<Thing>) -> Result<Vec<OwnRow>, Response> {
+    fn run_own(&self, at: &'static str, mut things: Vec<Thing>) -> Vec<OwnRow> {
         let (stack, flows) = self.stack.as_ref().expect("a loaded stack");
-        let said = FactWords(self.facts());
-        let cx = Context {
-            atoms: &self.atoms,
-            kinds: &stack.kinds,
-            units: &stack.units,
-        };
-        let mut rows = vec![];
-        for (id, f) in flows.iter() {
-            let Some(a) = &f.doc.attach else { continue };
-            if !starts::declares(&f.doc, at) {
-                continue;
-            }
-            for t in things.iter_mut().filter(|t| runs_for(&a.to, &t.kind)) {
-                let mut row = OwnRow {
-                    flow: id.clone(),
-                    thing: t.id.clone(),
-                    inputs: f
-                        .doc
-                        .inputs
-                        .iter()
-                        .filter_map(|i| Some((i.name.clone(), t.subject.num(read_by(a, i))?)))
-                        .collect(),
-                    values: BTreeMap::new(),
-                    held: None,
-                };
-                match run_one(f, a, &row.inputs, at, &t.subject, &said, &cx) {
-                    Err(why) => row.held = Some(why),
-                    Ok(values) => {
-                        starts::note(id, at, &t.id);
-                        let pack = &stack.flows[id].pack;
-                        for (k, (q, validity, estimated)) in values {
-                            t.subject.facts.insert(k.clone(), Value::Float(q.value));
-                            row.values.insert(
-                                k.clone(),
-                                DerivedValue {
-                                    value: q.value,
-                                    dim: q.dim.to_string(),
-                                    validity,
-                                    fictional: stack.is_fictional(&k),
-                                    publisher: format!("{pack}/{id}@{}", f.doc.version),
-                                    estimated,
-                                },
-                            );
-                        }
+        let packs = stack
+            .flows
+            .iter()
+            .map(|(id, f)| (id.clone(), f.pack.clone()))
+            .collect();
+        run_over(
+            &Bench {
+                flows: flows.values().filter(|f| runs_here(&f.doc, at)).collect(),
+                packs: &packs,
+                cx: Context {
+                    atoms: &self.atoms,
+                    kinds: &stack.kinds,
+                    units: &stack.units,
+                },
+                said: &FactWords(self.facts()),
+                fictional: &stack.fictional_kinds,
+            },
+            at,
+            &mut things,
+            &mut |_, _| Before::Asks,
+        )
+    }
+}
+
+/// How a chain meets one thing, where the caller knows more than the facts.
+pub(crate) enum Before {
+    /// Its own condition decides.
+    Asks,
+    /// It has started for this thing already, so it runs.
+    Started,
+    /// It does not run for this thing, for this reason.
+    Held(String),
+}
+
+/// Whether [`run_over`] runs `d` at `at`: a chain attached there, or a
+/// shipped flow a GM starts where a world's facts are worked out, where the
+/// kernel itself asks no flow.
+pub(crate) fn runs_here(d: &FlowDoc, at: &str) -> bool {
+    (d.attach.is_some() || at == starts::WORLD_RESOLVED) && starts::declares(d, at)
+}
+
+/// Every chain of the bench, in the order given, for each thing of its
+/// kind: what it publishes, or why it did not start. A chain reads what the
+/// chains before it published for the same thing.
+pub(crate) fn run_over(
+    b: &Bench,
+    at: &'static str,
+    things: &mut [Thing],
+    before: &mut dyn FnMut(&Flow, &mut Thing) -> Before,
+) -> Vec<OwnRow> {
+    let mut rows = vec![];
+    // CT3b: a shipped flow a GM starts here runs for everything, and its
+    // inputs read their own facts.
+    let any = AttachDoc {
+        to: "any".into(),
+        reads: BTreeMap::new(),
+        sets: BTreeMap::new(),
+    };
+    for f in &b.flows {
+        let a = f.doc.attach.as_ref().unwrap_or(&any);
+        let id = &f.doc.id;
+        for t in things.iter_mut().filter(|t| runs_for(&a.to, &t.kind)) {
+            let kept = t.subject.facts.clone();
+            let how = before(f, t);
+            let mut row = OwnRow {
+                flow: id.clone(),
+                thing: t.id.clone(),
+                inputs: f
+                    .doc
+                    .inputs
+                    .iter()
+                    .filter_map(|i| Some((i.name.clone(), t.subject.num(read_by(a, i))?)))
+                    .collect(),
+                values: BTreeMap::new(),
+                held: None,
+                sets: BTreeMap::new(),
+            };
+            let ran = match how {
+                Before::Held(why) => Err(why),
+                how => run_one(
+                    f,
+                    a,
+                    &row.inputs,
+                    at,
+                    matches!(how, Before::Asks).then_some(&t.subject),
+                    b.said,
+                    &b.cx,
+                ),
+            };
+            t.subject.facts = kept;
+            match ran {
+                Err(why) => row.held = Some(why),
+                Ok(values) => {
+                    starts::note(id, at, &t.id);
+                    let pack = &b.packs[id];
+                    for (k, (q, validity, estimated)) in values {
+                        t.subject.facts.insert(k.clone(), Value::Float(q.value));
+                        row.values.insert(
+                            k.clone(),
+                            DerivedValue {
+                                value: q.value,
+                                dim: q.dim.to_string(),
+                                validity,
+                                fictional: b.fictional.contains(&k),
+                                publisher: format!("{pack}/{id}@{}", f.doc.version),
+                                estimated,
+                            },
+                        );
                     }
                 }
-                rows.push(row);
             }
+            rows.push(row);
         }
-        Ok(rows)
     }
+    rows
 }
 
 /// A thing's facts, with its host's beside them as `parent.*`.
@@ -524,12 +1012,13 @@ fn with_host(own: &BTreeMap<String, Value>, host: Option<&BTreeMap<String, Value
 type OwnValues = BTreeMap<String, (Quantity, String, Option<Vec<String>>)>;
 
 /// One chain for one thing: its values, or why it did not start, in words.
+/// `asks` is the thing its condition is asked of; none: it has started.
 fn run_one(
     f: &Flow,
     a: &AttachDoc,
     read: &BTreeMap<String, f64>,
     at: &str,
-    subject: &Subject,
+    asks: Option<&Subject>,
     said: &FactWords,
     cx: &Context,
 ) -> Result<OwnValues, String> {
@@ -546,13 +1035,15 @@ fn run_one(
             },
         );
     }
-    let v = starts::verdict(&f.doc, at, subject, said);
-    if v.gives.is_empty() {
-        return Err(v
-            .held
-            .into_values()
-            .next()
-            .unwrap_or_else(|| "it does not start here".into()));
+    if let Some(subject) = asks {
+        let v = starts::verdict(&f.doc, at, subject, said);
+        if v.gives.is_empty() {
+            return Err(v
+                .held
+                .into_values()
+                .next()
+                .unwrap_or_else(|| "it does not start here".into()));
+        }
     }
     let ev = f.eval(cx, &given).map_err(|e| e.to_string())?;
     Ok(f.published_kinds()

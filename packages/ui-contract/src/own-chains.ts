@@ -2,11 +2,12 @@
 // from a shipped flow or one block and attached to a start point by the draft change set (changes.ts), like any other
 // change to the physics. Whoever reaches a start point on screen calls `reachStart`; the kernel (`own_chains`) decides
 // which chains start for which things and works them out. What they gave is kept beside the scene, for the card.
-import { FACTS } from "../../contracts/src/generated/facts.ts";
+import { FACTS, factRow } from "../../contracts/src/generated/facts.ts";
 import type { ChangeItem } from "../../contracts/src/generated/ChangeItem.ts";
 import type { OwnRow } from "../../contracts/src/generated/OwnRow.ts";
 import type { OwnThing } from "../../contracts/src/generated/OwnThing.ts";
 import { draftOf, setDraft } from "./changes.ts";
+import { sayFact, sayNumber } from "./figures.ts";
 import { PAGE_BUILT } from "./flow-starts.ts";
 import { publishedSaid, type FlowDoc } from "./physics.ts";
 import type { AtomInfo, ViewSession } from "./session.ts";
@@ -73,6 +74,14 @@ export interface ChainAsk {
   /** Input name to the fact it reads. */
   reads?: Record<string, string>;
   when?: unknown;
+  /** CT3: a quantity it gives to the fact it sets, in place of the kernel's value (`world.resolved` only). */
+  sets?: Record<string, string>;
+}
+
+/** CT3b: other starts for a flow that ships, each a start point's id or `{at, when, gives}`. */
+export interface StartsAsk {
+  flow: string;
+  starts: unknown[];
 }
 
 export const CHAIN_THINGS = [
@@ -91,7 +100,7 @@ export function chainItems(a: ChainAsk): ChangeItem[] {
   const reads = Object.fromEntries(Object.entries(a.reads ?? {}).filter(([, f]) => f));
   return [
     ...(a.from ? [{ make: "chain", chain: { id: a.id, from: a.from } } as ChangeItem] : []),
-    { attach: a.id, starts: a.starts ?? PAGE_BUILT, to: a.to ?? "any", ...(Object.keys(reads).length ? { reads } : {}), ...(a.when ? { when: a.when } : {}) } as ChangeItem,
+    { attach: a.id, starts: a.starts ?? PAGE_BUILT, to: a.to ?? "any", ...(Object.keys(reads).length ? { reads } : {}), ...(a.when ? { when: a.when } : {}), ...(a.sets && Object.keys(a.sets).length ? { sets: a.sets } : {}) } as ChangeItem,
   ];
 }
 
@@ -99,8 +108,40 @@ export function chainItems(a: ChainAsk): ChangeItem[] {
 export function draftChain(ws: Workspace, a: ChainAsk): void {
   const d = draftOf(ws);
   const keep = d.items.filter((it) => !("attach" in it && it.attach === a.id) && !(a.from && "make" in it && it.chain?.id === a.id));
-  setDraft(ws, [...keep, ...chainItems(a)], d.said || (a.from ? `Made ${a.id.replace(/^local\./, "").replace(/-/g, " ")}` : `Changed what starts ${a.id}`));
+  setDraft(ws, [...keep, ...chainItems(a)], d.said || (a.from ? `Made ${chainWords(a.id)}` : `Changed what starts ${a.id}`));
 }
+
+export const startsItem = (a: StartsAsk): ChangeItem => ({ set: a.flow, starts: a.starts }) as ChangeItem;
+
+/** Put other starts for a shipped flow in the draft, in place of what the draft already says of them. */
+export function draftStarts(ws: Workspace, a: StartsAsk): void {
+  const d = draftOf(ws);
+  const keep = d.items.filter((it) => !("set" in it && it.set === a.flow && it.starts));
+  setDraft(ws, [...keep, startsItem(a)], d.said || `Changed what starts ${a.flow}`);
+}
+
+/** One fact a chain set, as the card says it. */
+export interface SetValue {
+  flow: string;
+  fact: string;
+  label: string;
+  /** "Set by your chain warm it, because mass above 1e24 kg; without it, 0.3." */
+  says: string;
+}
+export function setValues(rows: readonly OwnRow[], cls?: string): SetValue[] {
+  return rows.flatMap((r) =>
+    Object.entries(r.sets ?? {}).flatMap(([fact, s]) => {
+      if (!s) return [];
+      const row = factRow(fact);
+      const text = (v: number) => (row?.unit && row.unit !== "1" ? sayFact({ field: fact, value: v, unit: row.unit }, cls ?? "")?.text : undefined) ?? sayNumber(v);
+      const name = row?.describes ?? fact;
+      return [{ flow: r.flow, fact, label: `${name[0]!.toUpperCase()}${name.slice(1)}: ${text(s.value)}`, says: `Set by your chain ${chainWords(r.flow)}${s.because ? `, because ${s.because}` : ""}. ${s.was === undefined ? "Without it, not known." : `Without it, ${text(s.was)}.`}` }];
+    }),
+  );
+}
+
+/** A chain's name as a person says it. */
+export const chainWords = (id: string): string => id.replace(/^local\./, "").replace(/-/g, " ");
 
 /** The facts a number input may read, by name, with their words; `parent.` ones are of what the thing circles. */
 export const numberFacts = (): { id: string; words: string }[] =>

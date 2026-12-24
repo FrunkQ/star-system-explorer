@@ -7,7 +7,7 @@
 // given, or a change that would change nothing comes back in words. Accept
 // sends `set_known` (the same intent the "Known to" eye sends), as one event
 // with one undo for a list, or one per thing when what is inside each goes too.
-import { LANDMARKS, LANDMARK_WORDS, fieldLandmark, yearsToSeconds, type Intent, type KnownAudience, type KnownLandmark as Landmark, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
+import { LANDMARKS, LANDMARK_WORDS, fieldLandmark, knownAt, type Intent, type KnownAudience, type KnownLandmark as Landmark, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
 import type { Entry, OracTarget } from "./orac.ts";
 
 export interface RevealDraft {
@@ -39,10 +39,6 @@ const sentence = (t: string) => {
   const x = t.trim();
   return `${x[0]!.toUpperCase()}${x.slice(1)}${/[.!?]$/.test(x) ? "" : "."}`;
 };
-const at = (ws: Workspace) => {
-  const at_yr = ws.campaign_now_yr ?? ws.now_yr;
-  return { at_yr, at_s: String(yearsToSeconds(at_yr)) };
-};
 
 /** The intents accept sends: one set_known over a list, or one per thing with what is inside it. */
 export function revealIntents(d: RevealDraft, when: { at_yr: number; at_s: string }): Intent[] {
@@ -73,7 +69,7 @@ export function revealTarget(session: ViewSession, ws: Workspace, places: () => 
       const given = new Map(places().map((p) => [p.address, p.name]));
       const unknown = d.things.filter((t) => !given.has(t));
       if (unknown.length) return { problems: [`${unknown.join(", ")}: not among the things (need things); use their addresses exactly`] };
-      const when = at(ws);
+      const when = knownAt(ws);
       const before: RevealPlan["before"] = [];
       let label = d.audience;
       for (const address of [...new Set(d.things)]) {
@@ -96,7 +92,7 @@ export function revealTarget(session: ViewSession, ws: Workspace, places: () => 
       return `${label}: ${what}${list}${inside}.${from}${d.explain ? ` ${sentence(d.explain)}` : ""} Accept sends it as ${undo}; no fact changes, only who knows it.`;
     },
     async accept({ doc }) {
-      for (const i of revealIntents(doc, at(ws))) {
+      for (const i of revealIntents(doc, knownAt(ws))) {
         const r = await session.send(i);
         if (r.status !== "applied") return r.status === "refused" ? r.reason : r.status === "error" ? r.message : "waiting for approval";
       }

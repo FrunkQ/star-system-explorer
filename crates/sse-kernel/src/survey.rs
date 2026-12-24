@@ -252,7 +252,7 @@ pub(crate) fn resolve(
             at_s,
             run,
         } => {
-            let w = worlds_at(ch, system, at_s, run, &s)?;
+            let w = worlds_at(ch, seed, system, at_s, run, &s)?;
             let b = w
                 .bodies
                 .iter()

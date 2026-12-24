@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import { levelList, pinClock } from "./nav.mjs";
 import assert from "node:assert/strict";
-import { chromium, cli, collectErrors, serve, shooter } from "./harness.mjs";
+import { chromium, cli, collectErrors, serve, settled, shooter } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -114,6 +114,10 @@ try {
   assert.ok(box && box.x >= 15 && box.x + box.width <= 375, `the list fits the screen (${JSON.stringify(box)})`);
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `nothing runs off the side (${overflow}px)`);
+  // The line was scrolled to reach Find, and a scene read again at the same level leaves it there.
+  await settled(phone);
+  const find = await phone.locator(".place [data-picker-chip]").boundingBox();
+  assert.ok(find && find.x + find.width <= 390, `Find stays where it was scrolled to (${JSON.stringify(find)})`);
   await shot(phone, "picker-phone");
 
   assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "moving about writes nothing");

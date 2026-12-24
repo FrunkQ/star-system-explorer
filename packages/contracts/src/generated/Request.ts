@@ -49,7 +49,8 @@ changes?: boolean, } | { "op": "state_hash", scope?: string, at_s: bigint, } | {
 /**
  * RB7: the world a flow that reads a climate is asked for. Its
  * inputs of kind `climate.conditions` and `climate.key` are filled
- * from it, so `inputs` holds only the flow's numbers.
+ * from it, so `inputs` holds only the flow's numbers. A number left
+ * out of `inputs` is the world's own fact, where the kernel knows it.
  */
 world?: FlowWorld, 
 /**
@@ -105,7 +106,41 @@ thing?: string,
 /**
  * The date to read the system at; left out, its present.
  */
-at_s?: bigint, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
+at_s?: bigint, } | { "op": "starts_preview", 
+/**
+ * A flow of the stack, or the id of a chain not made yet.
+ */
+flow: string, 
+/**
+ * The starts to try, as a flow document writes them: a start point's
+ * id, or `{"at", "when", "gives"}`.
+ */
+starts: Array<unknown>, 
+/**
+ * For a chain of one's own, the kind of thing it is to run for;
+ * left out, the kind it has, or any.
+ */
+to?: string, 
+/**
+ * The facts it is to set, to say on how many things.
+ */
+sets?: Array<string>, 
+/**
+ * The system to read.
+ */
+system?: string, 
+/**
+ * The things themselves, for a system the kernel holds no record of.
+ */
+things?: Array<OwnThing>, 
+/**
+ * The date to read the system at; left out, its present.
+ */
+at_s?: bigint, } | { "op": "redo_world", 
+/**
+ * The star or world.
+ */
+world: string, } | { "op": "explain", flow: string, inputs: { [key in string]: InputSpec }, kind: string, 
 /**
  * RB7: as `derive`.
  */

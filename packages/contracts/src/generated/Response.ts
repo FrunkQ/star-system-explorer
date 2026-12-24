@@ -15,6 +15,7 @@ import type { Problem } from "./Problem";
 import type { SetReport } from "./SetReport";
 import type { StackAdopted } from "./StackAdopted";
 import type { StartPointRow } from "./StartPointRow";
+import type { StartsForRow } from "./StartsForRow";
 import type { TierDef } from "./TierDef";
 import type { ValueChange } from "./ValueChange";
 
@@ -50,7 +51,11 @@ held?: { [key in string]: string }, } | { "type": "flow_starts", points: Array<S
  * The fact an input of a kind reads by itself in a chain of one's
  * own, where it is not the kind's own name (CT2).
  */
-reads_as: { [key in string]: string }, } | { "type": "own_chains", rows: Array<OwnRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
+reads_as: { [key in string]: string }, } | { "type": "own_chains", rows: Array<OwnRow>, } | { "type": "starts_previewed", 
+/**
+ * "Stops for 2, starts for 1; then runs for 5 of 14."
+ */
+says: string, rows: Array<StartsForRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
 /**
  * The raw u64 as 16 hex digits (JSON numbers cannot hold it exactly).
  */
@@ -168,7 +173,11 @@ left?: number,
 /**
  * RO2: the record after the programs ran.
  */
-record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "world_redone", world: string, 
+/**
+ * How many kept results were dropped.
+ */
+dropped: number, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).

@@ -88,6 +88,9 @@ export interface ScreenSeat {
   runFlow(flow?: string): Promise<Ran>;
   /** Draft a physics chain of the campaign's own, or a new start for one; why not, in words. */
   startChain(a: import("./own-chains.ts").ChainAsk): Ran;
+  changeStarts(a: import("./own-chains.ts").StartsAsk): Ran;
+  /** CT4: drop what is kept of a world, so it is worked out from the start again; why not, in words. */
+  redoWorld(world?: string): Promise<Ran>;
   focus(what: "ruler" | "chart"): void;
   /** Look at a date typed loosely in the ruler's calendar (chart-grammar `readDate`); why not, in words. */
   lookAtDate(when: string): Ran;
@@ -295,10 +298,12 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
       pick("to", CHAIN_THINGS.map((t) => t[0]), "The kind of thing it runs for.", { optional: true }),
       text("reads", "Which fact feeds each input, where that is not its own: mass=parent.body.mass, radius=body.radius.", { optional: true }),
       text("when", "A condition over its facts, as JSON; left out: always.", { optional: true }),
+      text("sets", "Which fact each quantity it gives sets, in place of the kernel's value, from world.resolved: albedo=body.albedo.", { optional: true }),
     ],
     why: (st) => (st.desk === "build" ? null : "The physics is changed on the Edit desk"),
     run: (s, a) => {
-      const reads = Object.fromEntries((opt(a, "reads") ?? "").split(",").flatMap((x) => (x.includes("=") ? [x.split("=").map((y) => y.trim()) as [string, string]] : [])));
+      const pairs = (k: string) => Object.fromEntries((opt(a, k) ?? "").split(",").flatMap((x) => (x.includes("=") ? [x.split("=").map((y) => y.trim()) as [string, string]] : [])));
+      const [reads, sets] = [pairs("reads"), pairs("sets")];
       let when: unknown;
       try {
         when = opt(a, "when") ? JSON.parse(opt(a, "when")!) : undefined;
@@ -306,7 +311,29 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
         return "The condition does not read as JSON";
       }
       const from = opt(a, "from");
-      return s.startChain({ id: chainId(str(a, "chain")), ...(from ? { from } : {}), ...(opt(a, "starts") ? { starts: opt(a, "starts")! } : {}), ...(opt(a, "to") ? { to: opt(a, "to")! } : {}), reads, ...(when ? { when } : {}) });
+      return s.startChain({ id: chainId(str(a, "chain")), ...(from ? { from } : {}), ...(opt(a, "starts") ? { starts: opt(a, "starts")! } : {}), ...(opt(a, "to") ? { to: opt(a, "to")! } : {}), reads, ...(when ? { when } : {}), ...(Object.keys(sets).length ? { sets } : {}) });
+    },
+  },
+  {
+    id: "redo_world",
+    words: "Work a star or world out from the start again, instead of showing what was kept of it. Its facts and the campaign stay as they are, so the same physics gives the same world; it can take tens of seconds.",
+    args: [text("world", "Its address; left out: the one selected.", { optional: true })],
+    why: (st) => (st.desk === "build" ? null : "A world is worked out again from the Edit desk"),
+    run: (s, a) => s.redoWorld(opt(a, "world")),
+  },
+  {
+    id: "change_starts",
+    words: "Draft other starts for a physics flow that ships: the same start point with another condition, or where a world's facts are worked out. Nothing changes until the draft is adopted, and undoing it gives the shipped starts back.",
+    args: [text("flow", "The flow's id."), text("starts", 'Its starts, as a JSON list: a start point\'s id, or {"at": id, "when": condition, "gives": [kinds]}.')],
+    why: (st) => (st.desk === "build" ? null : "The physics is changed on the Edit desk"),
+    run: (s, a) => {
+      let starts: unknown;
+      try {
+        starts = JSON.parse(str(a, "starts"));
+      } catch {
+        return "The starts do not read as JSON";
+      }
+      return Array.isArray(starts) ? s.changeStarts({ flow: str(a, "flow"), starts }) : "The starts are a list";
     },
   },
   { id: "focus_ruler", words: "Put the keyboard on the time ruler.", args: [], keys: [{ key: "t" }], run: (s) => s.focus("ruler") },

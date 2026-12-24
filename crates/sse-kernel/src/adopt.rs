@@ -41,6 +41,7 @@ pub const DEFAULT_Z: f64 = sse_formation::hurley::Z_SUN;
 pub const MAX_TILES: usize = 24;
 
 pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+use crate::world_chains::Sets;
 
 fn f(x: f64) -> Value {
     Value::Float(x)
@@ -1867,14 +1868,32 @@ pub(crate) struct Worlds {
     /// (the spec's age before the clock moved it): where its life line is
     /// anchored (TP11).
     pub measured_myr: Option<f64>,
+    /// What the campaign's own chains set in `facts` (CT3).
+    pub sets: Sets,
 }
 
+/// A system's worlds at a date, with what the campaign's own chains set in
+/// them (CT3): the one door every reader of a system's worlds takes.
 pub(crate) fn worlds_at(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    s: &sse_surface::SurfaceSettings,
+) -> Result<Worlds, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    worlds_with(ch, system, at_s, run, s, &sets)
+}
+
+/// [`worlds_at`] with the values in `sets` laid over the record's.
+fn worlds_with(
     ch: &Chronicle,
     system: &Address,
     at_s: Option<i64>,
     run: Option<&SystemRun>,
     s: &sse_surface::SurfaceSettings,
+    sets: &Sets,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
     // Once the one clock has moved this system (its own age shift, or campaign
@@ -1883,7 +1902,7 @@ pub(crate) fn worlds_at(
     let moved =
         crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
     let present_s = match at_s {
-        None if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
+        None if moved => worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
             .spec
             .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
@@ -1892,12 +1911,13 @@ pub(crate) fn worlds_at(
     let mut st = ch.state_at(UniverseTime::seconds(at_s));
     // Paste support: a withdrawn body (or system) is not there.
     crate::withdraw::drop_withdrawn(&mut st.facts);
-    let facts: Facts = st
+    let mut facts: Facts = st
         .facts
         .iter()
         .filter(|(a, _)| system.contains(a))
         .map(|(a, r)| (a.clone(), r.clone()))
         .collect();
+    crate::world_chains::lay_over(&mut facts, sets);
     if facts.is_empty() {
         return Err(err(
             "unknown_system",
@@ -1982,6 +2002,7 @@ pub(crate) fn worlds_at(
         at_s,
         shift_gyr,
         measured_myr,
+        sets: sets.clone(),
     })
 }
 
@@ -2632,7 +2653,7 @@ pub(crate) fn body_result(
     let head = key.split('.').next().unwrap_or("");
     let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
         let s = sse_surface::settings();
-        let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
+        let Worlds { bodies, .. } = worlds_at(ch, seed, system, None, run, &s)?;
         let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
             return Ok(serde_json::Value::Null);
         };
@@ -2752,6 +2773,7 @@ fn work_out_facts(
             }
         }
     }
+    states(bodies, envelopes, spec.as_ref(), facts);
     // TX3: the system's meteoroid dust, by distance from the star, and
     // what reaches each world. Read after the star is aged to the date.
     let dust = crate::dust::system_dust(run, spec.as_ref(), facts, bodies);
@@ -2759,6 +2781,61 @@ fn work_out_facts(
         crate::dust::world_facts(d, facts, bodies);
     }
     dust
+}
+
+/// The true or false states the engines branch on, as facts of each world
+/// (chain triggers design 6.6), read where the engines read them, so the fact
+/// is what the physics used and never a second opinion.
+fn states(
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    spec: Option<&SystemSpec>,
+    facts: &mut Facts,
+) {
+    for (b, e) in bodies.iter().zip(envelopes) {
+        let host = facts
+            .get(&b.address)
+            .and_then(|r| r.get("orbit.host"))
+            .cloned();
+        // The rule the body view goes by: the primary, or a companion star.
+        let host_is_star = host
+            .as_ref()
+            .and_then(as_text)
+            .and_then(|h| h.parse::<Address>().ok())
+            .is_some_and(|h| {
+                h.last().kind() == "star" || spec.is_some_and(|s| s.star_address == h.to_string())
+            });
+        let row = facts.entry(b.address.clone()).or_default();
+        let field = row
+            .get("body.magnetic_moment")
+            .and_then(as_f64)
+            .is_some_and(|x| x > 0.0);
+        let ground = e.kind != "cloud-deck";
+        // A world whose turn is known is locked when it turns once an orbit
+        // (Mercury, three turns in two, is not); the time tides take to lock
+        // it speaks for the rest.
+        let locked = match (b.spin_hours, &b.orbit) {
+            (Some(h), Some(o)) if h != 0.0 => {
+                let (days, _) =
+                    sse_surface::starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
+                (h.abs() / 24.0 - days).abs() < 0.02 * days
+            }
+            _ => e.locked,
+        };
+        for (k, on) in [
+            ("spin.host_locked", locked),
+            ("spin.star_locked", locked && host_is_star),
+            ("surface.present", ground),
+            ("surface.has_sea", ground && b.oceans > 0.0),
+            ("field.present", field),
+        ] {
+            row.insert(k.to_string(), Value::Bool(on));
+        }
+        match host.filter(|_| locked) {
+            Some(h) => row.insert("spin.locked_to".to_string(), h),
+            None => row.remove("spin.locked_to"),
+        };
+    }
 }
 
 impl Worlds {
@@ -2782,11 +2859,26 @@ pub(crate) fn facts_worked_out(
     at_s: Option<i64>,
     run: Option<&SystemRun>,
 ) -> Result<Facts, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    Ok(facts_with(ch, seed, system, at_s, run, &sets)?.0)
+}
+
+/// [`facts_worked_out`] with the values in `sets` laid over the record's,
+/// and the date they are read at.
+pub(crate) fn facts_with(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    sets: &Sets,
+) -> Result<(Facts, i64), Response> {
     let s = sse_surface::settings();
-    let mut w = worlds_at(ch, system, at_s, run, &s)?;
+    let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
     let envelopes = envelopes_of(&s, &w.bodies);
     work_out_facts(&s, seed, &mut w, &envelopes, run);
-    Ok(w.facts)
+    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
+    Ok((w.facts, now_s))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2806,7 +2898,7 @@ pub(crate) fn resolved_system(
         ));
     }
     let s = sse_surface::settings();
-    let mut w = worlds_at(ch, system, at_s, run, &s)?;
+    let mut w = worlds_at(ch, seed, system, at_s, run, &s)?;
     // PQ0: a read for tiles alone answers with the tiles and refusals only.
     // The full answer below also builds every world's facts and surface
     // record (about 7 MB of reply on the sample Sol) before its first tile.
@@ -2827,6 +2919,7 @@ pub(crate) fn resolved_system(
         facts,
         at_s,
         shift_gyr,
+        sets,
         ..
     } = w;
     let season_spec = spec.clone();
@@ -2887,7 +2980,8 @@ pub(crate) fn resolved_system(
             Err(why) => refused.push(refusal(tr, why)),
         }
     }
-    let evidence = evidence_of(ch, system, at_s);
+    let mut evidence = evidence_of(ch, system, at_s);
+    crate::world_chains::mark(&mut evidence, &sets);
     let facts_json: serde_json::Map<String, serde_json::Value> = facts
         .iter()
         .map(|(a, r)| {

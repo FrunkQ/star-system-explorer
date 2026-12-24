@@ -111,8 +111,9 @@ pub fn point(id: &str) -> Option<&'static StartPoint> {
 }
 
 /// Why a flow's declared starts are not good ones, in words. `known` says
-/// whether a name is a fact.
-pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool) -> Vec<String> {
+/// whether a name is a fact. `shipped`: the flow is a base pack's, whose
+/// starts may never read a label (design 6.5); a user's or a mod's may.
+pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool, shipped: bool) -> Vec<String> {
     let mut out = vec![];
     let mut given: BTreeSet<(&str, &str)> = BTreeSet::new();
     for s in &doc.starts {
@@ -123,7 +124,7 @@ pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool) -> Vec<String> {
                 s.at,
                 ids.join(", ")
             ));
-        } else if s.at == ASKED {
+        } else if s.at == ASKED && (shipped || doc.starts.len() > 1 || s.when.is_some()) {
             out.push("a flow that runs only when asked declares no start point".into());
         }
         for k in &s.gives {
@@ -140,9 +141,9 @@ pub fn problems(doc: &FlowDoc, known: &dyn Fn(&str) -> bool) -> Vec<String> {
             }
         }
         if let Some(w) = &s.when {
-            if w.reads_tags() {
+            if shipped && w.reads_tags() {
                 out.push(format!(
-                    "its start at {} reads a tag; physics starts on facts only",
+                    "its start at {} reads a class or a tag; the physics that ships starts on facts only",
                     s.at
                 ));
             }
@@ -167,6 +168,12 @@ fn gives<'a>(doc: &'a FlowDoc, s: &'a sse_flow::StartDoc) -> Vec<&'a str> {
     } else {
         s.gives.iter().map(String::as_str).collect()
     }
+}
+
+/// Whether `pack` is one of the base packs, whose physics never starts on a
+/// class or a tag.
+pub fn is_base_pack(pack: &str) -> bool {
+    pack.starts_with("sse.")
 }
 
 /// Whether a flow declares `at`.
@@ -276,6 +283,12 @@ pub fn started(
         })
         .ok_or_else(|| format!("no flow starts at {at} and publishes {kind}"))?
         .clone();
+    // The stack in force has the flow and starts it elsewhere: its start is
+    // honoured, so here it gives nothing. A pack from before starts says
+    // nothing of them, and its flow starts as the shipped one does.
+    if let Some(f) = p.flows().get(&doc.id).filter(|f| !f.doc.starts.is_empty()) {
+        return Ok(held(f.clone(), atoms));
+    }
     let id = doc.id.clone();
     let flow = Flow::compile_with(
         doc,
@@ -328,6 +341,7 @@ impl Started {
         for (k, v) in facts {
             subject.facts.insert((*k).into(), Value::Float(*v));
         }
+        note_asked(&doc.id, self.at, thing, &subject);
         let verdict = verdict(doc, self.at, &subject, &ById);
         if verdict.gives.is_empty() {
             return Ok(Run { ev: None, verdict });
@@ -390,6 +404,54 @@ type Key = (String, &'static str, String);
 pub(crate) struct Notes {
     ran: BTreeMap<Key, Ran>,
     fresh: Vec<Key>,
+    /// What each flow's condition was last asked of: a caller at a start
+    /// point knows more of a thing than its facts say.
+    asked: BTreeMap<Key, Subject>,
+}
+
+/// Carry a stack's notes to the one that takes its place: results worked out
+/// before are kept across a load, so a flow may not be asked again under
+/// the new one. A run is carried where the flow is the same one still.
+pub fn carry(from: &Physics, to: &Physics) {
+    let n = from.ran.lock().expect("notes lock");
+    let (old, new) = (from.flows(), to.flows());
+    let mut out = to.ran.lock().expect("notes lock");
+    for (k, v) in &n.asked {
+        if new.contains_key(&k.0) {
+            out.asked.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+    for (k, v) in &n.ran {
+        let doc = |f: &BTreeMap<String, Flow>| f.get(&k.0).map(|f| f.doc.clone());
+        if v.at_s.is_some() && doc(old).is_some_and(|d| doc(new) == Some(d)) {
+            out.ran.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+}
+
+/// Note what `flow`'s condition is asked of at `at` for `thing`.
+pub fn note_asked(flow: &str, at: &'static str, thing: &str, subject: &Subject) {
+    let Some(p) = now().filter(|_| !thing.is_empty()) else {
+        return;
+    };
+    let mut n = p.ran.lock().expect("notes lock");
+    if n.asked.len() >= MOST_NOTES {
+        n.asked.pop_first();
+    }
+    n.asked
+        .insert((flow.to_string(), at, thing.to_string()), subject.clone());
+}
+
+/// What a flow's condition was last asked of at `at` for `thing` under `p`:
+/// for a report that asks another condition in its place, never for physics.
+pub fn last_asked(p: &Physics, flow: &str, at: &str, thing: &str) -> Option<Subject> {
+    let at = point(at)?.id;
+    p.ran
+        .lock()
+        .expect("notes lock")
+        .asked
+        .get(&(flow.to_string(), at, thing.to_string()))
+        .cloned()
 }
 
 /// Note that `flow` ran at `at` for `thing`, under the physics in force.
