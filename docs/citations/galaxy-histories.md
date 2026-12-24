@@ -56,6 +56,8 @@ on them is built. That package's row then goes into the area file it belongs to,
 | Harris 1996, 2010 edition | doi:10.1086/118116 | verified (metadata) | Crossref: Harris 1996 AJ 112 1487 |
 | Chandrasekhar 1943 | doi:10.1086/144517 | verified (metadata) | Crossref: Chandrasekhar 1943 ApJ 97 255 |
 | Gunn and Gott 1972 | doi:10.1086/151605 | verified (metadata) | Crossref: Gunn 1972 ApJ 176 1 |
+| Toomre and Toomre 1972 | doi:10.1086/151823 | unverified by Crossref | ApJ 178 623, tails and bridges as test orbits (`tails.rs`, GH6) |
+| D'Onghia et al. 2010 | doi:10.1088/0004-637X/725/1/353 | read in full | ApJ 725 353; tail lengths 50 to 100 kpc after Hibbard and Mihos 1995 |
 | Lynds and Toomre 1976 | doi:10.1086/154730 | verified (metadata) | Crossref: Lynds 1976 ApJ 209 382 |
 | Blumenthal et al. 1986 | doi:10.1086/163867 | verified (metadata) | Crossref: Blumenthal 1986 ApJ 301 27 |
 | Toth and Ostriker 1992 | doi:10.1086/171185 | verified (metadata) | Crossref: Toth 1992 ApJ 389 5 |

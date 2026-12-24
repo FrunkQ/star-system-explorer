@@ -63,6 +63,7 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_surface::measured::GroundTable>(&["real_ground"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
+    read::<sse_cosmos::tails::TailParams>(&["galaxy_tails"], false),
     read::<crate::tech::Tech>(&["tech"], false),
     read::<sse_physics::repeat::Repeats>(&[sse_physics::repeat::KEY], false),
     read::<sse_nav::build::ShipParts>(

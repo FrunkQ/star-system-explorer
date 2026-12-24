@@ -7,6 +7,7 @@ use crate::gh3_tests::{fed, haloes, world};
 use crate::infall::OrbitParams;
 use crate::remains::RemainsParams;
 use crate::rings::RingParams;
+use crate::tails::TailParams;
 
 /// Over 200 galaxies of four masses, the label read from the heavy members
 /// alone is the full history's, and so is the hit that names it.
@@ -22,13 +23,14 @@ fn the_far_label_is_the_full_one() {
             let hs = haloes(&w, "ge7b");
             crate::feed::with_remains(
                 &mut f,
+                &w.c,
                 &GalaxyParams::default(),
                 &OrbitParams::default(),
                 &RingParams::default(),
                 &RemainsParams::default(),
                 hs.seed,
             );
-            let full = read(&f.galaxy, now);
+            let full = read(&f.galaxy, &sse_physics::read::<TailParams>(), now);
             let g = heavy(
                 &w.c,
                 &hs,
@@ -43,7 +45,7 @@ fn the_far_label_is_the_full_one() {
                 now,
             )
             .unwrap();
-            let far = read(&g, now);
+            let far = read(&g, &sse_physics::read::<TailParams>(), now);
             // One right at the edge of showing may fall either side of it.
             let edge = |a: &Aftermath| a.torn.iter().any(|t| t.share < 1.25 * SEEN_SHARE);
             if !edge(&far) && !edge(&full) {

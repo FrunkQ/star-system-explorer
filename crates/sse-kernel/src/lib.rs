@@ -101,6 +101,8 @@ mod galaxy_ink_tests;
 mod galaxy_light;
 #[cfg(test)]
 mod galaxy_light_tests;
+#[cfg(test)]
+mod galaxy_tails_tests;
 mod giant_colour;
 mod glow;
 mod ground;

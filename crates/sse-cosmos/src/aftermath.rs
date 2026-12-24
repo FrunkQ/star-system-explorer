@@ -16,6 +16,7 @@ use crate::galaxy::{Galaxy, GalaxyParams};
 use crate::haloes::{Halo, Haloes};
 use crate::infall::OrbitParams;
 use crate::patch::gyr_of;
+use crate::tails::TailParams;
 use serde::Serialize;
 use sse_core::math as m;
 use sse_core::time::Instant as UniverseTime;
@@ -29,8 +30,9 @@ pub const SEEN_STRENGTH: f64 = 0.3;
 
 /// What a galaxy looks like from afar after its collisions, the rarest and
 /// plainest first: the first of these whose mark is strong enough names it.
-const LABELS: [(&str, &str); 5] = [
+const LABELS: [(&str, &str); 6] = [
     ("ring", "ring"),
+    ("tail", "tails"),
     ("burst_knots", "starburst"),
     ("shell", "shells"),
     ("stream", "torn dwarf"),
@@ -67,7 +69,7 @@ pub struct Torn {
 /// A galaxy's label at a time, and the live marks a far picture draws.
 #[derive(Clone, PartialEq, Debug, Default, Serialize)]
 pub struct Aftermath {
-    /// `ring`, `starburst`, `shells`, `torn dwarf`, `merger remnant` or
+    /// `ring`, `tails`, `starburst`, `shells`, `torn dwarf`, `merger remnant` or
     /// `quiet`.
     pub label: String,
     /// The strongest live mark of each kind in `LABELS`, as it began and
@@ -76,6 +78,12 @@ pub struct Aftermath {
     /// Torn companions that show, the plainest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub torn: Vec<Torn>,
+    /// Discs a heavy companion has pulled apart (GH6), in the same form: from
+    /// the companion, or the host itself (`from` is `host`); each a
+    /// `tail`, or a `bridge` where most of it lies towards the other galaxy.
+    /// A companion already in `torn` is not told twice.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tails: Vec<Torn>,
 }
 
 /// Stars over the sky from above, at each blob's own middle.
@@ -161,12 +169,63 @@ fn torn(g: &Galaxy, at: UniverseTime) -> Vec<Torn> {
     out
 }
 
+/// The tails and bridges that show at a date.
+fn tails(g: &Galaxy, tp: &TailParams, told: &[Torn], at: UniverseTime) -> Vec<Torn> {
+    let (host, disc) = (g.now.stars, g.now.disc_kpc);
+    let Some(a) = g.assembled.as_ref().filter(|_| host > 0.0 && disc > 0.0) else {
+        return vec![];
+    };
+    let middle = host / (2.0 * m::PI * disc * disc);
+    let mut out = vec![];
+    for mt in crate::tails::meetings(g, tp, Some(gyr_of(at))) {
+        let s = &a.satellites[mt.with];
+        let twice = told.iter().any(|t| t.from == s.from);
+        for sheet in mt.sheets.iter().filter(|d| !(d.arriving && twice)) {
+            let all = sheet.blobs(s, gyr_of(at));
+            let on: Vec<_> = all.iter().collect();
+            let share = thickest(&on) / middle;
+            if share < SEEN_SHARE {
+                continue;
+            }
+            let few = on.len().div_ceil(MOST_BLOBS);
+            let spokes = on.chunk_by(|a, b| a.strand == b.strand);
+            let bridge: f64 = on
+                .iter()
+                .filter(|b| b.kind == "bridge")
+                .map(|b| b.stars)
+                .sum();
+            let stars: f64 = on.iter().map(|b| b.stars).sum();
+            out.push(Torn {
+                from: if sheet.arriving {
+                    s.from.clone()
+                } else {
+                    "host".to_string()
+                },
+                kind: if bridge > 0.5 * stars {
+                    "bridge"
+                } else {
+                    "tail"
+                },
+                share,
+                blobs: spokes
+                    .flat_map(|c| c.chunks(few))
+                    .map(|b| together(b, host))
+                    .collect(),
+            });
+        }
+    }
+    out.sort_by(|a, b| b.share.total_cmp(&a.share));
+    out
+}
+
 /// The label of a galaxy at a date, and what a far picture of it draws.
-pub fn read(g: &Galaxy, at: UniverseTime) -> Aftermath {
+pub fn read(g: &Galaxy, tp: &TailParams, at: UniverseTime) -> Aftermath {
     let marks = g.assembled.as_ref().map_or(&[][..], |a| &a.marks);
     let left = |m: &Mark| m.strength_at(gyr_of(at));
+    let torn = torn(g, at);
     let mut out = Aftermath {
-        torn: torn(g, at),
+        tails: tails(g, tp, &torn, at),
+        torn,
         ..Aftermath::default()
     };
     let shows = |kind: &str| out.torn.first().is_some_and(|t| t.kind == kind);
@@ -177,6 +236,7 @@ pub fn read(g: &Galaxy, at: UniverseTime) -> Aftermath {
             .filter(|m| m.kind == kind)
             .max_by(|a, b| left(a).total_cmp(&left(b)));
         let named = match kind {
+            "tail" => !out.tails.is_empty(),
             "shell" => shells,
             "stream" => dwarf,
             _ => best.is_some_and(|m| left(m) >= SEEN_STRENGTH),
@@ -235,8 +295,8 @@ pub fn heavy(
         members,
         arrivals,
         galaxy,
-        host: pull,
+        host: std::sync::Arc::new(pull),
     };
-    crate::feed::with_remains(&mut fed, gp, op, with.rings, with.remains, hs.seed);
+    crate::feed::with_remains(&mut fed, c, gp, op, with.rings, with.remains, hs.seed);
     Ok(fed.galaxy)
 }

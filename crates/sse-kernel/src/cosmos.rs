@@ -225,8 +225,9 @@ fn aftermath_of(
     };
     let now = sse_core::time::Instant::seconds(present_s());
     let sats = &cp.sky.satellites;
+    let tails = sse_physics::read::<sse_cosmos::tails::TailParams>();
     let a = match &whole {
-        Some(g) => sse_cosmos::aftermath::read(g, now),
+        Some(g) => sse_cosmos::aftermath::read(g, &tails, now),
         None => sse_cosmos::aftermath::read(
             &sse_cosmos::aftermath::heavy(
                 c,
@@ -242,19 +243,22 @@ fn aftermath_of(
                 now,
             )
             .map_err(|e| err("bad_address", e))?,
+            &tails,
             now,
         ),
     };
     let mut out = serde_json::to_value(&a).map_err(|e| err("internal", e.to_string()))?;
     // Ten numbers a blob, four figures each: this is read for a screen of
     // galaxies at once.
-    for (t, o) in a.torn.iter().enumerate() {
+    let torn = a.torn.iter().enumerate().map(|o| ("torn", o));
+    let tails = a.tails.iter().enumerate().map(|o| ("tails", o));
+    for (list, (t, o)) in torn.chain(tails) {
         let rows = o.blobs.iter().map(|(x, c, s)| {
             let row = x.iter().chain(c).chain([s]);
             row.map(|v| crate::galaxy_light::four_figures(*v))
                 .collect::<Vec<f64>>()
         });
-        out["torn"][t]["blobs"] = serde_json::json!(rows.collect::<Vec<_>>());
+        out[list][t]["blobs"] = serde_json::json!(rows.collect::<Vec<_>>());
     }
     out["address"] = serde_json::json!(h.address);
     Ok(out)
@@ -286,6 +290,7 @@ pub(crate) fn fed_galaxy(
     // GH4: what it tore apart stays as places in its envelope.
     sse_cosmos::feed::with_remains(
         &mut fed,
+        c,
         &cp.galaxy,
         &cp.sky.satellites.orbits,
         &cp.rings,
@@ -815,6 +820,26 @@ pub(crate) fn galaxy_motion(
         let second = present_s() as f64 / now_gyr()?;
         let seconds = |t: f64| (t * second).round() as i64;
         let mut m = crate::galaxy_light::motion(&g, over, &seconds);
+        m["address"] = serde_json::json!(h.address);
+        Ok(m)
+    })
+}
+
+/// GH6: the discs a galaxy's heavy companions pulled apart, for all its time.
+pub(crate) fn galaxy_tails(
+    a: &GalaxyAt,
+    edits: Option<&[sse_cosmos::galaxy::Edit]>,
+    over: f64,
+) -> Result<serde_json::Value, Response> {
+    at_galaxy(a, |c, cp, hs, h, _| {
+        let edits = edits.unwrap_or_else(|| a.home.inks(&h.address));
+        sse_cosmos::galaxy::check_edits(&h, edits).map_err(|e| err("bad_edit", e))?;
+        let g = fed_galaxy(c, cp, hs, &h, edits)?;
+        // plumbing: the galaxy's clock to whole seconds, now mapped onto the present.
+        let second = present_s() as f64 / now_gyr()?;
+        let seconds = |t: f64| (t * second).round() as i64;
+        let tp = sse_physics::read::<sse_cosmos::tails::TailParams>();
+        let mut m = crate::galaxy_light::tails(&g, &tp, over, &seconds);
         m["address"] = serde_json::json!(h.address);
         Ok(m)
     })

@@ -350,6 +350,19 @@ over_msun?: number,
 /**
  * History edits to preview, as `galaxy_chart` takes them.
  */
+edits?: unknown[], } | { "op": "galaxy_tails", 
+/**
+ * `home`, or a galaxy's halo address.
+ */
+address: string, 
+/**
+ * Leave out discs that threw out no more stars than this, solar
+ * masses.
+ */
+over_msun?: number, 
+/**
+ * History edits to preview, as `galaxy_chart` takes them.
+ */
 edits?: unknown[], } | { "op": "scene_node", 
 /**
  * The node's address: `home`, or a galaxy's halo address.
