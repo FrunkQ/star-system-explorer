@@ -788,6 +788,26 @@ pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Respon
     })
 }
 
+/// GE3b: how a galaxy's satellites and torn stars move, for all its time: only
+/// its own growth, no rings and no light.
+pub(crate) fn galaxy_motion(
+    a: &GalaxyAt,
+    edits: Option<&[sse_cosmos::galaxy::Edit]>,
+    over: f64,
+) -> Result<serde_json::Value, Response> {
+    at_galaxy(a, |c, cp, hs, h, _| {
+        let edits = edits.unwrap_or_else(|| a.home.inks(&h.address));
+        sse_cosmos::galaxy::check_edits(&h, edits).map_err(|e| err("bad_edit", e))?;
+        let g = fed_galaxy(c, cp, hs, &h, edits)?;
+        // plumbing: the galaxy's clock to whole seconds, now mapped onto the present.
+        let second = present_s() as f64 / now_gyr()?;
+        let seconds = |t: f64| (t * second).round() as i64;
+        let mut m = crate::galaxy_light::motion(&g, over, &seconds);
+        m["address"] = serde_json::json!(h.address);
+        Ok(m)
+    })
+}
+
 /// UR2: one galaxy's light as a scene node (`galaxy_light.rs`), grown as its
 /// chart is, with the same edits, at the date asked (default now).
 fn galaxy_light_of(

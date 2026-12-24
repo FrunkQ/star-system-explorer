@@ -2836,6 +2836,31 @@ pub enum Request {
         /// `home`, or a galaxy's halo address.
         address: String,
     },
+    /// GE3b: how the small galaxies round a galaxy move and come apart, for
+    /// all its time in one read, so a picture can play it at any pace: every
+    /// satellite's path while it was whole, and for every strand of torn stars
+    /// the orbit its stars keep, how they spread along it, and how many are on
+    /// it as it ages. It needs only the galaxy's growth, so it is quicker than
+    /// `scene_node`. Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "galaxy_motion_read",
+        edge = "the galaxy's growth as its chart has it, kept once grown, then a table for each strand"
+    )]
+    GalaxyMotion {
+        /// `home`, or a galaxy's halo address.
+        address: String,
+        /// Leave out satellites and strands that never held more stars than
+        /// this, solar masses.
+        #[serde(default)]
+        #[ts(optional)]
+        over_msun: Option<f64>,
+        /// History edits to preview, as `galaxy_chart` takes them.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        edits: Option<Vec<serde_json::Value>>,
+    },
     /// UR2 (one render engine design, section 6): one node of the one scene,
     /// for the picture. Today a galaxy (`home`, or a halo address from
     /// `halo_cell` or a named halo): its light in physical units as the sum
@@ -6836,6 +6861,12 @@ pub enum Response {
     GalaxyAftermathRead {
         #[ts(type = "unknown")]
         aftermath: serde_json::Value,
+    },
+    /// `galaxy_motion`: `{address, satellites, strands, least_kpc}` (GE3b,
+    /// galaxy_light.rs `motion`).
+    GalaxyMotionRead {
+        #[ts(type = "unknown")]
+        motion: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
     /// shape_kpc, dust, dark, closure, units, references, children?, paths?}`

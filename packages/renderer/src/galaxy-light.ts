@@ -21,7 +21,7 @@ import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
 import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
 import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
-import { shareLights, strew } from "./strewn.ts";
+import { dwarfLights, FLAT, shareLights, strew } from "./strewn.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
 /** The view bands light is seen in (the sheet's view rows that some light row names; Mag is a field, not light). */
@@ -176,7 +176,8 @@ export function cloudNoise(seed: number, x: number, y: number, size: number): nu
   return a + (b - a) * sw;
 }
 
-const seedOf = (key: string) => {
+/** A name's own seed for the keyed draws. */
+export const seedOf = (key: string) => {
   let v = 2166136261;
   for (const ch of key) v = Math.imul(v ^ ch.charCodeAt(0), 16777619);
   return v >>> 0;
@@ -244,7 +245,8 @@ function alongCov(tx: number, ty: number, sa: number, sc: number, sz: number): E
 }
 
 /** A part's light in a band: its whole output (lumens in visible light, W otherwise) and its colour at Y = 1. */
-function partIn(p: LightPart, band: GalaxyBand): { out: number; rgb: [number, number, number] } {
+/** A part's light in a band (lumens in visible, W otherwise) and its colour at unit luminance. */
+export function partIn(p: LightPart, band: GalaxyBand): { out: number; rgb: [number, number, number] } {
   if (band === "visible") {
     const [r, g, b] = p.linear_srgb;
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b || 1;
@@ -684,16 +686,15 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
         for (let j = 0; j < n; j++) out.push({ x: 0, y: 0, z: span * mid(j), c: [s * s, s * s, (thin * sz) ** 2, 0, 0, 0], out: S.bulge_shares[i]! * total * w[j]!, rgb });
       }
     } else if (ch.part === "satellite") {
-      // A whole dwarf: two round Gaussians holding its light, a core and a wider skirt, together with about half the
-      // light inside its half-light radius (a two-Gaussian stand-in for an exponential profile; fudge row "True galaxy
-      // shapes"), flattened a little as dwarfs are.
+      // A whole dwarf, flattened a little as dwarfs are, some of its stars showing (strewn.ts).
       const { out: total, rgb } = partIn(ch.light, band);
       if (!(total > 0)) continue;
       satellites += total;
       const [x, y, z] = ch.at_kpc;
-      for (const [k, share] of [[0.45, 0.5], [1.1, 0.5]] as const) {
-        const s = k * Math.max(0.02, ch.half_kpc);
-        dwarfs.push({ x, y, z, c: [s * s, s * s, (0.7 * s) ** 2, 0, 0, 0], out: share * total, rgb });
+      const h = Math.max(0.02, ch.half_kpc);
+      for (const l of dwarfLights(seedOf(ch.address))) {
+        const s = l.size * h;
+        dwarfs.push({ x: x + l.at[0] * h, y: y + l.at[1] * h, z: z + l.at[2] * h, c: [s * s, s * s, l.grain ? s * s : (FLAT * s) ** 2, 0, 0, 0], out: l.share * total, rgb });
       }
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);

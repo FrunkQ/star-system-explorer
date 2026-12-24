@@ -220,6 +220,38 @@ export interface SatelliteTrack {
   stars_kept: number[];
 }
 
+type Six = [number, number, number, number, number, number];
+/** GE3b: how a galaxy's satellites and torn stars move, for all its time (kernel `galaxy_motion`): dates in whole seconds
+ * from the origin, lengths in kpc, speeds in kpc a second, in the host's frame. */
+export interface GalaxyMotion {
+  address: string;
+  /** Each satellite while it was whole: rows of date, place and speed, and the share of its stars it still held. */
+  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; stars_msun: number; path: [number, Six, number][] }[];
+  strands: MotionStrand[];
+  /** No strand is narrower than this spread. */
+  least_kpc: number;
+}
+/** One strand of stars lost together. A star on it keeps its offset q, and goes round the strand's orbit `lam` times as
+ * far out and as slowly: at `lam` times the place the orbit has `since / lam` after the strand left. */
+export interface MotionStrand {
+  from: string;
+  strand: number;
+  kind: "stream" | "shell";
+  leaves_s: number;
+  period_s: number;
+  /** The orbit's axis, and how far round it each lap is from the last, radians. */
+  axis: [number, number, number];
+  turn: number;
+  /** The first lap at even steps: place and speed. */
+  lap: Six[];
+  /** Where the satellite was before the strand left it. */
+  before: [number, [number, number, number]][];
+  /** From the leading end to the trailing one: q, lam, and the share of the stars with a lesser q. */
+  stars_by: [number, number, number][];
+  /** By date: stars on it (M☉), its spread across over its distance out, and its depth over that spread. */
+  then: [number, [number, number, number]][];
+}
+
 /** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
 export interface GalaxyLight {
   address: string;

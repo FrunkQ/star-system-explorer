@@ -347,6 +347,143 @@ fn torn_satellites_say_where_their_stars_and_paths_are() {
     assert!(r["node"].get("paths").is_none());
 }
 
+/// GE3b: played time. A star placed from a strand's tables is where the scene
+/// has it, three billion years ago and today, with as many stars on the strand
+/// and as wide; and a satellite's path passes through its place in the scene.
+#[test]
+fn a_torn_star_can_be_placed_at_any_time() {
+    let mut k = open("g3");
+    let text = k.handle_json(&json!({"op":"galaxy_motion","address":"home"}).to_string());
+    println!("{} kB", text.len() / 1000);
+    let r: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(r["type"], "galaxy_motion_read", "{r}");
+    let m = &r["motion"];
+    let nums = |v: &Value| -> Vec<f64> { v.as_array().unwrap().iter().map(f).collect() };
+    let near = |a: &[f64], b: &[f64]| -> f64 {
+        let d: f64 = (0..3).map(|j| (a[j] - b[j]) * (a[j] - b[j])).sum();
+        d.sqrt()
+    };
+    // A table read in a straight line: rows of `(date, value)`.
+    let line = |rows: &[(f64, f64)], t: f64| -> f64 {
+        let i = rows.partition_point(|p| p.0 <= t).clamp(1, rows.len() - 1);
+        let (a, b) = (rows[i - 1], rows[i]);
+        a.1 + (b.1 - a.1) * ((t - a.0) / (b.0 - a.0)).clamp(0.0, 1.0)
+    };
+    // Between two rows of place and speed.
+    let curve = |a: &[f64], b: &[f64], h: f64, u: f64| -> [f64; 3] {
+        let (u2, u3) = (u * u, u * u * u);
+        [0, 1, 2].map(|j| {
+            (2.0 * u3 - 3.0 * u2 + 1.0) * a[j]
+                + (u3 - 2.0 * u2 + u) * h * a[j + 3]
+                + (3.0 * u2 - 2.0 * u3) * b[j]
+                + (u3 - u2) * h * b[j + 3]
+        })
+    };
+    let (mut placed, mut met) = (0, 0);
+    for at_s in [present() - 94_672_800_000_000_000, present()] {
+        let scene = send(
+            &mut k,
+            json!({"op":"scene_node","address":"home","detail":1,"at_s":at_s}),
+        );
+        // The date the scene is really of: the galaxy's last step is a little
+        // before the present.
+        let t = f(&scene["node"]["at_s"]);
+        for c in scene["node"]["children"].as_array().unwrap() {
+            if c["part"] == "satellite" {
+                let all = m["satellites"].as_array().unwrap();
+                let s = all.iter().find(|s| s["address"] == c["address"]).unwrap();
+                let p = s["path"].as_array().unwrap();
+                let i = p.partition_point(|p| f(&p[0]) <= t).clamp(1, p.len() - 1);
+                let h = f(&p[i][0]) - f(&p[i - 1][0]);
+                let u = ((t - f(&p[i - 1][0])) / h).clamp(0.0, 1.0);
+                let x = curve(&nums(&p[i - 1][1]), &nums(&p[i][1]), h, u);
+                let there = nums(&c["at_kpc"]);
+                assert!(near(&x, &there) < 0.1, "{x:?} {there:?}");
+                met += 1;
+            }
+            if c["part"] != "remains" {
+                continue;
+            }
+            for b in c["blobs"].as_array().unwrap() {
+                let b = nums(b);
+                if b[10] < 0.0 {
+                    continue;
+                }
+                let all = m["strands"].as_array().unwrap();
+                let s = all
+                    .iter()
+                    .find(|s| s["from"] == c["from"] && f(&s["strand"]) == b[10])
+                    .unwrap();
+                let since = t - f(&s["leaves_s"]);
+                if since < 0.0 {
+                    continue;
+                }
+                let lams: Vec<(f64, f64)> = s["stars_by"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| (f(&r[0]), math::ln(f(&r[1]))))
+                    .collect();
+                let lam = math::exp(line(&lams, b[11]));
+                let period = f(&s["period_s"]);
+                let lap = s["lap"].as_array().unwrap();
+                let step = period / (lap.len() - 1) as f64;
+                let laps = (since / lam / period).floor();
+                let into = since / lam - laps * period;
+                let i = ((into / step) as usize).min(lap.len() - 2);
+                let u = into / step - i as f64;
+                let x = curve(&nums(&lap[i]), &nums(&lap[i + 1]), step, u);
+                let (n, a) = (nums(&s["axis"]), laps * f(&s["turn"]));
+                let side = [
+                    n[1] * x[2] - n[2] * x[1],
+                    n[2] * x[0] - n[0] * x[2],
+                    n[0] * x[1] - n[1] * x[0],
+                ];
+                let x = [0, 1, 2].map(|j| lam * (math::cos(a) * x[j] + math::sin(a) * side[j]));
+                let far = (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).sqrt();
+                // The scene's `along` has four figures: that much of its
+                // orbit's time, at 500 km/s.
+                let slack = since * b[11].abs() * 5.0e-4 * 1.6e-14;
+                assert!(near(&x, &b) < 0.1 + 0.01 * far + slack, "{x:?} {b:?}");
+                placed += 1;
+            }
+            // As many stars on each strand as the scene has.
+            for s in m["strands"].as_array().unwrap() {
+                if s["from"] != c["from"] {
+                    continue;
+                }
+                let rows = c["blobs"].as_array().unwrap().iter();
+                let on: f64 = rows
+                    .filter(|b| f(&b[10]) == f(&s["strand"]))
+                    .map(|b| f(&b[9]))
+                    .sum();
+                if on <= 0.0 {
+                    continue;
+                }
+                let then: Vec<(f64, f64)> = s["then"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| (f(&r[0]), f(&r[1][0])))
+                    .collect();
+                let told = line(&then, t);
+                let most = then.iter().fold(0.0, |a: f64, r| a.max(r.1));
+                assert!((told - on).abs() < 0.02 * most, "{told} {on} of {most}");
+            }
+        }
+    }
+    println!("{placed} places, {met} satellites");
+    assert!(placed > 200 && met > 20);
+    // A floor leaves out what never held that many.
+    let r = send(
+        &mut k,
+        json!({"op":"galaxy_motion","address":"home","over_msun":1e13}),
+    );
+    assert_eq!(r["motion"]["strands"], json!([]));
+    let r = send(&mut k, json!({"op":"galaxy_motion","address":"sys:sol"}));
+    assert_eq!(r["code"], "bad_address");
+}
+
 fn present() -> i64 {
     crate::cosmos::present_s()
 }

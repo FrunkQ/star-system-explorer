@@ -8,6 +8,7 @@
      moment the shuttle is let go is the one asked for. Run steps as fast as each moment is worked out. Read only
      (Play from Web to Galaxy, 17.5): the date and the marks show where now sits; nothing moves time. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { frameDate, jogTo, markAt, shuttleNotch, windTo, sayNumber, type FrameTime } from "../../ui-contract/src/index.ts";
 
   let { time }: { time: FrameTime } = $props();
@@ -23,13 +24,19 @@
   $effect(() => {
     if (!running) return;
     let last = performance.now();
-    let t = time.at;
+    let t = untrack(() => (time.again !== undefined && time.at >= time.max - 1e-9 ? time.again : (winding ?? time.at)));
     let raf = 0;
     const step = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       t = Math.min(time.max, t + time.run * dt);
       winding = t;
+      if (time.follow) {
+        time.follow(t);
+        if (t >= time.max) return void rest();
+        raf = requestAnimationFrame(step);
+        return;
+      }
       if (!time.busy && Math.abs(t - time.at) > 1e-9) time.go(t);
       if (t >= time.max) {
         // Still working out a moment before the end: wait for it, so the end itself is asked for once it is free (a run
@@ -52,6 +59,13 @@
     if (!running && notch === 0 && winding !== null && !time.busy && Math.abs(time.at - winding) < 1e-6) winding = null;
   });
 
+  /** Run stops here: a level that follows is asked for the moment itself now. */
+  function rest() {
+    running = false;
+    if (time.follow && winding !== null) time.go(winding);
+    winding = null;
+  }
+
   // The shuttle: wind while held, at the notch's rate; let go and the moment is worked out once, there.
   let track = $state<HTMLElement | null>(null);
   $effect(() => {
@@ -62,6 +76,7 @@
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       winding = windTo(time, winding ?? time.at, notch, dt);
+      time.follow?.(winding);
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -135,7 +150,12 @@
   {#if !time.readOnly}
     <div class="deck">
       <button type="button" class="jog" aria-label="Back to the mark before{prev ? `: ${prev.label}` : ''}" title={prev ? `Back to ${prev.label}` : "Nothing earlier"} disabled={!prev} onclick={() => jog(-1)} data-jog="back">⏮</button>
-      <button type="button" class="run" aria-pressed={running} aria-label={running ? "Stop" : "Run time"} title={running ? "Stop" : "Run time at this level's pace"} onclick={() => ((running = !running), running || (winding = null))} data-run>{running ? "⏸" : "▶"}</button>
+      <button type="button" class="run" aria-pressed={running} aria-label={running ? "Stop" : "Run time"} title={running ? "Stop" : "Run time at this level's pace"} onclick={() => (running ? rest() : (running = true))} data-run>{running ? "⏸" : "▶"}</button>
+      {#if time.paces?.length}
+        <select class="pace" aria-label="Pace of Run" title="How fast Run plays" value={time.run} onchange={(e) => time.pace?.(Number(e.currentTarget.value))} data-run-pace>
+          {#each time.paces as p (p.rate)}<option value={p.rate}>{p.label}</option>{/each}
+        </select>
+      {/if}
       <button type="button" class="jog" aria-label="On to the mark after{next ? `: ${next.label}` : ''}" title={next ? `On to ${next.label}` : "Nothing later"} disabled={!next} onclick={() => jog(1)} data-jog="on">⏭</button>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (the slider takes the arrow keys) -->
       <div class="shuttle" bind:this={track} role="slider" tabindex="0" aria-label="Shuttle: push to wind time, further is faster; let go to stop" aria-valuemin={-3} aria-valuemax={3} aria-valuenow={notch} aria-valuetext={notch === 0 ? "still" : `${notch < 0 ? "back" : "on"} at rate ${Math.abs(notch)}`} title="Push to wind time, further is faster; let go and it stops there" onpointerdown={grab} onpointermove={move} onpointerup={release} onpointercancel={release} onkeydown={key} onkeyup={release} onblur={release} data-shuttle={notch}>
@@ -214,6 +234,13 @@
     border: var(--sse-line) solid var(--sse-ink);
     border-radius: var(--sse-radius);
     cursor: pointer;
+  }
+  .pace {
+    height: 40px;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--sse-line, currentColor);
   }
   .jog:disabled {
     color: var(--sse-ink-faint);

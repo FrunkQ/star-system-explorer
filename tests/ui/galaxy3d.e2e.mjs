@@ -89,6 +89,22 @@ try {
     await bar.getByText("Auto", { exact: true }).click();
     await about.click();
     assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
+    // Time played (GE3b; Alex, 23 Dec 2026: "we see then orbit and break up slowly"): its dwarfs and torn stars follow
+    // every moment, at 100 million years a second to start, and at rest the galaxy's own picture is back.
+    const pace = gm.locator("[data-run-pace]");
+    await pace.waitFor({ timeout: 60000 });
+    assert.equal(await pace.inputValue(), "0.1");
+    const moment = () => g3d.first().getAttribute("data-moment").then(Number);
+    await gm.locator("[data-run]").click();
+    await gm.locator("[data-galaxy-3d][data-moment]").waitFor({ timeout: 20000 });
+    const from = await moment();
+    await gm.waitForFunction((t) => Number(document.querySelector("[data-galaxy-3d]")?.getAttribute("data-moment")) > t + 6e15, from, { timeout: 60000 });
+    await shot(gm, "ge3b-galaxy-played");
+    await pace.selectOption("2");
+    await gm.waitForFunction((t) => Number(document.querySelector("[data-galaxy-3d]")?.getAttribute("data-moment")) > t + 2.5e16, from, { timeout: 60000 });
+    await gm.locator("[data-run]").click();
+    await gm.waitForFunction(() => !document.querySelector("[data-galaxy-3d]")?.hasAttribute("data-moment"), null, { timeout: 60000 });
+    await pace.selectOption("0.1");
   }
   // The HUD opens on, so things are labelled (Alex, 22 Dec 2026), and each level keeps its own.
   assert.deepEqual(await g3d.locator("[data-galaxy-name]").allTextContents(), ["Centre", "The Sun's distance out"]);
