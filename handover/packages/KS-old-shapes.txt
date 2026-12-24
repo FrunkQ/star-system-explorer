@@ -155,7 +155,7 @@ years crates/sse-time/src/generated.rs 18
 years crates/sse-time/src/neutron_star.rs 38
 years crates/sse-time/src/pair.rs 75
 years crates/sse-time/src/scenario.rs 6
-years crates/sse-time/src/white_dwarf.rs 20
+years crates/sse-time/src/white_dwarf.rs 18
 years crates/sse-trigger/src/intents.rs 21
 years crates/sse-weather/examples/regimes.rs 1
 years crates/sse-weather/src/circulation.rs 5
