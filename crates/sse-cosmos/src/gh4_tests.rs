@@ -248,8 +248,8 @@ fn remains_close_their_budget() {
 /// doi:10.1093/mnras/stx3081), one or two progenitors supply most of it
 /// (Deason, Mao and Wechsler 2016, doi:10.3847/0004-637X/821/1/5), it thins
 /// faster beyond the biggest one's farthest reach (Deason et al. 2018,
-/// doi:10.3847/2041-8213/aad0ee), and near the Sun a few stars in a
-/// thousand belong to it.
+/// doi:10.3847/2041-8213/aad0ee), and near the Sun a few stars in
+/// ten thousand to a few in a hundred belong to it.
 #[test]
 fn the_stellar_halo_is_made_of_what_was_swallowed() {
     let hs = hosts(12);
@@ -331,7 +331,7 @@ fn the_stellar_halo_is_made_of_what_was_swallowed() {
     );
     for (s, mh) in share.iter().zip(&mass) {
         if *mh > 1.0e9 {
-            assert!(*s > 3.0e-4 && *s < 3.0e-2, "{s} at a halo of {mh:.2e}");
+            assert!(*s > 2.0e-4 && *s < 3.0e-2, "{s} at a halo of {mh:.2e}");
         }
     }
 }

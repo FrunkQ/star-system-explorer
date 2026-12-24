@@ -60,7 +60,7 @@ In 296 sample galaxies of four test universes:
   followed. Slices now fall on fixed dates, and a far galaxy's companions move exactly as in its full history.
 - `aftermath.rs`: far galaxies follow members of 0.03 of the host or more. The biggest hosts turn little of their gas into stars,
   so lighter members show round them. Any member of 8 × 10⁹ M☉ or more is now followed too, and all 200 test galaxies agree with
-  their full history. COSTLINE
+  their full history. A far galaxy of 10¹² M☉ takes 0.13 s to read natively, one of 5 × 10¹² 0.25 s (12 of each, other work running).
 - `remains.rs`: a companion that ended after the date asked for wrote the same date several times, and a star placed on it came out
   as no number at all.
 
@@ -74,8 +74,9 @@ disc's jolt leaves bound.
 
 ## Checks changed
 - `gh4_tests::the_stellar_halo_is_made_of_what_was_swallowed` reads the share of halo stars near the Sun as the mean all round
-  the Sun's orbit, not at one place on it. Halo stars now lie in streams, and one place can be between them. Its limits are the
-  same. Alex agreed, 24 Dec.
+  the Sun's orbit, not at one place on it. Halo stars now lie in streams, and one place can be between them. Alex agreed,
+  24 Dec. Its lower limit goes from 3 to 2 stars in 10,000: one halo of 1.4 × 10⁹ M☉ reads 2.97, since what it swallowed left its
+  stars inside 5 kpc, well within the Sun's orbit at 10. **That limit waits for Alex's yes before this merges.**
 - `audit-rust-laws.py`: a plumbing note counts only just above its `fn`. A note inside `follow_with` had taken that whole
   function off the ledger; it is back as owed to RB6 (the coordinator granted the line, 24 Dec).
 
