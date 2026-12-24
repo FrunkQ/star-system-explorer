@@ -4,9 +4,9 @@
 // no large number ever reaches the GPU (rendering rule 3).
 import { limbSegments } from "./limb.ts";
 import type { StageLight } from "./lights.ts";
-import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, type Object3D, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
-import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { clamp, dot, float, fwidth, length, max, normalize, normalView, positionView, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
@@ -226,6 +226,7 @@ export interface GpuStars {
 
 import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
+import { buildsOf, type Builds } from "./stage/builds.ts";
 
 /** Wireframe in the shared Gpu: the look, the ink for what has no colour of its own, Flat lit's light. */
 export interface WireDraw {
@@ -260,7 +261,15 @@ export interface Gpu {
    * queries (VP4: the governor's signal); null otherwise, and the view times its own work instead.
    */
   readonly gpuMs: number | null;
-  draw(o: GpuDraw): void;
+  /**
+   * Draw a frame. `late`: a picture through the finish builds its shaders in the background (stage/builds.ts), so no
+   * tab waits on them. "stand-in": a world whose own are not ready is a plain ball of its colour, and other things are
+   * left out until they are. "whole": nothing is put in their place (a still, which draws again until all is there).
+   * Absent: built in line. Says what came of it: all "drawn", "part" of it, or "held" (the canvas left as it was).
+   */
+  draw(o: GpuDraw, late?: "stand-in" | "whole"): "drawn" | "part" | "held";
+  /** Shaders being built in the background. */
+  readonly builds: Builds;
   dispose(): void;
 }
 
@@ -289,6 +298,15 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       .catch(() => undefined)
       .finally(() => (resolving = false));
   };
+  const builds = buildsOf(renderer);
+  // A world whose shaders are still being built: a plain ball of its colour in the scene's own light.
+  const plains = new Map<string, MeshLambertMaterial>();
+  const plain = (c: string) => plains.get(c) ?? (plains.set(c, new MeshLambertMaterial({ color: new Color(c) })), plains.get(c)!);
+  const worlds = new Map<Object3D, string>();
+  // What each world wears over its ground: its cloud decks, their shadow and its air.
+  const dress = new Map<Object3D, { of: Mesh; what: "clouds" | "shadow" | "air" }>();
+  // Whether anything has been drawn on this canvas yet.
+  let pictured = false;
   // The shared finish, made on first use (a view that never asks for it never builds its passes).
   let finish: Finish | null = null;
   // Light clouds, kept across frames by key (gpu-light-cloud.ts).
@@ -474,7 +492,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
       worn.add(b.material);
-      shadeOf(it.id).wear(b.material, cubeTexture(b.colour.texture, normalize(positionLocal)).w);
+      shadeOf(it.id).wear(b.material, b.wet);
     }
     return b.material;
   };
@@ -809,7 +827,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     get gpuMs() {
       return gpuMs;
     },
-    draw(o) {
+    builds,
+    draw(o, late) {
       const detail = Math.max(16, Math.min(256, Math.round(o.sphere_detail ?? 64)));
       if (detail !== globeDetail) {
         globe.dispose();
@@ -892,6 +911,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);
         }
         scene.add(m);
+        if (lit) worlds.set(m, it.colour);
         // PQ0: what ground this world wants at its size on screen, and which way it is seen from, in its own frame
         // (the face pictures turn with the mesh), for the finer-ground reader.
         // A lit world with no faces yet is noted too (have -1), so its first face is read in order of size.
@@ -923,6 +943,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           dm.renderOrder = 0.25;
           scene.add(dm);
+          dress.set(dm, { of: m, what: "clouds" });
         }
         if (lit && it.clouds?.texture.filter) {
           const fm = new Mesh(globeFor(disc_px, dist, it.radius), filterMat(it.clouds, it.clouds.texture.filter));
@@ -931,6 +952,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           fm.renderOrder = 0.5;
           scene.add(fm);
+          dress.set(fm, { of: m, what: "shadow" });
         }
         if (lit && it.clouds) {
           const cm = new Mesh(globeFor(disc_px, dist, it.radius), cloudMat(it.clouds, it.id));
@@ -939,6 +961,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           cm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
           cm.renderOrder = 1;
           scene.add(cm);
+          dress.set(cm, { of: m, what: "clouds" });
         }
         if (o.light && it.air && !it.shines && it.emit === undefined) {
           let sh = shells.get(it.air.key);
@@ -955,6 +978,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           am.scale.copy(m.scale).multiplyScalar(sh.top);
           am.renderOrder = 1;
           scene.add(am);
+          dress.set(am, { of: m, what: "air" });
         }
         if (o.light && it.aurora && !it.shines && it.emit === undefined) {
           let au = auroras.get(it.aurora.key);
@@ -1165,13 +1189,51 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
       renderer.setSize(o.width, o.height, false);
-      if (o.finish && !o.wire) (finish ??= startFinish(renderer)).render(scene, cam, { ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
-      else renderer.render(scene, cam);
+      let came = "drawn" as "drawn" | "part" | "held";
+      const standIn = (missed: ReadonlySet<Object3D>) => {
+        came = "part";
+        let put = false;
+        if (late === "stand-in")
+          for (const x of missed) {
+            const c = worlds.get(x);
+            const on = dress.get(x);
+            // A world whose ground is not ready is a plain ball, bare; one whose clouds are not ready yet is drawn
+            // without their shadow too, which alone would darken its ground.
+            if (c !== undefined) (x as Mesh).material = plain(c);
+            else if (on?.what !== "clouds") continue;
+            const of = on?.of ?? x;
+            for (const [part, d] of dress) if (d.of === of && (c !== undefined || d.what === "shadow")) part.visible = false;
+            put = true;
+          }
+        return put ? ("again" as const) : ("show" as const);
+      };
+      if (o.finish && !o.wire) {
+        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
+        if (!shown) came = "held";
+        // A canvas with nothing on it yet has no last picture to keep: plain balls stand there until the finish is built.
+        if (!shown && !pictured && late === "stand-in" && worlds.size) {
+          const hidden: Object3D[] = [];
+          scene.traverse((x) => {
+            const c = worlds.get(x);
+            if (c !== undefined) (x as Mesh).material = plain(c);
+            else if (x.visible && (x instanceof Mesh || x instanceof Line || x instanceof Points || x instanceof Sprite)) hidden.push(x);
+          });
+          for (const x of hidden) x.visible = false;
+          renderer.render(scene, cam);
+          for (const x of hidden) x.visible = true;
+          came = "part";
+        }
+      } else renderer.render(scene, cam);
+      if (came !== "held") pictured = true;
       resolveTiming();
       // Lines, dots and Vector's spots are built each frame: let their geometry go (the shapes the module keeps stay).
       scene.traverse((x) => (x instanceof Line || x instanceof Points || (x instanceof Sprite && x.userData.wireSpots)) && x !== starPoints && !x.userData[WIRE_KEEP] && !x.userData.lightCloud && x.geometry.dispose());
+      worlds.clear();
+      dress.clear();
+      return came;
     },
     dispose() {
+      plains.forEach((m) => m.dispose());
       sphere.dispose();
       wireGlobe.dispose();
       wireShapes.forEach((e) => (e.geo.dispose(), e.edges.dispose()));

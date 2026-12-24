@@ -5,7 +5,7 @@
 // is not shadowed (it stands for light from everywhere). Where the ground is liquid the sun's glint off the wind-ruffled
 // surface is added (Cox and Munk 1954). A ring's material takes the world's shadow across it by the same disc cover.
 // Everything a pixel needs is in uniforms set each frame from the item (setShade), so the materials compile once.
-import { DataTexture, RGBAFormat, UnsignedByteType, Vector3, Vector4 } from "three";
+import { DataTexture, RGBAFormat, UnsignedByteType, Vector3, Vector4, LinearFilter } from "three";
 import { PhysicalLightingModel, type NodeMaterial } from "three/webgpu";
 import { abs, acos, asin, atan, clamp, cross, diffuseColor, dot, exp, float, Fn, length, max, min, normalize, normalView, positionView, positionViewDirection, positionWorld, pow, select, smoothstep, sqrt, tanh, texture, uniform, vec2, vec3 } from "three/tsl";
 import { GLINT_FALLBACK, MAX_CASTERS, type Shade } from "./eclipse.ts";
@@ -41,6 +41,10 @@ const coverBy = Fn(([p, c, rc, s, as]: [N, N, N, N, N]) => {
 
 const blank = () => {
   const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, RGBAFormat, UnsignedByteType);
+  // Read like the real rows: WebGPU's shader is written another way for a texture that is not smoothed, and a world
+  // with rings and one without should share one shader.
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearFilter;
   t.needsUpdate = true;
   return t;
 };
