@@ -1398,6 +1398,18 @@ G1 to G4 for the galaxy chart (U6): one galaxy grown from the open universe's se
 | `edits` | list of any JSON | optional | History edits to preview (galaxy design 11, G6): `{kind: "merger", t_gyr, ratio}`, `{kind: "remove_merger", index}`, `{kind: "starburst", t_gyr, gas_fraction}`, `{kind: "quiet_nucleus", from_gyr, to_gyr}`. |
 | `cell` | list of integer | optional | A halo cell's index (from `halo_cell`): `halo` is then one of its catalogued haloes (`halo:3` or its full address), with its own history. |
 
+## `galaxy_aftermath`
+
+GE7: what a far galaxy's last collisions left on it, for a small picture drawn by rule: a label (`ring`, `starburst`, `merger remnant` or `quiet`), and the marks to draw, the one that names it first, each dated, so a picture of older light fades them to its own time. It follows only the heavy members of the galaxy's own merger tree, so it is quicker than its chart and says the same. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_aftermath_read`
+- Edge: one galaxy's heavy companions followed on their orbits (about 0.05 s native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+
 ## `scene_node`
 
 UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. `dust` says how much more or less of each screen channel and band a depth in V takes, so a picture can lay the rings' dust in front of their light; `dark` is its dark matter: the whole, the share in satellites and the smooth halo's profile. At `at_s` (default now), with `edits` previewed as the chart does. Read only.

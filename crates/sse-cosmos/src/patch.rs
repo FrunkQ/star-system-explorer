@@ -65,7 +65,7 @@ impl Site {
         self.size_pc * self.size_pc * self.size_pc
     }
     pub fn epoch_gyr(&self) -> f64 {
-        self.epoch.s as f64 / GYR_S
+        gyr_of(self.epoch)
     }
 }
 
@@ -82,6 +82,12 @@ pub fn tidy(x: f64) -> f64 {
 
 pub fn gyr_time(gyr: f64) -> UniverseTime {
     UniverseTime::seconds(m::round(gyr * GYR_S) as i64)
+}
+
+/// A date as the galaxy models' own clock, billions of years after the Big
+/// Bang: the way back from `gyr_time`, and the one place it is worked out.
+pub fn gyr_of(t: UniverseTime) -> f64 {
+    t.s as f64 / GYR_S
 }
 
 /// One cohort as it stands in a patch: its span (cut at the epoch), its

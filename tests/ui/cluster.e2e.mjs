@@ -221,6 +221,8 @@ try {
       const realFaces = await near.locator("[data-real-face]").count();
       assert.ok(realFaces >= 1, `real faces drawn (${realFaces})`);
       await shot(gm, "gz6-nearby-real-faces");
+      // GE7: the other wide galaxies are asked what their last collisions left on them.
+      await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture][data-aftermath]").length > 0, null, { timeout: 60000 });
       trueNote = `, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces`;
     } else await view(gm, "View style", "Wireframe");
     await near.locator("[data-reach='group']").click();
