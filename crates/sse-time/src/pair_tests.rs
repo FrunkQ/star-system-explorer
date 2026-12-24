@@ -1346,3 +1346,52 @@ fn a_heavier_star_feeds_its_white_dwarf_steadily() {
     assert!(last.transfer_msun_yr < 1e-9);
     assert!((last.b.as_ref().unwrap().lobe_fill - 1.0).abs() < 0.01);
 }
+
+/// A pair whose heavy star dies young is stepped by what is left alive: the
+/// black hole's six million year main sequence no longer sets the pace for its
+/// companion's whole life (30 + 3 solar masses took over twenty thousand
+/// steps, and one with a smaller star hit the step limit before its end).
+#[test]
+fn a_dead_star_does_not_pace_its_living_companion() {
+    let set = PairSettings {
+        max_steps: 5_000,
+        ..PairSettings::default()
+    };
+    let l = two_with(30.0, 3.0, 4.0, 0.0, 13_700.0, &[], &set, "sse4");
+    assert_eq!(l.rows.last().unwrap().age_myr, 13_700.0, "{:?}", l.why);
+    assert!(l.events.iter().any(|e| e.kind == "x_ray_binary"));
+}
+
+/// Longer steps still land on the moment of contact: the date a braking star
+/// meets its lobe, and what happens there, hold when every step is cut to a
+/// quarter.
+#[test]
+fn contact_comes_when_finer_steps_say_it_does() {
+    let coarse = PairSettings::default();
+    let fine = PairSettings {
+        radius_step: coarse.radius_step / 4.0,
+        transfer_step: coarse.transfer_step / 4.0,
+        main_sequence_steps: coarse.main_sequence_steps * 4,
+        contact_step: coarse.contact_step / 4.0,
+        ..PairSettings::default()
+    };
+    let at = |set: &PairSettings| {
+        let l = two_with(2.0, 1.0, 1.0, 0.0, 3_000.0, &[], set, "sse4");
+        let cv = l
+            .events
+            .iter()
+            .find(|e| e.kind == "cataclysmic-variable")
+            .expect("a cataclysmic variable");
+        let first = l
+            .rows
+            .iter()
+            .find(|r| r.age_myr >= cv.age_myr)
+            .and_then(|r| r.b.as_ref())
+            .expect("a donor row");
+        // It touches its lobe; it does not arrive far past it.
+        assert!(first.lobe_fill < 1.01, "{}", first.lobe_fill);
+        cv.age_myr
+    };
+    let (a, b) = (at(&coarse), at(&fine));
+    assert!((a / b - 1.0).abs() < 0.02, "{a} against {b}");
+}

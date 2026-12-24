@@ -423,6 +423,7 @@
      "radius_step": 0.02,
      "transfer_step": 0.01,
      "main_sequence_steps": 200,
+     "contact_step": 0.001,
      "accretor_thermal_factor": 10.0,
      "rebuild_share": 0.01,
      "strip_share": 0.01,

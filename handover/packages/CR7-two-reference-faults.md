@@ -58,5 +58,5 @@ Areas `remnants` (two lines). `time.json`: the pack's manifest and the chronicle
 
 ## Found, not fixed
 
-- A 30 + 1.5 solar mass pair 4 au apart (a black hole and a small star) takes more than four minutes to age. Main does the same.
+- A 30 + 1.5 solar mass pair 4 au apart (a black hole and a small star) takes more than four minutes to age. Main does the same. Fixed in `CR8-slow-pairs.md`.
 - Koester's tables give carbon, sodium, magnesium, silicon and iron their own sinking times; the reader still uses calcium's for all.
