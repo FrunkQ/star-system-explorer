@@ -1,0 +1,1 @@
+{"key": "goldreich1997", "citation": "Goldreich 1997", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/systems.rs"], "claims": ["// and Goldreich 1997), the height from the gas's sound speed over its"], "tier": 3}

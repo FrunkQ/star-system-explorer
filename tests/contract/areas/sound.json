@@ -1,0 +1,7 @@
+[
+ {"op": "weather", "want": "sound", "world": "Earth", "lat": 45.0, "lon": 0.0, "day": 100.0},
+ {"op": "weather", "want": "sound", "world": "Mars", "lat": 0.0, "lon": 0.0, "day": 100.0},
+ {"op": "weather", "want": "sound", "world": "Titan", "lat": 0.0, "lon": 0.0, "day": 100.0},
+ {"op": "weather", "want": "sound", "world": "Venus", "lat": 0.0, "lon": 0.0, "day": 100.0},
+ {"op": "weather", "want": "sound", "world": "Jupiter", "lat": 5.0, "lon": 0.0, "day": 100.0}
+]

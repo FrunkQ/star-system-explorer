@@ -193,6 +193,53 @@ fn tides_lock_close_worlds() {
     assert!(e.tidal_w_m2 > 0.0);
 }
 
+/// One rule for "keeps one face": a known turn that is the orbit's is locked,
+/// one held in a resonance is not, and any other leaves it to the tides.
+#[test]
+fn a_known_turn_speaks_where_it_is_the_orbits_or_held_by_it() {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Mercury")
+        .unwrap()
+        .body;
+    let orbit = |a_au: f64, e: f64| Orbit {
+        a_au,
+        e,
+        host_msun: 1.0,
+        angles: None,
+    };
+    let locked = |b: &Body| envelope(&s, b).locked;
+    b.locked = None;
+    b.orbit = Some(orbit(0.387098, 0.205630));
+    b.spin_hours = Some(1407.6);
+    assert!(
+        lock_time_gyr(&s.envelope_settings(), &b, b.orbit.as_ref().unwrap()) < b.age_gyr,
+        "the tides have had time, or this proves nothing"
+    );
+    assert!(!locked(&b), "Mercury turns three times in two orbits");
+    b.spin_hours = Some(-1407.6);
+    assert!(!locked(&b));
+    // Nothing holds three turns in two on a round orbit.
+    b.spin_hours = Some(1407.6);
+    b.orbit = Some(orbit(0.387098, 0.0));
+    assert!(locked(&b));
+    // Born turning in five hours, or moved in from further out: the day in
+    // the record is older than the orbit, and the tides have stopped it.
+    b.orbit = Some(orbit(0.387098, 0.205630));
+    b.spin_hours = Some(5.0);
+    assert!(locked(&b));
+    b.spin_hours = None;
+    assert!(locked(&b));
+    // Turning once an orbit is locked, however slow the tides are.
+    b.orbit = Some(orbit(5.0, 0.0));
+    let (days, _) = starlight::period_days(5.0, 1.0, b.mass_earth);
+    b.spin_hours = Some(5.0);
+    assert!(!locked(&b));
+    b.spin_hours = Some(days * 24.0);
+    assert!(locked(&b));
+}
+
 #[test]
 fn settings_reject_bad_packs() {
     let mut v: serde_json::Value =

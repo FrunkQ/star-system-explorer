@@ -1,0 +1,1 @@
+{"key": "gill2005", "citation": "Gill et al. 2005, MNRAS 356, 1327", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/cosmos.rs"], "claims": ["// (Gill et al. 2005, MNRAS 356, 1327); the splashback radius,"], "tier": 3}

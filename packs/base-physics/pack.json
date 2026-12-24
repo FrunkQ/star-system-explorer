@@ -55615,6 +55615,1301 @@
         ],
         "family": "sse.web",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: how sound travels through a world's own air, and what that air does to a voice (AS2). The gases' numbers are rows of the weather pack (packs/base-weather, weather.sound); crates/sse-weather/src/sound_air.rs runs the blocks over them.",
+        "atoms": [
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 210.0,
+                  "c": 3.667440017610662,
+                  "g": 2.0,
+                  "th": 960.24,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 737.0,
+                  "c": 14.463517141504274,
+                  "g": 2.0,
+                  "th": 960.24,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 288.0,
+                  "c": 0.21160260331475783,
+                  "g": 1.0,
+                  "th": 2238.7,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Molecules can shake like little springs. In cold air the springs stay still. In warmer air they shake, and that takes up heat.",
+                "science": "The Planck-Einstein heat capacity of one harmonic mode with its number of equal ways. Carbon dioxide's bending mode wakes at 960 K and already holds a third of R at 200 K, which is why Mars and Venus treat sound differently from Earth, where nitrogen's wakes at 3350 K."
+              },
+              "formula": "x = th / T\ne = exp(-x)\nc = g * R * x * x * e / ((1 - e) * (1 - e))",
+              "inputs": {
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "sound.vibration_ways",
+                  "name": "how many ways the molecule can shake like this",
+                  "unit": "1"
+                },
+                "th": {
+                  "kind": "sound.vibration_temperature",
+                  "name": "temperature at which this shaking wakes up",
+                  "unit": "K"
+                }
+              },
+              "name": "Heat a gas keeps in the shaking of its molecules",
+              "outputs": {
+                "c": {
+                  "kind": "sound.vibration_heat",
+                  "name": "heat the shaking holds for each degree",
+                  "unit": "J mol-1 K-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2006.09.014",
+                "text": "Petculescu and Lueptow 2007, Icarus 186, 413",
+                "where": "the vibrational specific heat; the Planck-Einstein function"
+              }
+            },
+            "id": "sse.sound.vibration_heat",
+            "inputs": [
+              {
+                "letter": "th",
+                "port": "sound.vibration_temperature"
+              },
+              {
+                "letter": "g",
+                "port": "sound.vibration_ways"
+              },
+              {
+                "letter": "T",
+                "port": "atmosphere.temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "c",
+                "port": "sound.vibration_heat"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Petculescu, A. and Lueptow, R. M. 2007, Icarus 186, 413: atmospheric acoustics of Titan, Mars, Venus, and Earth. doi:10.1016/j.icarus.2006.09.014"
+            ],
+            "shown": "c = g R (θ/T)² e^(−θ/T) / (1 − e^(−θ/T))²",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "atm": "sheet/atm"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Mi": 44.0,
+                  "Mj": 44.0,
+                  "T": 1000.0,
+                  "a": 0.0005,
+                  "b": 0.015,
+                  "pt": 0.03203922626144445,
+                  "t0": 1e-8,
+                  "th": 960.24,
+                  "tolerance": 1e-6
+                },
+                {
+                  "Mi": 32.0,
+                  "Mj": 32.0,
+                  "T": 2000.0,
+                  "a": 0.0005,
+                  "b": 0.015,
+                  "pt": 0.7896359825794089,
+                  "t0": 1e-8,
+                  "th": 2238.7,
+                  "tolerance": 1e-6
+                },
+                {
+                  "Mi": 28.0,
+                  "Mj": 4.0,
+                  "T": 1000.0,
+                  "a": 0.0005,
+                  "b": 0.015,
+                  "pt": 5.444494891310659,
+                  "t0": 1e-8,
+                  "th": 3352.3,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "When a sound squeezes air, the molecules warm up at once but only start shaking after many bumps. This guesses how long that takes for gases nobody has measured.",
+                "science": "An empirical line through shock tube measurements, good to about a factor of two for simple gases above room temperature and worse below it. A measured pair is used instead wherever one is held (sse.sound.relaxation_measured)."
+              },
+              "formula": "mu = Mi * Mj / (Mi + Mj)\ne = a * sqrt(mu) * th ^ (4 / 3) * (T ^ (-1 / 3) - b * mu ^ (1 / 4))\npt = atm * t0 * exp(e * ln(10))",
+              "inputs": {
+                "Mi": {
+                  "kind": "air.molar_mass_g",
+                  "name": "molar mass of the gas that shakes, in grams per mole",
+                  "unit": "1"
+                },
+                "Mj": {
+                  "kind": "air.molar_mass_g",
+                  "name": "molar mass of the gas that bumps it, in grams per mole",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "air.temperature_number",
+                  "name": "temperature of the air, in kelvin",
+                  "unit": "1"
+                },
+                "a": {
+                  "kind": "model.mass_steepness",
+                  "name": "Millikan and White's steepness",
+                  "unit": "1"
+                },
+                "atm": {
+                  "kind": "constant.atm",
+                  "name": "one standard atmosphere",
+                  "unit": "Pa"
+                },
+                "b": {
+                  "kind": "model.mass_offset",
+                  "name": "Millikan and White's shift with mass",
+                  "unit": "1"
+                },
+                "t0": {
+                  "kind": "model.shortest_lag",
+                  "name": "the wait every line meets at",
+                  "unit": "s"
+                },
+                "th": {
+                  "kind": "sound.vibration_temperature_number",
+                  "name": "temperature at which the lowest shaking wakes up, in kelvin",
+                  "unit": "1"
+                }
+              },
+              "name": "How long a molecule takes to start shaking, estimated",
+              "outputs": {
+                "pt": {
+                  "kind": "sound.pressure_lag",
+                  "name": "pressure times the wait before the shaking follows the heat",
+                  "unit": "Pa s"
+                }
+              },
+              "source": {
+                "doi": "10.1063/1.1734182",
+                "text": "Millikan and White 1963, The Journal of Chemical Physics 39, 3209",
+                "where": "equation 1, their line through measured gases"
+              }
+            },
+            "id": "sse.sound.relaxation_estimate",
+            "inputs": [
+              {
+                "letter": "th",
+                "port": "sound.vibration_temperature_number"
+              },
+              {
+                "letter": "Mi",
+                "port": "air.molar_mass_g"
+              },
+              {
+                "letter": "Mj",
+                "port": "sound.partner_mass_number"
+              },
+              {
+                "letter": "T",
+                "port": "air.temperature_number"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "pt",
+                "port": "sound.pressure_lag"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.0005,
+                "description": "how steeply the wait grows with the molecules' mass and stiffness (Millikan and White 1963)",
+                "letter": "a",
+                "param": "mass_steepness",
+                "range": [
+                  0.0004,
+                  0.0006
+                ]
+              },
+              {
+                "default": 0.015,
+                "description": "Millikan and White's shift of the line with mass",
+                "letter": "b",
+                "param": "mass_offset",
+                "range": [
+                  0.01,
+                  0.02
+                ]
+              },
+              {
+                "default": 1e-8,
+                "description": "the wait every line meets at, seconds at one atmosphere",
+                "letter": "t0",
+                "param": "shortest_lag",
+                "range": [
+                  3e-9,
+                  3e-8
+                ]
+              }
+            ],
+            "references": [
+              "Millikan, R. C. and White, D. R. 1963, The Journal of Chemical Physics 39, 3209: systematics of vibrational relaxation. doi:10.1063/1.1734182"
+            ],
+            "shown": "log₁₀(p τ / atm s) = 5.0×10⁻⁴ μ^½ θ^(4/3) (T^(−⅓) − 0.015 μ^¼) − 8",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 241.85,
+                  "T0": 289.75,
+                  "p0": 0.841,
+                  "pt": 1.3476590202068,
+                  "s": 7.595,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 737.0,
+                  "T0": 289.75,
+                  "p0": 0.841,
+                  "pt": 0.11033237481285735,
+                  "s": 7.595,
+                  "tolerance": 1e-6
+                },
+                {
+                  "T": 468.15,
+                  "T0": 296.15,
+                  "p0": 0.0002736,
+                  "pt": 0.0005877160237270725,
+                  "s": -5.401,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Scientists have timed how long real gases take to start shaking. This carries their timing to the temperature of the air you are in.",
+                "science": "The Landau-Teller form, ln(p τ) straight in T^(−1/3), through the measured value. Two temperatures fix the steepness; a pair measured at only one keeps steepness 0. The pairs are rows of the weather pack (sound.pairs), each with its source."
+              },
+              "formula": "pt = p0 * exp(s * ((T0 / T) ^ (1 / 3) - 1))",
+              "inputs": {
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "T0": {
+                  "kind": "sound.measured_at",
+                  "name": "temperature it was measured at",
+                  "unit": "K"
+                },
+                "p0": {
+                  "kind": "sound.measured_lag",
+                  "name": "pressure times the wait, as measured",
+                  "unit": "Pa s"
+                },
+                "s": {
+                  "kind": "sound.lag_steepness",
+                  "name": "how fast the wait shortens as the air warms",
+                  "unit": "1"
+                }
+              },
+              "name": "How long a molecule takes to start shaking, from a measurement",
+              "outputs": {
+                "pt": {
+                  "kind": "sound.pressure_lag",
+                  "name": "pressure times the wait before the shaking follows the heat",
+                  "unit": "Pa s"
+                }
+              },
+              "source": {
+                "doi": "10.1016/S0031-8914(38)80053-7",
+                "text": "Van Itterbeek and Mariëns 1938, Physica 5",
+                "where": "the wait in carbon dioxide at two temperatures"
+              }
+            },
+            "id": "sse.sound.relaxation_measured",
+            "inputs": [
+              {
+                "letter": "p0",
+                "port": "sound.measured_lag"
+              },
+              {
+                "letter": "T0",
+                "port": "sound.measured_at"
+              },
+              {
+                "letter": "s",
+                "port": "sound.lag_steepness"
+              },
+              {
+                "letter": "T",
+                "port": "atmosphere.temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "pt",
+                "port": "sound.pressure_lag"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Van Itterbeek, A. and Mariëns, P. 1938, Physica 5: absorption of sound in carbon dioxide; 8.3 µs at 16.6 °C and 13.3 µs at -31.3 °C, at one atmosphere. doi:10.1016/S0031-8914(38)80053-7",
+              "ISO 9613-1:1993, Acoustics, attenuation of sound during propagation outdoors, part 1: absorption by the atmosphere. https://www.iso.org/standard/17426.html",
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223"
+            ],
+            "shown": "p τ = (p τ)₀ exp(s ((T₀/T)^⅓ − 1))",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "c": 3.56,
+                  "f": 100.0,
+                  "h": 1.8620311756959618,
+                  "q": 1.7781087948193546,
+                  "r": 600.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "c": 3.56,
+                  "f": 1000.0,
+                  "h": 3.5278300475503874,
+                  "q": 0.3368829542734562,
+                  "r": 600.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "c": 20.1,
+                  "f": 1000.0,
+                  "h": 9.796496172593614e-8,
+                  "q": 0.0014032447117641965,
+                  "r": 90000000.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A low note squeezes the air slowly, so the molecules have time to shake along. A high note is over before they start. In between, they shake at the wrong moment and soak the sound up.",
+                "science": "The real and imaginary parts of c/(1 + iωτ), written as what is missing from the full heat. The loss peaks where the pitch matches the waking rate: about 240 Hz in the thin air of Mars, and millions of hertz in the thick air of Venus."
+              },
+              "formula": "z = 2 * pi * f / r\nh = c * z * z / (1 + z * z)\nq = c * z / (1 + z * z)",
+              "inputs": {
+                "c": {
+                  "kind": "sound.vibration_heat",
+                  "name": "heat the shaking holds for each degree",
+                  "unit": "J mol-1 K-1"
+                },
+                "f": {
+                  "kind": "sound.pitch",
+                  "name": "pitch of the sound, waves a second",
+                  "unit": "s-1"
+                },
+                "r": {
+                  "kind": "sound.waking_rate",
+                  "name": "how many times a second the shaking could catch up",
+                  "unit": "s-1"
+                }
+              },
+              "name": "How much of the shaking a sound is too quick for",
+              "outputs": {
+                "h": {
+                  "kind": "sound.heat_left_out",
+                  "name": "heat that never joins in, because the wave has passed",
+                  "unit": "J mol-1 K-1"
+                },
+                "q": {
+                  "kind": "sound.heat_out_of_step",
+                  "name": "heat that joins in late and takes energy from the wave",
+                  "unit": "J mol-1 K-1"
+                }
+              },
+              "source": {
+                "text": "Landau and Lifshitz 1987, Fluid Mechanics, section 81",
+                "url": "https://ci.nii.ac.jp/ncid/BA01280223",
+                "where": "a gas with one slow inner motion, c/(1 − iωτ)"
+              }
+            },
+            "id": "sse.sound.lagging_heat",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "sound.vibration_heat"
+              },
+              {
+                "letter": "r",
+                "port": "sound.waking_rate"
+              },
+              {
+                "letter": "f",
+                "port": "sound.pitch"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "sound.heat_left_out"
+              },
+              {
+                "letter": "q",
+                "port": "sound.heat_out_of_step"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Petculescu, A. and Lueptow, R. M. 2007, Icarus 186, 413: atmospheric acoustics of Titan, Mars, Venus, and Earth. doi:10.1016/j.icarus.2006.09.014"
+            ],
+            "shown": "h = c z²/(1 + z²), q = c z/(1 + z²), z = 2π f / rate",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Cp": 29.12,
+                  "M": 0.029,
+                  "T": 288.15,
+                  "f": 1000.0,
+                  "h": 0.0,
+                  "k": 0.0,
+                  "q": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 340.0428301143144
+                },
+                {
+                  "Cp": 34.0,
+                  "M": 0.0435,
+                  "T": 210.0,
+                  "f": 240.0,
+                  "h": 2.0,
+                  "k": 0.04255015636659639,
+                  "q": 1.2,
+                  "tolerance": 1e-6,
+                  "v": 232.8086390049769
+                },
+                {
+                  "Cp": 50.6,
+                  "M": 0.0434,
+                  "T": 737.0,
+                  "f": 1000.0,
+                  "h": 0.0,
+                  "k": 0.00005939999092511889,
+                  "q": 0.002,
+                  "tolerance": 1e-6,
+                  "v": 411.04115094314585
+                },
+                {
+                  "Cp": 24.6,
+                  "M": 0.00226,
+                  "T": 165.0,
+                  "f": 1000.0,
+                  "h": 0.0,
+                  "k": 0.0,
+                  "q": 0.0,
+                  "tolerance": 1e-6,
+                  "v": 957.5718085946139
+                }
+              ],
+              "explain": {
+                "curious": "Sound runs fast through hot, light gas and slowly through cold, heavy gas. On Mars high notes even arrive a little before low ones.",
+                "science": "Laplace's speed with heat capacities that depend on pitch. The wave number is complex: its real part gives the speed and its imaginary part the loss. An ideal gas throughout; the real carbon dioxide at Venus's surface departs from it by under one percent."
+              },
+              "formula": "Cv = Cp - R - h\nd = (Cv + R) * (Cv + R) + q * q\nyr = (Cv * (Cv + R) + q * q) / d\nyi = q * R / d\nn = sqrt((sqrt(yr * yr + yi * yi) + yr) / 2)\ns = sqrt(M / (R * T))\nv = 1 / (s * n)\nk = 2 * pi * f * s * yi / (2 * n)",
+              "inputs": {
+                "Cp": {
+                  "kind": "sound.air_heat",
+                  "name": "heat a mole of the air takes for each degree, at steady pressure",
+                  "unit": "J mol-1 K-1"
+                },
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "f": {
+                  "kind": "sound.pitch",
+                  "name": "pitch of the sound, waves a second",
+                  "unit": "s-1"
+                },
+                "h": {
+                  "kind": "sound.heat_left_out",
+                  "name": "heat too slow to join in at this pitch",
+                  "unit": "J mol-1 K-1"
+                },
+                "q": {
+                  "kind": "sound.heat_out_of_step",
+                  "name": "heat that joins in late at this pitch",
+                  "unit": "J mol-1 K-1"
+                }
+              },
+              "name": "How fast sound goes, and what the lag takes from it",
+              "outputs": {
+                "k": {
+                  "kind": "sound.lag_loss",
+                  "name": "share of the wave's height lost each metre to the lag",
+                  "unit": "m-1"
+                },
+                "v": {
+                  "kind": "sound.speed",
+                  "name": "speed of sound at this pitch",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2006.09.014",
+                "text": "Landau and Lifshitz 1987, Fluid Mechanics, section 81; Petculescu and Lueptow 2007, Icarus 186, 413",
+                "where": "the effective wavenumber from the effective heat capacities"
+              }
+            },
+            "id": "sse.sound.wave",
+            "inputs": [
+              {
+                "letter": "Cp",
+                "port": "sound.air_heat"
+              },
+              {
+                "letter": "h",
+                "port": "sound.heat_left_out"
+              },
+              {
+                "letter": "q",
+                "port": "sound.heat_out_of_step"
+              },
+              {
+                "letter": "M",
+                "port": "material.molar_mass"
+              },
+              {
+                "letter": "T",
+                "port": "atmosphere.temperature"
+              },
+              {
+                "letter": "f",
+                "port": "sound.pitch"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "sound.speed"
+              },
+              {
+                "letter": "k",
+                "port": "sound.lag_loss"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Petculescu, A. and Lueptow, R. M. 2007, Icarus 186, 413: atmospheric acoustics of Titan, Mars, Venus, and Earth. doi:10.1016/j.icarus.2006.09.014",
+              "Maurice, S. et al. 2022, Nature 605, 653: in situ recording of Mars soundscape; high notes travel about 10 m/s faster than low ones there. doi:10.1038/s41586-022-04679-0"
+            ],
+            "shown": "(k c₀/ω)² = C_v(ω)/C_p(ω), c₀² = R T/M",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Cp": 29.1,
+                  "b": 0.66,
+                  "e": 1.25,
+                  "f": 1000.0,
+                  "k": 0.000018609032608857357,
+                  "mu": 0.000018,
+                  "rho": 1.2,
+                  "tolerance": 1e-6,
+                  "v": 343.0
+                },
+                {
+                  "Cp": 34.0,
+                  "b": 0.41,
+                  "e": 1.25,
+                  "f": 4000.0,
+                  "k": 0.03690264542898107,
+                  "mu": 0.0000107,
+                  "rho": 0.0149,
+                  "tolerance": 1e-6,
+                  "v": 237.0
+                }
+              ],
+              "explain": {
+                "curious": "Moving air rubs against itself, and squeezed air leaks its warmth. Both eat the sound, and high notes far more than low ones. Thin air is the worst.",
+                "science": "The classical Stokes-Kirchhoff loss with the bulk viscosity of rotation (Cramer 2012). It grows with the square of the pitch and falls with density, so the 6 mbar of Mars swallows a hiss within metres."
+              },
+              "formula": "w = 2 * pi * f\nk = w * w * mu / (2 * rho * v * v * v) * (4 / 3 + b + R / (Cp - R) * (1 + e * R / Cp))",
+              "inputs": {
+                "Cp": {
+                  "kind": "sound.air_heat",
+                  "name": "heat a mole of the air takes for each degree, at steady pressure",
+                  "unit": "J mol-1 K-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "b": {
+                  "kind": "sound.spin_stickiness",
+                  "name": "extra stickiness from molecules that spin, over the plain kind",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.eucken",
+                  "name": "heat carried beside stickiness, in gas constants",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "sound.pitch",
+                  "name": "pitch of the sound, waves a second",
+                  "unit": "s-1"
+                },
+                "mu": {
+                  "kind": "air.viscosity",
+                  "name": "how sticky the air is",
+                  "unit": "Pa s"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                },
+                "v": {
+                  "kind": "sound.speed",
+                  "name": "speed of sound at this pitch",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How much sound every gas swallows",
+              "outputs": {
+                "k": {
+                  "kind": "sound.viscous_loss",
+                  "name": "share of the wave's height lost each metre to stickiness and heat flow",
+                  "unit": "m-1"
+                }
+              },
+              "source": {
+                "text": "Landau and Lifshitz 1987, Fluid Mechanics, section 79",
+                "url": "https://ci.nii.ac.jp/ncid/BA01280223",
+                "where": "equation 79.6, with Eucken's heat conductivity"
+              }
+            },
+            "id": "sse.sound.viscous_loss",
+            "inputs": [
+              {
+                "letter": "mu",
+                "port": "air.viscosity"
+              },
+              {
+                "letter": "b",
+                "port": "sound.spin_stickiness"
+              },
+              {
+                "letter": "rho",
+                "port": "air.density"
+              },
+              {
+                "letter": "v",
+                "port": "sound.speed"
+              },
+              {
+                "letter": "f",
+                "port": "sound.pitch"
+              },
+              {
+                "letter": "Cp",
+                "port": "sound.air_heat"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "sound.viscous_loss"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.25,
+                "description": "how much heat a gas carries beside its stickiness: conductivity = μ (C_p + 1.25 R)/M (Eucken)",
+                "letter": "e",
+                "param": "eucken",
+                "range": [
+                  1.0,
+                  1.5
+                ]
+              }
+            ],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Cramer, M. S. 2012, Physics of Fluids 24, 066102: numerical estimates for the bulk viscosity of ideal gases. doi:10.1063/1.4729611",
+              "Bass, H. E. and Chambers, J. P. 2001, The Journal of the Acoustical Society of America 109, 3069: absorption of sound in the Martian atmosphere. doi:10.1121/1.1365424"
+            ],
+            "shown": "α = ω² μ/(2 ρ c³) (4/3 + μ_b/μ + (γ − 1)(1 + 1.25 R/C_p))",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "R": "sheet/R_gas"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 0.029,
+                  "T": 288.15,
+                  "p": 95000.0,
+                  "rho": 1.14992308916436,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 0.0434,
+                  "T": 210.0,
+                  "p": 600.0,
+                  "rho": 0.01491377202529803,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 0.0434,
+                  "T": 737.0,
+                  "p": 9200000.0,
+                  "rho": 65.15922106032518,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Squeeze air and it gets denser; warm it and it thins out.",
+                "science": "The ideal gas law."
+              },
+              "formula": "rho = p * M / (R * T)",
+              "inputs": {
+                "M": {
+                  "kind": "material.molar_mass",
+                  "name": "mean molar mass of the air",
+                  "unit": "kg mol-1"
+                },
+                "R": {
+                  "kind": "constant.R_gas",
+                  "name": "the gas constant",
+                  "unit": "J mol-1 K-1"
+                },
+                "T": {
+                  "kind": "atmosphere.temperature",
+                  "name": "temperature of the air",
+                  "unit": "K"
+                },
+                "p": {
+                  "kind": "atmosphere.surface_pressure",
+                  "name": "pressure of the air",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How dense the air is",
+              "outputs": {
+                "rho": {
+                  "kind": "air.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                }
+              },
+              "source": {
+                "text": "Landau and Lifshitz 1987, Fluid Mechanics, section 64",
+                "url": "https://ci.nii.ac.jp/ncid/BA01280223",
+                "where": "the ideal gas"
+              }
+            },
+            "id": "sse.air.ideal_gas_density",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "atmosphere.surface_pressure"
+              },
+              {
+                "letter": "M",
+                "port": "material.molar_mass"
+              },
+              {
+                "letter": "T",
+                "port": "atmosphere.temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "rho",
+                "port": "air.density"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223"
+            ],
+            "shown": "ρ = p M/(R T)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "a": 5.3,
+                  "p": 0.5061127190322271,
+                  "r": 1.0,
+                  "rho": 1.2,
+                  "tolerance": 1e-6
+                },
+                {
+                  "a": 5.3,
+                  "p": 0.006284232927983488,
+                  "r": 1.0,
+                  "rho": 0.0149,
+                  "tolerance": 1e-6
+                },
+                {
+                  "a": 5.3,
+                  "p": 27.414438947578972,
+                  "r": 1.0,
+                  "rho": 65.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "The same shout is louder in thick air, because there is more of it to push.",
+                "science": "A source small beside its wavelength, moving the same volume of air in every world. Real lungs and vocal folds would push harder against thick air and move less; that is not in here."
+              },
+              "formula": "p = rho * a / (4 * pi * r)",
+              "inputs": {
+                "a": {
+                  "kind": "model.shout_strength",
+                  "name": "how hard the shout pushes air in and out",
+                  "unit": "m3 s-2"
+                },
+                "r": {
+                  "kind": "model.near_distance",
+                  "name": "distance the pressure is given at",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How loud the same shout starts out",
+              "outputs": {
+                "p": {
+                  "kind": "sound.shout_pressure",
+                  "name": "pressure of the shout at that distance",
+                  "unit": "Pa"
+                }
+              },
+              "source": {
+                "text": "Landau and Lifshitz 1987, Fluid Mechanics, section 74",
+                "url": "https://ci.nii.ac.jp/ncid/BA01280223",
+                "where": "sound from a small pulsing source"
+              }
+            },
+            "id": "sse.sound.source_pressure",
+            "inputs": [
+              {
+                "letter": "rho",
+                "port": "air.density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "p",
+                "port": "sound.shout_pressure"
+              }
+            ],
+            "params": [
+              {
+                "default": 5.3,
+                "description": "how hard a shout pushes air in and out, m³/s²: 88 decibels at one metre in 1.2 kg/m³",
+                "letter": "a",
+                "param": "shout_strength",
+                "range": [
+                  0.5,
+                  20.0
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "distance the pressure is given at, m",
+                "letter": "r",
+                "param": "near_distance",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Leighton, T. G. and Petculescu, A. 2009, Acoustics Today 5(3), 17: the sound of music and voices in space, part 1: theory. https://acousticstoday.org/issues/2009AT/Jul2009/files/basic-html/page18.html"
+            ],
+            "shown": "p = ρ Q̈/(4π r)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 487.45191281847957,
+                  "k": 0.001,
+                  "p": 0.5,
+                  "r": 1.0,
+                  "t": 0.00063,
+                  "tolerance": 1e-6
+                },
+                {
+                  "d": 5.296366803040583,
+                  "k": 0.12,
+                  "p": 0.0063,
+                  "r": 1.0,
+                  "t": 0.00063,
+                  "tolerance": 1e-6
+                },
+                {
+                  "d": 793.0216608711927,
+                  "k": 1e-6,
+                  "p": 0.5,
+                  "r": 1.0,
+                  "t": 0.00063,
+                  "tolerance": 1e-6
+                },
+                {
+                  "d": 3966.6035453559857,
+                  "k": 0.0006,
+                  "p": 27.0,
+                  "r": 1.0,
+                  "t": 0.00063,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "A shout spreads out and gets soaked up as it goes. On Mars it is gone within metres. On Titan it could carry for kilometres.",
+                "science": "Spreading as 1/d and absorption as e^(−α d) meet the threshold at Lambert's W of α r p/t; four Newton steps reach it to better than one part in a million. Still air: wind, the ground and layers of warm air, which bend sound over kilometres, are left out."
+              },
+              "formula": "x = k * r * p / t\na = ln(1 + x)\nb = a * (1 + ln(x / a)) / (1 + a)\nc = b * (1 + ln(x / b)) / (1 + b)\ne = c * (1 + ln(x / c)) / (1 + c)\nw = e * (1 + ln(x / e)) / (1 + e)\nd = w / k",
+              "inputs": {
+                "k": {
+                  "kind": "sound.loss",
+                  "name": "share of the wave's height lost each metre at the shout's pitch",
+                  "unit": "m-1"
+                },
+                "p": {
+                  "kind": "sound.shout_pressure",
+                  "name": "pressure of the shout close by",
+                  "unit": "Pa"
+                },
+                "r": {
+                  "kind": "model.near_distance",
+                  "name": "distance the starting pressure is given at",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "model.faintest",
+                  "name": "faintest shout made out",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How far away a shout can be made out",
+              "outputs": {
+                "d": {
+                  "kind": "sound.shout_reach",
+                  "name": "how far the shout can be made out",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1121/1.1365424",
+                "text": "Bass and Chambers 2001, The Journal of the Acoustical Society of America 109, 3069",
+                "where": "spreading and absorption together"
+              }
+            },
+            "id": "sse.sound.shout_reach",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "sound.shout_pressure"
+              },
+              {
+                "letter": "k",
+                "port": "sound.loss"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "sound.shout_reach"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.00063,
+                "description": "faintest shout made out, Pa: 30 decibels, a quiet place",
+                "letter": "t",
+                "param": "faintest",
+                "range": [
+                  0.00002,
+                  0.02
+                ]
+              },
+              {
+                "default": 1.0,
+                "description": "distance the starting pressure is given at, m",
+                "letter": "r",
+                "param": "near_distance",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Landau, L. D. and Lifshitz, E. M. 1987, Fluid Mechanics, second edition, Pergamon, sections 79 and 81: absorption of sound by viscosity and heat flow, and sound in a gas whose inner motions lag. https://ci.nii.ac.jp/ncid/BA01280223",
+              "Bass, H. E. and Chambers, J. P. 2001, The Journal of the Acoustical Society of America 109, 3069: absorption of sound in the Martian atmosphere. doi:10.1121/1.1365424"
+            ],
+            "shown": "p (r/d) e^(−α d) = faintest",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 499.99999999999994,
+                  "L": 0.17,
+                  "tolerance": 1e-6,
+                  "v": 340.0
+                },
+                {
+                  "F": 348.52941176470586,
+                  "L": 0.17,
+                  "tolerance": 1e-6,
+                  "v": 237.0
+                },
+                {
+                  "F": 1376.470588235294,
+                  "L": 0.17,
+                  "tolerance": 1e-6,
+                  "v": 936.0
+                }
+              ],
+              "explain": {
+                "curious": "Your mouth is a small pipe. Fill it with a light gas and it rings higher, which is why helium makes a squeaky voice.",
+                "science": "A tube closed at the vocal folds and open at the lips. All its resonances move together with the speed of sound, so the ratio between two airs is the shift of the whole voice's colour."
+              },
+              "formula": "F = v / (4 * L)",
+              "inputs": {
+                "L": {
+                  "kind": "model.tract_length",
+                  "name": "length of the speaker's mouth and throat",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "sound.speed",
+                  "name": "speed of sound in the breath, taken as the air outside",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "The lowest note a mouth rings at",
+              "outputs": {
+                "F": {
+                  "kind": "sound.tract_pitch",
+                  "name": "the lowest note the mouth and throat ring at",
+                  "unit": "s-1"
+                }
+              },
+              "source": {
+                "text": "Leighton and Petculescu 2009, Acoustics Today 5(3), 17",
+                "url": "https://acousticstoday.org/issues/2009AT/Jul2009/files/basic-html/page18.html",
+                "where": "a voice's resonances follow the speed of sound"
+              }
+            },
+            "id": "sse.sound.tract_resonance",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "sound.speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "sound.tract_pitch"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.17,
+                "description": "length of the speaker's mouth and throat, m: 0.17 is a grown human's; another species has its own",
+                "letter": "L",
+                "param": "tract_length",
+                "range": [
+                  0.02,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Leighton, T. G. and Petculescu, A. 2009, Acoustics Today 5(3), 17: the sound of music and voices in space, part 1: theory. https://acousticstoday.org/issues/2009AT/Jul2009/files/basic-html/page18.html"
+            ],
+            "shown": "F = c/(4 L)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 0.005,
+                  "m": 1.4,
+                  "rho": 1.2,
+                  "s": 0.9978640061050118,
+                  "tolerance": 1e-6
+                },
+                {
+                  "d": 0.005,
+                  "m": 1.4,
+                  "rho": 0.0149,
+                  "s": 0.9999733939190059,
+                  "tolerance": 1e-6
+                },
+                {
+                  "d": 0.005,
+                  "m": 1.4,
+                  "rho": 65.0,
+                  "s": 0.9008852329229016,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Thick air is heavy. Vocal folds have to swing it too, so on Venus everyone would speak a little deeper.",
+                "science": "A swinging mass with some air carried along. The two sizes are estimates, so the shift is only roughly known: about a tenth lower at Venus's surface, and nothing you could hear in thinner air."
+              },
+              "formula": "s = 1 / sqrt(1 + rho * d / m)",
+              "inputs": {
+                "d": {
+                  "kind": "model.carried_depth",
+                  "name": "depth of air that swings with the folds",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "model.fold_mass",
+                  "name": "mass of the swinging part of the folds over its area",
+                  "unit": "kg m-2"
+                },
+                "rho": {
+                  "kind": "air.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How much thick air slows a voice's own note",
+              "outputs": {
+                "s": {
+                  "kind": "sound.fold_share",
+                  "name": "the voice's note, over its note with no air to push",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Leighton and Petculescu 2009, Acoustics Today 5(3), 17",
+                "url": "https://acousticstoday.org/issues/2009AT/Jul2009/files/basic-html/page18.html",
+                "where": "thick air loads the vocal folds and lowers the pitch on Venus"
+              }
+            },
+            "id": "sse.sound.fold_pitch",
+            "inputs": [
+              {
+                "letter": "rho",
+                "port": "air.density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "sound.fold_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.005,
+                "description": "depth of air that swings with the vocal folds, m: about half their width",
+                "letter": "d",
+                "param": "carried_depth",
+                "range": [
+                  0.0,
+                  0.02
+                ]
+              },
+              {
+                "default": 1.4,
+                "description": "mass of the swinging part of the folds over its area, kg/m²",
+                "letter": "m",
+                "param": "fold_mass",
+                "range": [
+                  0.5,
+                  5.0
+                ]
+              }
+            ],
+            "references": [
+              "Leighton, T. G. and Petculescu, A. 2009, Acoustics Today 5(3), 17: the sound of music and voices in space, part 1: theory. https://acousticstoday.org/issues/2009AT/Jul2009/files/basic-html/page18.html"
+            ],
+            "shown": "s = 1/√(1 + ρ d/m)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sound",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -69310,6 +70605,314 @@
           0
         ],
         "id": "small.reservoir_mass",
+        "range": null
+      },
+      {
+        "description": "heat a mole of the air takes for each degree, at steady pressure",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "id": "sound.air_heat",
+        "range": null
+      },
+      {
+        "description": "the voice's note, over its note with no air to push",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.fold_share",
+        "range": null
+      },
+      {
+        "description": "heat that never joins in, because the wave has passed",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "id": "sound.heat_left_out",
+        "range": null
+      },
+      {
+        "description": "heat that joins in late and takes energy from the wave",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "id": "sound.heat_out_of_step",
+        "range": null
+      },
+      {
+        "description": "share of the wave's height lost each metre to the lag",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.lag_loss",
+        "range": null
+      },
+      {
+        "description": "how fast the wait shortens as the air warms",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.lag_steepness",
+        "range": null
+      },
+      {
+        "description": "share of the wave's height lost each metre at the shout's pitch",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.loss",
+        "range": null
+      },
+      {
+        "description": "temperature it was measured at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "sound.measured_at",
+        "range": null
+      },
+      {
+        "description": "pressure times the wait, as measured",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.measured_lag",
+        "range": null
+      },
+      {
+        "description": "pitch of the sound, waves a second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.pitch",
+        "range": null
+      },
+      {
+        "description": "pressure times the wait before the shaking follows the heat",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.pressure_lag",
+        "range": null
+      },
+      {
+        "description": "pressure of the shout at that distance",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.shout_pressure",
+        "range": null
+      },
+      {
+        "description": "how far the shout can be made out",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.shout_reach",
+        "range": null
+      },
+      {
+        "description": "speed of sound at this pitch",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.speed",
+        "range": null
+      },
+      {
+        "description": "extra stickiness from molecules that spin, over the plain kind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.spin_stickiness",
+        "range": null
+      },
+      {
+        "description": "the lowest note the mouth and throat ring at",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.tract_pitch",
+        "range": null
+      },
+      {
+        "description": "heat the shaking holds for each degree",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          -1,
+          -1,
+          0
+        ],
+        "id": "sound.vibration_heat",
+        "range": null
+      },
+      {
+        "description": "temperature at which this shaking wakes up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "sound.vibration_temperature",
+        "range": null
+      },
+      {
+        "description": "temperature at which the lowest shaking wakes up, in kelvin",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.vibration_temperature_number",
+        "range": null
+      },
+      {
+        "description": "how many ways the molecule can shake like this",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.vibration_ways",
+        "range": null
+      },
+      {
+        "description": "share of the wave's height lost each metre to stickiness and heat flow",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.viscous_loss",
+        "range": null
+      },
+      {
+        "description": "how many times a second the shaking could catch up",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "sound.waking_rate",
         "range": null
       },
       {

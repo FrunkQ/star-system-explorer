@@ -1,0 +1,1 @@
+{"key": "samuels1995", "citation": "Samuels 1995", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ocean.rs"], "claims": ["/// and Samuels 1995, Marshall and Speer 2012). That water crosses into the"], "tier": 3}

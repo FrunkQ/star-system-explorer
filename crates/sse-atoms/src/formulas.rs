@@ -65,6 +65,8 @@ pub const FAMILIES: &[&str] = &[
     "galaxy",
     // The cosmic web's strands and gas (V9w6).
     "web",
+    // How sound travels in a world's own air (AS2).
+    "sound",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

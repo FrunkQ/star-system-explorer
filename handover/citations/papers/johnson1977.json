@@ -1,0 +1,1 @@
+{"key": "johnson1977", "citation": "Johnson and Holbrow 1977", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/ship_sums_tests.rs"], "claims": ["// Johnson and Holbrow 1977: the torus turns about once a minute."], "tier": 3}

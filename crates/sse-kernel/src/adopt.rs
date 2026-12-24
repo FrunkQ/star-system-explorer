@@ -2811,17 +2811,7 @@ fn states(
             .and_then(as_f64)
             .is_some_and(|x| x > 0.0);
         let ground = e.kind != "cloud-deck";
-        // A world whose turn is known is locked when it turns once an orbit
-        // (Mercury, three turns in two, is not); the time tides take to lock
-        // it speaks for the rest.
-        let locked = match (b.spin_hours, &b.orbit) {
-            (Some(h), Some(o)) if h != 0.0 => {
-                let (days, _) =
-                    sse_surface::starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
-                (h.abs() / 24.0 - days).abs() < 0.02 * days
-            }
-            _ => e.locked,
-        };
+        let locked = e.locked;
         for (k, on) in [
             ("spin.host_locked", locked),
             ("spin.star_locked", locked && host_is_star),

@@ -31,7 +31,6 @@
 //! 10 µbar has a little.
 
 use crate::climate::Climate;
-use crate::conditions::R_GAS;
 use crate::settings::{Grain, SaltationSettings};
 use serde::{Deserialize, Serialize};
 
@@ -307,7 +306,12 @@ pub fn air_density_of(c: &crate::Conditions, t_k: f64) -> f64 {
     if !c.solid_surface || c.pressure_bar <= 0.0 {
         return 0.0;
     }
-    c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * t_k.max(1.0))
+    // AS2: the ideal gas is block `sse.air.ideal_gas_density`.
+    sse_physics::run(
+        "sse.air.ideal_gas_density",
+        &[c.pressure_bar * 1.0e5, c.mean_molar_kg, t_k.max(1.0)],
+    )
+    .map_or(0.0, |v| v[0])
 }
 
 /// The mean wind at the reference height at a latitude: a share

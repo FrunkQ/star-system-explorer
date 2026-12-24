@@ -1,0 +1,1 @@
+{"key": "blaauw1952", "citation": "Blaauw 1952's counts of Ca II velocity components", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-cosmos/src/sky.rs"], "claims": ["/// ch. 4; from Blaauw 1952's counts of Ca II velocity components): its V"], "tier": 3}

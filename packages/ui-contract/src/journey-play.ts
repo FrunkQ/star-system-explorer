@@ -241,13 +241,38 @@ export function panShift(cam: Pick<JourneyCamera, "eye_dir" | "up" | "pan">, wid
  * cube's own units (comoving Mpc), about the target given in them. The web's axes are the galactic frame's (F37), the
  * frame the journey's directions are given in for the web and the galaxies nearby alike.
  */
-export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan">, target: Vec3, fovY: number): { eye: Vec3; target: Vec3; dist_mpc: number } {
+export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan" | "off_mpc">, target: Vec3, fovY: number): { eye: Vec3; target: Vec3; dist_mpc: number } {
   const dist = cam.width_m / MPC / 2 / Math.tan(fovY / 2);
   const d = cam.eye_dir;
   // The cube's camera keeps z up, so its picture's own up is z.
   const s = panShift({ eye_dir: d, up: [0, 0, 1], ...(cam.pan ? { pan: cam.pan } : {}) }, cam.width_m / MPC);
-  const at: Vec3 = [target[0] + s[0], target[1] + s[1], target[2] + s[2]];
+  const o = cam.off_mpc ?? [0, 0, 0];
+  const at: Vec3 = [target[0] + o[0] + s[0], target[1] + o[1] + s[1], target[2] + o[2] + s[2]];
   return { eye: [at[0] + d[0] * dist, at[1] + d[1] * dist, at[2] + d[2] * dist], target: at, dist_mpc: dist };
+}
+
+/**
+ * Where the galaxy is in the web's picture while the camera flies along the strands to it (`off_mpc`): right and up of
+ * the middle, as parts of the picture's width, and how far it still is. Out of view (or behind the camera) it is put at
+ * the picture's edge on the side it lies, `edge` from the middle, so the mark on it points the way.
+ */
+export function webGoalAt(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "pan" | "off_mpc">, fovY: number, edge = 0.44): { at: [number, number]; to_go_mpc: number; seen: boolean } | null {
+  if (!cam.off_mpc) return null;
+  const { eye } = webEye(cam, [0, 0, 0], fovY);
+  const d = cam.eye_dir;
+  const flat = Math.hypot(d[0], d[1]) || 1;
+  const r: Vec3 = [-d[1] / flat, d[0] / flat, 0];
+  const u: Vec3 = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]];
+  const v: Vec3 = [-eye[0], -eye[1], -eye[2]];
+  const along = (k: Vec3) => v[0] * k[0] + v[1] * k[1] + v[2] * k[2];
+  const deep = -along(d);
+  const [x, y] = [along(r), along(u)];
+  const k = 2 * Math.tan(fovY / 2) * Math.max(Math.abs(deep), 1e-9);
+  const [px, py] = [x / k, y / k];
+  const far = Math.max(Math.abs(px), Math.abs(py));
+  const seen = deep > 0 && far <= edge;
+  const s = seen || far < 1e-9 ? 1 : edge / far;
+  return { at: [px * s, py * s], to_go_mpc: Math.hypot(...cam.off_mpc), seen };
 }
 
 /**

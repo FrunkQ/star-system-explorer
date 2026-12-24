@@ -1,0 +1,1 @@
+{"key": "earths2016", "citation": "Earths, Zeng et al. 2016", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-kernel/src/adopt.rs"], "claims": ["/// was fitted on (1 to 8 Earths, Zeng et al. 2016), for a world known to hold"], "tier": 3}

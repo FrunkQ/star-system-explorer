@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { aboutFor, sheetRows, chosenReading, commitEdit, commitFields, FIELDS, PRESENCE, deskChanges, deskKeeps, deskTries, fieldValue, handleFigure, handlesFor, handleSubject, handleValue, referenceDots, resolveWith, resultsOf, say, makeupOf, PART_WORDS, type MakeupPart, scaleClass, stripDomain, sweepAsk, sweepMarks, atlasPacks, yearsToSeconds, classNamesIn, whatFollowed, type Followed, type PartMark, type Handle, type Json, type SceneSubject, type SolSheet, type StripDot, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import Strip from "./Strip.svelte";
   import Box from "./Box.svelte";
   import Reach from "./Reach.svelte";
@@ -20,7 +20,7 @@
   import CouldBe from "./CouldBe.svelte";
   import StarChooser from "./StarChooser.svelte";
 
-  let { ctx, scene, subject }: { ctx: ViewContext; scene: SystemScene; subject: SceneSubject } = $props();
+  let { ctx, scene, subject, below }: { ctx: ViewContext; scene: SystemScene; subject: SceneSubject; /** The card's facts, between the handles and what the world could be. */ below?: Snippet } = $props();
 
   const ws = $derived(ctx.workspace);
   const depth = $derived(ws.depth ?? "science");
@@ -339,9 +339,6 @@
       </button>
     {/if}
   </div>
-  {#if on === "world" && keeps && !ws.branch && scene.system}
-    <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
-  {/if}
   <!-- On a phone the open strip docks across the full width above the time ruler, with the verdict over it (design
        section 15, "Phone"). -->
   <div class="dock" data-dock class:docked={open !== null || followed !== null}>
@@ -386,6 +383,12 @@
     </div>
   {/if}
   </div>
+{/if}
+{@render below?.()}
+<!-- What the world could be, under the facts: it waits on the kernel's results, and above them it pushed every field down
+     under the finger as it came (GZM2). -->
+{#if on && !scene.fixture && on === "world" && keeps && !ws.branch && scene.system}
+  <CouldBe {ctx} system={scene.system} address={subject.address} facts={mine} results={resultsOf(surfaces, subject.address)} fresh={resultsFresh} {cls} {depth} label={subject.label} commit={(h, si, how, shown) => commit(h, si, how, shown)} />
 {/if}
 
 <style>
