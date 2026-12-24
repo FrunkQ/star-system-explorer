@@ -313,7 +313,9 @@ export interface WebGalaxies {
   now_gyr: number;
   centre: [number, number, number];
   extent: number;
-  galaxies: { position: [number, number, number]; halo_msun: number; stars_msun: number; sfr_msun_yr: number; quenched: boolean }[];
+  /** `safe_share`: how many of its habitable planets supernovae leave alone (block `sse.web.safe_share`); `address`: its
+   * catalogued halo, by which `setHome` takes it. */
+  galaxies: { position: [number, number, number]; halo_msun: number; stars_msun: number; sfr_msun_yr: number; quenched: boolean; safe_share: number; address: string }[];
   /** Smallest halo drawn, solar masses (pack `web_light.floor_msun`). */
   galaxy_floor_msun: number;
   model: string[];
@@ -386,6 +388,11 @@ export interface HomeGalaxy {
   start_mpc?: [number, number, number];
   /** GZ15: its drift (peculiar velocity), km/s. */
   drift_kms?: [number, number, number];
+  /** V9w7: the place on the web the Grand Zoom sets out from, kept with the campaign; comoving Mpc. */
+  entry_mpc?: [number, number, number];
+  /** V9w7, where asked for: the way along the strands from the entry place to home, where they are drawn today. Null: no
+   * entry place, or too near to travel. */
+  route?: [number, number, number][] | null;
   /** "web": the kernel's best fit to the home wish; "gm": chosen with "Make this home". */
   by: "web" | "gm";
   fits_wish: boolean;

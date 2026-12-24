@@ -11,7 +11,7 @@
 // - Life: brightness follows the planets that could host life rather than light. After Dayal et al. 2015 (ApJL 810,
 //   L2), habitable planets go with a galaxy's stars and fall where supernovae sterilise them, which they do in
 //   proportion to the star formation per star: so each galaxy counts its stellar mass times a safety share that falls
-//   as its specific star formation passes the Milky Way's. Metallicity is left out (their favoured α = 0, after
+//   as its specific star formation passes the Milky Way's (the kernel's, block `sse.web.safe_share`). Metallicity is left out (their favoured α = 0, after
 //   Buchhave et al. 2012). Fudge register "web lens: where life is likelier".
 import { constant } from "../../ui-contract/src/index.ts";
 import { galaxyLight, type WebCubeData, type WebGalaxyData, type WebKind } from "./web-cube.ts";
@@ -33,12 +33,6 @@ export const WEB_LENS = {
    * star formation of neighbours goes together out to about 4 Mpc; Weinmann et al. 2006, Kauffmann et al. 2013).
    */
   conformity_mpc: 4,
-  /**
-   * The Milky Way's specific star formation, per year: 1.65 M☉/yr over 6.08 × 10¹⁰ M☉ (Licquia and Newman 2015, ApJ
-   * 806, 96). A galaxy forming stars this fast per star keeps half its habitable planets safe; ten times slower, nine
-   * in ten. Editable.
-   */
-  ssfr_ref_yr: 1.65 / 6.08e10,
 };
 
 export const WEB_LENS_REFS = [
@@ -59,13 +53,6 @@ export function unitColour(hex: string): [number, number, number] {
   return [c[0] / y, c[1] / y, c[2] / y];
 }
 const luminance = (a: ArrayLike<number>, i: number) => 0.2126 * a[3 * i]! + 0.7152 * a[3 * i + 1]! + 0.0722 * a[3 * i + 2]!;
-
-/** The share of a galaxy's habitable planets supernovae leave alone: one over one plus its specific star formation
- * over the Milky Way's. */
-export function lifeSafety(g: Pick<WebGalaxyData, "stars_msun" | "sfr_msun_yr">): number {
-  const ssfr = g.stars_msun > 0 ? Math.max(0, g.sfr_msun_yr) / g.stars_msun : Infinity;
-  return 1 / (1 + ssfr / WEB_LENS.ssfr_ref_yr);
-}
 
 /** A halo's R₂₀₀ today, comoving Mpc: the radius inside which it is 200 times the critical density. */
 export function r200Mpc(halo_msun: number): number {
@@ -200,7 +187,7 @@ function lifeLight(w: WebLightCloud, galaxies: readonly WebGalaxyData[] | null, 
   for (let i = 0; i < np; i++) {
     const g = galaxies?.[w.points_of[i]!];
     if (!g || !(w.points_lum[i]! > 0)) continue;
-    share[i] = lifeSafety(g);
+    share[i] = g.safe_share;
     per[i] = (g.stars_msun * share[i]!) / w.points_lum[i]!;
     listed.push({ stars: g.stars_msun, per: per[i]!, p: share[i]!, lm: w.points_lum[i]! });
   }

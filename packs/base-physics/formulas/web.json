@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.web",
- "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+ "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), and where life is likelier (V9w7). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
  "atoms": [
   {
    "id": "sse.web.held_growth",
@@ -595,6 +595,104 @@
     "me": "sheet/m_e",
     "c": "sheet/c",
     "k": "sheet/k_B"
+   }
+  },
+  {
+   "id": "sse.web.safe_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "web.star_mass",
+     "letter": "M"
+    },
+    {
+     "port": "web.star_rate",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "web.safe_share",
+     "letter": "p"
+    }
+   ],
+   "params": [
+    {
+     "param": "half_safe_rate",
+     "letter": "r",
+     "default": 8.59956330479404e-19,
+     "range": [
+      1e-20,
+      1e-16
+     ],
+     "description": "stars formed each second for each unit of stars at which half the habitable planets are safe: the Milky Way's (Licquia and Newman 2015)"
+    }
+   ],
+   "references": [
+    "Dayal, P. et al. 2015, ApJL 810, L2: the quest for cradles of life, using the fundamental metallicity relation to hunt for the most habitable type of galaxy; habitable planets go with a galaxy's stars and fall with the supernovae for each of them. doi:10.1088/2041-8205/810/1/L2",
+    "Licquia, T. C. and Newman, J. A. 2015, ApJ 806, 96: the Milky Way holds 6.08 × 10¹⁰ M☉ of stars and forms 1.65 M☉ a year. doi:10.1088/0004-637X/806/1/96"
+   ],
+   "shown": "p = 1 / (1 + (R / M) / r)",
+   "equation": {
+    "name": "How many of a galaxy's habitable planets supernovae leave alone",
+    "formula": "p = M * r / (M * r + R)",
+    "inputs": {
+     "M": {
+      "kind": "web.star_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy's stars"
+     },
+     "R": {
+      "kind": "web.star_rate",
+      "unit": "kg s-1",
+      "name": "mass of stars it forms each second"
+     },
+     "r": {
+      "kind": "model.half_safe_rate",
+      "unit": "s-1",
+      "name": "star formation for each unit of stars at which half are safe"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "web.safe_share",
+      "unit": "1",
+      "name": "share of its habitable planets left alone"
+     }
+    },
+    "source": {
+     "text": "Dayal et al. 2015, ApJL 810, L2",
+     "doi": "10.1088/2041-8205/810/1/L2",
+     "where": "habitable planets fall with the supernovae for each star; the half-way rate is ours, set at the Milky Way's"
+    },
+    "explain": {
+     "curious": "Big stars die young, in explosions that can strip the air of worlds nearby. A galaxy making lots of new stars has many explosions. A quiet galaxy with a lot of old stars gives life more places to last.",
+     "science": "Supernova rate follows star formation, so the danger to each star goes as the specific star formation rate. The share falls as one over one plus that rate over the Milky Way's: half are safe at our own rate. Metallicity is left out (Buchhave et al. 2012: small planets form at every metallicity). It says where life is likelier, never where life is."
+    },
+    "examples": [
+     {
+      "M": 1.20895320096e+41,
+      "R": 1.0396469584188912e+23,
+      "r": 8.59956330479404e-19,
+      "p": 0.5,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 1.98840987e+41,
+      "R": 6.30089065708419e+21,
+      "r": 8.59956330479404e-19,
+      "p": 0.9644610708440495,
+      "tolerance": 1e-06
+     },
+     {
+      "M": 1.98840987e+39,
+      "R": 6.300890657084189e+22,
+      "r": 8.59956330479404e-19,
+      "p": 0.026421136909527625,
+      "tolerance": 1e-06
+     }
+    ]
    }
   }
  ]

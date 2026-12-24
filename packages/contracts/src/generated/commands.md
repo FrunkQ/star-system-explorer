@@ -2650,15 +2650,19 @@ The hex map's worlds (handoff 7A part 4): each mapped system (`map.hex`) at or u
 
 ## `home_galaxy`
 
-GZ12: the universe's home galaxy, one of the web's own catalogued haloes: the GM's choice (`set_home`) if made, else the halo that best fits the cosmology pack's home wish, searched cell by cell outward from the origin cell. Worked out once per universe; read only.
+GZ12: the universe's home galaxy, one of the web's own catalogued haloes: the GM's choice (`set_home`) if made, else the halo that best fits the cosmology pack's home wish, searched cell by cell outward from the origin cell. Worked out once per universe; read only. With `route` (V9w7): also `route`, the way along the web's strands from the remembered entry place to home, 8 to 40 comoving `[x, y, z]` in Mpc where the strands are drawn today; null with no entry place, or one within 15 Mpc of home.
 
 - medium, reads; needs seat; settling
 - Answers: `home_galaxy`
-- Edge: the first time per universe, searches the halo cells round the origin for the best fit to the home wish (1 to 125 cells of big haloes, about 0.005 to 0.4 s native), then kept; read only
+- Edge: the first time per universe, searches the halo cells round the origin for the best fit to the home wish (1 to 125 cells of big haloes, about 0.005 to 0.4 s native), then kept; `route` adds about 0.1 s; read only
+
+| argument | type | | what |
+|---|---|---|---|
+| `route` | true or false | optional |  |
 
 ## `set_home`
 
-GZ12 "Make this home": choose another catalogued halo (`…/cell:x.y.z/halo:n`) as the universe's home, written as one record event; `halo` absent or null returns to the web's own choice. Every op that reads the campaign's galaxy follows it. GM machine only.
+GZ12 "Make this home": choose another catalogued halo (`…/cell:x.y.z/halo:n`) as the universe's home, written as one record event; `halo` absent or null returns to the web's own choice. `entry` (V9w7): the place on the web the Grand Zoom sets out from, comoving Mpc, kept with the choice; absent, the one kept stays. Every op that reads the campaign's galaxy follows it. GM machine only.
 
 - medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `home_set`
@@ -2667,6 +2671,7 @@ GZ12 "Make this home": choose another catalogued halo (`…/cell:x.y.z/halo:n`) 
 | argument | type | | what |
 |---|---|---|---|
 | `halo` | text | optional |  |
+| `entry` | list of number | optional |  |
 
 ## `star_slot`
 

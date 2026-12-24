@@ -169,3 +169,53 @@ fn galaxies_sit_on_the_fine_strands() {
     };
     assert!(near(&on) > near(&plain), "{} {}", near(&on), near(&plain));
 }
+
+#[test]
+fn a_route_keeps_to_the_strands() {
+    let (c, _, w) = world(16);
+    let d = c.growth(1.0);
+    let (from, to) = ([0.0, 0.0, 0.0], [90.0, -60.0, 40.0]);
+    let way = w.route(d, from, to).expect("far enough to travel");
+    assert!((8..=40).contains(&way.len()), "{}", way.len());
+    assert_eq!((way[0], way[way.len() - 1]), (from, to));
+    assert!(way.windows(2).all(|p| p[0] != p[1]));
+    // The matter near the way, against the same number of places on the
+    // straight line between its ends.
+    let (extent, n) = (240.0, 96);
+    let at = w.strands(
+        [0.0; 3],
+        extent,
+        n,
+        &w.octave_growths(d, w.finest_octave(2.5)),
+    );
+    let near = |q: &[f64; 3]| {
+        at.chunks_exact(3)
+            .filter(|p| (0..3).all(|k| (f64::from(p[k]) - q[k]).abs() < 4.0))
+            .count()
+    };
+    let along: usize = way.iter().map(near).sum();
+    let last = (way.len() - 1) as f64;
+    let straight: usize = (0..way.len())
+        .map(|i| near(&[0, 1, 2].map(|k| to[k] * i as f64 / last)))
+        .sum();
+    println!("{} points, matter {along} against {straight}", way.len());
+    // A way to fly: it never turns back on itself for long. Several ends, so one
+    // lucky pair does not pass it.
+    for to in [
+        to,
+        [-70.0, 50.0, 20.0],
+        [30.0, 40.0, -60.0],
+        [0.0, -45.0, 5.0],
+    ] {
+        let way = w.route(d, from, to).unwrap();
+        let leg = |a: &[f64; 3], b: &[f64; 3]| {
+            let v = [0, 1, 2].map(|k| b[k] - a[k]);
+            sse_core::math::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        };
+        let long: f64 = way.windows(2).map(|p| leg(&p[0], &p[1])).sum();
+        println!("{} times the straight line", long / leg(&from, &to));
+        assert!(long < 1.6 * leg(&from, &to), "{to:?}: {long}");
+    }
+    assert!(along > 2 * straight, "{along} {straight}");
+    assert!(w.route(d, from, [5.0, 5.0, 5.0]).is_none(), "too near");
+}

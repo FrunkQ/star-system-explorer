@@ -445,3 +445,4 @@ sse.web.gas_pressure_mark | formula | yes | web.gas_mass web.gas_mass [kg], web.
 sse.web.gas_temperature | formula | yes | web.density_ratio web.density_ratio [1] | web.gas_temperature web.gas_temperature [K]
 sse.web.halo_gas_temperature | formula | yes | web.halo_mass web.halo_mass [kg], web.expansion_rate web.expansion_rate [s^-1] | web.gas_temperature web.gas_temperature [K]
 sse.web.held_growth | formula | yes | web.linear_growth web.linear_growth [1], web.octave_spread web.octave_spread [1] | web.held_growth web.held_growth [1]
+sse.web.safe_share | formula | yes | web.star_mass web.star_mass [kg], web.star_rate web.star_rate [kg s^-1] | web.safe_share web.safe_share [1]

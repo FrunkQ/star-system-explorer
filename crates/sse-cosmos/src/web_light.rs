@@ -27,6 +27,7 @@ use crate::haloes::Haloes;
 use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::quantity::consts::JULIAN_YEAR as YR_S;
 
 /// Pack settings (`provides.other.cosmology.web_light`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -63,6 +64,11 @@ pub struct WebGalaxy {
     /// Star formation, solar masses per year.
     pub sfr_msun_yr: f64,
     pub quenched: bool,
+    /// The share of its habitable planets supernovae leave alone (block
+    /// `sse.web.safe_share`): where life is likelier, never where it is.
+    pub safe_share: f64,
+    /// The catalogued halo it sits in, by which it can be made home.
+    pub address: String,
 }
 
 /// G3 on median haloes, half a dex apart, kept through time.
@@ -188,6 +194,8 @@ pub fn cube_galaxies(
     let hi = |k: usize| m::floor((centre[k] + half) / side) as i64;
     let bins = hs.bin_table();
     let mut cache = Cache::default();
+    let safe = sse_physics::law("sse.web.safe_share").unwrap_or_else(|e| panic!("{e}"));
+    let sun = sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun");
     let mut out = vec![];
     for iz in lo(2)..=hi(2) {
         for iy in lo(1)..=hi(1) {
@@ -212,12 +220,21 @@ pub fn cube_galaxies(
                     let own_half = c.time_of_scale(1.0 / (1.0 + h.z_half));
                     let ahead = median.half_mass_gyr(h.mass) - own_half;
                     let (stars, sfr, quenched) = median.at(h.mass, (t_gyr + ahead).max(0.0));
+                    // plumbing: solar masses and years to SI.
+                    let si = [stars * mh * sun, sfr * mh * sun / YR_S];
+                    let safe_share = if si[0] > 0.0 {
+                        safe.run1(&si).unwrap_or_else(|e| panic!("{e}"))
+                    } else {
+                        0.0
+                    };
                     out.push(WebGalaxy {
                         position: p,
                         halo_msun: mh,
                         stars_msun: stars * mh,
                         sfr_msun_yr: sfr * mh,
                         quenched,
+                        safe_share,
+                        address: h.address,
                     });
                 }
             }

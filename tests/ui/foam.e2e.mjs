@@ -110,6 +110,33 @@ try {
         await shot(gm, "v9w6-slid-along");
         await gm.locator("[data-web-home]").click();
         await centre(true);
+        // V9w7: Life marks where planets are likelier to last; one of the likeliest is picked and made home, and the
+        // way to it from where the visit came in is drawn along the strands.
+        await view(gm, "HUD", "Names and lines");
+        await (await cameraBox(gm, "hud")).locator("[data-hud-element='life']").check();
+        await gm.keyboard.press("Escape");
+        await gm.waitForSelector("[data-web-3d][data-web-life='yes']", { timeout: 30000 });
+        assert.equal(await gm.locator("[data-web-3d]").getAttribute("data-lens"), "dark-matter", "Life is marked on the strands, not in their place");
+        await foam.locator("[data-web-likeliest] button").first().click();
+        const safe = parseFloat(await foam.locator("[data-web-galaxy] [data-safe-share]").innerText()) / 100;
+        assert.ok(safe > 0.5 && safe <= 1, `a likely galaxy's planets are mostly safe (${safe})`);
+        await gm.waitForSelector("[data-web-ring='chosen']");
+        assert.equal(await foam.locator("[data-make-home]").count(), 0, "a home is chosen on the Edit desk only");
+        await gm.getByRole("button", { name: "Edit", exact: true }).click();
+        await foam.locator("[data-make-home]").click();
+        await foam.locator("[data-is-home]").waitFor({ timeout: 30000 });
+        await gm.waitForSelector("[data-web-ring='home']", { timeout: 30000 });
+        if ((await foam.locator("[data-web-way]").getAttribute("data-web-way")) === "yes") {
+          const points = Number(await gm.locator("[data-web-route]").getAttribute("data-web-route"));
+          assert.ok(points >= 8 && points <= 40, `the way home has ${points} points`);
+        } else assert.match(await foam.locator("[data-web-way]").innerText(), /too near/);
+        await gm.waitForTimeout(500);
+        await shot(gm, "v9w7-home-and-the-way");
+        await gm.getByRole("button", { name: "Explore", exact: true }).click();
+        await (await cameraBox(gm, "hud")).locator("[data-hud-element='life']").uncheck();
+        await gm.keyboard.press("Escape");
+        await gm.waitForSelector("[data-web-3d][data-web-life='yes']", { state: "detached", timeout: 30000 });
+        await view(gm, "HUD", "Off");
       }
       await view(gm, "Lens", "Visible");
       await gm.waitForSelector("[data-web-3d]:not([data-lens='dark-matter'])", { timeout: 30000 });

@@ -448,7 +448,8 @@ export interface ViewSession {
   /** What a ship's sensor sees from beside a body (V8 Window, kernel `window_view`). Read only; any seat, on the system it knows. */
   windowView(ask: import("./window.ts").WindowAsk): Promise<{ ok: true; view: import("./window.ts").WindowView } | { ok: false; code: string; message: string }>;
   /** The universe's home galaxy, one of the web's own (GZ12, kernel `home_galaxy`). Read only; GM only. */
-  homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
+  /** `route`: also the way to it along the web's strands from the entry place kept (V9w7), or null. */
+  homeGalaxy(route?: boolean): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
   /**
    * The galaxies nearby, as the kernel's sky from home knows them: several seconds of work, kept while the universe's
    * state stays the same (UR3). `light: false` reads them without their light first: the same galaxies, sooner.
@@ -460,7 +461,7 @@ export interface ViewSession {
    */
   want<T>(id: string, priority: number, read: () => Promise<T>): { answer: Promise<T | null>; drop: () => void };
   /** "Make this home" (GZ12, kernel `set_home`): a catalogued halo's address, or null for the web's own choice. GM only. */
-  setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
+  setHome(halo: string | null, entry?: [number, number, number]): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
   /** A system's star slot (GZ13, kernel `star_slot`). Read only; GM only. */
   starSlot(system: string): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
   /** Catalogue a drawn star (Y7a, kernel `promote_star`): its whole description written to the record, so no later change to the fill rules moves it. GM only. */
@@ -2083,14 +2084,14 @@ export class Session implements ViewSession {
     return l.ok ? l.node : null;
   }
 
-  async homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
+  async homeGalaxy(route = false): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the universe's galaxies are charted on the game master's machine" };
-    return this.#node("home_galaxy", {}, ["sky", "system"], (r) => (r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
+    return this.#node("home_galaxy", route ? { route } : {}, ["sky", "system"], (r) => (r.type === "home_galaxy" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
-  async setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
+  async setHome(halo: string | null, entry?: [number, number, number]): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master chooses the universe's home" };
-    const w = await this.#write("set_home", halo ? { halo } : {});
+    const w = await this.#write("set_home", { ...(halo ? { halo } : {}), ...(entry ? { entry } : {}) });
     if (!w.ok) return w;
     const r = w.reply;
     return r.type === "home_set" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
