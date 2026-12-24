@@ -1,0 +1,1 @@
+{"key": "han2025", "citation": "Han and Lora 2025 for Titan", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/wind.rs"], "claims": ["/// (the same balance as Han and Lora 2025 for Titan). The"], "tier": 3}

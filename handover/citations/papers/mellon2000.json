@@ -1,0 +1,1 @@
+{"key": "mellon2000", "citation": "Mellon et al. 2000's widespread unit", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ebm.rs"], "claims": ["/// on Mars, as its thermal maps show (Mellon et al. 2000's widespread unit"], "tier": 3}

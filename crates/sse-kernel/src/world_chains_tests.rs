@@ -271,6 +271,12 @@ fn a_condition_may_read_a_class_a_tag_put_on_by_hand_and_tidal_locking() {
     // Three turns in two orbits is not locked.
     let mercury = named(&before, "Mercury");
     assert_eq!(before["facts"][&mercury]["spin.star_locked"], false);
+    // One answer: what the fact says is what the climate and the ground read.
+    for w in before["surfaces"].as_array().unwrap() {
+        let at = w["address"].as_str().unwrap();
+        assert_eq!(w["locked"], before["facts"][at]["spin.host_locked"], "{at}");
+    }
+    assert_eq!(surface(&before, &mercury)["locked"], false);
     let r = send(
         &mut k,
         json!({"op": "set_authored", "edit": {"address": mars, "field": "tag.haunted",
