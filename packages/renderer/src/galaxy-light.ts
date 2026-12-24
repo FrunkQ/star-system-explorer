@@ -15,7 +15,7 @@
 // Units: kpc for places and widths; luminance cd/m² in visible light, and in the other bands the band's power over the
 // same geometry (W/m²/sr), which the meter maps to grey.
 import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
-import { brightnessAt, heightAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
+import { brightnessAt, carried, heightAt, ringsAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
 import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
 import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
@@ -122,6 +122,9 @@ export const GALAXY_SHAPES = {
   /** Grid cells: about this many scale lengths across for old light, finer for young. */
   cell_rd: 0.35,
   young_cell_rd: 0.18,
+  /** How much more than the gas the new stars gather in a splash's ring: the power of its lift (the same power by which
+   * the arms' gas and new stars outdo the old, Meidt et al. 2021, 3 to 4). */
+  ring_young: 3,
   /** A knot of new stars from a collision takes this share of its ring's young light at size 1. */
   knot_share: 0.04,
   /** The bulge as round Gaussians fitted to a de Vaucouleurs profile (Cappellari 2002), so it has no edge to be seen:
@@ -442,7 +445,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     };
   };
   const slope = { young: profile(true), old: profile(false) };
-  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar });
+  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar, rings: sc.rings });
   // A ring's light comes from the kernel already dimmed by its dust spread evenly. The dark clouds now take light away
   // where they are, so each population is lifted, channel by channel, by what they take on average seen face on: the
   // ring's light as seen stays the kernel's, and the clouds only move it (dark in the lanes, brighter between).
@@ -507,12 +510,21 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
     }
   };
-  for (const ch of children) {
-    if (ch.part !== "ring") continue;
+  // A splash's ring carries light from one of the disc's rings to the next; the disc's whole is kept.
+  const hoops = children.flatMap((ch) => (ch.part === "ring" ? [ch] : []));
+  const spans = hoops.map((h) => [h.inner_kpc, h.outer_kpc] as const);
+  const moved = {
+    old: carried(sc, spans, hoops.map((h) => partIn(h.old, band).out)),
+    young: carried(sc, spans, hoops.map((h) => partIn(h.young, band).out), S.ring_young),
+  };
+  const glowIns = hoops.map((h) => (band === "visible" ? (glowIn(h.glow)?.out ?? 0) : 0));
+  const glowMoved = carried(sc, spans, glowIns, S.ring_young);
+  for (const [hoop, ch] of hoops.entries()) {
     const r0 = ch.inner_kpc;
     const r1 = ch.outer_kpc;
     for (const [pop, young] of [[ch.old, false], [ch.young, true]] as const) {
-      const { out: total, rgb } = partIn(pop, band);
+      const { out: had, rgb } = partIn(pop, band);
+      const total = had * (young ? moved.young : moved.old)[hoop]!;
       if (!(total > 0)) continue;
       disc += total;
       const firstPop = out.length;
@@ -542,7 +554,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
             const inBar = Math.exp(-0.5 * (across / (S.bar_width * bar.half)) ** 2) * (Math.abs(along) < bar.half ? 1 : Math.exp(-((Math.abs(along) - bar.half) / (0.1 * bar.half))));
             w *= 0.5 + 1.5 * inBar;
           }
-          w *= brightnessAt(sc, r, phi) * ragged(x, y, r);
+          w *= brightnessAt(sc, r, phi) * (young ? ringsAt(sc, r) ** (S.ring_young - 1) : 1) * ragged(x, y, r);
           cells.push({ x, y, r, phi, dr: rb - ra, dphi: (2 * Math.PI) / nphi, w });
         }
       }
@@ -634,7 +646,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
       // lies where its young light lies: most in small separate knots just inside the crest, the rest spread as the
       // young stars that have drifted are. Hα is the eye's only strong line here, so the knots are pink.
-      const g = young && band === "visible" ? glowIn(ch.glow) : null;
+      const own = young && band === "visible" ? glowIn(ch.glow) : null;
+      const g = own && { ...own, out: own.out * glowMoved[hoop]! };
       if (g) {
         disc += g.out;
         glowed += g.out;
@@ -757,6 +770,7 @@ interface DustShape {
   brightness: (r: number, phi: number) => number;
   height: (r: number, phi: number) => number;
   bar: { half: number; angle: number } | null;
+  rings: DiscScars["rings"];
 }
 
 /**
@@ -806,6 +820,9 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     return Math.pow(2 * Math.max(0, n), S.dust_power);
   };
   const dusty = (light.children ?? []).flatMap((ch) => (ch.part === "ring" && ch.tau_v > 0 ? [{ a: ch.inner_kpc, b: ch.outer_kpc, whole: ch.tau_v * Math.PI * (ch.outer_kpc ** 2 - ch.inner_kpc ** 2) }] : []));
+  // A splash's ring gathers the dust with the gas.
+  const splashed = carried(q, dusty.map((p) => [p.a, p.b] as const), dusty.map((p) => p.whole));
+  dusty.forEach((p, i) => (p.whole *= splashed[i]!));
   const bar = q.bar;
   const inBar = (p: { a: number; b: number }) => !!bar && 0.5 * (p.a + p.b) < bar.half;
   const sum = (inside: boolean) => dusty.reduce((s, p) => s + (inBar(p) === inside ? p.whole : 0), 0);

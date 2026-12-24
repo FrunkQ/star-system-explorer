@@ -29,7 +29,5 @@ Area `scene` and the new block's reach file. No core line moves.
 lanes and the bulge's smoothness.
 
 ## Found, not done here
-- A splash's ring never showed: each of the disc's rings kept its own light, so a ring round the whole disc evened out. Drawing
-  it needs the kernel's ring strength put right too, since one galaxy in eight would have one and about one in 10,000 does
-  (next package).
+- A splash's ring never showed: GE3b, in the same pull request.
 - From a place inside a dead galaxy the sky still has the rings' dust (fudge GA1-ring-gas).

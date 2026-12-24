@@ -592,7 +592,16 @@ pub struct Pass {
     pub host_inside_msun: f64,
     pub disc_msun: f64,
     pub disc_kpc: f64,
+    /// Of a pass through the disc: the body's mass over the host's, both
+    /// inside `BRIGHT_SCALES` disc scale lengths, and the speed of a circular
+    /// orbit there over the body's own.
+    pub inner_share: f64,
+    pub slowness: f64,
 }
+
+/// Where a disc is at its brightest for its size: an exponential disc's own
+/// circular speed peaks 2.2 scale lengths out (Freeman 1970).
+const BRIGHT_SCALES: f64 = 2.2;
 
 /// The step a body takes, from its own orbit near closest approach in the
 /// host at infall (cut 2): a function of the body alone.
@@ -665,9 +674,19 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
             let ly = x[2] * v[0] - x[0] * v[2];
             lx * lx + ly * ly + lz * lz
         });
+        let (inner_share, slowness) = if disc {
+            let edge = (BRIGHT_SCALES * h.disc_kpc).max(1.0e-3);
+            let own = (m0 * nfw_mu(edge / rs) / mu_c).min(mass);
+            let there = host.at(t, edge).mass.max(1.0);
+            (own / there, m::sqrt(g * there / edge) / s.max(1.0e-9))
+        } else {
+            (0.0, 0.0)
+        };
         Pass {
             t_gyr: t,
             disc,
+            inner_share,
+            slowness,
             r_kpc: r,
             big_r_kpc: m::sqrt(x[0] * x[0] + x[1] * x[1]),
             speed_kms: s / kms_k,

@@ -45,6 +45,9 @@ MEI21 = "Meidt, S. E. et al. 2021, ApJ 913, 113: the organization of cloud-scale
 
 DG16 = "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
 
+LT76 = "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730"
+ST10 = "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
+
 
 def inp(p, l):
     return {"port": p, "letter": l}
@@ -407,9 +410,31 @@ atoms.append(atom(
     "A measured average, not a law of motion: infrared pictures of about 600 nearby barred galaxies put the bar's end at 1.07 disc scale lengths in lenticulars, 1.21 in early spirals, 1.00 in middling ones, 0.72 in late ones and 0.95 in the latest.",
     ex))
 
+def splash(q, u):
+    return math.sqrt(2.0) * q * u
+
+
+ex = [dict(q=q_, u=u_, A=splash(q_, u_)) for (q_, u_) in [(0.33, 0.5), (0.01, 0.4)]]
+atoms.append(atom(
+    "sse.galaxy.splash",
+    [("galaxy.companion_mass_ratio", "q"), ("galaxy.passing_slowness", "u")],
+    [("galaxy.splash_amplitude", "A")],
+    [],
+    [LT76, ST10],
+    "A = √2 (m/M) (v_c/v)",
+    "How hard a galaxy falling straight through a disc makes its stars swing",
+    "A = sqrt(2) * q * u",
+    {"q": {"kind": "galaxy.companion_mass_ratio", "unit": "1", "name": "companion's mass over the galaxy's own, both inside the disc's bright part"},
+     "u": {"kind": "galaxy.passing_slowness", "unit": "1", "name": "speed of a circular orbit there over the companion's speed as it passes"}},
+    {"A": {"kind": "galaxy.splash_amplitude", "unit": "1", "name": "how far the disc's stars swing in and out, as a share of their distance from the centre"}},
+    {"text": "Lynds and Toomre 1976, ApJ 209, 382; Struck 2010, MNRAS 403, 1516", "doi": "10.1086/154730", "where": "the mechanism; the impulse and epicyclic approximations"},
+    "When one galaxy falls straight through the middle of another, its pull draws every star inwards for a moment. Then it is gone, the stars swing back out, and where they crowd together a ring runs out through the disc like a ripple from a stone. A small galaxy leaves hardly a mark: it takes one a good part of the disc's own mass.",
+    "Worked here from the impulse approximation: a mass m passing along the axis at speed v gives a star at R the inward kick 2Gm/(Rv). An orbit in a flat rotation curve then swings by kick/κ with κ = √2 v_c/R, so ΔR/R = √2 G m/(R v v_c), and v_c² = GM/R.",
+    ex))
+
 p = 'packs/base-physics/formulas/galaxy.json'
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), and how long its bar is (GA2). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), and how hard a splash hits it (GE3b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("ok", len(atoms))

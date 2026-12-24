@@ -423,3 +423,25 @@ test("a bulge is smooth: its light falls evenly from the middle out, with no edg
   const ratio = [0.05, 0.1, 0.2, 0.4, 0.7, 1, 1.5, 2, 3, 4, 6, 8].map((r) => got(r) / Math.exp(-7.669 * (r ** 0.25 - 1)));
   assert.ok(Math.max(...ratio) / Math.min(...ratio) < 1.17, ratio.map((v) => (v / ratio[5]!).toFixed(2)).join(" "));
 });
+
+test("a splash's ring gathers the disc's light into a ring and empties the middle, none lost (GE3b)", () => {
+  const ring = { kind: "ring", caused_by: "x", began_gyr: 13.75, strength: 0.8, fades_gyr: 0.3, shape: { r_kpc: 1 } };
+  const plain = { ...chartOf([]), arms: [], arm_contrast: 0 } as GalaxyChart;
+  const hit = { ...chartOf([ring]), arms: [], arm_contrast: 0 } as GalaxyChart;
+  const read = (c: GalaxyChart) => {
+    const got = galaxyLightCloud(c, { ...light().light, children: rings } as GalaxyLight, "visible");
+    let [all, middle, hoop] = [0, 0, 0];
+    for (let i = 0; i < got.lum.length; i++) {
+      const r = Math.hypot(got.at[3 * i]!, got.at[3 * i + 1]!);
+      all += got.lum[i]!;
+      if (r < 2.4) middle += got.lum[i]!;
+      if (r > 3.4 && r < 4.6) hoop += got.lum[i]!;
+    }
+    return { all, middle, hoop };
+  };
+  // 70 km/s for 50 million years puts it 3.6 kpc from where it began, about 4.2 kpc out.
+  const [a, b] = [read(plain), read(hit)];
+  assert.ok(Math.abs(b.all / a.all - 1) < 1e-9, "the disc's light is carried, not made");
+  assert.ok(b.hoop > 1.8 * a.hoop, `ring ${(b.hoop / a.hoop).toFixed(2)}`);
+  assert.ok(b.middle < 0.8 * a.middle, `middle ${(b.middle / a.middle).toFixed(2)}`);
+});

@@ -18,4 +18,5 @@ threads; each updates its own row in the same pull request. Index and standing r
 | UR3g Multi-exposure, a camera mode for the galaxy: the galaxy, its dwarf galaxies and its streams each at an exposure of their own, listed in a box on the camera bar | done (this PR) | packages/UR3g.md |
 | UR3h the bar read from the kernel, so a barred galaxy with no arms keeps it | done (this PR) | packages/UR3h.md |
 | GA2 bars as long as measured ones with their dust lanes, no dust in galaxies whose gas is gone, smooth bulges | done (this PR) | packages/GA2-bars-and-spent-discs.md |
+| GE3b collision marks close up: rings drawn and as rare as the hit is hard; shells, remnants and torn dwarfs next | in progress | packages/GE3b-collision-rings.md |
 | UR4 to UR9 | not started | |
