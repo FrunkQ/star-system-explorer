@@ -1,0 +1,1 @@
+{"key": "pols2002", "citation": "Pols 2002", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-time/src/pair.rs"], "claims": ["//!   Pols 2002); two neutron stars or black holes merge when they touch, a"], "tier": 3}

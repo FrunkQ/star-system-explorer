@@ -1,0 +1,1 @@
+{"key": "cuffey2010", "citation": "Cuffey and Paterson 2010", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/measured.rs"], "claims": ["/// Glacier ice over sea water (Cuffey and Paterson 2010: ice 917, sea water 1028 kg/m^3)."], "tier": 3}

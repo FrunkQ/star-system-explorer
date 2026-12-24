@@ -1,0 +1,1 @@
+{"key": "rezzolla2018", "citation": "Rezzolla, Most and Weih 2018, ApJL 852, L25", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-time/src/pair.rs"], "claims": ["/// mass, solar): 2.16 (Rezzolla, Most and Weih 2018, ApJL 852, L25). Two"], "tier": 3}

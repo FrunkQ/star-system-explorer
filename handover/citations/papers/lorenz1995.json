@@ -1,0 +1,1 @@
+{"key": "lorenz1995", "citation": "Lorenz et al. 1995", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/wind.rs"], "claims": ["/// heat-engine estimate of friction speeds of Lorenz et al. 1995). That"], "tier": 3}

@@ -1,0 +1,1 @@
+{"key": "speer2012", "citation": "Speer 2012", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ocean.rs"], "claims": ["/// Speer 2012). 0: no overturning."], "tier": 3}

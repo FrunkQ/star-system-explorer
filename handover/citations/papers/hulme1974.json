@@ -1,0 +1,1 @@
+{"key": "hulme1974", "citation": "Hulme 1974, h = τ_y / ρ g sin θ", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/ground.rs"], "claims": ["/// where the yield strength holds them (Hulme 1974, h = τ_y / ρ g sin θ)."], "tier": 3}
