@@ -525,3 +525,104 @@ fn a_flow_runs_for_a_real_world_on_what_is_known_of_it() {
         "{r}"
     );
 }
+
+/// CT4b: magnetism, moon tides, the heat in young rock and tank walls are run
+/// by the kernel as flows, so a change to one changes the worlds and ships,
+/// and only those its condition is about.
+#[test]
+fn a_change_to_a_chain_the_kernel_runs_changes_the_worlds() {
+    const FIELD: &str = "sse.base.body-magnetism";
+    const TIDES: &str = "sse.base.moon-tides";
+    const WALL: &str = "sse.base.ship-tank-wall";
+    let mut k = open_sol(&[]);
+    load(&mut k, vec![]);
+    let before = read(&mut k);
+    let [earth, jupiter, europa] = ["Earth", "Jupiter", "Europa"].map(|n| named(&before, n));
+    let moment = |r: &J, a: &str| r["facts"][a]["body.magnetic_moment"].clone();
+    for a in [&earth, &jupiter] {
+        assert!(moment(&before, a).as_f64().unwrap() > 1e22, "{a}");
+    }
+    let tide = |r: &J, a: &str| surface(r, a)["tidal_w_m2"].as_f64().unwrap();
+    assert!(tide(&before, &europa) > 1e-3, "{}", tide(&before, &europa));
+    for f in [FIELD, TIDES] {
+        let s = send(&mut k, json!({"op": "flow_starts", "flow": f}))["flows"][0].clone();
+        assert_eq!(s["starts"][0]["at"], "world.resolved", "{s}");
+        assert_ne!(s["shown_only"], true, "{s}");
+    }
+
+    // A field only for a dynamo wider than 10,000 km: Jupiter's, not Earth's.
+    let wide = json!([{"at": "world.resolved",
+        "when": {"if": "range", "field": "interior.dynamo_radius", "above": 1e7}}]);
+    // Tides never.
+    load(
+        &mut k,
+        vec![
+            json!({"set": FIELD, "starts": wide}),
+            json!({"set": TIDES, "starts": []}),
+        ],
+    );
+    let with = read(&mut k);
+    assert_eq!(moment(&with, &earth), J::Null);
+    assert_eq!(moment(&with, &jupiter), moment(&before, &jupiter));
+    assert_eq!(tide(&with, &europa), 0.0);
+    assert_eq!(surface(&with, &jupiter), surface(&before, &jupiter));
+    // The kernel runs them, so nothing shows them a second time.
+    assert_eq!(rows(&mut k), Vec::<J>::new());
+
+    // A tank's wall: with its chain told to start nowhere the ship has none.
+    let walls = |k: &mut Kernel| {
+        let build = crate::ship_sums_tests::example("kestrel");
+        let r = send(k, json!({"op": "ship_sums", "build": build}));
+        let from = r["sums"]["totals"]["mass_from"].as_object().unwrap();
+        from.values().filter(|m| m["how"] == "wall").count()
+    };
+    assert!(walls(&mut k) > 0);
+    load(&mut k, vec![json!({"set": WALL, "starts": []})]);
+    assert_eq!(walls(&mut k), 0);
+
+    load(&mut k, vec![]);
+    assert_eq!(read(&mut k), before);
+}
+
+/// The heat a formed world got from aluminium-26 is worked out by its chain,
+/// from the share its own star's cloud held.
+#[test]
+fn a_formed_worlds_makeup_runs_the_aluminium_chain() {
+    use sse_physics::starts;
+    const YOUNG: &str = "sse.base.planetesimal-water";
+    let mut k = Kernel::new();
+    load(&mut k, vec![]);
+    let sys = "u:al/sys:1";
+    send(
+        &mut k,
+        json!({"op": "open_universe", "id": "al", "seed": "al"}),
+    );
+    let a = send(
+        &mut k,
+        json!({"op": "adopt", "formation": {"seed": "al", "system": sys}}),
+    );
+    assert_eq!(a["type"], "adopted", "{a}");
+    let run = send(
+        &mut k,
+        json!({"op": "run_formation", "seed": "al", "system": sys}),
+    );
+    let share = run["run"]["history"]["inheritance"]["al26_rel"]
+        .as_f64()
+        .unwrap();
+    assert_ne!(share, 1.0);
+    let r = send(&mut k, json!({"op": "read_composition", "system": sys}));
+    assert_eq!(r["type"], "composition_read", "{r}");
+    let worlds = run["run"]["protoplanets"].as_array().unwrap();
+    let asked = worlds.iter().filter_map(|w| {
+        let a = w["address"].as_str().unwrap();
+        starts::last_asked(&k.physics, YOUNG, starts::MAKEUP_ASKED, a)
+    });
+    let shares: Vec<f64> = asked
+        .map(|s| match s.facts["inheritance.al26_rel"] {
+            sse_core::cbor::Value::Float(x) => x,
+            ref v => panic!("{v:?}"),
+        })
+        .collect();
+    assert!(!shares.is_empty());
+    assert!(shares.iter().all(|x| *x == share), "{shares:?} {share}");
+}

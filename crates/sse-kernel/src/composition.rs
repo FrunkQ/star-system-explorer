@@ -13,12 +13,21 @@ use sse_formation::pipeline::SystemRun;
 use sse_surface::composition::{compose, Bulk, Level, Sheet};
 use std::collections::BTreeMap;
 
-/// Al-26 heat per kg left after a body formed, from the Al-26 block (the
-/// Sun's share of Al-26 until MP7 hands the star's own).
-fn al26_left(formed_myr: f64) -> f64 {
+/// Al-26 heat per kg left after a body formed, for the Al-26 its star's
+/// cloud held: from the flow that starts when a world's makeup is asked for
+/// (CT4b, shipped: `sse.base.planetesimal-water`). None where it does not
+/// start.
+fn al26_left(al26_rel: f64, formed_myr: f64, thing: &str) -> f64 {
+    use sse_physics::starts;
+    const ENERGY: &str = "planetesimal.al26_energy";
     let t = formed_myr.max(0.0) * 1.0e6 * sse_core::sheet::YR_JULIAN;
-    sse_physics::run("sse.heat.al26_planetesimal_heating", &[1.0, t])
-        .map(|o| o[0])
+    let ins = BTreeMap::from(
+        [("al26_rel", al26_rel), ("formation_time", t)].map(|(k, v)| (k.to_string(), v)),
+    );
+    starts::base("sse-kernel.al26", starts::MAKEUP_ASKED, ENERGY)
+        .run(&ins, &[], thing)
+        .ok()
+        .and_then(|r| r.published(ENERGY))
         .unwrap_or(0.0)
 }
 
@@ -32,9 +41,13 @@ pub(crate) fn bulk_of(
     z_star: f64,
 ) -> Result<Bulk, Response> {
     let mut bulk = Bulk::of_body(b);
-    if let Some(p) = run.and_then(|r| r.protoplanets.iter().find(|p| p.address == b.address)) {
+    let formed = run.and_then(|r| {
+        let p = r.protoplanets.iter().find(|p| p.address == b.address)?;
+        Some((p, r.history.inheritance.al26_rel))
+    });
+    if let Some((p, al26_rel)) = formed {
         bulk = bulk.with_ledger_and_gas(&p.by_group, p.gas);
-        bulk.al26_j_kg = al26_left(p.formed_myr);
+        bulk.al26_j_kg = al26_left(al26_rel, p.formed_myr, &b.address.to_string());
     } else if b.deep_envelope && b.makeup.is_none() {
         bulk = bulk
             .with_envelope(z_star)

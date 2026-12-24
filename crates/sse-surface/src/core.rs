@@ -14,11 +14,12 @@
 //! what conduction alone carries along the adiabat (Labrosse 2015), plus the
 //! buoyancy of light elements: those let out as the inner core freezes, and
 //! magnesium oxide coming out of the cooling core (O'Rourke and Stevenson
-//! 2016), as equivalent heat fluxes. The field strength is the existing
-//! `sse.magnetic.dynamo_field` law fed this power.
+//! 2016), as equivalent heat fluxes. The field is the magnetism
+//! flow's ([`crate::magnetism`]) fed this power.
 //!
 //! One ODE pair per world over a few hundred steps: well under a millisecond.
 
+use crate::magnetism::{self, Dynamo};
 use crate::{Body, SurfaceEnvelope};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -685,6 +686,25 @@ pub fn core_size(s: &CoreSettings, b: &Body) -> Option<CoreSize> {
     Some(CoreSize { rc, rho_c, p_cmb })
 }
 
+/// The spin a dynamo turns with, s: the orbit's period when locked, else the
+/// body's own, else the climate's default.
+fn dynamo_spin_s(s: &CoreSettings, b: &Body, locked: bool) -> f64 {
+    if locked {
+        b.orbit
+            .as_ref()
+            .filter(|o| o.a_au > 0.0 && o.host_msun > 0.0)
+            .and_then(|o| {
+                let both = o.host_msun * sse_core::sheet::M_SUN + b.mass_earth * M_EARTH;
+                sse_physics::run("sse.orbit.period", &[o.a_au * sse_core::sheet::AU, both]).ok()
+            })
+            .map(|p| p[0])
+    } else {
+        None
+    }
+    .or_else(|| b.spin_hours.map(|h| h.abs() * 3600.0).filter(|x| *x > 0.0))
+    .unwrap_or(s.spin_hours_default * 3600.0)
+}
+
 /// The history, or None for a world with no iron core to speak of (or no
 /// solid interior). `heat_w_m2(t)` is the heat made at `t` Gyr, W/m² of
 /// surface: radiogenic, and tidal heat given (a measured heat, past spans).
@@ -701,21 +721,7 @@ pub fn core_history(
         return None;
     }
     let g_n = sse_core::constants::g();
-    // The spin the dynamo turns with: the orbit's period when locked, else
-    // the body's own, else the climate's default.
-    let spin_s = if env.locked {
-        b.orbit
-            .as_ref()
-            .filter(|o| o.a_au > 0.0 && o.host_msun > 0.0)
-            .map(|o| {
-                let a = o.a_au * sse_core::sheet::AU;
-                2.0 * m::PI * m::sqrt(a * a * a / (o.host_msun * sse_core::sheet::GM_SUN))
-            })
-    } else {
-        None
-    }
-    .or_else(|| b.spin_hours.map(|h| h.abs() * 3600.0).filter(|x| *x > 0.0))
-    .unwrap_or(s.spin_hours_default * 3600.0);
+    let spin_s = dynamo_spin_s(s, b, env.locked);
     let mass = b.mass_earth * M_EARTH;
     let r = b.radius_earth * R_EARTH;
     let cmf = b.core_mass_fraction.clamp(0.0, 0.95);
@@ -950,6 +956,21 @@ pub fn core_history(
     let growth = s.grid_growth.max(1.0);
     let mut h_next = (s.grid_first_myr / 1000.0).clamp(1e-6, step_cap);
     let sec = 3.155_76e16; // seconds a Gyr
+                           // CT4b: the field at a state of the core, μT, from the magnetism flow.
+    let field_law = magnetism::law();
+    let field_ut = |heat_flux: f64, onset: f64, shell: f64, flow_speed: f64| {
+        let d = Dynamo {
+            density: rho_c,
+            heat_flux,
+            onset,
+            spin_period: spin_s,
+            shell,
+            flow_speed,
+            dynamo_radius: rc,
+            radius: r,
+        };
+        d.field(&field_law, "").rms_t.unwrap_or(0.0) * 1e6
+    };
     let mut steps = vec![];
     let mut events = vec![];
     let mut t = start;
@@ -1421,23 +1442,18 @@ pub fn core_history(
         // power drives, whether it outruns the leak (Rm), and the spin's
         // factor (1 for every planet).
         let shell = (rc - ric).max(0.0);
-        let (flow, rm, onset, spin_factor) = if q_dyn > 0.0 && !frozen && shell > 0.0 {
+        let (flow, rm, onset) = if q_dyn > 0.0 && !frozen && shell > 0.0 {
             let u = block(
                 "sse.dynamo.flow_speed",
                 &[q_dyn, g_c, alpha_core, rho_c, cp_core, spin_s, shell],
             )[0];
             let rm = block("sse.dynamo.reynolds", &[u, shell, s.sigma_core])[0];
-            let f = block("sse.dynamo.rossby", &[spin_s, shell, u])[1];
-            (u, rm, block("sse.dynamo.onset", &[rm])[0], f)
+            (u, rm, block("sse.dynamo.onset", &[rm])[0])
         } else {
-            (0.0, 0.0, 0.0, 0.0)
+            (0.0, 0.0, 0.0)
         };
         let on = onset > 0.0;
-        let field = if on {
-            block("sse.magnetic.dynamo_field", &[rho_c, q_dyn])[0] * 1e6 * onset * spin_factor
-        } else {
-            0.0
-        };
+        let field = field_ut(q_dyn, onset, shell, flow);
         let ago = age - t;
         if ric > 0.0 && ric_prev <= 0.0 && !first {
             events.push(CoreEvent {
@@ -1859,7 +1875,15 @@ pub fn core_history(
     if n >= 2 && steps[n - 1].t_gyr > age + 1e-12 {
         let (a, b) = (&steps[n - 2], &steps[n - 1]);
         let f = ((age - a.t_gyr) / (b.t_gyr - a.t_gyr)).clamp(0.0, 1.0);
-        steps[n - 1] = CoreStep::between(a, b, f);
+        let mut now = CoreStep::between(a, b, f);
+        // The field is the flow's own at that state, as `field_facts` gives.
+        now.field_ut = field_ut(
+            now.q_dynamo_w_m2,
+            now.onset,
+            rc - now.inner_core_km * 1000.0,
+            now.flow_m_s,
+        );
+        steps[n - 1] = now;
     }
     events.retain(|e| e.t_gyr <= age + 1e-12);
     let (on_prev, why_now) = (on_kept, why_kept);
@@ -1878,36 +1902,38 @@ pub fn core_history(
 /// MF2: the field facts a world publishes now, from its core history's last
 /// step (the ledger's answer at the world's age): the rms field inside the
 /// dynamo, the equatorial dipole at the surface and the dipole moment (the
-/// `sse.magnetic.surface_dipole` block, its dipole ratio until MF3's shape),
-/// the dynamo's outer radius, the stirring flow, Rm and onset. SI units.
-/// None for a world without an iron core history.
+/// magnetism flow in force, [`crate::magnetism`]), the dynamo's outer
+/// radius, the stirring flow, Rm and onset. SI units. None for a world
+/// without an iron core history.
 pub fn field_facts(env: &SurfaceEnvelope, b: &Body) -> Option<Vec<(&'static str, f64)>> {
     if b.deep_envelope {
         return crate::giant_field::field_facts(b);
     }
     let c = env.core.as_ref()?;
     let now = c.steps.last()?;
-    let rms_t = now.field_ut * 1e-6;
+    let s = &crate::settings().core;
     let rc = c.core_radius_km * 1000.0;
-    let r = b.radius_earth * R_EARTH;
-    let (b_eq, moment) = if rms_t > 0.0 && r > 0.0 {
-        crate::giant_field::surface_dipole(rms_t, rc, r)?
-    } else {
-        (0.0, 0.0)
-    };
-    Some(vec![
-        ("magnetic.dynamo_field", rms_t),
-        ("body.surface_magnetic_field", b_eq),
-        ("body.magnetic_moment", moment),
+    let shell = rc - now.inner_core_km * 1000.0;
+    let mut out = Dynamo {
+        density: core_size(s, b)?.rho_c,
+        heat_flux: now.q_dynamo_w_m2,
+        onset: now.onset,
+        spin_period: dynamo_spin_s(s, b, env.locked),
+        shell,
+        flow_speed: now.flow_m_s,
+        dynamo_radius: rc,
+        radius: b.radius_earth * R_EARTH,
+    }
+    .field(&magnetism::law(), &b.address.to_string())
+    .facts();
+    out.extend([
         ("interior.dynamo_radius", rc),
-        (
-            "interior.dynamo_shell_thickness",
-            rc - now.inner_core_km * 1000.0,
-        ),
+        ("interior.dynamo_shell_thickness", shell),
         ("interior.dynamo_flow_speed", now.flow_m_s),
         ("interior.magnetic_reynolds", now.rm),
         ("interior.dynamo_onset", now.onset),
-    ])
+    ]);
+    Some(out)
 }
 
 /// The march's own energy sum, step by step (test builds only): the change

@@ -25,9 +25,6 @@ pub const PIPELINE_VERSION: &str = "formation-pipeline-v1";
 /// The shipped heat flow (the one that starts when a system is formed).
 pub const HEAT_FLOW: &str = "sse.base.planet-heat";
 
-fn base_physics() -> &'static str {
-    sse_builtin::text("packs/base-physics/pack.json")
-}
 const GYR_S: f64 = 1e9 * sse_core::sheet::YR_JULIAN;
 
 /// Which block grows the planets (design section 4).
@@ -177,17 +174,11 @@ fn grow_disc(
 /// a block in it reaches the systems formed from then on; kept with the
 /// physics in force.
 fn heat_flow() -> std::sync::Arc<Started> {
-    sse_physics::memo("sse-formation.planet-heat", || {
-        let pack =
-            sse_pack::PackManifest::from_json(base_physics()).expect("base-physics pack parses");
-        let shipped = sse_pack::resolve(&[pack], "0.1.0").expect("base-physics pack resolves");
-        starts::started(
-            starts::SYSTEM_FORMED,
-            "interior.radiogenic_heat_flow",
-            &shipped,
-        )
-        .expect("a heat flow starts when a system is formed")
-    })
+    starts::base(
+        "sse-formation.planet-heat",
+        starts::SYSTEM_FORMED,
+        "interior.radiogenic_heat_flow",
+    )
 }
 
 /// Run the planet-heat flow for one world. The flow's own start says which

@@ -3,6 +3,7 @@
   "id": "sse.base.ship-tank-wall",
   "version": "0.1.0",
   "hook": "ship.tank_wall",
+  "starts": ["ship.summed"],
   "inputs": [
     {
       "name": "tank_pressure",

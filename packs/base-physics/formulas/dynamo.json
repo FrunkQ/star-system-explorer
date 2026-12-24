@@ -818,6 +818,94 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.dynamo.kept_field",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "F"
+    },
+    {
+     "port": "onset",
+     "letter": "s"
+    },
+    {
+     "port": "spin_factor",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept",
+     "letter": "B"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Christensen, U. R. and Aubert, J. 2006, Geophysical Journal International 166, 97: scaling properties of convection-driven dynamos in rotating spherical shells; Ro = c Ra_Q*^b with Ra_Q* = (α g q / ρ c_p) / (Ω³ D²), and dynamos need Rm above about 40 to 50. doi:10.1111/j.1365-246X.2006.03009.x",
+    "Reiners, A. et al. 2022, A&A 662, A41: magnetism, rotation and nonthermal emission in cool stars; the average field saturates below Rossby number about 0.13 and falls as Ro^-1.26 above it. doi:10.1051/0004-6361/202243251"
+   ],
+   "shown": "B = B_rms · onset · spin factor",
+   "equation": {
+    "name": "Field a dynamo keeps up",
+    "formula": "B = F * s * f",
+    "inputs": {
+     "F": {
+      "kind": "magnetic.dynamo_field",
+      "unit": "T",
+      "name": "field at full strength"
+     },
+     "s": {
+      "kind": "interior.dynamo_onset",
+      "unit": "1",
+      "name": "how far the dynamo runs, 0 to 1"
+     },
+     "f": {
+      "kind": "interior.dynamo_rossby_factor",
+      "unit": "1",
+      "name": "factor on the field from spin"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "magnetic.dynamo_field",
+      "unit": "T",
+      "name": "field inside the dynamo"
+     }
+    },
+    "source": {
+     "text": "Christensen, U. R. and Aubert, J. 2006, GJI 166, 97",
+     "doi": "10.1111/j.1365-246X.2006.03009.x",
+     "where": "no self-sustained dynamos below Rm of about 40"
+    },
+    "explain": {
+     "curious": "A world can lose plenty of heat and still have no field: the churning must also be quick enough to rebuild the field faster than it leaks away.",
+     "science": "The energy law gives the field a dynamo reaches at full strength. It is kept up only as far as the dynamo runs at all (the onset in Rm) and as well as spin organises it (the Rossby factor), so the field is the product of the three."
+    },
+    "examples": [
+     {
+      "F": 0.002,
+      "s": 1.0,
+      "f": 1.0,
+      "B": 0.002
+     },
+     {
+      "F": 0.002,
+      "s": 0.0,
+      "f": 1.0,
+      "B": 0.0
+     },
+     {
+      "F": 0.002,
+      "s": 0.5,
+      "f": 0.5,
+      "B": 0.0005
+     }
+    ]
+   }
   }
  ]
 }

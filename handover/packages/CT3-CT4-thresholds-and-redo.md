@@ -35,10 +35,9 @@ adjust triggering", and "Is tidally locked true is a good start condition". Desi
 - In the sample Kestrel system a set value is shown and not applied, because its facts are the page's, not the kernel's.
 - A star's age and metals are its system's facts, and the Sun's metals where the system has none, as its light reads them.
 
-## Not built
+## Built after
 
-The four flows the kernel runs as code of its own (design 8, CT4's second half) still do. Started by a GM they are "Shown
-only", and say so. Each wiring moves the core golden, one at a time, so it waits for its own turn.
+The four flows the kernel ran as code of its own (design 8, CT4's second half): `CT4b-chains-the-kernel-runs.md`.
 
 ## Checks
 
