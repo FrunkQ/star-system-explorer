@@ -53,3 +53,6 @@ sse-op-table = { path = "../sse-op-table" }
 serde.workspace = true
 serde_json.workspace = true
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
+
+[dev-dependencies]
+sse-place = { path = "../sse-place" }

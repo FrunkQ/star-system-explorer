@@ -188,8 +188,70 @@ Run the stack's flow `flow` on `inputs` (each a value with an optional unit) and
 |---|---|---|---|
 | `flow` | text | required |  |
 | `inputs` | map | required |  |
-| `world` | FlowWorld | optional | RB7: the world a flow that reads a climate is asked for. Its inputs of kind `climate.conditions` and `climate.key` are filled from it, so `inputs` holds only the flow's numbers. |
+| `world` | FlowWorld | optional | RB7: the world a flow that reads a climate is asked for. Its inputs of kind `climate.conditions` and `climate.key` are filled from it, so `inputs` holds only the flow's numbers. A number left out of `inputs` is the world's own fact, where the kernel knows it. |
 | `at_s` | date (universe seconds) | optional | DM6: the campaign date the blocks are asked at (seconds on the campaign clock). A constant with a history on the sheet is read at that date; with none, the date changes nothing. Left out, the campaign's now. |
+| `start` | text | optional | CT1: the start point (`flow_starts`) this run is made for, such as `page.built`. The flow must declare it. Left out: it only runs here, because somebody asked. |
+| `thing` | text | optional | CT1: the address of the thing the run is for, so `flow_starts` can say when the flow last ran for it. |
+| `facts` | map | optional | CT1: with `start`, what is known of the thing, by fact name (a number with its unit, a flag or a text; `parent.` for its host's). The flow's own condition is asked of these and of the inputs, and a value whose condition does not hold is left out and said in `held`. |
+
+## `flow_starts`
+
+What starts each physics flow: the list of start points, in words, and for each flow of the stack the ones it starts at. A flow that starts at none runs only when somebody asks. With `thing` (an address), also when each flow last ran for it under the physics in force.
+
+- light, reads; needs seat; settling
+- Answers: `flow_starts`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `flow` | text | optional | One flow; left out, all of them. |
+| `thing` | text | optional | The address of the star or world to say the last run for. |
+
+## `own_chains`
+
+Runs the campaign's own physics chains that start at `start`, for every star and world of their kind, after the kernel's own work there. Gives the quantities they publish and, where one does not start, why. Reads a system, or the `things` given with their facts; changes neither.
+
+- medium, reads; needs seat; settling
+- Answers: `own_chains`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `start` | text | required | A start point (see `flow_starts`). |
+| `system` | address | optional | The system to read. |
+| `things` | list of OwnThing | optional | The things themselves, for a system the kernel holds no record of. |
+| `thing` | address | optional | Only this star or world. |
+| `at_s` | date (universe seconds) | optional | The date to read the system at; left out, its present. |
+
+## `starts_preview`
+
+Before a chain's start is changed: which stars and worlds it would start for with `starts` in place of the ones it has now, and which it starts for today, with the difference in words. Asks the conditions only; nothing is run and nothing is changed.
+
+- medium, reads; needs seat; settling
+- Answers: `starts_previewed`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `flow` | text | required | A flow of the stack, or the id of a chain not made yet. |
+| `starts` | list of any JSON | required | The starts to try, as a flow document writes them: a start point's id, or `{"at", "when", "gives"}`. |
+| `to` | text | optional | For a chain of one's own, the kind of thing it is to run for; left out, the kind it has, or any. |
+| `sets` | list of text | optional | The facts it is to set, to say on how many things. |
+| `system` | address | optional | The system to read. |
+| `things` | list of OwnThing | optional | The things themselves, for a system the kernel holds no record of. |
+| `at_s` | date (universe seconds) | optional | The date to read the system at; left out, its present. |
+
+## `redo_world`
+
+Works a star or world out from the start again (CT4): every result the kernel keeps to save time is dropped, so the next read of it runs the whole of its physics, and so does the next read of any other. The facts and the record stay as they are, so the same physics gives the same world.
+
+- light, reads; needs gm; settling
+- Answers: `world_redone`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required | The star or world. |
 
 ## `explain`
 

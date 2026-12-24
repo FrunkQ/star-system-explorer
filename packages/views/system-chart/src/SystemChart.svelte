@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { LIGHT_ASKED, reachStart, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -1358,6 +1358,7 @@
     void ctx.session.readLight({ bodies: conds as unknown as Json[] }).then((r) => {
       if (lightAsking !== key) return;
       lightAsking = "";
+      void reachStart(ctx.session, ctx.workspace, LIGHT_ASKED);
       lightReads = { key, reads: r.ok ? (r.bodies as unknown as BodyLightRead[]) : [] };
     });
   });

@@ -3,6 +3,7 @@
   "id": "sse.base.star-main-sequence",
   "version": "0.2.0",
   "hook": "star.main_sequence",
+  "starts": ["world.placed", "page.built"],
   "inputs": [
     { "name": "mass", "kind": "star.mass" },
     { "name": "metallicity", "kind": "star.metallicity_z" },

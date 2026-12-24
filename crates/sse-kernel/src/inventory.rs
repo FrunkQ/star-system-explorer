@@ -315,6 +315,7 @@ fn amount(c: &Composition, k: &Kind, iso: &Isotope) -> serde_json::Value {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn read(
     ch: &Chronicle,
+    seed: &sse_core::Seed,
     system: &Address,
     body: Option<&str>,
     kinds: Option<&[String]>,
@@ -376,7 +377,7 @@ pub(crate) fn read(
         None => None,
     };
     let ss = sse_surface::settings();
-    let w = worlds_at(ch, system, at_s, run, &ss)?;
+    let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
     let ratio = crate::composition::star_ratio(run, sheet)?;
     let mut out = vec![];
     for b in &w.bodies {

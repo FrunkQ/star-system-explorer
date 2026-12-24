@@ -41,6 +41,7 @@ pub const DEFAULT_Z: f64 = sse_formation::hurley::Z_SUN;
 pub const MAX_TILES: usize = 24;
 
 pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+use crate::world_chains::Sets;
 
 fn f(x: f64) -> Value {
     Value::Float(x)
@@ -1867,14 +1868,32 @@ pub(crate) struct Worlds {
     /// (the spec's age before the clock moved it): where its life line is
     /// anchored (TP11).
     pub measured_myr: Option<f64>,
+    /// What the campaign's own chains set in `facts` (CT3).
+    pub sets: Sets,
 }
 
+/// A system's worlds at a date, with what the campaign's own chains set in
+/// them (CT3): the one door every reader of a system's worlds takes.
 pub(crate) fn worlds_at(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    s: &sse_surface::SurfaceSettings,
+) -> Result<Worlds, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    worlds_with(ch, system, at_s, run, s, &sets)
+}
+
+/// [`worlds_at`] with the values in `sets` laid over the record's.
+fn worlds_with(
     ch: &Chronicle,
     system: &Address,
     at_s: Option<i64>,
     run: Option<&SystemRun>,
     s: &sse_surface::SurfaceSettings,
+    sets: &Sets,
 ) -> Result<Worlds, Response> {
     let all = ch.state_at(UniverseTime::seconds(i64::MAX));
     // Once the one clock has moved this system (its own age shift, or campaign
@@ -1883,7 +1902,7 @@ pub(crate) fn worlds_at(
     let moved =
         crate::clock::age_shift_myr(&all, system) != 0.0 || crate::clock::elapsed_myr(ch) != 0.0;
     let present_s = match at_s {
-        None if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
+        None if moved => worlds_with(ch, system, Some(i64::MAX), run, s, &Sets::new())?
             .spec
             .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
@@ -1892,12 +1911,13 @@ pub(crate) fn worlds_at(
     let mut st = ch.state_at(UniverseTime::seconds(at_s));
     // Paste support: a withdrawn body (or system) is not there.
     crate::withdraw::drop_withdrawn(&mut st.facts);
-    let facts: Facts = st
+    let mut facts: Facts = st
         .facts
         .iter()
         .filter(|(a, _)| system.contains(a))
         .map(|(a, r)| (a.clone(), r.clone()))
         .collect();
+    crate::world_chains::lay_over(&mut facts, sets);
     if facts.is_empty() {
         return Err(err(
             "unknown_system",
@@ -1982,6 +2002,7 @@ pub(crate) fn worlds_at(
         at_s,
         shift_gyr,
         measured_myr,
+        sets: sets.clone(),
     })
 }
 
@@ -2632,7 +2653,7 @@ pub(crate) fn body_result(
     let head = key.split('.').next().unwrap_or("");
     let record = if sse_surface::ENVELOPE_FIELDS.contains(&head) {
         let s = sse_surface::settings();
-        let Worlds { bodies, .. } = worlds_at(ch, system, None, run, &s)?;
+        let Worlds { bodies, .. } = worlds_at(ch, seed, system, None, run, &s)?;
         let Some(b) = bodies.iter().find(|b| b.address.to_string() == body) else {
             return Ok(serde_json::Value::Null);
         };
@@ -2677,6 +2698,189 @@ pub(crate) fn body_result(
     })
 }
 
+/// What the kernel works out of a system's worlds and adds to the facts it
+/// read: their fields, their inertia, their star's class, and the state of
+/// each at the date read. Gives the system's dust, read last.
+fn work_out_facts(
+    s: &sse_surface::SurfaceSettings,
+    seed: &Seed,
+    w: &mut Worlds,
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    run: Option<&SystemRun>,
+) -> Option<sse_small::dust::Dust> {
+    let Worlds { bodies, facts, .. } = w;
+    // MF2: every world with an iron core publishes its field facts from the
+    // ledger, unless the record already holds them.
+    for (b, e) in bodies.iter().zip(envelopes) {
+        if let Some(ff) = sse_surface::core::field_facts(e, b) {
+            let row = facts.entry(b.address.clone()).or_default();
+            for (k, v) in ff {
+                row.entry(k.to_string()).or_insert(f(v));
+            }
+        }
+    }
+    // MF3 part 1: a magnetised world's dipole tilt. Nothing predicts it, so
+    // it is drawn from the body's address (Rayleigh, spread of the dipolar
+    // planets' measured tilts), and said to be.
+    for b in bodies.iter() {
+        let row = facts.entry(b.address.clone()).or_default();
+        let on = row
+            .get("body.magnetic_moment")
+            .and_then(as_f64)
+            .is_some_and(|x| x > 0.0);
+        if on && !row.contains_key("field.tilt") {
+            row.insert(
+                "field.tilt".to_string(),
+                f(drawn_tilt_deg(seed, &b.address)),
+            );
+            row.insert("field.tilt_grade".to_string(), t("drawn"));
+        }
+    }
+    // Every world's moment of inertia factor (for flattening and
+    // precession), unless the record holds a measured one.
+    for (b, e) in bodies.iter().zip(envelopes) {
+        if let Some(c) = inertia_factor(b, e, s) {
+            facts
+                .entry(b.address.clone())
+                .or_default()
+                .entry("body.moment_of_inertia_factor".to_string())
+                .or_insert(f(c));
+        }
+    }
+    // TP11: read at another date than the one its facts hold, a system's
+    // star and worlds are read there too, not left at the catalogue's values.
+    w.aged_to_date(s);
+    let Worlds {
+        spec,
+        bodies,
+        facts,
+        ..
+    } = w;
+    // Every star's formal class at the date read (sse_formation::spectral):
+    // a label read off its temperature, mass, radius and phase, never read
+    // back by physics. Kept facts of the same name (an authored class) win.
+    for row in facts.values_mut() {
+        if let Some(c) = star_class(row) {
+            for (k, v) in [
+                ("star.spectral_class", c.code.as_str()),
+                ("star.spectral_letter", c.letter.as_str()),
+                ("star.luminosity_class", c.luminosity.as_str()),
+                ("star.class_family", c.family),
+                ("star.class_kind", c.kind.as_str()),
+                ("star.class_why", c.why.as_str()),
+            ] {
+                row.entry(k.to_string()).or_insert(t(v));
+            }
+        }
+    }
+    states(bodies, envelopes, spec.as_ref(), facts);
+    // TX3: the system's meteoroid dust, by distance from the star, and
+    // what reaches each world. Read after the star is aged to the date.
+    let dust = crate::dust::system_dust(run, spec.as_ref(), facts, bodies);
+    if let Some(d) = &dust {
+        crate::dust::world_facts(d, facts, bodies);
+    }
+    dust
+}
+
+/// The true or false states the engines branch on, as facts of each world
+/// (chain triggers design 6.6), read where the engines read them, so the fact
+/// is what the physics used and never a second opinion.
+fn states(
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    spec: Option<&SystemSpec>,
+    facts: &mut Facts,
+) {
+    for (b, e) in bodies.iter().zip(envelopes) {
+        let host = facts
+            .get(&b.address)
+            .and_then(|r| r.get("orbit.host"))
+            .cloned();
+        // The rule the body view goes by: the primary, or a companion star.
+        let host_is_star = host
+            .as_ref()
+            .and_then(as_text)
+            .and_then(|h| h.parse::<Address>().ok())
+            .is_some_and(|h| {
+                h.last().kind() == "star" || spec.is_some_and(|s| s.star_address == h.to_string())
+            });
+        let row = facts.entry(b.address.clone()).or_default();
+        let field = row
+            .get("body.magnetic_moment")
+            .and_then(as_f64)
+            .is_some_and(|x| x > 0.0);
+        let ground = e.kind != "cloud-deck";
+        // A world whose turn is known is locked when it turns once an orbit
+        // (Mercury, three turns in two, is not); the time tides take to lock
+        // it speaks for the rest.
+        let locked = match (b.spin_hours, &b.orbit) {
+            (Some(h), Some(o)) if h != 0.0 => {
+                let (days, _) =
+                    sse_surface::starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
+                (h.abs() / 24.0 - days).abs() < 0.02 * days
+            }
+            _ => e.locked,
+        };
+        for (k, on) in [
+            ("spin.host_locked", locked),
+            ("spin.star_locked", locked && host_is_star),
+            ("surface.present", ground),
+            ("surface.has_sea", ground && b.oceans > 0.0),
+            ("field.present", field),
+        ] {
+            row.insert(k.to_string(), Value::Bool(on));
+        }
+        match host.filter(|_| locked) {
+            Some(h) => row.insert("spin.locked_to".to_string(), h),
+            None => row.remove("spin.locked_to"),
+        };
+    }
+}
+
+impl Worlds {
+    /// TP11: read at another date than the one its facts hold, a system's
+    /// star and worlds are read there too.
+    fn aged_to_date(&mut self, s: &sse_surface::SurfaceSettings) {
+        if self.shift_gyr != 0.0 && self.source != "formation" {
+            if let (Some(sp), Some(then)) = (&self.spec, self.measured_myr) {
+                aged_at(&mut self.facts, &self.bodies, sp, then, self.shift_gyr, s);
+            }
+        }
+    }
+}
+
+/// CT2: the facts of a system's stars and worlds as [`resolved_system`]
+/// gives them, without its surface records and tiles.
+pub(crate) fn facts_worked_out(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+) -> Result<Facts, Response> {
+    let sets = crate::world_chains::sets_of(ch, seed, system, at_s, run)?;
+    Ok(facts_with(ch, seed, system, at_s, run, &sets)?.0)
+}
+
+/// [`facts_worked_out`] with the values in `sets` laid over the record's,
+/// and the date they are read at.
+pub(crate) fn facts_with(
+    ch: &Chronicle,
+    seed: &Seed,
+    system: &Address,
+    at_s: Option<i64>,
+    run: Option<&SystemRun>,
+    sets: &Sets,
+) -> Result<(Facts, i64), Response> {
+    let s = sse_surface::settings();
+    let mut w = worlds_with(ch, system, at_s, run, &s, sets)?;
+    let envelopes = envelopes_of(&s, &w.bodies);
+    work_out_facts(&s, seed, &mut w, &envelopes, run);
+    let now_s = season_date(w.at_s, w.spec.as_ref()).unwrap_or(w.at_s);
+    Ok((w.facts, now_s))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,
@@ -2694,29 +2898,32 @@ pub(crate) fn resolved_system(
         ));
     }
     let s = sse_surface::settings();
-    let Worlds {
-        source,
-        spec,
-        bodies,
-        mut facts,
-        at_s,
-        shift_gyr,
-        measured_myr,
-    } = worlds_at(ch, system, at_s, run, &s)?;
-    let season_spec = spec.clone();
+    let mut w = worlds_at(ch, seed, system, at_s, run, &s)?;
     // PQ0: a read for tiles alone answers with the tiles and refusals only.
     // The full answer below also builds every world's facts and surface
     // record (about 7 MB of reply on the sample Sol) before its first tile.
     // The tiles are the same either way: a tile reads the world's envelope,
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
-    let envelopes = envelopes_of(&s, &bodies);
+    let envelopes = envelopes_of(&s, &w.bodies);
+    let dust = if ask.only {
+        w.aged_to_date(&s);
+        None
+    } else {
+        work_out_facts(&s, seed, &mut w, &envelopes, run)
+    };
+    let Worlds {
+        source,
+        spec,
+        bodies,
+        facts,
+        at_s,
+        shift_gyr,
+        sets,
+        ..
+    } = w;
+    let season_spec = spec.clone();
     if ask.only {
-        if shift_gyr != 0.0 && source != "formation" {
-            if let (Some(sp), Some(then)) = (&spec, measured_myr) {
-                aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
-            }
-        }
         let year_ma = year_phases(&facts, system, at_s, spec.as_ref(), tiles, seed);
         let mut out_tiles = vec![];
         let mut refused = vec![];
@@ -2751,74 +2958,6 @@ pub(crate) fn resolved_system(
             dust: None,
         });
     }
-    // MF2: every world with an iron core publishes its field facts from the
-    // ledger, unless the record already holds them.
-    for (b, e) in bodies.iter().zip(&envelopes) {
-        if let Some(ff) = sse_surface::core::field_facts(e, b) {
-            let row = facts.entry(b.address.clone()).or_default();
-            for (k, v) in ff {
-                row.entry(k.to_string()).or_insert(f(v));
-            }
-        }
-    }
-    // MF3 part 1: a magnetised world's dipole tilt. Nothing predicts it, so
-    // it is drawn from the body's address (Rayleigh, spread of the dipolar
-    // planets' measured tilts), and said to be.
-    for b in &bodies {
-        let row = facts.entry(b.address.clone()).or_default();
-        let on = row
-            .get("body.magnetic_moment")
-            .and_then(as_f64)
-            .is_some_and(|x| x > 0.0);
-        if on && !row.contains_key("field.tilt") {
-            row.insert(
-                "field.tilt".to_string(),
-                f(drawn_tilt_deg(seed, &b.address)),
-            );
-            row.insert("field.tilt_grade".to_string(), t("drawn"));
-        }
-    }
-    // Every world's moment of inertia factor (for flattening and
-    // precession), unless the record holds a measured one.
-    for (b, e) in bodies.iter().zip(&envelopes) {
-        if let Some(c) = inertia_factor(b, e, &s) {
-            facts
-                .entry(b.address.clone())
-                .or_default()
-                .entry("body.moment_of_inertia_factor".to_string())
-                .or_insert(f(c));
-        }
-    }
-    // TP11: read at another date than the one its facts hold, a system's
-    // star and worlds are read there too, not left at the catalogue's values.
-    if shift_gyr != 0.0 && source != "formation" {
-        if let (Some(sp), Some(then)) = (&spec, measured_myr) {
-            aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
-        }
-    }
-    // Every star's formal class at the date read (sse_formation::spectral):
-    // a label read off its temperature, mass, radius and phase, never read
-    // back by physics. Kept facts of the same name (an authored class) win.
-    for row in facts.values_mut() {
-        if let Some(c) = star_class(row) {
-            for (k, v) in [
-                ("star.spectral_class", c.code.as_str()),
-                ("star.spectral_letter", c.letter.as_str()),
-                ("star.luminosity_class", c.luminosity.as_str()),
-                ("star.class_family", c.family),
-                ("star.class_kind", c.kind.as_str()),
-                ("star.class_why", c.why.as_str()),
-            ] {
-                row.entry(k.to_string()).or_insert(t(v));
-            }
-        }
-    }
-    // TX3: the system's meteoroid dust, by distance from the star, and
-    // what reaches each world. Read after the star is aged to the date.
-    let dust = crate::dust::system_dust(run, spec.as_ref(), &facts, &bodies);
-    if let Some(d) = &dust {
-        crate::dust::world_facts(d, &mut facts, &bodies);
-    }
     let mut out_tiles = vec![];
     let mut refused = vec![];
     // PQ15: each world's phase of the year on the asked date, so snow, frost
@@ -2841,7 +2980,8 @@ pub(crate) fn resolved_system(
             Err(why) => refused.push(refusal(tr, why)),
         }
     }
-    let evidence = evidence_of(ch, system, at_s);
+    let mut evidence = evidence_of(ch, system, at_s);
+    crate::world_chains::mark(&mut evidence, &sets);
     let facts_json: serde_json::Map<String, serde_json::Value> = facts
         .iter()
         .map(|(a, r)| {

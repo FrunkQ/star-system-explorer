@@ -45,7 +45,7 @@ const BIRTH_CLOUD: &str = "sse.galaxy.birth_cloud_depth";
 const XRAY: &str = "sse.galaxy.xray_binaries";
 const HI_LINE: &str = "sse.galaxy.hydrogen_line_power";
 
-fn run(id: &str, x: &[f64]) -> Result<f64, Response> {
+pub(crate) fn run(id: &str, x: &[f64]) -> Result<f64, Response> {
     sse_physics::run(id, x)
         .map_err(|e| err("eval", format!("{id}: {e}")))
         .map(|r| r.first().copied().unwrap_or(0.0))
@@ -217,7 +217,7 @@ fn glow_json(q: f64, g: &sse_light::line_glow::LineGlow) -> serde_json::Value {
 /// A ring's births up to `at` (Gyr): each step's stars at the step's middle
 /// age; the step now is split in four so the youngest light is not smeared.
 // plumbing: bookkeeping of the ring's steps.
-fn ring_births(d: &Disc, ring: usize, at: f64) -> Vec<(f64, f64)> {
+fn ring_births(d: &Disc, ring: usize, at: f64, step: &[f64]) -> Vec<(f64, f64)> {
     let r = &d.rings[ring];
     let mut out = vec![];
     for (k, &formed) in r.formed.iter().enumerate() {
@@ -230,10 +230,85 @@ fn ring_births(d: &Disc, ring: usize, at: f64) -> Vec<(f64, f64)> {
         let sub = if end >= at - (t1 - t0) { 4 } else { 1 };
         for j in 0..sub {
             let t = t0 + (end - t0) * (j as f64 + 0.5) / sub as f64;
-            out.push((at - t, formed * share / sub as f64));
+            out.push((at - t, formed * step[k] * share / sub as f64));
         }
     }
     out
+}
+
+/// What the rings and the bulge each hold of what the galaxy has (fudge row
+/// GA1-ring-gas). The rings keep a budget of their own that never sees the
+/// galaxy's bursts, stripping or quenching, so, as its arms do (arms.rs), its
+/// light takes the rings' shape and the galaxy's own amounts: a galaxy whose
+/// gas is gone has no dust and no new stars.
+struct Split<'a> {
+    then: &'a sse_cosmos::galaxy::GalaxyState,
+    hist: Vec<(f64, f64)>,
+    /// Stars over what its own births left (fudge F37): stars brought in by
+    /// mergers shine as if they formed as its own did.
+    lit: f64,
+    /// The galaxy's gas over the rings'.
+    gas: f64,
+    /// Its births over the rings', by the rings' steps.
+    births: Vec<f64>,
+    /// Of the stars past their first `YOUNG_GYR`, the parts laid in the rings
+    /// and the bulge, over the history's own. The youngest are all in the disc.
+    disc: f64,
+    bulge: f64,
+}
+
+impl<'a> Split<'a> {
+    fn of(g: &'a Galaxy, d: &Disc, at: f64, k: usize, keep: f64) -> Split<'a> {
+        let over = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
+        let then = state_at(g, at);
+        let hist = births(g, at);
+        let (young, old) = hist.iter().fold((0.0, 0.0), |(y, o), b| {
+            if b.0 < YOUNG_GYR {
+                (y + b.1 * keep, o)
+            } else {
+                (y, o + b.1 * keep)
+            }
+        });
+        let own = young + old;
+        let held: f64 = d.states.iter().map(|s| s[k].gas).sum();
+        let steps = d.rings.first().map_or(0, |r| r.formed.len());
+        let mut mine = vec![0.0; steps];
+        for b in &hist {
+            // plumbing: the ring step a birth falls in.
+            let i = m::floor((at - b.0 - d.time(0)) / (d.time(1) - d.time(0)));
+            if steps > 0 {
+                mine[(i.max(0.0) as usize).min(steps - 1)] += b.1;
+            }
+        }
+        let births = (0..steps)
+            .map(|i| {
+                let done = ((at - d.time(i)) / (d.time(i + 1) - d.time(i))).clamp(0.0, 1.0);
+                let all: f64 = d.rings.iter().map(|r| r.formed[i]).sum();
+                over(mine[i], all * done)
+            })
+            .collect();
+        let bulge = then.bulge.max(0.0);
+        Split {
+            then,
+            lit: over(then.stars, own).max(1.0),
+            gas: over(then.gas.max(0.0), held),
+            births,
+            disc: over((then.stars - bulge - young).max(0.0), old),
+            bulge: over(bulge, old),
+            hist,
+        }
+    }
+
+    /// One ring's births: (age, solar masses).
+    fn ring(&self, d: &Disc, ring: usize, at: f64) -> Vec<(f64, f64)> {
+        let mut out = ring_births(d, ring, at, &self.births);
+        for b in &mut out {
+            if b.0 >= YOUNG_GYR {
+                b.1 *= self.disc;
+            }
+        }
+        out
+    }
 }
 
 /// Dust's optical depth over its depth in V, by what a picture draws (UR3):
@@ -322,23 +397,26 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     let (g, d, at) = (a.g, a.d, a.at);
     let keep = 1.0 - a.return_fraction;
     let k = step_at(d, at);
+    let split = Split::of(g, d, at, k, keep);
+    let (then, hist, lit) = (split.then, &split.hist, split.lit);
     let mut total = Part::default();
     let mut rings_json = vec![];
     let (mut glow_q, mut glow_lines): (f64, Vec<(String, f64)>) = (0.0, vec![]);
     for (i, r) in d.rings.iter().enumerate() {
         let st = &d.states[i][k];
+        let gas = st.gas * split.gas;
         let area_m2 =
             m::PI * (r.outer_kpc * r.outer_kpc - r.inner_kpc * r.inner_kpc) * KPC_M * KPC_M;
         // plumbing: [Fe/H] in dex to a ratio.
         let z = m::pow(10.0, st.feh);
-        let tau_v = run(DUST_DEPTH, &[st.gas * msun() / area_m2.max(1.0), z])?;
-        let born = ring_births(d, i, at);
+        let tau_v = run(DUST_DEPTH, &[gas * msun() / area_m2.max(1.0), z])?;
+        let born = split.ring(d, i, at);
         let (young, old): (Vec<_>, Vec<_>) = born.iter().partition(|b| b.0 < YOUNG_GYR);
         let yp = Part {
             spec: light(&ssp, &grid, &young, tau_v)?,
             sfr: young_rate(&born),
             stars: keep * young.iter().map(|b| b.1).sum::<f64>(),
-            gas: st.gas,
+            gas,
         };
         let op = Part {
             spec: light(&ssp, &grid, &old, tau_v)?,
@@ -365,25 +443,14 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             "glow": glow_json(q, &glow),
         }));
     }
-    // The galaxy's own history, lit as the sky lights it (fudge F37): stars
-    // brought in by mergers shine as if they formed as its own did, so the
-    // history is scaled to leave the stars it has.
-    let then = state_at(g, at);
-    let hist = births(g, at);
-    let own: f64 = hist.iter().map(|b| b.1).sum::<f64>() * keep;
-    let lit = if own > 0.0 {
-        (then.stars / own).max(1.0)
-    } else {
-        1.0
-    };
     // The bulge: its stars moved in from the disc and from what merged, so
     // their ages are the galaxy's own; its light per M☉ is the history's.
-    let per_star = if own > 0.0 {
-        then.bulge.max(0.0) / own
-    } else {
-        0.0
-    };
-    let bulge_born: Vec<(f64, f64)> = hist.iter().map(|b| (b.0, b.1 * per_star)).collect();
+    let bulge_born: Vec<(f64, f64)> = split
+        .hist
+        .iter()
+        .filter(|b| b.0 >= YOUNG_GYR)
+        .map(|b| (b.0, b.1 * split.bulge))
+        .collect();
     let bp = Part {
         spec: light(&ssp, &grid, &bulge_born, 0.0)?,
         sfr: 0.0,
@@ -487,10 +554,10 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     let mut parts_bare = 0.0;
     let v_at = grid.lam.iter().position(|l| *l >= 5.5e-7).unwrap_or(0);
     for i in 0..d.rings.len() {
-        parts_bare += undimmed(&ring_births(d, i, at))?[v_at];
+        parts_bare += undimmed(&split.ring(d, i, at))?[v_at];
     }
     parts_bare += bp.spec[v_at];
-    let whole = undimmed(&hist)?[v_at] * lit;
+    let whole = undimmed(hist)?[v_at] * lit;
     let outer = d.rings.last().map_or(1.0, |r| r.outer_kpc);
     let mut out = serde_json::json!({
         "kind": "galaxy",

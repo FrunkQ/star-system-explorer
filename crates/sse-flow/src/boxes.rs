@@ -540,6 +540,8 @@ pub fn compile_box(
         wires: vec![],
         publishes: vec![],
         tests: vec![],
+        starts: vec![],
+        attach: None,
     };
     let doc = flat(&doc, body, &[]);
     let mut flow = Flow::compile(doc, cx)?;

@@ -2,8 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { clockStarting, fromYears } from "../src/clock.ts";
 import { checkIntent, intentSeconds, type Intent } from "../src/intent.ts";
-import { eyesShow, fieldLandmark, hasException, lineChange, holdReveal, knownOverall, pressedLandmark, secrecyRelevant, tableOf, type KnownTo } from "../src/known.ts";
+import { eyesShow, fieldLandmark, hasException, lineChange, holdReveal, knownAt, knownOverall, pressedLandmark, secrecyRelevant, tableOf, type KnownTo } from "../src/known.ts";
 
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/sv/known-to.json", import.meta.url), "utf8")) as {
   answers: { ask: { address: string; field?: string }; value: KnownTo }[];
@@ -91,4 +92,10 @@ test("set_known and undo_known carry exact seconds when given (a year in floatin
   const undo: Intent = { kind: "undo_known", undo: "abc", at_yr: 4.61e9, at_s };
   assert.equal(intentSeconds(undo), 145480536000000017n);
   assert.match(checkIntent({ ...set, at_s: "4.6e9" }) ?? "", /whole seconds/);
+});
+
+test("who knows what is asked at the campaign's date, not at the star's age", () => {
+  const now_s = 435494880848966479n;
+  const birth_s = now_s - fromYears(4.567e9);
+  assert.deepEqual(knownAt({ time: { ...clockStarting(now_s), view_s: 5n }, birth_s }), { at_yr: 4.567e9, at_s: "435494880848966479" });
 });

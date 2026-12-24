@@ -6,12 +6,16 @@ import type { DerivedValue } from "./DerivedValue";
 import type { EventSummary } from "./EventSummary";
 import type { FateEvent } from "./FateEvent";
 import type { FateSnapshot } from "./FateSnapshot";
+import type { FlowStartsRow } from "./FlowStartsRow";
 import type { FlowValues } from "./FlowValues";
 import type { NodeFace } from "./NodeFace";
 import type { OpInfo } from "./OpInfo";
+import type { OwnRow } from "./OwnRow";
 import type { Problem } from "./Problem";
 import type { SetReport } from "./SetReport";
 import type { StackAdopted } from "./StackAdopted";
+import type { StartPointRow } from "./StartPointRow";
+import type { StartsForRow } from "./StartsForRow";
 import type { TierDef } from "./TierDef";
 import type { ValueChange } from "./ValueChange";
 
@@ -37,7 +41,21 @@ adopted?: StackAdopted, } | { "type": "stack_rejected", report: string, issues: 
  * A freely typed tag (`tag.<name>`) the stack did not declare: it
  * joined the campaign's own tags (TG1).
  */
-declared_tag?: string, } | { "type": "history", events: Array<EventSummary>, } | { "type": "state_hash", hash: string, } | { "type": "derived", values: { [key in string]: DerivedValue }, work_units: number, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
+declared_tag?: string, } | { "type": "history", events: Array<EventSummary>, } | { "type": "state_hash", hash: string, } | { "type": "derived", values: { [key in string]: DerivedValue }, work_units: number, 
+/**
+ * CT1: the kinds the flow's start holds back for this thing, each
+ * with why in words.
+ */
+held?: { [key in string]: string }, } | { "type": "flow_starts", points: Array<StartPointRow>, flows: Array<FlowStartsRow>, 
+/**
+ * The fact an input of a kind reads by itself in a chain of one's
+ * own, where it is not the kind's own name (CT2).
+ */
+reads_as: { [key in string]: string }, } | { "type": "own_chains", rows: Array<OwnRow>, } | { "type": "starts_previewed", 
+/**
+ * "Stops for 2, starts for 1; then runs for 5 of 14."
+ */
+says: string, rows: Array<StartsForRow>, } | { "type": "explanation", explanation: unknown, fictional: boolean, } | { "type": "drawn", 
 /**
  * The raw u64 as 16 hex digits (JSON numbers cannot hold it exactly).
  */
@@ -155,7 +173,11 @@ left?: number,
 /**
  * RO2: the record after the programs ran.
  */
-record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
+record_hash?: string, } | { "type": "calendar_is", calendar?: unknown, source?: string, calendars?: unknown[], shown?: string, event_id?: string, } | { "type": "formation_record", system: string, source: string, request?: unknown, adopted_manifest?: string, record?: unknown, why?: string, } | { "type": "world_redone", world: string, 
+/**
+ * How many kept results were dropped.
+ */
+dropped: number, } | { "type": "systems_listed", systems: unknown[], } | { "type": "system_resolved", system: string, source: string, 
 /**
  * The date read, seconds; absent for "latest" (no date given and no
  * `system.now_year`).

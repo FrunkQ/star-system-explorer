@@ -24,6 +24,19 @@ impl Kernel {
         })
     }
 
+    /// CT4: nothing kept outlives this. A kept result is filed under the
+    /// hash of what it was worked out from, never under a world, so it is
+    /// all of them or none.
+    pub(crate) fn redo_world(
+        &mut self,
+        args::RedoWorld { world }: args::RedoWorld,
+    ) -> Result<Response, Response> {
+        in_universe(&self.universe()?.root, &world)?;
+        let dropped = self.kept.len() as u32;
+        self.kept.clear();
+        Ok(Response::WorldRedone { world, dropped })
+    }
+
     pub(crate) fn resolved_system(
         &mut self,
         args::ResolvedSystem {
@@ -298,6 +311,7 @@ impl Kernel {
         let mut facts = match &bodies {
             Some(b) => orbits::inline_facts(b)?,
             None => {
+                let sets = self.sets_for_orbits(&a, at_s.unwrap_or(i64::MAX))?;
                 let u = self.universe()?;
                 if !u.root.contains(&a) {
                     return Err(err(
@@ -309,6 +323,7 @@ impl Kernel {
                     .chronicle
                     .state_at(UniverseTime::seconds(at_s.unwrap_or(i64::MAX)));
                 withdraw::drop_withdrawn(&mut st.facts);
+                world_chains::lay_over(&mut st.facts, &sets);
                 st.facts
                     .iter()
                     .filter(|(x, _)| a.contains(x))
@@ -349,6 +364,21 @@ impl Kernel {
         })
     }
 
+    /// CT3: what the campaign's own chains set of the facts a path is worked
+    /// out from. Places are asked for at every frame, so nothing is worked
+    /// out where no chain sets one.
+    fn sets_for_orbits(
+        &mut self,
+        system: &Address,
+        at_s: i64,
+    ) -> Result<world_chains::Sets, Response> {
+        let moves = |f: &str| f == "body.mass" || f.starts_with("orbit.");
+        if !world_chains::sets_any(moves) {
+            return Ok(world_chains::Sets::new());
+        }
+        self.sets_around(system, at_s)
+    }
+
     pub(crate) fn orbits_at(
         &mut self,
         args::OrbitsAt {
@@ -372,6 +402,7 @@ impl Kernel {
                 self.universe.as_ref().map(|u| u.seed),
             ),
             None => {
+                let sets = self.sets_for_orbits(&a, i64::MAX)?;
                 let u = self.universe()?;
                 if !u.root.contains(&a) {
                     return Err(err(
@@ -379,7 +410,8 @@ impl Kernel {
                         format!("{a} is not in universe {}", u.root),
                     ));
                 }
-                let st = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+                let mut st = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+                world_chains::lay_over(&mut st.facts, &sets);
                 let f: BTreeMap<Address, BTreeMap<String, Value>> = st
                     .facts
                     .iter()

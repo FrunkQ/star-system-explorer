@@ -5,6 +5,7 @@
 // documents; until then the GM files them from the flow editor, and a
 // fixture stands in for Orac. Nothing here talks to the kernel: the session
 // validates and previews (Session.trial) and adoption is an intent.
+import { sayNumber, sayText, type FigureKind } from "./figures.ts";
 import { YEAR_S } from "./intent.ts";
 import type { Json } from "./json.ts";
 
@@ -14,6 +15,10 @@ export interface FlowDoc {
   id: string;
   version: string;
   hook?: string;
+  /** CT1: what starts it: a start point's id, or one with its condition and the kinds it gives. None: only when asked. */
+  starts?: (string | { at: string; when?: Json; gives?: string[] })[];
+  /** CT2: a chain of the campaign's own: the kind of thing it runs for, and the fact each input reads where that is not its kind. */
+  attach?: { to: string; reads?: Record<string, string>; sets?: Record<string, string> };
   inputs: { name: string; kind: string }[];
   nodes: { id: string; atom: string; params?: Record<string, number> }[];
   wires: { from: string; to: string }[];
@@ -163,7 +168,31 @@ export function publishedText(kind: string, v: { value: number; dim: string }): 
   return { value: v.value, unit: siText(v.dim) };
 }
 
+/** A dimension's terms in alphabetical order, whichever way round they came ("m^2 kg s^-3" as "kg m^2 s^-3"). */
+const termsOf = (dim: string): string => dim.split(" ").sort().join(" ");
+
+const FIGURE_OF: Record<string, FigureKind> = {
+  m: "length",
+  kg: "mass",
+  s: "time",
+  K: "temperature",
+  "kg m^-3": "density",
+  "m s^-2": "gravity",
+  "kg m^-1 s^-2": "pressure",
+  "m s^-1": "speed",
+  "kg m^2 s^-3": "power",
+  "kg m^2 s^-2": "energy",
+};
+
+/** A published value as a card says it, in units a person reads (a luminosity in Suns, a span in years), for a star or a kind of world. */
+export function publishedSaid(kind: string, v: { value: number; dim: string }, cls?: string): string {
+  const figure = FIGURE_OF[termsOf(v.dim)];
+  if (figure) return sayText(v.value, figure, cls ? { class: cls, ...(figure === "power" ? { what: "light" } : {}) } : undefined);
+  const said = publishedText(kind, v);
+  return `${sayNumber(said.value)}${said.unit ? ` ${said.unit}` : ""}`;
+}
+
 /** A kernel SI dimension string ("kg s^-3") as people read it ("W/m²"). */
 export function siText(dim: string): string {
-  return NAMED_SI[dim] ?? dim.replace(/\^(-?\d+)/g, (_, p: string) => p.replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]!));
+  return NAMED_SI[termsOf(dim)] ?? dim.replace(/\^(-?\d+)/g, (_, p: string) => p.replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]!));
 }

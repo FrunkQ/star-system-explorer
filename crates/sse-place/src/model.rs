@@ -2,9 +2,9 @@
 //! set: orbit, mass, ingredients) run through the base-physics flows to the
 //! results the atlas classifies (temperatures, air, oceans).
 //!
-//! The star, climate and bulk numbers come from the real flows
-//! (`sse.base.star-main-sequence`, `sse.base.planet-climate`,
-//! `sse.base.planet-bulk`). The links between them that no flow publishes
+//! The star, climate and bulk numbers come from the real flows that start
+//! when a world is placed (shipped: `sse.base.star-main-sequence`,
+//! `sse.base.planet-climate`, `sse.base.planet-bulk`). The links between them that no flow publishes
 //! yet (greenhouse depth from pressure, air kept or lost, where water is
 //! liquid, surface dose) are pack settings in `packs/base-place`, labelled
 //! rough, so a later surface or atmosphere flow replaces them.
@@ -13,9 +13,8 @@ use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G, GM_EARTH, GM_SUN, JULIAN_YEAR, L_SUN, R_EARTH};
-use sse_core::{Dimension as D, Quantity};
-use sse_flow::{Context, Flow, InputValue, SourceLabel};
 use sse_pack::PackManifest;
+use sse_physics::starts::{self, Started};
 use std::collections::BTreeMap;
 
 pub const M_EARTH: f64 = GM_EARTH / G;
@@ -102,80 +101,40 @@ pub struct Neighbour {
     pub mass_me: f64,
 }
 
-/// The base-physics flows, compiled once.
+/// The flows that start when a world is placed, compiled once.
 pub struct Model {
     pub settings: Settings,
-    atoms: sse_flow::AtomRegistry,
-    kinds: BTreeMap<String, sse_core::QuantityKind>,
-    units: sse_core::Units,
-    star: Flow,
-    climate: Flow,
-    bulk: Flow,
-}
-
-fn q(v: f64, d: D) -> InputValue {
-    InputValue {
-        q: Quantity::si(v, d),
-        source: SourceLabel::Authored,
-    }
+    star: Started,
+    climate: Started,
+    bulk: Started,
 }
 
 impl Model {
     pub fn new(physics: &PackManifest, settings: Settings) -> Result<Self, String> {
         let stack = sse_pack::resolve(std::slice::from_ref(physics), "0.1.0")
             .map_err(|e| format!("{e:?}"))?;
-        // ER2: compiled against the blocks in force, so the place model's
-        // flows follow an edit to a block's settings.
-        let atoms = sse_physics::registry();
-        let cx = Context {
-            atoms: &atoms,
-            kinds: &stack.kinds,
-            units: &stack.units,
-        };
-        let get = |id: &str| -> Result<Flow, String> {
-            let f = stack.flows.get(id).ok_or(format!("flow {id} missing"))?;
-            Flow::compile(f.doc.clone(), &cx).map_err(|e| format!("{id}: {e:?}"))
-        };
-        let (star, climate, bulk) = (
-            get("sse.base.star-main-sequence")?,
-            get("sse.base.planet-climate")?,
-            get("sse.base.planet-bulk")?,
-        );
+        // CT1: the flows that start when a world is placed, by what each
+        // publishes, compiled against the blocks in force (ER2).
+        let get = |kind: &str| starts::started(starts::WORLD_PLACED, kind, &stack);
         Ok(Model {
             settings,
-            atoms,
-            kinds: stack.kinds,
-            units: stack.units,
-            star,
-            climate,
-            bulk,
+            star: get("star.luminosity")?,
+            climate: get("planet.surface_temperature")?,
+            bulk: get("body.surface_gravity")?,
         })
-    }
-    fn cx(&self) -> Context<'_> {
-        Context {
-            atoms: &self.atoms,
-            kinds: &self.kinds,
-            units: &self.units,
-        }
     }
 
     /// Luminosity of the star at the system's age, W (BE6d: Hurley and
     /// Tout's main sequence, at the Sun's metals: a placed system names no
     /// metallicity).
     pub fn luminosity_w(&self, sys: &System) -> Result<f64, String> {
-        let ins: BTreeMap<String, InputValue> = [
-            ("mass".to_string(), q(sys.star_mass_msun * M_SUN, D::MASS)),
-            (
-                "metallicity".to_string(),
-                q(sse_atoms::hurley::Z_SUN, D::NONE),
-            ),
-            ("age".to_string(), q(sys.age_gyr * GYR_S, D::TIME)),
-        ]
-        .into_iter()
-        .collect();
-        let ev = self.star.eval(&self.cx(), &ins).map_err(|e| e.message)?;
+        let ins = BTreeMap::from([
+            ("mass".to_string(), sys.star_mass_msun * M_SUN),
+            ("metallicity".to_string(), sse_atoms::hurley::Z_SUN),
+            ("age".to_string(), sys.age_gyr * GYR_S),
+        ]);
+        let ev = self.star.run(&ins, &[], "")?;
         ev.published("star.luminosity")
-            .map(|x| x.value)
             .ok_or("no luminosity".into())
     }
 
@@ -228,14 +187,9 @@ impl Model {
         let r_re = self.radius_re(c, flux_e, sys.age_gyr);
         let mass = c.mass_me * M_EARTH;
         let radius = r_re * R_EARTH;
-        let ins: BTreeMap<String, InputValue> = [
-            ("mass".to_string(), q(mass, D::MASS)),
-            ("radius".to_string(), q(radius, D::LENGTH)),
-        ]
-        .into_iter()
-        .collect();
-        let bulk = self.bulk.eval(&self.cx(), &ins).map_err(|e| e.message)?;
-        let pick = |e: &sse_flow::Evaluation, k: &str| e.published(k).map(|x| x.value);
+        let ins = BTreeMap::from([("mass".to_string(), mass), ("radius".to_string(), radius)]);
+        let bulk = self.bulk.run(&ins, &[], "")?;
+        let pick = |e: &starts::Run, k: &str| e.published(k);
         let rho = pick(&bulk, "body.bulk_density").ok_or("no density")?;
         let g = pick(&bulk, "body.surface_gravity").ok_or("no gravity")?;
         let v_esc = pick(&bulk, "body.escape_velocity").ok_or("no escape velocity")?;
@@ -244,15 +198,13 @@ impl Model {
         let kept = solid && flux_e <= m::pow(v_esc / s.shoreline_v0_m_s, 4.0);
         let p_bar = if solid && kept { c.pressure_bar } else { 0.0 };
         let tau = self.optical_depth(p_bar);
-        let ins: BTreeMap<String, InputValue> = [
-            ("luminosity".to_string(), q(lum_w, D::POWER)),
-            ("distance".to_string(), q(c.a_au * AU, D::LENGTH)),
-            ("albedo".to_string(), q(c.albedo, D::NONE)),
-            ("optical_depth".to_string(), q(tau, D::NONE)),
-        ]
-        .into_iter()
-        .collect();
-        let clim = self.climate.eval(&self.cx(), &ins).map_err(|e| e.message)?;
+        let ins = BTreeMap::from([
+            ("luminosity".to_string(), lum_w),
+            ("distance".to_string(), c.a_au * AU),
+            ("albedo".to_string(), c.albedo),
+            ("optical_depth".to_string(), tau),
+        ]);
+        let clim = self.climate.run(&ins, &[], "")?;
         let teq = pick(&clim, "planet.equilibrium_temperature").ok_or("no teq")?;
         let tsurf = pick(&clim, "planet.surface_temperature").ok_or("no tsurf")?;
 

@@ -5,14 +5,14 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-fn pack(p: &str) -> Value {
+pub(crate) fn pack(p: &str) -> Value {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     serde_json::from_str(&std::fs::read_to_string(root.join(p)).unwrap()).unwrap()
 }
-fn send(k: &mut crate::Kernel, v: Value) -> Value {
+pub(crate) fn send(k: &mut crate::Kernel, v: Value) -> Value {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
 }
-fn kernel() -> crate::Kernel {
+pub(crate) fn kernel() -> crate::Kernel {
     let mut k = crate::Kernel::new();
     let r = send(
         &mut k,
@@ -655,7 +655,7 @@ fn sets_build_the_campaign_pack_in_order_and_a_set_that_does_not_apply_is_kept_a
 }
 
 #[test]
-fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for() {
+fn a_set_whose_checks_move_is_left_out_and_items_that_cannot_apply_say_why() {
     let mut k = kernel();
     let set = json!({"said": "Gravity from a table", "by": "gm", "items": [
         {"make": "block", "form": table_form()},
@@ -699,7 +699,10 @@ fn a_set_whose_checks_move_is_left_out_and_reserved_items_say_what_they_wait_for
         says[0].contains("fill sse.planet.surface_gravity needs with:"),
         "{says:?}"
     );
-    assert!(says[1].contains("(BE5)"), "{says:?}");
+    assert!(
+        says[1].contains("is not a chain of your own; make one from it first"),
+        "{says:?}"
+    );
     assert!(
         says[2].starts_with("item 5: setting sse.surface.albedo_default"),
         "{says:?}"

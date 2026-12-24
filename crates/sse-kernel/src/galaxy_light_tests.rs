@@ -235,3 +235,56 @@ fn rings_glow_in_hydrogen_by_their_young_stars() {
         "Hα per M☉/yr {per:e}"
     );
 }
+
+/// GA2: the rings' light, gas and dust add up to the galaxy's own, so one
+/// whose gas is gone has no dust and no new stars, and its bar is as long as
+/// measured bars are.
+#[test]
+fn the_rings_hold_what_the_galaxy_has() {
+    let mut k = open("gz");
+    // An elliptical, and a disc still making stars.
+    for (cell, halo, dead) in [
+        ([-1, 0, 0], "u:gz/cell:-1.0.0/halo:0", true),
+        ([0, 0, 0], "u:gz/cell:0.0.0/halo:1", false),
+    ] {
+        let c = send(&mut k, json!({"op":"galaxy_chart","halo":halo,"cell":cell}));
+        let now = &c["chart"]["now"];
+        assert!(now.is_object(), "{c}");
+        let r = send(&mut k, json!({"op":"scene_node","address":halo,"detail":1}));
+        let (mut gas, mut stars, mut born, mut dust) = (0.0, 0.0, 0.0, 0.0f64);
+        for c in r["node"]["children"].as_array().unwrap() {
+            match c["part"].as_str().unwrap() {
+                "ring" => {
+                    gas += f(&c["young"]["gas_msun"]);
+                    stars += f(&c["young"]["stars_msun"]) + f(&c["old"]["stars_msun"]);
+                    born += f(&c["young"]["star_formation_kg_s"]);
+                    dust = dust.max(f(&c["tau_v"]));
+                }
+                "bulge" => stars += f(&c["light"]["stars_msun"]),
+                _ => {}
+            }
+        }
+        let near = |a: f64, b: f64, by: f64| (a / b - 1.0).abs() < by;
+        assert!(near(gas, f(&now["gas"]), 0.01), "{halo}: gas {gas} {now}");
+        assert!(near(stars, f(&now["stars"]), 0.05), "{halo}: {stars} {now}");
+        // plumbing: solar masses a year in kg/s.
+        let sfr = born * 3.15576e7 / 1.98840987e30;
+        if dead {
+            assert!(dust < 1.0e-6 && sfr < 1.0e-3, "{halo}: {dust} {sfr}");
+        } else {
+            assert!(near(sfr, f(&now["sfr"]), 0.2), "{halo}: {sfr} {now}");
+            assert!(dust > 0.1, "{halo}: {dust}");
+        }
+    }
+    let mut k = open("g3");
+    let c = send(
+        &mut k,
+        json!({"op":"galaxy_chart","cell":[0, 0, 1],"halo":"u:g3/cell:0.0.1/halo:1"}),
+    );
+    let c = &c["chart"];
+    assert_eq!(c["barred"], true, "{}", c["morphology"]);
+    let (bar, scale) = (f(&c["bar_half_kpc"]), f(&c["disc_kpc"]));
+    assert!((0.7..1.3).contains(&(bar / scale)), "{bar} of {scale}");
+    // The arms leave from its ends.
+    assert_eq!(c["arms"][0][0][0], c["bar_half_kpc"]);
+}

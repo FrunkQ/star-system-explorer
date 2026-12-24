@@ -6,7 +6,9 @@
 pub mod classic;
 pub mod classify;
 pub mod pack;
-pub mod predicate;
+/// The one condition language, in the core since CT1 so physics flows can
+/// carry a condition too.
+pub use sse_core::predicate;
 pub mod relabel;
 pub mod rules;
 pub mod scenario;

@@ -61,10 +61,15 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // scatters, and its forward-throwing phase (Henyey-Greenstein).
   const uExt = uniform(hazeExt(shape));
   const uW = uniform(new Vector3(...(shape.haze?.albedo ?? [1, 1, 1])));
-  const hg = shape.haze?.g ?? 0;
+  // Every number of the shape is a uniform, none written into the shader: one source for every world's air, so a second
+  // world (or a shader prepared ahead, stage/warm.ts) finds it built.
+  const uG = uniform(shape.haze?.g ?? 0);
   // The clearest colour's extinction at the ground, for where the march can stop (air-luts.ts `opaqueEnd`).
   const ext0 = Math.min(...[0, 1, 2].map((c) => shape.beta[c]! + (shape.absorb?.[c] ?? 0))) + hazeExt(shape);
   const top = luts.top;
+  const uExt0 = uniform(ext0);
+  const uTop = uniform(top);
+  const uTall = uniform(top - 1);
   const material = new MeshBasicNodeMaterial({ side: FrontSide, transparent: true, depthWrite: false });
   material.blending = CustomBlending;
   material.blendSrc = OneFactor;
@@ -75,7 +80,7 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   // Table coordinates: u from the zenith cosine (-1..1), v from the height (0..top-1), half-texel inset.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const uvOf = (mu: any, h: any, w: number, hh: number) =>
-    vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(top - 1), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
+    vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(uTall), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
   material.outputNode = Fn(() => {
     // In the globe's own units, measured from this fragment of the shell's front face, so the numbers stay near 1
     // however far the camera is. The march runs where the ray is in the shell's true sphere (air-luts.ts `shellSpan`),
@@ -95,11 +100,11 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const oo = dot(o, o);
     // How far behind the fragment the camera is (shaped units); an orthographic camera is as good as infinitely far.
     const camBack = mix(length(positionWorld).div(uR).mul(ray.k), float(1e6), uFlat);
-    const span = shellSpan(TSL, b, oo, camBack, top);
+    const span = shellSpan(TSL, b, oo, camBack, uTop);
     const tIn = span.tIn;
     // An opaque air ends the march where nothing behind reaches the eye (air-luts.ts `opaqueEnd`), so the steps fall
     // where the light comes from. Along the ray a shaped unit is 1/k of a true radius, so its extinction is over k.
-    const tEnd = opaqueEnd(TSL, b, oo, tIn, span.tEnd, float(ext0).div(ray.k), shape.scale_height);
+    const tEnd = opaqueEnd(TSL, b, oo, tIn, span.tEnd, uExt0.div(ray.k), uH);
     // A step in the shaped space; its true length (for the air's depth) is that over k.
     const dsS = max(tEnd.sub(tIn), 0).div(N);
     const ds = dsS.div(ray.k);
@@ -109,8 +114,8 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const nu = dot(d, uL);
     const rayleigh = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
     // Henyey-Greenstein: (1 - g²) / (4π (1 + g² - 2gν)^1.5).
-    const hgBase = max(float(1 + hg * hg).sub(nu.mul(2 * hg)), 1e-4);
-    const henyey = float((1 - hg * hg) / (4 * Math.PI)).div(hgBase.mul(sqrt(hgBase)));
+    const hgBase = max(float(1).add(uG.mul(uG)).sub(nu.mul(uG).mul(2)), 1e-4);
+    const henyey = float(1).sub(uG.mul(uG)).div(4 * Math.PI).div(hgBase.mul(sqrt(hgBase)));
     Loop(N, ({ i }) => {
       const p = o.add(dS.mul(tIn.add(float(i).add(0.5).mul(dsS))));
       const r = length(p);

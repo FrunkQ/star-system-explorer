@@ -13,13 +13,14 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, HalfFloatType, NeutralToneMapping, NoBlending, RenderTarget, SRGBColorSpace, Vector2, type Camera, type Scene } from "three";
+import { AgXToneMapping, HalfFloatType, NeutralToneMapping, NoBlending, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
 import { toneChoice } from "./star-light.ts";
+import { buildsOf } from "./stage/builds.ts";
 
 export interface FinishFrame {
   /**
@@ -50,11 +51,21 @@ export interface FinishFrame {
    * averaging. The caller jitters the camera; the finish only averages what it is given.
    */
   accumulate?: number;
+  /**
+   * Build this frame's shaders in the background (stage/builds.ts) and say what to do about the objects whose shaders
+   * are not ready: "again" where the caller put something plain in their place (the scene is drawn once more, what is
+   * new in it built in line), "show" the frame without them, or "hold" the picture on the canvas. Absent: every shader
+   * is built in line, so the frame is whole when `render` returns.
+   */
+  late?(missed: ReadonlySet<Object3D>): "again" | "show" | "hold";
 }
 
 export interface Finish {
-  /** Draws `scene` from `camera` through the finish. Its chain is built once; the ladder and size are numbers set each frame. */
-  render(scene: Scene, camera: Camera, f: FinishFrame): void;
+  /**
+   * Draws `scene` from `camera` through the finish. Its chain is built once; the ladder and size are numbers set each
+   * frame. False: with `late`, the canvas was left as it was (the finish's own shaders are not ready, or `late` held).
+   */
+  render(scene: Scene, camera: Camera, f: FinishFrame): boolean;
   dispose(): void;
 }
 
@@ -121,6 +132,29 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const lit = shown.rgb.add(vec3(n.sub(0.5).div(255)));
   pipe.outputNode = vec4(lit, mix(float(1), clamp(max(sharp.a, max(lit.r, max(lit.g, lit.b))), 0, 1), uClear));
 
+  // The finish's own shaders built in the background: its passes drawn into a small picture of the canvas's kind (format,
+  // samples, depth), so the same pipelines serve the canvas. Drawing on the canvas with one missing would clear it.
+  const builds = buildsOf(renderer);
+  let ready = false;
+  let trial: RenderTarget | null = null;
+  const tryOut = (): boolean => {
+    if (ready) return true;
+    if (!trial) {
+      trial = new RenderTarget(8, 8, { type: UnsignedByteType, colorSpace: LinearSRGBColorSpace, samples: renderer.samples, depthBuffer: true, stencilBuffer: false });
+      if ((renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) trial.texture.internalFormat = (navigator as unknown as { gpu: { getPreferredCanvasFormat(): string } }).gpu.getPreferredCanvasFormat() as typeof trial.texture.internalFormat;
+    }
+    const was = renderer.getRenderTarget();
+    builds.begin();
+    renderer.setRenderTarget(acc[1 - accAt]!);
+    accQuad.render(renderer);
+    renderer.setRenderTarget(trial);
+    pipe.render();
+    ready = builds.end().size === 0;
+    renderer.setRenderTarget(was);
+    if (ready) (trial.dispose(), (trial = null), (accBuilt = true));
+    return ready;
+  };
+
   let ladderKey = "";
   /** Set the slots for this frame's ladder: `scale` is the drawing's size against the view. */
   const setLadder = (f: FinishFrame, scale: number) => {
@@ -165,7 +199,16 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       setLadder(f, scale);
       const was = renderer.getRenderTarget();
       renderer.setRenderTarget(sceneRT);
-      renderer.render(scene, camera);
+      if (f.late) {
+        builds.begin();
+        renderer.render(scene, camera);
+        const missed = builds.end();
+        const then = missed.size ? f.late(missed) : "show";
+        if (then === "again") renderer.render(scene, camera);
+        renderer.setRenderTarget(was);
+        if (!tryOut() || then === "hold") return false;
+        renderer.setRenderTarget(sceneRT);
+      } else renderer.render(scene, camera);
       // The running mean's pass is built with the first frame, though it is not used yet: built at the first frame at
       // rest instead, its shader held the page 12.5 s on software GL (the browser waits for the GPU's whole backlog to
       // build one), and a press made then waited on it (run-through e2e, the lander's lamps at night, 14 Dec 2026).
@@ -192,8 +235,10 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       uStretch.value = Math.max(0, f.stretch ?? 0);
       uClear.value = f.clear ? 1 : 0;
       pipe.render();
+      return true;
     },
     dispose() {
+      trial?.dispose();
       for (const k of slots) k.blur.dispose();
       pipe.dispose();
       sceneRT.dispose();

@@ -21,6 +21,10 @@ export interface Baked {
   bytes: number;
   /** The material that wears it (lit by the scene's lights, relief from the normal cube). */
   material: MeshStandardNodeMaterial;
+  /** The share of liquid ground at the pixel (the colour cube's alpha), for the glint (gpu-shade.ts). */
+  wet: N;
+  /** Put other baked pictures in the material's place for them: its shaders stay as they are built. */
+  put(colour: CubeRenderTarget, normal: CubeRenderTarget): void;
   /** Lay the stack of fact levels over it (DN1), or take it off with null. The same pictures again do nothing. */
   setStack(s: GroundStack | null): void;
 }
@@ -255,27 +259,21 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   const sphere = new SphereGeometry(10, 96, 48);
   let bytes = 0;
 
-  function bake(key: string, c: Composite, size: number, radius_m: number): Baked {
-    const a = atlas(c);
-    const rgbTex = new DataTexture(a.rgb, 3 * a.m, 2 * a.m, RGBAFormat, UnsignedByteType);
-    rgbTex.colorSpace = NoColorSpace;
-    const hTex = new DataTexture(a.h, 3 * a.m, 2 * a.m, RedFormat, FloatType);
-    for (const t of [rgbTex, hTex]) {
-      t.magFilter = NearestFilter;
-      t.minFilter = NearestFilter;
-      t.generateMipmaps = false;
-      t.needsUpdate = true;
-    }
-    const uM = uniform(a.m);
-    const read = surfaceRead(rgbTex, hTex, uM);
+  // The two materials a bake is drawn with, made once: each new one has its shaders asked for again, in line, and a
+  // system's worlds are baked by the dozen. A bake changes only the textures and numbers they read.
+  let kit: ReturnType<typeof makeKit> | null = null;
+  function makeKit(rgbTex: DataTexture, hTex: DataTexture) {
+    const rgb = texture(rgbTex);
+    const height = texture(hTex);
+    const uM = uniform(1);
+    const read = surfaceRead(rgb, height, uM);
     const dir = normalize(positionWorld);
-    const wetRead = surfaceRead(rgbTex, hTex, uM, true);
+    const wetRead = surfaceRead(rgb, height, uM, true);
     // The colour cube's alpha is where the ground is liquid (the glint, gpu-shade.ts): written as it is, not blended.
     const colourMat = new MeshBasicNodeMaterial({ side: BackSide, blending: NoBlending });
     colourMat.colorNode = wetRead(dir);
-    const step = texelAngle(size);
-    const uStep = uniform(step);
-    const uSpan = uniform(2 * step * radius_m);
+    const uStep = uniform(1);
+    const uSpan = uniform(1);
     const normalMat = new MeshBasicNodeMaterial({ side: BackSide });
     normalMat.colorNode = Fn(() => {
       const r = dir;
@@ -290,6 +288,35 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
       // Stored as n/2 + 1/2: a material's colour output does not keep negative values.
       return vec4(normalize(r.sub(e.mul(ge)).sub(n.mul(gn))).mul(0.5).add(0.5), 1);
     })();
+    const scene = new Scene();
+    const mesh = new Mesh(sphere, colourMat);
+    scene.add(mesh);
+    return { rgb, height, uM, uStep, uSpan, colourMat, normalMat, scene, mesh };
+  }
+
+  /**
+   * `from`: this world's bake before (its tiles or size changed). Its material is kept and only its pictures are
+   * replaced: a new material asks for its shaders again, 5,000 lines of them, each time a world's face is made anew
+   * (a giant's relief changes whenever the picture comes to rest), and the world was a plain ball until they were built.
+   */
+  function bake(key: string, c: Composite, size: number, radius_m: number, from?: Baked): Baked {
+    const a = atlas(c);
+    const rgbTex = new DataTexture(a.rgb, 3 * a.m, 2 * a.m, RGBAFormat, UnsignedByteType);
+    rgbTex.colorSpace = NoColorSpace;
+    const hTex = new DataTexture(a.h, 3 * a.m, 2 * a.m, RedFormat, FloatType);
+    for (const t of [rgbTex, hTex]) {
+      t.magFilter = NearestFilter;
+      t.minFilter = NearestFilter;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+    }
+    const k = (kit ??= makeKit(rgbTex, hTex));
+    k.rgb.value = rgbTex;
+    k.height.value = hTex;
+    k.uM.value = a.m;
+    const step = texelAngle(size);
+    k.uStep.value = step;
+    k.uSpan.value = 2 * step * radius_m;
     const make = (type: typeof UnsignedByteType | typeof HalfFloatType) => {
       const rt = new CubeRenderTarget(size, { type, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
       rt.texture.colorSpace = NoColorSpace;
@@ -299,22 +326,24 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     };
     const colour = make(UnsignedByteType);
     const normal = make(HalfFloatType);
-    const scene = new Scene();
-    const mesh = new Mesh(sphere, colourMat);
-    scene.add(mesh);
     const prevTone = renderer.toneMapping;
     renderer.toneMapping = 0;
-    for (const [rt, mat] of [[colour, colourMat], [normal, normalMat]] as const) {
-      mesh.material = mat;
+    for (const [rt, mat] of [[colour, k.colourMat], [normal, k.normalMat]] as const) {
+      k.mesh.material = mat;
       const cam = new CubeCamera(0.1, 100, rt);
       cam.position.set(0, 0, 0);
-      cam.update(renderer, scene);
+      cam.update(renderer, k.scene);
     }
     renderer.toneMapping = prevTone;
     rgbTex.dispose();
     hTex.dispose();
-    colourMat.dispose();
-    normalMat.dispose();
+
+    if (from) {
+      from.put(colour, normal);
+      from.colour.dispose();
+      from.normal.dispose();
+      return { ...from, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5 };
+    }
 
     // The material that wears it: colour decoded from sRGB, the relief normal carried from the body's frame to view.
     // The stack of fact levels (DN1) is laid over the cube where it was read, each level eased in at its edge and by
@@ -325,11 +354,13 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     // Only where the patch has weight: elsewhere its read can be NaN (off its side of the globe), and NaN times zero is
     // still NaN, which would black out the whole world.
     const on = patch.weight.greaterThan(0);
-    const cubeCol = cubeTexture(colour.texture, d).xyz;
-    const cubeNor = normalize(cubeTexture(normal.texture, d).xyz.mul(2).sub(1));
+    const colourCube = cubeTexture(colour.texture, d);
+    const normalCube = cubeTexture(normal.texture, d);
+    const cubeCol = colourCube.xyz;
+    const cubeNor = normalize(normalCube.xyz.mul(2).sub(1));
     material.colorNode = sRGBTransferEOTF(select(on, mix(cubeCol, patch.colour, patch.weight), cubeCol)) as N;
     material.normalNode = transformNormalToView(select(on, normalize(mix(cubeNor, patch.normal, patch.weight)), cubeNor));
-    const b: Baked = { key, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5, material, setStack: (p) => patch.set(p) };
+    const b: Baked = { key, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5, material, wet: colourCube.w, put: (c2, n2) => ((colourCube.value = c2.texture), (normalCube.value = n2.texture)), setStack: (p) => patch.set(p) };
     patches.set(key, patch);
     return b;
   }
@@ -357,8 +388,8 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
         cache.set(key, hit);
         return hit;
       }
-      if (hit) drop(key);
-      const b = bake(key, c, size, radius_m);
+      if (hit) (cache.delete(key), (bytes -= hit.bytes));
+      const b = bake(key, c, size, radius_m, hit);
       cache.set(key, b);
       bytes += b.bytes;
       return b;
@@ -372,6 +403,8 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     },
     dispose() {
       for (const k of [...cache.keys()]) drop(k);
+      kit?.colourMat.dispose();
+      kit?.normalMat.dispose();
       sphere.dispose();
     },
   };

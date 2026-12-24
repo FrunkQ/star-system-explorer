@@ -15,7 +15,7 @@ pub use decl::{
 };
 pub use flow::{
     Context, EvalError, Evaluation, Explanation, Flow, FlowDoc, FlowError, InputValue, ParamValue,
-    SourceLabel, Validity,
+    SourceLabel, StartDoc, Validity,
 };
 pub use value::{Shape, Val};
 

@@ -478,3 +478,29 @@ fn a_coarse_tile_is_the_same_ground_read_coarsely() {
         assert_eq!(r["refused"][0]["why"], "BadKey", "{n}: {}", r["refused"]);
     }
 }
+
+/// CT4: "Redo this world" leaves nothing kept, so the next read is worked out
+/// from the start, and gives the same world.
+#[test]
+fn a_world_redone_is_worked_out_again_and_is_the_same() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let before = tile_of(&mut k, &mars);
+    assert!(k.kept().len() > 1);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "redo_world", "world": mars}),
+    );
+    assert_eq!(r["type"], "world_redone", "{r}");
+    assert!(r["dropped"].as_u64().unwrap() > 1, "{r}");
+    assert_eq!(k.kept().len(), 0);
+    let sums = |k: &crate::Kernel| -> u64 { k.kept().counts().values().map(|c| c.misses).sum() };
+    let was = sums(&k);
+    assert_eq!(tile_of(&mut k, &mars), before);
+    assert!(sums(&k) > was, "read from what was kept");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "redo_world", "world": "u:other/sys:x"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}

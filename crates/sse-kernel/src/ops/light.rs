@@ -249,6 +249,7 @@ impl Kernel {
         u.ensure_run(&system, &a)?;
         composition::read(
             &u.chronicle,
+            &u.seed,
             &a,
             body.as_deref(),
             level.as_deref(),

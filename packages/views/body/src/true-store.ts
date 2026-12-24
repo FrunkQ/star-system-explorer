@@ -5,9 +5,12 @@
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
 import { plumeFacts, readRoughFace, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
-import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
+import { PICTURE_DRAWN, reachStart, type SurfaceTile, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { dropFiner, finerTiles } from "./finer-tiles.ts";
 import { campaignAt, seasonKey } from "./ground-season.ts";
+
+/** What reading a world's look needs: the kernel, and the workspace where the campaign's own chains put what they gave. */
+type StoreContext = Pick<ViewContext, "session"> & Partial<Pick<ViewContext, "workspace">>;
 
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
 export type TrueAir = {
@@ -124,7 +127,7 @@ const roughNone = new Set<string>();
  * a "fast crap one" first is fine). Mars's coarse ground comes in about 1.2 s natively where the full face's ground
  * takes 2.7 s and its air more; a giant has none (its face is its cloud decks). Concurrent asks share the read.
  */
-export async function readRoughWorld(ctx: Pick<ViewContext, "session">, system: string, address: string): Promise<void> {
+export async function readRoughWorld(ctx: StoreContext, system: string, address: string): Promise<void> {
   const key = `${system}|${address}`;
   const face = trueSurfaces.get(key);
   if (face || trueRough.has(key) || roughNone.has(key) || !ctx.session.coarseGround) return;
@@ -149,7 +152,7 @@ export async function readRoughWorld(ctx: Pick<ViewContext, "session">, system: 
  * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
  * already in the store is not read again.
  */
-export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string, address: string, label: string, hooks: TrueReadHooks = {}): Promise<void> {
+export async function readTrueWorld(ctx: StoreContext, system: string, address: string, label: string, hooks: TrueReadHooks = {}): Promise<void> {
   const key = `${system}|${address}`;
   // KR2c: kept while the kernel's key of what the world is drawn from holds. An edit to this world gives a new key and
   // a new read (its old face shown until the new one lands, its finer ground dropped: it was the old world's); an edit
@@ -231,6 +234,8 @@ export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: s
     if (pf) truePlumes.set(key, pf);
     // How much its spin flattens it (TA6), or a locked moon's three axes (P10b).
     const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, address);
+    // The campaign's own chains that start when True draws a world, after the kernel's (CT2).
+    if (ctx.workspace) void reachStart(ctx.session, ctx.workspace, PICTURE_DRAWN, address);
     if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label}: ${shape.said}.`]);
     const flat = typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f };
     // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.

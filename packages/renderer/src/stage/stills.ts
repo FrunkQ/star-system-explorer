@@ -111,7 +111,7 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
   const g = out.getContext("2d", { willReadFrequently: !!o.shows })!;
   const most = Math.max(1, Math.min(32, Math.round(o.frames ?? 8)));
   const one = (k: number) => {
-    gpu.draw({
+    const came = gpu.draw({
       ...scene,
       forward: camera.forward,
       up: camera.up,
@@ -125,14 +125,24 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       ...(camera.centre ? { centre: camera.centre } : {}),
       ...(scene.finish ? { finish: { ...scene.finish, accumulate: k } } : {}),
       ...(k > 0 ? { jitter: restJitter(k) } : {}),
-    });
+    }, "whole");
+    if (came !== "drawn") return false;
     // Kept in the same task as the draw, while the canvas still holds it: the finish's mean so far. Without the
     // finish (a chart's look) the mean is kept here instead: each jittered frame laid on at its share.
     if (scene.finish || k === 0) g.clearRect(at.x, at.y, w, h);
     g.globalAlpha = scene.finish ? 1 : 1 / (k + 1);
     g.drawImage(gl, 0, 0, gl.width, gl.height, at.x, at.y, w, h);
     g.globalAlpha = 1;
+    return true;
   };
+  // Its shaders are built in the background first (builds.ts), so no tab waits on a still; one drawn before they are
+  // ready is drawn again. The one that comes whole is the first frame, and the budget starts with it.
+  let t1 = performance.now();
+  while (!one(0)) {
+    await gpu.builds.idle();
+    t1 = performance.now();
+  }
+  let first = true;
   let lit = true;
   if (o.shows) {
     const warm = o.warm_ms ?? 15_000;
@@ -142,16 +152,17 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       if (lit || performance.now() - t0 > warm) break;
       await nextFrame();
     }
+    first = false;
     if (!lit) return { canvas: out, backend: gpu.backend, frames: 1, ms: performance.now() - t0, lit };
   }
   const frames = most;
-  const t1 = performance.now();
+  if (!first) t1 = performance.now();
   const budget = o.budget_ms ?? 3000;
   let n = 0;
   let slowest = 0;
   for (let k = 0; k < frames; k++) {
-    const f0 = performance.now();
-    one(k);
+    const f0 = k === 0 ? t1 : performance.now();
+    if (k > 0 || !first) one(k);
     n = k + 1;
     o.onProgress?.(n, frames);
     if (k + 1 < frames && o.breathe !== false) await nextFrame();
