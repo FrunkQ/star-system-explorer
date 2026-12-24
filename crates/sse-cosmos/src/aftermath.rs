@@ -20,9 +20,16 @@ use serde::Serialize;
 use sse_core::math as m;
 use sse_core::time::Instant as UniverseTime;
 
-/// A member lighter than this share of the host at infall leaves no mark that
-/// shows from afar (checked over a few hundred galaxies in the tests).
+/// A member lighter than this share of the host at infall leaves no mark on
+/// the host that shows from afar (checked over a few hundred galaxies in the
+/// tests).
 pub const HEAVY_PSI: f64 = 0.03;
+
+/// A halo lighter than this as it fell in, solar masses, made too few stars
+/// (some ten million) for what is left of it to show from afar round any
+/// host. The biggest galaxies turn little of their gas into stars, so round
+/// them a member far below `HEAVY_PSI` still shows (checked in the tests).
+pub const STARRY_MSUN: f64 = 1.5e10;
 
 /// A mark weaker than this does not name a galaxy.
 pub const SEEN_STRENGTH: f64 = 0.3;
@@ -201,7 +208,8 @@ pub struct RemainsWith<'a> {
     pub remains: &'a crate::remains::RemainsParams,
 }
 
-/// A far galaxy up to `now`, fed by the heavy members of its own tree alone,
+/// A far galaxy up to `now`, fed by the heavy members of its own tree alone
+/// (`HEAVY_PSI`, `STARRY_MSUN`),
 /// with their marks and what is left of those torn apart.
 #[allow(clippy::too_many_arguments)]
 pub fn heavy(
@@ -223,7 +231,8 @@ pub fn heavy(
         &hs.params.assembly,
         crate::assembly::Level::Chart,
     )?;
-    tree.progenitors.retain(|p| p.psi >= HEAVY_PSI);
+    tree.progenitors
+        .retain(|p| p.psi >= HEAVY_PSI || p.mass_at_infall_msun >= STARRY_MSUN);
     if tree.progenitors.is_empty() {
         return Ok(unfed);
     }

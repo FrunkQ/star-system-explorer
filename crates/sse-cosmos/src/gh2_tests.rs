@@ -371,3 +371,214 @@ fn survey_orbits_timed() {
         1e6 * s / steps as f64
     );
 }
+
+/// An NFW host that does not change, with nothing in it but dark matter and no
+/// drag: 97 times the critical density at 70 km/s/Mpc inside its edge.
+/// Returned with the edge, kpc.
+fn still_host(mass_msun: f64, c: f64) -> (Host, f64) {
+    let g = G_KPC * kms() * kms();
+    let h0 = 0.07 * kms();
+    let dense = 97.0 * 3.0 * h0 * h0 / (8.0 * m::PI * g);
+    let edge = m::cbrt(3.0 * mass_msun / (4.0 * m::PI * dense));
+    let n = 400;
+    let (l0, l1) = (m::ln(0.05), m::ln(5000.0));
+    let dl = (l1 - l0) / (n - 1) as f64;
+    let radii: Vec<f64> = (0..n).map(|i| m::exp(l0 + dl * i as f64)).collect();
+    let inside = |r: f64| mass_msun * nfw_mu(c * r / edge) / nfw_mu(c);
+    let mass: Vec<f64> = radii.iter().map(|r| inside(*r)).collect();
+    let slope = radii.iter().map(|r| {
+        let x = c * r / edge;
+        x * x / ((1.0 + x) * (1.0 + x)) / nfw_mu(x)
+    });
+    let phi = radii
+        .iter()
+        .map(|r| -g * mass_msun / nfw_mu(c) * m::ln(1.0 + c * r / edge) / r);
+    let zero = vec![0.0; n];
+    let slice = Slice {
+        t_gyr: 0.0,
+        r200_kpc: edge,
+        pull: radii
+            .iter()
+            .zip(&mass)
+            .map(|(r, m)| g * m / (r * r))
+            .collect(),
+        phi: phi.collect(),
+        rho: zero.clone(),
+        hot: zero.clone(),
+        sigma: vec![1.0; n],
+        slope: slope.collect(),
+        mass,
+        disc_msun: 0.0,
+        disc_kpc: 1.0,
+    };
+    let host = Host {
+        slices: vec![slice],
+        l0,
+        dl,
+        n,
+        radii,
+        g,
+    };
+    (host, edge)
+}
+
+/// One dwarf at a time against N-body runs of the same thing: a halo of
+/// concentration 10 in a still one a thousand times its mass, of concentration
+/// 5, let go at its farthest on orbits of one energy (that of a circle at the
+/// host's edge) and of every roundness. The share still bound after 0.2, 0.4,
+/// ... 1 radial period, roundness 0.1 to 1 (van den Bosch, Ogiya, Hahn and
+/// Burkert 2018, doi:10.1093/mnras/stx2956, Table 1; ten million particles
+/// each).
+const SIMULATED: [(f64, [f64; 5]); 10] = [
+    (0.1, [0.982, 0.908, 0.262, 0.244, 0.230]),
+    (0.2, [0.982, 0.905, 0.367, 0.347, 0.323]),
+    (0.3, [0.981, 0.901, 0.429, 0.409, 0.378]),
+    (0.4, [0.981, 0.894, 0.479, 0.454, 0.419]),
+    (0.5, [0.980, 0.887, 0.522, 0.489, 0.453]),
+    (0.6, [0.979, 0.877, 0.559, 0.520, 0.484]),
+    (0.7, [0.977, 0.867, 0.594, 0.550, 0.514]),
+    (0.8, [0.975, 0.858, 0.631, 0.580, 0.543]),
+    (0.9, [0.969, 0.849, 0.672, 0.612, 0.573]),
+    (1.0, [0.942, 0.837, 0.732, 0.664, 0.613]),
+];
+
+/// The same dwarf followed by the kernel's rule, to one radial period.
+fn alone(round: f64, op: &OrbitParams) -> [f64; 5] {
+    let (host, edge) = still_host(1.0e12, 5.0);
+    let v_c = m::sqrt(host.at(0.0, edge).mass * host.g / edge);
+    let energy = 0.5 * v_c * v_c + host.at(0.0, edge).phi;
+    let spin = round * edge * v_c;
+    // Its farthest point: speed there is all sideways.
+    let (mut lo, mut hi) = (edge, 5.0 * edge);
+    for _ in 0..60 {
+        let r = 0.5 * (lo + hi);
+        if 2.0 * (energy - host.at(0.0, r).phi) * r * r > spin * spin {
+            lo = r;
+        } else {
+            hi = r;
+        }
+    }
+    let far = if round >= 1.0 { edge } else { lo };
+    let b = Body {
+        address: "alone".into(),
+        t_infall_gyr: 0.0,
+        mass_msun: 1.0e9,
+        concentration: 10.0,
+        r200_kpc: edge / 10.0,
+        pos_kpc: [far, 0.0, 0.0],
+        vel_kpc_gyr: [0.0, spin / far, 0.0],
+        grip: None,
+    };
+    // Their period at each roundness, 9.18 to 9.53 Gyr.
+    let period = 9.18 + 0.35 * round;
+    let mut op = op.clone();
+    // Not caught at the middle, which the runs have no rule for.
+    op.merge_radius_frac = 0.0;
+    [0.2, 0.4, 0.6, 0.8, 1.0].map(|f| follow(&host, &b, f * period, &op).dark_kept)
+}
+
+#[test]
+fn a_dwarf_alone_loses_mass_as_simulated() {
+    let op = OrbitParams::default();
+    let (mut sum, mut worst) = (0.0, 0.0_f64);
+    for (round, theirs) in SIMULATED {
+        let ours = alone(round, &op);
+        eprintln!("{round}: ours {ours:.3?} simulated {theirs:.3?}");
+        for (a, b) in ours.iter().zip(theirs) {
+            let d = m::ln(a / b);
+            sum += d * d;
+            worst = worst.max(d.abs());
+        }
+    }
+    let rms = m::sqrt(sum / 50.0);
+    eprintln!("rms {rms:.3}, worst {worst:.3} (natural log)");
+    // Before the stripping was put right: 0.56 and 1.3.
+    assert!(rms < 0.12 && worst < 0.3, "{rms} {worst}");
+}
+
+/// Bound mass kept today, over that at infall, of dwarfs a thousandth of a
+/// median 10¹² M☉ host that fell in at redshift `z`, on orbits spread evenly
+/// over the settings' ranges, least first.
+fn kept_since(w: &World, op: &OrbitParams, z: f64) -> Vec<f64> {
+    let hs = haloes(w);
+    let h = hs.median(1.0e12, "kept");
+    let (host, gp, _) = host_of(w, &h, op);
+    let (big, now) = (h.mass_at(z), w.c.age_gyr());
+    let from = w.c.time_of_scale(1.0 / (1.0 + z));
+    let even = |i: usize| (i as f64 + 0.5) / 8.0;
+    let mut kept: Vec<f64> = (0..64)
+        .map(|i| {
+            let u = [0.3, 0.1, even(i % 8), even(i / 8), 0.2];
+            let b = infall(&w.c, &gp, op, big, "k", 1.0e-3 * big, z, from, u, None);
+            follow(&host, &b, now, op).dark_kept
+        })
+        .collect();
+    kept.sort_by(f64::total_cmp);
+    kept
+}
+
+/// Mass lost against N-body haloes: in the Bolshoi simulation those that fell
+/// in at redshift 0.32 have lost half their mass by now, on average, and those
+/// from redshift 1 nine tenths (van den Bosch 2017,
+/// doi:10.1093/mnras/stx520, section 5.1).
+#[test]
+fn dwarfs_lose_mass_as_fast_as_simulated_ones() {
+    let w = world();
+    let op = OrbitParams::default();
+    for (z, theirs) in [(0.32, 0.5), (1.0, 0.1)] {
+        let k = kept_since(&w, &op, z);
+        let mean = k.iter().sum::<f64>() / k.len() as f64;
+        let mid = 0.5 * (k[31] + k[32]);
+        eprintln!(
+            "infall z {z}: kept median {mid:.3}, mean {mean:.3}, middle two thirds {:.3} to {:.3}; simulated {theirs}",
+            k[10], k[53]
+        );
+        // They kept 0.95 and 0.86 before the stripping was put right. The
+        // simulation also loses some for want of particles (van den Bosch et
+        // al. 2018), so ours should keep somewhat more, never half as much
+        // again of the whole.
+        assert!(mid > theirs - 0.1 && mid < theirs + 0.2, "{z}: {mid}");
+    }
+}
+
+/// Green and van den Bosch's loosened halo holds, inside its edge at infall,
+/// the share of its mass that is still bound: the fit's own check, at
+/// concentrations 5 to 20 and down to a hundredth left.
+#[test]
+fn a_loosened_halo_holds_what_is_bound() {
+    let op = OrbitParams::default();
+    for c in [5.0, 10.0, 20.0] {
+        let b = Body {
+            address: "loose".into(),
+            t_infall_gyr: 0.0,
+            mass_msun: 1.0e10,
+            concentration: c,
+            r200_kpc: 50.0,
+            pos_kpc: [0.0; 3],
+            vel_kpc_gyr: [0.0; 3],
+            grip: None,
+        };
+        let l = Loosened::new(&b, 1.0e10, &op);
+        for left in [1.0, 0.7, 0.5, 0.2, 0.1, 0.03, 0.01] {
+            // Read without the cap at what is bound, which would hide a miss.
+            let x = c;
+            let whole = l.share_of(x, left);
+            assert!((whole / left - 1.0).abs() < 0.13, "{c} {left}: {whole}");
+            // Its middle thins too, and never thickens.
+            assert!(l.share_of(0.1, left) <= 1.0 + 1.0e-12);
+        }
+        assert!(l.share_of(0.1, 0.1) < 0.75 && l.share_of(0.1, 1.0) == 1.0);
+    }
+}
+
+/// A jolt as great as the whole binding energy frees a fifth of a halo, ten
+/// times that 55 percent, a hundred times leaves about a fifth (van den Bosch
+/// et al. 2018, section 4.1.1 and its summary).
+#[test]
+fn a_jolt_frees_part_of_a_halo_and_never_all() {
+    let op = OrbitParams::default();
+    for (heat, freed) in [(1.0, 0.20), (10.0, 0.55), (100.0, 0.80)] {
+        let ours = 1.0 - unshaken(&op, heat);
+        assert!((ours - freed).abs() < 0.07, "{heat}: {ours}");
+    }
+}

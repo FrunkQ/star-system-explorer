@@ -150,3 +150,8 @@ on them is built. That package's row then goes into the area file it belongs to,
 | Mancillas et al. 2019 | doi:10.1051/0004-6361/201936320 | unverified | added by GH4b; not yet read at source |
 | Donlon et al. 2020 | doi:10.3847/1538-4357/abb5f6 | unverified | added by GH4b; not yet read at source |
 | Iye, Tadaki and Fukumoto 2019 | arXiv:1910.10926 | verified (abstract) | Read at source 24 Nov 2026 (design 9.4): all 146 spirals with confirmed spin and tilt trail; NGC 4622 and NGC 722 "somewhat questionable". Quoted by the galaxy chart beside a leading arm (GH8). |
+| King 1962 | doi:10.1086/108756 | unverified | added by GH2b (24 Dec 2026): the tidal radius with the satellite's own turning; not yet read at source |
+| Green and van den Bosch 2019 | doi:10.1093/mnras/stz2767 | verified (Consensus) | GH2b: how a stripped halo's profile loosens, the fitted numbers |
+| van den Bosch 2017 | doi:10.1093/mnras/stx520 | verified (Consensus) | GH2b: mass kept since redshift 0.32 and 1 in the Bolshoi simulation |
+| Monzon et al. 2026 | doi:10.33232/001c.160221 | verified (Consensus) | GH2b: the host's dynamical time as SatGen uses it |
+| Riley et al. 2026 | doi:10.48550/arXiv.2610.37328 | verified (Consensus) | GH2b: how many living satellites have lost stars |

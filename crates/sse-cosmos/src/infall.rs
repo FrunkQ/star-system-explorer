@@ -8,11 +8,15 @@
 //! - **Sinking**: Chandrasekhar's dynamical friction (Chandrasekhar 1943,
 //!   doi:10.1086/144517), Coulomb logarithm ln(1 + M/m).
 //! - **Tidal stripping**: the satellite loses the mass outside its tidal
-//!   radius on its own dynamical time (the SatGen method, Jiang et al. 2021,
+//!   radius (King 1962, doi:10.1086/108756) on the host's dynamical time
+//!   where it is (the SatGen method, Jiang et al. 2021,
 //!   doi:10.1093/mnras/staa4034; stripping from the outside in, Peñarrubia
-//!   et al. 2008, doi:10.1086/523686). Its stars start to leave only when
-//!   about nine tenths of its dark matter has gone (Peñarrubia et al. 2008),
-//!   fudge F46 for the shape after that.
+//!   et al. 2008, doi:10.1086/523686). What is left settles looser, its
+//!   middle too, by the share still bound (Green and van den Bosch 2019,
+//!   doi:10.1093/mnras/stz2767; [`Loosened`]), which lets the next pass take
+//!   more. Its stars start to leave only when about nine tenths of its dark
+//!   matter has gone (Peñarrubia et al. 2008), fudge F46 for the shape after
+//!   that.
 //! - **Gas stripping**: the host's hot gas pushes on the satellite's gas as
 //!   it moves (ram pressure ρ v²); once that beats the satellite's grip on
 //!   its gas, 2πG Σ_tot Σ_gas at its disc scale (Gunn and Gott 1972,
@@ -20,8 +24,10 @@
 //!   big ones keep going (Fillingham et al. 2015, doi:10.1093/mnras/stv2058).
 //! - **Shock heating**: each pass through the host's disc heats the
 //!   satellite impulsively (Garrison-Kimmel et al. 2017,
-//!   doi:10.1093/mnras/stx1710); heat speeds stripping, and a satellite
-//!   heated past its own binding is torn apart.
+//!   doi:10.1093/mnras/stx1710) and frees the loosely held part of it at
+//!   once. Its middle takes little of the heat, so even heat past its whole
+//!   binding does not tear it apart: that much frees a fifth of it (van den
+//!   Bosch et al. 2018, doi:10.1093/mnras/stx2956).
 //!
 //! The orbit is a fixed-step kick-drift-kick leapfrog in the kernel's pinned
 //! maths, written fresh from the SatGen paper's description, not from its
@@ -76,18 +82,31 @@ pub struct OrbitParams {
     /// Radial table: points from `table_kpc[0]` to `table_kpc[1]`.
     pub table_points: u32,
     pub table_kpc: [f64; 2],
-    /// Tidal stripping rate: the mass outside the tidal radius goes on this
-    /// many of the satellite's own dynamical times (SatGen's α = 0.55, a
-    /// fitted number, fudge F46).
+    /// Tidal stripping rate: this share of the mass outside the tidal radius
+    /// goes in each of the host's dynamical times where the satellite is,
+    /// √(3π / 16 G ρ̄). A fitted number (fudge F46): 1.0 follows the N-body
+    /// dwarfs of van den Bosch et al. 2018 (doi:10.1093/mnras/stx2956, Table
+    /// 1) to a tenth, on orbits of every roundness; 0.55 (SatGen) leaves them
+    /// half as much again too heavy.
     pub strip_alpha: f64,
+    /// How a stripped halo loosens, [`Loosened`] (Green and van den Bosch
+    /// 2019's fit to simulated haloes): a1 to a4 for how far its middle
+    /// thins, b1 to b6 for the radius it is cut at, c0 to c4 for how sharply.
+    pub loosen_middle: [f64; 4],
+    pub loosen_radius: [f64; 6],
+    pub loosen_edge: [f64; 5],
     /// For a body with no stellar scale only (GH4 strips stars by the tidal
     /// radius over the galaxy's own scale): stars start to leave once the
     /// bound dark matter falls below this share of its infall mass
     /// (Peñarrubia et al. 2008: about a tenth).
     pub stars_leave_below: f64,
-    /// Torn apart: bound mass under this share of the infall mass, or heat
-    /// past the satellite's own binding energy.
+    /// Torn apart: bound mass under this share of the infall mass.
     pub disrupt_below: f64,
+    /// What one jolt frees: the heat over the binding energy that frees half,
+    /// and how steeply the share freed over the share kept climbs with it.
+    /// Set by van den Bosch et al. 2018, section 4.1.1: heat of 1 and 10
+    /// times the binding frees 20 and 55 percent of a halo.
+    pub jolt: [f64; 2],
     /// Reached the centre: closer than this share of the host's r200.
     pub merge_radius_frac: f64,
     /// Disc passes count for shock heating inside this many disc scale
@@ -115,9 +134,13 @@ impl Default for OrbitParams {
             slice_gyr: 0.25,
             table_points: 96,
             table_kpc: [0.05, 2000.0],
-            strip_alpha: 0.55,
+            strip_alpha: 1.0,
+            loosen_middle: [0.338, 0.0, 0.157, 1.337],
+            loosen_radius: [0.448, 0.272, -0.199, 0.011, -1.119, 0.093],
+            loosen_edge: [2.779, -0.035, -0.337, -0.099, 0.415],
             stars_leave_below: 0.1,
             disrupt_below: 1.0e-3,
+            jolt: [7.5, 0.69],
             merge_radius_frac: 0.01,
             disc_reach: 5.0,
             mix_gyr: 5.0,
@@ -202,10 +225,13 @@ impl Host {
         let (l0, l1) = (m::ln(op.table_kpc[0]), m::ln(op.table_kpc[1]));
         let dl = (l1 - l0) / (n - 1) as f64;
         let g = G_KPC * kms() * kms();
-        let k = m::ceil((t_to - t_from).max(0.0) / op.slice_gyr) as usize;
-        let mut slices = Vec::with_capacity(k + 1);
-        for j in 0..=k {
-            let t = (t_from + op.slice_gyr * j as f64).min(t_to);
+        // Slices fall on the same dates whoever fell in first, so a member's
+        // orbit never turns on which others are followed with it.
+        let first = m::floor(t_from.max(0.0) / op.slice_gyr) as usize;
+        let k = (m::ceil(t_to / op.slice_gyr) as usize).max(first);
+        let mut slices = Vec::with_capacity(k - first + 1);
+        for j in first..=k {
+            let t = (op.slice_gyr * j as f64).min(t_to);
             let a = c.scale_of_time(t.max(1.0e-3)).min(1.0);
             let s = Structure::new(
                 c,
@@ -418,6 +444,114 @@ pub fn concentration_dm14(mass_msun: f64, z: f64, h: f64) -> f64 {
 
 fn nfw_mu(x: f64) -> f64 {
     m::ln(1.0 + x) - x / (1.0 + x)
+}
+
+/// The mass inside a radius of a halo that has lost part of its own. A
+/// stripped halo settles again with its density cut by
+/// H(x) = f_t / (1 + (x (c − x_t) / (c x_t))^δ), x = r / r_s at infall, where
+/// f_t, x_t and δ follow from the share still bound and its concentration
+/// alone, whatever its orbit (Green and van den Bosch 2019,
+/// doi:10.1093/mnras/stz2767, eqs. 5 to 8). Read from a table of its own,
+/// built once at infall.
+struct Loosened {
+    /// Its mass (its stars left out) and scale radius at infall, and the NFW
+    /// sum to its edge.
+    m0: f64,
+    rs: f64,
+    mu_c: f64,
+    /// Mass inside a radius over what was inside it at infall: a row of
+    /// radii for each bound share, both evenly spaced in the logarithm.
+    ratio: Vec<f64>,
+}
+
+/// The table's ends, as logarithms, and its points: the bound share from a
+/// ten-thousandth to one, the radius from a thousandth to sixty times r_s.
+const BOUND_FROM: f64 = -9.210_340_371_976_182;
+const BOUND_N: usize = 33;
+const OUT_FROM: f64 = -6.907_755_278_982_137;
+const OUT_TO: f64 = 4.094_344_562_222_1;
+const OUT_N: usize = 64;
+
+impl Loosened {
+    fn new(b: &Body, m0: f64, op: &OrbitParams) -> Loosened {
+        let c = b.concentration.max(1.0e-3);
+        let (q, ln_c) = (m::ln(c / 10.0), m::ln(c));
+        let ([a1, a2, a3, a4], [b1, b2, b3, b4, b5, b6], [c0, c1, c2, c3, c4]) =
+            (op.loosen_middle, op.loosen_radius, op.loosen_edge);
+        let step = (OUT_TO - OUT_FROM) / (OUT_N - 1) as f64;
+        let mut ratio = Vec::with_capacity(BOUND_N * OUT_N);
+        for j in 0..BOUND_N {
+            // The last row is the whole halo: nothing has gone.
+            let ln_f = BOUND_FROM * (1.0 - j as f64 / (BOUND_N - 1) as f64);
+            let gone = 1.0 - m::exp(ln_f);
+            let ln_ft = a1 * m::exp(a2 * q) * ln_f + a3 * m::pow(gone, a4) * ln_c;
+            let ln_xt = ln_c
+                + b1 * m::exp(b2 * q) * ln_f
+                + b3 * m::pow(gone, b4) * ln_c
+                + b5 * m::exp(b6 * q) * gone;
+            let sharp = c0 * m::exp(c1 * m::exp(c2 * q) * ln_f + c3 * m::pow(gone, c4) * ln_c);
+            let (ft, xt) = (m::exp(ln_ft), m::exp(ln_xt).min(c));
+            let ln_cut = if xt < c {
+                m::ln((c - xt) / (c * xt))
+            } else {
+                f64::NEG_INFINITY
+            };
+            let thin = |ln_x: f64| ft / (1.0 + m::exp(sharp * (ln_x + ln_cut)));
+            // ∫ H x / (1 + x)² dx and the same without H, trapezium in ln x;
+            // inside the first point both go as x².
+            let mut last = (0.0, 0.0);
+            let (mut now, mut then) = (0.0, 0.0);
+            for i in 0..OUT_N {
+                let ln_x = OUT_FROM + step * i as f64;
+                let x = m::exp(ln_x);
+                let was = x * x / ((1.0 + x) * (1.0 + x));
+                let is = was * thin(ln_x);
+                if i == 0 {
+                    (now, then) = (0.5 * is, 0.5 * was);
+                } else {
+                    now += 0.5 * step * (is + last.0);
+                    then += 0.5 * step * (was + last.1);
+                }
+                last = (is, was);
+                ratio.push(now / then);
+            }
+        }
+        Loosened {
+            m0,
+            rs: b.r200_kpc / c,
+            mu_c: nfw_mu(b.concentration),
+            ratio,
+        }
+    }
+
+    /// What is inside `x` scale radii over what was at infall, when `bound`
+    /// of its mass is left.
+    fn share_of(&self, x: f64, bound: f64) -> f64 {
+        let at = |ln: f64, from: f64, to: f64, n: usize| {
+            let u = ((ln - from) / (to - from)).clamp(0.0, 1.0) * (n - 1) as f64;
+            let i = (m::floor(u) as usize).min(n - 2);
+            (i, u - i as f64)
+        };
+        let (j, w) = at(m::ln(bound.max(1.0e-300)), BOUND_FROM, 0.0, BOUND_N);
+        let (i, f) = at(m::ln(x.max(1.0e-300)), OUT_FROM, OUT_TO, OUT_N);
+        let row = |j: usize| {
+            let k = j * OUT_N + i;
+            self.ratio[k] + f * (self.ratio[k + 1] - self.ratio[k])
+        };
+        row(j) + w * (row(j + 1) - row(j))
+    }
+
+    /// Its mass inside `r` kpc when `mass` of it is still bound.
+    fn inside(&self, r: f64, mass: f64) -> f64 {
+        let x = r / self.rs;
+        (self.m0 * nfw_mu(x) / self.mu_c * self.share_of(x, mass / self.m0)).min(mass)
+    }
+}
+
+/// The share of a halo that a jolt of `heat` times its binding energy leaves
+/// bound ([`OrbitParams::jolt`]).
+fn unshaken(op: &OrbitParams, heat: f64) -> f64 {
+    1.0 / (1.0 + m::pow(heat / op.jolt[0], op.jolt[1]))
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -878,10 +1012,27 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let mut v = b.vel_kpc_gyr;
     let mut t = b.t_infall_gyr;
     let m0 = b.mass_msun;
-    let mut mass = m0;
-    let rs = b.r200_kpc / b.concentration.max(1.0e-3);
-    let mu_c = nfw_mu(b.concentration);
+    // Its stars lie in an exponential disc of the galaxy's own scale, the rest
+    // of it in its halo. Deep in, the stars hold themselves together.
+    let stars0 = b.grip.map_or(0.0, |gr| gr.stars_msun.clamp(0.0, 0.5 * m0));
+    let dark0 = m0 - stars0;
+    let halo = Loosened::new(b, dark0, op);
+    let star_scale = b.grip.map(|gr| gr.disc_kpc.max(1.0e-3));
+    // The share of its stars inside r at infall: 1 − (1 + x) e^(−x), x = r / R_d.
+    let within = |r: f64| {
+        star_scale.map_or(1.0, |rd| {
+            let x = r / rd;
+            1.0 - (1.0 + x) * m::exp(-x)
+        })
+    };
+    // Its mass inside r with `dark` of its halo and `held` of its stars left.
+    let inside_of =
+        |r: f64, dark: f64, held: f64| halo.inside(r, dark) + stars0 * within(r).min(held);
+    let mut dark = dark0;
+    let mut held = 1.0_f64;
+    // Its tidal radius, and its mass inside that.
     let mut rt = b.r200_kpc;
+    let mut inside_rt = m0;
     let mut heat = 0.0;
     let mut quench = None;
     let mut merged = None;
@@ -900,56 +1051,55 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let mut next_path = t + op.path_gyr;
     let mut passes: Vec<Pass> = vec![];
     let kms_k = kms();
-    let pass_at = |t: f64, disc: bool, x: [f64; 3], v: [f64; 3], mass: f64, h: &Here| {
-        let r = m::sqrt(dot(x, x));
-        let s = m::sqrt(dot(v, v));
-        let lz = x[0] * v[1] - x[1] * v[0];
-        let l = m::sqrt({
-            let lx = x[1] * v[2] - x[2] * v[1];
-            let ly = x[2] * v[0] - x[0] * v[2];
-            lx * lx + ly * ly + lz * lz
-        });
-        let (inner_share, slowness) = if disc {
-            let edge = (BRIGHT_SCALES * h.disc_kpc).max(1.0e-3);
-            let own = (m0 * nfw_mu(edge / rs) / mu_c).min(mass);
-            let there = host.at(t, edge).mass.max(1.0);
-            (own / there, m::sqrt(g * there / edge) / s.max(1.0e-9))
-        } else {
-            (0.0, 0.0)
+    let pass_at =
+        |t: f64, disc: bool, x: [f64; 3], v: [f64; 3], (dark, held): (f64, f64), h: &Here| {
+            let r = m::sqrt(dot(x, x));
+            let s = m::sqrt(dot(v, v));
+            let lz = x[0] * v[1] - x[1] * v[0];
+            let l = m::sqrt({
+                let lx = x[1] * v[2] - x[2] * v[1];
+                let ly = x[2] * v[0] - x[0] * v[2];
+                lx * lx + ly * ly + lz * lz
+            });
+            let (inner_share, slowness) = if disc {
+                let edge = (BRIGHT_SCALES * h.disc_kpc).max(1.0e-3);
+                let there = host.at(t, edge).mass.max(1.0);
+                (
+                    inside_of(edge, dark, held) / there,
+                    m::sqrt(g * there / edge) / s.max(1.0e-9),
+                )
+            } else {
+                (0.0, 0.0)
+            };
+            Pass {
+                t_gyr: t,
+                disc,
+                inner_share,
+                slowness,
+                r_kpc: r,
+                big_r_kpc: m::sqrt(x[0] * x[0] + x[1] * x[1]),
+                speed_kms: s / kms_k,
+                vz_kms: v[2].abs() / kms_k,
+                prograde: if l > 0.0 { lz / l } else { 0.0 },
+                bound_msun: dark + stars0 * held,
+                v_c_kms: m::sqrt(g * h.mass.max(0.0) / r.max(1.0e-6)) / kms_k,
+                host_inside_msun: h.mass,
+                disc_msun: h.disc_msun,
+                disc_kpc: h.disc_kpc,
+            }
         };
-        Pass {
-            t_gyr: t,
-            disc,
-            inner_share,
-            slowness,
-            r_kpc: r,
-            big_r_kpc: m::sqrt(x[0] * x[0] + x[1] * x[1]),
-            speed_kms: s / kms_k,
-            vz_kms: v[2].abs() / kms_k,
-            prograde: if l > 0.0 { lz / l } else { 0.0 },
-            bound_msun: mass,
-            v_c_kms: m::sqrt(g * h.mass.max(0.0) / r.max(1.0e-6)) / kms_k,
-            host_inside_msun: h.mass,
-            disc_msun: h.disc_msun,
-            disc_kpc: h.disc_kpc,
-        }
-    };
     // GH4: stars outside the tidal radius leave, at the same rate as the
-    // dark matter outside it. Its stars lie in an exponential disc of the
-    // galaxy's own scale, so the share inside r_t is 1 − (1 + x) e^(−x),
-    // x = r_t / R_d, and a star once lost stays lost. Deep in its dark halo
-    // they go only once most of the dark matter has (Peñarrubia, Navarro and
-    // McConnachie 2008). With no stellar scale (a body with no galaxy), F46's
-    // share of the dark matter stands in.
-    let star_scale = b.grip.map(|gr| gr.disc_kpc.max(1.0e-3));
-    let mut held = 1.0_f64;
-    let kept_of = |held: f64, mass: f64, gone: bool| {
+    // dark matter outside it, and a star once lost stays lost. Deep in its
+    // dark halo they go only once most of the dark matter has (Peñarrubia,
+    // Navarro and McConnachie 2008). With no stellar scale (a body with no
+    // galaxy), F46's share of the dark matter stands in.
+    let kept_of = |held: f64, dark: f64, gone: bool| {
         if gone {
             0.0
         } else if star_scale.is_some() {
             held
         } else {
-            (mass / m0 / op.stars_leave_below).min(1.0)
+            (dark / dark0 / op.stars_leave_below).min(1.0)
         }
     };
     let mut kept = vec![1.0];
@@ -984,7 +1134,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         (a, h)
     };
     let mut bound = true;
-    let (mut a, _) = accel(x, v, t, mass, bound);
+    let (mut a, _) = accel(x, v, t, m0, bound);
     let mut r_prev = r_start;
     let mut dr_prev = -1.0;
     // How far out its outermost stars are: for a disc of stars, the radius
@@ -1008,6 +1158,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     };
     while t < t_to && merged.is_none() {
         let h = (t_to - t).min(dt);
+        let mass = dark + stars0 * held;
         // Kick, drift, kick.
         for k in 0..3 {
             v[k] += 0.5 * h * a[k];
@@ -1032,7 +1183,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
             peri_n += 1;
             peri = peri.min(r_prev);
             if processes && bound {
-                passes.push(pass_at(t, false, x, v, mass, &here));
+                passes.push(pass_at(t, false, x, v, (dark, held), &here));
             }
         }
         if dr_prev > 0.0 && dr <= 0.0 {
@@ -1047,53 +1198,75 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
             peri = peri.min(r);
         }
         if processes && bound {
-            // Tidal radius: r_t = r (m(<r_t) / ((2 − dlnM/dlnr) M(<r)))^(1/3),
-            // one fixed-point step a step from the last one (it moves slowly
-            // next to the step, so it follows the root closely).
-            let denom = ((2.0 - here.slope).max(1.0e-3) * here.mass).max(1.0);
-            let inside = (m0 * nfw_mu(rt / rs) / mu_c).min(mass);
-            rt = r * m::cbrt(inside / denom);
-            let inside = (m0 * nfw_mu(rt / rs) / mu_c).min(mass);
-            if mass > inside {
-                let t_dyn = 2.0 * m::PI * m::sqrt(r * r * r / (g * here.mass.max(1.0)));
-                let rate = op.strip_alpha * (1.0 + heat) / t_dyn;
-                // First order in the step: rate × h is small.
-                mass -= (mass - inside) * (rate * h).min(1.0);
-                if let Some(rd) = star_scale {
-                    let x = rt / rd;
-                    let within = 1.0 - (1.0 + x) * m::exp(-x);
-                    if held > within {
-                        held -= (held - within) * (rate * h).min(1.0);
-                    }
-                }
+            // Tidal radius (King 1962), with the pull outward of its own
+            // circling: r_t = r (m(<r_t) / ((2 − dlnM/dlnr + v_t²/v_c²)
+            // M(<r)))^(1/3), one fixed-point step a step from the last one (it
+            // moves slowly next to the step, so it follows the root closely).
+            let v_r = dot(x, v) / r.max(1.0e-6);
+            let v_c2 = g * here.mass.max(1.0) / r.max(1.0e-6);
+            let circling = (dot(v, v) - v_r * v_r).max(0.0) / v_c2;
+            let denom = ((2.0 - here.slope + circling).max(1.0e-3) * here.mass).max(1.0);
+            rt = r * m::cbrt(inside_rt / denom);
+            // The host's dynamical time here, √(3π / 16 G ρ̄(<r)): a quarter
+            // of a circular orbit (Jiang et al. 2021). First order in the
+            // step: the share gone in one is small.
+            let t_dyn = 0.5 * m::PI * m::sqrt(r * r * r / (g * here.mass.max(1.0)));
+            let gone = (op.strip_alpha * h / t_dyn).min(1.0);
+            let (dark_in, held_in) = (halo.inside(rt, dark), within(rt).min(held));
+            inside_rt = dark_in + stars0 * held_in;
+            dark -= (dark - dark_in).max(0.0) * gone;
+            if star_scale.is_some() {
+                held -= (held - held_in) * gone;
             }
             // A pass through the disc (impulsive heating, design 7.3).
             let big_r = m::sqrt(x[0] * x[0] + x[1] * x[1]);
             if z_before * x[2] < 0.0 && big_r < op.disc_reach * here.disc_kpc {
                 passes_n += 1;
-                passes.push(pass_at(t, true, x, v, mass, &here));
+                passes.push(pass_at(t, true, x, v, (dark, held), &here));
                 let sigma_d = here.disc_msun / (2.0 * m::PI * here.disc_kpc * here.disc_kpc)
                     * m::exp(-big_r / here.disc_kpc);
                 let g_m = 2.0 * m::PI * g * sigma_d;
-                // Half the bound mass sits inside about this radius.
-                let rh = (0.5 * rt).min(rs * 2.163);
+                // The radius that holds a share of what is still bound.
+                let mass = dark + stars0 * held;
+                let holding = |share: f64| {
+                    let (mut lo, mut hi) = (0.0, b.r200_kpc);
+                    for _ in 0..40 {
+                        let y = 0.5 * (lo + hi);
+                        if inside_of(y, dark, held) < share * mass {
+                            lo = y;
+                        } else {
+                            hi = y;
+                        }
+                    }
+                    hi
+                };
+                let rh = holding(0.5);
                 let vz = v[2].abs().max(1.0e-6);
                 let de = 2.0 * g_m * g_m * rh * rh / (3.0 * vz * vz);
                 let bind = 0.5 * g * mass / rh.max(1.0e-6);
-                heat += de / bind.max(1.0e-30);
+                let jolt = de / bind.max(1.0e-30);
+                heat += jolt;
+                // It frees the outermost, which it heats most (∝ r²) and
+                // which are held least.
+                let kept = unshaken(op, jolt);
+                let out = holding(kept);
+                dark = dark.min(halo.inside(out, dark));
+                if star_scale.is_some() {
+                    held = held.min(within(out));
+                }
             }
             if let (Some(grip), None) = (grip, quench) {
                 if here.hot * dot(v, v) > grip {
                     quench = Some(t);
                 }
             }
-            if mass < op.disrupt_below * m0 || heat >= 1.0 {
+            if dark + stars0 * held < op.disrupt_below * m0 {
                 disrupted = Some(t);
                 bound = false;
                 quench = quench.or(Some(t));
             }
         }
-        let k_now = kept_of(held, mass, disrupted.is_some());
+        let k_now = kept_of(held, dark, disrupted.is_some());
         let gone = k_last - k_now;
         let since = (t - track[0].0) * GYR;
         // Coming apart is a batch of its own.
@@ -1114,7 +1287,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
                 batch.leaves_s = since;
                 (batch.pos_kpc, batch.vel_kms) = (x, v.map(|c| c / kms()));
                 let out = edge(k_last, rt);
-                batch.held_msun = (m0 * nfw_mu(out / rs) / mu_c).min(mass);
+                batch.held_msun = inside_of(out, dark, k_last);
                 batch.host_inside_msun = here.mass;
                 batch.torn = torn;
             }
@@ -1135,7 +1308,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         if t >= next_slice {
             track.push((t, x));
             kept.push(k_now);
-            bound_mass.push(mass / m0);
+            bound_mass.push((dark + stars0 * held) / m0);
             next_slice += slice;
         }
     }
@@ -1145,17 +1318,17 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     }
     if track.last().is_some_and(|l| l.0 < t) {
         track.push((t, x));
-        kept.push(kept_of(held, mass, disrupted.is_some()));
-        bound_mass.push(mass / m0);
+        kept.push(kept_of(held, dark, disrupted.is_some()));
+        bound_mass.push((dark + stars0 * held) / m0);
     }
     if batch.share > 0.0 {
         leaving.push(batch);
     }
-    let dark_kept = mass / m0;
+    let dark_kept = dark / dark0;
     let stars_kept = if disrupted.is_some() {
         0.0
     } else {
-        kept_of(held, mass, false)
+        kept_of(held, dark, false)
     };
     let r = m::sqrt(dot(x, x));
     let mut labels = vec![];
