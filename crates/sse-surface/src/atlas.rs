@@ -2394,22 +2394,11 @@ impl Atlas {
             std::sync::Arc::new(self.tile_ground(key, s))
         };
         let (feats, blocks, ray_blocks) = (&g.feats, &g.blocks, &g.ray_blocks);
-        let streak_blocks = near_blocks(key, s, feats.streaks.len(), |k| {
-            (feats.streaks[k].dir, feats.streak_cut[k])
-        });
         // L5: the vents whose plume deposits can reach the tile.
         let vents = self.vents.as_deref();
         // RB5: the marks' laws, held for the whole tile.
         let plume_law = vents.and_then(|_| sse_physics::law("sse.surface.plume_deposit").ok());
         let streak_laws = crate::streaks::StreakLaws::take();
-        let in_wind: Vec<Option<crate::streaks::InWind>> = match &self.layers {
-            Some(ly) => feats
-                .streaks
-                .iter()
-                .map(|c| crate::streaks::InWind::of(c, |lat| !ly.climate.easterly(lat)))
-                .collect(),
-            None => vec![None; feats.streaks.len()],
-        };
         let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
@@ -2421,6 +2410,33 @@ impl Atlas {
             (v.vents[k].dir, cut)
         });
         let rk = self.radius_m / 1000.0;
+        // Each sample's direction exactly as the ground worked it out.
+        let along = |o: u32, i: i64| -1.0 + 2.0 * ((o as i64 * s + i) as f64 + 0.5) / total;
+        let dirs: Vec<[f64; 3]> = (0..s * s)
+            .map(|k| direction(key.face, along(key.x, k % s), along(key.y, k / s)))
+            .collect();
+        let marks = match &self.layers {
+            Some(ly) if !feats.streaks.is_empty() => {
+                let n = feats.streaks.len();
+                let near = near_blocks(key, s, n, |k| (feats.streaks[k].dir, feats.streak_cut[k]))
+                    .samples_of(n, s as usize);
+                let in_wind: Vec<_> = feats
+                    .streaks
+                    .iter()
+                    .map(|c| crate::streaks::InWind::of(c, |lat| !ly.climate.easterly(lat)))
+                    .collect();
+                crate::streaks::over(
+                    &streak_laws,
+                    in_wind
+                        .iter()
+                        .zip(near)
+                        .filter_map(|(c, near)| Some((c.as_ref()?, near.into_iter()))),
+                    &dirs,
+                    rk,
+                )
+            }
+            _ => vec![],
+        };
         let oct = g.oct;
         let cnt = (s * s) as usize;
         let material = g.material.clone();
@@ -2448,25 +2464,14 @@ impl Atlas {
         for j in 0..s as usize {
             for i in 0..s as usize {
                 let k = j * s as usize + i;
-                // The direction exactly as the ground worked it out.
-                let u = -1.0 + 2.0 * ((key.x as i64 * s + i as i64) as f64 + 0.5) / total;
-                let v = -1.0 + 2.0 * ((key.y as i64 * s + j as i64) as f64 + 0.5) / total;
-                let dc = direction(key.face, u, v);
+                let dc = dirs[k];
                 let h = g.height[k];
                 let mut al = g.albedo[k];
                 let mut frost: Option<(f64, f64)> = None;
                 if let (Some(ly), Some((t, tb))) = (&self.layers, &g.tl) {
                     let mat = material[k];
                     let cov = &mut cover[k];
-                    let marks = crate::streaks::at(
-                        &streak_laws,
-                        streak_blocks
-                            .at(i + 1, j + 1)
-                            .iter()
-                            .filter_map(|&q| in_wind[q as usize].as_ref()),
-                        dc,
-                        rk,
-                    );
+                    let marks = marks.get(k).copied().unwrap_or_default();
                     let sl = ly.sample(
                         &streak_laws,
                         t,
@@ -2814,6 +2819,21 @@ impl NearBlocks {
     /// The list for the sample at border-grid index (gi, gj).
     pub(crate) fn at(&self, gi: usize, gj: usize) -> &[u32] {
         &self.lists[(gj / NEAR_BLOCK) * self.nb + gi / NEAR_BLOCK]
+    }
+
+    /// For each of `n` features, the samples of a tile `s` a side (row by
+    /// row, the border left out) whose lists hold it.
+    fn samples_of(&self, n: usize, s: usize) -> Vec<Vec<usize>> {
+        let mut of = vec![vec![]; n];
+        for (b, near) in self.lists.iter().enumerate() {
+            let side = |b: usize| (b * NEAR_BLOCK).max(1)..((b + 1) * NEAR_BLOCK).min(s + 1);
+            for &q in near {
+                for gj in side(b / self.nb) {
+                    of[q as usize].extend(side(b % self.nb).map(|gi| (gj - 1) * s + gi - 1));
+                }
+            }
+        }
+        of
     }
 }
 
