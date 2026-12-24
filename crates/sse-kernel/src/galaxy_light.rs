@@ -370,7 +370,7 @@ pub(crate) struct LightAsk<'a> {
 
 /// Four figures are plenty for a blob, and halve what is sent.
 // plumbing: rounding.
-fn four_figures(v: f64) -> f64 {
+pub(crate) fn four_figures(v: f64) -> f64 {
     format!("{v:.3e}").parse().unwrap_or(v)
 }
 

@@ -2821,9 +2821,11 @@ pub enum Request {
         cell: Option<[i64; 3]>,
     },
     /// GE7: what a far galaxy's last collisions left on it, for a small
-    /// picture drawn by rule: a label (`ring`, `starburst`, `merger remnant`
-    /// or `quiet`), and the marks to draw, the one that names it first,
-    /// each dated, so a picture of older light fades them to its own time.
+    /// picture drawn by rule: a label (`ring`, `starburst`, `shells`,
+    /// `torn dwarf`, `merger remnant` or `quiet`), and the marks to draw, the
+    /// one that names it first, each dated, so a picture of older light fades
+    /// them to its own time; and the companions it tore apart whose stars
+    /// show from afar, as soft blobs.
     /// It follows only the heavy members of the galaxy's own merger tree, so
     /// it is quicker than its chart and says the same. Read only.
     #[op(
@@ -6856,7 +6858,7 @@ pub enum Response {
         #[ts(type = "unknown")]
         chart: serde_json::Value,
     },
-    /// `galaxy_aftermath`: `{address, label, marks}`
+    /// `galaxy_aftermath`: `{address, label, marks, torn?}`
     /// (GE7), each mark as in a galaxy chart's assembly.
     GalaxyAftermathRead {
         #[ts(type = "unknown")]

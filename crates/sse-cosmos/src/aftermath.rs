@@ -7,15 +7,17 @@
 //! code and the same keyed draws as the full history (`feed::evolve_fed`).
 //! The marks they leave are therefore the full history's own, at a fraction
 //! of the work, and the label read off them is the one the galaxy keeps when
-//! it is worked out in full.
+//! it is worked out in full. A companion torn apart shows from afar only if
+//! it was heavy too, so its shells and streams come the same way.
 
 use crate::cosmology::Cosmology;
 use crate::feed::{Mark, ResponseParams};
-use crate::galaxy::GalaxyParams;
+use crate::galaxy::{Galaxy, GalaxyParams};
 use crate::haloes::{Halo, Haloes};
 use crate::infall::OrbitParams;
 use crate::patch::gyr_of;
 use serde::Serialize;
+use sse_core::math as m;
 use sse_core::time::Instant as UniverseTime;
 
 /// A member lighter than this share of the host at infall leaves no mark that
@@ -27,55 +29,191 @@ pub const SEEN_STRENGTH: f64 = 0.3;
 
 /// What a galaxy looks like from afar after its collisions, the rarest and
 /// plainest first: the first of these whose mark is strong enough names it.
-const LABELS: [(&str, &str); 3] = [
+const LABELS: [(&str, &str); 5] = [
     ("ring", "ring"),
     ("burst_knots", "starburst"),
+    ("shell", "shells"),
+    ("stream", "torn dwarf"),
     ("lopsided", "merger remnant"),
 ];
+
+/// A torn companion's stars show from afar where they lie at least this thick
+/// over the sky, as a share of the host's middle: how deep a far picture
+/// reads below its brightest point (2.2 decades, `TYPE_DECADES` in
+/// galaxy-types.ts).
+pub const SEEN_SHARE: f64 = 0.0063;
+
+/// Strands thinner than this share of the thickest one are left out.
+const THIN: f64 = 0.02;
+
+/// About how many blobs one torn companion is told in.
+const MOST_BLOBS: usize = 160;
+
+/// What is left of a companion torn apart, as far as it shows from afar.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Torn {
+    /// The member it came from.
+    pub from: String,
+    /// `shell` or `stream`, whichever holds more of its stars.
+    pub kind: &'static str,
+    /// How thick its stars lie at their thickest, over the host's middle,
+    /// both seen from above.
+    pub share: f64,
+    /// Soft blobs along its strands: a centre (kpc, the host's frame), a
+    /// covariance (kpc²; xx yy zz xy xz yz) and its stars over the host's.
+    pub blobs: Vec<([f64; 3], [f64; 6], f64)>,
+}
 
 /// A galaxy's label at a time, and the live marks a far picture draws.
 #[derive(Clone, PartialEq, Debug, Default, Serialize)]
 pub struct Aftermath {
-    /// `ring`, `starburst`, `merger remnant` or `quiet`.
+    /// `ring`, `starburst`, `shells`, `torn dwarf`, `merger remnant` or
+    /// `quiet`.
     pub label: String,
     /// The strongest live mark of each kind in `LABELS`, as it began and
     /// dated; the first is the one that names the galaxy.
     pub marks: Vec<Mark>,
+    /// Torn companions that show, the plainest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub torn: Vec<Torn>,
 }
 
-/// The label of a galaxy with these marks at a date.
-pub fn read(marks: &[Mark], at: UniverseTime) -> Aftermath {
+/// Stars over the sky from above, at each blob's own middle.
+// plumbing: a sum of Gaussians with one axis added up.
+fn thickest(blobs: &[&crate::remains::Blob]) -> f64 {
+    let at = |x: [f64; 3]| -> f64 {
+        let each = blobs.iter().map(|b| {
+            let [xx, yy, _, xy, ..] = b.cov;
+            let det = (xx * yy - xy * xy).max(1.0e-12);
+            let (dx, dy) = (x[0] - b.at[0], x[1] - b.at[1]);
+            let far = (yy * dx * dx - 2.0 * xy * dx * dy + xx * dy * dy) / det;
+            b.stars * m::exp(-0.5 * far) / (2.0 * m::PI * m::sqrt(det))
+        });
+        each.sum()
+    };
+    blobs.iter().map(|b| at(b.at)).fold(0.0, f64::max)
+}
+
+/// Neighbouring blobs as one with the same middle, spread and stars (these
+/// over the host's).
+// plumbing: a mixture's own mean and covariance.
+fn together(blobs: &[&crate::remains::Blob], host: f64) -> ([f64; 3], [f64; 6], f64) {
+    let stars = blobs.iter().map(|b| b.stars).sum::<f64>().max(1.0e-300);
+    let mean = |of: &dyn Fn(&crate::remains::Blob) -> f64| {
+        blobs.iter().map(|b| b.stars * of(b)).sum::<f64>() / stars
+    };
+    let at = [0, 1, 2].map(|j| mean(&|b| b.at[j]));
+    let axes = [(0, 0), (1, 1), (2, 2), (0, 1), (0, 2), (1, 2)];
+    let cov = [0, 1, 2, 3, 4, 5].map(|k| {
+        let (p, q) = axes[k];
+        mean(&|b| b.cov[k] + (b.at[p] - at[p]) * (b.at[q] - at[q]))
+    });
+    (at, cov, stars / host)
+}
+
+/// The torn companions of a galaxy with its remains that show at a date.
+fn torn(g: &Galaxy, at: UniverseTime) -> Vec<Torn> {
+    let Some(a) = &g.assembled else {
+        return vec![];
+    };
+    let Some((op, rp)) = &a.shapes_with else {
+        return vec![];
+    };
+    let (host, disc) = (g.now.stars, g.now.disc_kpc);
+    if host <= 0.0 || disc <= 0.0 {
+        return vec![];
+    }
+    let middle = host / (2.0 * m::PI * disc * disc);
+    let all = crate::remains::blobs(&a.components, op, rp, gyr_of(at));
+    let mut out = vec![];
+    for (i, c) in a.components.iter().enumerate() {
+        let on = all.iter().filter(|b| b.component == i);
+        let on: Vec<_> = on.filter(|b| b.strand.is_some()).collect();
+        let share = thickest(&on) / middle;
+        if share < SEEN_SHARE {
+            continue;
+        }
+        let stars = |kind: &str| -> f64 {
+            let of = on.iter().filter(|b| b.kind == kind);
+            of.map(|b| b.stars).sum()
+        };
+        // Its strands that show beside its thickest, neighbours along each
+        // put together until there are few enough for a small picture.
+        let few = on.len().div_ceil(MOST_BLOBS);
+        let mut blobs = vec![];
+        for strand in on.chunk_by(|a, b| a.strand == b.strand) {
+            if thickest(strand) >= THIN * share * middle {
+                blobs.extend(strand.chunks(few).map(|b| together(b, host)));
+            }
+        }
+        out.push(Torn {
+            from: c.from.to_string(),
+            kind: if stars("shell") > stars("stream") {
+                "shell"
+            } else {
+                "stream"
+            },
+            share,
+            blobs,
+        });
+    }
+    out.sort_by(|a, b| b.share.total_cmp(&a.share));
+    out
+}
+
+/// The label of a galaxy at a date, and what a far picture of it draws.
+pub fn read(g: &Galaxy, at: UniverseTime) -> Aftermath {
+    let marks = g.assembled.as_ref().map_or(&[][..], |a| &a.marks);
     let left = |m: &Mark| m.strength_at(gyr_of(at));
     let mut out = Aftermath {
-        label: "quiet".into(),
+        torn: torn(g, at),
         ..Aftermath::default()
     };
+    let shows = |kind: &str| out.torn.first().is_some_and(|t| t.kind == kind);
+    let (shells, dwarf) = (shows("shell"), shows("stream"));
     for (kind, label) in LABELS {
         let best = marks
             .iter()
             .filter(|m| m.kind == kind)
             .max_by(|a, b| left(a).total_cmp(&left(b)));
-        let Some(m) = best.filter(|m| left(m) >= SEEN_STRENGTH) else {
-            continue;
+        let named = match kind {
+            "shell" => shells,
+            "stream" => dwarf,
+            _ => best.is_some_and(|m| left(m) >= SEEN_STRENGTH),
         };
-        if out.marks.is_empty() {
+        if !named {
+            continue;
+        }
+        if out.label.is_empty() {
             out.label = label.into();
         }
-        out.marks.push(m.clone());
+        out.marks.extend(best.cloned());
+    }
+    if out.label.is_empty() {
+        out.label = "quiet".into();
     }
     out
 }
 
-/// A far galaxy's marks up to `now` from the heavy members of its own tree.
-pub fn heavy_marks(
+/// What a galaxy's remains are worked out with.
+pub struct RemainsWith<'a> {
+    pub rings: &'a crate::rings::RingParams,
+    pub remains: &'a crate::remains::RemainsParams,
+}
+
+/// A far galaxy up to `now`, fed by the heavy members of its own tree alone,
+/// with their marks and what is left of those torn apart.
+#[allow(clippy::too_many_arguments)]
+pub fn heavy(
     c: &Cosmology,
     hs: &Haloes,
     gp: &GalaxyParams,
     op: &OrbitParams,
     rp: &ResponseParams,
+    with: RemainsWith,
     host: &Halo,
     now: UniverseTime,
-) -> Result<Vec<Mark>, String> {
+) -> Result<Galaxy, String> {
     let unfed = crate::galaxy::evolve(c, gp, host);
     let mut tree = crate::assembly::tree(
         c,
@@ -87,10 +225,18 @@ pub fn heavy_marks(
     )?;
     tree.progenitors.retain(|p| p.psi >= HEAVY_PSI);
     if tree.progenitors.is_empty() {
-        return Ok(vec![]);
+        return Ok(unfed);
     }
-    let (_, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
+    let (pull, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
     let arrivals = crate::feed::arrivals(&members);
-    let fed = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
-    Ok(fed.assembled.map_or(vec![], |a| a.marks))
+    let galaxy = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
+    let mut fed = crate::feed::Fed {
+        tree,
+        members,
+        arrivals,
+        galaxy,
+        host: pull,
+    };
+    crate::feed::with_remains(&mut fed, gp, op, with.rings, with.remains, hs.seed);
+    Ok(fed.galaxy)
 }

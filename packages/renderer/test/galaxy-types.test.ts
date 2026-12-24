@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { galaxyTypePicture, sersicB, typeLight, typeScars, youngShare, bvTemperature, PICTURE_REACH_RE, type GalaxyTypeFacts } from "../src/galaxy-types.ts";
+import { galaxyTypePicture, sersicB, tornLight, typeLight, typeScars, youngShare, bvTemperature, PICTURE_REACH_RE, type GalaxyTypeFacts } from "../src/galaxy-types.ts";
 
 const base: GalaxyTypeFacts = { address: "u:k/cell:0.0.0/halo:3", morphology: "disc", half_light_kpc: 4, axis_ratio: 1, position_angle_deg: 0, b_v: 0.6, stellar_mass_msun: 3e10, sfr_msun_yr: 1.5 };
 
@@ -98,4 +98,37 @@ test("GE7: a lopsided remnant has a heavy side, and a burst adds blue knots", ()
     return s;
   };
   assert.ok(sum({ ...base, aftermath: { marks: [mark("burst_knots")], at_gyr: 13.8 } }) > 1.2 * sum(base));
+});
+
+test("GE7: a torn companion's stars lie where the kernel has them, tilted and turned with the disc, and add their own light", () => {
+  // Two round blobs: one 9 kpc along the host's x, one 5 kpc over its disc; a twentieth of its stars each.
+  const round = (x: number, z: number) => [x, 0, z, 0.5, 0.5, 0.5, 0, 0, 0, 0.05];
+  const torn = [{ from: "u:k/p:1", kind: "stream" as const, share: 0.05, blobs: [round(9, 0), round(0, 5)] }];
+  const f = { ...base, axis_ratio: 0.6, position_angle_deg: 30, aftermath: { marks: [], torn, at_gyr: 13.8 } };
+  const light = tornLight(f, 0.1)!;
+  let [sum, high] = [0, { x: 0, y: 0, v: 0 }];
+  for (let x = -15; x <= 15; x += 0.1)
+    for (let y = -15; y <= 15; y += 0.1) {
+      const v = light(x, y);
+      sum += v * 0.01;
+      if (Math.hypot(x, y) > 6 && v > high.v) high = { x, y, v };
+    }
+  assert.ok(Math.abs(sum - 0.1) < 1e-3, `a tenth of the galaxy's light, ${sum}`);
+  // The long axis lies 30 degrees round from the page's up; the height shows by the sine of the tilt.
+  const [s, c] = [0.5, Math.sqrt(3) / 2];
+  assert.ok(Math.hypot(high.x + 9 * s, high.y - 9 * c) < 0.2, JSON.stringify(high));
+  const over = 5 * 0.8;
+  assert.ok(light(over * c, over * s) > 0.9 * high.v);
+  // The far galaxy's own ring sits on the same axes: its disc is brightest along that line too.
+  assert.ok(typeLight({ ...f, morphology: "lenticular" }, -9 * s, 9 * c).old > 2 * typeLight({ ...f, morphology: "lenticular" }, 9 * c, 9 * s).old);
+  assert.equal(tornLight(base, 0.1), null);
+  // Exposed longer until they show, and it says by how much; nothing claimed where there are none.
+  const thinner = (n: number) => ({ ...f, aftermath: { ...f.aftermath, torn: [{ ...torn[0]!, blobs: torn[0]!.blobs.map((b) => [...b.slice(0, 9), b[9]! / n]) }] } });
+  const thin = thinner(1000);
+  const [a, b] = [galaxyTypePicture(thinner(100), 48).longer, galaxyTypePicture(thin, 48).longer];
+  assert.ok(a > 10 && Math.abs(b / a - 10) < 1e-6, `${a} ${b}`);
+  assert.equal(galaxyTypePicture(base, 48).longer, 0);
+  const at = 4 * (Math.floor(24 * (1 - (9 * c) / 16)) * 48 + Math.floor(24 * (1 - (9 * s) / 16)));
+  assert.ok(galaxyTypePicture(thin, 48).rgba[at]! > galaxyTypePicture({ ...f, aftermath: null }, 48).rgba[at]! + 60, "it shows");
+  assert.notDeepEqual(galaxyTypePicture(f, 48).rgba, galaxyTypePicture({ ...f, aftermath: null }, 48).rgba);
 });

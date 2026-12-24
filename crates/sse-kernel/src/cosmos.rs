@@ -224,18 +224,20 @@ fn aftermath_of(
         None => None,
     };
     let now = sse_core::time::Instant::seconds(present_s());
+    let sats = &cp.sky.satellites;
     let a = match &whole {
-        Some(g) => sse_cosmos::aftermath::read(
-            g.assembled.as_ref().map_or(&[], |a| a.marks.as_slice()),
-            now,
-        ),
+        Some(g) => sse_cosmos::aftermath::read(g, now),
         None => sse_cosmos::aftermath::read(
-            &sse_cosmos::aftermath::heavy_marks(
+            &sse_cosmos::aftermath::heavy(
                 c,
                 hs,
                 &cp.galaxy,
-                &cp.sky.satellites.orbits,
-                &cp.sky.satellites.responses,
+                &sats.orbits,
+                &sats.responses,
+                sse_cosmos::aftermath::RemainsWith {
+                    rings: &cp.rings,
+                    remains: &sats.remains,
+                },
                 h,
                 now,
             )
@@ -243,7 +245,17 @@ fn aftermath_of(
             now,
         ),
     };
-    let mut out = serde_json::to_value(a).map_err(|e| err("internal", e.to_string()))?;
+    let mut out = serde_json::to_value(&a).map_err(|e| err("internal", e.to_string()))?;
+    // Ten numbers a blob, four figures each: this is read for a screen of
+    // galaxies at once.
+    for (t, o) in a.torn.iter().enumerate() {
+        let rows = o.blobs.iter().map(|(x, c, s)| {
+            let row = x.iter().chain(c).chain([s]);
+            row.map(|v| crate::galaxy_light::four_figures(*v))
+                .collect::<Vec<f64>>()
+        });
+        out["torn"][t]["blobs"] = serde_json::json!(rows.collect::<Vec<_>>());
+    }
     out["address"] = serde_json::json!(h.address);
     Ok(out)
 }

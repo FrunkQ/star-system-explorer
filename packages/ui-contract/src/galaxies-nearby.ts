@@ -383,13 +383,14 @@ export function biggestNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, 
 export const AFTERMATHS = 24;
 
 /**
- * The galaxies worth asking (GE7): neighbours with a disc to carry a mark, big enough on the page to show one
- * (`radius` over `least`, page units), and not among those getting their real faces.
+ * The galaxies worth asking (GE7): neighbours that can carry a mark (on a disc, or torn companions round any but a
+ * dwarf), big enough on the page to show one (`radius` over `least`, page units), and not among those getting their
+ * real faces.
  */
 export function markedNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, radius: (g: NearGalaxy) => number, least = 2, n = AFTERMATHS): NearGalaxy[] {
   const faces = new Set(biggestNeighbours(gs, reach_mpc).map((g) => g.address));
   return withinReach(gs, reach_mpc)
-    .filter((g) => !g.satellite && !faces.has(g.address) && g.morphology !== "dwarf" && g.morphology !== "elliptical" && radius(g) > least)
+    .filter((g) => !g.satellite && !faces.has(g.address) && g.morphology !== "dwarf" && radius(g) > least)
     .sort((a, b) => radius(b) - radius(a) || (a.address < b.address ? -1 : 1))
     .slice(0, n);
 }

@@ -295,12 +295,24 @@ export interface GalaxyMark {
   shape: Record<string, number>;
 }
 
+/** GE7: what is left of one companion, as far as it shows from afar. `share`: how thick its stars lie at their thickest over
+ * the host's middle, from above. `blobs`: a centre (kpc, the host's frame), a covariance (kpc²: xx yy zz xy xz yz), and its
+ * stars over the host's. */
+export interface FarTorn {
+  from: string;
+  kind: "shell" | "stream";
+  share: number;
+  blobs: number[][];
+}
+
 /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
 export interface GalaxyAftermath {
   address: string;
-  label: "ring" | "starburst" | "merger remnant" | "quiet";
+  label: "ring" | "starburst" | "shells" | "torn dwarf" | "merger remnant" | "quiet";
   /** Each with its own date; the one that names the galaxy first. */
   marks: GalaxyMark[];
+  /** Companions torn apart whose stars show from afar, the plainest first; left out when there are none. */
+  torn?: FarTorn[];
 }
 
 /** GH3's tally of what the galaxy's assembly tree delivered. */
