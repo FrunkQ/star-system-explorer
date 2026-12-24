@@ -17,7 +17,14 @@ Only the owner thread edits this file. Index and standing rules: `handover/START
 
 ## Findings from batch 10 waiting on owners
 
-- `koester2009`, white dwarfs: `retention_hydrogen` (`crates/sse-time/src/white_dwarf.rs` and the base-time pack), typed from memory, is up to 2 dex off Koester's tables 1, 4 and 5 (mixed mass log q -7.57 at 6000 K, table -9.0; calcium log sinking time 2.22 yr at 10000 K, table 0.0).
-- `claeys2014`, binaries: table 2 gives 1.0 onto a compact star only for donors below 0.7 solar masses; `pair.rs` applies it to every main-sequence donor.
 - `chakrabarty2003`, remnants: the 2003 paper says below 760 Hz; 730 Hz is the author's 2004 and 2008 update.
 - `bedard2022`, white dwarfs: hydrogen float-up and dilution is in papers II and IV of the series, not the cited ApJ 930, 8.
+
+## Check these first in the next batch
+
+Reported 24 Dec 2026 by the acknowledgements page work (PR 1317), not yet verified. Check each against the paper, ahead
+of the next 20; correct wrong citation wording or DOIs (a string captured in goldens goes to its owner).
+
+- `sse.outflow.jet` cites Hartigan 1995 with DOI 10.1086/176343, which is said to belong to Narayan and Yi 1995.
+- `wolff2009`, `tout2000`, `gascheau1843`, `shakura1973`, `oganov2004` and `charlot2000` seem to carry a neighbouring paper's DOI.
+- `mcdonough1995` is "not found" while the entry for its DOI, 10.1016/0009-2541(94)00140-4, is confirmed.
