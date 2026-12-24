@@ -132,6 +132,17 @@ try {
         } else assert.match(await foam.locator("[data-web-way]").innerText(), /too near/);
         await gm.waitForTimeout(500);
         await shot(gm, "v9w7-home-and-the-way");
+        // GZM2: the Grand Zoom from here flies along that way to home before it zooms: the way still to go runs out.
+        if ((await foam.locator("[data-web-way]").getAttribute("data-web-way")) === "yes") {
+          await more(gm, "Grand Zoom");
+          await gm.waitForFunction(() => document.querySelector("[data-journey-go]")?.textContent.trim() === "Zoom in", null, { timeout: 180000 });
+          assert.match(await gm.locator("[data-journey-caption]").innerText(), /fly along the strands to/);
+          assert.match(await gm.locator("[data-journey-mark]").innerText(), /light years to go/);
+          await gm.keyboard.press("Space");
+          await gm.waitForFunction(() => document.querySelector("[data-journey-rung='web']") && !/to go/.test(document.querySelector("[data-journey-mark]")?.textContent ?? "to go"), null, { timeout: 120000 });
+          await gm.locator("[data-journey-leave]").click();
+          await gm.locator("[data-journey-player]").waitFor({ state: "detached" });
+        }
         await gm.getByRole("button", { name: "Explore", exact: true }).click();
         await (await cameraBox(gm, "hud")).locator("[data-hud-element='life']").uncheck();
         await gm.keyboard.press("Escape");
