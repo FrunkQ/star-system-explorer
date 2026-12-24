@@ -30,4 +30,4 @@ New lines in `areas/scene.jsonl` only.
 `galaxies-nearby.test.ts`; `cluster.e2e.mjs` in True.
 
 ## Next
-After the star streams fix: shells and torn dwarfs, close up first; then here, with the label on `scene_node`'s summary.
+Torn dwarfs and shells from afar: `GE7-far-torn.md`.

@@ -11,5 +11,7 @@
  {"op": "open_universe", "id": "a1", "seed": "a1"},
  {"op": "galaxy_aftermath", "address": "u:a1/cell:-1.0.0/halo:10"},
  {"op": "galaxy_motion", "address": "u:a1/cell:-1.0.0/halo:10", "over_msun": 1e7},
- {"op": "galaxy_motion", "address": "sys:sol"}
+ {"op": "galaxy_motion", "address": "sys:sol"},
+ {"op": "open_universe", "id": "h2", "seed": "h2"},
+ {"op": "galaxy_aftermath", "address": "u:h2/cell:-1.0.-1/halo:1"}
 ]
