@@ -223,11 +223,11 @@ fn aftermath_of(
         None if !edits.is_empty() => Some(fed_galaxy(c, cp, hs, h, edits)?),
         None => None,
     };
-    let now_s = present_s() as f64;
+    let now = sse_core::time::Instant::seconds(present_s());
     let a = match &whole {
         Some(g) => sse_cosmos::aftermath::read(
             g.assembled.as_ref().map_or(&[], |a| a.marks.as_slice()),
-            now_s,
+            now,
         ),
         None => sse_cosmos::aftermath::read(
             &sse_cosmos::aftermath::heavy_marks(
@@ -237,10 +237,10 @@ fn aftermath_of(
                 &cp.sky.satellites.orbits,
                 &cp.sky.satellites.responses,
                 h,
-                now_s,
+                now,
             )
             .map_err(|e| err("bad_address", e))?,
-            now_s,
+            now,
         ),
     };
     let mut out = serde_json::to_value(a).map_err(|e| err("internal", e.to_string()))?;

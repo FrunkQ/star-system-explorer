@@ -14,8 +14,9 @@ use crate::feed::{Mark, ResponseParams};
 use crate::galaxy::GalaxyParams;
 use crate::haloes::{Halo, Haloes};
 use crate::infall::OrbitParams;
-use crate::patch::GYR_S;
+use crate::patch::gyr_of;
 use serde::Serialize;
+use sse_core::time::Instant as UniverseTime;
 
 /// A member lighter than this share of the host at infall leaves no mark that
 /// shows from afar (checked over a few hundred galaxies in the tests).
@@ -42,9 +43,9 @@ pub struct Aftermath {
     pub marks: Vec<Mark>,
 }
 
-/// The label of a galaxy with these marks at `at_s` after the Big Bang.
-pub fn read(marks: &[Mark], at_s: f64) -> Aftermath {
-    let left = |m: &Mark| m.strength_at(at_s / GYR_S);
+/// The label of a galaxy with these marks at a date.
+pub fn read(marks: &[Mark], at: UniverseTime) -> Aftermath {
+    let left = |m: &Mark| m.strength_at(gyr_of(at));
     let mut out = Aftermath {
         label: "quiet".into(),
         ..Aftermath::default()
@@ -65,7 +66,7 @@ pub fn read(marks: &[Mark], at_s: f64) -> Aftermath {
     out
 }
 
-/// A far galaxy's marks up to `now_s` from the heavy members of its own tree.
+/// A far galaxy's marks up to `now` from the heavy members of its own tree.
 pub fn heavy_marks(
     c: &Cosmology,
     hs: &Haloes,
@@ -73,7 +74,7 @@ pub fn heavy_marks(
     op: &OrbitParams,
     rp: &ResponseParams,
     host: &Halo,
-    now_s: f64,
+    now: UniverseTime,
 ) -> Result<Vec<Mark>, String> {
     let unfed = crate::galaxy::evolve(c, gp, host);
     let mut tree = crate::assembly::tree(
@@ -88,7 +89,7 @@ pub fn heavy_marks(
     if tree.progenitors.is_empty() {
         return Ok(vec![]);
     }
-    let (_, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, now_s / GYR_S)?;
+    let (_, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
     let arrivals = crate::feed::arrivals(&members);
     let fed = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
     Ok(fed.assembled.map_or(vec![], |a| a.marks))
