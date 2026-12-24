@@ -167,7 +167,7 @@ pub fn void_threshold(f: f64, s: f64, draws: &[[f64; 3]]) -> Result<f64, String>
 }
 
 /// Catmull-Rom weights for the four lattice points around fraction t.
-fn cr_weights(t: f64) -> [f64; 4] {
+pub(crate) fn cr_weights(t: f64) -> [f64; 4] {
     let t2 = t * t;
     let t3 = t2 * t;
     [
@@ -245,17 +245,22 @@ impl Web {
     }
 
     fn lattice(&self, cache: &mut Cache, j: u32, ix: i64, iy: i64, iz: i64) -> f64 {
-        *cache.values.entry((j, ix, iy, iz)).or_insert_with(|| {
-            // 21 bits per axis, offset to be non-negative: about 2 million cells each way.
-            let off = 1_i64 << 20;
-            let enc = |v: i64| ((v + off) as u64) & 0x1f_ffff;
-            let idx = (enc(ix) << 42) | (enc(iy) << 21) | enc(iz);
-            self.draws[j as usize].normal(idx >> 1 | (idx & 1) << 62)
-        })
+        *cache
+            .values
+            .entry((j, ix, iy, iz))
+            .or_insert_with(|| self.lattice_value(j, ix, iy, iz))
+    }
+
+    pub(crate) fn lattice_value(&self, j: u32, ix: i64, iy: i64, iz: i64) -> f64 {
+        // 21 bits per axis, offset to be non-negative: about 2 million cells each way.
+        let off = 1_i64 << 20;
+        let enc = |v: i64| ((v + off) as u64) & 0x1f_ffff;
+        let idx = (enc(ix) << 42) | (enc(iy) << 21) | enc(iz);
+        self.draws[j as usize].normal(idx >> 1 | (idx & 1) << 62)
     }
 
     /// One octave of delta0 at x (comoving Mpc), before its amplitude.
-    fn octave(&self, cache: &mut Cache, j: u32, x: [f64; 3]) -> f64 {
+    pub(crate) fn octave(&self, cache: &mut Cache, j: u32, x: [f64; 3]) -> f64 {
         let s = self.spacing(j);
         let mut base = [0_i64; 3];
         let mut w = [[0.0; 4]; 3];

@@ -181,3 +181,51 @@ fn every_galaxy_drifts_and_the_drift_shifts_its_light() {
     }
     assert!(checked > 0, "no galaxy beyond home's own");
 }
+
+/// V9w6: a cube of strands answers packed on the lane, its gas by table, its
+/// haloes moved onto the strands; an ask without strands keeps its old limit.
+#[test]
+fn a_cube_of_strands_comes_on_the_lane() {
+    let mut k = open("v9w6");
+    let ask = |extra: Value| {
+        let mut a = json!({"op": "web_slice", "cube": true, "strands": true,
+            "centre": [0.0, 0.0, 0.0], "extent_mpc": 60.0, "n": 16});
+        for (key, v) in extra.as_object().unwrap() {
+            a[key] = v.clone();
+        }
+        a.to_string()
+    };
+    let slice = |text: &str| -> Value {
+        let v: Value = serde_json::from_str(text).unwrap();
+        v.as_object()
+            .and_then(|o| o.values().find(|v| v.get("extent").is_some()).cloned())
+            .unwrap_or_else(|| panic!("no slice in {v}"))
+    };
+    let (text, segs) = k.handle_lane(&ask(json!({})));
+    let s = slice(&text);
+    let seg = |key: &str| &segs[s[key]["$lane"].as_u64().unwrap() as usize];
+    assert_eq!(seg("place").bytes.len(), 16 * 16 * 16 * 3 * 2);
+    assert_eq!(seg("crowding").bytes.len(), 16 * 16 * 16 * 2);
+    // The cube's matter is its parcels': the mean density over its volume.
+    let mass = s["parcel_msun"].as_f64().unwrap() * 4096.0;
+    assert!((60.0_f64 * 60.0 * 60.0 * 3.0e10..60.0 * 60.0 * 60.0 * 5.0e10).contains(&mass));
+    assert!(s["finest_mpc"].as_f64().unwrap() < 16.0);
+    for (extra, ok) in [
+        (json!({"n": 129}), false),
+        (json!({"cube": false}), false),
+        (json!({"strands": false, "n": 49}), false),
+        (json!({"strands": false, "n": 48}), true),
+    ] {
+        let r: Value = serde_json::from_str(&k.handle_json(&ask(extra.clone()))).unwrap();
+        assert_eq!(r.to_string().contains("bad_request"), !ok, "{extra}");
+    }
+    // The same galaxies, moved.
+    let mut galaxies = |strands: bool| {
+        let r = k.handle_json(&ask(json!({"strands": strands, "haloes": true,
+            "galaxy_floor_msun": 1.0e12})));
+        slice(&r)["galaxies"].as_array().unwrap().clone()
+    };
+    let (fine, plain) = (galaxies(true), galaxies(false));
+    assert!(fine.len() > 10 && plain.len() > 10);
+    assert_ne!(fine[0]["position"], plain[0]["position"]);
+}

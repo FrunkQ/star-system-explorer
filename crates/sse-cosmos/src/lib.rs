@@ -33,6 +33,7 @@ pub mod sky;
 pub mod slot;
 pub mod star_tree;
 pub mod stars;
+pub mod strands;
 pub mod structure;
 pub mod web;
 pub mod web_light;
@@ -176,6 +177,8 @@ mod gh4_tests;
 mod gz0_tests;
 #[cfg(test)]
 mod gz12_tests;
+#[cfg(test)]
+mod strands_tests;
 #[cfg(test)]
 mod web_light_tests;
 #[cfg(test)]
