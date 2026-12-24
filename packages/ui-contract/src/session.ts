@@ -72,6 +72,7 @@ export interface CalendarRead {
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { readNearby } from "./galaxies-nearby.ts";
+import { COMMON_NAME, GALAXY_KINDS, isGalaxy } from "./galaxy-names.ts";
 import { NodeStore, nodeKey } from "./node-store.ts";
 import { WantLoader } from "./want-list.ts";
 import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type Scope } from "../../contracts/src/index.ts";
@@ -538,6 +539,8 @@ export interface ViewSession {
   /** A cube of the cosmic web for the 3D view (kernel `web_slice` with `cube`): n^3 parcels moved by the truncated Zel'dovich approximation. Read only; GM only. */
   webCube(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebCube } | { ok: false; code: string; message: string }>;
   /** The galaxies in the same cube (kernel `web_slice` with `cube` and `haloes`, V9w): what True lights. Read only; GM only. */
+  /** The same cube with every strand its parcels can show, packed (V9w6). */
+  webStrands?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebStrands } | { ok: false; code: string; message: string }>;
   webGalaxies?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }>;
   /** A system as the universe now holds it: facts, a SystemSpec for look-ahead, and S0 surfaces. */
   /** With `branch`, the what-if's own line resolved (kernel BC1): nothing is committed (editing design ED1). */
@@ -594,6 +597,8 @@ export interface ViewSession {
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
   readNames(address: string): Promise<{ ok: true; value: import("./names.ts").NamesRead } | { ok: false; code: string; message: string }>;
+  /** GZM1: every name given to a galaxy, by its address (`read_names` with `kinds`). Empty for a player's seat. */
+  galaxyNames(): Promise<import("./galaxy-names.ts").GalaxyNames>;
   /** NM6: a sample of names from one scheme on the stack (kernel `name_sample`), the same on every device. Read only. */
   nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }>;
   /** MP10: the master data sheet as the stack has it (kernel `read_matter`): the listing, a table's ids, or one row with sources and readers. Read only. */
@@ -1188,16 +1193,16 @@ export class Session implements ViewSession {
    * A read of one node of the picture (UR3): out of the one node store when it is kept under the state it rests on, else
    * from the kernel, once. `on` names the scopes of state the answer can change with (none: only the pack stack).
    * `behind` reads it ahead of need, in the picture lane. An urgent run's ask may be answered before a write already
-   * queued, so it is not filed.
+   * queued, so it is not filed. `lane`: packed channels come as typed arrays.
    */
-  #node<T extends { ok: boolean }>(kind: string, ask: object, on: readonly Scope[] | string, take: (r: Raw) => T, behind = false): Promise<T> {
+  #node<T extends { ok: boolean }>(kind: string, ask: object, on: readonly Scope[] | string, take: (r: Raw) => T, behind = false, lane = false): Promise<T> {
     const request = { op: kind, ...ask } as Json;
-    const once = () => this.#call(request).then(take);
+    const once = () => this.#call(request, false, { lane }).then(take);
     const key = nodeKey(kind, ask);
     const stamp = typeof on === "string" ? `${this.#stackHash}|${on}` : [this.stamp("stack"), ...on.map((s) => this.stamp(s))].join("|");
     if (this.#urgentCall > 0) return Promise.resolve(this.#nodes.kept<T>(key, stamp) ?? once());
     if (!behind) return this.#nodes.read(key, stamp, once);
-    return this.#nodes.ahead(key, stamp, () => call(this.#client, request).then(take), (turn) => this.#track(() => this.#picture(turn), true));
+    return this.#nodes.ahead(key, stamp, () => call(this.#client, request, lane).then(take), (turn) => this.#track(() => this.#picture(turn), true));
   }
 
   want<T>(id: string, priority: number, read: () => Promise<T>): { answer: Promise<T | null>; drop: () => void } {
@@ -1428,7 +1433,25 @@ export class Session implements ViewSession {
     return run;
   }
 
+  /**
+   * The galaxies nearby are filed by the whole state (`nearby`), yet a galaxy's name changes no sky: the state the sky
+   * was read at (`on`, what it is filed by), the state that is the same sky now (`hash`) and the write count then. So
+   * naming a galaxy never spends the seconds of reading the sky again.
+   */
+  #sky: { hash: string; on: string; era: number } | null = null;
+
   async #applyRaw(intent: Intent, replay = false): Promise<IntentResult> {
+    const sky = this.#sky?.era === this.#era ? this.#sky : null;
+    const going = this.#applyIntent(intent, replay);
+    const era = this.#era;
+    const r = await going;
+    // Another write in between: which state is whose is not known, so the sky is read again when it is next asked for.
+    const named = (intent.kind === "rename" || (intent.kind === "set_value" && intent.field === COMMON_NAME)) && isGalaxy(intent.address);
+    if (sky && named && r.status === "applied" && this.#era === era) this.#sky = { on: sky.on, hash: r.state_hash, era };
+    return r;
+  }
+
+  async #applyIntent(intent: Intent, replay: boolean): Promise<IntentResult> {
     this.#era++;
     // The one intent system: the kernel judges the intent and carries it out (`send_intent`). A change the GM's machine
     // already decided and logged is replayed as the GM's, never re-judged here. The stamps move as the op it carries says.
@@ -1983,7 +2006,11 @@ export class Session implements ViewSession {
     // A write asked for meanwhile runs before this read: then the hash is of the state before it, and is not used alone.
     const era = this.#era;
     const hash = await this.stateHash();
-    const on = this.#era === era ? hash : `${hash}|${this.#era}`;
+    let on = this.#era === era ? hash : `${hash}|${this.#era}`;
+    // Only galaxies have been named since the sky was last read: it is the same sky.
+    if (this.#sky?.hash === on) on = this.#sky.on;
+    else if (on === hash) this.#sky = { hash, on, era };
+    if (this.#sky?.on === on) this.#sky.era = era;
     type Read = Awaited<ReturnType<ViewSession["nearby"]>>;
     const take = (r: Raw): Read => {
       if (r.type !== "sky") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -2080,6 +2107,13 @@ export class Session implements ViewSession {
     const own = audienceOf(this.seat);
     const r = await this.#call({ op: "read_names", address, ...(this.seat.authority === "gm" ? {} : { audience: own }) } as Json);
     return r.type === "names" ? { ok: true, value: (r as unknown as { value: import("./names.ts").NamesRead }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async galaxyNames(): Promise<import("./galaxy-names.ts").GalaxyNames> {
+    if (this.seat.authority !== "gm") return {};
+    const r = await this.#call({ op: "read_names", address: this.universe.root, kinds: [...GALAXY_KINDS] } as Json);
+    const typed = r.type === "names" ? ((r as unknown as { value: { typed?: { address: string; text: string }[] } }).value.typed ?? []) : [];
+    return Object.fromEntries(typed.map((x) => [x.address, x.text]));
   }
 
   async nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }> {
@@ -2364,6 +2398,11 @@ export class Session implements ViewSession {
   async webGalaxies(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }> {
     if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
     return this.#node("web_slice", { cube: true, haloes: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebGalaxies }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
+  }
+
+  async webStrands(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebStrands } | { ok: false; code: string; message: string }> {
+    if (!this.#mayChart()) return { ok: false, code: "not_gm", message: "the cosmic web is read on the game master's machine" };
+    return this.#node("web_slice", { cube: true, strands: true, ...ask }, [], (r) => (r.type === "web_sliced" ? { ok: true, web: (r as unknown as { web: import("./galaxy.ts").WebStrands }).web } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }), false, true);
   }
 
   async lifeView(by: { body?: string; fixture?: string; dials?: Record<string, number> }): Promise<{ ok: true; source: string; view: LifeView; held?: string[] } | { ok: false; code: string; message: string }> {

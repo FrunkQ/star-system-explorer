@@ -1,7 +1,7 @@
 // Public surface of the client API. Shells and views import from here only.
 // Deliberately absent: the kernel client and any kernel request shape.
 export type { Json } from "./json.ts";
-export { YEAR_S, INTENT_KINDS, checkIntent, yearsToSeconds, secondsToYears } from "./intent.ts";
+export { YEAR_S, INTENT_KINDS, checkIntent, factOfSceneField, yearsToSeconds, secondsToYears } from "./intent.ts";
 export type { Intent, IntentKind, IntentSchema } from "./intent.ts";
 export { SHARED_WRITE_OPS, LOCAL_WRITE_OPS, OPENING_OPS, WRITE_WHEN_APPLIED, doorFor, type Door, type WriteOp } from "./writes.ts";
 export { MADE_KINDS, MADE_PREFIX, madeKey, forgetMade, readMade, writeMade, allMade, takeMade, onMade, keepComposed, handedOver, type Made, type MadeKind } from "./made.ts";
@@ -192,7 +192,7 @@ export type { ShipAtWorldAsk, ShipAtWorldReport, ShipAtWorld, WorldCheck, Danger
 export { VOYAGE_SHIPS, IN_SYSTEM_SHIPS, MINIMISE_WORDS, systemShort, speedWords, agesWords, voyageFrame, orbitAxis, labelLanes } from "./voyage.ts";
 export type { Minimise, VoyageAsk, VoyageLeg, Voyage, VoyageSystem, VoyagePlan, StarCell, StarCellSystem, MapFrame, SystemPlace, SystemVoyagePlan } from "./voyage.ts";
 export { leadingArmWords, LEADING_ARM_SEEN, NAMED_HALOES, discNames, MORPHOLOGY_WORDS, GROUP_WORDS, LAYER_WORDS, discFrame, armPath, ringAt, ringShades, greenAt, cosmicAxis, logCurve, sci, timesSun, dex, epochTicks, foamCells, cubeShares, editWords, toggleRemoval, GALAXY_EDITS, cellHalo, projectHalo, haloRadius, overdensityWords, HOME_CELL, placeholderGalaxyName, cellName } from "./galaxy.ts";
-export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy, GalaxyLight, GalaxyLightPart, GasGlow, LightPart } from "./galaxy.ts";
+export type { LeadingArmWords, GalaxyAsk, GalaxyChart, GalaxyRing, GalaxyState, Group, CosmicEpoch, PlaceLocal, PlaceGreen, SliceAsk, WebSlice, WebCube, WebStrands, GasTable, WebGalaxies, DiscFrame, RingLayer, CurveAxis, GalaxyEdit, GalaxyEventMark, GalaxyMark, GalaxyAssembly, HistoryCompare, HaloCellAsk, HaloCell, CellHalo, Projection, HomeGalaxy, GalaxyLight, GalaxyLightPart, GasGlow, LightPart } from "./galaxy.ts";
 export { LIKE_THE_MILKY_WAY, homeFits, findHomes, cellsAround } from "./home-finder.ts";
 export type { HomeWish, HomeFit } from "./home-finder.ts";
 export { SENSORS, camera, project, discPx, pointPx, towards, magWords, angleWords, unprojectCamera, windowFroms, moonOffset } from "./window.ts";
@@ -305,6 +305,7 @@ export type { MakeupKind, MakeupPart } from "./makeup.ts";
 export type { SweepAsk, Swept, SweepStep, SweepTip } from "./sweep.ts";
 export { STAR_FAMILY_WORDS, starClassWords } from "./star-class.ts";
 export * from "./approach.ts";
+export * from "./galaxy-names.ts";
 export * from "./journey.ts";
 export * from "./journey-play.ts";
 export * from "./travelogue.ts";

@@ -63,6 +63,8 @@ pub const FAMILIES: &[&str] = &[
     "mix",
     // A galaxy's light past its stars' own (UR2).
     "galaxy",
+    // The cosmic web's strands and gas (V9w6).
+    "web",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

@@ -58,7 +58,11 @@
       onready?.({ ok: true, note: found ? `home moved ${sayNumber(found.moved_mpc, 2)} Mpc by the cube's step` : "home is under the cube's light floor: aimed at its catalogue place" });
     });
   });
-  const aim = $derived(cam && target ? { eye: webEye(cam, target, WEB_CUBE_FOV).eye, target } : null);
+  const aim = $derived.by(() => {
+    if (!cam || !target) return null;
+    const { eye, target: at } = webEye(cam, target, WEB_CUBE_FOV);
+    return { eye, target: at, about: target };
+  });
 </script>
 
 {#if cube}

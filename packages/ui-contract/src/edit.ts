@@ -9,6 +9,9 @@ import type { IntentResult, ViewSession } from "./session.ts";
 import type { Intent } from "./intent.ts";
 import { deskTries } from "./desk.ts";
 
+/** When an edit takes hold, years: the time in view. One place says so, so an edit and its undo always agree. */
+export const editedAt = (ws: Pick<Workspace, "now_yr">): number => ws.now_yr;
+
 /**
  * Where a typed value goes: a fact read back from the universe is held at its kernel field in SI (SceneFact.kernel),
  * so the value sent is scaled there; the fixture's own facts take the value as typed, at their own field.
@@ -46,7 +49,7 @@ async function sendEdit(
   ws: Workspace,
   change: { address: string; field: string; value: Json; display: string; before: { value: Json; display: string } },
 ): Promise<IntentResult> {
-  const intent = { kind: "set_value" as const, address: change.address, field: change.field, value: change.value, at_yr: ws.now_yr };
+  const intent = { kind: "set_value" as const, address: change.address, field: change.field, value: change.value, at_yr: editedAt(ws) };
   // A what-if branch is open: the edit goes to it, and the main line does not move.
   const b = ws.branch;
   if (b) {
@@ -73,10 +76,10 @@ async function reverse(session: ViewSession, ws: Workspace, from: "undo" | "redo
   // A paste or a cut is kept as the presence of its top bodies: taking it back withdraws them, or brings them back.
   const r =
     e.field === FIELDS
-      ? await session.send({ kind: "set_values", edits: Object.entries(e.before.value as Record<string, Json>).map(([k, value]) => ({ ...splitKey(k, e.address), value })), at_yr: ws.now_yr })
+      ? await session.send({ kind: "set_values", edits: Object.entries(e.before.value as Record<string, Json>).map(([k, value]) => ({ ...splitKey(k, e.address), value })), at_yr: editedAt(ws) })
       : e.field === PRESENCE
-      ? await sendAll(session, (e.before.value as string[] | null) ? (e.before.value as string[]).map((a) => ({ kind: "restore" as const, address: a, at_yr: ws.now_yr })) : (e.after.value as string[]).map((a) => ({ kind: "withdraw" as const, address: a, at_yr: ws.now_yr })))
-      : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: ws.now_yr });
+      ? await sendAll(session, (e.before.value as string[] | null) ? (e.before.value as string[]).map((a) => ({ kind: "restore" as const, address: a, at_yr: editedAt(ws) })) : (e.after.value as string[]).map((a) => ({ kind: "withdraw" as const, address: a, at_yr: editedAt(ws) })))
+      : await session.send({ kind: "set_value", address: e.address, field: e.field, value: e.before.value, at_yr: editedAt(ws) });
   if (r.status === "applied") {
     stack.pop();
     const back: AppliedEdit = { address: e.address, field: e.field, before: e.after, after: e.before, event_id: r.event_id };
@@ -118,7 +121,7 @@ export async function commitFields(
   if (b) {
     let last: IntentResult = { status: "refused", reason: "nothing to send" };
     for (const e of change.edits) {
-      last = await session.branchSend(b.id, { kind: "set_value", address: at(e), field: e.field, value: e.value, at_yr: ws.now_yr });
+      last = await session.branchSend(b.id, { kind: "set_value", address: at(e), field: e.field, value: e.value, at_yr: editedAt(ws) });
       if (last.status !== "applied") return last;
       b.edits.push({ address: at(e), field: e.field, before: { value: e.before, display: "" }, after: { value: e.value, display: change.display }, event_id: last.event_id });
       b.applied[`${at(e)}#${e.field}`] = { value: e.value, display: change.display, event_id: last.event_id };
@@ -126,7 +129,7 @@ export async function commitFields(
     ws.revision += 1;
     return last;
   }
-  const r = await session.send({ kind: "set_values", edits: change.edits.map((e) => ({ address: at(e), field: e.field, value: e.value })), at_yr: ws.now_yr, ...(change.evidence ? { evidence: change.evidence } : {}), ...(change.source ? { source: change.source } : {}) });
+  const r = await session.send({ kind: "set_values", edits: change.edits.map((e) => ({ address: at(e), field: e.field, value: e.value })), at_yr: editedAt(ws), ...(change.evidence ? { evidence: change.evidence } : {}), ...(change.source ? { source: change.source } : {}) });
   if (r.status === "applied") {
     const rec = (k: "before" | "value") => Object.fromEntries(change.edits.map((e) => [`${at(e)}#${e.field}`, e[k]])) as Record<string, Json>;
     ws.noteApplied({ address: change.address, field: FIELDS, before: { value: rec("before"), display: change.before_display }, after: { value: rec("value"), display: change.display }, event_id: r.event_id });
@@ -158,7 +161,7 @@ export async function placeBodies(
   const possible = p.edits.filter((e) => !e.impossible);
   const impossible = p.edits.filter((e) => e.impossible);
   const extra = { ...(p.evidence ? { evidence: p.evidence } : {}), ...(p.source ? { source: p.source } : {}) };
-  const batches: Intent[] = [possible, impossible].filter((b) => b.length).map((edits) => ({ kind: "set_values" as const, edits, at_yr: ws.now_yr, ...(edits === possible ? extra : {}) }));
+  const batches: Intent[] = [possible, impossible].filter((b) => b.length).map((edits) => ({ kind: "set_values" as const, edits, at_yr: editedAt(ws), ...(edits === possible ? extra : {}) }));
   const r = await sendAll(session, batches);
   if (r.status === "applied") ws.noteApplied({ address: p.roots[0]!, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: p.roots, display: p.words }, event_id: r.event_id });
   return r;
@@ -167,7 +170,7 @@ export async function placeBodies(
 /** Take bodies out (a cut), as one entry on the undo stack; Undo brings them back with every fact they had. */
 export async function withdrawBodies(session: ViewSession, ws: Workspace, p: { roots: string[]; words: string }): Promise<IntentResult> {
   if (ws.branch) return { status: "refused", reason: "a what-if takes value edits only: keep it or throw it away, then cut" };
-  const r = await sendAll(session, p.roots.map((a) => ({ kind: "withdraw" as const, address: a, at_yr: ws.now_yr })));
+  const r = await sendAll(session, p.roots.map((a) => ({ kind: "withdraw" as const, address: a, at_yr: editedAt(ws) })));
   if (r.status === "applied") ws.noteApplied({ address: p.roots[0]!, field: PRESENCE, before: { value: p.roots, display: p.words }, after: { value: null, display: "not here" }, event_id: r.event_id });
   return r;
 }
@@ -182,7 +185,7 @@ export async function openWhatIf(session: ViewSession, ws: Workspace, label: str
   if (ws.branch) return "A what-if is already open: keep it or throw it away first.";
   const r = await session.openBranch(label);
   if (!r.ok) return r.message;
-  ws.branch = { id: r.branch, label, from_yr: ws.now_yr, edits: [], applied: {} };
+  ws.branch = { id: r.branch, label, from_yr: editedAt(ws), edits: [], applied: {} };
   ws.revision += 1;
   return null;
 }

@@ -441,3 +441,7 @@ sse.weather.plume_count | formula | yes | internal_flux body.internal_heat_flux 
 sse.weather.skin_temperature | formula | yes | heat_out weather.heat_out [kg s^-3] | skin_temperature atmosphere.skin_temperature [K]
 sse.weather.stir_horizon | formula | yes | strain weather.strain_rate [s^-1], renewal weather.renewal_time [s], doublings weather.doublings [1] | horizon weather.stir_horizon [s]
 sse.weather.torn_by_shear | formula | yes | band_vorticity weather.band_vorticity [s^-1], core_vorticity weather.core_vorticity [s^-1] | aspect weather.vortex_aspect [1], torn weather.torn [1], life weather.tear_time [s]
+sse.web.gas_pressure_mark | formula | yes | web.gas_mass web.gas_mass [kg], web.gas_temperature web.gas_temperature [K] | web.pressure_mark web.pressure_mark [m^2]
+sse.web.gas_temperature | formula | yes | web.density_ratio web.density_ratio [1] | web.gas_temperature web.gas_temperature [K]
+sse.web.halo_gas_temperature | formula | yes | web.halo_mass web.halo_mass [kg], web.expansion_rate web.expansion_rate [s^-1] | web.gas_temperature web.gas_temperature [K]
+sse.web.held_growth | formula | yes | web.linear_growth web.linear_growth [1], web.octave_spread web.octave_spread [1] | web.held_growth web.held_growth [1]

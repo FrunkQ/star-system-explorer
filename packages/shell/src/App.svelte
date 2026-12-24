@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { splitApproach, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -608,13 +608,15 @@
   // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
-  type JourneyGoes = { to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
+  type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
     const sys = pl?.system || system;
-    return { to, system: sys, handover: !!sys && rungRank(to) > rungRank("galaxy") };
+    return { to, system: sys, world: pl?.world ?? null, handover: !!sys && rungRank(to) > rungRank("galaxy"), approach: { ...ZOOM_IN_FROM, ...myZoom(), ...splitApproach(hash).approach } };
   }
+  /** The viewer's own zoom goes as they last had it: straight or cinematic, the destination marked or not (GZM1). */
+  const myZoom = (): Pick<Approach, "path" | "mark"> => ({ ...(loadPref("zoom.path") === "cinematic" ? { path: "cinematic" as const } : {}), ...(loadPref("zoom.mark") === "0" ? { mark: false } : {}) });
   // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after. A
   // postcard's journey (TL4) carries the card, its way of arriving and the chart room's levels below the galaxy.
   let journeyGoes = $state.raw<JourneyGoes | null>(null);
@@ -624,7 +626,7 @@
     // in front, instead of fading from the whole galaxy straight onto the system (eight factors of ten in one fade).
     // Only when the place in front is below the galaxy (the link's place, as before); above it the journey ends there.
     const goes = journeyFor(location.hash, viewing?.system || scene.system || "");
-    if (goes.handover && !travel({ ...recNow(), travel: { ...ZOOM_IN_FROM, from: "web" } })) return;
+    if (goes.handover && !travel({ ...recNow(), travel: { ...ZOOM_IN_FROM, ...myZoom(), from: "web" } })) return;
     journeyGoes = goes;
     journeyOpen = true;
   }
@@ -658,7 +660,7 @@
       from = other.scope === card.scope && rungRank(r) < rungRank(end) ? r : "system";
     } else from = t.from;
     if (rungRank(from) >= rungRank(end)) return cut();
-    journeyGoes = { to: end, system: card.scope, handover: false, card, approach: { ...t, from }, room: cardRoom(card) };
+    journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card) };
     rideAfter = rides ? card : null;
     journeyOpen = true;
   }
@@ -758,6 +760,14 @@
       finish() {
         // The card exactly: its own record, camera and all, as Go there without a journey.
         go(card);
+      },
+      box() {
+        // The biggest picture of the screen in front.
+        const all = [...document.querySelectorAll<HTMLCanvasElement>(".app canvas")].filter((c) => c.checkVisibility?.() ?? true).map((c) => c.getBoundingClientRect());
+        const r = all.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        if (!r || !(r.height > 0)) return null;
+        const c = port?.centre?.() ?? [0.5, 0.5];
+        return { x: r.left, y: r.top, w: r.width, h: r.height, at: [r.left + c[0] * r.width, r.top + c[1] * r.height] };
       },
       widest(r) {
         return screenOf(r) === screen && port ? (port.widths?.()?.widest_m ?? null) : null;
@@ -1871,6 +1881,20 @@
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
   // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
   const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
+  // What it travels to, as the GM knows it: read off the scene once the room is on its system (GZM1).
+  const journeyDest = $derived.by(() => {
+    const j = journeyNow;
+    if (!journeyOpen || !j.system) return null;
+    const here = scene.system === j.system ? scene : null;
+    const title = here?.title ?? adoptedSystems.find((x) => x.system === j.system)?.title ?? "";
+    const w = j.world ? here?.subjects.find((x) => x.address === j.world) : undefined;
+    if (w) {
+      const r = w.facts.map((f) => (f.kernel ? { field: f.kernel.field, value: typeof f.value === "number" ? f.value * f.kernel.per_unit : f.value } : factOfSceneField(f.field, f.value))).find((f) => f.field === "body.radius")?.value;
+      return { name: w.label, within: title === w.label ? "" : title, size_m: typeof r === "number" ? 2 * r : null };
+    }
+    const far = Math.max(0, ...(here?.subjects.filter((x) => x.orbit && !x.band_au).map((x) => x.orbit!.a_au) ?? []));
+    return { name: title || j.card?.name || "The system", size_m: far > 0 ? 2 * far * AU_M : null };
+  });
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
   let viewingSpec = $state<SystemSpec | null>(null);
@@ -1886,6 +1910,24 @@
   // Above a system, the scale's own view says which place is in view and what is nested below it (an "sse:place" event,
   // ui-contract place-event.ts): the latest word from each scale names its step and fills the Below list.
   let notes = $state<Partial<Record<PlaceScale, PlaceNote>>>({});
+  // A galaxy named from another level's screen, or its name undone there: its step keeps up (GZM1).
+  $effect(() => {
+    void status.hash;
+    const s = session;
+    const id = untrack(() => notes.galaxy?.id);
+    if (!s || !id || (id !== "home" && !isGalaxy(id))) return;
+    void (async () => {
+      const names = await s.galaxyNames();
+      // With nothing named, home is only ever "Our galaxy": no search for it.
+      const h = id === "home" && !Object.keys(names).length ? null : await s.homeGalaxy();
+      const home = !h ? id : h.ok ? h.home.halo : null;
+      const address = id === "home" ? home : id;
+      const now = notes.galaxy;
+      if (!address || now?.id !== id) return;
+      const name = galaxyLabel(address, names, home);
+      if (now.name !== name) notes = { ...notes, galaxy: { ...now, name } };
+    })();
+  });
   const UPPER: readonly PlaceScale[] = ["web", "cluster", "galaxy"];
   const noteId = (scale: RailScale) => (UPPER.includes(scale as PlaceScale) ? notes[scale as PlaceScale]?.id : undefined);
   // On the Land screen the place carries the landing being chosen (LR5b): its site, quick hour and lander, so the
@@ -3124,7 +3166,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} goes={journeyDest} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}

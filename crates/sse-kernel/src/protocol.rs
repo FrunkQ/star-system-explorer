@@ -2866,7 +2866,10 @@ pub enum Request {
     /// from the pack's web light floor up that started inside it, moved by
     /// the same step, each with its G3 galaxy's stars and star formation
     /// then; ask for the parcels and the galaxies apart so the parcels show
-    /// first. Read only.
+    /// first. With `strands: true` the cube keeps every strand its parcels
+    /// can show (V9w6): n 8 to 128, places and crowding packed as bytes, and
+    /// the gas's temperature and pressure mark tabled; with `haloes` too, the
+    /// galaxies are moved onto those strands. Read only.
     #[op(
         medium,
         reads,
@@ -2880,6 +2883,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         haloes: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        strands: Option<bool>,
         /// With `haloes`: the smallest halo drawn, solar masses (never below
         /// the pack's floor), so a bigger cube can keep to the brighter ones.
         #[serde(default)]
@@ -5760,6 +5766,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         audience: Option<String>,
+        /// Also every typed common name on a thing of these kinds (the
+        /// address's own kind: `halo`, `prog`) at `address` or beneath, as
+        /// `typed`: the galaxies' given names in one ask (GZM1). The game
+        /// master's only.
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
     },
     /// Set the scheme that names `layer` at `address` and beneath (only
     /// things of `kind`, when given), from `at_s` on (design 4.3). No
@@ -7831,7 +7844,7 @@ pub enum Response {
     /// `name_sample`: `{scheme, kind, layer, count, digest, names: [...],
     /// avoid_hits}`, each name with its form, faces and parts.
     /// `read_names`: `{address, kind, names: [{layer, text, source, scheme,
-    /// named, original}]}`.
+    /// named, original}], typed?: [{address, text}]}`.
     /// `pack_reports`: `[{pack, version, licence, sources, fudges: [{id, what,
     /// stands_in_for, replace_with?, flows, source?, from, number?}],
     /// reproduction: [{name, source, where?, flow, pass, rows: [{kind, unit?,

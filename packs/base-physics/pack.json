@@ -54764,6 +54764,607 @@
         ],
         "family": "sse.galaxy",
         "format": "sse.formulas/1"
+      },
+      {
+        "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+        "atoms": [
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 1.0,
+                  "L": 1.0,
+                  "d": 1.0,
+                  "s": 0.3,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 1.0,
+                  "L": 1.0,
+                  "d": 0.3846153846153846,
+                  "s": 2.6,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 0.3,
+                  "L": 1.0,
+                  "d": 0.3,
+                  "s": 2.6,
+                  "tolerance": 1e-6
+                },
+                {
+                  "D": 0.3,
+                  "L": 1.0,
+                  "d": 0.24390243902439027,
+                  "s": 4.1,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Small clumps of matter fell together first. Once a clump has fallen together it stops: it does not fly out the other side. So the smallest strands are held at the moment they formed, while the biggest are still growing.",
+                "science": "A Zel'dovich step carries matter by D times the starting pull. Past a spread of about one, paths cross and the plain step smears what should stay bound. Each octave is therefore grown only until the spread down to its size reaches the limit. It is a halted step, not a simulation: strands have the right places and sizes, not their true inner profiles."
+              },
+              "formula": "d = min(D, L / max(s, 1 / 10^12))",
+              "inputs": {
+                "D": {
+                  "kind": "web.linear_growth",
+                  "name": "growth of small ripples since the start: 1 is today",
+                  "unit": "1"
+                },
+                "L": {
+                  "kind": "model.collapse_spread",
+                  "name": "spread at which this size has collapsed",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "web.octave_spread",
+                  "name": "spread of density today, down to this size, if ripples only grew evenly",
+                  "unit": "1"
+                }
+              },
+              "name": "How far structures of one size have carried matter",
+              "outputs": {
+                "d": {
+                  "kind": "web.held_growth",
+                  "name": "growth this size carries matter by",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/260.4.765",
+                "text": "Coles, Melott and Shandarin 1993, MNRAS 260, 765; Kitaura and Heß 2013, MNRAS 435, L78",
+                "where": "the truncation at a spread of about one; why small scales need a halted collapse"
+              }
+            },
+            "id": "sse.web.held_growth",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "web.linear_growth"
+              },
+              {
+                "letter": "s",
+                "port": "web.octave_spread"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "web.held_growth"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.0,
+                "description": "the spread of density at which structure of a size has collapsed and stops carrying matter on (Coles et al. 1993: about 1)",
+                "letter": "L",
+                "param": "collapse_spread",
+                "range": [
+                  0.5,
+                  2.0
+                ]
+              }
+            ],
+            "references": [
+              "Coles, P., Melott, A. L. and Shandarin, S. F. 1993, MNRAS 260, 765: testing approximations for non-linear gravitational clustering; the Zel'dovich step works best where the field's spread is about one. doi:10.1093/mnras/260.4.765",
+              "Kitaura, F.-S. and Heß, S. 2013, MNRAS 435, L78: cosmological structure formation with augmented Lagrangian perturbation theory; the plain step fails on small scales where paths cross, so the short-range field needs a collapse that stops. doi:10.1093/mnrasl/slt101"
+            ],
+            "shown": "d = min(D, L / σ)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 2580.8615404180746,
+                  "T0": 10000.0,
+                  "Tw": 50118.72336272725,
+                  "g": 1.7,
+                  "hi": 10000000.0,
+                  "lo": 100000.0,
+                  "tolerance": 1e-6,
+                  "x": 0.1
+                },
+                {
+                  "T": 10000.0,
+                  "T0": 10000.0,
+                  "Tw": 50118.72336272725,
+                  "g": 1.7,
+                  "hi": 10000000.0,
+                  "lo": 100000.0,
+                  "tolerance": 1e-6,
+                  "x": 1.0
+                },
+                {
+                  "T": 501187.23362727254,
+                  "T0": 10000.0,
+                  "Tw": 50118.72336272725,
+                  "g": 1.7,
+                  "hi": 10000000.0,
+                  "lo": 100000.0,
+                  "tolerance": 1e-6,
+                  "x": 10.0
+                },
+                {
+                  "T": 5011872.336272725,
+                  "T0": 10000.0,
+                  "Tw": 50118.72336272725,
+                  "g": 1.7,
+                  "hi": 10000000.0,
+                  "lo": 100000.0,
+                  "tolerance": 1e-6,
+                  "x": 100.0
+                },
+                {
+                  "T": 10000000.0,
+                  "T0": 10000.0,
+                  "Tw": 50118.72336272725,
+                  "g": 1.7,
+                  "hi": 10000000.0,
+                  "lo": 100000.0,
+                  "tolerance": 1e-6,
+                  "x": 1000.0
+                }
+              ],
+              "explain": {
+                "curious": "Gas falling onto a strand of the web crashes into what is already there and heats up, to hundreds of thousands of degrees. Out in the voids nothing crashes, and the gas is only as warm as faint starlight keeps it.",
+                "science": "Two branches measured in six hydrodynamic simulations at redshift 0: shocked warm-hot gas on a line of constant temperature over density, and photoheated gas on its equation of state. Real gas at one density has a wide range of temperatures; this is the middle of it, and today's at every time."
+              },
+              "formula": "w = Tw * x\nT = if w > lo then min(w, hi) else T0 * max(x, 1 / 10^6)^(1 / g)",
+              "inputs": {
+                "T0": {
+                  "kind": "model.mean_temperature",
+                  "name": "temperature of gas at the mean density",
+                  "unit": "K"
+                },
+                "Tw": {
+                  "kind": "model.shocked_temperature",
+                  "name": "temperature over density in the shocked gas",
+                  "unit": "K"
+                },
+                "g": {
+                  "kind": "model.diffuse_power",
+                  "name": "density goes as temperature to this power in the diffuse gas",
+                  "unit": "1"
+                },
+                "hi": {
+                  "kind": "model.shocked_to",
+                  "name": "hottest shocked gas",
+                  "unit": "K"
+                },
+                "lo": {
+                  "kind": "model.shocked_from",
+                  "name": "coolest shocked gas",
+                  "unit": "K"
+                },
+                "x": {
+                  "kind": "web.density_ratio",
+                  "name": "density over the universe's mean",
+                  "unit": "1"
+                }
+              },
+              "name": "How hot the gas between galaxies is",
+              "outputs": {
+                "T": {
+                  "kind": "web.gas_temperature",
+                  "name": "temperature of the gas",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1086/320548",
+                "text": "Davé et al. 2001, ApJ 552, 473",
+                "where": "figure 6 and the relations fitted through it"
+              }
+            },
+            "id": "sse.web.gas_temperature",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "web.density_ratio"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "web.gas_temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 10000.0,
+                "description": "gas at the mean density, kept warm by starlight and quasars, K (Hui and Gnedin 1997)",
+                "letter": "T0",
+                "param": "mean_temperature",
+                "range": [
+                  3000.0,
+                  30000.0
+                ]
+              },
+              {
+                "default": 1.7,
+                "description": "density goes as temperature to this power in the cool diffuse gas (Davé et al. 2001)",
+                "letter": "g",
+                "param": "diffuse_power",
+                "range": [
+                  1.4,
+                  2.6
+                ]
+              },
+              {
+                "default": 50118.72336272725,
+                "description": "warm-hot gas: its temperature over its density, K (Davé et al. 2001)",
+                "letter": "Tw",
+                "param": "shocked_temperature",
+                "range": [
+                  20000.0,
+                  120000.0
+                ]
+              },
+              {
+                "default": 100000.0,
+                "description": "the coolest warm-hot gas, K",
+                "letter": "lo",
+                "param": "shocked_from",
+                "range": [
+                  50000.0,
+                  200000.0
+                ]
+              },
+              {
+                "default": 10000000.0,
+                "description": "the hottest warm-hot gas, K",
+                "letter": "hi",
+                "param": "shocked_to",
+                "range": [
+                  5000000.0,
+                  20000000.0
+                ]
+              }
+            ],
+            "references": [
+              "Davé, R. et al. 2001, ApJ 552, 473: baryons in the warm-hot intergalactic medium; figure 6, gas between 10⁵ and 10⁷ K follows density/mean = T/10^4.7 K, and cooler diffuse gas density ∝ T^1.7. doi:10.1086/320548",
+              "Hui, L. and Gnedin, N. Y. 1997, MNRAS 292, 27: equation of state of the photoionized intergalactic medium; about 10⁴ K at the mean density. doi:10.1093/mnras/292.1.27"
+            ],
+            "shown": "T = 10^4.7 K × ρ/ρ̄ in shocked gas, 10⁴ K (ρ/ρ̄)^(1/1.7) in the voids",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "G": "sheet/G",
+              "k": "sheet/k_B",
+              "mp": "sheet/m_p"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 2.184e-18,
+                  "M": 1.98840987e+41,
+                  "Ms": 1.98840987e+42,
+                  "T": 10000.0,
+                  "Tc": 10000.0,
+                  "f": 10.0,
+                  "tolerance": 1e-6,
+                  "u": 0.59
+                },
+                {
+                  "H": 2.184e-18,
+                  "M": 1.9884098700000002e+43,
+                  "Ms": 1.98840987e+42,
+                  "T": 3372195.1344350604,
+                  "Tc": 10000.0,
+                  "f": 10.0,
+                  "tolerance": 1e-6,
+                  "u": 0.59
+                },
+                {
+                  "H": 2.184e-18,
+                  "M": 1.98840987e+44,
+                  "Ms": 1.98840987e+42,
+                  "T": 15652343.28075712,
+                  "Tc": 10000.0,
+                  "f": 10.0,
+                  "tolerance": 1e-6,
+                  "u": 0.59
+                },
+                {
+                  "H": 2.184e-18,
+                  "M": 1.98840987e+45,
+                  "Ms": 1.98840987e+42,
+                  "T": 72651741.79183625,
+                  "Tc": 10000.0,
+                  "f": 10.0,
+                  "tolerance": 1e-6,
+                  "u": 0.59
+                }
+              ],
+              "explain": {
+                "curious": "In a small halo gas cools as fast as it falls, and goes to make stars. The heavier a cluster, the faster things fall into it, and the hotter the gas becomes when it stops. In the biggest clusters it passes a hundred million degrees and shines in X-rays.",
+                "science": "The virial temperature: thermal energy of the gas matches the depth of the halo's pull, with the halo's edge where it is 200 times the critical density. Below about 10¹² Suns the shock cannot hold and gas streams in cool (Dekel and Birnboim 2006); the change is gradual in truth, sharp here. Cooling at the middle and heating by black holes are left out."
+              },
+              "formula": "v = (f * G * H * M)^(1 / 3)\nT = if M < Ms then Tc else u * mp * v * v / (2 * k)",
+              "inputs": {
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "H": {
+                  "kind": "web.expansion_rate",
+                  "name": "how fast the universe expands then",
+                  "unit": "s-1"
+                },
+                "M": {
+                  "kind": "web.halo_mass",
+                  "name": "mass of the halo",
+                  "unit": "kg"
+                },
+                "Ms": {
+                  "kind": "model.shock_mass",
+                  "name": "smallest halo whose gas is shocked",
+                  "unit": "kg"
+                },
+                "Tc": {
+                  "kind": "model.cool_temperature",
+                  "name": "temperature of gas that stays cool",
+                  "unit": "K"
+                },
+                "f": {
+                  "kind": "model.speed_factor",
+                  "name": "circular speed cubed over G H M",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "mp": {
+                  "kind": "constant.m_p",
+                  "name": "proton mass",
+                  "unit": "kg"
+                },
+                "u": {
+                  "kind": "model.mean_particle",
+                  "name": "mean mass of a gas particle, in protons",
+                  "unit": "1"
+                }
+              },
+              "name": "How hot the gas inside a galaxy's or a cluster's halo is",
+              "outputs": {
+                "T": {
+                  "kind": "web.gas_temperature",
+                  "name": "temperature of the gas",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1016/S0370-1573(01)00019-9",
+                "text": "Barkana and Loeb 2001, Physics Reports 349, 125",
+                "where": "the virial temperature, section 2.3; the shock mass from Dekel and Birnboim 2006, MNRAS 368, 2"
+              }
+            },
+            "id": "sse.web.halo_gas_temperature",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "web.halo_mass"
+              },
+              {
+                "letter": "H",
+                "port": "web.expansion_rate"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "web.gas_temperature"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.59,
+                "description": "mean mass of a particle of fully ionised gas, in protons",
+                "letter": "u",
+                "param": "mean_particle",
+                "range": [
+                  0.55,
+                  0.65
+                ]
+              },
+              {
+                "default": 10.0,
+                "description": "v³ = f G H M: 10 for a halo 200 times the critical density",
+                "letter": "f",
+                "param": "speed_factor",
+                "range": [
+                  7.0,
+                  12.0
+                ]
+              },
+              {
+                "default": 1.98840987e+42,
+                "description": "smallest halo whose gas is heated by its fall, kg (Dekel and Birnboim 2006: about 10¹² Suns)",
+                "letter": "Ms",
+                "param": "shock_mass",
+                "range": [
+                  5.96522961e+41,
+                  5.96522961e+42
+                ]
+              },
+              {
+                "default": 10000.0,
+                "description": "gas in smaller haloes, which cools as fast as it falls, K",
+                "letter": "Tc",
+                "param": "cool_temperature",
+                "range": [
+                  8000.0,
+                  30000.0
+                ]
+              }
+            ],
+            "references": [
+              "Barkana, R. and Loeb, A. 2001, Physics Reports 349, 125: in the beginning, the first sources of light and the reionization of the universe; T = μ m_p V_c²/(2 k). doi:10.1016/S0370-1573(01)00019-9",
+              "Dekel, A. and Birnboim, Y. 2006, MNRAS 368, 2: galaxy bimodality due to cold flows and shock heating; gas falling into haloes below about 10¹² M☉ stays cool, above it is shocked to the halo's own temperature. doi:10.1111/j.1365-2966.2006.10145.x"
+            ],
+            "shown": "k T = μ m_p v²/2 with v³ = 10 G H M, above the shock mass",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "c": "sheet/c",
+              "k": "sheet/k_B",
+              "me": "sheet/m_e",
+              "mp": "sheet/m_p",
+              "st": "sheet/sigma_T"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 1e+44,
+                  "T": 100000000.0,
+                  "X": 0.76,
+                  "Y": 5.902281988426631e+40,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 1e+42,
+                  "T": 3000000.0,
+                  "X": 0.76,
+                  "Y": 1.7706845965279895e+37,
+                  "tolerance": 1e-6
+                },
+                {
+                  "M": 1e+40,
+                  "T": 100000.0,
+                  "X": 0.76,
+                  "Y": 5.902281988426632e+33,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "The gas between galaxies is far too thin to see. But light left over from the Big Bang gains a little energy crossing it, more where the gas is hot and thick. Telescopes measure that change, and it draws a map of the gas.",
+                "science": "The thermal Sunyaev-Zel'dovich effect: y = ∫ σ_T n_e k T/(m_e c²) dl along the line of sight. Summed over area, a lump of gas counts its electrons times their temperature. It measures the gas's pressure, not its glow."
+              },
+              "formula": "Ne = M * (1 + X) / (2 * mp)\nY = st * Ne * k * T / (me * c * c)",
+              "inputs": {
+                "M": {
+                  "kind": "web.gas_mass",
+                  "name": "mass of the gas",
+                  "unit": "kg"
+                },
+                "T": {
+                  "kind": "web.gas_temperature",
+                  "name": "its temperature",
+                  "unit": "K"
+                },
+                "X": {
+                  "kind": "model.hydrogen_share",
+                  "name": "hydrogen's share of the gas by mass",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "me": {
+                  "kind": "constant.m_e",
+                  "name": "electron mass",
+                  "unit": "kg"
+                },
+                "mp": {
+                  "kind": "constant.m_p",
+                  "name": "proton mass",
+                  "unit": "kg"
+                },
+                "st": {
+                  "kind": "constant.sigma_T",
+                  "name": "Thomson cross-section",
+                  "unit": "m2"
+                }
+              },
+              "name": "How strongly hot gas marks the oldest light passing through it",
+              "outputs": {
+                "Y": {
+                  "kind": "web.pressure_mark",
+                  "name": "the mark summed over the sky it covers: spread over an area it is y, the share by which light is lifted",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "doi": "10.1146/annurev.astro.40.060401.093803",
+                "text": "Carlstrom, Holder and Reese 2002, ARA&A 40, 643",
+                "where": "equation for the Compton y and its sum over a cluster"
+              }
+            },
+            "id": "sse.web.gas_pressure_mark",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "web.gas_mass"
+              },
+              {
+                "letter": "T",
+                "port": "web.gas_temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "Y",
+                "port": "web.pressure_mark"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.76,
+                "description": "hydrogen's share of the gas by mass, all of it ionised",
+                "letter": "X",
+                "param": "hydrogen_share",
+                "range": [
+                  0.7,
+                  0.77
+                ]
+              }
+            ],
+            "references": [
+              "Carlstrom, J. E., Holder, G. P. and Reese, E. D. 2002, ARA&A 40, 643: cosmology with the Sunyaev-Zel'dovich effect; y = ∫ n_e (k T_e / m_e c²) σ_T dl. doi:10.1146/annurev.astro.40.060401.093803"
+            ],
+            "shown": "Y = σ_T N_e k T / (m_e c²)",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.web",
+        "format": "sse.formulas/1"
       }
     ],
     "quantity_kinds": [
@@ -71371,6 +71972,132 @@
           0
         ],
         "id": "weather.wind_speed_10m",
+        "range": null
+      },
+      {
+        "description": "density at a place in the cosmic web over the universe's mean",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.density_ratio",
+        "range": null
+      },
+      {
+        "description": "how fast the universe expands at a time",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.expansion_rate",
+        "range": null
+      },
+      {
+        "description": "mass of a lump of gas in the cosmic web or a halo",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.gas_mass",
+        "range": null
+      },
+      {
+        "description": "temperature of the gas in the cosmic web or a halo",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "web.gas_temperature",
+        "range": null
+      },
+      {
+        "description": "mass of a halo of dark matter and gas",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.halo_mass",
+        "range": null
+      },
+      {
+        "description": "growth by which structure of one size has carried matter, held where it collapsed",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.held_growth",
+        "range": null
+      },
+      {
+        "description": "how much the universe's small ripples have grown since the start: 1 is today",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.linear_growth",
+        "range": null
+      },
+      {
+        "description": "spread of density today down to one size of structure, if ripples only grew evenly",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.octave_spread",
+        "range": null
+      },
+      {
+        "description": "how strongly a lump of hot gas marks the oldest light behind it, summed over the area it covers",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.pressure_mark",
         "range": null
       },
       {

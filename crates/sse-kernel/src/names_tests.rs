@@ -269,6 +269,79 @@ fn each_seat_sees_only_the_names_it_knows() {
         .any(|f| f.starts_with("naming.") || f.starts_with("names.")));
 }
 
+/// GZM1: a galaxy is named as a world is, by its address, and every given
+/// name comes back in one ask; no galaxy changes for having a name.
+#[test]
+fn galaxies_are_named_like_worlds_and_read_back_in_one_ask() {
+    let mut k = campaign();
+    let home = |k: &mut crate::Kernel| {
+        let h = send(k, serde_json::json!({"op": "home_galaxy"}));
+        assert_eq!(h["type"], "home_galaxy", "{h}");
+        let cell = send(
+            k,
+            serde_json::json!({"op": "halo_cell", "cell": h["home"]["cell"], "min_mass_msun": 1.0e11}),
+        );
+        (h, cell)
+    };
+    let before = home(&mut k);
+    let halo = before.0["home"]["halo"].as_str().unwrap().to_string();
+    let other = "u:home/cell:1.0.0/halo:3";
+    let satellite = format!("{halo}/prog:2");
+    let given = |k: &mut crate::Kernel, aud: Option<&str>| {
+        let mut ask =
+            serde_json::json!({"op": "read_names", "address": "u:home", "kinds": ["halo", "prog"]});
+        if let Some(a) = aud {
+            ask["audience"] = a.into();
+        }
+        let r = send(k, ask);
+        assert_eq!(r["type"], "names", "{r}");
+        r["value"]["typed"].clone()
+    };
+    assert_eq!(given(&mut k, None), serde_json::json!([]));
+    for (a, text) in [
+        (halo.as_str(), "The Long River"),
+        (other, "Ember"),
+        (satellite.as_str(), "Little Sister"),
+        // A world's own name is not a galaxy's.
+        (P3, "Haven"),
+    ] {
+        ok(send(
+            &mut k,
+            serde_json::json!({"op": "rename", "address": a, "text": text, "at_s": 0}),
+        ));
+    }
+    let all = given(&mut k, None);
+    let pairs: BTreeMap<&str, &str> = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| (x["address"].as_str().unwrap(), x["text"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        pairs,
+        BTreeMap::from([
+            (halo.as_str(), "The Long River"),
+            (other, "Ember"),
+            (satellite.as_str(), "Little Sister"),
+        ])
+    );
+    assert_eq!(names_of(&mut k, &halo, None)["common"], "The Long River");
+    // A seat is not told them, and a plain ask answers as it always did.
+    assert!(given(&mut k, Some("near")).is_null());
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op": "read_names", "address": halo}),
+    );
+    assert!(plain["value"].get("typed").is_none(), "{plain}");
+    assert_eq!(home(&mut k), before, "a name moved a galaxy");
+    // Put back: the name is gone.
+    ok(send(
+        &mut k,
+        serde_json::json!({"op": "rename", "address": other, "at_s": 0}),
+    ));
+    assert_eq!(given(&mut k, None).as_array().unwrap().len(), 2);
+}
+
 #[test]
 fn names_read_back_the_same_after_replay() {
     let read = || {

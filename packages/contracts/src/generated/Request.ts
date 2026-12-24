@@ -349,7 +349,7 @@ at_s?: number,
 /**
  * History edits to preview, as `galaxy_chart` takes them.
  */
-edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, 
+edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, strands?: boolean, 
 /**
  * With `haloes`: the smallest halo drawn, solar masses (never below
  * the pack's floor), so a bigger cube can keep to the brighter ones.
@@ -600,7 +600,14 @@ parent?: string,
 /**
  * Facts as words, for forms that read them (`colour`: `red`).
  */
-facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, 
+facts?: { [key in string]: string }, } | { "op": "read_names", address: string, at_s?: bigint, audience?: string, 
+/**
+ * Also every typed common name on a thing of these kinds (the
+ * address's own kind: `halo`, `prog`) at `address` or beneath, as
+ * `typed`: the galaxies' given names in one ask (GZM1). The game
+ * master's only.
+ */
+kinds?: Array<string>, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, 
 /**
  * RB7: as `derive`, read at the campaign's now.
  */

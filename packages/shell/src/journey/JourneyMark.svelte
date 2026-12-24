@@ -1,0 +1,68 @@
+<!--
+  The mark on a journey's destination (GZM1): a circle of one size on the page with a line to its name, over the place
+  the destination is in the picture, so the eye knows what it is falling towards while it is still a speck. It fades as
+  the destination grows to the circle's own size and is gone once it is bigger (journey-play.ts `markShows`).
+-->
+<script lang="ts">
+  import { MARK_PX } from "../../../ui-contract/src/index.ts";
+  let { x, y, shows, name, within = "", flip = false }: { /** Where, in the page pixels of what holds it. */ x: number; y: number; shows: number; name: string; /** What it lies in, a smaller line. */ within?: string; /** The label on the left, where the right has no room. */ flip?: boolean } = $props();
+  const R = MARK_PX / 2;
+  /** Where the line leaves the circle, and how far out and up the label stands. */
+  const D = R * Math.SQRT1_2;
+  const OUT = 30;
+</script>
+
+{#if shows > 0}
+  <div class="mark" class:flip style:transform="translate({x}px, {y}px)" style:opacity={shows} data-journey-mark={name} data-mark-x={Math.round(x)} data-mark-y={Math.round(y)}>
+    <svg width={2 * MARK_PX} height={2 * MARK_PX} viewBox="{-MARK_PX} {-MARK_PX} {2 * MARK_PX} {2 * MARK_PX}" aria-hidden="true">
+      <circle r={R} />
+      <line x1={flip ? -D : D} y1={-D} x2={flip ? -OUT : OUT} y2={-OUT} />
+    </svg>
+    <p style:--out="{OUT + 4}px"><b>{name}</b>{#if within}<span>{within}</span>{/if}</p>
+  </div>
+{/if}
+
+<style>
+  .mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: 10;
+    pointer-events: none;
+    color: #e8e8e8;
+  }
+  svg {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    filter: drop-shadow(0 0 2px #000);
+  }
+  p {
+    position: absolute;
+    left: var(--out);
+    bottom: calc(var(--out) - 14px);
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-shadow:
+      0 0 3px #000,
+      0 0 3px #000;
+  }
+  .flip p {
+    left: auto;
+    right: var(--out);
+    text-align: right;
+  }
+  span {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+</style>

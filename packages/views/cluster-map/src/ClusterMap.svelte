@@ -10,7 +10,7 @@
   import { untrack } from "svelte";
   import Nearby from "./Nearby.svelte";
   import { CLUSTER_CONTROLS } from "./controls.ts";
-  import { DEFAULT_VIEW, announcePlace, cellHalo, cellId, cellName, hudOn, partShows, viewOptions, type HomeGalaxy, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, announcePlace, canNameGalaxy, cellHalo, cellId, cellName, galaxyLabel, hudOn, nameGalaxy, partShows, viewOptions, type GalaxyNames, type HomeGalaxy, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // A link naming one galaxy opens with it picked (a halo's address); otherwise the GM's pick when it is a galaxy.
@@ -32,6 +32,12 @@
   void untrack(() => ctx.session.homeGalaxy()).then((r) => {
     if (r.ok) home = r.home;
   });
+  // Given names, read again after every change (naming one, undoing it).
+  let given = $state.raw<GalaxyNames>({});
+  $effect(() => {
+    void ctx.workspace.revision;
+    void ctx.session.galaxyNames().then((n) => (given = n));
+  });
   const PLACE_CHILDREN = 24;
   $effect(() => {
     const h = home;
@@ -39,8 +45,8 @@
     void ctx.session.haloCell({ cell: [...h.cell], min_mass_msun: 1e10 }).then((r) => {
       if (!r.ok || !root) return;
       const c = r.cell;
-      const nameOf = (a: string) => (a === h.halo ? "Our galaxy" : (a.split("/").at(-1)?.replace("halo:", "Halo ") ?? a));
-      announcePlace(root, { scale: "cluster", id: cellId(c.index), name: cellName(c.index, c.haloes[0]?.address, h.cell), children: c.haloes.slice(0, PLACE_CHILDREN).map((x) => ({ id: x.address, name: nameOf(x.address) })) });
+      const nameOf = (a: string) => galaxyLabel(a, given, h.halo);
+      announcePlace(root, { scale: "cluster", id: cellId(c.index), name: cellName(c.index, c.haloes[0]?.address, h.cell, given, h.halo), children: c.haloes.slice(0, PLACE_CHILDREN).map((x) => ({ id: x.address, name: nameOf(x.address) })) });
     });
   });
 
@@ -67,6 +73,9 @@
     framed
     {first}
     {homeAt}
+    {given}
+    home={home?.halo ?? null}
+    onname={canNameGalaxy(ctx.session, ctx.workspace) ? (a, t) => nameGalaxy(ctx.session, ctx.workspace, a, t, given, home?.halo ?? null) : undefined}
     readOnly={!!ctx.workspace.desk && !partShows("ruler", ctx.workspace.desk)}
     onframe={(f) => (ctx.workspace.frame = { ...f, home: () => homeAt++ })}
     onchart={chart}

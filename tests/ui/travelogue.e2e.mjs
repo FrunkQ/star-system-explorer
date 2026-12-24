@@ -46,7 +46,12 @@ try {
   // One smooth zoom turns the HUD and words off with it.
   await page.locator("[data-postcard-dial=stops]").selectOption("none");
   assert.ok(await page.locator("[data-postcard-dial=hud]").isDisabled(), "the HUD dial rests with one smooth zoom");
+  assert.equal(await page.locator("[data-postcard-dial=mark]").inputValue(), "off", "and the mark on the destination, which it can still have (GZM1)");
+  assert.ok(await page.locator("[data-postcard-dial=mark]").isEnabled());
   await page.locator("[data-postcard-dial=stops]").selectOption("each");
+  await page.locator("[data-postcard-dial=hud]").selectOption("at_stops");
+  assert.equal(await page.locator("[data-postcard-dial=mark]").inputValue(), "on");
+  assert.equal(await page.locator("[data-postcard-dial=path]").inputValue(), "straight");
   await shot(page, "1-arrive-by");
   // Kept on the card in the campaign, as a travelogue.
   assert.ok(await page.locator("[data-postcard-travelogue]").count(), "the card says it is a travelogue");
@@ -58,7 +63,30 @@ try {
   await page.waitForFunction(() => document.querySelector("[data-journey-go]")?.textContent === "Zoom in", null, { timeout: 60000 });
   assert.equal(await player.getAttribute("data-journey-room"), "system");
   assert.match(decodeURIComponent(await page.evaluate(() => location.hash)), /^#chart\/system\/u:kestrel\/sys:sol/, "the system level is the chart room's own system screen");
+  // The destination marked (GZM1): a circle and its name in the middle of the picture, straight; turned to cinematic the
+  // camera comes round and it leaves the middle once the zoom goes; the HUD switch takes it off and puts it back.
+  const mark = page.locator("[data-journey-mark]");
+  await mark.waitFor({ state: "attached", timeout: 30000 });
+  assert.equal(await mark.getAttribute("data-journey-mark"), "Earth");
+  const at = () => mark.evaluate((m) => [Number(m.dataset.markX), Number(m.dataset.markY)]);
+  const middle = await at();
   await shot(page, "2-system-level");
+  await page.locator("[data-journey-mark-toggle]").click();
+  assert.equal(await mark.count(), 0);
+  await page.locator("[data-journey-mark-toggle]").click();
+  assert.deepEqual(await at(), middle);
+  assert.equal(await page.locator("[data-journey-path]").getAttribute("data-journey-path"), "straight");
+  await page.locator("[data-journey-path]").getByRole("button", { name: "Cinematic" }).click();
+  assert.equal(await page.locator("[data-journey-path]").getAttribute("data-journey-path"), "cinematic");
+  // Every place the mark is drawn from here on.
+  await page.evaluate(() => {
+    window.__marks = [];
+    const look = () => {
+      const m = document.querySelector("[data-journey-mark]");
+      if (m) window.__marks.push([Number(m.dataset.markX), Number(m.dataset.markY)]);
+    };
+    new MutationObserver(look).observe(document.querySelector("[data-journey-player]"), { subtree: true, childList: true, attributes: true, attributeFilter: ["data-mark-x", "data-mark-y"] });
+  });
   await page.keyboard.press("Space");
   const rooms = new Set();
   for (let i = 0; i < 120; i++) {
@@ -72,6 +100,8 @@ try {
   assert.deepEqual([...rooms], ["system", "card"], "the system, then the card's own screen");
   await page.waitForFunction(() => decodeURIComponent(location.hash).startsWith("#chart/world/"), null, { timeout: 30000 });
   await shot(page, "3-ended-on-card");
+  const marks = await page.evaluate(() => window.__marks);
+  assert.ok(marks.some(([x, y]) => Math.hypot(x - middle[0], y - middle[1]) > 15), `the cinematic path carries the mark off the middle (${marks.length} places, middle ${middle})`);
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("travelogue e2e: ok");

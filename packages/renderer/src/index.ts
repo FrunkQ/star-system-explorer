@@ -11,6 +11,7 @@ export { faintLight, longerFor } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
+export { readGas, sliceDepth, strandCloud, strandMeter, WEB_STRANDS, WEB_STRANDS_REFS, type Slab, type StrandCloud, type StrandLayer } from "./web-strands.ts";
 export { lifeSafety, r200Mpc, unitColour, webLensLight, WEB_LENS, WEB_LENS_REFS, type WebLens, type WebLensLight } from "./web-lenses.ts";
 export type { LightCloud } from "./gpu-light-cloud.ts";
 export { NEAR, nearVolumes, widths, type NearVolumes, type VolumeKind } from "./near-volumes.ts";
