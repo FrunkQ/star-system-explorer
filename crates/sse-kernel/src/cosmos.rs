@@ -337,6 +337,9 @@ pub(crate) struct GalaxyAsk<'a> {
     /// UR2: answer the galaxy's light as a scene node at this detail (0 the
     /// summary, 1 with its parts) instead of its chart.
     pub light_detail: Option<u32>,
+    /// GH4b: with the light, the satellites' paths between two times (whole
+    /// seconds from the origin; open ends reach its start and now).
+    pub paths: Option<(Option<i64>, Option<i64>)>,
 }
 
 /// Where a galaxy asked for is to be found.
@@ -757,6 +760,8 @@ pub(crate) struct SceneAsk<'a> {
     pub at_s: Option<i64>,
     pub edits: Option<&'a [sse_cosmos::galaxy::Edit]>,
     pub detail: u32,
+    /// GH4b: the satellites' paths between two times, when asked for.
+    pub paths: Option<(Option<i64>, Option<i64>)>,
 }
 
 /// A galaxy as a scene node: the date comes in seconds on the one time axis
@@ -779,6 +784,7 @@ pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Respon
         edits: a.edits,
         home: a.home,
         light_detail: Some(a.detail),
+        paths: a.paths,
     })
 }
 
@@ -819,7 +825,9 @@ fn galaxy_light_of(
         crate::galaxies::state_at(g, at),
         c.scale_of_time(at).min(1.0),
     );
-    crate::galaxy_light::galaxy_node(crate::galaxy_light::LightAsk {
+    // plumbing: the chart's Gyr and whole seconds, now mapped onto the present.
+    let second = present_s() as f64 / now_gyr()?;
+    let mut node = crate::galaxy_light::galaxy_node(crate::galaxy_light::LightAsk {
         g,
         d: &d,
         at,
@@ -831,7 +839,17 @@ fn galaxy_light_of(
         bulge_half_kpc: s.bulge_a_kpc / cp.galaxy.structure.hernquist_scale.max(1.0e-9),
         halo: &then,
         detail,
-    })
+    })?;
+    if let Some((from, to)) = a.paths {
+        let gyr = |s: i64| (s as f64 / second).clamp(g.t_start_gyr, now);
+        let (from, to) = (from.map_or(g.t_start_gyr, gyr), to.map_or(now, gyr));
+        if to < from {
+            return Err(err("bad_request", "paths_to_s is before paths_from_s"));
+        }
+        let seconds = |t: f64| (t * second).round() as i64;
+        node["paths"] = crate::galaxy_light::satellite_tracks(g, from, to, &seconds);
+    }
+    Ok(node)
 }
 
 fn galaxy_chart_of(

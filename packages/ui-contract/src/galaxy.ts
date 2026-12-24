@@ -181,13 +181,44 @@ export interface GasGlow {
 export type GalaxyLightPart =
   | { part: "ring"; index: number; inner_kpc: number; outer_kpc: number; tau_v: number; metal_ratio: number; young: LightPart; old: LightPart; glow?: GasGlow }
   | { part: "bulge"; half_kpc: number; light: LightPart }
-  /** What a torn satellite lost: its light per M☉, and blobs `[x, y, z, cxx, cyy, czz, cxy, cxz, cyz, stars]` (kpc, kpc², M☉). */
-  | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][] }
+  /** What a torn satellite lost, one part for each kind of shape it is in now: its light per M☉, and blobs `[x, y, z, cxx,
+   * cyy, czz, cxy, cxz, cyz, stars, strand, along]` (kpc, kpc², M☉). GH4b: blobs with the same `strand` follow one another
+   * along it, each stretched towards the next, from the leading end (`along` −2) past the satellite (0) to the trailing end
+   * (2); the cloud of mixed remains has `strand` −1. */
+  | { part: "remains"; from: string; kind: "stream" | "shell" | "mixed remains"; stars_msun: number; per_msun: LightPart; blobs: number[][]; shells?: GalaxyShell[] }
   /** UR2b: a dwarf galaxy still whole round its host, where it was then (kpc, the host's frame), its stars' half-light
    * radius and its light; its address is its own place. */
-  | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart; dark_msun: number }
+  | { part: "satellite"; address: string; at_kpc: [number, number, number]; half_kpc: number; light: LightPart; dark_msun: number;
+      /** GH4b: how fast it goes (km/s, the host's frame) and the share of the stars it brought that it still holds. */
+      velocity_kms: [number, number, number]; stars_kept: number }
   /** UR3: a dark halo still whole round its host with too few stars to light it: its place and its dark matter, M☉. */
   | { part: "dark_satellite"; address: string; at_kpc: [number, number, number]; dark_msun: number };
+
+/** GH4b: where one lap of a plunging strand turns back: a cap facing `dir` from the host's centre, `radius_kpc` out,
+ * `thick_kpc` through (its middle 80 percent), `half_angle_deg` from its middle to its edge as the centre sees it. */
+export interface GalaxyShell {
+  strand: number;
+  dir: [number, number, number];
+  radius_kpc: number;
+  thick_kpc: number;
+  half_angle_deg: number;
+  stars_msun: number;
+}
+
+/** GH4b: a satellite's path while it was whole, for playing time (`scene_node` with `paths_from_s` or `paths_to_s`): times
+ * (whole seconds from the origin), places (kpc, the host's frame) and the share of its stars it still held. */
+export interface SatelliteTrack {
+  address: string;
+  fate: "survives" | "torn apart" | "merged";
+  fell_s: number;
+  ends_s: number;
+  half_kpc: number;
+  /** Stars it had formed, M☉. */
+  stars_msun: number;
+  at_s: number[];
+  at_kpc: [number, number, number][];
+  stars_kept: number[];
+}
 
 /** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
 export interface GalaxyLight {

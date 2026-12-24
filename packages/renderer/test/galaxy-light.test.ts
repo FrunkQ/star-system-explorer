@@ -37,7 +37,7 @@ const stream: GalaxyLightPart = {
     [22, 5, 3, 1, 1, 1, 0, 0, 0, 2e8],
   ],
 };
-const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, dark_msun: 1e9, light: part(3e33, [1, 0.85, 0.7]) };
+const sat: GalaxyLightPart = { part: "satellite", address: "sat2", at_kpc: [60, -20, 10], half_kpc: 0.8, dark_msun: 1e9, velocity_kms: [0, 0, 0], stars_kept: 1, light: part(3e33, [1, 0.85, 0.7]) };
 const light = (marks: unknown[] = []) => ({ light: { at_s: 4.35e17, children: [...rings, bulge, stream, sat], shape_kpc: { disc_scale: 3, outer: 16, bulge_half: 1 } } as unknown as GalaxyLight, marks });
 const spiral = (off: number) => Array.from({ length: 80 }, (_, i) => [1.5 * Math.exp(0.035 * i), off + 0.12 * i] as [number, number]);
 const chartOf = (marks: unknown[]) =>

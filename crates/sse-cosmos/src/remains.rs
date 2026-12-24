@@ -3,32 +3,43 @@
 //!
 //! Each member of a galaxy's assembly tree that lost stars leaves a
 //! **component** in the host: the stars it lost and when, its own spread of
-//! ages and metals (its own rings, run once), and the path of its orbit. A
-//! component is a density written as a formula, never a set of particles:
+//! ages and metals (its own rings, run once), and their orbits. A component
+//! is a density written as a formula, never a set of particles.
 //!
-//! - stars lost less than `mix_gyr` ago lie along the orbit. On an orbit
-//!   that comes close and goes far (closest over farthest approach under
-//!   `shell_below`) they pile up at the turning point as **shells**;
-//!   otherwise they make a **stream**, a tube along the orbit ahead of and
-//!   behind the satellite. Its length grows in proportion to the time since
-//!   the stars left and its width and spread in speed scale with the cube
-//!   root of the mass ratio (Johnston 1998, doi:10.1086/305273), so a small
-//!   satellite leaves a thin stream and a big one a broad one;
-//! - stars lost earlier are **mixed remains**: a smooth cloud between the
-//!   orbit's nearest and farthest distances, falling off quickly beyond the
-//!   farthest (Deason et al. 2018, doi:10.3847/2041-8213/aad0ee).
+//! The stars that left together (`infall::Leaving`) are a **batch**, and one rule lays out every batch (GH4b):
+//!
+//! ```text
+//! satellite's held mass, host's inside -> how far they stray   sse.galaxy.tidal_scale
+//! a star's energy offset               -> its own orbit         sse.galaxy.debris_orbit_scale
+//! all the offsets                      -> how many on each      sse.galaxy.debris_energy_share
+//! time since they left                 -> the strand's width    sse.galaxy.stream_width
+//! how far the orbit plunges            -> how sharp its edges   sse.galaxy.stream_depth
+//! length, width and room to fill       -> how much has mixed    sse.galaxy.stream_crossings
+//! ```
+//!
+//! A star's orbit is the satellite's own from where it left, made larger and
+//! slower or smaller and faster. So the batch strings out along that orbit,
+//! round and round. Where the orbit is round that is a **stream**; where it
+//! plunges, the strand turns back at a different distance on each lap and its
+//! stars pile up there, as nested **shells**. Only the name differs. Once many
+//! of a strand's laps pass through every place its stars are **mixed remains**: a
+//! smooth cloud between the orbit's nearest and farthest distances, falling
+//! off quickly beyond the farthest (Deason et al. 2018,
+//! doi:10.3847/2041-8213/aad0ee). At any time the stars still in the
+//! satellite, on strands and in the cloud add up to what it brought.
 //!
 //! The patch envelope adds every component that overlaps a patch
 //! (`GalaxyEnvelope::remains_pc3`), and G5 draws a cell's halo stars from
 //! them, each with the ages and metals of the galaxy it was born in.
 
-use crate::feed::{Arrival, Member};
+use crate::feed::Member;
 use crate::galaxy::GalaxyParams;
-use crate::infall::OrbitParams;
+use crate::infall::{coast, Coast, Host, Leaving, OrbitParams, GYR};
 use crate::rings::RingParams;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Seed};
+use sse_physics::Law;
 use std::cell::RefCell;
 
 /// One time bin of a component's births: the stars its galaxy made then and
@@ -66,25 +77,78 @@ pub struct Component {
     /// Stars it has lost by now, and their mean metal fraction.
     pub stars_msun: f64,
     pub z: f64,
-    /// Nearest and farthest distance of its orbit where it lost its stars
-    /// (weighted by the stars lost), kpc; its period then, Gyr.
+    /// Nearest and farthest distance of its lost stars' orbits (weighted by
+    /// the stars), kpc, and the time those take to go in and out, Gyr.
     pub peri_kpc: f64,
     pub apo_kpc: f64,
     pub period_gyr: f64,
-    /// Cube root of its mass over the host's inside its orbit, where it lost
-    /// its stars: the stream's width over its distance.
+    /// How far its lost stars stray from its orbit (`sse.galaxy.tidal_scale`,
+    /// weighted by the stars): a strand's width over its distance as it left.
     pub spread: f64,
     /// +1 turning with the disc, −1 against it.
     pub prograde: f64,
     /// (t, stars lost by t), solar masses.
     #[serde(skip)]
     pub lost: Vec<(f64, f64)>,
-    /// Its path, (Gyr, kpc).
+    /// Its stars by when they left.
     #[serde(skip)]
-    pub path: Vec<(f64, [f64; 3])>,
+    pub batches: Vec<Batch>,
     /// Its galaxy's births before its star formation stopped.
     #[serde(skip)]
     pub births: Vec<Birth>,
+}
+
+/// Stars that left a satellite together.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Batch {
+    /// Solar masses.
+    pub stars: f64,
+    /// They leave evenly between these times (seconds after
+    /// their satellite fell in).
+    pub starts_s: f64,
+    pub ends_s: f64,
+    /// When their clock starts: the moment the loss was fastest.
+    pub leaves_s: f64,
+    /// The satellite came apart as they left.
+    pub torn: bool,
+    /// `sse.galaxy.tidal_scale` as they left.
+    pub scale: f64,
+    /// The orbit of a star let go with the satellite's own energy.
+    pub orbit: Coast,
+    /// Where the satellite was between `from_gyr` and `left_gyr`: those that
+    /// left first are still beside it.
+    pub before: Vec<(f64, [f64; 3])>,
+}
+
+impl Batch {
+    /// Stars of the batch out `t` seconds after it fell in, solar
+    /// masses.
+    pub fn out_by(&self, t: f64) -> f64 {
+        let span = self.ends_s - self.starts_s;
+        if t >= self.ends_s {
+            self.stars
+        } else if t <= self.starts_s || span <= 0.0 {
+            0.0
+        } else {
+            self.stars * (t - self.starts_s) / span
+        }
+    }
+
+    /// Orbits over the satellite's own of the half of its stars that lead and
+    /// the half that trail, each at the middle of its offsets.
+    fn halves(&self, laws: &Laws) -> [f64; 2] {
+        [-0.5, 0.5].map(|q| laws.lambda(q * self.reach(), self.scale))
+    }
+
+    /// The greatest energy offset either way (`sse.galaxy.debris_energy_share`
+    /// is 0 and 1 there).
+    fn reach(&self) -> f64 {
+        if self.torn {
+            1.0
+        } else {
+            2.0
+        }
+    }
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -113,53 +177,6 @@ impl Component {
     pub fn lost_by(&self, t: f64) -> f64 {
         at_time(&self.lost, t)
     }
-
-    /// Where it is on its path at `t`; beyond the path's end it goes round
-    /// again by whole periods.
-    pub fn pos(&self, t: f64) -> [f64; 3] {
-        let p = &self.path;
-        if p.is_empty() {
-            return [0.0; 3];
-        }
-        let (t0, t1) = (p[0].0, p[p.len() - 1].0);
-        let mut tt = t;
-        let per = self.period_gyr.max(1.0e-3);
-        if tt > t1 {
-            let k = m::ceil((tt - t1) / per);
-            tt -= k * per;
-        }
-        if tt < t0 {
-            tt = t0;
-        }
-        let i = p.partition_point(|q| q.0 <= tt).clamp(1, p.len() - 1);
-        let (a, b) = (p[i - 1], p[i]);
-        let w = if b.0 > a.0 {
-            ((tt - a.0) / (b.0 - a.0)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        [
-            a.1[0] + w * (b.1[0] - a.1[0]),
-            a.1[1] + w * (b.1[1] - a.1[1]),
-            a.1[2] + w * (b.1[2] - a.1[2]),
-        ]
-    }
-
-    /// Mass lost between `a` and `b`, and the mean time it left.
-    fn lost_between(&self, a: f64, b: f64) -> (f64, f64) {
-        let (mut mass, mut tm) = (0.0, 0.0);
-        let mut prev = (a, self.lost_by(a));
-        for &(t, v) in self.lost.iter().filter(|p| p.0 > a && p.0 < b) {
-            let dm = v - prev.1;
-            mass += dm;
-            tm += dm * 0.5 * (t + prev.0);
-            prev = (t, v);
-        }
-        let dm = self.lost_by(b) - prev.1;
-        mass += dm;
-        tm += dm * 0.5 * (b + prev.0);
-        (mass, if mass > 0.0 { tm / mass } else { b })
-    }
 }
 
 /// Pack settings for the shapes (`provides.other.cosmology.sky.satellites.remains`).
@@ -169,11 +186,6 @@ pub struct RemainsParams {
     /// The mixed cloud's fall-off beyond its farthest distance, as a share
     /// of that distance.
     pub edge_share: f64,
-    /// A stream's half length grows as `spread × time since the stars left`
-    /// along its orbit (in time), at most half a period.
-    pub length_k: f64,
-    /// A shell's opening: e-folding of its cap in 1 − cos(angle).
-    pub shell_cap: f64,
     /// Rings a member's own galaxy runs with for its births.
     pub member_rings: u32,
     /// Time bins of a component's births.
@@ -188,8 +200,6 @@ impl Default for RemainsParams {
     fn default() -> Self {
         RemainsParams {
             edge_share: 0.2,
-            length_k: 1.0,
-            shell_cap: 0.5,
             member_rings: 4,
             birth_bins: 40,
             min_width_kpc: 0.05,
@@ -198,119 +208,173 @@ impl Default for RemainsParams {
     }
 }
 
-/// The components of a fed galaxy, from its members and what reached it.
+/// The laws the strands follow, held for a galaxy's many batches.
+struct Laws {
+    scale: Law,
+    orbit: Law,
+    share: Law,
+    width: Law,
+    depth: Law,
+    crossings: Law,
+    /// The Sun's mass, kg.
+    sun: f64,
+}
+
+/// Metres in a kiloparsec.
+// plumbing: unit changes.
+const M: f64 = 1.0e3 * sse_core::sheet::PC;
+
+impl Laws {
+    fn held() -> Laws {
+        let law = |id: &str| sse_physics::law(id).unwrap_or_else(|e| panic!("{e}"));
+        Laws {
+            scale: law("sse.galaxy.tidal_scale"),
+            orbit: law("sse.galaxy.debris_orbit_scale"),
+            share: law("sse.galaxy.debris_energy_share"),
+            width: law("sse.galaxy.stream_width"),
+            depth: law("sse.galaxy.stream_depth"),
+            crossings: law("sse.galaxy.stream_crossings"),
+            sun: sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun"),
+        }
+    }
+
+    /// Width holding the middle 80 percent, kpc, at `r` kpc, `dt` seconds on.
+    fn width(&self, s: f64, r: f64, dt: f64, period: f64) -> f64 {
+        let w = self.width.run1(&[s, r * M, dt, period]);
+        w.unwrap_or_else(|e| panic!("{e}")) / M
+    }
+
+    /// A strand's thickness towards the centre over its width, `dt` seconds on.
+    fn depth(&self, o: &Coast, dt: f64) -> f64 {
+        let near = o.peri_kpc.max(1.0e-3 * o.apo_kpc).max(1.0e-6);
+        let ins = [near * M, o.apo_kpc * M, dt, o.period_s];
+        self.depth.run1(&ins).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Strands through a place, and the share still on ones told apart.
+    fn crossings(&self, b: &Batch, dt: f64) -> (f64, f64) {
+        let o = &b.orbit;
+        if dt <= 0.0 {
+            return (0.0, 1.0);
+        }
+        let mid = 0.5 * (o.peri_kpc + o.apo_kpc);
+        let w = self.width(b.scale, mid, dt, o.period_s);
+        let mut out = [0.0; 2];
+        let ins = [
+            b.scale,
+            2.0 * b.reach(),
+            dt,
+            o.speed * M / GYR,
+            w * M,
+            o.peri_kpc * M,
+            o.apo_kpc * M,
+        ];
+        self.crossings
+            .run_into(&ins, &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        (out[0], out[1])
+    }
+
+    /// A star's orbit over its satellite's, for an energy offset.
+    fn lambda(&self, q: f64, s: f64) -> f64 {
+        self.orbit.run1(&[q, s]).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Share of a batch with less than this energy offset.
+    fn below(&self, q: f64, torn: bool) -> f64 {
+        let t = f64::from(u8::from(torn));
+        self.share.run1(&[q, t]).unwrap_or_else(|e| panic!("{e}"))
+    }
+}
+
+/// One batch, with its orbit.
+fn batch(
+    laws: &Laws,
+    l: &Leaving,
+    stars0: f64,
+    (mb, fell): (&Member, f64),
+    host: &Host,
+    op: &OrbitParams,
+) -> Batch {
+    let ratio = [l.held_msun, l.host_inside_msun.max(1.0)].map(|x| x * laws.sun);
+    let n = 8;
+    let before = (0..=n)
+        .map(|k| l.starts_s + (l.leaves_s - l.starts_s) * k as f64 / n as f64)
+        .filter_map(|s| Some((s, mb.fate.motion_at(fell + s / GYR)?.0)))
+        .collect();
+    Batch {
+        stars: l.share * stars0,
+        starts_s: l.starts_s,
+        ends_s: l.ends_s,
+        leaves_s: l.leaves_s,
+        torn: l.torn,
+        scale: laws.scale.run1(&ratio).unwrap_or_else(|e| panic!("{e}")),
+        orbit: coast(
+            host,
+            fell + l.leaves_s / GYR,
+            (l.pos_kpc, l.vel_kms.map(|c| c * crate::infall::kms())),
+            op,
+        ),
+        before,
+    }
+}
+
+/// The components of a fed galaxy, from its members and the pull they moved in.
 #[allow(clippy::too_many_arguments)]
 pub fn components(
     members: &[Member],
-    arrivals: &[Arrival],
+    host: &Host,
     gp: &GalaxyParams,
+    op: &OrbitParams,
     rings: &RingParams,
     rp: &RemainsParams,
     seed: Seed,
 ) -> Vec<Component> {
+    let laws = Laws::held();
     let mut out = vec![];
     for mb in members {
-        let from = &mb.progenitor.address;
-        let mut lost = vec![(mb.progenitor.t_infall_gyr, 0.0)];
-        let (mut total, mut zm) = (0.0, 0.0);
-        for a in arrivals {
-            if let Arrival::Halo {
-                t_gyr,
-                from: f,
-                stars,
-                z,
-            } = a
-            {
-                if f == from {
-                    total += stars;
-                    zm += stars * z;
-                    lost.push((*t_gyr, total));
-                }
-            }
-        }
+        let stars0 = crate::feed::state_at(&mb.galaxy, mb.stopped()).stars;
+        let total = stars0 * mb.fate.leaving.iter().map(|l| l.share).sum::<f64>();
         if total < rp.min_stars_msun {
             continue;
         }
         let f = &mb.fate;
-        // The orbit's period: the spacing of its closest approaches.
-        let peris: Vec<f64> = f
-            .passes
+        let fell = mb.progenitor.t_infall_gyr;
+        let batches: Vec<Batch> = f
+            .leaving
             .iter()
-            .filter(|p| !p.disc)
-            .map(|p| p.t_gyr)
+            .map(|l| batch(&laws, l, stars0, (mb, fell), host, op))
             .collect();
-        let period = if peris.len() >= 2 {
-            let n = peris.len();
-            let k = n.min(4);
-            (peris[n - 1] - peris[n - k]) / (k - 1) as f64
-        } else {
-            let r = f.r_kpc.max(1.0);
-            let v = m::sqrt(dot(f.vel_kpc_gyr, f.vel_kpc_gyr)).max(1.0e-3);
-            2.0 * m::PI * r / v
+        let mean = |of: &dyn Fn(&Batch) -> f64| {
+            batches.iter().map(|b| b.stars * of(b)).sum::<f64>() / total
+        };
+        // The stars' own orbits, over the satellite's.
+        let wider = |b: &Batch| b.halves(&laws).iter().sum::<f64>() / 2.0;
+        let mut lost = vec![(fell, 0.0)];
+        let mut sum = 0.0;
+        for b in &batches {
+            lost.push((fell + b.starts_s / GYR, sum));
+            sum += b.stars;
+            lost.push((fell + b.ends_s / GYR, sum));
         }
-        .max(0.05);
-        // Nearest and farthest distance within a period of each loss,
-        // weighted by the stars lost then; the spread at the nearest pass.
-        let (mut wp, mut wa, mut ws, mut w) = (0.0, 0.0, 0.0, 0.0);
-        let mut prev = 0.0;
-        for &(t, v) in &lost[1..] {
-            let dm = v - prev;
-            prev = v;
-            let near: Vec<f64> = f
-                .path
-                .iter()
-                .filter(|p| (p.0 - t).abs() <= 0.5 * period)
-                .map(|p| m::sqrt(dot(p.1, p.1)))
-                .collect();
-            if near.is_empty() {
-                continue;
-            }
-            let lo = near.iter().copied().fold(f64::INFINITY, f64::min);
-            let hi = near.iter().copied().fold(0.0, f64::max);
-            let pass = f
-                .passes
-                .iter()
-                .rfind(|p| !p.disc && p.t_gyr <= t + 0.5 * period)
-                .or(f.passes.iter().find(|p| !p.disc));
-            // Johnston's scaling holds for small ratios; a satellite as
-            // heavy as the host inside its orbit spreads over the orbit.
-            let s = pass
-                .map_or(0.1, |p| {
-                    m::cbrt((p.bound_msun / p.host_inside_msun.max(1.0)).max(1.0e-12))
-                })
-                .min(1.0);
-            wp += dm * lo;
-            wa += dm * hi;
-            ws += dm * s;
-            w += dm;
-        }
-        if w <= 0.0 {
-            continue;
-        }
-        let births = births_of(mb, gp, rings, rp, seed, stop_of(f));
         out.push(Component {
-            from: from.clone(),
-            fell_gyr: mb.progenitor.t_infall_gyr,
+            from: mb.progenitor.address.clone(),
+            fell_gyr: fell,
             torn_gyr: f.disrupted_gyr,
             merged_gyr: f.merged_gyr,
             stars_msun: total,
-            z: zm / total,
-            peri_kpc: wp / w,
-            apo_kpc: (wa / w).max(wp / w),
-            period_gyr: period,
-            spread: ws / w,
+            z: mb.star_metals(),
+            peri_kpc: mean(&|b| wider(b) * b.orbit.peri_kpc),
+            apo_kpc: mean(&|b| wider(b) * b.orbit.apo_kpc),
+            period_gyr: mean(&|b| b.orbit.period_s / GYR),
+            spread: mean(&|b| b.scale),
             prograde: f.passes.last().map_or(0.0, |p| p.prograde),
             lost,
-            path: f.path.clone(),
-            births,
+            batches,
+            births: births_of(mb, gp, rings, rp, seed, mb.stopped()),
         });
     }
     out
-}
-
-/// When a member stopped forming stars: quenched, or the end of its follow.
-fn stop_of(f: &crate::infall::Fate) -> f64 {
-    f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr)
 }
 
 /// A satellite still whole for some of its life (UR2b): its orbit's record,
@@ -361,7 +425,7 @@ pub fn satellites(
         if f.track.is_empty() {
             continue;
         }
-        let stop = stop_of(f);
+        let stop = mb.stopped();
         let mut births = births_of(mb, gp, rings, rp, seed, stop);
         if births.iter().map(|b| b.stars).sum::<f64>() < rp.min_stars_msun {
             births.clear();
@@ -442,34 +506,228 @@ fn births_of(
         .collect()
 }
 
+/// A bead of a strand: a Gaussian stretched along the way to the next bead.
+#[derive(Clone, Copy, Debug)]
+struct Bead {
+    at: [f64; 3],
+    /// Covariance, kpc², and its inverse: xx yy zz xy xz yz.
+    cov: [f64; 6],
+    inv: [f64; 6],
+    /// Its density at its centre, M☉/kpc³.
+    top: f64,
+    stars: f64,
+    /// Energy offset of the stars in it: the strand's order, leading end first.
+    q: f64,
+}
+
+/// Share of the way to the next bead, squared, that a bead is stretched by
+/// (variance): neighbours then join with under 2 percent of ripple.
+const STRETCH: f64 = 0.25;
+/// Beads under one box, and how many spreads out a bead is read.
+const BOXED: usize = 8;
+const FAR: f64 = 4.0;
+
+impl Bead {
+    /// `side` is its spread across, `deep` its spread towards the centre, `d`
+    /// the way to the next bead, kpc.
+    // plumbing: a Gaussian's covariance, inverse and height.
+    fn new(at: [f64; 3], d: [f64; 3], side: f64, deep: f64, stars: f64, q: f64) -> Bead {
+        let (s2, k) = (side * side, STRETCH);
+        let g = (deep * deep - s2) / dot(at, at).max(1.0e-12);
+        let e = |i: usize, j: usize| k * d[i] * d[j] + g * at[i] * at[j];
+        let [xx, yy, zz] = [0, 1, 2].map(|i| s2 + e(i, i));
+        let (xy, xz, yz) = (e(0, 1), e(0, 2), e(1, 2));
+        let (a, b, c) = (yy * zz - yz * yz, xz * yz - xy * zz, xy * yz - yy * xz);
+        let det = (xx * a + xy * b + xz * c).max(1.0e-300);
+        let inv = [
+            a,
+            xx * zz - xz * xz,
+            xx * yy - xy * xy,
+            b,
+            c,
+            xy * xz - xx * yz,
+        ]
+        .map(|v| v / det);
+        Bead {
+            at,
+            cov: [xx, yy, zz, xy, xz, yz],
+            inv,
+            top: stars / (m::pow(2.0 * m::PI, 1.5) * m::sqrt(det)),
+            stars,
+            q,
+        }
+    }
+
+    // plumbing: a Gaussian read at a place.
+    fn density(&self, x: [f64; 3]) -> f64 {
+        let [a, b, c] = [0, 1, 2].map(|k| x[k] - self.at[k]);
+        let i = &self.inv;
+        let q = i[0] * a * a
+            + i[1] * b * b
+            + i[2] * c * c
+            + 2.0 * (i[3] * a * b + i[4] * a * c + i[5] * b * c);
+        if q > FAR * FAR {
+            0.0
+        } else {
+            self.top * m::exp(-0.5 * q)
+        }
+    }
+
+    /// Its spread towards the host's centre, kpc.
+    // plumbing: a covariance along one direction.
+    fn deep(&self) -> f64 {
+        let ([x, y, z], c) = (self.at, &self.cov);
+        let v = c[0] * x * x
+            + c[1] * y * y
+            + c[2] * z * z
+            + 2.0 * (c[3] * x * y + c[4] * x * z + c[5] * y * z);
+        m::sqrt(v / dot(self.at, self.at).max(1.0e-12))
+    }
+}
+
+/// A box round some beads.
+#[derive(Clone, Copy, Debug)]
+struct Around {
+    lo: [f64; 3],
+    hi: [f64; 3],
+}
+
+impl Around {
+    // plumbing: bounding boxes.
+    fn of(beads: &[Bead]) -> Around {
+        let mut b = Around {
+            lo: [f64::INFINITY; 3],
+            hi: [f64::NEG_INFINITY; 3],
+        };
+        for p in beads {
+            for j in 0..3 {
+                let e = FAR * m::sqrt(p.cov[j]);
+                b.lo[j] = b.lo[j].min(p.at[j] - e);
+                b.hi[j] = b.hi[j].max(p.at[j] + e);
+            }
+        }
+        b
+    }
+
+    fn holds(&self, x: [f64; 3]) -> bool {
+        (0..3).all(|j| x[j] >= self.lo[j] && x[j] <= self.hi[j])
+    }
+}
+
 /// One shape of a component at a time.
 #[derive(Clone, Debug)]
 enum Piece {
-    /// A smooth cloud between `a` and `b` kpc, falling off as e^(−(r − b)/h).
-    Mixed {
-        mass: f64,
-        a: f64,
-        b: f64,
-        h: f64,
-        norm: f64,
+    /// A smooth round cloud: its density on `Cloud`'s steps of distance.
+    Mixed(Cloud),
+    /// What is left of batch `batch` along its orbit: a stream or shells.
+    Strand {
+        batch: usize,
+        kind: &'static str,
+        beads: Vec<Bead>,
+        whole: Around,
+        boxes: Vec<Around>,
     },
-    /// A cap at radius `b` in direction `dir`, radial width `w`.
-    Shell {
-        mass: f64,
-        b: f64,
-        w: f64,
-        dir: [f64; 3],
-        cap: f64,
-        cap_norm: f64,
-    },
-    /// Equal blobs of width `sigma` along the orbit.
-    Stream {
-        mass: f64,
-        sigma: f64,
-        blobs: Vec<[f64; 3]>,
-        lo: [f64; 3],
-        hi: [f64; 3],
-    },
+}
+
+impl Piece {
+    fn kind(&self) -> &'static str {
+        match self {
+            Piece::Mixed(_) => "mixed remains",
+            Piece::Strand { kind, .. } => kind,
+        }
+    }
+
+    fn stars(&self) -> f64 {
+        match self {
+            Piece::Mixed(c) => c.stars,
+            Piece::Strand { beads, .. } => beads.iter().map(|b| b.stars).sum(),
+        }
+    }
+}
+
+/// Mixed stars all round the host: density by distance.
+#[derive(Clone, Debug)]
+struct Cloud {
+    stars: f64,
+    /// M☉/kpc³ at `Cloud::r(k)`.
+    rho: Vec<f64>,
+}
+
+impl Cloud {
+    const NEAR: f64 = 0.05;
+    /// Steps of e^(1/8) out to about 2,700 kpc.
+    const STEPS: usize = 88;
+    const EACH: f64 = 0.125;
+
+    fn new() -> Cloud {
+        Cloud {
+            stars: 0.0,
+            rho: vec![0.0; Cloud::STEPS],
+        }
+    }
+
+    // plumbing: a table's distances.
+    fn r(k: f64) -> f64 {
+        Cloud::NEAR * m::exp(Cloud::EACH * k)
+    }
+
+    /// Add stars mixed between `a` and `b` kpc: as 1/r² there, even inside
+    /// `a`, and falling off as e^(−(r − b)/h) beyond `b`, h a share of `b`.
+    fn add(&mut self, stars: f64, a: f64, b: f64, edge_share: f64) {
+        let a = a.max(Cloud::NEAR);
+        let b = b.max(a);
+        let h = (edge_share * b).max(1.0e-3);
+        let out = (b * b * h + 2.0 * b * h * h + 2.0 * h * h * h) / (b * b);
+        let k = stars / (4.0 * m::PI * (a / 3.0 + (b - a) + out));
+        self.stars += stars;
+        for (i, rho) in self.rho.iter_mut().enumerate() {
+            let r = Cloud::r(i as f64);
+            *rho += k * if r < a {
+                1.0 / (a * a)
+            } else if r <= b {
+                1.0 / (r * r)
+            } else {
+                m::exp(-(r - b) / h) / (b * b)
+            };
+        }
+    }
+
+    // plumbing: reading a table, a power law between its steps.
+    fn density(&self, r: f64) -> f64 {
+        let u = m::ln(r.max(Cloud::NEAR) / Cloud::NEAR) / Cloud::EACH;
+        let i = u as usize;
+        if i + 1 >= self.rho.len() {
+            return 0.0;
+        }
+        let (p, q) = (self.rho[i], self.rho[i + 1]);
+        if q <= 0.0 {
+            return 0.0;
+        }
+        p * m::pow(q / p, u - i as f64)
+    }
+
+    /// `n` distances with the same stars between each and the next: the root
+    /// mean square distance of each part.
+    // plumbing: sums over a table.
+    fn parts(&self, n: usize) -> Vec<f64> {
+        let shell = |k: usize| {
+            let r = Cloud::r(k as f64);
+            (r, self.rho[k] * r * r * r)
+        };
+        let all: f64 = (0..self.rho.len()).map(|k| shell(k).1).sum();
+        let (mut sum, mut part, mut sq, mut out) = (0.0, 0.0, 0.0, vec![]);
+        for k in 0..self.rho.len() {
+            let (r, mass) = shell(k);
+            sum += mass;
+            part += mass;
+            sq += mass * r * r;
+            if sum >= all * (out.len() + 1) as f64 / n as f64 * (1.0 - 1.0e-9) {
+                out.push(m::sqrt(sq / part));
+                (part, sq) = (0.0, 0.0);
+            }
+        }
+        out
+    }
 }
 
 /// A component's shapes at one time, and which component they belong to.
@@ -496,103 +754,161 @@ impl Clone for Cache {
     }
 }
 
+/// Stars on a strand under this share of all its satellite has lost are not
+/// followed there: they join the cloud.
+const FAINT: f64 = 0.002;
+/// Beads for each lap in and out, and the fewest and most on a strand.
+const BEADS: f64 = 16.0;
+const FEWEST: f64 = 8.0;
+const MOST: f64 = 320.0;
+
+/// `stars` of a batch along its orbit, `dt` seconds after they left and
+/// `since` seconds after their satellite fell in.
+// plumbing: beads at even steps along the orbit; the physics is in `Laws`.
+fn strand(
+    laws: &Laws,
+    b: &Batch,
+    stars: f64,
+    dt: f64,
+    rp: &RemainsParams,
+    since: f64,
+) -> Vec<Bead> {
+    let (o, q1) = (&b.orbit, b.reach());
+    let period = o.period_s;
+    let depth = laws.depth(o, dt);
+    let bead = |at: [f64; 3], d: [f64; 3], stars: f64, q: f64| {
+        let w = laws.width(b.scale, m::sqrt(dot(at, at)), dt, period);
+        let side = (w / WIDTH_IN_SPREADS).max(rp.min_width_kpc);
+        let deep = (side * depth).max(rp.min_width_kpc);
+        Bead::new(at, d, side, deep, stars, q)
+    };
+    // Time along the orbit of the first and last star; each step of offset
+    // is a step of orbit too, however short the time.
+    let ahead = dt / laws.lambda(-q1, b.scale);
+    let behind = dt / laws.lambda(q1, b.scale);
+    let n = m::ceil((BEADS * (ahead - behind) / period).clamp(FEWEST, MOST)) as usize;
+    // Before the batch's own moment its first stars are beside the satellite.
+    let here = |s: f64| {
+        if since >= b.leaves_s {
+            o.at(s)
+        } else {
+            beside(&b.before, since)
+        }
+    };
+    // Offsets at even steps along the orbit, or evenly while all are close.
+    let offset = |k: usize| {
+        let u = k as f64 / n as f64;
+        let even = -q1 + 2.0 * q1 * u;
+        if dt <= 0.0 {
+            return even;
+        }
+        let s = ahead + (behind - ahead) * u;
+        m::ln(dt / s) / b.scale.max(1.0e-9)
+    };
+    let place = |q: f64| {
+        let lam = laws.lambda(q, b.scale);
+        let x = here(dt / lam);
+        [lam * x[0], lam * x[1], lam * x[2]]
+    };
+    let ends: Vec<f64> = (0..=n).map(offset).collect();
+    let spots: Vec<[f64; 3]> = ends.iter().map(|q| place(*q)).collect();
+    let below: Vec<f64> = ends.iter().map(|q| laws.below(*q, b.torn)).collect();
+    let whole = (below[n] - below[0]).max(1.0e-300);
+    (0..n)
+        .map(|k| {
+            let (p, r) = (spots[k], spots[k + 1]);
+            let q = 0.5 * (ends[k] + ends[k + 1]);
+            let d = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+            let share = (below[k + 1] - below[k]) / whole;
+            bead(place(q), d, stars * share, q)
+        })
+        .collect()
+}
+
+/// 10th to 90th percentile width of a Gaussian over its spread.
+const WIDTH_IN_SPREADS: f64 = 2.563;
+
+/// Where the satellite was at `t`, from a few kept places.
+// plumbing: reading a table.
+fn beside(before: &[(f64, [f64; 3])], t: f64) -> [f64; 3] {
+    let i = before.partition_point(|p| p.0 <= t);
+    match (i.checked_sub(1).and_then(|k| before.get(k)), before.get(i)) {
+        (Some(a), Some(b)) => {
+            let w = (t - a.0) / (b.0 - a.0);
+            [0, 1, 2].map(|j| a.1[j] + w * (b.1[j] - a.1[j]))
+        }
+        (Some(a), None) | (None, Some(a)) => a.1,
+        (None, None) => [0.0; 3],
+    }
+}
+
 fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> Shapes {
+    let laws = Laws::held();
     let mut pieces = vec![];
     for (i, c) in comps.iter().enumerate() {
-        if t <= c.fell_gyr || c.lost.is_empty() {
-            continue;
-        }
-        // A stream wraps its whole orbit once its half length reaches half
-        // a period: a broad one (from a big satellite) mixes within a few
-        // orbits, a thin one takes up to `mix_gyr` (GH2's label rule).
-        let mix = (0.5 * c.period_gyr / (rp.length_k * c.spread).max(1.0e-6)).min(op.mix_gyr);
-        let old = c.lost_by(t - mix);
-        if old > 0.0 {
-            let (a, b) = (c.peri_kpc.max(0.05), c.apo_kpc.max(c.peri_kpc.max(0.05)));
-            let h = (rp.edge_share * b).max(1.0e-3);
-            let norm = 4.0
-                * m::PI
-                * (a / 3.0 + (b - a) + (b * b * h + 2.0 * b * h * h + 2.0 * h * h * h) / (b * b));
+        let mut cloud = Cloud::new();
+        // Too few to follow: taken off every strand, so none comes or goes
+        // at a jump.
+        let since = (t - c.fell_gyr) * GYR;
+        let faint = rp.min_stars_msun.max(FAINT * c.lost_by(t));
+        for (k, b) in c.batches.iter().enumerate() {
+            let out = b.out_by(since);
+            if out <= 0.0 {
+                continue;
+            }
+            let dt = (since - b.leaves_s).max(0.0);
+            let told = laws.crossings(b, dt).1;
+            let on = (out * told - faint).max(0.0);
+            let o = &b.orbit;
+            for lam in b.halves(&laws) {
+                let (near, far) = (lam * o.peri_kpc, lam * o.apo_kpc);
+                cloud.add(0.5 * (out - on), near, far, rp.edge_share);
+            }
+            if on <= 0.0 {
+                continue;
+            }
+            let beads = strand(&laws, b, on, dt, rp, since);
+            let plunges = o.peri_kpc < op.shell_below * o.apo_kpc;
             pieces.push((
                 i,
-                Piece::Mixed {
-                    mass: old,
-                    a,
-                    b,
-                    h,
-                    norm,
+                Piece::Strand {
+                    batch: k,
+                    kind: if plunges { "shell" } else { "stream" },
+                    whole: Around::of(&beads),
+                    boxes: beads.chunks(BOXED).map(Around::of).collect(),
+                    beads,
                 },
             ));
         }
-        let (young, t_left) = c.lost_between(t - mix, t);
-        if young <= 0.0 {
-            continue;
+        if cloud.stars > 0.0 {
+            pieces.push((i, Piece::Mixed(cloud)));
         }
-        let ratio = if c.apo_kpc > 0.0 {
-            c.peri_kpc / c.apo_kpc
-        } else {
-            1.0
-        };
-        if ratio < op.shell_below {
-            // The turning point: the farthest point of its last period.
-            let (mut dir, mut far) = ([1.0, 0.0, 0.0], 0.0);
-            let n = 32;
-            for k in 0..n {
-                let x = c.pos(t - c.period_gyr * k as f64 / n as f64);
-                let r = m::sqrt(dot(x, x));
-                if r > far {
-                    far = r;
-                    dir = [x[0] / r, x[1] / r, x[2] / r];
-                }
-            }
-            let cap = rp.shell_cap;
-            let cap_norm = 2.0 * m::PI * cap * (1.0 - m::exp(-2.0 / cap));
-            pieces.push((
-                i,
-                Piece::Shell {
-                    mass: young,
-                    b: far.max(c.apo_kpc),
-                    w: (c.spread * far).max(rp.min_width_kpc),
-                    dir,
-                    cap,
-                    cap_norm,
-                },
-            ));
-            continue;
-        }
-        // A stream: ahead of and behind where it is now, its half length in
-        // time along the orbit growing with the time since its stars left.
-        let half = (rp.length_k * c.spread * (t - t_left).max(0.0))
-            .min(0.5 * c.period_gyr)
-            .max(1.0e-3);
-        let here = c.pos(t);
-        let r = m::sqrt(dot(here, here)).max(0.1);
-        let sigma = (c.spread * r).max(rp.min_width_kpc);
-        let speed = 2.0 * m::PI * r / c.period_gyr.max(1.0e-3);
-        let n = (m::ceil(2.0 * half * speed / sigma) as usize).clamp(4, 96);
-        let mut blobs = Vec::with_capacity(n);
-        let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-        for k in 0..n {
-            let tt = t - half + 2.0 * half * (k as f64 + 0.5) / n as f64;
-            let x = c.pos(tt);
-            for j in 0..3 {
-                lo[j] = lo[j].min(x[j] - 4.0 * sigma);
-                hi[j] = hi[j].max(x[j] + 4.0 * sigma);
-            }
-            blobs.push(x);
-        }
-        pieces.push((
-            i,
-            Piece::Stream {
-                mass: young,
-                sigma,
-                blobs,
-                lo,
-                hi,
-            },
-        ));
     }
     Shapes { t_gyr: t, pieces }
+}
+
+/// What is left of a torn member is called what most of its stars are now.
+pub fn name(fed: &mut crate::feed::Fed, comps: &[Component], op: &OrbitParams, rp: &RemainsParams) {
+    let now = fed.galaxy.now.t_gyr;
+    for mb in fed.members.iter_mut() {
+        let comp = comps.iter().find(|c| c.from == mb.progenitor.address);
+        if let (crate::infall::TORN, Some(c)) = (mb.fate.ended().1, comp) {
+            mb.fate.labels = vec![mostly(c, op, rp, now).to_string()];
+        }
+    }
+}
+
+/// What most of a component's stars out by `t` are: `stream`, `shell` or
+/// `mixed remains`.
+pub fn mostly(c: &Component, op: &OrbitParams, rp: &RemainsParams, t: f64) -> &'static str {
+    let mut held = [("stream", 0.0), ("shell", 0.0), ("mixed remains", 0.0)];
+    for (_, p) in shapes(std::slice::from_ref(c), op, rp, t).pieces {
+        if let Some(h) = held.iter_mut().find(|h| h.0 == p.kind()) {
+            h.1 += p.stars();
+        }
+    }
+    let most = held.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+    most.map_or("mixed remains", |h| h.0)
 }
 
 /// One soft blob of a component's stars at a time, for the picture (UR2,
@@ -608,117 +924,129 @@ pub struct Blob {
     pub at: [f64; 3],
     pub cov: [f64; 6],
     pub stars: f64,
+    /// Which strand of the component it is on: its batch, by when it left.
+    /// Its blobs follow one another from the leading end to the trailing one.
+    /// None for the mixed cloud.
+    pub strand: Option<usize>,
+    /// Where it is along the strand: its stars' energy offset, from −2
+    /// (leading end) through 0 (the satellite) to 2 (trailing end).
+    pub along: f64,
 }
 
 /// Every component's shapes at `t` as blobs of light.
-// plumbing: geometry; each piece's own density (above) read as a few
-// Gaussians holding the same mass.
+// plumbing: geometry; each piece's own density read as a few Gaussians
+// holding the same mass.
 pub fn blobs(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> Vec<Blob> {
     let mut out = vec![];
     for (i, p) in shapes(comps, op, rp, t).pieces {
         match p {
-            Piece::Stream {
-                mass, sigma, blobs, ..
-            } => {
-                let s2 = sigma * sigma;
-                let each = mass / blobs.len().max(1) as f64;
-                for c in blobs {
-                    out.push(Blob {
-                        component: i,
-                        kind: "stream",
-                        at: c,
-                        cov: [s2, s2, s2, 0.0, 0.0, 0.0],
-                        stars: each,
-                    });
-                }
-            }
-            Piece::Shell {
-                mass,
-                b,
-                w,
-                dir,
-                cap,
-                ..
-            } => {
-                // The cap's mass falls as e^((cos θ − 1)/cap): rings of equal
-                // steps in 1 − cos θ out to four e-folds, six blobs each, and
-                // one on the axis; each blob as wide as its ring step across
-                // and the shell's width through it.
-                let e1 = if dir[2].abs() < 0.9 {
-                    [0.0, 0.0, 1.0]
-                } else {
-                    [1.0, 0.0, 0.0]
-                };
-                let mut u = [
-                    dir[1] * e1[2] - dir[2] * e1[1],
-                    dir[2] * e1[0] - dir[0] * e1[2],
-                    dir[0] * e1[1] - dir[1] * e1[0],
-                ];
-                let nu = m::sqrt(dot(u, u)).max(1.0e-12);
-                u = [u[0] / nu, u[1] / nu, u[2] / nu];
-                let v = [
-                    dir[1] * u[2] - dir[2] * u[1],
-                    dir[2] * u[0] - dir[0] * u[2],
-                    dir[0] * u[1] - dir[1] * u[0],
-                ];
-                let rings = 4;
-                let step = (4.0 * cap).min(2.0) / rings as f64;
-                let mut parts: Vec<([f64; 3], f64, f64)> = vec![];
-                for k in 0..rings {
-                    let q = (k as f64 + 0.5) * step;
-                    let ct = 1.0 - q;
-                    let st = m::sqrt((1.0 - ct * ct).max(0.0));
-                    let wgt = m::exp(-q / cap) * step;
-                    let n = if k == 0 { 1 } else { 6 };
-                    let across = b
-                        * (if k == 0 {
-                            m::sqrt(2.0 * step)
-                        } else {
-                            step / st.max(1.0e-3)
-                        });
-                    for j in 0..n {
-                        let a = 2.0 * m::PI * (j as f64 + 0.5 * (k % 2) as f64) / n as f64;
-                        let (ca, sa) = (m::cos(a), m::sin(a));
-                        let d = [
-                            ct * dir[0] + st * (ca * u[0] + sa * v[0]),
-                            ct * dir[1] + st * (ca * u[1] + sa * v[1]),
-                            ct * dir[2] + st * (ca * u[2] + sa * v[2]),
-                        ];
-                        parts.push((
-                            [b * d[0], b * d[1], b * d[2]],
-                            wgt / n as f64,
-                            (0.5 * across).max(w),
-                        ));
-                    }
-                }
-                let total: f64 = parts.iter().map(|p| p.1).sum::<f64>().max(1.0e-300);
-                for (at, wgt, s) in parts {
-                    let s2 = s * s;
-                    out.push(Blob {
-                        component: i,
-                        kind: "shell",
-                        at,
-                        cov: [s2, s2, s2, 0.0, 0.0, 0.0],
-                        stars: mass * wgt / total,
-                    });
-                }
-            }
-            Piece::Mixed { mass, a, b, .. } => {
-                // Density as 1/r² between a and b holds equal mass in equal
-                // steps of radius: four nested round blobs, each with its
-                // step's middle radius as its rms (√3 σ).
-                for k in 0..4 {
-                    let r = a + (b - a) * (k as f64 + 0.5) / 4.0;
+            Piece::Strand {
+                batch, kind, beads, ..
+            } => out.extend(beads.iter().map(|b| Blob {
+                component: i,
+                kind,
+                at: b.at,
+                cov: b.cov,
+                stars: b.stars,
+                strand: Some(batch),
+                along: b.q,
+            })),
+            Piece::Mixed(c) => {
+                // Nested round blobs with equal stars, each as wide as its
+                // part of the cloud (√3 σ is a round Gaussian's rms).
+                let parts = c.parts(6);
+                for r in &parts {
                     let s2 = r * r / 3.0;
                     out.push(Blob {
                         component: i,
                         kind: "mixed remains",
                         at: [0.0; 3],
                         cov: [s2, s2, s2, 0.0, 0.0, 0.0],
-                        stars: mass / 4.0,
+                        stars: c.stars / parts.len() as f64,
+                        strand: None,
+                        along: 0.0,
                     });
                 }
             }
+        }
+    }
+    out
+}
+
+/// Where a plunging strand turns back: one shell.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Shell {
+    pub component: usize,
+    /// The strand it is on.
+    pub strand: usize,
+    /// Which way it lies from the host's centre (a unit vector).
+    pub dir: [f64; 3],
+    pub radius_kpc: f64,
+    /// Width holding the middle 80 percent of the stars through it.
+    pub thick_kpc: f64,
+    /// Half its opening angle as seen from the host's centre, degrees.
+    pub half_angle_deg: f64,
+    /// Stars between the strand's nearest places on either side, M☉.
+    pub stars: f64,
+}
+
+/// Every shell at `t`: each lap of a plunging strand turns back at its own
+/// distance.
+// plumbing: finds the turns along strands already laid out.
+pub fn shells(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> Vec<Shell> {
+    let mut out = vec![];
+    for (i, p) in shapes(comps, op, rp, t).pieces {
+        let Piece::Strand {
+            batch,
+            kind: "shell",
+            beads,
+            ..
+        } = p
+        else {
+            continue;
+        };
+        let r: Vec<f64> = beads.iter().map(|b| m::sqrt(dot(b.at, b.at))).collect();
+        let n = r.len();
+        let lows = (1..n - 1).filter(|&k| r[k] < r[k - 1] && r[k] <= r[k + 1]);
+        let mut cuts = vec![0];
+        cuts.extend(lows);
+        cuts.push(n);
+        for w in cuts.windows(2) {
+            let lap = w[0]..w[1];
+            let Some(top) = lap.clone().max_by(|a, b| r[*a].total_cmp(&r[*b])) else {
+                continue;
+            };
+            // A strand's end still on its way out has not turned back.
+            if top == lap.start || top + 1 == lap.end {
+                continue;
+            }
+            let sigma = beads[top].deep();
+            // Its cap: the stars within a tenth of the top.
+            let dir = beads[top].at.map(|x| x / r[top]);
+            let (mut wide, mut held, mut all) = (0.0, 0.0, 0.0);
+            for k in lap {
+                all += beads[k].stars;
+                if r[k] > 0.9 * r[top] {
+                    let c = (dot(beads[k].at, dir) / r[k]).clamp(-1.0, 1.0);
+                    let a = m::acos(c);
+                    wide += beads[k].stars * a * a;
+                    held += beads[k].stars;
+                }
+            }
+            // Its own width across, from the rest of the covariance.
+            let c = &beads[top].cov;
+            let across = (0.5 * (c[0] + c[1] + c[2] - sigma * sigma)).max(0.0);
+            let own = m::sqrt(across) / r[top];
+            let half = m::sqrt(wide / held.max(1.0e-300) + own * own);
+            out.push(Shell {
+                component: i,
+                strand: batch,
+                dir,
+                radius_kpc: r[top],
+                thick_kpc: WIDTH_IN_SPREADS * sigma,
+                half_angle_deg: half * 180.0 / m::PI,
+                stars: all,
+            });
         }
     }
     out
@@ -728,65 +1056,21 @@ impl Piece {
     /// Solar masses per kpc³ at `x` (kpc).
     fn density(&self, x: [f64; 3]) -> f64 {
         match self {
-            Piece::Mixed {
-                mass,
-                a,
-                b,
-                h,
-                norm,
+            Piece::Mixed(c) => c.density(m::sqrt(dot(x, x))),
+            Piece::Strand {
+                beads,
+                whole,
+                boxes,
+                ..
             } => {
-                let r = m::sqrt(dot(x, x));
-                let f = if r < *a {
-                    1.0 / (a * a)
-                } else if r <= *b {
-                    1.0 / (r * r)
-                } else {
-                    m::exp(-(r - b) / h) / (b * b)
-                };
-                mass * f / norm
-            }
-            Piece::Shell {
-                mass,
-                b,
-                w,
-                dir,
-                cap,
-                cap_norm,
-            } => {
-                let r = m::sqrt(dot(x, x)).max(1.0e-6);
-                let d = (r - b) / w;
-                if d.abs() > 6.0 {
+                if !whole.holds(x) {
                     return 0.0;
                 }
-                let mu = dot(x, *dir) / r;
-                let radial = m::exp(-0.5 * d * d) / (m::sqrt(2.0 * m::PI) * w);
-                mass * radial / (r * r) * m::exp((mu - 1.0) / cap) / cap_norm
-            }
-            Piece::Stream {
-                mass,
-                sigma,
-                blobs,
-                lo,
-                hi,
-            } => {
-                if (0..3).any(|j| x[j] < lo[j] || x[j] > hi[j]) {
-                    return 0.0;
-                }
-                let s2 = sigma * sigma;
-                let k = mass / blobs.len() as f64 / (m::pow(2.0 * m::PI, 1.5) * s2 * sigma);
-                blobs
-                    .iter()
-                    .map(|c| {
-                        let d = [x[0] - c[0], x[1] - c[1], x[2] - c[2]];
-                        let q = dot(d, d) / s2;
-                        if q > 32.0 {
-                            0.0
-                        } else {
-                            m::exp(-0.5 * q)
-                        }
-                    })
-                    .sum::<f64>()
-                    * k
+                let near = boxes.iter().zip(beads.chunks(BOXED));
+                near.filter(|(b, _)| b.holds(x))
+                    .flat_map(|(_, c)| c)
+                    .map(|b| b.density(x))
+                    .sum()
             }
         }
     }
@@ -864,24 +1148,14 @@ impl Cache {
         let Some(sh) = at.iter().find(|s| s.t_gyr == t) else {
             return "mixed remains";
         };
-        let mut best = ("mixed remains", -1.0);
-        for (i, p) in &sh.pieces {
-            if *i != comp {
-                continue;
-            }
-            let d = p.density(x);
-            if d > best.1 {
-                best = (
-                    match p {
-                        Piece::Mixed { .. } => "mixed remains",
-                        Piece::Shell { .. } => "shell",
-                        Piece::Stream { .. } => "stream",
-                    },
-                    d,
-                );
+        let mut held = [("stream", 0.0), ("shell", 0.0), ("mixed remains", 0.0)];
+        for (_, p) in sh.pieces.iter().filter(|(i, _)| *i == comp) {
+            if let Some(h) = held.iter_mut().find(|h| h.0 == p.kind()) {
+                h.1 += p.density(x);
             }
         }
-        best.0
+        let most = held.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        most.map_or("mixed remains", |h| h.0)
     }
 
     /// All components' stars per kpc³ at `x` at `t`.
