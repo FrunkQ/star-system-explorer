@@ -3,7 +3,7 @@
   (feedback loop FB1, design section 5): Getting started (the stage 1 walk, handover/test-drive.md, as a few lines a
   newcomer can follow with the doors that start it), Report a problem (report/ReportSheet.svelte), What's new (from
   whats-new.json, one entry per stage end) and Keyboard. Above them, the other ways out: Ask Tars, Questions and ideas
-  on GitHub Discussions, then Discord last (Report is the tab itself; Alex, 16 Dec 2026). V3's separate guides become tours in stage 6, and its physics reference
+  on GitHub Discussions, then Discord last (Report is the tab itself; Alex, 16 Dec 2026), and the acknowledgements page. V3's separate guides become tours in stage 6, and its physics reference
   is the flows themselves and Look up, so Help stays small. The dot on More's Help marks an entry this device has not
   seen; opening What's new marks it seen (the shell's openHelp, or the page switch here).
 -->
@@ -66,6 +66,7 @@
   <button type="button" class="linkbtn" onclick={onask}>Ask Tars</button>
   <a class="linkbtn" href={DISCUSSIONS_URL} target="_blank" rel="noopener">Questions and ideas</a>
   {#if discord}<a class="linkbtn" href={discord.href} target="_blank" rel="noopener">Discord</a>{/if}
+  <a class="linkbtn" href="./acknowledgements.html" target="_blank" rel="noopener" data-help-acknowledgements>Acknowledgements</a>
 </p>
 <Segmented label="Help page" value={page} options={PAGES} onchange={choose} slide />
 

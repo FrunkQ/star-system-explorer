@@ -2309,7 +2309,9 @@
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
   // A walk asked for by address (?walk=<id>, GW1): it opens where the walk begins, with no start sheet.
   const walkAsked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("walk");
-  let startOpen = $state(!spaceflightDoor && !walkAsked && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
+  // A physics block asked for by address (?block=<id>, from the acknowledgements page): its flow opens at it.
+  const blockAsked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("block");
+  let startOpen = $state(!spaceflightDoor && !walkAsked && !blockAsked && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
   $effect(() => {
     ws.held = startOpen || entering;
   });
@@ -2424,6 +2426,19 @@
     const g = findWalk(walkAsked);
     if (g) untrack(() => void drive("walk", { id: g.id }));
     else whatNote = `There is no walk called "${walkAsked}".`;
+  });
+  let blockOpened = false;
+  $effect(() => {
+    if (!blockAsked || blockOpened || !session) return;
+    blockOpened = true;
+    const s = session;
+    untrack(() => {
+      for (const flow of s.flows()) {
+        const node = s.flowDoc(flow)?.doc.nodes.find((n) => n.atom === blockAsked);
+        if (node) return ws.openFlow(flow, { node: node.id, block: blockAsked });
+      }
+      whatNote = `No flow here uses the block ${blockAsked}.`;
+    });
   });
   const agentContext = $derived.by(() => {
     const sub = scene.subjects.find((x) => x.address === ws.selection);

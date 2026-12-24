@@ -218,7 +218,7 @@
       <button type="button" class="linkbtn" data-door="chart" onclick={() => open({ door: "chart" })}>Go to the chart ›</button>
     </footer>
     <p class="made" data-made>
-      {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE} · <button type="button" class="linkbtn" data-start-report onclick={() => reportThis()}>Report a problem</button>{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
+      {#if buildLine()}<span data-build={BUILD.channel}>{buildLine()}</span> · {/if}© 2026 FrunkQ · Apache-2.0 · {MADE_LINE} · <button type="button" class="linkbtn" data-start-report onclick={() => reportThis()}>Report a problem</button> · <a href="./acknowledgements.html" target="_blank" rel="noopener" data-start-acknowledgements>Acknowledgements</a>{#each SUPPORT_LINKS as l (l.label)}{" · "}<a href={l.href} target="_blank" rel="noopener" data-support={l.label}>{l.label}</a>{/each}
     </p>
     <p class="made" data-video-credit><b>Using SSE4 in your videos.</b> {VIDEO_CREDIT} {VIDEO_EXCEPTION}</p>
   </div>

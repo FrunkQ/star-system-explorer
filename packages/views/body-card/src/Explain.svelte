@@ -108,7 +108,7 @@
       <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> · <button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "", true)}>{locked ? "What this block does" : "Change this"}</button>{#if locked}&nbsp;<Padlock size={11} />{/if} <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
     {/if}
     {#if e.references.length}
-      <References refs={e.references} />
+      <References refs={e.references} block={atomOf(e)} />
     {/if}
   {/if}
 </div>
