@@ -32,3 +32,7 @@ CI's walk (phone, "change a world") counted three presses again. GZM1 fixed one 
 desk "Mars could be…" waits on the kernel's results and stood above the card's facts, so it pushed every field down 27 px as
 it came, under the finger. It now stands under the facts (`Handles.svelte` takes them as `below`). The red itself was not
 seen here in 21 loaded runs; the late row was, after the page had scrolled to the field, in two of them, and in none of 16 after.
+
+A photograph keeps to its 6 s again. Since STG6 (#1303) a still's time starts once its shaders are built, so on a slow phone
+the building came on top (CI: 5 frames in 7.7 s). A photograph now counts it (`budget_from_ask`); other stills are as STG6
+left them. With building made 3 s longer, `render.e2e.mjs` is red without this and green with it.
