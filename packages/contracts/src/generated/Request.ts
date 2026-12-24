@@ -351,6 +351,12 @@ detail?: number,
  */
 at_s?: number, 
 /**
+ * GH4b: also give `paths`: every satellite's path between this time
+ * and `paths_to_s` (whole seconds from the origin; the other end
+ * defaults to the galaxy's start or to now), whatever `detail` is.
+ */
+paths_from_s?: number, paths_to_s?: number, 
+/**
  * History edits to preview, as `galaxy_chart` takes them.
  */
 edits?: unknown[], } | { "op": "web_slice", cube?: boolean, haloes?: boolean, strands?: boolean, 

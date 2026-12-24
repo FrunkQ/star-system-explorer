@@ -288,3 +288,65 @@ fn the_rings_hold_what_the_galaxy_has() {
     // The arms leave from its ends.
     assert_eq!(c["arms"][0][0][0], c["bar_half_kpc"]);
 }
+
+/// GH4b: what the picture needs to draw a galaxy being torn apart. Every
+/// strand's blobs run in order along it, shells say where they are, and a
+/// satellite's path ends where the scene has it now.
+#[test]
+fn torn_satellites_say_where_their_stars_and_paths_are() {
+    let mut k = open("g3");
+    let ask =
+        json!({"op":"scene_node","address":"home","detail":1,"paths_from_s":0,"at_s":present()});
+    let text = k.handle_json(&ask.to_string());
+    println!("{} kB", text.len() / 1000);
+    let r: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(r["type"], "scene_noded", "{r}");
+    let parts = r["node"]["children"].as_array().unwrap();
+    let of = |part: &'static str| parts.iter().filter(move |c| c["part"] == part);
+    let mut on_strands = 0;
+    for c in of("remains") {
+        let rows = c["blobs"].as_array().unwrap();
+        let stars: f64 = rows.iter().map(|b| f(&b[9])).sum();
+        assert!((stars / f(&c["stars_msun"]) - 1.0).abs() < 2.0e-3, "{c}");
+        for p in rows.windows(2) {
+            if p[0][10] == p[1][10] && f(&p[0][10]) >= 0.0 {
+                on_strands += 1;
+                assert!(f(&p[1][11]) > f(&p[0][11]), "out of order: {p:?}");
+            }
+        }
+        for s in c["shells"].as_array().into_iter().flatten() {
+            assert!(f(&s["radius_kpc"]) > 0.0 && f(&s["half_angle_deg"]) < 180.0);
+        }
+    }
+    assert!(on_strands > 0, "nothing on a strand");
+    let paths = r["node"]["paths"].as_array().unwrap();
+    for c in of("satellite") {
+        let kept = f(&c["stars_kept"]);
+        assert!(kept > 0.0 && kept <= 1.0, "{c}");
+        let p = paths.iter().find(|p| p["address"] == c["address"]).unwrap();
+        assert_eq!(p["fate"], "survives");
+        let at = p["at_kpc"].as_array().unwrap();
+        let end = at.last().unwrap();
+        for j in 0..3 {
+            let gap = (f(&end[j]) - f(&c["at_kpc"][j])).abs();
+            assert!(gap < 0.5, "{} ends {gap} kpc off", c["address"]);
+        }
+        let kept: Vec<f64> = p["stars_kept"].as_array().unwrap().iter().map(f).collect();
+        assert!(kept.windows(2).all(|w| w[1] <= w[0]), "stars came back");
+        assert_eq!(kept.len(), at.len());
+        assert!(at.len() <= 242);
+    }
+    assert!(paths.iter().any(|p| p["fate"] != "survives"), "none torn");
+    // Backwards is refused, and unasked paths are not sent.
+    let r = send(
+        &mut k,
+        json!({"op":"scene_node","address":"home","paths_from_s":present(),"paths_to_s":0}),
+    );
+    assert_eq!(r["type"], "error");
+    let r = send(&mut k, json!({"op":"scene_node","address":"home"}));
+    assert!(r["node"].get("paths").is_none());
+}
+
+fn present() -> i64 {
+    crate::cosmos::present_s()
+}

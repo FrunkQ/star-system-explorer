@@ -46,7 +46,10 @@ export interface StillOptions {
   frames?: number;
   /** Time to spend averaging, ms: it stops before a frame that would pass it (the first frame is always made). Default 3000. */
   budget_ms?: number;
-  /** Building its shaders counts against that time too: for a picture someone is waiting on (a photograph). Default false. */
+  /**
+   * The time runs from the ask, so waiting for the shared layer and building its shaders count against it too: for a
+   * picture someone is waiting on (a photograph). Default false.
+   */
   budget_from_ask?: boolean;
   /**
    * Shaders compile on the first draws and draw nothing until ready: drawn over until `shows` says the picture is
@@ -96,7 +99,8 @@ export function withStills<T>(draw: (paint: (scene: StillScene, camera: StageCam
 
 /** Draw one still of `scene` from `camera`. Null where this device has no GPU. */
 export function drawStill(scene: StillScene, camera: StageCamera, o: StillOptions): Promise<Still | null> {
-  return withStills((paint) => paint(scene, camera, o));
+  const asked = performance.now();
+  return withStills((paint) => paint(scene, camera, o.budget_from_ask ? { ...o, budget_ms: Math.max(0, (o.budget_ms ?? 3000) - (performance.now() - asked)) } : o));
 }
 
 async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera: StageCamera, o: StillOptions): Promise<Still> {

@@ -143,4 +143,10 @@ on them is built. That package's row then goes into the area file it belongs to,
 | van Dokkum et al. 2019 | doi:10.3847/2041-8213/ab0d92 | verified (metadata) | Crossref: van Dokkum ApJL 874 L5 |
 | Lee et al. 2021 | doi:10.3847/2041-8213/ac16e0 | verified (metadata) | Crossref: Lee ApJL 917 L15 |
 | Belokurov, The Conversation, 10 Jun 2026 | doi:10.64628/AB.vujjdh5vc | verified (metadata) | Crossref: Belokurov The Conversation 2026-06-10 |
+| Evans and Kochanek 1989 | doi:10.1086/185567 | unverified | added by GH4b (24 Dec 2026), from the literature; not yet read at source |
+| Helmi and White 1999 | doi:10.1046/j.1365-8711.1999.02616.x | unverified | added by GH4b; not yet read at source |
+| Hernquist and Quinn 1988 | doi:10.1086/166592 | unverified | added by GH4b; not yet read at source |
+| Johnston, Sackett and Bullock 2001 | doi:10.1086/321644 | verified (Consensus) | GH4b: bracket 0.05, radial over angular period 0.6 to 0.7, distinct up to s = 0.31 after four radial periods |
+| Mancillas et al. 2019 | doi:10.1051/0004-6361/201936320 | unverified | added by GH4b; not yet read at source |
+| Donlon et al. 2020 | doi:10.3847/1538-4357/abb5f6 | unverified | added by GH4b; not yet read at source |
 | Iye, Tadaki and Fukumoto 2019 | arXiv:1910.10926 | verified (abstract) | Read at source 24 Nov 2026 (design 9.4): all 146 spirals with confirmed spin and tilt trail; NGC 4622 and NGC 722 "somewhat questionable". Quoted by the galaxy chart beside a leading arm (GH8). |

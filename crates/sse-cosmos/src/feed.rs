@@ -218,6 +218,31 @@ pub struct Member {
     pub fate: Fate,
 }
 
+impl Member {
+    /// When its own star formation stopped: its gas pushed out, or the end of
+    /// its follow, Gyr.
+    pub fn stopped(&self) -> f64 {
+        let f = &self.fate;
+        f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr)
+    }
+
+    /// The stars that left at each slice of its track, by what the orbit
+    /// took: the track point they had gone by, and solar masses.
+    pub fn stars_lost(&self) -> Vec<(usize, f64)> {
+        let f = &self.fate;
+        let stars0 = state_at(&self.galaxy, self.stopped()).stars;
+        (1..f.kept.len().min(f.track.len()))
+            .map(|i| (i, (f.kept[i - 1] - f.kept[i]).max(0.0) * stars0))
+            .filter(|l| l.1 > 0.0)
+            .collect()
+    }
+
+    /// The mean metal fraction of its stars.
+    pub fn star_metals(&self) -> f64 {
+        star_metals(&self.galaxy, self.stopped())
+    }
+}
+
 /// The galaxy's state at a time (the history point at or before it).
 pub fn state_at(g: &Galaxy, t_gyr: f64) -> &GalaxyState {
     g.history
@@ -376,27 +401,22 @@ pub fn arrivals(members: &[Member]) -> Vec<Arrival> {
         let from = mb.progenitor.address.clone();
         let g = &mb.galaxy;
         // Its own star formation runs until its gas is pushed out.
-        let stop = f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr);
-        let at = state_at(g, stop);
+        let at = state_at(g, mb.stopped());
         let stars0 = at.stars;
-        let z_stars = star_metals(g, stop);
+        let z_stars = mb.star_metals();
         let fell = state_at(g, mb.progenitor.t_infall_gyr);
         out.push(Arrival::Infall {
             t_gyr: mb.progenitor.t_infall_gyr,
             from: from.clone(),
             baryons: fell.stars + fell.gas,
         });
-        // Stars leave at each slice by what the orbit took.
-        for i in 1..f.kept.len().min(f.track.len()) {
-            let lost = (f.kept[i - 1] - f.kept[i]).max(0.0) * stars0;
-            if lost > 0.0 {
-                out.push(Arrival::Halo {
-                    t_gyr: f.track[i].0,
-                    from: from.clone(),
-                    stars: lost,
-                    z: z_stars,
-                });
-            }
+        for (i, stars) in mb.stars_lost() {
+            out.push(Arrival::Halo {
+                t_gyr: f.track[i].0,
+                from: from.clone(),
+                stars,
+                z: z_stars,
+            });
         }
         // Gas pushed out when its star formation stopped (if before the end).
         let mut gas_left = at.gas;
@@ -718,6 +738,8 @@ pub struct Fed {
     pub members: Vec<Member>,
     pub arrivals: Vec<Arrival>,
     pub galaxy: Galaxy,
+    /// The pull every member moved in, through time.
+    pub host: Host,
 }
 
 /// A host galaxy fed by its tree (Chart level), with authored edits.
@@ -741,7 +763,7 @@ pub fn evolve_fed(
         &hs.params.assembly,
         crate::assembly::Level::Chart,
     )?;
-    let (_, mut members) = members(c, hs, gp, op, host, &unfed, &tree, now)?;
+    let (pot, mut members) = members(c, hs, gp, op, host, &unfed, &tree, now)?;
     // A removed G2 merger takes its pin out of the tree.
     let removed: Vec<usize> = edits
         .iter()
@@ -769,6 +791,7 @@ pub fn evolve_fed(
         members,
         arrivals: arr,
         galaxy,
+        host: pot,
     })
 }
 
@@ -782,7 +805,8 @@ pub fn with_remains(
     rp: &crate::remains::RemainsParams,
     seed: sse_core::Seed,
 ) {
-    let comps = crate::remains::components(&fed.members, &fed.arrivals, gp, rings, rp, seed);
+    let comps = crate::remains::components(&fed.members, &fed.host, gp, op, rings, rp, seed);
+    crate::remains::name(fed, &comps, op, rp);
     let sats = crate::remains::satellites(&fed.members, gp, rings, rp, seed);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.components = comps;
