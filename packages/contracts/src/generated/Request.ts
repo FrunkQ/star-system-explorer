@@ -337,11 +337,7 @@ cell?: [bigint, bigint, bigint], } | { "op": "galaxy_aftermath",
 /**
  * `home`, or a galaxy's halo address.
  */
-address: string, 
-/**
- * When its light left it, Gyr after the Big Bang (its now if left out).
- */
-at_gyr?: number, } | { "op": "scene_node", 
+address: string, } | { "op": "scene_node", 
 /**
  * The node's address: `home`, or a galaxy's halo address.
  */

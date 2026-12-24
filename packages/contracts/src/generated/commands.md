@@ -1400,7 +1400,7 @@ G1 to G4 for the galaxy chart (U6): one galaxy grown from the open universe's se
 
 ## `galaxy_aftermath`
 
-GE7: what a far galaxy's last collisions left on it, for a small picture drawn by rule: a label (`ring`, `starburst`, `merger remnant` or `quiet`), how long ago the naming hit was, and the marks to draw. It follows only the heavy members of the galaxy's own merger tree, so it is quicker than its chart and says the same. Read only.
+GE7: what a far galaxy's last collisions left on it, for a small picture drawn by rule: a label (`ring`, `starburst`, `merger remnant` or `quiet`), and the marks to draw, the one that names it first, each dated, so a picture of older light fades them to its own time. It follows only the heavy members of the galaxy's own merger tree, so it is quicker than its chart and says the same. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `galaxy_aftermath_read`
@@ -1409,7 +1409,6 @@ GE7: what a far galaxy's last collisions left on it, for a small picture drawn b
 | argument | type | | what |
 |---|---|---|---|
 | `address` | address | required | `home`, or a galaxy's halo address. |
-| `at_gyr` | number (billion years) | optional | When its light left it, Gyr after the Big Bang (its now if left out). |
 
 ## `scene_node`
 
