@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `aftermath.rs` `HEAVY_PSI`, `SEEN_STRENGTH`; `galaxies-nearby.ts` `AFTERMATHS` (GE7) | A far galaxy's marks are read from the members of its merger tree that weighed at least 0.03 of it as they fell in; a mark names the galaxy from 0.3 up; the 24 widest are asked | The quick reading gives the same label as the full history for every galaxy tried (400, 21 of them marked), at a third of the work; the lightest member that named one weighed 0.06. The 0.3 is where a mark starts to show in the small picture | The full history for every galaxy, once it is cheap enough | approximation |

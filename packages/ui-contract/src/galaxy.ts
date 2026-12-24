@@ -232,6 +232,16 @@ export interface GalaxyMark {
   shape: Record<string, number>;
 }
 
+/** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
+export interface GalaxyAftermath {
+  address: string;
+  at_gyr: number;
+  label: "ring" | "starburst" | "merger remnant" | "quiet";
+  /** How long ago the hit that names it was. */
+  since_gyr: number | null;
+  marks: GalaxyMark[];
+}
+
 /** GH3's tally of what the galaxy's assembly tree delivered. */
 export interface GalaxyAssembly {
   exsitu_msun: number;

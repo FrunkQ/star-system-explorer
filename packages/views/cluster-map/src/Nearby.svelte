@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -313,13 +313,18 @@
   const isWire = $derived(look === "wireframe");
   let wireEl = $state<SVGSVGElement | null>(null);
   const ink = $derived(wireSvg(wire, (void look, wireInk(wireEl))));
+  // GE7: with its collisions' marks, once the kernel has read them, it is drawn again.
   const pictures = new Map<string, string>();
+  let aftermaths = $state.raw<Record<string, GalaxyAftermath>>({});
   function pictureOf(g: NearGalaxy): string {
-    let u = pictures.get(g.address);
+    const a = aftermaths[g.address];
+    const aftermath = a?.marks.length ? a : null;
+    const key = `${g.address}${aftermath ? " marked" : ""}`;
+    let u = pictures.get(key);
     if (u) return u;
-    const pic = galaxyTypePicture(g, 48);
+    const pic = galaxyTypePicture({ ...g, aftermath }, 48);
     u = toUrl(pic.rgba, pic.width);
-    pictures.set(g.address, u);
+    pictures.set(key, u);
     return u;
   }
   function toUrl(rgba: Uint8ClampedArray, w: number): string {
@@ -375,6 +380,22 @@
     const f = faces[a];
     return f && f !== "failed" ? f : null;
   };
+  // GE7: the other wide ones' marks, read the same way after the faces.
+  const asked = $derived(read && isTrue ? markedNeighbours(read.galaxies, R, (g) => nearbyRadius(g, S, R, scale, factor)) : []);
+  $effect(() => {
+    const s = session;
+    if (!s.galaxyAftermath) return;
+    const asks = asked
+      .filter((g) => !untrack(() => aftermaths)[g.address])
+      .map((g) => {
+        const w = s.want(`marks ${g.address}`, 0.01 * nearbyRadius(g, S, R, "real", 1), () => s.galaxyAftermath!(g.address, g.seen_at_gyr ?? undefined));
+        void w.answer.then((a) => {
+          if (a) aftermaths = { ...aftermaths, [g.address]: a };
+        });
+        return w;
+      });
+    return () => asks.forEach((w) => w.drop());
+  });
   const facesRead = $derived(wanted.filter((g) => faceFor(g.address)).length);
   // Under HUD: the web's threads on our disc's plane, from a web slice through home (the web's axes are the
   // galactic frame's, F37), one read per reach.
@@ -565,7 +586,7 @@
                 <image href={f.url} x={-fw / 2} y={-fw / 2} width={fw} height={fw} transform="translate({m.x} {m.y}) rotate({-m.g.position_angle_deg}) scale({Math.max(0.06, m.g.axis_ratio)} 1)" style="mix-blend-mode: screen" data-real-face={m.g.address} />
                 
               {:else if isTrue && m.r > 2}
-                <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture />
+                <image href={pictureOf(m.g)} x={m.x - 4 * m.r} y={m.y - 4 * m.r} width={8 * m.r} height={8 * m.r} opacity={lightOf(m.g)} style="mix-blend-mode: screen" data-type-picture data-aftermath={aftermaths[m.g.address]?.label} />
               {:else if isTrue}
                 <circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} /><circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
               {:else if isWire && m.r > 2.5}

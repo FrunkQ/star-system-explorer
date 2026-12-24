@@ -176,14 +176,14 @@ pub(crate) fn with_event_memo<R>(
     })
 }
 
-/// A galaxy fed by its assembly tree (GH3), with authored edits.
-pub(crate) fn fed_galaxy(
-    c: &Cosmology,
+/// A fed galaxy already worked out this session, and the key it is kept by.
+#[allow(clippy::type_complexity)]
+fn fed_kept(
     cp: &CosmologyPack,
     hs: &Haloes,
     h: &sse_cosmos::haloes::Halo,
     edits: &[sse_cosmos::galaxy::Edit],
-) -> Result<std::rc::Rc<sse_cosmos::galaxy::Galaxy>, Response> {
+) -> Result<(String, Option<std::rc::Rc<sse_cosmos::galaxy::Galaxy>>), Response> {
     let key = serde_json::to_string(&(
         format!("{:?}", hs.seed),
         hs.universe.to_string(),
@@ -192,12 +192,66 @@ pub(crate) fn fed_galaxy(
         edits,
     ))
     .map_err(|e| err("internal", e.to_string()))?;
-    if let Some(g) = FED.with(|f| {
+    let kept = FED.with(|f| {
         f.borrow()
             .iter()
             .find(|(k, _)| *k == key)
             .map(|e| e.1.clone())
-    }) {
+    });
+    Ok((key, kept))
+}
+
+/// GE7: what a far galaxy's last collisions left on it, at `at_gyr` on its own
+/// clock (its now when left out). A galaxy already worked out, or one a hand
+/// has edited, answers from its own whole history; any other from the heavy
+/// members of its merger tree alone.
+fn aftermath_of(
+    c: &Cosmology,
+    cp: &CosmologyPack,
+    hs: &Haloes,
+    h: &sse_cosmos::haloes::Halo,
+    edits: &[sse_cosmos::galaxy::Edit],
+    at_gyr: Option<f64>,
+) -> Result<serde_json::Value, Response> {
+    let whole = match fed_kept(cp, hs, h, edits)?.1 {
+        Some(g) => Some(g),
+        None if !edits.is_empty() => Some(fed_galaxy(c, cp, hs, h, edits)?),
+        None => None,
+    };
+    let t = at_gyr.unwrap_or(c.p.now_gyr);
+    let a = match &whole {
+        Some(g) => {
+            sse_cosmos::aftermath::read(g.assembled.as_ref().map_or(&[], |a| a.marks.as_slice()), t)
+        }
+        None => sse_cosmos::aftermath::read(
+            &sse_cosmos::aftermath::heavy_marks(
+                c,
+                hs,
+                &cp.galaxy,
+                &cp.sky.satellites.orbits,
+                &cp.sky.satellites.responses,
+                h,
+            )
+            .map_err(|e| err("bad_address", e))?,
+            t,
+        ),
+    };
+    let mut out = serde_json::to_value(a).map_err(|e| err("internal", e.to_string()))?;
+    out["address"] = serde_json::json!(h.address);
+    out["at_gyr"] = serde_json::json!(t);
+    Ok(out)
+}
+
+/// A galaxy fed by its assembly tree (GH3), with authored edits.
+pub(crate) fn fed_galaxy(
+    c: &Cosmology,
+    cp: &CosmologyPack,
+    hs: &Haloes,
+    h: &sse_cosmos::haloes::Halo,
+    edits: &[sse_cosmos::galaxy::Edit],
+) -> Result<std::rc::Rc<sse_cosmos::galaxy::Galaxy>, Response> {
+    let (key, kept) = fed_kept(cp, hs, h, edits)?;
+    if let Some(g) = kept {
         return Ok(g);
     }
     let fed = sse_cosmos::feed::evolve_fed(
@@ -274,9 +328,18 @@ pub(crate) struct GalaxyAsk<'a> {
     pub edits: Option<&'a [sse_cosmos::galaxy::Edit]>,
     /// The GM's stored home halo and every galaxy's inked edits.
     pub home: &'a Galaxies,
-    /// UR2: answer the galaxy's light as a scene node at this detail (0 the
-    /// summary, 1 with its parts) instead of its chart.
-    pub light_detail: Option<u32>,
+    pub want: GalaxyWant,
+}
+
+/// What is asked of a galaxy.
+#[derive(Clone, Copy)]
+pub(crate) enum GalaxyWant {
+    Chart,
+    /// UR2: its light as a scene node at this detail (0 the summary, 1 with
+    /// its parts).
+    Light(u32),
+    /// GE7: what its last collisions left on it, for a far picture.
+    Aftermath,
 }
 
 /// One galaxy: its history curves, its rings now (abundances, deaths, rates),
@@ -316,7 +379,11 @@ pub(crate) fn galaxy_chart(a: GalaxyAsk) -> Result<serde_json::Value, Response> 
         (None, _, _) => named_halo(&hs, a.halo, a.mass_msun)?,
     };
     let is_home = h.address == home.halo.address;
-    if let Some(detail) = a.light_detail {
+    if let GalaxyWant::Aftermath = a.want {
+        let edits = a.edits.unwrap_or_else(|| a.home.inks(&h.address));
+        return aftermath_of(&c, &cp, &hs, &h, edits, a.at_gyr);
+    }
+    if let GalaxyWant::Light(detail) = a.want {
         let mut node = galaxy_light_of(&c, &cp, &hs, a, &h, detail)?;
         node["address"] = serde_json::json!(h.address);
         node["home"] = serde_json::json!(is_home);
@@ -684,7 +751,7 @@ pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Respon
         cell: a.cell,
         edits: a.edits,
         home: a.home,
-        light_detail: Some(a.detail),
+        want: GalaxyWant::Light(a.detail),
     })
 }
 

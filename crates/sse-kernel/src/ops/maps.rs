@@ -3,6 +3,27 @@
 use crate::protocol::args;
 use crate::*;
 
+/// The halo cell a galaxy's address names, if it was drawn in one, and the
+/// halo; neither for `home`.
+#[allow(clippy::type_complexity)]
+fn galaxy_at(address: &str) -> Result<(Option<[i64; 3]>, Option<String>), Response> {
+    if address == "home" {
+        return Ok((None, None));
+    }
+    let Some((front, name)) = address.rsplit_once("/halo:") else {
+        return Err(err(
+            "bad_address",
+            format!("{address} is not a galaxy's address: give home or a halo address"),
+        ));
+    };
+    let cell = front.rsplit_once("/cell:").and_then(|(_, c)| {
+        let v: Vec<i64> = c.split('.').filter_map(|x| x.parse().ok()).collect();
+        (v.len() == 3).then(|| [v[0], v[1], v[2]])
+    });
+    let halo = if cell.is_some() { address } else { name };
+    Ok((cell, Some(halo.to_string())))
+}
+
 impl Kernel {
     pub(crate) fn galaxy_chart(
         &mut self,
@@ -39,9 +60,32 @@ impl Kernel {
             at_gyr,
             place_kpc,
             place_phi,
-            light_detail: None,
+            want: cosmos::GalaxyWant::Chart,
         })?;
         Ok(Response::GalaxyCharted { chart })
+    }
+
+    pub(crate) fn galaxy_aftermath(
+        &mut self,
+        args::GalaxyAftermath { address, at_gyr }: args::GalaxyAftermath,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let (cell, halo) = galaxy_at(&address)?;
+        let home = u.home();
+        let aftermath = cosmos::galaxy_chart(cosmos::GalaxyAsk {
+            cell,
+            home: &home,
+            edits: None,
+            seed: &u.seed,
+            root: &u.root,
+            halo: halo.as_deref(),
+            mass_msun: None,
+            at_gyr,
+            place_kpc: None,
+            place_phi: None,
+            want: cosmos::GalaxyWant::Aftermath,
+        })?;
+        Ok(Response::GalaxyAftermathRead { aftermath })
     }
 
     pub(crate) fn scene_node(
@@ -62,24 +106,7 @@ impl Kernel {
             })
             .transpose()
             .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
-        // A halo's address names its cell when it was drawn in one.
-        let (cell, halo) = if address == "home" {
-            (None, None)
-        } else if let Some((front, _)) = address.rsplit_once("/halo:") {
-            let cell = front.rsplit_once("/cell:").and_then(|(_, c)| {
-                let v: Vec<i64> = c.split('.').filter_map(|x| x.parse().ok()).collect();
-                (v.len() == 3).then(|| [v[0], v[1], v[2]])
-            });
-            let named = cell
-                .is_none()
-                .then(|| address.rsplit_once("/halo:").map_or("", |x| x.1));
-            (cell, Some(named.unwrap_or(address.as_str()).to_string()))
-        } else {
-            return Err(err(
-                "bad_address",
-                format!("{address} is not a galaxy's address: give home or a halo address"),
-            ));
-        };
+        let (cell, halo) = galaxy_at(&address)?;
         if detail.is_some_and(|d| d > 1) {
             return Err(err("bad_request", "detail is 0 or 1"));
         }
