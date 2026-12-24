@@ -94,8 +94,9 @@ star next to a big and they will start feeding off each other" and "and deformin
   The app's metered exposure decides it; the rig's fixed exposure was not the app's. Left as it is.
 - RTX 4070 look after PR 1204 (16 Dec): stream and warmed side as meant; the drawn-out star's outline still stepped.
   Cause: True draws through the finish's scene picture (finish.ts `sceneRT`), which has no multisampling, so a mesh
-  edge is cut per pixel while the view moves (the rest's jittered mean smooths it when still). The Roche star's
-  outline is now cut on the screen as a round face's limb is (gpu.ts `roundFace`): its opacity runs from 0 to 1 over
-  one screen pixel of n·(to eye), and the face is read 1.5 texels inside its limb. Its material is made again when
-  the face's texture changes width (it held the old texture before). Every other mesh edge in True (globes, rings)
-  is cut per pixel while moving too: a scene-wide question for the picture track, not this package.
+  edge is cut per pixel while the view moves (the rest's jittered mean smooths it when still). PR 1215 tried a fade
+  inside the star (opacity over one pixel of n·(to eye)); the RTX 4070 showed it could not reach past the mesh's own
+  edge (still stepped) and that it blunted the teardrop's tip short of the stream (the smoothed normals turn away
+  early at the cusp). Undone. Now the finish's scene picture is multisampled (4 samples) on WebGPU, which smooths
+  every mesh edge in True; WebGL2 keeps one sample. The face is still read 1.5 texels inside its limb, and the
+  material is made again when the face's texture changes width.

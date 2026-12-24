@@ -71,7 +71,11 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const uStretch = uniform(0);
   // The scene in linear light, and two pictures for the running mean (ping-pong).
   const half = { type: HalfFloatType, depthBuffer: true };
-  const sceneRT = new RenderTarget(1, 1, half);
+  // Multisampled on a WebGPU device (4 samples, resolved into its texture), so every mesh edge in True (a globe's
+  // limb, a ring's rim, a drawn-out star's outline) is smooth while the view moves, not only once the rest's mean
+  // has gathered. WebGL2 (phones, the software check) is not multisampled (0: a 1-sample target is still a multisample one): its cost there is the larger.
+  const webgpu = !!(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
+  const sceneRT = new RenderTarget(1, 1, { ...half, samples: webgpu ? 4 : 0 });
   const acc = [new RenderTarget(1, 1, { ...half, depthBuffer: false }), new RenderTarget(1, 1, { ...half, depthBuffer: false })];
   let accAt = 0;
   let accBuilt = false;
