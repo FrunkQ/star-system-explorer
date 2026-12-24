@@ -9,7 +9,8 @@
         "On the Edit desk, press P for the physics. Each chain now says what starts it and when it last ran, and Run now works it out for the world you have selected.",
         "Make a chain of your own and pick what starts it. Give it conditions, such as a mass above a number and oxygen below a quarter, and it runs only for the worlds that meet them.",
         "Your chain can set a value of the world, and the climate and the pictures follow. The world's card says your chain set it. Withdraw it and the old value is back.",
-        "You can also change what starts a chain that came with the app, and give it back, or redo a world from the start."
+        "You can also change what starts a chain that came with the app, and give it back, or redo a world from the start.",
+    "Magnetism, moon tides, the heat in young rock and the walls of a ship's tanks now follow their chains too, so a change to one changes the worlds and the ships."
       ]
     },
     {

@@ -30,6 +30,7 @@ pub mod ice_ground;
 pub mod impacts;
 pub mod kept;
 pub mod landforms;
+pub mod magnetism;
 pub mod measured;
 pub mod named;
 pub mod ocean_cover;
@@ -776,23 +777,34 @@ pub fn rounded_heat(birth: f64, t_gyr: f64, tau_gyr: f64) -> f64 {
         .unwrap_or(birth)
 }
 
-/// Eccentricity tidal heating (block `sse.tides.eccentricity_heating`,
-/// Peale and Cassen form, synchronous rotation) for a response `k2_over_q`,
-/// W/m² of surface.
-pub fn tidal_flux_for(b: &Body, o: &Orbit, k2_over_q: f64) -> f64 {
+/// The heat a world's orbit makes in it as it flexes, for a response
+/// `k2_over_q`, W/m² of surface: the flow that starts when a world's facts
+/// are worked out and publishes its tidal power (CT4b, shipped:
+/// `sse.base.moon-tides`, whose own start says which orbits it serves).
+/// Zero where it does not start. `thing` is the world's address, or empty
+/// where `k2_over_q` is not its own.
+fn tidal_flux_for(b: &Body, o: &Orbit, k2_over_q: f64, thing: &str) -> f64 {
+    use sse_physics::starts;
     let r = b.radius_earth * R_EARTH_M;
-    let mh = o.host_msun * M_SUN_KG;
-    let a = o.a_au * AU_M;
-    if a <= 0.0 || r <= 0.0 || mh <= 0.0 {
-        return 0.0;
-    }
-    let mp = b.mass_earth * M_EARTH_KG;
-    sse_physics::run(
-        "sse.tides.eccentricity_heating",
-        &[mh, mp, r, a, o.e, k2_over_q],
+    let ins = BTreeMap::from(
+        [
+            ("host_mass", o.host_msun * M_SUN_KG),
+            ("mass", b.mass_earth * M_EARTH_KG),
+            ("radius", r),
+            ("semi_major_axis", o.a_au * AU_M),
+            ("eccentricity", o.e),
+            ("k2_over_q", k2_over_q),
+        ]
+        .map(|(k, v)| (k.to_string(), v)),
+    );
+    starts::base(
+        "sse-surface.tides",
+        starts::WORLD_RESOLVED,
+        starts::TIDAL_POWER,
     )
+    .run(&ins, &[], thing)
     .ok()
-    .and_then(|p| p.first().copied())
+    .and_then(|ran| ran.published(starts::TIDAL_POWER))
     .filter(|p| p.is_finite())
     .map_or(0.0, |p| p / (4.0 * m::PI * r * r))
 }
@@ -801,7 +813,7 @@ pub fn tidal_flux_for(b: &Body, o: &Orbit, k2_over_q: f64) -> f64 {
 /// rate (a locked moon is flexed once an orbit), W/m² of surface.
 pub fn tidal_flux(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
     let (_, kq) = own_tide(s, b, mean_motion(b, o));
-    tidal_flux_for(b, o, kq)
+    tidal_flux_for(b, o, kq, &b.address.to_string())
 }
 
 fn start_of(b: &Body) -> WorldStart {
@@ -997,11 +1009,10 @@ impl Ctx<'_> {
                 .sum::<f64>()
     }
 
-    /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1):
-    /// the orbit's stretch then (a lone moon's rounding off, HF6.2).
-    fn tide_load_at(&self, t_gyr: f64) -> f64 {
-        let Some(o) = &self.b.orbit else { return 0.0 };
-        let birth = tidal_flux_for(self.b, o, 1.0);
+    /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1),
+    /// from the same on its birth orbit: the orbit's stretch then (a lone
+    /// moon's rounding off, HF6.2).
+    fn tide_load_at(&self, birth: f64, t_gyr: f64) -> f64 {
         match self.rounding {
             Some((_, tau)) => rounded_heat(birth, t_gyr, tau),
             None => birth,
@@ -1344,7 +1355,11 @@ pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
     // step's state; a measured heat, where given, heats it instead, and past
     // spans add to either.
     let heat = |t: f64| (cx.radiogenic(t), cx.tidal_given_at(t));
-    let load = |t: f64| cx.tide_load_at(t);
+    let birth = b
+        .orbit
+        .as_ref()
+        .map_or(0.0, |o| tidal_flux_for(b, o, 1.0, ""));
+    let load = |t: f64| cx.tide_load_at(birth, t);
     let tide = b.orbit.as_ref().map(|o| core::TideLoad {
         load: &load,
         omega: mean_motion(b, o),

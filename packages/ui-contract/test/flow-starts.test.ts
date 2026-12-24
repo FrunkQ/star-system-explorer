@@ -62,7 +62,11 @@ test("the header's words come from the kernel: where a flow starts, when it last
       return r.result;
     };
     assert.deepEqual(startsWhen(await read(BULK), BULK).map((x) => x.words), ["When a world is placed", "Each time a system's page is built"]);
-    assert.deepEqual(startsWhen(await read("sse.base.moon-tides"), "sse.base.moon-tides").map((x) => x.words), ["Runs only here"]);
+    assert.deepEqual(startsWhen(await read("sse.base.world-climate"), "sse.base.world-climate").map((x) => x.words), ["Runs only here"]);
+    // CT4b: the kernel runs moon tides itself, so its header names the start and does not say "Shown only".
+    const tides = await read("sse.base.moon-tides");
+    assert.deepEqual(startsWhen(tides, "sse.base.moon-tides").map((x) => x.words), ["When a world's facts are worked out"]);
+    assert.ok(!tides.flows[0]!.shown_only);
     assert.equal((await read("sse.base.world-climate")).flows[0]!.kernel_direct, true);
     assert.equal(lastRan(await read(BULK, TARN), BULK), null, "nothing is said before it has run");
 

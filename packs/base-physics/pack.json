@@ -22,6 +22,22 @@
             "name": "dynamo_heat_flux"
           },
           {
+            "kind": "interior.dynamo_onset",
+            "name": "onset"
+          },
+          {
+            "kind": "body.rotation_period",
+            "name": "spin_period"
+          },
+          {
+            "kind": "interior.dynamo_shell_thickness",
+            "name": "shell"
+          },
+          {
+            "kind": "interior.dynamo_flow_speed",
+            "name": "flow_speed"
+          },
+          {
             "kind": "interior.dynamo_radius",
             "name": "dynamo_radius"
           },
@@ -36,13 +52,21 @@
             "id": "dynamo"
           },
           {
+            "atom": "sse.dynamo.rossby",
+            "id": "spin"
+          },
+          {
+            "atom": "sse.dynamo.kept_field",
+            "id": "kept"
+          },
+          {
             "atom": "sse.magnetic.surface_dipole",
             "id": "dipole"
           }
         ],
         "publishes": [
           {
-            "from": "dynamo.field",
+            "from": "kept.kept",
             "kind": "magnetic.dynamo_field"
           },
           {
@@ -52,6 +76,16 @@
           {
             "from": "dipole.moment",
             "kind": "body.magnetic_moment"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "above": 0,
+              "field": "interior.dynamo_onset",
+              "if": "range"
+            }
           }
         ],
         "tests": [
@@ -81,9 +115,25 @@
                 "unit": "km",
                 "value": 3480.0
               },
+              "flow_speed": {
+                "unit": "m_s",
+                "value": 0.0005
+              },
+              "onset": {
+                "unit": "one",
+                "value": 1.0
+              },
               "radius": {
                 "unit": "km",
                 "value": 6371.0
+              },
+              "shell": {
+                "unit": "km",
+                "value": 2260.0
+              },
+              "spin_period": {
+                "unit": "s",
+                "value": 86164.0
               }
             },
             "name": "Earth: 10 TW out of the core (Lay et al. 2008, 5 to 15 TW) gives a dipole moment near the measured 7.7e22 A m² (IGRF-13)"
@@ -114,9 +164,25 @@
                 "unit": "r_jupiter",
                 "value": 0.85
               },
+              "flow_speed": {
+                "unit": "m_s",
+                "value": 0.01
+              },
+              "onset": {
+                "unit": "one",
+                "value": 1.0
+              },
               "radius": {
                 "unit": "r_jupiter",
                 "value": 1.0
+              },
+              "shell": {
+                "unit": "km",
+                "value": 60768.0
+              },
+              "spin_period": {
+                "unit": "s",
+                "value": 35730.0
               }
             },
             "name": "Jupiter: Cassini's 7.5 W/m² internal flux (Li et al. 2018) through a metallic-hydrogen dynamo at 0.85 R_J gives about 4 G at the equator (JRM09)"
@@ -142,15 +208,31 @@
                 "unit": "km",
                 "value": 1830.0
               },
+              "flow_speed": {
+                "unit": "m_s",
+                "value": 0.0
+              },
+              "onset": {
+                "unit": "one",
+                "value": 0.0
+              },
               "radius": {
                 "unit": "km",
                 "value": 3389.5
+              },
+              "shell": {
+                "unit": "km",
+                "value": 1830.0
+              },
+              "spin_period": {
+                "unit": "s",
+                "value": 88643.0
               }
             },
             "name": "No convected heat, no dynamo (Mars and Venus today)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.dynamo_density",
@@ -161,7 +243,31 @@
             "to": "dynamo.flux"
           },
           {
+            "from": "in.spin_period",
+            "to": "spin.spin_period"
+          },
+          {
+            "from": "in.shell",
+            "to": "spin.depth"
+          },
+          {
+            "from": "in.flow_speed",
+            "to": "spin.speed"
+          },
+          {
             "from": "dynamo.field",
+            "to": "kept.field"
+          },
+          {
+            "from": "in.onset",
+            "to": "kept.onset"
+          },
+          {
+            "from": "spin.factor",
+            "to": "kept.spin_factor"
+          },
+          {
+            "from": "kept.kept",
             "to": "dipole.field"
           },
           {
@@ -622,6 +728,31 @@
           {
             "from": "heat.power",
             "kind": "tides.heating_power"
+          }
+        ],
+        "starts": [
+          {
+            "at": "world.resolved",
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "orbit.host_mass",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "orbit.semi_major_axis",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "body.radius",
+                  "if": "range"
+                }
+              ]
+            }
           }
         ],
         "tests": [
@@ -1601,9 +1732,16 @@
         ],
         "publishes": [
           {
+            "from": "al26.energy",
+            "kind": "planetesimal.al26_energy"
+          },
+          {
             "from": "al26.water_kept",
             "kind": "planetesimal.water_kept_fraction"
           }
+        ],
+        "starts": [
+          "makeup.asked"
         ],
         "tests": [
           {
@@ -1667,7 +1805,7 @@
             "name": "Same early body around a star with no Al-26: wet (Lichtenberg et al. 2019)"
           }
         ],
-        "version": "0.1.0",
+        "version": "0.2.0",
         "wires": [
           {
             "from": "in.al26_rel",
@@ -1716,6 +1854,9 @@
             "from": "wall.wall_mass",
             "kind": "ship.wall_mass"
           }
+        ],
+        "starts": [
+          "ship.summed"
         ],
         "tests": [
           {
@@ -24923,6 +25064,94 @@
               "Reiners, A. et al. 2022, A&A 662, A41: magnetism, rotation and nonthermal emission in cool stars; the average field saturates below Rossby number about 0.13 and falls as Ro^-1.26 above it. doi:10.1051/0004-6361/202243251"
             ],
             "shown": "Ro = P u / D;  factor = 1 below saturation, (sat / Ro)^k above",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "B": 0.002,
+                  "F": 0.002,
+                  "f": 1.0,
+                  "s": 1.0
+                },
+                {
+                  "B": 0.0,
+                  "F": 0.002,
+                  "f": 1.0,
+                  "s": 0.0
+                },
+                {
+                  "B": 0.0005,
+                  "F": 0.002,
+                  "f": 0.5,
+                  "s": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "A world can lose plenty of heat and still have no field: the churning must also be quick enough to rebuild the field faster than it leaks away.",
+                "science": "The energy law gives the field a dynamo reaches at full strength. It is kept up only as far as the dynamo runs at all (the onset in Rm) and as well as spin organises it (the Rossby factor), so the field is the product of the three."
+              },
+              "formula": "B = F * s * f",
+              "inputs": {
+                "F": {
+                  "kind": "magnetic.dynamo_field",
+                  "name": "field at full strength",
+                  "unit": "T"
+                },
+                "f": {
+                  "kind": "interior.dynamo_rossby_factor",
+                  "name": "factor on the field from spin",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "interior.dynamo_onset",
+                  "name": "how far the dynamo runs, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "name": "Field a dynamo keeps up",
+              "outputs": {
+                "B": {
+                  "kind": "magnetic.dynamo_field",
+                  "name": "field inside the dynamo",
+                  "unit": "T"
+                }
+              },
+              "source": {
+                "doi": "10.1111/j.1365-246X.2006.03009.x",
+                "text": "Christensen, U. R. and Aubert, J. 2006, GJI 166, 97",
+                "where": "no self-sustained dynamos below Rm of about 40"
+              }
+            },
+            "id": "sse.dynamo.kept_field",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "field"
+              },
+              {
+                "letter": "s",
+                "port": "onset"
+              },
+              {
+                "letter": "f",
+                "port": "spin_factor"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "B",
+                "port": "kept"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Christensen, U. R. and Aubert, J. 2006, Geophysical Journal International 166, 97: scaling properties of convection-driven dynamos in rotating spherical shells; Ro = c Ra_Q*^b with Ra_Q* = (α g q / ρ c_p) / (Ω³ D²), and dynamos need Rm above about 40 to 50. doi:10.1111/j.1365-246X.2006.03009.x",
+              "Reiners, A. et al. 2022, A&A 662, A41: magnetism, rotation and nonthermal emission in cool stars; the average field saturates below Rossby number about 0.13 and falls as Ro^-1.26 above it. doi:10.1051/0004-6361/202243251"
+            ],
+            "shown": "B = B_rms · onset · spin factor",
             "version": "1.0.0"
           }
         ],

@@ -1,27 +1,42 @@
 {
   "format": "sse.flow/1",
   "id": "sse.base.body-magnetism",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "hook": "body.magnetism",
+  "starts": [
+    {"at": "world.resolved", "when": {"if": "range", "field": "interior.dynamo_onset", "above": 0}}
+  ],
   "inputs": [
     { "name": "dynamo_density", "kind": "interior.dynamo_density" },
     { "name": "dynamo_heat_flux", "kind": "interior.dynamo_heat_flux" },
+    { "name": "onset", "kind": "interior.dynamo_onset" },
+    { "name": "spin_period", "kind": "body.rotation_period" },
+    { "name": "shell", "kind": "interior.dynamo_shell_thickness" },
+    { "name": "flow_speed", "kind": "interior.dynamo_flow_speed" },
     { "name": "dynamo_radius", "kind": "interior.dynamo_radius" },
     { "name": "radius", "kind": "body.radius" }
   ],
   "nodes": [
     { "id": "dynamo", "atom": "sse.magnetic.dynamo_field" },
+    { "id": "spin", "atom": "sse.dynamo.rossby" },
+    { "id": "kept", "atom": "sse.dynamo.kept_field" },
     { "id": "dipole", "atom": "sse.magnetic.surface_dipole" }
   ],
   "wires": [
     { "from": "in.dynamo_density", "to": "dynamo.density" },
     { "from": "in.dynamo_heat_flux", "to": "dynamo.flux" },
-    { "from": "dynamo.field", "to": "dipole.field" },
+    { "from": "in.spin_period", "to": "spin.spin_period" },
+    { "from": "in.shell", "to": "spin.depth" },
+    { "from": "in.flow_speed", "to": "spin.speed" },
+    { "from": "dynamo.field", "to": "kept.field" },
+    { "from": "in.onset", "to": "kept.onset" },
+    { "from": "spin.factor", "to": "kept.spin_factor" },
+    { "from": "kept.kept", "to": "dipole.field" },
     { "from": "in.dynamo_radius", "to": "dipole.dynamo_radius" },
     { "from": "in.radius", "to": "dipole.radius" }
   ],
   "publishes": [
-    { "kind": "magnetic.dynamo_field", "from": "dynamo.field" },
+    { "kind": "magnetic.dynamo_field", "from": "kept.kept" },
     { "kind": "body.surface_magnetic_field", "from": "dipole.surface_field" },
     { "kind": "body.magnetic_moment", "from": "dipole.moment" }
   ],
@@ -31,6 +46,10 @@
       "inputs": {
         "dynamo_density": { "value": 10900.0, "unit": "kg_m3" },
         "dynamo_heat_flux": { "value": 0.0657, "unit": "w_m2" },
+        "onset": { "value": 1.0, "unit": "one" },
+        "spin_period": { "value": 86164.0, "unit": "s" },
+        "shell": { "value": 2260.0, "unit": "km" },
+        "flow_speed": { "value": 0.0005, "unit": "m_s" },
         "dynamo_radius": { "value": 3480.0, "unit": "km" },
         "radius": { "value": 6371.0, "unit": "km" }
       },
@@ -44,6 +63,10 @@
       "inputs": {
         "dynamo_density": { "value": 1960.0, "unit": "kg_m3" },
         "dynamo_heat_flux": { "value": 10.36, "unit": "w_m2" },
+        "onset": { "value": 1.0, "unit": "one" },
+        "spin_period": { "value": 35730.0, "unit": "s" },
+        "shell": { "value": 60768.0, "unit": "km" },
+        "flow_speed": { "value": 0.01, "unit": "m_s" },
         "dynamo_radius": { "value": 0.85, "unit": "r_jupiter" },
         "radius": { "value": 1.0, "unit": "r_jupiter" }
       },
@@ -57,6 +80,10 @@
       "inputs": {
         "dynamo_density": { "value": 7000.0, "unit": "kg_m3" },
         "dynamo_heat_flux": { "value": 0.0, "unit": "w_m2" },
+        "onset": { "value": 0.0, "unit": "one" },
+        "spin_period": { "value": 88643.0, "unit": "s" },
+        "shell": { "value": 1830.0, "unit": "km" },
+        "flow_speed": { "value": 0.0, "unit": "m_s" },
         "dynamo_radius": { "value": 1830.0, "unit": "km" },
         "radius": { "value": 3389.5, "unit": "km" }
       },

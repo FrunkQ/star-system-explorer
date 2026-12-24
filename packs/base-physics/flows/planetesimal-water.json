@@ -1,8 +1,9 @@
 {
   "format": "sse.flow/1",
   "id": "sse.base.planetesimal-water",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "hook": "planetesimal.water",
+  "starts": ["makeup.asked"],
   "inputs": [
     { "name": "al26_rel", "kind": "inheritance.al26_rel" },
     { "name": "formation_time", "kind": "planetesimal.formation_time" }
@@ -15,6 +16,7 @@
     { "from": "in.formation_time", "to": "al26.formation_time" }
   ],
   "publishes": [
+    { "kind": "planetesimal.al26_energy", "from": "al26.energy" },
     { "kind": "planetesimal.water_kept_fraction", "from": "al26.water_kept" }
   ],
   "tests": [

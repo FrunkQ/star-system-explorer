@@ -770,7 +770,7 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 pressure_pa: w.1,
                 material: w.2,
                 stress_pa: w.3,
-                block: sums::TANK_WALL.into(),
+                block: sums::tank_wall_block(),
                 counted: !carried,
             }
         } else if let Some((row, per)) = palette.mass_by_kind.iter().find_map(|row| {

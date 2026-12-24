@@ -709,7 +709,8 @@ impl Kernel {
                         .filter(|was| f.doc.attach.is_none() && **was != f.doc.starts)
                         .map(|was| rows_of(was)),
                     shown_only: f.doc.attach.is_none()
-                        && starts::declares(&f.doc, starts::WORLD_RESOLVED),
+                        && starts::declares(&f.doc, starts::WORLD_RESOLVED)
+                        && !starts::drives_worlds(&f.doc),
                     not_at: if flow.is_none() || f.doc.attach.is_some() {
                         BTreeMap::new()
                     } else {
