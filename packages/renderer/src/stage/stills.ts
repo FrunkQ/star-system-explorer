@@ -136,8 +136,13 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
     return true;
   };
   // Its shaders are built in the background first (builds.ts), so no tab waits on a still; one drawn before they are
-  // ready is drawn again.
-  while (!one(0)) await gpu.builds.idle();
+  // ready is drawn again. The one that comes whole is the first frame, and the budget starts with it.
+  let t1 = performance.now();
+  while (!one(0)) {
+    await gpu.builds.idle();
+    t1 = performance.now();
+  }
+  let first = true;
   let lit = true;
   if (o.shows) {
     const warm = o.warm_ms ?? 15_000;
@@ -147,16 +152,17 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
       if (lit || performance.now() - t0 > warm) break;
       await nextFrame();
     }
+    first = false;
     if (!lit) return { canvas: out, backend: gpu.backend, frames: 1, ms: performance.now() - t0, lit };
   }
   const frames = most;
-  const t1 = performance.now();
+  if (!first) t1 = performance.now();
   const budget = o.budget_ms ?? 3000;
   let n = 0;
   let slowest = 0;
   for (let k = 0; k < frames; k++) {
-    const f0 = performance.now();
-    one(k);
+    const f0 = k === 0 ? t1 : performance.now();
+    if (k > 0 || !first) one(k);
     n = k + 1;
     o.onProgress?.(n, frames);
     if (k + 1 < frames && o.breathe !== false) await nextFrame();
