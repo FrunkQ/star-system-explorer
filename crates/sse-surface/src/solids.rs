@@ -288,6 +288,7 @@ pub fn form(
     if !(rho > 0.0 && sigma > 0.0) {
         return None;
     }
+    let law = sse_physics::law("sse.surface.rock_overhang").ok()?;
     let half = 0.5 * size_m;
     let side = m::atan(steepest(shape) * height_m / half).to_degrees();
     if side < s.cliff_from_deg {
@@ -332,10 +333,12 @@ pub fn form(
     // spans and the form's length leaves legs for (at least a metre).
     let reach = |run: &[f64; 2]| {
         let lintel = (height_m - run[1]).max(cap);
-        (
-            m::sqrt(sigma * lintel / (3.0 * rho * gravity)),
-            m::sqrt(2.0 * sigma * lintel / (rho * gravity)),
-        )
+        // RB5: block `sse.surface.rock_overhang`; nothing holds where it refuses.
+        let mut o = [0.0; 2];
+        match law.run_into(&[sigma, lintel, rho, gravity], &mut o) {
+            Ok(()) => (o[0], o[1]),
+            Err(_) => (0.0, 0.0),
+        }
     };
     let mut arch_at = None;
     let mut arch = 0.0;

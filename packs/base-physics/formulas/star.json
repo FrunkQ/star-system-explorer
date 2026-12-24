@@ -859,6 +859,218 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.star.mass_ratio_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "slope",
+     "letter": "g"
+    },
+    {
+     "port": "from",
+     "letter": "a"
+    },
+    {
+     "port": "to",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "N"
+    }
+   ],
+   "params": [
+    {
+     "param": "flat",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "how near a slope of -1 the logarithm takes over (a guard)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "from",
+     "says": "lower end"
+    },
+    {
+     "port": "to",
+     "says": "upper end"
+    }
+   ],
+   "references": [
+    "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars. doi:10.3847/1538-4365/aa6fb6"
+   ],
+   "shown": "N = ∫ q^γ dq",
+   "equation": {
+    "name": "How many star pairs have mass ratios in a range",
+    "formula": "N = if abs(g + 1) < z then ln(b / a) else (b ^ (g + 1) - a ^ (g + 1)) / (g + 1)",
+    "inputs": {
+     "g": {
+      "kind": "star.mass_ratio_slope",
+      "unit": "1",
+      "name": "how the number of pairs goes with mass ratio"
+     },
+     "a": {
+      "kind": "star.pair_mass_ratio",
+      "unit": "1",
+      "name": "the range's lower end"
+     },
+     "b": {
+      "kind": "star.pair_mass_ratio",
+      "unit": "1",
+      "name": "the range's upper end"
+     },
+     "z": {
+      "kind": "model.logarithm_width",
+      "unit": "1",
+      "name": "how near a slope of -1 the logarithm is used"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "star.mass_ratio_weight",
+      "unit": "1",
+      "name": "the range's weight, before the whole is scaled to one"
+     }
+    },
+    "source": {
+     "text": "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars",
+     "doi": "10.3847/1538-4365/aa6fb6",
+     "where": "the mass-ratio distribution, p(q) ∝ q^γ"
+    },
+    "explain": {
+     "curious": "Some stars pair with near twins, others with tiny companions; which is commoner depends on the star and how wide the pair is.",
+     "science": "Mass ratios q follow p(q) ∝ q^γ, with one slope below q = 0.3 and another above (Moe and Di Stefano 2017). The weight of a range is the integral of that law."
+    },
+    "examples": [
+     {
+      "g": 0.5,
+      "a": 0.3,
+      "b": 1.0,
+      "N": 0.5571221551656335
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.mass_ratio_draw",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "slope",
+     "letter": "g"
+    },
+    {
+     "port": "from",
+     "letter": "a"
+    },
+    {
+     "port": "to",
+     "letter": "b"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "flat",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "how near a slope of -1 the logarithm takes over (a guard)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "from",
+     "says": "lower end"
+    },
+    {
+     "port": "to",
+     "says": "upper end"
+    }
+   ],
+   "references": [
+    "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars. doi:10.3847/1538-4365/aa6fb6"
+   ],
+   "shown": "q = (a^(γ+1) + u (b^(γ+1) − a^(γ+1)))^(1/(γ+1))",
+   "equation": {
+    "name": "Which mass ratio a star pair gets, from its own draw",
+    "formula": "p = g + 1\nq = if abs(g + 1) < z then a * (b / a) ^ u else (a ^ p + u * (b ^ p - a ^ p)) ^ (1 / p)",
+    "inputs": {
+     "g": {
+      "kind": "star.mass_ratio_slope",
+      "unit": "1",
+      "name": "how the number of pairs goes with mass ratio"
+     },
+     "a": {
+      "kind": "star.pair_mass_ratio",
+      "unit": "1",
+      "name": "the range's lower end"
+     },
+     "b": {
+      "kind": "star.pair_mass_ratio",
+      "unit": "1",
+      "name": "the range's upper end"
+     },
+     "u": {
+      "kind": "star.mass_ratio_place",
+      "unit": "1",
+      "name": "the pair's place in the range, 0 to 1"
+     },
+     "z": {
+      "kind": "model.logarithm_width",
+      "unit": "1",
+      "name": "how near a slope of -1 the logarithm is used"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "star.pair_mass_ratio",
+      "unit": "1",
+      "name": "the lighter star's mass over the heavier's"
+     }
+    },
+    "source": {
+     "text": "Moe, M. and Di Stefano, R. 2017, The Astrophysical Journal Supplement Series 230, 15: mind your Ps and Qs, the interrelation between period and mass-ratio distributions of binary stars",
+     "doi": "10.3847/1538-4365/aa6fb6",
+     "where": "the mass-ratio distribution, p(q) ∝ q^γ"
+    },
+    "explain": {
+     "curious": "Every pair of stars here gets its own fixed draw, so the same system always has the same companion.",
+     "science": "Turns an even draw into a mass ratio with p(q) ∝ q^γ between the two ends, by inverting the law's running total."
+    },
+    "examples": [
+     {
+      "g": 0.5,
+      "a": 0.3,
+      "b": 1.0,
+      "u": 0.5,
+      "q": 0.6972054458715
+     }
+    ]
+   }
   }
  ]
 }

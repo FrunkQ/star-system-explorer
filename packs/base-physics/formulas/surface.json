@@ -4231,6 +4231,1325 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.crater_rays",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rim_radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rim_thickness",
+     "letter": "T"
+    },
+    {
+     "port": "reach",
+     "letter": "r"
+    },
+    {
+     "port": "hiding_depth",
+     "letter": "h"
+    },
+    {
+     "port": "share",
+     "letter": "w"
+    },
+    {
+     "port": "edge",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "thickness_scale",
+     "letter": "c0",
+     "default": 0.14,
+     "range": [
+      0.01,
+      2
+     ],
+     "description": "ejecta thickness at the rim of a 1 m crater, m (McGetchin et al. 1973)"
+    },
+    {
+     "param": "size_power",
+     "letter": "n",
+     "default": 0.74,
+     "range": [
+      0.3,
+      1.2
+     ],
+     "description": "power of the rim radius (McGetchin et al. 1973)"
+    },
+    {
+     "param": "bearing_share",
+     "letter": "p",
+     "default": 0.3,
+     "range": [
+      0.02,
+      1
+     ],
+     "description": "share of a crater's bearings its rays cover; a stand-in (fudge pq9-ray-share)"
+    },
+    {
+     "param": "mixing_depth",
+     "letter": "d",
+     "default": 1.0,
+     "range": [
+      0.01,
+      100
+     ],
+     "description": "soil depth a deposit must reach to show its own face, m; a stand-in (fudge pq9-ray-depth)"
+    },
+    {
+     "param": "least_share",
+     "letter": "f",
+     "default": 0.02,
+     "range": [
+      0.001,
+      0.5
+     ],
+     "description": "share of fresh soil at which a ray is followed no further"
+    }
+   ],
+   "positive": [
+    {
+     "port": "rim_radius",
+     "says": "rim radius"
+    }
+   ],
+   "references": [
+    "McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226: radial thickness variation in impact crater ejecta, T = 0.14 R^0.74 (r/R)^-3 in metres. doi:10.1016/0012-821X(73)90162-3"
+   ],
+   "shown": "T_rim = 0.14 R^0.74; reach r where 1 − e^(−T(r)/pδ) falls to f",
+   "equation": {
+    "name": "How thick a crater's rays lie and how far they reach",
+    "formula": "T = c0 * R ^ n\nh = p * d\nx = -ln(1 - f) * p * d\nr = R * max(T / x, 1) ^ (1 / 3)\nw = p\nc = -ln(f)",
+    "inputs": {
+     "R": {
+      "kind": "surface.rim_radius_m",
+      "unit": "1",
+      "name": "the crater's rim radius, in metres"
+     },
+     "c0": {
+      "kind": "model.ejecta_thickness_scale",
+      "unit": "1",
+      "name": "the thickness at the rim of a crater of 1 m rim radius, in metres"
+     },
+     "n": {
+      "kind": "model.ejecta_size_power",
+      "unit": "1",
+      "name": "how the rim thickness grows with size"
+     },
+     "p": {
+      "kind": "model.ray_bearing_share",
+      "unit": "1",
+      "name": "the share of the bearings the rays take"
+     },
+     "d": {
+      "kind": "model.ray_mixing_depth",
+      "unit": "1",
+      "name": "the depth of old soil a deposit is mixed into, in metres"
+     },
+     "f": {
+      "kind": "model.ray_least_share",
+      "unit": "1",
+      "name": "the share of fresh soil at which a ray is lost"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "surface.ejecta_thickness_m",
+      "unit": "1",
+      "name": "the ejecta's thickness at the rim, in metres"
+     },
+     "r": {
+      "kind": "surface.ray_reach_m",
+      "unit": "1",
+      "name": "how far out the rays still show, in metres"
+     },
+     "h": {
+      "kind": "surface.ray_hiding_depth_m",
+      "unit": "1",
+      "name": "the mean thickness that hides the old soil by 1 - 1/e along a ray, in metres"
+     },
+     "w": {
+      "kind": "surface.ray_bearing_share",
+      "unit": "1",
+      "name": "the share of the bearings the rays take"
+     },
+     "c": {
+      "kind": "surface.ray_edge",
+      "unit": "1",
+      "name": "how many e-foldings off a ray's middle its edge is drawn to"
+     }
+    },
+    "source": {
+     "text": "McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226: radial thickness variation in impact crater ejecta, T = 0.14 R^0.74 (r/R)^-3 in metres",
+     "doi": "10.1016/0012-821X(73)90162-3",
+     "where": "eq. 6"
+    },
+    "explain": {
+     "curious": "A big young crater splashes bright soil far past its rim: Tycho's rays cross much of the Moon's near side.",
+     "science": "Ejecta thin as T = 0.14 R^0.74 (r/R)⁻³ (McGetchin et al. 1973). Beyond the blanket they are gathered into rays taking a share p of the bearings; a ray shows by 1 − e^(−T/pδ), δ the depth of old soil it is mixed into, and ends where that falls to f. Lengths are plain numbers of metres, as the fit has them."
+    },
+    "examples": [
+     {
+      "R": 42500.0,
+      "T": 372.5082056853253,
+      "r": 1677222.200922141,
+      "h": 0.3,
+      "c": 3.912023005428146,
+      "w": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.ray_cover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rim_thickness",
+     "letter": "T"
+    },
+    {
+     "port": "rim_over_distance",
+     "letter": "q"
+    },
+    {
+     "port": "hiding_depth",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "S"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "hiding_depth",
+     "says": "hiding depth"
+    }
+   ],
+   "references": [
+    "McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226: radial thickness variation in impact crater ejecta, T = 0.14 R^0.74 (r/R)^-3 in metres. doi:10.1016/0012-821X(73)90162-3"
+   ],
+   "shown": "S = 1 − e^(−T_rim (R/r)³ / pδ)",
+   "equation": {
+    "name": "How much fresh soil a crater's ray shows at a distance",
+    "formula": "t = T * q * q * q\nS = 1 - exp(-t / h)",
+    "inputs": {
+     "T": {
+      "kind": "surface.ejecta_thickness_m",
+      "unit": "1",
+      "name": "the ejecta's thickness at the rim, in metres"
+     },
+     "q": {
+      "kind": "surface.rim_over_distance",
+      "unit": "1",
+      "name": "the crater's rim radius over the distance from its centre"
+     },
+     "h": {
+      "kind": "surface.ray_hiding_depth_m",
+      "unit": "1",
+      "name": "the mean thickness that hides the old soil by 1 - 1/e along a ray, in metres"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "surface.fresh_soil_share",
+      "unit": "1",
+      "name": "the share of the ground under fresh soil"
+     }
+    },
+    "source": {
+     "text": "McGetchin, T. R., Settle, M. and Head, J. W. 1973, Earth and Planetary Science Letters 20, 226: radial thickness variation in impact crater ejecta, T = 0.14 R^0.74 (r/R)^-3 in metres",
+     "doi": "10.1016/0012-821X(73)90162-3",
+     "where": "eq. 6, the inverse cube"
+    },
+    "explain": {
+     "curious": "Close in, a ray paints the ground solid; far out it is only a dusting, and the old dark soil shows through.",
+     "science": "The ejecta's thickness falls with the cube of the distance; where it lies thinner than the depth it is mixed into, the old soil shows through as e^(−T/pδ)."
+    },
+    "examples": [
+     {
+      "T": 372.0,
+      "q": 0.1,
+      "h": 0.3,
+      "S": 0.7106157820609496
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.crater_lee",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "downwind",
+     "letter": "x"
+    },
+    {
+     "port": "across",
+     "letter": "y"
+    },
+    {
+     "port": "rim_radius",
+     "letter": "r"
+    },
+    {
+     "port": "freshness",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind_share",
+     "letter": "U"
+    }
+   ],
+   "params": [
+    {
+     "param": "length",
+     "letter": "n",
+     "default": 4.0,
+     "range": [
+      0.5,
+      20
+     ],
+     "description": "streak length in crater diameters; a stand-in (fudge l5-streak-shape)"
+    },
+    {
+     "param": "shelter",
+     "letter": "S",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "wind lost behind the rim, near half in wind tunnels (Greeley et al. 1974; fudge l5-streak-shape)"
+    },
+    {
+     "param": "scour",
+     "letter": "F",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "wind gained on the lee's flanks (fudge l5-streak-shape)"
+    },
+    {
+     "param": "lee_width",
+     "letter": "a",
+     "default": 0.6,
+     "range": [
+      0.1,
+      2
+     ],
+     "description": "sheltered core's width over the streak's half-width"
+    },
+    {
+     "param": "flank_width",
+     "letter": "b",
+     "default": 0.3,
+     "range": [
+      0.05,
+      1
+     ],
+     "description": "scoured flank's width over the streak's half-width"
+    }
+   ],
+   "positive": [
+    {
+     "port": "rim_radius",
+     "says": "rim radius"
+    }
+   ],
+   "references": [
+    "Greeley, R., Iversen, J. D., Pollack, J. B., Udovich, N. and White, B. 1974, Science 183, 847: wind tunnel simulations of light and dark streaks on Mars. doi:10.1126/science.183.4127.847",
+    "Thomas, P., Veverka, J., Lee, S. and Bloom, A. 1981, Icarus 45, 124: classification of wind streaks on Mars. doi:10.1016/0019-1035(81)90010-X"
+   ],
+   "shown": "U/U₀ = 1 − k (1 − ξ)² (S e^(−(y/aw)²) − F e^(−((|y| − w)/bw)²))",
+   "equation": {
+    "name": "How a crater's rim shelters the ground downwind",
+    "formula": "xi = (x - r) / (n * 2 * r)\nt = (1 - xi) * (1 - xi)\nw = r * (1 - 1 / 2 * xi)\nlee = exp(-(y / (a * w) * (y / (a * w))))\nfl = (abs(y) - w) / (b * w)\nflank = exp(-fl * fl)\nU = if xi < 0 or xi >= 1 then 1 else 1 - k * t * (S * lee - F * flank)",
+    "inputs": {
+     "x": {
+      "kind": "surface.downwind_distance",
+      "unit": "km",
+      "name": "how far downwind of the crater's centre"
+     },
+     "y": {
+      "kind": "surface.across_wind_distance",
+      "unit": "km",
+      "name": "how far to the side of the wind's line"
+     },
+     "r": {
+      "kind": "surface.rim_radius",
+      "unit": "km",
+      "name": "the crater's rim radius"
+     },
+     "k": {
+      "kind": "surface.crater_freshness",
+      "unit": "1",
+      "name": "how fresh the rim is, 1 new to 0 worn away"
+     },
+     "n": {
+      "kind": "model.streak_length",
+      "unit": "1",
+      "name": "the streak's length past the rim, in crater diameters"
+     },
+     "S": {
+      "kind": "model.lee_shelter",
+      "unit": "1",
+      "name": "the share of the wind lost on the streak's line at the rim"
+     },
+     "F": {
+      "kind": "model.flank_scour",
+      "unit": "1",
+      "name": "the share by which the rim's vortices raise the wind on the flanks"
+     },
+     "a": {
+      "kind": "model.lee_width",
+      "unit": "1",
+      "name": "the sheltered core's width over the streak's half-width"
+     },
+     "b": {
+      "kind": "model.flank_width",
+      "unit": "1",
+      "name": "the scoured flank's width over the streak's half-width"
+     }
+    },
+    "outputs": {
+     "U": {
+      "kind": "surface.wind_share",
+      "unit": "1",
+      "name": "the wind near the ground against the open plain's"
+     }
+    },
+    "source": {
+     "text": "Greeley, R., Iversen, J. D., Pollack, J. B., Udovich, N. and White, B. 1974, Science 183, 847: wind tunnel simulations of light and dark streaks on Mars",
+     "doi": "10.1126/science.183.4127.847",
+     "where": "the lee and the horseshoe vortices behind a raised rim"
+    },
+    "explain": {
+     "curious": "Craters on Mars wear tails: bright where dust settles in the shelter of the rim, dark where eddies round it sweep the ground clean.",
+     "science": "Behind the rim the near-ground wind drops by up to S on the streak's line and rises by up to F on its flanks, where the horseshoe vortices run, over n diameters, narrowing to half its width and fading as (1 − ξ)². The numbers are stand-ins for flow round a rim."
+    },
+    "examples": [
+     {
+      "x": 20.0,
+      "y": 0.0,
+      "r": 5.0,
+      "k": 1.0,
+      "U": 0.8046892514068584
+     },
+     {
+      "x": 20.0,
+      "y": 4.0,
+      "r": 5.0,
+      "k": 1.0,
+      "U": 1.1036609772910513
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.crater_sand_trap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "downwind",
+     "letter": "x"
+    },
+    {
+     "port": "across",
+     "letter": "y"
+    },
+    {
+     "port": "rim_radius",
+     "letter": "r"
+    },
+    {
+     "port": "freshness",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "floor",
+     "letter": "F"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor_share",
+     "letter": "s",
+     "default": 0.5,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "a crater's floor over its rim, about half for complex craters (Pike 1977; fudge l5-sand-trap)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "rim_radius",
+     "says": "rim radius"
+    }
+   ],
+   "references": [
+    "Hayward, R. K. et al. 2007, Journal of Geophysical Research 112, E11007: Mars global digital dune database and initial science results. doi:10.1029/2007JE002943"
+   ],
+   "shown": "F = k (1 − ((x − f/2)² + y²)/f²), f = s r",
+   "equation": {
+    "name": "Where sand gathers on a crater's floor",
+    "formula": "f = s * r\na = x - 1 / 2 * f\nq = (a * a + y * y) / (f * f)\nF = if q < 1 then k * (1 - q) else 0",
+    "inputs": {
+     "x": {
+      "kind": "surface.downwind_distance",
+      "unit": "km",
+      "name": "how far downwind of the crater's centre"
+     },
+     "y": {
+      "kind": "surface.across_wind_distance",
+      "unit": "km",
+      "name": "how far to the side of the wind's line"
+     },
+     "r": {
+      "kind": "surface.rim_radius",
+      "unit": "km",
+      "name": "the crater's rim radius"
+     },
+     "k": {
+      "kind": "surface.crater_freshness",
+      "unit": "1",
+      "name": "how fresh the rim is, 1 new to 0 worn away"
+     },
+     "s": {
+      "kind": "model.crater_floor_share",
+      "unit": "1",
+      "name": "the floor's radius over the rim's"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "surface.sand_trap_share",
+      "unit": "1",
+      "name": "how much of the place is a floor that traps moving sand"
+     }
+    },
+    "source": {
+     "text": "Hayward, R. K. et al. 2007, Journal of Geophysical Research 112, E11007: Mars global digital dune database and initial science results",
+     "doi": "10.1029/2007JE002943",
+     "where": "dune fields on crater floors, mostly downwind of the middle"
+    },
+    "explain": {
+     "curious": "Sand that blows into a crater cannot climb out again, so many Martian craters hold a dark patch of dunes on the downwind side of the floor.",
+     "science": "The floor is s of the rim's radius across; the trap is centred half a floor radius downwind and falls off as the square of the distance from there."
+    },
+    "examples": [
+     {
+      "x": 1.0,
+      "y": 0.5,
+      "r": 5.0,
+      "k": 1.0,
+      "F": 0.95
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.trapped_sand_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "floor",
+     "letter": "F"
+    },
+    {
+     "port": "lifting",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cover",
+     "letter": "C"
+    }
+   ],
+   "params": [
+    {
+     "param": "lifting_scale",
+     "letter": "L0",
+     "default": 0.5,
+     "range": [
+      0.01,
+      10
+     ],
+     "description": "lifting ratio at which a floor holds 63% of the sand it can; a stand-in (fudge l5-sand-trap)"
+    }
+   ],
+   "references": [
+    "Hayward, R. K. et al. 2007, Journal of Geophysical Research 112, E11007: Mars global digital dune database and initial science results. doi:10.1029/2007JE002943"
+   ],
+   "shown": "C = F (1 − e^(−L/L₀))",
+   "equation": {
+    "name": "How much of a crater's floor the wind has filled with sand",
+    "formula": "C = F * (1 - exp(-max(L, 0) / L0))",
+    "inputs": {
+     "F": {
+      "kind": "surface.sand_trap_share",
+      "unit": "1",
+      "name": "how much of the place is a floor that traps moving sand"
+     },
+     "L": {
+      "kind": "surface.dust_lift_ratio",
+      "unit": "1",
+      "name": "how strongly the air lifts grains here"
+     },
+     "L0": {
+      "kind": "model.sand_trap_lifting",
+      "unit": "1",
+      "name": "the lifting at which the floor holds 63% of the sand it can"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "surface.sand_cover_share",
+      "unit": "1",
+      "name": "the share of the ground under dark sand"
+     }
+    },
+    "source": {
+     "text": "Hayward, R. K. et al. 2007, Journal of Geophysical Research 112, E11007: Mars global digital dune database and initial science results",
+     "doi": "10.1029/2007JE002943",
+     "where": "dune fields where the wind moves sand"
+    },
+    "explain": {
+     "curious": "Only where the wind is strong enough to move sand do crater floors fill with dunes.",
+     "science": "The floor fills toward its full share as the air's lifting ratio grows past L₀, a stand-in for the supply of sand."
+    },
+    "examples": [
+     {
+      "F": 0.8,
+      "L": 0.5,
+      "C": 0.5056964470628461
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rock_overhang",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "tensile_strength",
+     "letter": "s"
+    },
+    {
+     "port": "thickness",
+     "letter": "t"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reach",
+     "letter": "L"
+    },
+    {
+     "port": "span",
+     "letter": "A"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "density",
+     "says": "density"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Cruikshank, K. M. and Aydin, A. 1994, Geological Society of America Bulletin 106, 879: role of fracture localization in arch formation, Arches National Park, Utah. doi:10.1130/0016-7606(1994)106<0879:ROFLIA>2.3.CO;2"
+   ],
+   "shown": "L = √(σ t / 3ρg), span = √(2σ t / ρg)",
+   "equation": {
+    "name": "How far a bed of rock can reach out before it breaks",
+    "formula": "L = sqrt(s * t / (3 * rho * g))\nA = sqrt(2 * s * t / (rho * g))",
+    "inputs": {
+     "s": {
+      "kind": "material.tensile_strength",
+      "unit": "Pa",
+      "name": "the rock's tensile strength at the scale of a landform"
+     },
+     "t": {
+      "kind": "surface.bed_thickness",
+      "unit": "m",
+      "name": "the thickness of the rock over the gap"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "the rock's density"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.overhang_reach",
+      "unit": "m",
+      "name": "the longest overhang held at one end"
+     },
+     "A": {
+      "kind": "surface.arch_span",
+      "unit": "m",
+      "name": "the widest arch held at both ends"
+     }
+    },
+    "source": {
+     "text": "Cruikshank, K. M. and Aydin, A. 1994, Geological Society of America Bulletin 106, 879: role of fracture localization in arch formation, Arches National Park, Utah",
+     "doi": "10.1130/0016-7606(1994)106<0879:ROFLIA>2.3.CO;2",
+     "where": "arches worn through fins; the strength sum is a uniformly loaded beam's"
+    },
+    "explain": {
+     "curious": "Rock breaks when it bends, so overhangs and arches can be only so wide; on a small moon they could be enormous.",
+     "science": "A slab of thickness t bends under its own weight ρ g t. The stress at the root of a cantilever is 3 ρ g L²/t and at the ends of a beam fixed at both is ρ g L²/2t; each length is where that meets the tensile strength σ (Timoshenko and Gere 1972, Mechanics of Materials)."
+    },
+    "examples": [
+     {
+      "s": 1000000.0,
+      "t": 5.0,
+      "rho": 2300.0,
+      "g": 5.0,
+      "L": 12.03858530857692,
+      "A": 29.488391230979428
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vent_power",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    },
+    {
+     "port": "least",
+     "letter": "lo"
+    },
+    {
+     "port": "most",
+     "letter": "hi"
+    },
+    {
+     "port": "slope",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "least",
+     "says": "weakest vent"
+    },
+    {
+     "port": "slope",
+     "says": "slope"
+    }
+   ],
+   "references": [
+    "Veeder, G. J., Davies, A. G., Matson, D. L., Johnson, T. V., Williams, D. A. and Radebaugh, J. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow. doi:10.1016/j.icarus.2012.04.004"
+   ],
+   "shown": "P = (P₀^−a − u (P₀^−a − P₁^−a))^(−1/a)",
+   "equation": {
+    "name": "How strong a volcanic vent is, from its own draw",
+    "formula": "pl = lo ^ (-a)\nph = max(hi, lo) ^ (-a)\nP = (pl - u * (pl - ph)) ^ (-1 / a)",
+    "inputs": {
+     "u": {
+      "kind": "surface.vent_draw",
+      "unit": "1",
+      "name": "the vent's own draw, 0 to 1"
+     },
+     "lo": {
+      "kind": "surface.vent_power_watts",
+      "unit": "1",
+      "name": "the weakest vent counted, in watts"
+     },
+     "hi": {
+      "kind": "surface.vent_power_watts",
+      "unit": "1",
+      "name": "the strongest the world can feed, in watts"
+     },
+     "a": {
+      "kind": "surface.vent_power_slope",
+      "unit": "1",
+      "name": "how fast strong vents become rare"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "surface.vent_power_watts",
+      "unit": "1",
+      "name": "the vent's heat, in watts"
+     }
+    },
+    "source": {
+     "text": "Veeder, G. J., Davies, A. G., Matson, D. L., Johnson, T. V., Williams, D. A. and Radebaugh, J. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow",
+     "doi": "10.1016/j.icarus.2012.04.004",
+     "where": "the cumulative distribution of hot spots by power"
+    },
+    "explain": {
+     "curious": "Io has hundreds of volcanoes, but a handful of giants give out much of the heat: Loki alone is about a tenth.",
+     "science": "Vents above a power P number as P^−a between the weakest counted and the strongest the world feeds; this turns an even draw into a power by inverting that law. Watts as plain numbers, because the power a is not whole."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "lo": 1000000000.0,
+      "hi": 10000000000000.0,
+      "a": 0.5,
+      "P": 3921184197.627683
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.lava_lake_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    },
+    {
+     "port": "flux",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "r"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "flux",
+     "says": "heat flux"
+    }
+   ],
+   "references": [
+    "Lopes, R. M. C. et al. 2004, Icarus 169, 140: lava lakes on Io, observations of Io's volcanic activity from Galileo NIMS during the 2001 fly-bys. https://pubs.usgs.gov/publication/70027295"
+   ],
+   "shown": "r = √(P / πF)",
+   "equation": {
+    "name": "How big a lava lake must be to give out its heat",
+    "formula": "r = sqrt(P / (pi * F))",
+    "inputs": {
+     "P": {
+      "kind": "surface.vent_power",
+      "unit": "W",
+      "name": "the heat the vent gives out"
+     },
+     "F": {
+      "kind": "surface.lava_flux",
+      "unit": "W m-2",
+      "name": "the mean heat a square metre of its crusted lava gives out"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "surface.patera_radius",
+      "unit": "m",
+      "name": "the lava floor's radius"
+     }
+    },
+    "source": {
+     "text": "Lopes, R. M. C. et al. 2004, Icarus 169, 140: lava lakes on Io, observations of Io's volcanic activity from Galileo NIMS during the 2001 fly-bys",
+     "url": "https://pubs.usgs.gov/publication/70027295",
+     "where": "paterae as lava lakes with foundering crusts"
+    },
+    "explain": {
+     "curious": "Loki, the solar system's strongest volcano, is a lava lake some 200 km across.",
+     "science": "An active patera's floor radiates the vent's heat at the mean flux of a lava lake whose crust keeps sinking, so its area is P / F."
+    },
+    "examples": [
+     {
+      "P": 10000000000000.0,
+      "F": 318.0,
+      "r": 100048.71237825541
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vent_degassing_chance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    },
+    {
+     "port": "half_power",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "chance",
+     "letter": "p"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "half_power",
+     "says": "half power"
+    }
+   ],
+   "references": [
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io. doi:10.1016/0019-1035(83)90075-1"
+   ],
+   "shown": "p = P / (P + P½)",
+   "equation": {
+    "name": "How likely a vent is to throw its gas straight from the magma",
+    "formula": "p = P / (P + H)",
+    "inputs": {
+     "P": {
+      "kind": "surface.vent_power",
+      "unit": "W",
+      "name": "the vent's heat"
+     },
+     "H": {
+      "kind": "surface.vent_half_power",
+      "unit": "W",
+      "name": "the power at which half of the vents do"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "surface.vent_degassing_chance",
+      "unit": "1",
+      "name": "the chance the vent degasses at its mouth"
+     }
+    },
+    "source": {
+     "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+     "doi": "10.1016/0019-1035(83)90075-1",
+     "where": "the two classes of plume"
+    },
+    "explain": {
+     "curious": "Io's biggest volcanoes blast sulphur straight out of the magma in plumes hundreds of kilometres high, like Pele's.",
+     "science": "Pele-type plumes come from the most powerful vents. The chance rises with power through one half at P½, a stand-in for the magma's gas supply."
+    },
+    "examples": [
+     {
+      "P": 100000000000.0,
+      "H": 300000000000.0,
+      "p": 0.25
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.plume_stifling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "gas_flow",
+     "letter": "M"
+    },
+    {
+     "port": "gas_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stifling",
+     "letter": "S"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "gas_flow",
+     "says": "gas flow"
+    },
+    {
+     "port": "gas_speed",
+     "says": "gas speed"
+    }
+   ],
+   "references": [
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io. doi:10.1016/0019-1035(83)90075-1"
+   ],
+   "shown": "S = 8π e⁻² p H² / (Ṁ v)",
+   "equation": {
+    "name": "Whether the air smothers a volcanic plume",
+    "formula": "S = 8 * pi * exp(-2) * p * H * H / (M * v)",
+    "inputs": {
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "the air's pressure at the ground"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "height over which the pressure falls to a third"
+     },
+     "M": {
+      "kind": "surface.vent_gas_flow",
+      "unit": "kg s-1",
+      "name": "the gas the vent throws each second"
+     },
+     "v": {
+      "kind": "surface.vent_gas_speed",
+      "unit": "m s-1",
+      "name": "the gas's speed at the vent"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "surface.plume_stifling",
+      "unit": "1",
+      "name": "the air's push over the plume's at the height where the air wins most: 1 or more stops it"
+     }
+    },
+    "source": {
+     "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+     "doi": "10.1016/0019-1035(83)90075-1",
+     "where": "plumes flying freely where there is almost no air"
+    },
+    "explain": {
+     "curious": "Io's plumes soar because there is hardly any air to stop them; on Venus the same volcano could only ooze.",
+     "science": "The plume's gas spreads over half a sphere, so its ram pressure at height z is Ṁv/2πz²; the air presses p e^(−z/H). Their ratio is largest at z = 2H, 8π e⁻² p H²/Ṁv: at 1 or more the plume never gets through."
+    },
+    "examples": [
+     {
+      "p": 0.0001,
+      "H": 8000.0,
+      "M": 10000.0,
+      "v": 1000.0,
+      "S": 0.0021768618577286984
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.plume_flight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    },
+    {
+     "port": "ring_radius",
+     "letter": "r"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io. doi:10.1016/0019-1035(83)90075-1"
+   ],
+   "shown": "h = R v²/(v_esc² − v²),  r = 2R asin(ν/(2 − ν)), ν = v²R/GM",
+   "equation": {
+    "name": "How high a volcanic plume rises and where it lands",
+    "formula": "GM = g * R * R\ne = 2 * GM / R\nh = if v * v >= e then 0 * R else R * v * v / (e - v * v)\nnu = v * v * R / GM\nr = if v * v >= e then 0 * R else (if nu < 1 then 2 * R * asin(nu / (2 - nu)) else pi * R)",
+    "inputs": {
+     "v": {
+      "kind": "surface.vent_gas_speed",
+      "unit": "m s-1",
+      "name": "the gas's speed at the vent"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world's radius"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "surface.plume_height",
+      "unit": "m",
+      "name": "how high the gas rises (0 when it escapes)"
+     },
+     "r": {
+      "kind": "surface.plume_ring_radius",
+      "unit": "m",
+      "name": "how far out it lands, along the ground (0 when it escapes)"
+     }
+    },
+    "source": {
+     "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+     "doi": "10.1016/0019-1035(83)90075-1",
+     "where": "ballistic plumes and the rings they lay"
+    },
+    "explain": {
+     "curious": "Pele's plume rises about 300 km and paints a red ring on Io wider than Britain.",
+     "science": "Free flight on a round world: straight up, energy gives h = R v²/(v_esc² − v²); the longest range at that speed is 2R asin(ν/(2 − ν)) with ν = v²R/GM, half round the world once ν reaches 1. On flat ground these are v²/2g and v²/g."
+    },
+    "examples": [
+     {
+      "v": 1000.0,
+      "R": 1821600.0,
+      "g": 1.796,
+      "h": 328619.60714586725,
+      "r": 660857.4051743795
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vent_life",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "median",
+     "letter": "m"
+    },
+    {
+     "port": "spread",
+     "letter": "s"
+    },
+    {
+     "port": "draw",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "life",
+     "letter": "L"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Lopes, R. M. C. et al. 2004, Icarus 169, 140: lava lakes on Io, observations of Io's volcanic activity from Galileo NIMS during the 2001 fly-bys. https://pubs.usgs.gov/publication/70027295"
+   ],
+   "shown": "L = L½ e^(σz)",
+   "equation": {
+    "name": "How long a volcanic vent stays active",
+    "formula": "L = m * exp(s * z)",
+    "inputs": {
+     "m": {
+      "kind": "surface.vent_life_years",
+      "unit": "1",
+      "name": "the middle life of vents of its kind, in years"
+     },
+     "s": {
+      "kind": "surface.vent_life_spread",
+      "unit": "1",
+      "name": "the spread of lives, in powers of e"
+     },
+     "z": {
+      "kind": "surface.vent_bell_draw",
+      "unit": "1",
+      "name": "the vent's own draw from a bell curve"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.vent_life_years",
+      "unit": "1",
+      "name": "the vent's active life, in years"
+     }
+    },
+    "source": {
+     "text": "Lopes, R. M. C. et al. 2004, Icarus 169, 140: lava lakes on Io, observations of Io's volcanic activity from Galileo NIMS during the 2001 fly-bys",
+     "url": "https://pubs.usgs.gov/publication/70027295",
+     "where": "long-lived and short-lived hot spots"
+    },
+    "explain": {
+     "curious": "Some of Io's volcanoes have burned since Voyager flew by in 1979; others flare and are gone in weeks.",
+     "science": "Lives are spread evenly in powers of e about a middle life for each kind of vent (a log-normal). The middle lives are stand-ins from the few decades Io has been watched."
+    },
+    "examples": [
+     {
+      "m": 100.0,
+      "s": 1.0,
+      "z": 0.5,
+      "L": 164.87212707001282
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.plume_deposit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "x"
+    },
+    {
+     "port": "ring_radius",
+     "letter": "r"
+    },
+    {
+     "port": "ring_width",
+     "letter": "w"
+    },
+    {
+     "port": "fill",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "deposit",
+     "letter": "D"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "ring_width",
+     "says": "ring width"
+    }
+   ],
+   "references": [
+    "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io. doi:10.1016/0019-1035(83)90075-1"
+   ],
+   "shown": "D = e^(−(x − r)²/2w²), at least f inside the ring",
+   "equation": {
+    "name": "The ring a volcanic plume paints on the ground",
+    "formula": "d = (x - r) / w\ng = exp(-1 / 2 * d * d)\nD = if x < r then max(g, f) else g",
+    "inputs": {
+     "x": {
+      "kind": "surface.vent_distance",
+      "unit": "m",
+      "name": "how far the place is from the vent"
+     },
+     "r": {
+      "kind": "surface.plume_ring_radius",
+      "unit": "m",
+      "name": "how far out the plume lands"
+     },
+     "w": {
+      "kind": "surface.plume_ring_width",
+      "unit": "m",
+      "name": "the ring's width"
+     },
+     "f": {
+      "kind": "surface.plume_ring_fill",
+      "unit": "1",
+      "name": "the deposit inside the ring over the ring's own"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "surface.plume_deposit",
+      "unit": "1",
+      "name": "how much the plume has laid here, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McEwen, A. S. and Soderblom, L. A. 1983, Icarus 55, 191: two classes of volcanic plumes on Io",
+     "doi": "10.1016/0019-1035(83)90075-1",
+     "where": "deposit rings round the vents"
+    },
+    "explain": {
+     "curious": "Volcanic gas on Io falls back like water from a fountain, so it paints a ring, not a spot.",
+     "science": "Gas thrown at many angles piles up where its longest throws land, a ring at r of width w, over a thinner fill inside it."
+    },
+    "examples": [
+     {
+      "x": 550000.0,
+      "r": 600000.0,
+      "w": 60000.0,
+      "f": 0.3,
+      "D": 0.7066482778577162
+     }
+    ]
+   }
   }
  ]
 }
