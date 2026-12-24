@@ -26,3 +26,9 @@ The numbers (`TRAVEL_*`) are an artist's choice, first pass, for Alex's eye. A c
 - Looked at frame by frame in the cloud (software drawing), straight and cinematic at 1100 wide and straight at 390:
   project files `sse4/handover-screens/GZM2-screens/`. How smoothly it runs on a graphics card is not measured.
 - `foam.e2e.mjs` flies it after choosing a home, in True, so on Alex's PC only.
+
+## Fixed on the way
+CI's walk (phone, "change a world") counted three presses again. GZM1 fixed one cause of it; this is another. On the Edit
+desk "Mars could be…" waits on the kernel's results and stood above the card's facts, so it pushed every field down 27 px as
+it came, under the finger. It now stands under the facts (`Handles.svelte` takes them as `below`). The red itself was not
+seen here in 21 loaded runs; the late row was, after the page had scrolled to the field, in two of them, and in none of 16 after.
