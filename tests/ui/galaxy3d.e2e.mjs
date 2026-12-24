@@ -104,6 +104,12 @@ try {
   await style("Chart").click();
   await gm.locator(".gal [data-ring]").first().waitFor();
   assert.equal(await g3d.count(), 0);
+  // What it tore apart (GE3b): dots over the disc, and whole from above and from the side; they follow the drawn chart.
+  await gm.locator("[data-torn-figure]").waitFor({ state: "attached", timeout: 60000 });
+  assert.ok((await gm.locator(".gal [data-torn] .dots").count()) > 0, "torn stars marked on the disc");
+  assert.deepEqual(await gm.locator("[data-torn-side]").evaluateAll((a) => a.map((s) => [s.dataset.tornSide, s.querySelectorAll(".dots").length > 0])), [["above", true], ["side", true]]);
+  await gm.locator("[data-torn-figure]").scrollIntoViewIfNeeded();
+  await shot(gm, "ge3b-galaxy-chart-torn");
   assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "looking writes nothing");
   assert.deepEqual(errors, []);
   await browser.close();

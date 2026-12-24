@@ -21,6 +21,7 @@ import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
 import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
 import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
+import { shareLights, strew } from "./strewn.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
 /** The view bands light is seen in (the sheet's view rows that some light row names; Mag is a field, not light). */
@@ -662,6 +663,9 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
   }
   const dwarfs: Emit[] = [];
   const streams: Emit[] = [];
+  // The lights of the strewn stars, shared among the satellites they came from.
+  const strands = children.flatMap((ch) => (ch.part === "remains" && ch.kind !== "mixed remains" ? [ch] : []));
+  const lights = shareLights(strands.map((ch) => partIn(ch.per_msun, band).out * ch.stars_msun));
   for (const ch of children) {
     if (ch.part === "bulge") {
       const { out: total, rgb } = partIn(ch.light, band);
@@ -694,7 +698,14 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);
       if (!(per > 0)) continue;
+      if (ch.kind !== "mixed remains") {
+        for (const s of strew(ch.blobs, lights[strands.indexOf(ch)]!, seed ^ seedOf(ch.from))) {
+          remains += per * s.stars;
+          streams.push({ x: s.at[0], y: s.at[1], z: s.at[2], c: s.c, out: per * s.stars, rgb });
+        }
+      }
       for (const b of ch.blobs) {
+        if (ch.kind !== "mixed remains" && (b[10] ?? -1) >= 0) continue;
         const o = per * (b[9] ?? 0);
         if (!(o > 0)) continue;
         remains += o;
