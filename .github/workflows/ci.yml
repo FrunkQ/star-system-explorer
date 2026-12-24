@@ -294,7 +294,7 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy3d known-replay known
+            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d known-replay known
             expected: ""
           - group: 2
             tests: landing-table mag page-turn party picker place-notes place playbook power reference replay run-through

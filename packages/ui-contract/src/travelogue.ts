@@ -3,7 +3,7 @@
 // how to arrive. This file is the card's side of it: which rung of the ladder a card ends on, the choices its back
 // offers in the "Arrive by" row (TL4), the words for them, and the plan a journey to a card starts from. Pure: no DOM,
 // no kernel. Presentation only: never read by physics, never in the state hash.
-import { RUNGS, RUNG_INFO, RUNG_WORDS, ZOOM_IN_FROM, isCardFrom, isRung, oneSmoothZoom, rungDrawn, rungRank, type Approach, type ApproachPace, type ApproachStops, type LadderRung } from "./approach.ts";
+import { RUNGS, RUNG_INFO, RUNG_WORDS, ZOOM_IN_FROM, isCardFrom, isRung, oneSmoothZoom, rungDrawn, rungRank, type Approach, type ApproachPace, type ApproachPath, type ApproachStops, type LadderRung } from "./approach.ts";
 import { GLOBE_INSTRUMENT, type Card, type ViewRecord } from "./bookmark.ts";
 import type { Pose } from "./pose.ts";
 import type { Board, Line } from "./board.ts";
@@ -55,12 +55,15 @@ export function arriveWords(a: ArriveBy, nameOfCard?: (id: string) => string | u
   return "Along the route";
 }
 
-/** The four dials of a travel part (design section 5, from the Grand Zoom's 5.1): Stops, HUD, Words, Pace. */
+/** The dials of a travel part (design section 5, from the Grand Zoom's 5.1): Stops, HUD, Words, Pace, and how the
+ * zoom gets there and whether its destination is marked (GZM1). */
 export interface TravelDials {
   stops: "each" | "none";
   hud: "at_stops" | "always" | "never";
   words: "captions" | "names" | "none";
   pace: "brisk" | "stately" | "slow";
+  path: ApproachPath;
+  mark: "on" | "off";
 }
 export const DIAL_CHOICES = {
   stops: [
@@ -82,24 +85,39 @@ export const DIAL_CHOICES = {
     ["stately", "Stately"],
     ["slow", "Slow"],
   ],
+  path: [
+    ["straight", "Straight"],
+    ["cinematic", "Cinematic"],
+  ],
+  mark: [
+    ["on", "Marked"],
+    ["off", "Not marked"],
+  ],
 } as const satisfies Record<keyof TravelDials, readonly (readonly [string, string])[]>;
-export const DIAL_WORDS: Record<keyof TravelDials, string> = { stops: "Stops", hud: "HUD", words: "Words", pace: "Pace" };
+export const DIAL_WORDS: Record<keyof TravelDials, string> = { stops: "Stops", hud: "HUD", words: "Words", pace: "Pace", path: "Path", mark: "Destination" };
+/** The dials only a zoom has: a ride follows its ship. */
+export const ZOOM_DIALS: readonly (keyof TravelDials)[] = ["path", "mark"];
 /** The Stops dial's choices as a ride says them (TL3): a route stops at events, not levels. */
 export const RIDE_STOP_WORDS: Record<TravelDials["stops"], string> = { each: "At each event", none: "One smooth ride" };
+
+/** Whether a way in marks its destination: as it says, else with the HUD (on unless the HUD is never up). */
+export function markOf(a: Pick<Approach, "mark" | "hud">): boolean {
+  return a.mark ?? a.hud !== "never";
+}
 
 /** The dials as a travel part shows them (its own choices, else what "Zoom in from" starts with). */
 export function dialsOf(t: Approach | undefined): TravelDials {
   const base = { ...ZOOM_IN_FROM, ...(t ?? {}) };
   const stops = (s: ApproachStops | undefined): TravelDials["stops"] => (s === "none" ? "none" : "each");
   const pace = (p: ApproachPace | undefined): TravelDials["pace"] => (p === "brisk" || p === "slow" ? p : "stately");
-  return { stops: stops(base.stops), hud: base.hud ?? "at_stops", words: base.words ?? "captions", pace: pace(base.pace) };
+  return { stops: stops(base.stops), hud: base.hud ?? "at_stops", words: base.words ?? "captions", pace: pace(base.pace), path: base.path ?? "straight", mark: markOf(base) ? "on" : "off" };
 }
 
 /** A card's travel part after a choice in the row: Cut takes it off (null); the others keep the dials as they were. */
 export function travelFor(a: ArriveBy, was: Approach | undefined): Approach | null {
   if (a.by === "cut") return null;
   const d = dialsOf(was);
-  const dials: Approach = { stops: d.stops, hud: d.hud, words: d.words, pace: d.pace, style: "true" };
+  const dials: Approach = { stops: d.stops, hud: d.hud, words: d.words, pace: d.pace, style: "true", ...(was?.path ? { path: was.path } : {}), ...(was?.mark !== undefined ? { mark: was.mark } : {}) };
   // A zoom then a ride is one journey (design section 3 rule 4): a new start keeps "then ride the route" as it was.
   const then = was?.along ? { along: true } : {};
   if (a.by === "zoom") return { ...dials, from: a.from, ...then };
@@ -121,6 +139,7 @@ export const ridesRoute = (b: Pick<Card, "travel" | "route">): boolean => !!b.tr
 
 /** A travel part with one dial changed. "One smooth zoom" turns HUD and words off with it, as the Grand Zoom's switch. */
 export function withDial<K extends keyof TravelDials>(t: Approach, dial: K, value: TravelDials[K]): Approach {
+  if (dial === "mark") return { ...t, mark: value === "on" };
   const next: Approach = { ...t, [dial]: value };
   return dial === "stops" && value === "none" ? oneSmoothZoom(next) : next;
 }
@@ -146,7 +165,7 @@ export function travelLine(b: Pick<Card, "travel" | "scale" | "site" | "instrume
   const end = rungRank(cardRung(b));
   const levels = RUNGS.filter((r) => rungRank(r) >= rungRank(a.from) && rungRank(r) <= end && rungDrawn(r)).length;
   const held = RUNGS.filter((r) => rungRank(r) > rungRank(a.from) && rungRank(r) < end && !rungDrawn(r)).map((r) => RUNG_INFO[r].words);
-  return `${arriveWords(a, nameOfCard)}: ${levels} levels, ${d.stops === "each" ? "stopping at each" : "one smooth zoom"}, ${d.pace}${held.length ? ` (${held.join(", ")} passed over)` : ""}${ride}`;
+  return `${arriveWords(a, nameOfCard)}: ${levels} levels, ${d.stops === "each" ? "stopping at each" : "one smooth zoom"}, ${d.pace}${d.path === "cinematic" ? ", cinematic" : ""}${held.length ? ` (${held.join(", ")} passed over)` : ""}${ride}`;
 }
 
 // --- dropped on a channel (TL5, design section 6) ------------------------------------------------------------------

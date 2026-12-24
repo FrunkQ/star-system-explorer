@@ -190,6 +190,9 @@ export interface JourneyCamera {
   up: Vec3;
   /** 1 except for the outgoing view in a seam, which is drawn over the incoming one. */
   opacity: number;
+  /** Where the target sits off the picture's middle, right and up, as parts of the picture's width (a cinematic path
+   * only). Left out: in the middle. */
+  pan?: [number, number];
 }
 
 /** The journey at one moment. */
@@ -212,6 +215,8 @@ export interface JourneyFrame {
   /** The one line of width while moving (5.7): on unless the way in says HUD never (with the viewer's HUD, only when
    * that is on). */
   width_line: boolean;
+  /** Where the destination is in the picture: right and up of its middle, as parts of its width. */
+  at: [number, number];
   done: boolean;
 }
 
@@ -612,16 +617,99 @@ const smooth = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-/** The journey at time t (clamped to the journey). */
-export function journeyAt(plan: JourneyPlan, t: number): JourneyFrame {
+// --- the cinematic path (GZM1) -----------------------------------------------------------------------------------
+// The straight zoom, swung: the same widths at the same times, with the camera coming round the destination, rising
+// over it and skimming low, the destination drifting off the picture's middle and back. All of it is a function of how
+// far the journey has gone in factors of ten, so it rests when the zoom rests and has died away exactly where the
+// journey ends. An artist's choice of numbers, not physics.
+/** How far round the camera starts, and how much it rises and dips, radians. */
+export const SWING_YAW = 1.9;
+export const SWING_TILT = 0.45;
+/** How far the destination drifts from the middle, right or left and up, as parts of the picture's width. */
+export const SWING_DRIFT: readonly [number, number] = [0.26, 0.1];
+/** A journey of fewer factors of ten than this swings in proportion, so a short hop never whips round. */
+export const SWING_FULL_DECADES = 6;
+/** The camera's highest and lowest tilt over the plane while swung (a line of sight already past them keeps its own). */
+const SWING_HIGH = 1.35;
+const SWING_LOW = 0.05;
+
+/** Factors of ten gone by time t, as travelled in time (gaps at their seen length). */
+function gone(plan: JourneyPlan, t: number): number {
+  let sum = 0;
+  for (const l of plan.legs) {
+    if (l.kind !== "move" || t <= l.t0) continue;
+    sum += travelled(effOf(l.gaps, Math.abs(lg(l.w1 / l.w0))), (t - l.t0) / l.k);
+  }
+  return sum;
+}
+
+/** Turn v about the unit axis k. */
+function turned(v: Vec3, k: Vec3, a: number): Vec3 {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const x = cross(k, v);
+  const d = dot(k, v) * (1 - c);
+  return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d];
+}
+
+interface Swing {
+  yaw: number;
+  tilt: number;
+  pan: [number, number];
+}
+/**
+ * The swing at time t. On the ground (the site) there is nothing to swing round, so the turn has ended by its first
+ * frame; the drift has ended by the world's, whose globe is always in the middle of its screen.
+ */
+function swingAt(plan: JourneyPlan, t: number, amount: number): Swing | null {
+  if (!(amount > 0) || plan.reduced) return null;
+  const before = (r: LadderRung) => plan.path.find((e) => e.side !== "up" && rungRank(e.rung) >= rungRank(r))?.t_in ?? plan.total_s;
+  const part = (until: number) => {
+    const all = gone(plan, until);
+    return all > 1e-9 ? { p: Math.min(1, gone(plan, t) / all), size: Math.min(1, all / SWING_FULL_DECADES) * amount } : { p: 1, size: 0 };
+  };
+  const turn = part(before("site"));
+  const drift = part(before("world"));
+  // Eased at the end, so a turn that ends while the zoom goes on does not stop dead.
+  const ease = (p: number) => smooth(1 - p);
+  const sin = Math.sin(Math.PI * drift.p);
+  return {
+    yaw: SWING_YAW * turn.size * ease(turn.p),
+    tilt: SWING_TILT * turn.size * Math.sin(2 * Math.PI * turn.p) * Math.min(1, 4 * ease(turn.p)),
+    pan: [SWING_DRIFT[0] * drift.size * sin * sin * Math.sin(2 * Math.PI * drift.p), SWING_DRIFT[1] * drift.size * sin * sin],
+  };
+}
+
+/** A line of sight and its up, swung: turned about the frame's pole, then tipped over or under. */
+function swung(dir: Vec3, up: Vec3, s: Swing): { dir: Vec3; up: Vec3 } {
+  const pole: Vec3 = [0, 0, 1];
+  const d = turned(dir, pole, s.yaw);
+  const u = turned(up, pole, s.yaw);
+  const flat = Math.hypot(d[0], d[1]);
+  if (flat < 1e-6) return { dir: d, up: u };
+  const el = Math.atan2(d[2], flat);
+  const to = Math.max(Math.min(el, SWING_LOW), Math.min(Math.max(el, SWING_HIGH), el + s.tilt));
+  // About the level axis on the right of the line of sight: a turn by -a lifts the eye by a.
+  const right: Vec3 = [-d[1] / flat, d[0] / flat, 0];
+  return { dir: norm(turned(d, right, el - to)), up: norm(turned(u, right, el - to)) };
+}
+
+/**
+ * The journey at time t (clamped to the journey). `swing` is how cinematic the path is, 0 straight to 1 (the player
+ * eases it when the choice is changed on the way); left out, as the way in says.
+ */
+export function journeyAt(plan: JourneyPlan, t: number, swing = plan.approach.path === "cinematic" ? 1 : 0): JourneyFrame {
   const tt = Math.max(0, Math.min(plan.total_s, t));
   const w = widthAt(plan, tt);
   let front = 0;
   for (const s of plan.seams) if (tt >= s.t) front = s.to_entry;
+  const sw = swingAt(plan, tt, swing);
+  const pan = sw && Math.hypot(sw.pan[0], sw.pan[1]) > 1e-6 ? sw.pan : null;
   const cam = (entry: number, width: number, opacity: number): JourneyCamera => {
     const e = plan.path[entry]!;
-    const { dir, up } = aimAt(plan, entry, tt, width);
-    return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity };
+    const aim = aimAt(plan, entry, tt, width);
+    const { dir, up } = sw ? swung(aim.dir, aim.up, sw) : aim;
+    return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity, ...(pan ? { pan } : {}) };
   };
   const seam = plan.seams.find((s) => tt > s.fade[0] && tt < s.fade[1]);
   // Across a gap each view holds at its own edge (the one above at its floor, the one below at its widest).
@@ -634,7 +722,7 @@ export function journeyAt(plan: JourneyPlan, t: number): JourneyFrame {
   const a = plan.approach;
   const hud = a.hud === "viewer" ? null : a.hud === "always" ? true : a.hud === "never" ? false : !!stop;
   const words = stop ? a.words : "none";
-  return { t: tt, entry: front, rung: plan.path[front]!.rung, width_m: w, views, stop, moving, hud, words, ring: !!stop && !(hud === false && words === "none"), width_line: moving && a.hud !== "never", done: tt >= plan.total_s };
+  return { t: tt, entry: front, rung: plan.path[front]!.rung, width_m: w, views, stop, moving, hud, words, ring: !!stop && !(hud === false && words === "none"), width_line: moving && a.hud !== "never", at: pan ?? [0, 0], done: tt >= plan.total_s };
 }
 
 /** What Go on and Back up need of a played thing: its rests and its length. A journey and a ride (ride.ts) both are. */

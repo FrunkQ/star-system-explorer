@@ -768,6 +768,7 @@ export function createStage(o: StageOptions): Stage {
       return () => poseListeners.delete(cb);
     },
     where: (a) => cam?.where?.(a) ?? null,
+    centre: () => lastFrame?.camera.centre ?? [0.5, 0.5],
     widths() {
       // The camera at its nearest and its furthest, looking at what it is about, as picture widths (GZB1).
       if (!cam) return null;

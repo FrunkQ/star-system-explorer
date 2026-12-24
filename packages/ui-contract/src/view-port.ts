@@ -55,6 +55,9 @@ export interface ViewPort {
    * where it is not drawn here. Lets a journey aim at a world from anywhere in its system (GZ3). Absent: the view does
    * not say. */
   where?(address: string): Vec3 | null;
+  /** Where the line of sight meets the picture, as shares of its width and height from the top left: off the middle where
+   * a card covers part of it (GZM1: a journey's mark goes there). Absent: the middle. */
+  centre?(): readonly [number, number];
   /** The narrowest and widest picture the camera can show of what it is about, metres across (its nearest and
    * furthest distance through its field): a journey crosses widths outside them by a cross-fade (GZB1). Absent or null:
    * the view does not say. */
@@ -109,6 +112,7 @@ export function portHost(): { port: ViewPort; attach(inner: ViewPort | null): vo
       return () => listeners.delete(cb);
     },
     where: (a) => inner?.where?.(a) ?? null,
+    centre: () => inner?.centre?.() ?? [0.5, 0.5],
     widths: () => inner?.widths?.() ?? null,
     hasCamera: () => (inner ? (inner.hasCamera?.() ?? true) : none ? false : null),
   };

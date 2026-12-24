@@ -20,8 +20,9 @@
   import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { galaxyLightCloud, lightFacePicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
+  import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -45,6 +46,9 @@
     readOnly = false,
     homeAt = 0,
     first = null,
+    given = {},
+    home: ours = null,
+    onname,
   }: {
     session: ViewSession;
     seen: NearbySeen;
@@ -56,10 +60,10 @@
     onchart: (address: string) => void;
     /**
      * The journey port (grand zoom GZ8): while a journey travels through the galaxies nearby, the reach and turn it
-     * puts the drawing at (journey-play.ts `nearbyAim`). Set: only the picture is drawn (no reach buttons, no card),
+     * puts the drawing at, and how far off the middle (journey-play.ts `nearbyAim`). Set: only the picture is drawn (no reach buttons, no card),
      * at that reach and turn, and every galaxy the catalogue holds out to the drawing's corners is on it.
      */
-    aim?: { reach_mpc: number; turn: NearbyTurn } | null;
+    aim?: { reach_mpc: number; turn: NearbyTurn; pan?: [number, number] } | null;
     /** Told once the kernel's sky is read and everything here can draw (the journey port's "ready"). */
     onread?: (ok: boolean) => void;
     /**
@@ -94,6 +98,10 @@
     homeAt?: number;
     /** A galaxy to open with picked (its address), from a link. */
     first?: string | null;
+    /** The galaxies' given names, our own galaxy's address, and how to name one (absent where they cannot be named). */
+    given?: GalaxyNames;
+    home?: string | null;
+    onname?: (address: string, text: string) => Promise<string | null>;
   } = $props();
   const N = $derived(names ?? hud);
   const L = $derived(lines ?? hud);
@@ -150,12 +158,14 @@
   });
 
   const S = 560;
+  // On a cinematic journey our galaxy sits off the picture's middle, right and up, as parts of its width (GZM1).
+  const pan = $derived<[number, number]>(aim?.pan ?? [0, 0]);
   const proj = (p: readonly [number, number, number]) => (aim ? projectNearby(p, "free", S, R, 24, aim.turn) : projectNearby(p, seen, S, R, 24, free));
   const R = $derived(aim ? aim.reach_mpc : NEARBY_REACHES.find((x) => x.id === reach)!.mpc);
   const factor = $derived(readableFactor(R));
   // On a journey the drawing is a square picture, so it holds the galaxies out to its corners, as far as the
   // catalogue reaches.
-  const inReach = $derived(read ? withinReach(read.galaxies, aim ? Math.min(read.reach_mpc, R * Math.SQRT2 * (S / 2) / (S / 2 - 24)) : R) : []);
+  const inReach = $derived(read ? withinReach(read.galaxies, aim ? Math.min(read.reach_mpc, R * (Math.SQRT2 + 2 * Math.hypot(...pan)) * (S / 2) / (S / 2 - 24)) : R) : []);
   const home = $derived(read && read.home_r200_mpc && read.home_halo_msun ? { r200_mpc: read.home_r200_mpc, mass_msun: read.home_halo_msun } : null);
   // Drawn far side first, so nearer galaxies sit over farther ones.
   const marks = $derived(
@@ -296,12 +306,7 @@
   const one = $derived(read?.galaxies.find((g) => g.address === picked) ?? null);
   const at = $derived(new Map(marks.map((m) => [m.g.address, m])));
   const said = $derived(read?.galaxies.find((g) => g.address === hover) ?? null);
-  const nameOf = (a: string) => {
-    const c = cellHalo(a);
-    if (c) return `Halo ${c.key}, cell ${c.cell.join(".")}`;
-    const sat = /\/prog:([^/]+)$/.exec(a);
-    return sat ? `Satellite ${sat[1]}` : (a.split("/").at(-1) ?? a);
-  };
+  const nameOf = (a: string) => galaxyLabel(a, given, ours);
   // True: a type picture per galaxy, made once (a few ms each) and kept as an image; our galaxy's real face.
   const isTrue = $derived(look === "true");
   // Wireframe (LG1): the same space as lines only, in the shared Wireframe looks.
@@ -492,7 +497,7 @@
   {:else if read}
     <div class="split">
       <figure class="map" bind:clientWidth={mapW} bind:clientHeight={mapH}>
-        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={framed && isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} style:background={framed && isTrue ? SPACE_CSS : undefined} data-nearby-look={look} viewBox="{-pan[0] * S} {pan[1] * S} {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
           {#if !aim}<rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />{/if}
           {#if !isTrue || L}
             {#if turn.tilt_deg >= 89.5}
@@ -577,7 +582,7 @@
           {/each}
           {#if N}
             {#each labels as l (l.address)}<text class="lbl" x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
-            <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6}>Our galaxy</text>
+            <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>
           {/if}
           {#if L}
             {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
@@ -600,6 +605,7 @@
   {#snippet galaxyCard()}
         {#if one}
           <h3>{nameOf(one.address)}</h3>
+          <GalaxyName name={nameOf(one.address)} given={!!given[one.address]} onname={onname ? (t) => onname(one!.address, t) : undefined} />
           <p class="type">{galaxyTypeWords(one.morphology)[0]!.toUpperCase() + galaxyTypeWords(one.morphology).slice(1)}{one.satellite ? ", one of our own satellites" : ""}</p>
           <dl>
             <dt>Stars</dt><dd>{sci(one.stellar_mass_msun)} suns, forming {sci(one.sfr_msun_yr)} a year</dd>

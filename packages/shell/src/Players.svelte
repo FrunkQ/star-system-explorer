@@ -634,7 +634,7 @@
   {/if}
   {#if travelling && travelSent}
     {#if travelWay && cardSession}
-      {#key travelId}<Journey session={granted(cardSession)} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
+      {#key travelId}<Journey session={granted(cardSession)} to={travelWay.to} system={travelSent.scope} handover={true} approach={{ ...travelSent.travel, from: travelWay.from, go_on: { after_s: 2 } }} play={travelSent.play} goes={travelSent.title ? { name: travelSent.title } : null} onready={travelReady} onclose={() => (travelEnded = travelId)} />{/key}
     {:else}
       <div class="travel-wait" class:going={travelSent.play !== undefined} data-travel-wait={travelSent.play !== undefined ? "playing" : "waiting"}><p>▶ {travelSent.title ?? "Travelogue"}</p></div>
     {/if}

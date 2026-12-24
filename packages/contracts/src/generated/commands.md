@@ -3048,6 +3048,7 @@ The names at `address` (NM2, naming design 4.2): every layer's shown name with w
 | `address` | address | required |  |
 | `at_s` | date (universe seconds) | optional |  |
 | `audience` | text | optional |  |
+| `kinds` | list of text | optional | Also every typed common name on a thing of these kinds (the address's own kind: `halo`, `prog`) at `address` or beneath, as `typed`: the galaxies' given names in one ask (GZM1). The game master's only. |
 
 ## `set_naming`
 

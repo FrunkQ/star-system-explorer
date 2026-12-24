@@ -104,7 +104,8 @@
     return namesOnStack([...st.base, ...(st.campaign ? [st.campaign] : [])]).schemes.length > 0;
   });
   let namesOpen = $state(false);
-  // Known to (SV2): who knows this body, read from the kernel on the GM's Edit and Play desks. The eye shows once
+  // Known to (SV2): who knows this body, read from the kernel with the card on every desk, so a turn to Edit or Play
+  // brings the eyes with it: read then, they came late and pushed every field down under the hand. The eye shows there once
   // secrecy matters here (something held back, or the campaign shared); a press reveals or hides through set_known.
   // A reread after a change keeps the eye in place (its slip carries the Undo); only another body clears it.
   let known = $state.raw<KnownRead | null>(null);
@@ -114,7 +115,7 @@
     void ws.revision;
     if (a !== knownOf) known = null;
     knownOf = a ?? null;
-    if (!a || ctx.session.seat.authority !== "gm" || (ws.desk !== "build" && ws.desk !== "run")) return void (known = null);
+    if (!a || ctx.session.seat.authority !== "gm" || !ws.desk) return void (known = null);
     let live = true;
     void ctx.session.knownTo(a, undefined, BigInt(knownAt().at_s)).then((r) => {
       if (live && r.ok) known = r.value;

@@ -77,9 +77,9 @@ test("a card's own level and the levels it can be zoomed into from", () => {
 
 test("the dials: one smooth zoom turns the HUD and words off with it", () => {
   const t = travelFor({ by: "zoom", from: "web" }, undefined)!;
-  assert.deepEqual(dialsOf(t), { stops: "each", hud: "at_stops", words: "captions", pace: "stately" });
+  assert.deepEqual(dialsOf(t), { stops: "each", hud: "at_stops", words: "captions", pace: "stately", path: "straight", mark: "on" });
   const smooth = withDial(t, "stops", "none");
-  assert.deepEqual(dialsOf(smooth), { stops: "none", hud: "never", words: "none", pace: "stately" });
+  assert.deepEqual(dialsOf(smooth), { stops: "none", hud: "never", words: "none", pace: "stately", path: "straight", mark: "off" });
   assert.equal(withDial(t, "pace", "brisk").pace, "brisk");
   // Changing the level keeps the dials as they were.
   assert.equal(travelFor({ by: "zoom", from: "system" }, withDial(t, "pace", "slow"))!.pace, "slow");

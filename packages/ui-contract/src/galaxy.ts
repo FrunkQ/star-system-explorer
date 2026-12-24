@@ -674,8 +674,8 @@ const NAME_END = ["dis", "mar", "nor", "thas", "rin", "vex", "lune", "dor", "ris
 
 /**
  * A stand-in name for a galaxy nobody has named yet (Alex, 26 Nov: "until something is named we can use a random
- * one"). Keyed on the halo's address, so the same galaxy always gets the same name in the same universe. The naming
- * track replaces it.
+ * one"). Keyed on the halo's address, so the same galaxy always gets the same name in the same universe. A given
+ * name (galaxy-names.ts) replaces it.
  */
 export function placeholderGalaxyName(address: string): string {
   let h = 0x811c9dc5;
@@ -688,12 +688,13 @@ export function placeholderGalaxyName(address: string): string {
 
 /**
  * A cell is named after the most important galaxy in it: ours where we live (`homeCell`, the kernel's home galaxy's
- * cell; "Milky Way neighbourhood"), otherwise its
- * biggest halo's galaxy, by its stand-in name until it has a real one. A cell with no halo drawn keeps its number.
+ * cell; "Milky Way neighbourhood", or by the name the GM gave `home`), otherwise its
+ * biggest halo's galaxy, by its given name (`names`, galaxy-names.ts) or its stand-in name until it has one. A cell
+ * with no halo drawn keeps its number.
  */
-export function cellName(index: readonly [number, number, number], biggestAddress: string | null | undefined, homeCell: readonly [number, number, number] | null = HOME_CELL): string {
-  if (homeCell && index.every((v, i) => v === homeCell[i])) return "Milky Way neighbourhood";
-  return biggestAddress ? `${placeholderGalaxyName(biggestAddress)} neighbourhood` : `Cell ${index.join(" · ")}`;
+export function cellName(index: readonly [number, number, number], biggestAddress: string | null | undefined, homeCell: readonly [number, number, number] | null = HOME_CELL, names: Readonly<Record<string, string>> = {}, home: string | null = null): string {
+  if (homeCell && index.every((v, i) => v === homeCell[i])) return `${(home && names[home]) || "Milky Way"} neighbourhood`;
+  return biggestAddress ? `${names[biggestAddress] ?? placeholderGalaxyName(biggestAddress)} neighbourhood` : `Cell ${index.join(" · ")}`;
 }
 
 /** GZ13: a system's star slot (kernel `star_slot`): the drawn star of the home galaxy it stands for. */

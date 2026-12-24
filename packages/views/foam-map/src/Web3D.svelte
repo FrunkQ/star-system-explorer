@@ -56,8 +56,9 @@
      * The journey port (grand zoom GZ8): while a journey travels through the web, the camera it puts here, in the
      * cube's own units (comoving Mpc, absolute like the cube's centre). Set: the cube does not turn by itself, takes no
      * drag, and draws only the picture (no buttons, no note), so it can be cross-faded with the level below.
+     * `about`: the place it travels to, where the camera looks beside it (a cinematic path); left out, the target.
      */
-    aim?: { eye: Vec3; target: Vec3 } | null;
+    aim?: { eye: Vec3; target: Vec3; about?: Vec3 } | null;
     /**
      * On a journey, at the seam to the galaxies nearby: the galaxies within `radius_mpc` of the journey's target are
      * drawn at `alpha` of their light (the level below draws those, from its catalogue), the rest at full light, so
@@ -100,7 +101,7 @@
     if (!inner || !aim || !lights) return undefined;
     const r2 = inner.radius_mpc ** 2;
     let k = 0;
-    for (const g of lights) for (const p of g.points) if ((p[0] - lookAt[0]) ** 2 + (p[1] - lookAt[1]) ** 2 + (p[2] - lookAt[2]) ** 2 <= r2) k++;
+    for (const g of lights) for (const p of g.points) if ((p[0] - innerAt[0]) ** 2 + (p[1] - innerAt[1]) ** 2 + (p[2] - innerAt[2]) ** 2 <= r2) k++;
     return k;
   });
   const lit = $derived(lights ? lights.reduce((a, g) => a + g.points.length, 0) : 0);
@@ -159,6 +160,8 @@
   // Without a journey the camera orbits the cube's middle; on one it is wherever the journey puts it, about home.
   const centre = $derived<Vec3>([cube.volume.centre[0], cube.volume.centre[1], cube.volume.centre[2]]);
   const lookAt = $derived<Vec3>(aim ? [aim.target[0] - centre[0], aim.target[1] - centre[1], aim.target[2] - centre[2]] : [slid[0] * shrink, slid[1] * shrink, 0]);
+  // What the journey travels to: the light round it is the level below's to take over (`inner`).
+  const innerAt = $derived<Vec3>(aim?.about ? [aim.about[0] - centre[0], aim.about[1] - centre[1], aim.about[2] - centre[2]] : lookAt);
   const eye = $derived<Vec3>(aim ? [aim.eye[0] - centre[0], aim.eye[1] - centre[1], aim.eye[2] - centre[2]] : [lookAt[0] + dist * Math.cos(pitch) * Math.cos(yaw), lookAt[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const FOV = WEB_CUBE_FOV;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
@@ -276,7 +279,7 @@
           const r2 = inner.radius_mpc * inner.radius_mpc;
           const near: Vec3[] = [];
           const far: Vec3[] = [];
-          for (const p of g.points) ((p[0] - lookAt[0]) ** 2 + (p[1] - lookAt[1]) ** 2 + (p[2] - lookAt[2]) ** 2 <= r2 ? near : far).push(p);
+          for (const p of g.points) ((p[0] - innerAt[0]) ** 2 + (p[1] - innerAt[1]) ** 2 + (p[2] - innerAt[2]) ** 2 <= r2 ? near : far).push(p);
           if (far.length) layers.push({ points: far, colour: starCss(g.colour_k), glow: g.glow, size: g.size });
           if (near.length && inner.alpha > 0.002) layers.push({ points: near, colour: starCss(g.colour_k), glow: g.glow * inner.alpha, size: g.size });
         }
@@ -364,7 +367,7 @@
     const scale = read > 0 ? (0.18 * key) / read : 1;
     const pixel_sr = (FOV / Math.max(1, f.height)) ** 2;
     const origin: Vec3 = [eye[0], eye[1], eye[2]];
-    const fade = inner && aim ? { centre: [lookAt[0], lookAt[1], lookAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
+    const fade = inner && aim ? { centre: [innerAt[0], innerAt[1], innerAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
     const l = lensed ?? c;
     return [{ key: lensed ? lensKey : cloudKey, at: l.at, sigma: l.sigma, rgb: l.rgb, shape: l.shape, points: l.points, points_rgb: l.points_rgb, origin, scale, pixel_sr, fade }];
   }

@@ -94,3 +94,10 @@ node tests/ui/shell.e2e.mjs                  # GM shell in a browser (after scri
 Apache-2.0. See `LICENSE` and `NOTICE` (credit to FrunkQ must be kept). One exception: the Traveller pack's data
 (`packs/traveller/pack.json`) is free fan work under CC BY-NC 4.0, as Mongoose Publishing's fair use policy asks;
 see `packs/traveller/LICENCE.md`.
+
+### Using SSE4 in your videos
+
+Free to use in videos, streams and teaching. Please credit "Made with Star System Explorer, starsystemx.com" in your
+end titles or description. This is a request, not a term of the licence.
+
+The Traveller pack is the exception: its data is for non-commercial use only (CC BY-NC 4.0).
