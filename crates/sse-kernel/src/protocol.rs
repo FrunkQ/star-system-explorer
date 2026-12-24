@@ -328,6 +328,159 @@ pub struct FlowWorld {
     pub fixture: Option<String>,
 }
 
+/// CT1: one row of the closed list of start points.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StartPointRow {
+    pub id: String,
+    /// As a screen says it: "When a system is formed".
+    pub words: String,
+    /// What a flow there is run for: "each solid world".
+    pub runs_for: String,
+    /// Run by the screen (a page, a picture), not by the kernel's own work.
+    pub on_screen: bool,
+    /// A chain of the user's own may start here (`attach` in a change set).
+    pub own: bool,
+}
+
+/// CT2: a star or world and what is known of it, for the campaign's own
+/// chains where the kernel holds no system to read (the sample system).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OwnThing {
+    pub thing: String,
+    /// `star`, `planet` or `moon`.
+    pub kind: String,
+    /// The `thing` it circles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent: Option<String>,
+    /// By fact name; a number is SI unless it names a unit.
+    pub facts: BTreeMap<String, StartFact>,
+}
+
+/// CT2: one of the campaign's own chains at one thing.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OwnRow {
+    pub flow: String,
+    pub thing: String,
+    /// What each input read of the thing, SI; one that is not known is left out.
+    pub inputs: BTreeMap<String, f64>,
+    /// What it publishes there, by quantity kind.
+    pub values: BTreeMap<String, DerivedValue>,
+    /// Why it does not start for this thing, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub held: Option<String>,
+    /// CT3: the facts of the thing it sets, by name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, SetFact>>", optional)]
+    pub sets: BTreeMap<String, SetFact>,
+}
+
+/// CT3: one fact a chain of the campaign's own sets.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SetFact {
+    /// The value set, SI.
+    pub value: f64,
+    /// What the kernel has without the chain; left out where it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub was: Option<f64>,
+    /// The condition that started it, in words; left out where it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub because: Option<String>,
+}
+
+/// CT1: where one flow starts, and when it last ran for the thing asked of.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowStartsRow {
+    pub flow: String,
+    /// Its starts, as the flow declares them; empty: runs only when asked.
+    pub starts: Vec<FlowStart>,
+    /// The kernel works these same steps out itself, without the flow.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub kernel_direct: bool,
+    /// The last run for the thing at each start point; none noted: empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<FlowRan>>", optional)]
+    pub ran: Vec<FlowRan>,
+    /// CT3b: its starts as it ships, where the campaign has changed them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub shipped: Option<Vec<FlowStart>>,
+    /// CT3b: what it gives at `world.resolved` is shown and nothing more; the
+    /// kernel works the same quantities out itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub shown_only: bool,
+    /// CT3b: where a GM may not start it, by start point, with why. Asked of
+    /// one flow only; a chain of one's own has none here.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+    pub not_at: BTreeMap<String, String>,
+}
+
+/// CT3b: whether a chain starts for one thing, now and as tried.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StartsForRow {
+    pub thing: String,
+    pub now: bool,
+    pub then: bool,
+    /// Why it would not start, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub held: Option<String>,
+}
+
+/// CT1: one start of a flow.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowStart {
+    /// The start point's id.
+    pub at: String,
+    /// For which things, in words; left out: all the point runs for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub when: Option<String>,
+    /// The same condition as data (the one condition language).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub condition: Option<serde_json::Value>,
+    /// The kinds this start gives; left out: all the flow publishes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub gives: Vec<String>,
+}
+
+/// CT1: one thing known of a world, for a flow's condition.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(untagged)]
+pub enum StartFact {
+    Flag(bool),
+    Text(String),
+    Number(InputSpec),
+}
+
+/// CT1: one noted run of a flow.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowRan {
+    /// The start point.
+    pub start: String,
+    /// The campaign date it was worked out for, seconds on the campaign clock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at_s: Option<i64>,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AuthoredEdit {
@@ -646,7 +799,8 @@ pub enum Request {
         inputs: BTreeMap<String, InputSpec>,
         /// RB7: the world a flow that reads a climate is asked for. Its
         /// inputs of kind `climate.conditions` and `climate.key` are filled
-        /// from it, so `inputs` holds only the flow's numbers.
+        /// from it, so `inputs` holds only the flow's numbers. A number left
+        /// out of `inputs` is the world's own fact, where the kernel knows it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         world: Option<FlowWorld>,
@@ -657,6 +811,112 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         at_s: Option<i64>,
+        /// CT1: the start point (`flow_starts`) this run is made for, such as
+        /// `page.built`. The flow must declare it. Left out: it only runs
+        /// here, because somebody asked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        start: Option<String>,
+        /// CT1: the address of the thing the run is for, so `flow_starts` can
+        /// say when the flow last ran for it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        thing: Option<String>,
+        /// CT1: with `start`, what is known of the thing, by fact name (a
+        /// number with its unit, a flag or a text; `parent.` for its host's).
+        /// The flow's own condition is asked of these and of the inputs, and
+        /// a value whose condition does not hold is left out and said in
+        /// `held`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        facts: Option<BTreeMap<String, StartFact>>,
+    },
+    /// What starts each physics flow: the list of start points, in words, and
+    /// for each flow of the stack the ones it starts at. A flow that starts at
+    /// none runs only when somebody asks. With `thing` (an address), also when
+    /// each flow last ran for it under the physics in force.
+    #[op(light, reads, answers = "flow_starts")]
+    FlowStarts {
+        /// One flow; left out, all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        flow: Option<String>,
+        /// The address of the star or world to say the last run for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        thing: Option<String>,
+    },
+    /// Runs the campaign's own physics chains that start at `start`, for every
+    /// star and world of their kind, after the kernel's own work there. Gives
+    /// the quantities they publish and, where one does not start, why. Reads a
+    /// system, or the `things` given with their facts; changes neither.
+    #[op(medium, reads, answers = "own_chains")]
+    OwnChains {
+        /// A start point (see `flow_starts`).
+        start: String,
+        /// The system to read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        #[arg(api = "address")]
+        system: Option<String>,
+        /// The things themselves, for a system the kernel holds no record of.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        things: Option<Vec<OwnThing>>,
+        /// Only this star or world.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        #[arg(api = "address")]
+        thing: Option<String>,
+        /// The date to read the system at; left out, its present.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        at_s: Option<i64>,
+    },
+    /// Before a chain's start is changed: which stars and worlds it would start
+    /// for with `starts` in place of the ones it has now, and which it starts
+    /// for today, with the difference in words. Asks the conditions only;
+    /// nothing is run and nothing is changed.
+    #[op(medium, reads, answers = "starts_previewed")]
+    StartsPreview {
+        /// A flow of the stack, or the id of a chain not made yet.
+        flow: String,
+        /// The starts to try, as a flow document writes them: a start point's
+        /// id, or `{"at", "when", "gives"}`.
+        #[ts(type = "Array<unknown>")]
+        starts: Vec<serde_json::Value>,
+        /// For a chain of one's own, the kind of thing it is to run for;
+        /// left out, the kind it has, or any.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        to: Option<String>,
+        /// The facts it is to set, to say on how many things.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<String>>", optional)]
+        sets: Vec<String>,
+        /// The system to read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        #[arg(api = "address")]
+        system: Option<String>,
+        /// The things themselves, for a system the kernel holds no record of.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        things: Option<Vec<OwnThing>>,
+        /// The date to read the system at; left out, its present.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        at_s: Option<i64>,
+    },
+    /// Works a star or world out from the start again (CT4): every result the
+    /// kernel keeps to save time is dropped, so the next read of it runs the
+    /// whole of its physics, and so does the next read of any other. The facts
+    /// and the record stay as they are, so the same physics gives the same
+    /// world.
+    #[op(light, reads, needs = "gm", answers = "world_redone")]
+    RedoWorld {
+        /// The star or world.
+        world: String,
     },
     /// How the stack's flow `flow` arrives at the quantity `kind` for `inputs`:
     /// the steps, the blocks and the values on the way, in words.
@@ -6036,6 +6296,26 @@ pub enum Response {
     Derived {
         values: BTreeMap<String, DerivedValue>,
         work_units: u32,
+        /// CT1: the kinds the flow's start holds back for this thing, each
+        /// with why in words.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        #[ts(as = "Option<BTreeMap<String, String>>", optional)]
+        held: BTreeMap<String, String>,
+    },
+    FlowStarts {
+        points: Vec<StartPointRow>,
+        flows: Vec<FlowStartsRow>,
+        /// The fact an input of a kind reads by itself in a chain of one's
+        /// own, where it is not the kind's own name (CT2).
+        reads_as: BTreeMap<String, String>,
+    },
+    OwnChains {
+        rows: Vec<OwnRow>,
+    },
+    StartsPreviewed {
+        /// "Stops for 2, starts for 1; then runs for 5 of 14."
+        says: String,
+        rows: Vec<StartsForRow>,
     },
     Explanation {
         #[ts(type = "unknown")]
@@ -7203,6 +7483,11 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         why: Option<String>,
+    },
+    WorldRedone {
+        world: String,
+        /// How many kept results were dropped.
+        dropped: u32,
     },
     /// `systems`: one entry per system, `{system, source, name?, addresses,
     /// adopted_event?}`.

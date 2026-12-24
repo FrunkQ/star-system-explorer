@@ -51,7 +51,7 @@ function withProgram(session: ViewSession, doc: ProgramDoc): { added: PackDoc[] 
 }
 
 export const CONDITIONS =
-  'Conditions (K8): {"if": "all"|"any", "of": [...]}, {"if": "not", "p": {...}}, {"if": "has", "field": f}, {"if": "range", "field": f, "min": n, "max": n}, {"if": "is", "field": f, "value": v}, {"if": "compare", "left": f, "op": "lt"|"le"|"gt"|"ge", "right": f, "factor": n}, {"if": "tag", "tag": t}. In a program, a field may also be "param.<name>" and, in transitions, "pick.found".';
+  'Conditions (K8): {"if": "all"|"any", "of": [...]}, {"if": "not", "p": {...}}, {"if": "has", "field": f}, {"if": "range", "field": f, "min": n, "max": n} (or "above": n, "below": n for more or less than, the number itself left out), {"if": "is", "field": f, "value": v}, {"if": "compare", "left": f, "op": "lt"|"le"|"gt"|"ge", "right": f, "factor": n}, {"if": "tag", "tag": t}. In a program, a field may also be "param.<name>" and, in transitions, "pick.found".';
 
 export function programTarget(session: ViewSession, ws: Workspace): OracTarget<{ doc: ProgramDoc; added: PackDoc[] }> {
   return {

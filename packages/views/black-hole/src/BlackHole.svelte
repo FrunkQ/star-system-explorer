@@ -170,8 +170,7 @@
       drawLayer: (f) => {
         const p = pic;
         if (!p || !table || !hole || (hole.feed && !disc)) return false;
-        p.draw({ table, disc, view, layers, sky: sky?.sky ?? null, skyGain: skyGainFor(), orders, width: f.width, height: f.height });
-        return true;
+        return p.draw({ table, disc, view, layers, sky: sky?.sky ?? null, skyGain: skyGainFor(), orders, width: f.width, height: f.height }) || "held";
       },
       ondrawn: (_f, ms) => {
         drawMs = ms;

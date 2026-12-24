@@ -26,7 +26,7 @@ pub(crate) enum Source<'a> {
         air: bool,
         /// The universe's seed: a body with no dated phase is placed by the
         /// same draw `orbits_at` makes, so NAV and the chart agree.
-        seed: Option<&'a sse_core::Seed>,
+        seed: &'a sse_core::Seed,
     },
 }
 
@@ -99,10 +99,10 @@ fn from_system(
     run: Option<&SystemRun>,
     ports: &[String],
     with_air: bool,
-    seed: Option<&sse_core::Seed>,
+    seed: &sse_core::Seed,
 ) -> Result<(NavSystem, Option<f64>), Response> {
     let ss = sse_surface::settings();
-    let w = worlds_at(ch, system, at_s, run, &ss)?;
+    let w = worlds_at(ch, seed, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
             "no_orbits",
@@ -201,7 +201,7 @@ fn from_system(
             })
             .collect(),
     };
-    one_ephemeris(&mut sys, &w.facts, system, seed);
+    one_ephemeris(&mut sys, &w.facts, system, Some(seed));
     Ok((sys, t_read))
 }
 

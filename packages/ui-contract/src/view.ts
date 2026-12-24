@@ -196,7 +196,12 @@ export interface Workspace {
   /** The screen document in front of the GM ("system", "physics", ...). */
   screen: string;
   /** The flow on the bench in the flow editor, with the values it was opened for. */
-  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; block?: string } | null;
+  bench: { flow: string; node?: string; ref?: DeriveRef; label?: string; thing?: string; block?: string } | null;
+  /** CT1: the last "Run now for this world" of a flow (`run_flow`), for the flow editor to show. */
+  flowRun?: import("./flow-starts.ts").FlowRunNow | null;
+  /** CT2: what the campaign's own chains gave, by the start point they ran at; and what they read (the system in view). */
+  own?: Record<string, import("./own-chains.ts").OwnRow[]>;
+  ownFrom?: (() => import("./own-chains.ts").OwnFrom | null) | undefined;
   /** Physics change requests: drafts, adopted, declined. */
   requests: ChangeRequest[];
   /** The campaign's physics changes by hand (track BE): the adopted sets, saved with the campaign, and the open draft. */
@@ -228,7 +233,7 @@ export interface Workspace {
   lensScene?: PlayerScene | null;
   select(address: string | null): void;
   /** Put a flow on the bench and show the physics screen. */
-  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string; block?: string }): void;
+  openFlow(flow: string, from?: { node?: string; ref?: DeriveRef; label?: string; thing?: string; block?: string }): void;
   /** Add a request, or replace the one with the same id. */
   fileRequest(r: ChangeRequest): void;
   /** The physics in force changed: re-derive everything. */
@@ -255,6 +260,14 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** CT1: run a flow fresh for the world on the bench (the `run_flow` screen command). It changes nothing. */
+  runFlow?(flow: string): void;
+  /** CT2: put a chain of the campaign's own, or a new start for one, in the draft (the `start_chain` command). */
+  startChain?(a: import("./own-chains.ts").ChainAsk): void;
+  /** CT4: work a world out from the start again (the `redo_world` command). */
+  redoWorld?(world: string): void;
+  /** CT3b: put other starts for a shipped flow in the draft (the `change_starts` command). */
+  changeStarts?(a: import("./own-chains.ts").StartsAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */

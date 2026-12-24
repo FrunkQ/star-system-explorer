@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
-import { enterFacts, yearsToSeconds, type AuthoredFacts, type PackDoc } from "../../ui-contract/src/index.ts";
+import { enterFacts, knownAt, type AuthoredFacts, type PackDoc } from "../../ui-contract/src/index.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { plainWorkspace } from "../../ui-contract/test/workspace.ts";
 import { asker, emptyAgents, type AgentsState } from "../src/agents.ts";
@@ -48,7 +48,7 @@ test("reveals: the kernel's known_to checks the draft; accept is one set_known o
     assert.equal(more.length, 0);
     assert.deepEqual((i as { scope: unknown }).scope, { list: [TARN, VAULT] });
     assert.equal(await t.accept(good.value!), null);
-    const after = await s.knownTo(VAULT, undefined, yearsToSeconds(scene.now_yr));
+    const after = await s.knownTo(VAULT, undefined, BigInt(knownAt(ws).at_s));
     assert.ok(after.ok && after.value.audiences[0]!.landmark === "known", JSON.stringify(after));
     assert.match((await t.check(tell, made)).problems[0]!, /nothing would change/);
     assert.ok(placeEntries(places()).find((e) => e.key === "things")!.full.includes(`${TARN}: Tarn`));

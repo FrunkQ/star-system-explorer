@@ -770,6 +770,7 @@ dependencies = [
  "sse-op-table",
  "sse-pack",
  "sse-physics",
+ "sse-place",
  "sse-record",
  "sse-reference",
  "sse-resolve",

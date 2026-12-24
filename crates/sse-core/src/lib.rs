@@ -12,6 +12,7 @@ pub mod harness;
 pub mod hash;
 pub mod json;
 pub mod math;
+pub mod predicate;
 pub mod quantity;
 pub mod sheet;
 pub mod time;

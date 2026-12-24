@@ -231,6 +231,7 @@ impl Kernel {
         u.ensure_run(&system, &a)?;
         inventory::read(
             &u.chronicle,
+            &u.seed,
             &a,
             body.as_deref(),
             kinds.as_deref(),

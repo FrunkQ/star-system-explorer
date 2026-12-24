@@ -317,6 +317,19 @@ pub fn entry_prefix(id: &str) -> String {
     format!("{}.", id.split('.').next().unwrap_or(id))
 }
 
+/// The starts of a replaced flow, for the kinds its replacement still gives.
+fn starts_kept(was: Option<Vec<sse_flow::StartDoc>>, doc: &FlowDoc) -> Vec<sse_flow::StartDoc> {
+    was.unwrap_or_default()
+        .into_iter()
+        .filter_map(|mut s| {
+            let all = s.gives.is_empty();
+            s.gives
+                .retain(|k| doc.publishes.iter().any(|p| p.kind == *k));
+            (all || !s.gives.is_empty()).then_some(s)
+        })
+        .collect()
+}
+
 /// Resolve a stack (bottom first). Collects every problem before failing.
 pub fn resolve(
     stack: &[PackManifest],
@@ -450,6 +463,7 @@ pub fn resolve_over(
         }
         // explicit replacements first
         let mut replaced_here = BTreeSet::new();
+        let mut was_starting: BTreeMap<String, Vec<sse_flow::StartDoc>> = BTreeMap::new();
         for r in &p.replaces {
             // SP2: a data thing (`engines/paper.orion`) is not a flow or box;
             // it says a clash is on purpose (`layering`). Its pack and range
@@ -509,7 +523,9 @@ pub fn resolve_over(
                             ),
                         );
                     } else {
-                        flows.remove(&r.flow);
+                        if let Some(old) = flows.remove(&r.flow) {
+                            was_starting.insert(r.flow.clone(), old.doc.starts);
+                        }
                         boxes.remove(&r.flow);
                         box_packs.remove(&r.flow);
                         replaced_here.insert(r.flow.clone());
@@ -553,11 +569,17 @@ pub fn resolve_over(
                 issue(pid, format!("provides flow {} already provided by {old}; add `replaces` to override it on purpose", f.id));
                 continue;
             }
+            let mut doc = f.clone();
+            // CT1: a flow that replaces another and says nothing of when it
+            // starts runs where the one it replaces did.
+            if doc.starts.is_empty() {
+                doc.starts = starts_kept(was_starting.remove(&f.id), &doc);
+            }
             flows.insert(
                 f.id.clone(),
                 ActiveFlow {
                     pack: p.id.clone(),
-                    doc: f.clone(),
+                    doc,
                 },
             );
         }

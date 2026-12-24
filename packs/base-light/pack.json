@@ -1250,6 +1250,37 @@
               }
             }
           }
+        ],
+        "starts": [
+          {
+            "at": "light.asked",
+            "gives": [
+              "body.effective_temperature"
+            ]
+          },
+          {
+            "at": "light.asked",
+            "gives": [
+              "body.magnetopause_radius",
+              "radio.auroral_power",
+              "radio.max_frequency"
+            ],
+            "when": {
+              "if": "all",
+              "of": [
+                {
+                  "above": 0,
+                  "field": "body.magnetic_moment",
+                  "if": "range"
+                },
+                {
+                  "above": 0,
+                  "field": "planet.insolation",
+                  "if": "range"
+                }
+              ]
+            }
+          }
         ]
       }
     ]

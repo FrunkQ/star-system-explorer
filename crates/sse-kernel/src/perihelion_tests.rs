@@ -7,7 +7,7 @@ fn seasons() -> std::collections::BTreeMap<String, f64> {
     let u = k.universe().ok().unwrap();
     let sys: sse_core::Address = "u:home/sys:sol".parse().unwrap();
     let s = sse_surface::scenario::settings();
-    let w = crate::adopt::worlds_at(&u.chronicle, &sys, None, None, &s).unwrap();
+    let w = crate::adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, None, &s).unwrap();
     let name = |a: &sse_core::Address| {
         w.facts
             .get(a)

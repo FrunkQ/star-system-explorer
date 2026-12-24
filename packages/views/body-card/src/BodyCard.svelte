@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { heldFiles, missionOf, seenSecond, sincePresent, lightDelayWords, ownRowsOf, ownValues, setValues, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, knownAt, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -117,7 +117,7 @@
     knownOf = a ?? null;
     if (!a || ctx.session.seat.authority !== "gm" || !ws.desk) return void (known = null);
     let live = true;
-    void ctx.session.knownTo(a, undefined, BigInt(knownAt().at_s)).then((r) => {
+    void ctx.session.knownTo(a, undefined, BigInt(knownAt(ws).at_s)).then((r) => {
       if (live && r.ok) known = r.value;
     });
     return () => (live = false);
@@ -128,18 +128,14 @@
   // Who knows what is read and changed at the campaign's now (the story's date, which players' screens follow), never
   // the sky's time: a change made at a time the read does not reach would leave the eye where it was. One exact
   // second for both, since a year in floating point is only good to about half a minute.
-  function knownAt(): { at_yr: number; at_s: string } {
-    const at_yr = ws.campaign_now_yr ?? ws.now_yr;
-    return { at_yr, at_s: String(yearsToSeconds(at_yr)) };
-  }
   async function setKnown(c: KnownChange): Promise<{ ok: true; undo?: string } | { ok: false; why: string }> {
     if (!subject) return { ok: false, why: "nothing selected" };
-    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt() });
+    const r = await ctx.session.send({ kind: "set_known", address: subject.address, ...c, ...knownAt(ws) });
     if (r.status === "applied") return { ok: true, ...(r.event_id ? { undo: r.event_id } : {}) };
     return { ok: false, why: failed(r) };
   }
   async function undoKnown(undo: string): Promise<string | null> {
-    const r = await ctx.session.send({ kind: "undo_known", undo, ...knownAt() });
+    const r = await ctx.session.send({ kind: "undo_known", undo, ...knownAt(ws) });
     return r.status === "applied" ? null : failed(r);
   }
   // Pencil on the card (secrets design 4): the lines the table is not sent are drawn quieter, each with its own eye.
@@ -153,6 +149,10 @@
   const stamps = $derived(subject ? (params.stamps === false ? subject.stamps.filter((k) => HONESTY_MARKS.includes(k)) : gmStamps(L, subject.stamps)) : []);
   // "As players see it": the card turns into theirs, with the GM's honesty stamps over it.
   const through = $derived(asPlayers(L) && ws.lensScene ? ws.lensScene : null);
+  // CT2: what the campaign's own physics chains gave this world.
+  const own = $derived(subject && !through && ctx.session.seat.authority === "gm" ? ownValues(ownRowsOf(ws, subject.address), subject.kind) : []);
+  // CT3: the facts of this world one of those chains set, in place of the kernel's.
+  const setBy = $derived(own.length && subject ? setValues(ownRowsOf(ws, subject.address), subject.kind) : []);
   const theirs = $derived(through && subject ? (subject === primaryOf(scene) ? through.scope : subject.address) : null);
   let vocab = $state<Vocab | null>(null);
   $effect(() => {
@@ -273,7 +273,7 @@
           />
           {#if why === f.field}
             {#if f.why}
-              <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
+              <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
             {:else}
               <p class="why" role="note">Why {f.label.toLowerCase()} is {shownOf(f)}: {whyText(f)}</p>
             {/if}
@@ -282,6 +282,13 @@
       </div>
       {#if curious && shown.length > CURIOUS_FACTS}
         <button type="button" class="all" aria-expanded={allFacts} onclick={() => (allFacts = !allFacts)}>{allFacts ? "Fewer facts" : `All ${shown.length} facts ›`}</button>
+      {/if}
+      {#if own.length}
+        <section class="own" aria-label="From your physics">
+          <h3>From your physics</h3>
+          <dl>{#each own as v (`${v.flow} ${v.kind}`)}<dt>{v.label}</dt><dd><button type="button" onclick={() => ws.openFlow(v.flow)} title="Open the chain {v.flow}">{v.text}</button></dd>{/each}</dl>
+          {#each setBy as s (s.fact)}<p class="set" data-set-by={s.flow}>{s.label}. <button type="button" onclick={() => ws.openFlow(s.flow)}>{s.says}</button></p>{/each}
+        </section>
       {/if}
       {#if published.length}
         <ul class="published" data-depth="engine" aria-label="Who published each value">
@@ -405,6 +412,48 @@
     cursor: pointer;
   }
   .all:hover {
+    text-decoration: underline;
+  }
+  .own {
+    padding: 8px 18px 10px;
+    border-bottom: var(--sse-line) solid var(--sse-rule);
+  }
+  .own h3 {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .own dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .own dd {
+    margin: 0;
+  }
+  .own .set {
+    margin: 6px 0 0;
+    font-size: 13px;
+  }
+  .own .set button {
+    font-family: inherit;
+    text-align: left;
+  }
+  .own button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sse-accent-ink);
+    font: inherit;
+    font-family: var(--sse-font-mono);
+    cursor: pointer;
+  }
+  .own button:hover {
     text-decoration: underline;
   }
   .published {

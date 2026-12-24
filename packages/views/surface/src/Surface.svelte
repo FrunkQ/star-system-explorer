@@ -1610,7 +1610,7 @@
     if (p) drawLines(g, f.dpr, p.eye, p.fwd);
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */
-  function drawGround(f: StageFrame, rest: RestStep | null): boolean {
+  function drawGround(f: StageFrame, rest: RestStep | null): boolean | "part" | "held" {
     const now = f.now;
     const p = gpu ? poseAt(now) : null;
     if (!p || !gpu || !world) return false;
@@ -1680,7 +1680,7 @@
     const q = look === "true" ? f.quality : null;
     const step = q ? rest : null;
     const fin = q?.params["finish"] ?? {};
-    gpu.draw({
+    const came = gpu.draw({
       ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
       look,
       wire: shown.wire,
@@ -1729,7 +1729,7 @@
     if (rvn !== groundRivers) groundRivers = rvn;
     const rkn = gs?.rocks ?? 0;
     if (rkn !== groundRocks) groundRocks = rkn;
-    return true;
+    return came === "drawn" ? true : came;
   }
   /** The aurora for this frame: its plan at the site at its true brightness under the frame's exposure (the camera's
    * long shutter brings it out), and its words kept for the note. */

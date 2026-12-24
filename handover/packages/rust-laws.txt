@@ -321,7 +321,6 @@ crates/sse-kernel/src/conventions.rs::axes
 crates/sse-kernel/src/conventions.rs::norm
 crates/sse-kernel/src/conventions.rs::plane
 crates/sse-kernel/src/cosmos.rs::cell_events
-crates/sse-kernel/src/cosmos.rs::galaxy_chart_of
 crates/sse-kernel/src/cosmos.rs::rotation_curve
 crates/sse-kernel/src/descent.rs::plan_descent
 crates/sse-kernel/src/dust.rs::world_facts

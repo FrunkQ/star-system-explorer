@@ -7,7 +7,9 @@
 // display happens here.
 import type { Json } from "./json.ts";
 import type { SceneFact, SceneSubject, SystemScene } from "./scene.ts";
-import type { InputValue, ViewSession } from "./session.ts";
+import type { DeriveRef, InputValue, ViewSession } from "./session.ts";
+import { PAGE_BUILT } from "./flow-starts.ts";
+import type { OwnThing } from "../../contracts/src/generated/OwnThing.ts";
 import { numberOf, type SheetRef } from "./sheet.ts";
 
 export interface InputBinding {
@@ -31,14 +33,27 @@ export interface OutputBinding {
   scale: number | SheetRef;
   unit: string;
   digits: number;
-  /** Not derived for subjects with any of these tags (e.g. no surface temperature for a gas giant). */
-  except_tags?: string[];
+}
+
+/** CT1: a fact the flow's own condition may read, from what the scene shows of the subject. */
+export interface FactBinding {
+  /** The kernel's fact name (`body.mass`). */
+  fact: string;
+  /** The scene's field that shows it; or the document's own `value`, or the scene's date in years over `scale`. */
+  field?: string;
+  from?: "const" | "now";
+  value?: number;
+  /** Kernel unit id the shown value is in, or the SI size of one shown unit. */
+  unit?: string;
+  scale?: number | SheetRef;
 }
 
 export interface DerivationRule {
   applies_to: string;
   flow: string;
   inputs: InputBinding[];
+  /** What the scene knows of the subject beside the inputs, for the flow's own condition. One it lacks is left out. */
+  facts?: FactBinding[];
   outputs: OutputBinding[];
 }
 
@@ -46,6 +61,8 @@ export interface DerivationDoc {
   schema: "sse.derivations/0";
   id: string;
   note?: string;
+  /** CT2: the kernel's facts the scene shows of each kind of thing, beside what the rules work out, for the campaign's own chains. */
+  facts?: Record<string, FactBinding[]>;
   rules: DerivationRule[];
 }
 
@@ -79,11 +96,14 @@ export function sig(v: number, digits: number): string {
   return dp > 0 ? v.toFixed(dp) : String(Math.round(v / 10 ** (mag - digits + 1)) * 10 ** (mag - digits + 1));
 }
 
-function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | undefined, now_yr: number): Record<string, InputValue> | string {
+/** The scene's date as a binding asks for it: over its `scale`. */
+const dateFor = (b: { scale?: number | SheetRef }, scene: SystemScene): number => scene.now_yr / numberOf(b.scale ?? 1);
+
+function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | undefined, scene: SystemScene): Record<string, InputValue> | string {
   const out: Record<string, InputValue> = {};
   for (const b of rule.inputs) {
     if (b.from === "now") {
-      out[b.input] = { value: now_yr / numberOf(b.scale ?? 1), ...(b.unit ? { unit: b.unit } : {}), source: "authored" };
+      out[b.input] = { value: dateFor(b, scene), ...(b.unit ? { unit: b.unit } : {}), source: "authored" };
       continue;
     }
     if (b.from === "const") {
@@ -98,6 +118,31 @@ function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | 
   return out;
 }
 
+/**
+ * CT2: a scene's stars and worlds with what it knows of them as the kernel's facts, SI: how the campaign's own chains
+ * read a system the kernel holds no record of (the sample system).
+ */
+export function thingsOf(scene: SystemScene, doc: DerivationDoc): OwnThing[] {
+  const star = scene.subjects.find((s) => s.kind === "star" && !s.orbit);
+  return scene.subjects.flatMap((s) => {
+    const known = doc.facts?.[s.kind];
+    if (!known) return [];
+    const worked = doc.rules.filter((r) => r.applies_to === s.kind).flatMap((r) => r.outputs.map((o) => ({ fact: o.kind, field: o.field, scale: o.scale })));
+    const parent = s.parent ?? (s === star ? undefined : star?.address);
+    return [{ thing: s.address, kind: s.kind, ...(parent ? { parent } : {}), facts: bindFacts([...known, ...worked], s, scene) }];
+  });
+}
+
+/** The facts the scene has a number for. */
+function bindFacts(of: readonly FactBinding[], s: SceneSubject, scene: SystemScene): NonNullable<DeriveRef["facts"]> {
+  const out: NonNullable<DeriveRef["facts"]> = {};
+  for (const b of of) {
+    const v = b.from === "const" ? b.value : b.from === "now" ? dateFor(b, scene) : s.facts.find((x) => x.field === b.field)?.value;
+    if (typeof v === "number") out[b.fact] = { value: b.from ? v : v * numberOf(b.scale ?? 1), ...(b.unit ? { unit: b.unit } : {}) };
+  }
+  return out;
+}
+
 /** Ask the kernel for every derived fact the document names; returns a new scene. */
 export async function deriveScene(session: Pick<ViewSession, "derive" | "stack">, scene: SystemScene, doc: DerivationDoc): Promise<SystemScene> {
   // The star is derived first so its derived facts (luminosity now) can feed its planets.
@@ -108,15 +153,14 @@ export async function deriveScene(session: Pick<ViewSession, "derive" | "stack">
   for (const s of order) {
     let cur = s;
     for (const rule of doc.rules.filter((r) => r.applies_to === s.kind)) {
-      const inputs = bindInputs(rule, cur, star, scene.now_yr);
+      const inputs = bindInputs(rule, cur, star, scene);
       if (typeof inputs === "string") continue;
-      const ref = { flow: rule.flow, inputs };
-      const r = await session.derive(ref);
+      const r = await session.derive({ flow: rule.flow, inputs, start: PAGE_BUILT, thing: cur.address, facts: bindFacts(rule.facts ?? [], cur, scene) });
       if (!r.ok) continue;
       const facts = [...cur.facts];
       for (const o of rule.outputs) {
         const d = r.values[o.kind];
-        if (!d || o.except_tags?.some((t) => cur.tags.includes(t))) continue;
+        if (!d) continue;
         const v = d.value / numberOf(o.scale);
         const text = sig(v, o.digits);
         const fact: SceneFact = {

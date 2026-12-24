@@ -289,6 +289,8 @@ fn flow(inputs: Vec<FlowInputDoc>, nodes: Vec<NodeDoc>, wires: Vec<WireDoc>) -> 
         wires,
         publishes: vec![],
         tests: vec![],
+        starts: vec![],
+        attach: None,
     }
 }
 

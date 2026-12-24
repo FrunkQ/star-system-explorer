@@ -70,10 +70,10 @@ const topOf = (a: AirShape) => 1 + TOP_H * a.scale_height;
  * every such facet drew black (issue 1236, 18 Dec 2026: a gas giant covered in black triangles in True and on the
  * Globe, fine on Sizes, which draws no air).
  */
-export function shellSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: number): { tIn: S; tEnd: S } {
+export function shellSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: S): { tIn: S; tEnd: S } {
   const nb = n.sub(n.k(0), b);
   const bb = n.mul(b, b);
-  const rootTop = n.sqrt(n.max(n.sub(bb, n.sub(oo, n.k(top * top))), n.k(0)));
+  const rootTop = n.sqrt(n.max(n.sub(bb, n.sub(oo, n.mul(top, top))), n.k(0)));
   const tIn = n.max(n.sub(nb, rootTop), n.sub(n.k(0), camBack));
   const tOut = n.add(nb, rootTop);
   // The ground's near crossing, counted only when the ray meets the ground at all and after it entered the air.
@@ -134,15 +134,15 @@ export const OPAQUE_DEPTH = 30;
  * descent at the ray's slope (never shallower than a grazing ray's column, √(H/2π)); the march ends there, or at
  * `tEnd` when that comes first or the ray never gets so deep. A thin air never reaches it, so nothing changes there.
  */
-export function opaqueEnd<S>(n: Ops<S>, b: S, oo: S, tIn: S, tEnd: S, ext0: S, H: number): S {
+export function opaqueEnd<S>(n: Ops<S>, b: S, oo: S, tIn: S, tEnd: S, ext0: S, H: S): S {
   const bi = n.add(b, tIn);
   const ri2 = n.add(n.add(oo, n.mul(n.k(2), n.mul(b, tIn))), n.mul(tIn, tIn));
   const ri = n.sqrt(n.max(ri2, n.k(1e-12)));
-  const slope = n.max(n.sub(n.k(0), n.div(bi, ri)), n.k(Math.sqrt(H / (2 * Math.PI))));
-  const rhoIn = n.exp(n.sub(n.k(0), n.div(n.max(n.sub(ri, n.k(1)), n.k(0)), n.k(H))));
-  const rhoCut = n.add(rhoIn, n.div(n.mul(n.k(OPAQUE_DEPTH), slope), n.max(n.mul(ext0, n.k(H)), n.k(1e-30))));
+  const slope = n.max(n.sub(n.k(0), n.div(bi, ri)), n.sqrt(n.div(H, n.k(2 * Math.PI))));
+  const rhoIn = n.exp(n.sub(n.k(0), n.div(n.max(n.sub(ri, n.k(1)), n.k(0)), H)));
+  const rhoCut = n.add(rhoIn, n.div(n.mul(n.k(OPAQUE_DEPTH), slope), n.max(n.mul(ext0, H), n.k(1e-30))));
   // Below the ground (rhoCut > 1) there is no cut; otherwise the radius of that depth and the ray's near crossing.
-  const rc = n.sub(n.k(1), n.mul(n.k(H), n.log(n.max(rhoCut, n.k(1e-30)))));
+  const rc = n.sub(n.k(1), n.mul(H, n.log(n.max(rhoCut, n.k(1e-30)))));
   const disc = n.sub(n.mul(bi, bi), n.sub(ri2, n.mul(rc, rc)));
   const t = n.sub(n.sub(n.k(0), bi), n.sqrt(n.max(disc, n.k(0))));
   const ok = n.mul(n.mul(n.step(rhoCut, n.k(1)), n.step(n.k(0), disc)), n.step(n.k(0), t));

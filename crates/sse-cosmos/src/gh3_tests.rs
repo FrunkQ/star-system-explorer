@@ -281,6 +281,8 @@ fn a_small_backwards_pass_leaves_a_leading_arm() {
             host_inside_msun: 1.0e11,
             disc_msun,
             disc_kpc: 3.0,
+            inner_share: 0.0,
+            slowness: 0.0,
         },
     };
     let arm = |a: crate::feed::Arrival| {
@@ -297,4 +299,45 @@ fn a_small_backwards_pass_leaves_a_leading_arm() {
     assert!(m.strength_at(t + 4.0) < la.seen_strength, "{m:?}");
     assert!(arm(pass(1.0, 1.0e10)).is_none());
     assert!(arm(pass(-1.0, 5.0e10)).is_none());
+}
+
+/// Rings are rare because a hit has to be hard: the same fall straight through
+/// the middle leaves a clear ring from a companion of a third of the galaxy's
+/// mass, and none to speak of from one of a hundredth.
+#[test]
+fn only_a_heavy_companion_splashes_a_ring() {
+    let w = world();
+    let h = haloes(&w, "splash").median(1.0e12, "splash");
+    let rp = ResponseParams::default();
+    let ring = |inner_share: f64| {
+        let a = crate::feed::Arrival::Pass {
+            from: "companion".into(),
+            pass: crate::infall::Pass {
+                t_gyr: 12.0,
+                disc: true,
+                r_kpc: 0.1,
+                big_r_kpc: 0.1,
+                speed_kms: 400.0,
+                vz_kms: 400.0,
+                prograde: 0.0,
+                // A whole halo far heavier than what crosses the bright disc.
+                bound_msun: 1.0e11,
+                v_c_kms: 200.0,
+                host_inside_msun: 1.0e11,
+                disc_msun: 3.0e10,
+                disc_kpc: 3.0,
+                inner_share,
+                slowness: 0.5,
+            },
+        };
+        crate::galaxy::evolve_feeding(&w.c, &GalaxyParams::default(), &h, &[], Some((&rp, &[a])))
+            .assembled
+            .unwrap()
+            .marks
+            .into_iter()
+            .find(|m| m.kind == "ring")
+            .map_or(0.0, |m| m.strength)
+    };
+    assert!(ring(0.33) > 0.45, "{}", ring(0.33));
+    assert!(ring(0.01) < 0.05, "{}", ring(0.01));
 }

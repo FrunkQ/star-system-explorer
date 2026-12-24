@@ -644,6 +644,8 @@ fn doc(id: &str, inputs: Vec<FlowInputDoc>, nodes: Vec<NodeDoc>, wires: Vec<Wire
         wires,
         publishes: vec![],
         tests: vec![],
+        starts: vec![],
+        attach: None,
     }
 }
 fn errors(d: FlowDoc, reg: &AtomRegistry) -> String {

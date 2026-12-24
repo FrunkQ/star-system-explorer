@@ -258,6 +258,32 @@ try {
     await page.waitForFunction(() => /\d K/.test(document.querySelector(".chip.pub[data-kind='climate.world_mean_temperature'] .val")?.textContent ?? ""), null, { timeout: 30000 });
     assert.equal(await editor.locator(".node").count(), await editor.locator(".node .padlock").count(), "every climate block is locked");
     assert.match(await editor.locator(".chip.input").first().innerText(), /from the world/);
+    // CT1: the header says what starts a chain, and "Run now" runs it here. CT2: one of the GM's own, made from a block,
+    // starts when a page is built and says what it gave on the world's card; withdrawn, it is gone from there.
+    await flowPick.selectOption("sse.base.planet-bulk");
+    await editor.locator(".starts", { hasText: "Each time a system's page is built" }).waitFor({ timeout: 15000 });
+    await flowPick.selectOption("sse.base.star-main-sequence");
+    await editor.locator("[data-make-own]").click();
+    const startsForm = editor.locator("form.starts-form");
+    assert.deepEqual(await startsForm.locator("[data-chain-starts] option").evaluateAll((o) => o.map((x) => x.value)), ["system.formed", "world.resolved", "light.asked", "page.built", "picture.drawn"]);
+    await startsForm.locator("[data-chain-name]").fill("My sunshine");
+    await startsForm.locator("[data-chain-to]").selectOption("star");
+    if (screens) await page.screenshot({ path: `${screens}/starts-form.png` });
+    await startsForm.locator("[data-chain-put]").click();
+    await page.waitForFunction(() => /my-sunshine starts: each time a system's page is built, for every star/.test(document.querySelector(".area-card section[aria-label='What you have changed']")?.textContent ?? ""), null, { timeout: 15000 });
+    await adoptable(page);
+    await adoptBtn.click();
+    await page.waitForFunction(() => document.querySelectorAll(".area-card [aria-label='Adopted changes'] > li").length === 2, null, { timeout: 15000 });
+    await page.keyboard.press("p");
+    await page.locator("[role=button][aria-label^='Kestrel']").first().click();
+    const mine = page.locator("section[aria-label='From your physics']");
+    await mine.waitFor({ timeout: 15000 });
+    assert.match(await mine.innerText(), /From your physics[\s\S]*Luminosity[\s\S]*L☉/i);
+    if (screens) await mine.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${screens}/own-chain-card.png` }));
+    u3.own = (await mine.innerText()).replace(/\s+/g, " ");
+    await page.keyboard.press("p");
+    await inForce.nth(1).getByRole("button", { name: "Withdraw" }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".area-card [aria-label='Adopted changes'] > li").length === 1, null, { timeout: 15000 });
     await flowPick.selectOption(flowWas);
     await page.keyboard.press("p");
 
