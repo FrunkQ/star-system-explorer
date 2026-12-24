@@ -175,6 +175,8 @@ mod gh3_tests;
 #[cfg(test)]
 mod gh4_tests;
 #[cfg(test)]
+mod gh4b_tests;
+#[cfg(test)]
 mod gz0_tests;
 #[cfg(test)]
 mod gz12_tests;

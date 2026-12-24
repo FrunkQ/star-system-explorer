@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), and how hard a splash hits it (GE3b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -1627,6 +1627,685 @@
       "q": 0.01,
       "u": 0.4,
       "A": 0.005656854249492381,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.tidal_scale",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.satellite_held_mass",
+     "letter": "m"
+    },
+    {
+     "port": "galaxy.host_inside_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.tidal_scale",
+     "letter": "s"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Johnston, K. V. 1998, ApJ 495, 297: a prescription for building the Milky Way's halo from disrupted satellites; stars leave with energies spread over a few times s v_c², s = (m/M)^(1/3), and the stream lengthens in proportion to time. doi:10.1086/305273",
+    "Johnston, K. V., Sackett, P. D. and Bullock, J. S. 2001, ApJ 557, 137: interpreting debris from satellite disruption in external galaxies; a streamer's 10th to 90th percentile width is s R when it leaves and widens at a rate of about 0.05 of a turn, 4π × 0.05 t/T_ψ. doi:10.1086/321644"
+   ],
+   "shown": "s = (m / M)^(1/3), at most 1",
+   "equation": {
+    "name": "How far a satellite's lost stars stray from its own orbit",
+    "formula": "s = min(1, cbrt(m / M))",
+    "inputs": {
+     "m": {
+      "kind": "galaxy.satellite_held_mass",
+      "unit": "kg",
+      "name": "satellite's mass inside its tidal radius"
+     },
+     "M": {
+      "kind": "galaxy.host_inside_mass",
+      "unit": "kg",
+      "name": "host's mass inside the satellite's distance"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "galaxy.tidal_scale",
+      "unit": "1",
+      "name": "tidal radius over distance, about: the stars' offset in energy over the square of the circular speed, and the stream's width over its distance"
+     }
+    },
+    "source": {
+     "text": "Johnston 1998, ApJ 495, 297",
+     "doi": "10.1086/305273",
+     "where": "the tidal scale s"
+    },
+    "explain": {
+     "curious": "A small galaxy holds on to stars only out to where the big one pulls harder. Stars slip away from that edge, so the heavier the small galaxy, the further from its own path its lost stars begin, and the faster they string out.",
+     "science": "The Roche argument: r_t/r is about (m/M)^(1/3). m is what the satellite holds inside its tidal radius, not its whole mass; Johnston's rule is for m well below M, so the ratio is held at 1."
+    },
+    "examples": [
+     {
+      "m": 1.98840987e+38,
+      "M": 1.98840987e+41,
+      "s": 0.10000000000000002,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 5.96522961e+40,
+      "M": 5.96522961e+41,
+      "s": 0.4641588833612779,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 9.94204935e+41,
+      "M": 1.98840987e+41,
+      "s": 1.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.debris_orbit_scale",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.debris_energy",
+     "letter": "q"
+    },
+    {
+     "port": "galaxy.tidal_scale",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.debris_orbit_scale",
+     "letter": "lam"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Johnston, K. V. 1998, ApJ 495, 297: a prescription for building the Milky Way's halo from disrupted satellites; stars leave with energies spread over a few times s v_c², s = (m/M)^(1/3), and the stream lengthens in proportion to time. doi:10.1086/305273",
+    "Hendel, D. and Johnston, K. V. 2015, MNRAS 454, 2472: tidal debris morphology and the orbits of satellite galaxies; the same debris is a stream on a round orbit and a set of shells on a radial one. doi:10.1093/mnras/stv2035"
+   ],
+   "shown": "λ = e^(q s)",
+   "equation": {
+    "name": "How much larger and slower a lost star's orbit is than its satellite's",
+    "formula": "lam = exp(q * s)",
+    "inputs": {
+     "q": {
+      "kind": "galaxy.debris_energy",
+      "unit": "1",
+      "name": "star's energy offset, in units of s v_c²: positive trails, negative leads"
+     },
+     "s": {
+      "kind": "galaxy.tidal_scale",
+      "unit": "1",
+      "name": "tidal scale when it left"
+     }
+    },
+    "outputs": {
+     "lam": {
+      "kind": "galaxy.debris_orbit_scale",
+      "unit": "1",
+      "name": "its orbit's size and its time round, over the satellite's"
+     }
+    },
+    "source": {
+     "text": "Johnston 1998, ApJ 495, 297",
+     "doi": "10.1086/305273",
+     "where": "debris energies in units of s v_c², in a logarithmic potential"
+    },
+    "explain": {
+     "curious": "A star that slips off the far side of a small galaxy gains a little energy, takes a bigger orbit and falls behind. One that slips off the near side loses a little, takes a smaller orbit and runs ahead. That is all a star stream is, and on an orbit that plunges through the centre the same stars bunch up where they turn back, as shells.",
+     "science": "Where the rotation curve is flat the potential is v_c² ln r, and an orbit made λ times larger takes λ times longer and has v_c² ln λ more energy. So an offset of q s v_c² is the satellite's orbit scaled by e^(q s) in both size and time."
+    },
+    "examples": [
+     {
+      "q": 1.0,
+      "s": 0.1,
+      "lam": 1.1051709180756477,
+      "tolerance": 1e-09
+     },
+     {
+      "q": -1.0,
+      "s": 0.1,
+      "lam": 0.9048374180359595,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 2.0,
+      "s": 0.3,
+      "lam": 1.8221188003905089,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 0.0,
+      "s": 0.5,
+      "lam": 1.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.debris_energy_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.debris_energy",
+     "letter": "q"
+    },
+    {
+     "port": "galaxy.torn_apart",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.debris_energy_share",
+     "letter": "F"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Johnston, K. V. 1998, ApJ 495, 297: a prescription for building the Milky Way's halo from disrupted satellites; stars leave with energies spread over a few times s v_c², s = (m/M)^(1/3), and the stream lengthens in proportion to time. doi:10.1086/305273",
+    "Evans, C. R. and Kochanek, C. S. 1989, ApJL 346, L13: the tidal disruption of a star by a massive black hole; a body torn apart at one close pass leaves its mass spread evenly in orbital energy. doi:10.1086/185567"
+   ],
+   "shown": "stripped: two tails, each a triangle over 0 < |q| < 2 with its peak at 1; torn apart: even over −1 < q < 1",
+   "equation": {
+    "name": "Share of a satellite's lost stars with less energy than this",
+    "formula": "a = min(abs(q), 2)\ng = if a < 1 then a * a / 2 else 1 - (2 - a) * (2 - a) / 2\nF = if T > 1 / 2 then max(0, min(1, (q + 1) / 2)) else if q < 0 then (1 - g) / 2 else (1 + g) / 2",
+    "inputs": {
+     "q": {
+      "kind": "galaxy.debris_energy",
+      "unit": "1",
+      "name": "energy offset, in units of s v_c²"
+     },
+     "T": {
+      "kind": "galaxy.torn_apart",
+      "unit": "1",
+      "name": "1 if the satellite came apart as they left, 0 if it went on"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "galaxy.debris_energy_share",
+      "unit": "1",
+      "name": "share of the stars with a smaller offset"
+     }
+    },
+    "source": {
+     "text": "Johnston 1998, ApJ 495, 297; Evans and Kochanek 1989, ApJL 346, L13",
+     "doi": "10.1086/305273",
+     "where": "debris energies fall to nothing by about twice s v_c² with a dip at the satellite's own; the even spread of a body torn at once"
+    },
+    "explain": {
+     "curious": "Stars leave a small galaxy by two gates, one towards the big galaxy and one away from it, so they form two tails with a gap between. If the small galaxy comes apart altogether, there is no gap: its stars fill the whole path between the tails.",
+     "science": "Johnston's N-body debris has two humps near ±s v_c² that end near twice that; a triangle on each side is the simplest shape with those three marks (a fudge row). When the last of the body goes at one pass its mass is even in energy across its own width (Evans and Kochanek 1989)."
+    },
+    "examples": [
+     {
+      "q": -1.0,
+      "T": 0.0,
+      "F": 0.25,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 0.5,
+      "T": 0.0,
+      "F": 0.5625,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 1.5,
+      "T": 0.0,
+      "F": 0.9375,
+      "tolerance": 1e-09
+     },
+     {
+      "q": -0.5,
+      "T": 1.0,
+      "F": 0.25,
+      "tolerance": 1e-09
+     },
+     {
+      "q": 1.0,
+      "T": 1.0,
+      "F": 1.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.stream_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.tidal_scale",
+     "letter": "s"
+    },
+    {
+     "port": "galaxy.radius",
+     "letter": "r"
+    },
+    {
+     "port": "galaxy.time_since_leaving",
+     "letter": "t"
+    },
+    {
+     "port": "galaxy.radial_period",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.stream_width",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "widening",
+     "letter": "f",
+     "default": 0.05,
+     "range": [
+      0.02,
+      0.1
+     ],
+     "description": "how fast turning points drift apart, per turn and per tidal scale (Johnston et al. 2001: about 0.05 in a logarithmic potential)"
+    }
+   ],
+   "references": [
+    "Johnston, K. V., Sackett, P. D. and Bullock, J. S. 2001, ApJ 557, 137: interpreting debris from satellite disruption in external galaxies; a streamer's 10th to 90th percentile width is s R when it leaves and widens at a rate of about 0.05 of a turn, 4π × 0.05 t/T_ψ. doi:10.1086/321644",
+    "Helmi, A. and White, S. D. M. 1999, MNRAS 307, 495: building up the stellar halo of the Galaxy; a stream's density falls as (t/P)^-3 as it lengthens, widens and thickens, and its many wraps cross until the halo is smooth. doi:10.1046/j.1365-8711.1999.02616.x"
+   ],
+   "shown": "w = s r (1 + 4π × 0.05 t / (√2 P))",
+   "equation": {
+    "name": "How wide a stream of torn stars is",
+    "formula": "w = s * r * (1 + 4 * pi * f * t / (sqrt(2) * P))",
+    "inputs": {
+     "s": {
+      "kind": "galaxy.tidal_scale",
+      "unit": "1",
+      "name": "tidal scale when the stars left"
+     },
+     "r": {
+      "kind": "galaxy.radius",
+      "unit": "m",
+      "name": "distance from the host's centre"
+     },
+     "t": {
+      "kind": "galaxy.time_since_leaving",
+      "unit": "s",
+      "name": "time since the stars left"
+     },
+     "P": {
+      "kind": "galaxy.radial_period",
+      "unit": "s",
+      "name": "time their orbit takes to go in and out once"
+     },
+     "f": {
+      "kind": "model.widening",
+      "unit": "1",
+      "name": "drift of the turning points"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "galaxy.stream_width",
+      "unit": "m",
+      "name": "width holding the middle 80 percent of the stars"
+     }
+    },
+    "source": {
+     "text": "Johnston, Sackett and Bullock 2001, ApJ 557, 137",
+     "doi": "10.1086/321644",
+     "where": "equations 7 and 8, with the bracket at its typical 0.05"
+    },
+    "explain": {
+     "curious": "A stream starts as wide as the gap its stars slipped through. The stars' orbits do not turn back in quite the same places, so lap by lap it widens. A big galaxy leaves a broad, short-lived smear; a globular cluster leaves a thread that lasts for ages.",
+     "science": "The width at release is s R; orbits that differ in angular momentum by s turn at slightly different angles, which adds 4π × 0.05 t/T_ψ, with T_ψ = √2 T_R for near-round orbits where the rotation curve is flat. The same growth is used through the orbit's plane, as Johnston et al. find for discs and flattened haloes, which with the lengthening gives Helmi and White's t^-3 fall in density."
+    },
+    "examples": [
+     {
+      "s": 0.02,
+      "r": 6.171355162982734e+20,
+      "t": 0.0,
+      "P": 1.262304e+16,
+      "f": 0.05,
+      "w": 1.2342710325965468e+19,
+      "tolerance": 1e-09
+     },
+     {
+      "s": 0.05,
+      "r": 1.2342710325965467e+21,
+      "t": 9.46728e+16,
+      "P": 2.524608e+16,
+      "f": 0.05,
+      "w": 1.645333337258206e+20,
+      "tolerance": 1e-09
+     },
+     {
+      "s": 0.3,
+      "r": 1.8514065488948203e+21,
+      "t": 1.57788e+17,
+      "P": 3.786912e+16,
+      "f": 0.05,
+      "w": 1.5836197856283785e+21,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.stream_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.nearest_distance",
+     "letter": "a"
+    },
+    {
+     "port": "galaxy.farthest_distance",
+     "letter": "b"
+    },
+    {
+     "port": "galaxy.time_since_leaving",
+     "letter": "t"
+    },
+    {
+     "port": "galaxy.radial_period",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.stream_depth",
+     "letter": "D"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Hernquist, L. and Quinn, P. J. 1988, ApJ 331, 682: formation of shell galaxies I, spherical potentials; stars let go together wrap in phase, and each wrap turns back at a sharp edge. doi:10.1086/166592",
+    "Hendel, D. and Johnston, K. V. 2015, MNRAS 454, 2472: tidal debris morphology and the orbits of satellite galaxies; the same debris is a stream on a round orbit and a set of shells on a radial one. doi:10.1093/mnras/stv2035",
+    "Johnston, K. V., Sackett, P. D. and Bullock, J. S. 2001, ApJ 557, 137: interpreting debris from satellite disruption in external galaxies; a streamer's 10th to 90th percentile width is s R when it leaves and widens at a rate of about 0.05 of a turn, 4π × 0.05 t/T_ψ. doi:10.1086/321644"
+   ],
+   "shown": "D = u / (1 − u) + P / (2πt), at most 1; u = 2 ln(b/a) / ((b/a)² − 1)",
+   "equation": {
+    "name": "How sharp the edge is where a stream of stars turns back",
+    "formula": "x = max(b / a, 1 + 1 / 10)\nu = 2 * ln(x) / (x * x - 1)\ne = if u < 1 then u / (1 - u) else 1\ny = if t > 0 then P / (2 * pi * t) else 1\nD = min(1, e + y)",
+    "inputs": {
+     "a": {
+      "kind": "galaxy.nearest_distance",
+      "unit": "m",
+      "name": "orbit's nearest distance"
+     },
+     "b": {
+      "kind": "galaxy.farthest_distance",
+      "unit": "m",
+      "name": "orbit's farthest distance"
+     },
+     "t": {
+      "kind": "galaxy.time_since_leaving",
+      "unit": "s",
+      "name": "time since the stars left"
+     },
+     "P": {
+      "kind": "galaxy.radial_period",
+      "unit": "s",
+      "name": "time their orbit takes to go in and out once"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "galaxy.stream_depth",
+      "unit": "1",
+      "name": "stream's thickness towards the centre over its width: 1 is a round tube, near 0 a thin sheet"
+     }
+    },
+    "source": {
+     "text": "Hernquist and Quinn 1988, ApJ 331, 682",
+     "doi": "10.1086/166592",
+     "where": "sharp-edged wraps on radial orbits; the closed form here is worked out for a flat rotation curve"
+    },
+    "explain": {
+     "curious": "Stars on a plunging orbit all climb, slow down and fall back at nearly the same height, like balls thrown up at the same speed. So they gather in a thin sheet with a sharp outer edge: a shell. Stars on a rounder orbit have no such common height, and make a tube.",
+     "science": "At a given energy in a flat rotation curve, a spread s in angular momentum moves the turning point by s u/(1 − u) of its distance, u being the square of the speed there over the circular speed. That is small when the orbit plunges. What remains is how far apart the stars set out, s of an orbit's radian, which shears down as P/(2πt)."
+    },
+    "examples": [
+     {
+      "a": 6.171355162982734e+20,
+      "b": 6.788490679281008e+20,
+      "t": 9.46728e+16,
+      "P": 1.57788e+16,
+      "D": 1.0,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 6.171355162982734e+19,
+      "b": 1.2342710325965467e+21,
+      "t": 9.46728e+16,
+      "P": 1.57788e+16,
+      "D": 0.0417709496070595,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 3.394245339640504e+20,
+      "b": 1.2342710325965467e+21,
+      "t": 6.31152e+16,
+      "P": 1.893456e+16,
+      "D": 0.31555296194790944,
+      "tolerance": 1e-09
+     },
+     {
+      "a": 6.171355162982734e+19,
+      "b": 1.2342710325965467e+21,
+      "t": 0.0,
+      "P": 1.57788e+16,
+      "D": 1.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.stream_crossings",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.tidal_scale",
+     "letter": "s"
+    },
+    {
+     "port": "galaxy.debris_energy_range",
+     "letter": "k"
+    },
+    {
+     "port": "galaxy.time_since_leaving",
+     "letter": "t"
+    },
+    {
+     "port": "galaxy.orbit_speed",
+     "letter": "v"
+    },
+    {
+     "port": "galaxy.stream_width",
+     "letter": "w"
+    },
+    {
+     "port": "galaxy.nearest_distance",
+     "letter": "a"
+    },
+    {
+     "port": "galaxy.farthest_distance",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.stream_crossings",
+     "letter": "N"
+    },
+    {
+     "port": "galaxy.stream_share",
+     "letter": "K"
+    }
+   ],
+   "params": [
+    {
+     "param": "width_in_spreads",
+     "letter": "e",
+     "default": 2.563,
+     "range": [
+      2.563,
+      2.563
+     ],
+     "description": "10th to 90th percentile width of a Gaussian over its standard deviation"
+    },
+    {
+     "param": "strands_mixed",
+     "letter": "n",
+     "default": 10.0,
+     "range": [
+      3.0,
+      30.0
+     ],
+     "description": "strands through a place at which they count as mixed: ten leave an unevenness of 1/√10, about a third"
+    }
+   ],
+   "references": [
+    "Helmi, A. and White, S. D. M. 1999, MNRAS 307, 495: building up the stellar halo of the Galaxy; a stream's density falls as (t/P)^-3 as it lengthens, widens and thickens, and its many wraps cross until the halo is smooth. doi:10.1046/j.1365-8711.1999.02616.x",
+    "Johnston, K. V., Sackett, P. D. and Bullock, J. S. 2001, ApJ 557, 137: interpreting debris from satellite disruption in external galaxies; a streamer's 10th to 90th percentile width is s R when it leaves and widens at a rate of about 0.05 of a turn, 4π × 0.05 t/T_ψ. doi:10.1086/321644",
+    "Donlon, T., Newberg, H. J., Sanderson, R. and Widrow, L. M. 2020, ApJ 902, 119: the Milky Way's shell structure reveals the time of a radial collision; shells are gone about 5 Gyr after the first pass through the centre. doi:10.3847/1538-4357/abb5f6",
+    "Mancillas, B. et al. 2019, A&A 632, A122: probing the merger history of red early-type galaxies with their faint stellar substructures; streams and shells stay visible for 0.7 to 4 Gyr. doi:10.1051/0004-6361/201936320"
+   ],
+   "shown": "N = k s t v × 4πσ² / V, σ = w / 2.563, V = (4π/3) f ((b + w/2)³ − (a − w/2)³), f = w/(a + b) at most 1; share = e^−(N/10)²",
+   "equation": {
+    "name": "How far a stream has mixed into a smooth halo",
+    "formula": "x = max(0, a - w / 2)\ny = b + w / 2\nf = min(1, w / (a + b))\nN = 3 * k * s * t * v * w * w / (e * e * f * (y * y * y - x * x * x))\nK = exp(-(N / n)^2)",
+    "inputs": {
+     "s": {
+      "kind": "galaxy.tidal_scale",
+      "unit": "1",
+      "name": "tidal scale when the stars left"
+     },
+     "k": {
+      "kind": "galaxy.debris_energy_range",
+      "unit": "1",
+      "name": "from the least energy offset to the greatest, in units of s v_c²: 4 for two tails, 2 for a body torn apart"
+     },
+     "t": {
+      "kind": "galaxy.time_since_leaving",
+      "unit": "s",
+      "name": "time since the stars left"
+     },
+     "v": {
+      "kind": "galaxy.orbit_speed",
+      "unit": "m s-1",
+      "name": "mean speed along the orbit"
+     },
+     "w": {
+      "kind": "galaxy.stream_width",
+      "unit": "m",
+      "name": "stream's width at its orbit's middle distance"
+     },
+     "a": {
+      "kind": "galaxy.nearest_distance",
+      "unit": "m",
+      "name": "orbit's nearest distance"
+     },
+     "b": {
+      "kind": "galaxy.farthest_distance",
+      "unit": "m",
+      "name": "orbit's farthest distance"
+     },
+     "e": {
+      "kind": "model.width_in_spreads",
+      "unit": "1",
+      "name": "width over standard deviation"
+     },
+     "n": {
+      "kind": "model.strands_mixed",
+      "unit": "1",
+      "name": "strands through a place at which they count as mixed"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "galaxy.stream_crossings",
+      "unit": "1",
+      "name": "strands of the same stream through any place on it"
+     },
+     "K": {
+      "kind": "galaxy.stream_share",
+      "unit": "1",
+      "name": "share of the stars still on strands that can be told apart"
+     }
+    },
+    "source": {
+     "text": "Helmi and White 1999, MNRAS 307, 495",
+     "doi": "10.1046/j.1365-8711.1999.02616.x",
+     "where": "the number of streams through a place grows as the stream lengthens; the volume is the ring or shell the orbit fills"
+    },
+    "explain": {
+     "curious": "A stream winds round its galaxy like wool round a ball. While the turns are few you can follow the thread. Once every place has many turns passing through it, there is only a ball of wool: the smooth halo.",
+     "science": "The stream is k s t v long with a cross-section of 4πσ² as its own neighbours see it, wound through the room its orbit fills: a ring as thick as the stream is wide, which becomes the whole shell once the width nears the orbit's size. N strands at random leave an unevenness of 1/√N. The form of the fade and the ten strands are a choice (a fudge row), checked against N-body shells, which last up to about 5 Gyr (Donlon et al. 2020; Mancillas et al. 2019). Johnston et al. tell streamers apart up to s = 0.31 after four radial periods, where N is about 2."
+    },
+    "examples": [
+     {
+      "s": 0.02,
+      "k": 4.0,
+      "t": 9.46728e+16,
+      "v": 220000.0,
+      "w": 1.8514065488948204e+19,
+      "a": 4.628516372237051e+20,
+      "b": 9.257032744474102e+20,
+      "e": 2.563,
+      "n": 10.0,
+      "N": 0.0270212961244787,
+      "K": 0.9999926985222134,
+      "tolerance": 1e-09
+     },
+     {
+      "s": 0.31,
+      "k": 4.0,
+      "t": 6.31152e+16,
+      "v": 200000.0,
+      "w": 8.022761711877554e+20,
+      "a": 4.628516372237051e+20,
+      "b": 1.3885549116711153e+21,
+      "e": 2.563,
+      "n": 10.0,
+      "N": 1.8523266099741469,
+      "K": 0.9662708136166521,
+      "tolerance": 1e-09
+     },
+     {
+      "s": 0.3,
+      "k": 2.0,
+      "t": 3.15576e+16,
+      "v": 200000.0,
+      "w": 2.7771098233422302e+20,
+      "a": 3.702813097789641e+19,
+      "b": 1.5428387907456837e+21,
+      "e": 2.563,
+      "n": 10.0,
+      "N": 0.159544439955826,
+      "K": 0.9997454881104393,
       "tolerance": 1e-09
      }
     ]

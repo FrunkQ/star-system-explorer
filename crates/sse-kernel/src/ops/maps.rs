@@ -40,6 +40,7 @@ impl Kernel {
             place_kpc,
             place_phi,
             light_detail: None,
+            paths: None,
         })?;
         Ok(Response::GalaxyCharted { chart })
     }
@@ -51,6 +52,8 @@ impl Kernel {
             detail,
             at_s,
             edits,
+            paths_from_s,
+            paths_to_s,
         }: args::SceneNode,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
@@ -93,6 +96,8 @@ impl Kernel {
             at_s,
             edits: edits.as_deref(),
             detail: detail.unwrap_or(0),
+            paths: (paths_from_s.is_some() || paths_to_s.is_some())
+                .then_some((paths_from_s, paths_to_s)),
         })?;
         Ok(Response::SceneNoded { node })
     }

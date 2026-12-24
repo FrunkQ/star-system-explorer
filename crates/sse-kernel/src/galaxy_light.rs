@@ -368,6 +368,57 @@ pub(crate) struct LightAsk<'a> {
     pub detail: u32,
 }
 
+/// Four figures are plenty for a blob, and halve what is sent.
+// plumbing: rounding.
+fn four_figures(v: f64) -> f64 {
+    format!("{v:.3e}").parse().unwrap_or(v)
+}
+
+/// The most points on one satellite's path.
+const PATH_POINTS: f64 = 240.0;
+
+/// GH4b: every satellite's path between two times (the galaxy's clock, Gyr),
+/// for playing time: where it was, what it still held of its stars, and what
+/// became of it. Paths are followed up to now, so none runs past it.
+// plumbing: reads the followed orbits at even steps.
+pub(crate) fn satellite_tracks(
+    g: &Galaxy,
+    from: f64,
+    to: f64,
+    seconds: &dyn Fn(f64) -> i64,
+) -> serde_json::Value {
+    // Never finer than the orbit's own path (0.02 Gyr at pack defaults).
+    let step = ((to - from) / PATH_POINTS).max(0.02);
+    let sats = g.assembled.iter().flat_map(|a| &a.satellites);
+    let tracks = sats.filter_map(|s| {
+        let f = &s.fate;
+        let fell = f.track.first()?.0;
+        let (end, fate) = f.ended();
+        let (a, b) = (fell.max(from), end.min(to));
+        if a > b {
+            return None;
+        }
+        let n = m::ceil((b - a) / step).max(1.0) as usize;
+        // The last instant it was whole, not the one it was gone at.
+        let last = b.min(end - 1.0e-9);
+        let points: Vec<_> = (0..=n)
+            .filter_map(|k| {
+                let t = (a + (b - a) * k as f64 / n as f64).min(last);
+                Some((t, s.at(t)?))
+            })
+            .collect();
+        Some(serde_json::json!({
+            "address": s.from, "fate": fate, "fell_s": seconds(fell),
+            "ends_s": seconds(end), "half_kpc": s.half_kpc,
+            "stars_msun": s.births.iter().map(|b| b.stars).sum::<f64>(),
+            "at_s": points.iter().map(|p| seconds(p.0)).collect::<Vec<_>>(),
+            "at_kpc": points.iter().map(|p| p.1 .0.map(four_figures)).collect::<Vec<_>>(),
+            "stars_kept": points.iter().map(|p| four_figures(p.1 .1)).collect::<Vec<_>>(),
+        }))
+    });
+    tracks.collect()
+}
+
 /// The galaxy's node: its summary light and, at detail 1, its parts.
 pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     let table = crate::systems::light_table();
@@ -463,6 +514,7 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     if let Some(asm) = &g.assembled {
         if let Some((op, rp)) = &asm.shapes_with {
             let blobs = sse_cosmos::remains::blobs(&asm.components, op, rp, at);
+            let shells = sse_cosmos::remains::shells(&asm.components, op, rp, at);
             for (ci, c) in asm.components.iter().enumerate() {
                 let mine: Vec<_> = blobs.iter().filter(|b| b.component == ci).collect();
                 let lost: f64 = mine.iter().map(|b| b.stars).sum();
@@ -487,20 +539,41 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
                     gas: 0.0,
                 };
                 total.add(&per, lost);
-                let rows: Vec<serde_json::Value> = mine
-                    .iter()
-                    .map(|b| {
-                        serde_json::json!([
-                            b.at[0], b.at[1], b.at[2], b.cov[0], b.cov[1], b.cov[2], b.cov[3],
-                            b.cov[4], b.cov[5], b.stars
-                        ])
-                    })
-                    .collect();
-                remains_json.push(serde_json::json!({
-                    "part": "remains", "from": c.from, "kind": mine[0].kind,
-                    "stars_msun": lost, "per_msun": per.json(&grid, eye)?,
-                    "blobs": rows,
-                }));
+                let per_msun = per.json(&grid, eye)?;
+                // One part for each kind of shape its stars are in now.
+                for kind in ["stream", "shell", "mixed remains"] {
+                    let these = mine.iter().filter(|b| b.kind == kind);
+                    let rows: Vec<Vec<f64>> = these
+                        .clone()
+                        .map(|b| {
+                            let strand = b.strand.map_or(-1.0, |k| k as f64);
+                            let tail = [b.stars, strand, b.along];
+                            let all = b.at.iter().chain(&b.cov).chain(&tail);
+                            all.map(|v| four_figures(*v)).collect()
+                        })
+                        .collect();
+                    if rows.is_empty() {
+                        continue;
+                    }
+                    let mut part = serde_json::json!({
+                        "part": "remains", "from": c.from, "kind": kind,
+                        "stars_msun": these.map(|b| b.stars).sum::<f64>(),
+                        "per_msun": per_msun, "blobs": rows,
+                    });
+                    if kind == "shell" {
+                        let own = shells.iter().filter(|s| s.component == ci);
+                        part["shells"] = own
+                            .map(|s| {
+                                serde_json::json!({
+                                    "strand": s.strand, "dir": s.dir,
+                                    "radius_kpc": s.radius_kpc, "thick_kpc": s.thick_kpc,
+                                    "half_angle_deg": s.half_angle_deg, "stars_msun": s.stars,
+                                })
+                            })
+                            .collect();
+                    }
+                    remains_json.push(part);
+                }
             }
         }
     }
@@ -541,9 +614,13 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
                 gas: 0.0,
             };
             total.add(&p, 1.0);
+            // plumbing: kpc/Gyr to km/s.
+            let v = s.fate.motion_at(at).map_or([0.0; 3], |m| m.1);
+            let kms = v.map(|c| c / sse_cosmos::infall::kms());
             sats_json.push(serde_json::json!({
                 "part": "satellite", "address": s.from,
-                "at_kpc": pos, "half_kpc": s.half_kpc, "dark_msun": dark,
+                "at_kpc": pos, "velocity_kms": kms, "stars_kept": kept,
+                "half_kpc": s.half_kpc, "dark_msun": dark,
                 "light": p.json(&grid, eye)?,
             }));
         }

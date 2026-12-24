@@ -2850,6 +2850,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
+        /// GH4b: also give `paths`: every satellite's path between this time
+        /// and `paths_to_s` (whole seconds from the origin; the other end
+        /// defaults to the galaxy's start or to now), whatever `detail` is.
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        paths_from_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        paths_to_s: Option<i64>,
         /// History edits to preview, as `galaxy_chart` takes them.
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
@@ -6807,7 +6816,7 @@ pub enum Response {
         chart: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
-    /// shape_kpc, dust, dark, closure, units, references, children?}`
+    /// shape_kpc, dust, dark, closure, units, references, children?, paths?}`
     /// (galaxy_light.rs).
     SceneNoded {
         #[ts(type = "unknown")]
