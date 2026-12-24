@@ -418,7 +418,7 @@ pub struct Body {
     pub tidal_rock_share: Option<f64>,
     #[serde(default)]
     pub orbit: Option<Orbit>,
-    /// Spin-orbit locked; computed from the orbit when not given.
+    /// Spin-orbit locked; read from its turn and the tides when not given.
     #[serde(default)]
     pub locked: Option<bool>,
     /// Past tidal heating beyond today's (a resonance passage, the years
@@ -732,6 +732,37 @@ pub fn lock_time_gyr(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> f64 {
         .ok()
         .and_then(|o| o.first().copied())
         .map_or(f64::INFINITY, |t| t / GYR_S)
+}
+
+/// How near once an orbit a known turn must be to be the same turn: a measured
+/// day and a period from masses and distance agree to well under this for the
+/// Moon (0.14 %), and Venus (7.5 % off) does not keep one face.
+const SAME_TURN: f64 = 0.02;
+/// How near a resonance a known turn must be to be held in it, as a share of
+/// it. Mercury is within 0.01 % of three turns in two orbits.
+const HELD_TURN: f64 = 0.005;
+
+/// Whether a world keeps one face to what it orbits: the one answer the
+/// climate, the ground, the pictures and the `spin.host_locked` fact read.
+/// Turning once an orbit, it does. Held by a stretched orbit in a higher
+/// resonance (three turns in two orbits, up to three in one), it does not,
+/// however long the tides have had: Goldreich and Peale 1966, AJ 71, 425,
+/// doi:10.1086/109947, and Mercury. Else the time the tides take says. A turn
+/// that is neither may be older than the orbit (the day a formed world was
+/// born with, a world since moved inward), so it does not outvote the tides.
+fn keeps_one_face(s: &EnvelopeSettings<'_>, b: &Body, o: &Orbit) -> bool {
+    if let Some(h) = b.spin_hours.filter(|h| *h != 0.0) {
+        let (days, _) = starlight::period_days(o.a_au, o.host_msun, b.mass_earth);
+        let turns = days * 24.0 / h.abs();
+        let near = |n: f64, within: f64| (turns - n).abs() < within * n;
+        if near(1.0, SAME_TURN) {
+            return true;
+        }
+        if o.e > 0.0 && [1.5, 2.0, 2.5, 3.0].iter().any(|n| near(*n, HELD_TURN)) {
+            return false;
+        }
+    }
+    lock_time_gyr(s, b, o) < b.age_gyr
 }
 
 /// Eccentricity tidal heating, W/m² of surface (Peale and Cassen form,
@@ -1134,7 +1165,7 @@ fn ctx_of<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> Ctx<'a> {
     };
     let locked = match (&b.locked, &b.orbit) {
         (Some(x), _) => *x,
-        (None, Some(o)) => lock_time_gyr(&s, b, o) < b.age_gyr,
+        (None, Some(o)) => keeps_one_face(&s, b, o),
         _ => false,
     };
     Ctx {

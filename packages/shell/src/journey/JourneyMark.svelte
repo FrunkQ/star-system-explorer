@@ -56,6 +56,14 @@
       0 0 3px #000,
       0 0 3px #000;
   }
+  /* On a phone the smaller line folds rather than runs off the picture. */
+  @media (max-width: 600px) {
+    p {
+      width: max-content;
+      max-width: 130px;
+      white-space: normal;
+    }
+  }
   .flip p {
     left: auto;
     right: var(--out);

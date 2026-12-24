@@ -221,6 +221,47 @@
   {#if known && subject}<KnownTo read={known} label={subject.label} hold={(ws.players_online ?? 0) > 0} children={inside} onset={setKnown} onundo={undoKnown} />{/if}
 {/snippet}
 
+<!-- The card's facts: under the handles where they are shown, and above what the world could be. -->
+{#snippet facts()}
+  {#if subject}
+    {#if depth === "engine"}<p class="address" data-depth="engine" title="This body's address in the universe">{subject.address}</p>{/if}
+    <div class="grid" class:line={rule.density === "line"} style="--cols: {cols}">
+      {#each listed as f (f.field)}
+        {#snippet lineEye()}
+          {#if known && subject}<KnownTo read={known} label={subject.label} field={f.field} fieldLabel={f.label} size={11} hold={(ws.players_online ?? 0) > 0} onset={setKnown} onundo={undoKnown} />{/if}
+        {/snippet}
+        <CardField
+          label={f.label}
+          display={shownOf(f)}
+          unit={said(f)?.unit || undefined}
+          onunit={ws.setUnitChoice ? () => stepUnit(f) : undefined}
+          set={f.source === "authored"}
+          derived={f.source === "derived"}
+          flagged={f.validity !== undefined && f.validity !== "in-range"}
+          changed={f.changed}
+          fictional={f.fictional}
+          editable={f.editable && ws.mode === "edit"}
+          oncommit={(t) => commit(f, t)}
+          onwhy={f.field === "name" ? undefined : () => (why = why === f.field ? null : f.field)}
+          pencil={pencilled(f.field)}
+          known={tableKnows && f.field !== "name" ? lineEye : undefined}
+          keepKnown={hasException(tableKnows, f.field)}
+        />
+        {#if why === f.field}
+          {#if f.why}
+            <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
+          {:else}
+            <p class="why" role="note">Why {f.label.toLowerCase()} is {shownOf(f)}: {whyText(f)}</p>
+          {/if}
+        {/if}
+      {/each}
+    </div>
+    {#if curious && shown.length > CURIOUS_FACTS}
+      <button type="button" class="all" aria-expanded={allFacts} onclick={() => (allFacts = !allFacts)}>{allFacts ? "Fewer facts" : `All ${shown.length} facts ›`}</button>
+    {/if}
+  {/if}
+{/snippet}
+
 <div class="wrap">
   <!-- A new subject's card opens from its body on the chart (dynamic minimalism); edits to the same subject do not. -->
   {#key subject?.address}
@@ -247,42 +288,7 @@
         {/snippet}
       </Pictures>
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->
-      {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} />{/if}
-      {#if depth === "engine"}<p class="address" data-depth="engine" title="This body's address in the universe">{subject.address}</p>{/if}
-      <div class="grid" class:line={rule.density === "line"} style="--cols: {cols}">
-        {#each listed as f (f.field)}
-          {#snippet lineEye()}
-            {#if known && subject}<KnownTo read={known} label={subject.label} field={f.field} fieldLabel={f.label} size={11} hold={(ws.players_online ?? 0) > 0} onset={setKnown} onundo={undoKnown} />{/if}
-          {/snippet}
-          <CardField
-            label={f.label}
-            display={shownOf(f)}
-            unit={said(f)?.unit || undefined}
-            onunit={ws.setUnitChoice ? () => stepUnit(f) : undefined}
-            set={f.source === "authored"}
-            derived={f.source === "derived"}
-            flagged={f.validity !== undefined && f.validity !== "in-range"}
-            changed={f.changed}
-            fictional={f.fictional}
-            editable={f.editable && ws.mode === "edit"}
-            oncommit={(t) => commit(f, t)}
-            onwhy={f.field === "name" ? undefined : () => (why = why === f.field ? null : f.field)}
-            pencil={pencilled(f.field)}
-            known={tableKnows && f.field !== "name" ? lineEye : undefined}
-            keepKnown={hasException(tableKnows, f.field)}
-          />
-          {#if why === f.field}
-            {#if f.why}
-              <Explain session={ctx.session} {depth} why={f.why} label={f.label} onclose={() => (why = null)} onopenflow={ws.mode === "edit" && hasTool(L, "flows") && ctx.session.seat.authority === "gm" ? (node, change) => ws.openFlow(f.why!.flow, { node, ref: { flow: f.why!.flow, inputs: f.why!.inputs }, label: `${subject.label} · ${f.label.toLowerCase()}`, thing: subject.address, ...(change ? { block: ctx.session.flowDoc(f.why!.flow)?.doc.nodes.find((n) => n.id === node)?.atom } : {}) }) : undefined} />
-            {:else}
-              <p class="why" role="note">Why {f.label.toLowerCase()} is {shownOf(f)}: {whyText(f)}</p>
-            {/if}
-          {/if}
-        {/each}
-      </div>
-      {#if curious && shown.length > CURIOUS_FACTS}
-        <button type="button" class="all" aria-expanded={allFacts} onclick={() => (allFacts = !allFacts)}>{allFacts ? "Fewer facts" : `All ${shown.length} facts ›`}</button>
-      {/if}
+      {#if ws.desk !== "run" && ctx.session.seat.authority === "gm"}<Handles {ctx} {scene} {subject} below={facts} />{:else}{@render facts()}{/if}
       {#if own.length}
         <section class="own" aria-label="From your physics">
           <h3>From your physics</h3>

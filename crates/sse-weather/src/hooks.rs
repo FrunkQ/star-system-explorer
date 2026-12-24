@@ -65,6 +65,9 @@ pub struct SoundCues {
     pub main_gas: String,
     /// Nothing to carry sound.
     pub silent: bool,
+    /// How sound travels in the air at that place and time (AS2). Absent with no air.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air: Option<crate::sound_air::SoundAir>,
 }
 
 const HEARD_KM: f64 = 15.0;
@@ -230,6 +233,13 @@ pub fn sound(
         })
         .0;
     let silent = p.circ.regime == "airless";
+    // The season's warmth at that latitude with the cell's own departure from it.
+    let t_k = crate::formations::t_at(&p, c, lat, p.phase) + cell.temp_offset_k;
+    let air = if silent {
+        None
+    } else {
+        crate::sound_air::sound_air(&b.settings, c, t_k)
+    };
     SoundCues {
         wind_m_s: if silent { 0.0 } else { wind },
         gustiness: cell.layers[0].turbulence,
@@ -239,6 +249,7 @@ pub fn sound(
         pressure_bar: c.pressure_bar,
         main_gas,
         silent,
+        air,
     }
 }
 

@@ -28,8 +28,8 @@ adjust triggering", and "Is tidally locked true is a good start condition". Desi
 ## Judgements
 
 - **Tidally locked** is what the turning says where it is known (within 2% of the orbit), and the time locking takes only
-  where it is not. By time alone Mercury was locked, and it is not. The climate's own reading of Mercury still goes by
-  the time alone; that is older than this work and is not changed here.
+  where it is not. By time alone Mercury was locked, and it is not. The climate went by the time alone until CT5
+  (`CT5-one-locking-answer.md`), which gives both one rule.
 - Redo drops every kept result, not one world's: kept results are filed by what went into them, not by address. The
   other worlds are worked out again when they are next opened. The question says so.
 - In the sample Kestrel system a set value is shown and not applied, because its facts are the page's, not the kernel's.
