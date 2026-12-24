@@ -123,6 +123,9 @@ export interface LightCloud {
   alpha?: number;
   /** A sphere (the cloud's units) inside which the light is drawn at `inside` of itself (a level below taking it over). */
   fade?: { centre: Vec3; radius: number; inside: number } | null;
+  /** A soft slice: the emitters are drawn by a bell across `toward` (a unit direction, the cloud's units) about `at`, `sigma`
+   * deep, and the ones far off it cost no pixels. Given or left out for a key's whole life. */
+  slab?: { at: Vec3; toward: Vec3; sigma: number } | null;
   /** Optional weight per emitter (0..1, default 1), so a parent's summary and its children cross-dissolve one by one. */
   weight?: Float32Array;
   /** Dark clouds among the emitters (part of what `key` names; needs `shape` and, each frame, `order`). */
@@ -159,6 +162,9 @@ interface Built {
   uToward: { value: Vector3 };
   uHalf: { value: number };
   uAlpha: { value: number };
+  uSlabAt: { value: Vector3 };
+  uSlabTo: { value: Vector3 };
+  uSlabS: { value: number };
   uEye: { value: Vector3 };
   uEase: { value: number };
   uEaseDark: { value: number };
@@ -266,6 +272,9 @@ export function makeLightClouds(): LightClouds {
     const uToward = uniform(new Vector3(0, 0, 1));
     const uHalf = uniform(1);
     const uAlpha = uniform(1);
+    const uSlabAt = uniform(new Vector3());
+    const uSlabTo = uniform(new Vector3(0, 0, 1));
+    const uSlabS = uniform(1);
     const uEye = uniform(new Vector3());
     const uEase = uniform(1);
     const uEaseDark = uniform(1);
@@ -418,6 +427,11 @@ export function makeLightClouds(): LightClouds {
       const sig = attribute("cloudSigma", "float");
       const pix = pixAt(at);
       let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float")).mul(kept(rows, c.gives, uEase, at));
+      if (c.slab) {
+        const off = dot(at.sub(uSlabAt), uSlabTo).div(uSlabS);
+        // Past three widths there is a ninetieth left: let go, smoothly.
+        fade = fade.mul(exp(off.mul(off).mul(-0.5))).mul(smoothstep(float(3), float(2.5), off.abs()));
+      }
       m.positionNode = at;
       if (shaped) {
         const { major, minor, turn } = seen(rows, c.shape!, pix);
@@ -428,7 +442,7 @@ export function makeLightClouds(): LightClouds {
           const share = handed(along(at));
           fade = fade.mul(share);
         }
-        if (dark || c.gives) size = select(fade.greaterThan(0), size, vec2(0, 0));
+        if (dark || c.gives || c.slab) size = select(fade.greaterThan(0), size, vec2(0, 0));
         // Its middle: the whole light over 2π √(det) of the seen covariance (a round one gives back rgb).
         m.scaleNode = size;
         m.rotationNode = turn;
@@ -437,7 +451,8 @@ export function makeLightClouds(): LightClouds {
       } else {
         const wide = max(sig, pix);
         const keep = varying(sig.div(wide).pow(2).mul(fade));
-        m.scaleNode = vec2(wide.mul(2 * CLOUD_REACH));
+        const across = vec2(wide.mul(2 * CLOUD_REACH));
+        m.scaleNode = c.slab ? select(fade.greaterThan(0), across, vec2(0, 0)) : across;
         m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
       }
       rows.lay(geo, n);
@@ -487,7 +502,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uEye, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -514,6 +529,7 @@ export function makeLightClouds(): LightClouds {
         b.uSize.value = Math.max(1e-30, c.size ?? 1);
         if (c.order) (b.uToward.value.set(...c.order.toward), (b.uHalf.value = Math.max(1e-30, c.order.half)));
         b.uAlpha.value = a;
+        if (c.slab) (b.uSlabAt.value.set(...c.slab.at), b.uSlabTo.value.set(...c.slab.toward), (b.uSlabS.value = Math.max(1e-30, c.slab.sigma)));
         b.uEye.value.set(...c.origin);
         b.uEase.value = c.gives?.ease ?? 1;
         b.uEaseDark.value = c.dust?.gives?.ease ?? 1;

@@ -24,7 +24,7 @@
 use crate::cosmology::Cosmology;
 use crate::galaxy::{self, GalaxyParams};
 use crate::haloes::Haloes;
-use crate::web::Cache;
+use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
@@ -158,7 +158,10 @@ impl MedianGalaxies {
 
 /// The galaxies in a cube of the web at scale factor `a` (the same cube as
 /// `Web::volume(cosmo, a, centre, extent, n, upto)`), biggest first: those
-/// that started inside it, where the step has moved them.
+/// that started inside it, where the step has moved them. With `strands` (a web
+/// holding finer octaves and each one's growth, `Web::octave_growths`) they are
+/// moved onto the fine strands instead.
+#[allow(clippy::too_many_arguments)]
 pub fn cube_galaxies(
     hs: &Haloes,
     median: &MedianGalaxies,
@@ -167,6 +170,7 @@ pub fn cube_galaxies(
     centre: [f64; 3],
     extent: f64,
     upto: u32,
+    strands: Option<(&Web, &[f64])>,
 ) -> Vec<WebGalaxy> {
     let c: &Cosmology = hs.cosmo;
     let web = hs.web;
@@ -195,7 +199,10 @@ pub fn cube_galaxies(
                     {
                         continue;
                     }
-                    let p = web.displaced(&mut cache, h.position, t, d);
+                    let p = match strands {
+                        Some((fine, growths)) => fine.stranded(&mut cache, h.position, growths),
+                        None => web.displaced(&mut cache, h.position, t, d),
+                    };
                     // Assembly bias: a halo that gathered half its mass
                     // earlier than the median for its mass (dense places, G2's
                     // formation shift) holds a galaxy further along, one that

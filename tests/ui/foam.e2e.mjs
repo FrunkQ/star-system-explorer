@@ -83,6 +83,36 @@ try {
     if (TRUE) {
       await view(gm, "View style", "True");
       await gm.waitForSelector("[data-web-3d][data-look='true']");
+      // V9w6: True opens on dark matter and gas, with far finer strands, haloes on them; Visible gives the web's light.
+      if ((await gm.locator("[data-web-3d]").getAttribute("data-tier")) === "gpu") {
+        await gm.waitForSelector("[data-web-3d][data-lens='dark-matter']", { timeout: 60000 });
+        assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-strands")) > 500000, "the fine strands are drawn");
+        await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-strand-haloes") ?? 0) > 1000, null, { timeout: 90000 });
+        await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
+        assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /neither gives light a camera could take/);
+        await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
+        await gm.waitForTimeout(500);
+        await shot(gm, "v9w6-dark-matter-and-gas");
+        // Slide along the web (Shift and drag): the strands and haloes there are read, and one press goes back.
+        const box = await gm.locator("[data-web-3d]").boundingBox();
+        const [mx, my] = [box.x + box.width * 0.45, box.y + box.height * 0.5];
+        const centre = (home) => gm.waitForFunction((h) => (document.querySelector("[data-web-3d]")?.getAttribute("data-strand-centre") === "0,0,0") === h, home, { timeout: 90000 });
+        await centre(true);
+        await gm.keyboard.down("Shift");
+        await gm.mouse.move(mx, my);
+        await gm.mouse.down();
+        await gm.mouse.move(mx - 300, my, { steps: 4 });
+        await gm.mouse.up();
+        await gm.keyboard.up("Shift");
+        await centre(false);
+        assert.ok(Number(await gm.locator("[data-web-3d]").getAttribute("data-strand-haloes")) > 1000, "the haloes there are drawn with its strands");
+        await gm.waitForTimeout(500);
+        await shot(gm, "v9w6-slid-along");
+        await gm.locator("[data-web-home]").click();
+        await centre(true);
+      }
+      await view(gm, "Lens", "Visible");
+      await gm.waitForSelector("[data-web-3d]:not([data-lens='dark-matter'])", { timeout: 30000 });
       // Light from haloes: True shines by the cube's galaxies once they are read.
       await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-galaxies") ?? 0) > 1000, null, { timeout: 90000 });
       await gm.locator("[data-web-3d] [data-chart-notes-open]").click();

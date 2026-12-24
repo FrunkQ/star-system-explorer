@@ -2,6 +2,7 @@
 // Each is a diagram seen from above. Real means the sizes as they truly were: the cosmic web at its physical size
 // then (comoving times the scale factor), a system's orbits on a linear scale of AU instead of the log chart.
 
+import { DARK_MATTER_LENS } from "./view-lens.ts";
 import { WHY_TRUE_HELD, WHY_WIREFRAME_LATER, type ViewControlsSpec } from "./view-controls.ts";
 
 const ABOVE_ONLY = "A slice, seen from above for now";
@@ -26,6 +27,8 @@ function sliceWithScale(why3d: string, whyHud: string): ViewControlsSpec {
  */
 export const FOAM_CONTROLS: ViewControlsSpec = {
   styles: { chart: true, true: true, wireframe: true },
+  // The web is nearly all dark matter and gas, so True opens on them (Alex, 23 Dec 2026); its light is a press away.
+  lens: DARK_MATTER_LENS,
   flat: true,
   chartTurns: true,
   scale: { readable: true, real: true },

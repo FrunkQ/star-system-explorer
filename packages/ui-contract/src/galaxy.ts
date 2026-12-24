@@ -255,6 +255,8 @@ export interface SliceAsk {
   n: number;
   /** With the cube's galaxies: the smallest halo drawn, solar masses (never below the pack's floor). */
   galaxy_floor_msun?: number;
+  /** With the cube's galaxies: moved onto the fine strands of a cube of the same `n` (V9w6). */
+  strands?: boolean;
 }
 
 export interface WebSlice {
@@ -314,6 +316,41 @@ export interface WebGalaxies {
   galaxies: { position: [number, number, number]; halo_msun: number; stars_msun: number; sfr_msun_yr: number; quenched: boolean }[];
   /** Smallest halo drawn, solar masses (pack `web_light.floor_msun`). */
   galaxy_floor_msun: number;
+  model: string[];
+}
+
+/** A property of gas tabled evenly in the logarithm (base 10) of what it depends on (sse-cosmos strands.rs). */
+export interface GasTable {
+  from: number;
+  step: number;
+  temperature_k: number[];
+  /** Square metres of pressure mark for each solar mass of gas. */
+  mark_m2: number[];
+}
+
+/** A cube of the web with every strand its parcels can show (kernel `web_slice` with `cube` and `strands`, V9w6). */
+export interface WebStrands {
+  t_gyr: number;
+  z: number;
+  now_gyr: number;
+  centre: [number, number, number];
+  extent: number;
+  n: number;
+  scale_factor: number;
+  /** Spacing of the finest noise the strands are made with, Mpc. */
+  finest_mpc: number;
+  parcel_msun: number;
+  /** Gas as a share of all matter. */
+  gas_share: number;
+  /** x y z per parcel, 0..65535 over `place_span_mpc` about the centre. */
+  place: Uint16Array;
+  place_span_mpc: number;
+  /** Density now over the mean: 0 for a parcel carried out, else 1..65535 over `crowding_log10` (from, decades). */
+  crowding: Uint16Array;
+  crowding_log10: [number, number];
+  /** By density over the mean; by a halo's mass in Suns. */
+  thin_gas: GasTable;
+  halo_gas: GasTable;
   model: string[];
 }
 

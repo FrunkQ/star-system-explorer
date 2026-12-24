@@ -1353,7 +1353,7 @@ UR2 (one render engine design, section 6): one node of the one scene, for the pi
 
 ## `web_slice`
 
-G1 for the foam and cluster maps (V9): a square slice of the cosmic web from the open universe's seed, `n` samples a side over `extent_mpc` around `centre` (Mpc, default the origin), at redshift `z` or cosmic time `t_gyr` (default now). With `cube: true` it is a cube for the 3D view instead: n^3 parcels (n 4 to 48) moved by the truncated Zel'dovich approximation, each with its environment, its starting density and the room it takes today. With `haloes: true` as well it gives the same cube's `galaxies` instead (V9w): G2's haloes from the pack's web light floor up that started inside it, moved by the same step, each with its G3 galaxy's stars and star formation then; ask for the parcels and the galaxies apart so the parcels show first. Read only.
+G1 for the foam and cluster maps (V9): a square slice of the cosmic web from the open universe's seed, `n` samples a side over `extent_mpc` around `centre` (Mpc, default the origin), at redshift `z` or cosmic time `t_gyr` (default now). With `cube: true` it is a cube for the 3D view instead: n^3 parcels (n 4 to 48) moved by the truncated Zel'dovich approximation, each with its environment, its starting density and the room it takes today. With `haloes: true` as well it gives the same cube's `galaxies` instead (V9w): G2's haloes from the pack's web light floor up that started inside it, moved by the same step, each with its G3 galaxy's stars and star formation then; ask for the parcels and the galaxies apart so the parcels show first. With `strands: true` the cube keeps every strand its parcels can show (V9w6): n 8 to 128, places and crowding packed as bytes, and the gas's temperature and pressure mark tabled; with `haloes` too, the galaxies are moved onto those strands. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `web_sliced`
@@ -1363,6 +1363,7 @@ G1 for the foam and cluster maps (V9): a square slice of the cosmic web from the
 |---|---|---|---|
 | `cube` | true or false | optional |  |
 | `haloes` | true or false | optional |  |
+| `strands` | true or false | optional |  |
 | `galaxy_floor_msun` | number | optional | With `haloes`: the smallest halo drawn, solar masses (never below the pack's floor), so a bigger cube can keep to the brighter ones. |
 | `z` | number | optional |  |
 | `t_gyr` | number (billion years) | optional |  |
