@@ -14,6 +14,7 @@ use crate::feed::{Mark, ResponseParams};
 use crate::galaxy::GalaxyParams;
 use crate::haloes::{Halo, Haloes};
 use crate::infall::OrbitParams;
+use crate::patch::GYR_S;
 use serde::Serialize;
 
 /// A member lighter than this share of the host at infall leaves no mark that
@@ -36,14 +37,14 @@ const LABELS: [(&str, &str); 3] = [
 pub struct Aftermath {
     /// `ring`, `starburst`, `merger remnant` or `quiet`.
     pub label: String,
-    /// How long ago the naming mark was made, Gyr; none for a quiet galaxy.
-    pub since_gyr: Option<f64>,
-    /// The strongest live mark of each kind in `LABELS`, as it began.
+    /// The strongest live mark of each kind in `LABELS`, as it began and
+    /// dated; the first is the one that names the galaxy.
     pub marks: Vec<Mark>,
 }
 
-/// The label of a galaxy with these marks at `t_gyr`.
-pub fn read(marks: &[Mark], t_gyr: f64) -> Aftermath {
+/// The label of a galaxy with these marks at `at_s` after the Big Bang.
+pub fn read(marks: &[Mark], at_s: f64) -> Aftermath {
+    let left = |m: &Mark| m.strength_at(at_s / GYR_S);
     let mut out = Aftermath {
         label: "quiet".into(),
         ..Aftermath::default()
@@ -52,20 +53,19 @@ pub fn read(marks: &[Mark], t_gyr: f64) -> Aftermath {
         let best = marks
             .iter()
             .filter(|m| m.kind == kind)
-            .max_by(|a, b| a.strength_at(t_gyr).total_cmp(&b.strength_at(t_gyr)));
-        let Some(m) = best.filter(|m| m.strength_at(t_gyr) >= SEEN_STRENGTH) else {
+            .max_by(|a, b| left(a).total_cmp(&left(b)));
+        let Some(m) = best.filter(|m| left(m) >= SEEN_STRENGTH) else {
             continue;
         };
         if out.marks.is_empty() {
             out.label = label.into();
-            out.since_gyr = Some(t_gyr - m.began_gyr);
         }
         out.marks.push(m.clone());
     }
     out
 }
 
-/// A far galaxy's marks from the heavy members of its own tree.
+/// A far galaxy's marks up to `now_s` from the heavy members of its own tree.
 pub fn heavy_marks(
     c: &Cosmology,
     hs: &Haloes,
@@ -73,6 +73,7 @@ pub fn heavy_marks(
     op: &OrbitParams,
     rp: &ResponseParams,
     host: &Halo,
+    now_s: f64,
 ) -> Result<Vec<Mark>, String> {
     let unfed = crate::galaxy::evolve(c, gp, host);
     let mut tree = crate::assembly::tree(
@@ -87,7 +88,7 @@ pub fn heavy_marks(
     if tree.progenitors.is_empty() {
         return Ok(vec![]);
     }
-    let (_, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, unfed.now.t_gyr)?;
+    let (_, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, now_s / GYR_S)?;
     let arrivals = crate::feed::arrivals(&members);
     let fed = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
     Ok(fed.assembled.map_or(vec![], |a| a.marks))

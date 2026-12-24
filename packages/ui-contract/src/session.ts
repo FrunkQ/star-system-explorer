@@ -426,7 +426,7 @@ export interface ViewSession {
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk, o?: { light?: boolean; background?: boolean }): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
   /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), for its type picture. Asked in the
    * picture lane, behind everything a person waits on. Null when the kernel cannot say. */
-  galaxyAftermath?(address: string, at_gyr?: number): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
+  galaxyAftermath?(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -2157,9 +2157,9 @@ export class Session implements ViewSession {
     return { ok: true, chart: { ...r.chart, light: o.light === false ? null : await this.#lightOf(r.chart, ask.edits, !!o.background) } };
   }
 
-  async galaxyAftermath(address: string, at_gyr?: number): Promise<import("./galaxy.ts").GalaxyAftermath | null> {
+  async galaxyAftermath(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null> {
     if (!this.#mayChart()) return null;
-    const r = await this.#node("galaxy_aftermath", { address, ...(at_gyr === undefined ? {} : { at_gyr }) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_aftermath_read", aftermath: (r as unknown as { aftermath?: import("./galaxy.ts").GalaxyAftermath }).aftermath ?? null }), true);
+    const r = await this.#node("galaxy_aftermath", { address }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_aftermath_read", aftermath: (r as unknown as { aftermath?: import("./galaxy.ts").GalaxyAftermath }).aftermath ?? null }), true);
     return r.aftermath;
   }
 

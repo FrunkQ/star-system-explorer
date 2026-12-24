@@ -16,7 +16,7 @@ fn the_far_label_is_the_full_one() {
         for i in 0..50 {
             let name = format!("a{i}");
             let f = fed(&w, "ge7b", mass, &name);
-            let now = f.galaxy.now.t_gyr;
+            let now = f.galaxy.now.t_gyr * crate::patch::GYR_S;
             let full = read(&f.galaxy.assembled.unwrap().marks, now);
             let hs = haloes(&w, "ge7b");
             let marks = heavy_marks(
@@ -26,6 +26,7 @@ fn the_far_label_is_the_full_one() {
                 &OrbitParams::default(),
                 &ResponseParams::default(),
                 &hs.median(mass, &name),
+                now,
             )
             .unwrap();
             let far = read(&marks, now);

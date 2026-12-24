@@ -318,7 +318,7 @@
   let aftermaths = $state.raw<Record<string, GalaxyAftermath>>({});
   function pictureOf(g: NearGalaxy): string {
     const a = aftermaths[g.address];
-    const aftermath = a?.marks.length ? a : null;
+    const aftermath = a?.marks.length ? { marks: a.marks, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
     const key = `${g.address}${aftermath ? " marked" : ""}`;
     let u = pictures.get(key);
     if (u) return u;
@@ -388,7 +388,7 @@
     const asks = asked
       .filter((g) => !untrack(() => aftermaths)[g.address])
       .map((g) => {
-        const w = s.want(`marks ${g.address}`, 0.01 * nearbyRadius(g, S, R, "real", 1), () => s.galaxyAftermath!(g.address, g.seen_at_gyr ?? undefined));
+        const w = s.want(`marks ${g.address}`, 0.01 * nearbyRadius(g, S, R, "real", 1), () => s.galaxyAftermath!(g.address));
         void w.answer.then((a) => {
           if (a) aftermaths = { ...aftermaths, [g.address]: a };
         });

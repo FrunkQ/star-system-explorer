@@ -235,10 +235,8 @@ export interface GalaxyMark {
 /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
 export interface GalaxyAftermath {
   address: string;
-  at_gyr: number;
   label: "ring" | "starburst" | "merger remnant" | "quiet";
-  /** How long ago the hit that names it was. */
-  since_gyr: number | null;
+  /** Each with its own date; the one that names the galaxy first. */
   marks: GalaxyMark[];
 }
 

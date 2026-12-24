@@ -2822,7 +2822,8 @@ pub enum Request {
     },
     /// GE7: what a far galaxy's last collisions left on it, for a small
     /// picture drawn by rule: a label (`ring`, `starburst`, `merger remnant`
-    /// or `quiet`), how long ago the naming hit was, and the marks to draw.
+    /// or `quiet`), and the marks to draw, the one that names it first,
+    /// each dated, so a picture of older light fades them to its own time.
     /// It follows only the heavy members of the galaxy's own merger tree, so
     /// it is quicker than its chart and says the same. Read only.
     #[op(
@@ -2834,10 +2835,6 @@ pub enum Request {
     GalaxyAftermath {
         /// `home`, or a galaxy's halo address.
         address: String,
-        /// When its light left it, Gyr after the Big Bang (its now if left out).
-        #[serde(default)]
-        #[ts(optional)]
-        at_gyr: Option<f64>,
     },
     /// UR2 (one render engine design, section 6): one node of the one scene,
     /// for the picture. Today a galaxy (`home`, or a halo address from
@@ -6825,7 +6822,7 @@ pub enum Response {
         #[ts(type = "unknown")]
         chart: serde_json::Value,
     },
-    /// `galaxy_aftermath`: `{address, at_gyr, label, since_gyr, marks}`
+    /// `galaxy_aftermath`: `{address, label, marks}`
     /// (GE7), each mark as in a galaxy chart's assembly.
     GalaxyAftermathRead {
         #[ts(type = "unknown")]

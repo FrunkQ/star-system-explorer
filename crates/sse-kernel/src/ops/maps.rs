@@ -60,30 +60,25 @@ impl Kernel {
             at_gyr,
             place_kpc,
             place_phi,
-            want: cosmos::GalaxyWant::Chart,
+            light_detail: None,
         })?;
         Ok(Response::GalaxyCharted { chart })
     }
 
     pub(crate) fn galaxy_aftermath(
         &mut self,
-        args::GalaxyAftermath { address, at_gyr }: args::GalaxyAftermath,
+        args::GalaxyAftermath { address }: args::GalaxyAftermath,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
         let (cell, halo) = galaxy_at(&address)?;
         let home = u.home();
-        let aftermath = cosmos::galaxy_chart(cosmos::GalaxyAsk {
-            cell,
-            home: &home,
-            edits: None,
+        let aftermath = cosmos::aftermath(&cosmos::GalaxyAt {
             seed: &u.seed,
             root: &u.root,
+            cell,
             halo: halo.as_deref(),
             mass_msun: None,
-            at_gyr,
-            place_kpc: None,
-            place_phi: None,
-            want: cosmos::GalaxyWant::Aftermath,
+            home: &home,
         })?;
         Ok(Response::GalaxyAftermathRead { aftermath })
     }
