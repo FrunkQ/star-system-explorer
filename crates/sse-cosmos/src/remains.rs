@@ -33,7 +33,7 @@
 //! them, each with the ages and metals of the galaxy it was born in.
 
 use crate::feed::Member;
-use crate::galaxy::GalaxyParams;
+use crate::galaxy::{GalaxyParams, GalaxyState};
 use crate::infall::{coast, Coast, Host, Leaving, OrbitParams, GYR};
 use crate::rings::RingParams;
 use serde::{Deserialize, Serialize};
@@ -176,6 +176,16 @@ impl Component {
     /// Stars lost by time `t`.
     pub fn lost_by(&self, t: f64) -> f64 {
         at_time(&self.lost, t)
+    }
+
+    /// The date `since` seconds after it fell in.
+    pub fn date(&self, since: f64) -> f64 {
+        self.fell_gyr + since / GYR
+    }
+
+    /// Seconds from its falling in to the date `t`.
+    pub fn since(&self, t: f64) -> f64 {
+        (t - self.date(0.0)) * GYR
     }
 }
 
@@ -737,6 +747,12 @@ struct Shapes {
     pieces: Vec<(usize, Piece)>,
 }
 
+impl Shapes {
+    fn is_at(&self, t: f64) -> bool {
+        self.t_gyr == t
+    }
+}
+
 /// The shapes worked out for the last few times (a draw reads one time
 /// thousands of times).
 #[derive(Debug, Default)]
@@ -849,7 +865,7 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
         let mut cloud = Cloud::new();
         // Too few to follow: taken off every strand, so none comes or goes
         // at a jump.
-        let since = (t - c.fell_gyr) * GYR;
+        let since = c.since(t);
         let faint = rp.min_stars_msun.max(FAINT * c.lost_by(t));
         for (k, b) in c.batches.iter().enumerate() {
             let out = b.out_by(since);
@@ -968,6 +984,97 @@ pub fn blobs(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) 
                     });
                 }
             }
+        }
+    }
+    out
+}
+
+/// One strand for all time, for a picture that plays: what any star on it
+/// needs to be placed at any moment. A star keeps its offset `q`; its orbit is
+/// the batch's own, `lam` times as large and as slow, so it is at
+/// `lam · orbit.at(dt / lam)`.
+#[derive(Clone, Debug)]
+pub struct Thread<'a> {
+    pub component: usize,
+    pub strand: usize,
+    /// `stream` or `shell`.
+    pub kind: &'static str,
+    pub batch: &'a Batch,
+    /// Offsets from the leading end to the trailing one: `q`, `lam`, and the
+    /// share of its stars with less.
+    pub stars_by: Vec<[f64; 3]>,
+    /// By time since its satellite fell in (seconds): stars on it (M☉), its
+    /// spread across over its distance out, and its depth over that spread.
+    pub then: Vec<[f64; 4]>,
+}
+
+/// Rows of `stars_by`, and of `then` while it leaves and after.
+const OFFSETS: usize = 33;
+const AGES: usize = 40;
+
+/// Every strand that ever holds more than `over` solar masses, up to `until`
+/// on the galaxy's clock.
+// plumbing: tabulates the laws `strand` lays beads by.
+pub fn threads<'a>(
+    comps: &'a [Component],
+    op: &OrbitParams,
+    rp: &RemainsParams,
+    now: &GalaxyState,
+    over: f64,
+) -> Vec<Thread<'a>> {
+    let laws = Laws::held();
+    let mut out = vec![];
+    for (component, c) in comps.iter().enumerate() {
+        let last = c.since(now.t_gyr);
+        for (strand, b) in c.batches.iter().enumerate() {
+            if b.starts_s >= last {
+                continue;
+            }
+            let row = |since: f64| {
+                let dt = (since - b.leaves_s).max(0.0);
+                let lost = c.lost_by(c.date(since));
+                let faint = rp.min_stars_msun.max(FAINT * lost);
+                let on = (b.out_by(since) * laws.crossings(b, dt).1 - faint).max(0.0);
+                let w = laws.width(b.scale, 1.0, dt, b.orbit.period_s) / WIDTH_IN_SPREADS;
+                [since, on, w, laws.depth(&b.orbit, dt)]
+            };
+            // Even steps while it leaves, then steps that lengthen with age.
+            let end = b.ends_s.min(last);
+            let mut then: Vec<[f64; 4]> = (0..=4)
+                .map(|k| row(b.starts_s + (end - b.starts_s) * k as f64 / 4.0))
+                .collect();
+            for k in 1..=AGES {
+                let u = k as f64 / AGES as f64;
+                let r = row(end + (last - end) * u * u);
+                then.push(r);
+                if r[1] <= 0.0 {
+                    break;
+                }
+            }
+            if then.iter().all(|r| r[1] <= over) {
+                continue;
+            }
+            let q1 = b.reach();
+            let below = |q: f64| laws.below(q, b.torn);
+            let (low, whole) = (below(-q1), (below(q1) - below(-q1)).max(1.0e-300));
+            let o = &b.orbit;
+            out.push(Thread {
+                component,
+                strand,
+                kind: if o.peri_kpc < op.shell_below * o.apo_kpc {
+                    "shell"
+                } else {
+                    "stream"
+                },
+                batch: b,
+                stars_by: (0..OFFSETS)
+                    .map(|k| {
+                        let q = q1 * (2.0 * k as f64 / (OFFSETS - 1) as f64 - 1.0);
+                        [q, laws.lambda(q, b.scale), (below(q) - low) / whole]
+                    })
+                    .collect(),
+                then,
+            });
         }
     }
     out
@@ -1110,7 +1217,7 @@ impl Cache {
             return vec![];
         }
         let mut at = self.at.borrow_mut();
-        let k = match at.iter().position(|s| s.t_gyr == t) {
+        let k = match at.iter().position(|s| s.is_at(t)) {
             Some(k) => k,
             None => {
                 at.insert(0, shapes(comps, op, rp, t));
@@ -1145,7 +1252,7 @@ impl Cache {
     ) -> &'static str {
         let _ = self.densities(comps, op, rp, x, t);
         let at = self.at.borrow();
-        let Some(sh) = at.iter().find(|s| s.t_gyr == t) else {
+        let Some(sh) = at.iter().find(|s| s.is_at(t)) else {
             return "mixed remains";
         };
         let mut held = [("stream", 0.0), ("shell", 0.0), ("mixed remains", 0.0)];

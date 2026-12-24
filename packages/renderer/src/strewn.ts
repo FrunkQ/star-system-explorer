@@ -161,3 +161,34 @@ export function strew(rows: readonly (readonly number[])[], n: number, seed: num
   }
   return out;
 }
+
+/** A dwarf galaxy's smooth light as round Gaussians: each one's width in half-light radii, and its share. Together they
+ * follow the exponential profile dwarfs have (exp(-1.678 r), half the light inside 1) to about 8 per cent out to four of
+ * them: our own fit. Two were not enough: exposed long, they showed as two rings. */
+const DWARF = [[0.15, 0.01], [0.35, 0.13], [0.7, 0.325], [1.2, 0.535]] as const;
+/** How many of its stars show as grains, the share of its light in them, and their width in half-light radii: our own
+ * choice, fainter against the whole than a stream's, whose stars stand on nothing. */
+const DWARF_GRAINS = 240;
+const DWARF_IN_GRAINS = 0.15;
+const DWARF_GRAIN: number = 0.03;
+/** How flat a dwarf is: its height over its width. */
+export const FLAT = 0.7;
+/** The lights of one dwarf, always as many (multi-exposure.ts `wholeDwarfs` adds them up again). */
+export const DWARF_LIGHTS = DWARF.length + DWARF_GRAINS;
+
+/** A whole dwarf's lights: places and widths in half-light radii, shares of its light that come to 1. The smooth ones
+ * first, then its grains, keyed, strewn as the smooth light lies and with the streams' own spread of brightness. */
+export function dwarfLights(seed: number): { at: [number, number, number]; size: number; share: number; grain: boolean }[] {
+  const out = DWARF.map(([size, share]) => ({ at: [0, 0, 0] as [number, number, number], size: size as number, share: (1 - DWARF_IN_GRAINS) * share, grain: false }));
+  const w = Array.from({ length: DWARF_GRAINS }, (_, q) => 1 / (1 - (1 - 1 / STREWN.range) * keyed01(seed, q, 4)));
+  const sum = w.reduce((a, v) => a + v, 0);
+  for (let q = 0; q < DWARF_GRAINS; q++) {
+    let u = keyed01(seed, q, 0);
+    const wide = (DWARF.find(([, share]) => (u -= share) < 0) ?? DWARF.at(-1)!)[0];
+    const r = wide * Math.sqrt(-2 * Math.log(1 - 0.999 * keyed01(seed, q, 1)));
+    const a = 2 * Math.PI * keyed01(seed, q, 2);
+    const h = Math.sqrt(-2 * Math.log(1 - 0.999 * keyed01(seed, q, 3))) * Math.cos(2 * Math.PI * keyed01(seed, q, 5));
+    out.push({ at: [r * Math.cos(a), r * Math.sin(a), FLAT * wide * h], size: DWARF_GRAIN, share: (DWARF_IN_GRAINS * w[q]!) / sum, grain: true });
+  }
+  return out;
+}

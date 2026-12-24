@@ -419,6 +419,77 @@ pub(crate) fn satellite_tracks(
     tracks.collect()
 }
 
+/// GE3b: a galaxy's satellites and what they lost, for all its time: each
+/// satellite's path, and each strand's own orbit with the tables that place
+/// its stars. Dates are whole seconds from the origin; lengths kpc and speeds
+/// kpc a second, in the host's frame.
+// plumbing: reads the followed orbits and the strands' tables.
+pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> serde_json::Value {
+    let gyr = sse_cosmos::infall::GYR;
+    let Some(asm) = &g.assembled else {
+        return serde_json::json!({ "satellites": [], "strands": [], "least_kpc": 0.0 });
+    };
+    // Place and speed, four figures each.
+    let six = |(x, v): ([f64; 3], [f64; 3])| {
+        let v = v.map(|c| c / gyr);
+        [x[0], x[1], x[2], v[0], v[1], v[2]].map(four_figures)
+    };
+    let whole = asm.satellites.iter().filter_map(|s| {
+        let f = &s.fate;
+        let stars = s.births.iter().map(|b| b.stars).sum::<f64>();
+        let fell = f.track.first()?.0;
+        let (end, fate) = f.ended();
+        if stars <= over {
+            return None;
+        }
+        let last = end - 1.0e-9;
+        let times = f.path.iter().map(|p| p.0).filter(|t| *t < last);
+        let path = times.chain([last]).filter_map(|t| {
+            let kept = s.at(t)?.1;
+            let m = six(f.motion_at(t)?);
+            Some((seconds(t), m, four_figures(kept)))
+        });
+        let path: Vec<_> = path.collect();
+        Some(serde_json::json!({
+            "address": s.from, "fate": fate, "fell_s": seconds(fell),
+            "ends_s": seconds(end), "half_kpc": s.half_kpc, "stars_msun": stars, "path": path,
+        }))
+    });
+    let whole: Vec<_> = whole.collect();
+    let Some((op, rp)) = &asm.shapes_with else {
+        return serde_json::json!({ "satellites": whole, "strands": [], "least_kpc": 0.0 });
+    };
+    let threads = sse_cosmos::remains::threads(&asm.components, op, rp, &g.now, over);
+    let strands = threads.iter().map(|h| {
+        let c = &asm.components[h.component];
+        let date = |since: f64| seconds(c.date(since));
+        let (axis, turn, lap) = h.batch.orbit.table();
+        let then: Vec<_> = h
+            .then
+            .iter()
+            .map(|r| (date(r[0]), [r[1], r[2], r[3]].map(four_figures)))
+            .collect();
+        let before: Vec<_> = h
+            .batch
+            .before
+            .iter()
+            .map(|b| (date(b.0), b.1.map(four_figures)))
+            .collect();
+        serde_json::json!({
+            "from": c.from, "strand": h.strand, "kind": h.kind,
+            "leaves_s": date(h.batch.leaves_s), "period_s": h.batch.orbit.period_s,
+            "axis": axis, "turn": turn,
+            "lap": lap.iter().map(|m| six(*m)).collect::<Vec<_>>(),
+            "before": before, "stars_by": h.stars_by, "then": then,
+        })
+    });
+    serde_json::json!({
+        "satellites": whole,
+        "strands": strands.collect::<Vec<_>>(),
+        "least_kpc": rp.min_width_kpc,
+    })
+}
+
 /// The galaxy's node: its summary light and, at detail 1, its parts.
 pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
     let table = crate::systems::light_table();
