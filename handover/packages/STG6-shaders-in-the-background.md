@@ -18,8 +18,8 @@ of True stopped every other tab as well as the app.
   only queues there) and WebGL2 without the extension.
 - A frame at rest that waits for a program is held, not counted as a move (`RestClock.held`), and a new bake keeps its
   material. Without that Jupiter's globe rebuilt its programs without end.
-- A world not yet seen whole stays a plain ball until its surface, cloud decks and air are all ready; its ground alone is
-  a wrong picture of it. The ground keeps the last picture while a piece of itself is missing, so there are no holes.
+- A world is a plain ball, bare, until its ground is ready, then its ground, and its clouds and air as each is ready. The
+  clouds' shadow waits for the clouds: alone it only darkens the ground. The ground keeps the last picture while a piece of itself is missing, so there are no holes.
 - Two bakes asked for the same shaders again for each world, in line: a world's face (`texture-ladder-gpu.ts`, a pair a
   bake) and a giant's folds (`stirred-folds-gpu.ts`, one a read age, 1,400 lines). Each now has one material, and a bake
   changes the textures and numbers it reads.
