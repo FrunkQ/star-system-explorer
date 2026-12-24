@@ -10,7 +10,7 @@ use crate::rings::RingParams;
 use crate::tails::{meetings, Meeting, Sheet, TailParams};
 use sse_core::math as m;
 
-fn grown(w: &World, mass: f64, name: &str) -> Galaxy {
+pub(crate) fn grown(w: &World, mass: f64, name: &str) -> Galaxy {
     let hs = haloes(w, "tails");
     let h = hs.median(mass, name);
     let gp = GalaxyParams::default();
@@ -23,7 +23,7 @@ fn grown(w: &World, mass: f64, name: &str) -> Galaxy {
     heavy(&w.c, &hs, &gp, &op, &rp, with, &h, now).unwrap()
 }
 
-fn settings() -> TailParams {
+pub(crate) fn settings() -> TailParams {
     (*sse_physics::read::<TailParams>()).clone()
 }
 
@@ -37,7 +37,7 @@ const TAILED: [(&str, f64); 4] = [
 ];
 
 /// Those, grown once for all the tests here.
-fn tailed() -> &'static [(&'static str, Galaxy)] {
+pub(crate) fn tailed() -> &'static [(&'static str, Galaxy)] {
     static KEPT: std::sync::OnceLock<Vec<(&str, Galaxy)>> = std::sync::OnceLock::new();
     KEPT.get_or_init(|| {
         let w = world();

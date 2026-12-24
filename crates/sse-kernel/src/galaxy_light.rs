@@ -516,41 +516,61 @@ pub(crate) fn tails(
     let told = meetings.iter().map(|mt| {
         let s = &asm.satellites[mt.with];
         let comp = asm.components.iter().find(|c| c.from == s.from);
-        let discs = mt.sheets.iter().map(|d| {
-            let path = |p: &Vec<(usize, sse_cosmos::infall::Motion)>| {
-                let row = |r: &(usize, sse_cosmos::infall::Motion)| {
+        let discs =
+            mt.sheets.iter().map(|d| {
+                let path = |p: &Vec<(usize, sse_cosmos::infall::Motion)>| {
+                    let row = |r: &(usize, sse_cosmos::infall::Motion)| {
+                        let ([x, y, z], v) = r.1;
+                        let [u, v, w] = v.map(|c| c / gyr);
+                        let [x, y, z, u, v, w] = [x, y, z, u, v, w].map(four_figures);
+                        (r.0, x, y, z, u, v, w)
+                    };
+                    p.iter().map(row).collect::<Vec<_>>()
+                };
+                let made = sse_cosmos::tail_dwarfs::dwarfs(g, mt, d, tp);
+                let dwarfs = made.iter().map(|w| {
+                let row = |r: &(f64, sse_cosmos::infall::Motion)| {
                     let ([x, y, z], v) = r.1;
                     let [u, v, w] = v.map(|c| c / gyr);
                     let [x, y, z, u, v, w] = [x, y, z, u, v, w].map(four_figures);
-                    (r.0, x, y, z, u, v, w)
+                    (seconds(r.0), x, y, z, u, v, w)
                 };
-                p.iter().map(row).collect::<Vec<_>>()
-            };
-            let mut out = serde_json::json!({
-                "of": if d.arriving { "arriving" } else { "host" },
-                "spin": d.spin.map(four_figures), "prograde": four_figures(d.prograde),
-                "from_s": seconds(d.from), "to_s": seconds(d.to()),
-                "tick_s": (seconds(d.to()) - seconds(d.from)) as f64 / d.ticks as f64,
-                "rings_kpc": d.radii.iter().map(|r| four_figures(*r)).collect::<Vec<_>>(),
-                "spokes": d.spokes, "depth_kpc": four_figures(d.depth_kpc),
-                "disc_msun": d.disc_msun.map(four_figures),
-                "holds_msun": d.holds().map(four_figures),
-                "thrown_msun": four_figures(d.thrown_msun()),
-                "each_msun": d.each.iter().map(|e| e.map(four_figures)).collect::<Vec<_>>(),
-                "thrown": d.thrown.iter().map(|t| u8::from(*t)).collect::<Vec<_>>(),
-                "paths": d.paths.iter().map(path).collect::<Vec<_>>(),
+                let takes = w.takes.iter().map(|(cell, [stars, gas])| (*cell, *stars, *gas));
+                serde_json::json!({
+                    "from_s": seconds(w.born), "to_s": seconds(w.to), "torn": w.torn,
+                    "gas_msun": four_figures(w.gas_msun), "stars_msun": four_figures(w.stars_msun),
+                    "uses_gas_s": tp.uses_gas_s, "reach_kpc": four_figures(w.settled_kpc),
+                    "takes": takes.collect::<Vec<_>>(),
+                    "path": w.path.iter().map(row).collect::<Vec<_>>(),
+                })
             });
-            if d.arriving {
-                let shares = d.shares(s, comp, SHARES);
-                let rows = shares.iter().map(|r| {
-                    let [body, strands, host] = [r.body, r.strands, r.host].map(four_figures);
-                    (seconds(r.t), body, strands, host)
+                let dwarfs = dwarfs.collect::<Vec<_>>();
+                let mut out = serde_json::json!({
+                    "of": if d.arriving { "arriving" } else { "host" },
+                    "spin": d.spin.map(four_figures), "prograde": four_figures(d.prograde),
+                    "from_s": seconds(d.from), "to_s": seconds(d.to()),
+                    "tick_s": (seconds(d.to()) - seconds(d.from)) as f64 / d.ticks as f64,
+                    "rings_kpc": d.radii.iter().map(|r| four_figures(*r)).collect::<Vec<_>>(),
+                    "spokes": d.spokes, "depth_kpc": four_figures(d.depth_kpc),
+                    "disc_msun": d.disc_msun.map(four_figures),
+                    "holds_msun": d.holds().map(four_figures),
+                    "thrown_msun": four_figures(d.thrown_msun()),
+                    "each_msun": d.each.iter().map(|e| e.map(four_figures)).collect::<Vec<_>>(),
+                    "thrown": d.thrown.iter().map(|t| u8::from(*t)).collect::<Vec<_>>(),
+                    "paths": d.paths.iter().map(path).collect::<Vec<_>>(),
+                    "dwarfs": dwarfs,
                 });
-                out["shares"] = serde_json::json!(rows.collect::<Vec<_>>());
-                out["strands"] = serde_json::json!(comp.map_or(vec![], |c| d.stands_for(c)));
-            }
-            out
-        });
+                if d.arriving {
+                    let shares = d.shares(s, comp, SHARES);
+                    let rows = shares.iter().map(|r| {
+                        let [body, strands, host] = [r.body, r.strands, r.host].map(four_figures);
+                        (seconds(r.t), body, strands, host)
+                    });
+                    out["shares"] = serde_json::json!(rows.collect::<Vec<_>>());
+                    out["strands"] = serde_json::json!(comp.map_or(vec![], |c| d.stands_for(c)));
+                }
+                out
+            });
         let (ended, fate) = s.fate.ended();
         serde_json::json!({
             "with": s.from, "fate": fate, "ends_s": seconds(ended),
