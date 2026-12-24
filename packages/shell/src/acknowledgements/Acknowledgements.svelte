@@ -5,7 +5,7 @@
   that sits in a flow opens back in the app (./?block=<id>).
 -->
 <script lang="ts">
-  import { safeHref } from "../../../ui-contract/src/safe-text.ts";
+  import { safeHref, sayNumber } from "../../../ui-contract/src/index.ts";
   import { themeCss, THEMES } from "../../../skins/chart-room/src/index.ts";
   import { loadPref } from "../prefs.ts";
   import { find, STATUS, STATUS_ORDER, type Checked, type Credits } from "./credits.ts";
@@ -35,7 +35,7 @@
   });
   const count = (s: Checked) => credits?.papers.filter((p) => p.status === s).length ?? 0;
   const about = $derived(block && credits ? credits.blocks[block] : undefined);
-  const n = (x: number) => x.toLocaleString("en-GB");
+  const n = (x: number) => sayNumber(x, 3, { decimals: 0 });
   function everything() {
     block = null;
     history.replaceState(null, "", location.pathname);
