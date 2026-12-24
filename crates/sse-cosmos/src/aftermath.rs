@@ -27,10 +27,10 @@ use sse_core::time::Instant as UniverseTime;
 pub const HEAVY_PSI: f64 = 0.03;
 
 /// A halo lighter than this as it fell in, solar masses, made too few stars
-/// (some ten million) for what is left of it to show from afar round any
+/// (under ten million) for what is left of it to show from afar round any
 /// host. The biggest galaxies turn little of their gas into stars, so round
 /// them a member far below `HEAVY_PSI` still shows (checked in the tests).
-pub const STARRY_MSUN: f64 = 1.5e10;
+pub const STARRY_MSUN: f64 = 8.0e9;
 
 /// A mark weaker than this does not name a galaxy.
 pub const SEEN_STRENGTH: f64 = 0.3;

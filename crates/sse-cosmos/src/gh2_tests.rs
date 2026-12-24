@@ -541,11 +541,14 @@ fn dwarfs_lose_mass_as_fast_as_simulated_ones() {
     }
 }
 
-/// Green and van den Bosch's loosened halo holds, inside its edge at infall,
-/// the share of its mass that is still bound: the fit's own check, at
-/// concentrations 5 to 20 and down to a hundredth left.
+/// A loosened halo holds, inside its edge at infall, the share of its mass
+/// that is still bound, and its fastest turning moves along the one track
+/// every stripped halo of the simulations takes: V / V0 = 2^0.4 y^0.65
+/// (1 + y^2)^-0.4 with y = r / r0 (Errani and Navarro 2021,
+/// doi:10.1093/mnras/stab1215, eq. 4). So it grows denser as it shrinks,
+/// (V / r)^2, and can come to hold against the pull it is in.
 #[test]
-fn a_loosened_halo_holds_what_is_bound() {
+fn a_loosened_halo_follows_the_simulated_track() {
     let op = OrbitParams::default();
     for c in [5.0, 10.0, 20.0] {
         let b = Body {
@@ -559,16 +562,83 @@ fn a_loosened_halo_holds_what_is_bound() {
             grip: None,
         };
         let l = Loosened::new(&b, 1.0e10, &op);
-        for left in [1.0, 0.7, 0.5, 0.2, 0.1, 0.03, 0.01] {
-            // Read without the cap at what is bound, which would hide a miss.
-            let x = c;
-            let whole = l.share_of(x, left);
-            assert!((whole / left - 1.0).abs() < 0.13, "{c} {left}: {whole}");
-            // Its middle thins too, and never thickens.
-            assert!(l.share_of(0.1, left) <= 1.0 + 1.0e-12);
+        // Where a circular orbit in it is fastest, and that speed squared.
+        let peak = |left: f64| {
+            (0..1200)
+                .map(|i| m::exp(-6.0 + 0.0075 * i as f64))
+                .map(|x| (x, nfw_mu(x) * l.share_of(x, left) / x))
+                .fold((0.0, 0.0), |a, p| if p.1 > a.1 { p } else { a })
+        };
+        let (r0, v0) = peak(1.0);
+        let mut dense = 0.0;
+        for left in [0.7, 0.5, 0.2, 0.1, 0.03, 0.01, 0.003] {
+            assert!((l.share_of(c, left) / left - 1.0).abs() < 1.0e-9);
+            let (r, v) = peak(left);
+            let (y, v) = (r / r0, m::sqrt(v / v0));
+            let track = m::pow(2.0, 0.4) * m::pow(y, 0.65) / m::pow(1.0 + y * y, 0.4);
+            assert!((v / track - 1.0).abs() < 0.06, "{c} {left}: {v} {track}");
+            assert!(v / y > dense, "{c} {left}");
+            dense = v / y;
         }
-        assert!(l.share_of(0.1, 0.1) < 0.75 && l.share_of(0.1, 1.0) == 1.0);
     }
+}
+
+/// Heavy haloes against particle runs of whole mergers: a halo of `share` of
+/// its host's mass, let in at the host's edge with the energy of a circle
+/// there, has lost its circling to a twentieth after
+/// 0.216 s^-1.3 / ln(1 + 1/s) e^(1.9 round) of the host's crossing times
+/// r200 / v200 (Boylan-Kolchin, Ma and Quataert 2008,
+/// doi:10.1111/j.1365-2966.2007.12530.x, eqs. 5 and 6, fitted to shares of
+/// 0.025 to 0.3). Below about a twentieth ours are stripped faster than they
+/// sink and stay out there; see the fudge row.
+#[test]
+fn heavy_haloes_sink_as_fast_as_simulated_ones() {
+    let mut op = OrbitParams::default();
+    op.merge_radius_frac = 0.0;
+    op.disrupt_below = 0.0;
+    let c = 8.5;
+    let (mut host, edge) = still_host(1.0e12, c);
+    let rs = edge / c;
+    let middle = 1.0e12 / (4.0 * m::PI * rs * rs * rs * nfw_mu(c));
+    let radii = host.radii.clone();
+    let s = &mut host.slices[0];
+    for (i, r) in radii.iter().enumerate() {
+        let x = r / rs;
+        s.rho[i] = middle / (x * (1.0 + x) * (1.0 + x));
+        s.sigma[i] = m::sqrt(s.pull[i] * r / 2.0);
+    }
+    let v_c = m::sqrt(host.g * 1.0e12 / edge);
+    let cross = edge / v_c;
+    let mut sum = 0.0;
+    for share in [0.1, 0.2, 0.3] {
+        for round in [0.33, 0.46, 0.65, 0.8] {
+            let theirs =
+                0.216 * m::pow(share, -1.3) / m::ln(1.0 + 1.0 / share) * m::exp(1.9 * round);
+            let b = Body {
+                address: "heavy".into(),
+                t_infall_gyr: 0.0,
+                mass_msun: share * 1.0e12,
+                // Lighter haloes are the closer packed (Dutton and Maccio 2014).
+                concentration: c * m::pow(share, -0.1),
+                r200_kpc: edge * m::cbrt(share),
+                pos_kpc: [edge, 0.0, 0.0],
+                vel_kpc_gyr: [-v_c * m::sqrt(1.0 - round * round), round * v_c, 0.0],
+                grip: None,
+            };
+            let f = follow(&host, &b, 3.0 * theirs * cross, &op);
+            let ours = f
+                .path
+                .iter()
+                .zip(&f.path_v)
+                .find(|((_, x), v)| (x[0] * v[1] - x[1] * v[0]).abs() < 0.05 * round * edge * v_c)
+                .map(|((t, _), _)| (t / cross, f.bound_mass_at(*t)));
+            eprintln!("{share} {round}: ours {ours:.2?}, simulated {theirs:.2}");
+            let off = m::ln(ours.expect("it sinks").0 / theirs);
+            assert!(off.abs() < 0.35, "{share} {round}: {off}");
+            sum += off;
+        }
+    }
+    assert!((sum / 12.0).abs() < 0.15, "{sum}");
 }
 
 /// A jolt as great as the whole binding energy frees a fifth of a halo, ten

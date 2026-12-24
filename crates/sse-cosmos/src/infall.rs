@@ -85,16 +85,25 @@ pub struct OrbitParams {
     /// Tidal stripping rate: this share of the mass outside the tidal radius
     /// goes in each of the host's dynamical times where the satellite is,
     /// √(3π / 16 G ρ̄). A fitted number (fudge F46): 1.0 follows the N-body
-    /// dwarfs of van den Bosch et al. 2018 (doi:10.1093/mnras/stx2956, Table
-    /// 1) to a tenth, on orbits of every roundness; 0.55 (SatGen) leaves them
+    /// dwarfs of van den Bosch et al. 2018 (doi:10.1093/mnras/stx2956,
+    /// Table 1) to a tenth, on orbits of every roundness; 0.55 (SatGen) leaves them
     /// half as much again too heavy.
     pub strip_alpha: f64,
-    /// How a stripped halo loosens, [`Loosened`] (Green and van den Bosch
-    /// 2019's fit to simulated haloes): a1 to a4 for how far its middle
-    /// thins, b1 to b6 for the radius it is cut at, c0 to c4 for how sharply.
-    pub loosen_middle: [f64; 4],
-    pub loosen_radius: [f64; 6],
-    pub loosen_edge: [f64; 5],
+    /// How much a stripped halo's middle thins, [`Loosened`]: the power κ of
+    /// (1 + r_s / r_cut) it is divided by (Errani and Navarro 2021's fit to
+    /// simulated haloes).
+    pub loosen: f64,
+    /// The drag over Chandrasekhar's with a Coulomb logarithm of ln(1 + M/m), M
+    /// the host's mass inside the body's distance. A fitted number (fudge
+    /// F46): 1.2 brings haloes of a tenth to three tenths of their host's
+    /// mass to the middle when particle runs of whole mergers do
+    /// (Boylan-Kolchin, Ma and Quataert 2008,
+    /// doi:10.1111/j.1365-2966.2007.12530.x).
+    pub drag: f64,
+    /// How much of what came loose over the last orbit still counts in the
+    /// drag: it goes along with the body and adds to its wake. Half (Fellhauer
+    /// and Lin 2007's particle runs, doi:10.1111/j.1365-2966.2006.11308.x).
+    pub debris_drags: f64,
     /// For a body with no stellar scale only (GH4 strips stars by the tidal
     /// radius over the galaxy's own scale): stars start to leave once the
     /// bound dark matter falls below this share of its infall mass
@@ -135,9 +144,9 @@ impl Default for OrbitParams {
             table_points: 96,
             table_kpc: [0.05, 2000.0],
             strip_alpha: 1.0,
-            loosen_middle: [0.338, 0.0, 0.157, 1.337],
-            loosen_radius: [0.448, 0.272, -0.199, 0.011, -1.119, 0.093],
-            loosen_edge: [2.779, -0.035, -0.337, -0.099, 0.415],
+            loosen: 0.3,
+            drag: 1.2,
+            debris_drags: 0.5,
             stars_leave_below: 0.1,
             disrupt_below: 1.0e-3,
             jolt: [7.5, 0.69],
@@ -481,64 +490,62 @@ fn nfw_mu(x: f64) -> f64 {
 
 /// The mass inside a radius of a halo that has lost part of its own. A
 /// stripped halo settles again with its density cut by
-/// H(x) = f_t / (1 + (x (c − x_t) / (c x_t))^δ), x = r / r_s at infall, where
-/// f_t, x_t and δ follow from the share still bound and its concentration
-/// alone, whatever its orbit (Green and van den Bosch 2019,
-/// doi:10.1093/mnras/stz2767, eqs. 5 to 8). Read from a table of its own,
-/// built once at infall.
+/// e^(−r / r_cut) / (1 + r_s / r_cut)^κ, one curve for every orbit, whatever
+/// it lost (Errani and Navarro 2021, doi:10.1093/mnras/stab1215). It shrinks
+/// faster than it thins, so what is left grows denser as it loses more and
+/// at last holds against the pull it is in: a cusp is never wholly undone by
+/// a steady tide (the same, and Errani et al. 2022,
+/// doi:10.1093/mnras/stac476). Read from a table of its own, built once at
+/// infall.
 struct Loosened {
     /// Its mass (its stars left out) and scale radius at infall, and the NFW
     /// sum to its edge.
     m0: f64,
     rs: f64,
     mu_c: f64,
+    /// The share still bound at each place of the cut, least first, up to
+    /// the whole halo.
+    bound: Vec<f64>,
     /// Mass inside a radius over what was inside it at infall: a row of
-    /// radii for each bound share, both evenly spaced in the logarithm.
+    /// radii, evenly spaced in the logarithm, for each of `bound`.
     ratio: Vec<f64>,
 }
 
-/// The table's ends, as logarithms, and its points: the bound share from a
-/// ten-thousandth to one, the radius from a thousandth to sixty times r_s.
-const BOUND_FROM: f64 = -9.210_340_371_976_182;
-const BOUND_N: usize = 33;
+/// The table's ends, as logarithms, and its points: the cut from a hundredth
+/// to three hundred times r_s, the radius from a thousandth to sixty times.
+const CUT_FROM: f64 = -4.605_170_185_988_091;
+const CUT_TO: f64 = 5.703_782_474_656_201;
+const CUT_N: usize = 32;
 const OUT_FROM: f64 = -6.907_755_278_982_137;
 const OUT_TO: f64 = 4.094_344_562_222_1;
 const OUT_N: usize = 64;
 
+/// The place of `ln_x` between the table's radii, and how far to the next.
+// plumbing: finding a place in a table.
+fn out_at(ln_x: f64) -> (usize, f64) {
+    let u = ((ln_x - OUT_FROM) / (OUT_TO - OUT_FROM)).clamp(0.0, 1.0) * (OUT_N - 1) as f64;
+    let i = (m::floor(u) as usize).min(OUT_N - 2);
+    (i, u - i as f64)
+}
+
 impl Loosened {
     fn new(b: &Body, m0: f64, op: &OrbitParams) -> Loosened {
         let c = b.concentration.max(1.0e-3);
-        let (q, ln_c) = (m::ln(c / 10.0), m::ln(c));
-        let ([a1, a2, a3, a4], [b1, b2, b3, b4, b5, b6], [c0, c1, c2, c3, c4]) =
-            (op.loosen_middle, op.loosen_radius, op.loosen_edge);
         let step = (OUT_TO - OUT_FROM) / (OUT_N - 1) as f64;
-        let mut ratio = Vec::with_capacity(BOUND_N * OUT_N);
-        for j in 0..BOUND_N {
-            // The last row is the whole halo: nothing has gone.
-            let ln_f = BOUND_FROM * (1.0 - j as f64 / (BOUND_N - 1) as f64);
-            let gone = 1.0 - m::exp(ln_f);
-            let ln_ft = a1 * m::exp(a2 * q) * ln_f + a3 * m::pow(gone, a4) * ln_c;
-            let ln_xt = ln_c
-                + b1 * m::exp(b2 * q) * ln_f
-                + b3 * m::pow(gone, b4) * ln_c
-                + b5 * m::exp(b6 * q) * gone;
-            let sharp = c0 * m::exp(c1 * m::exp(c2 * q) * ln_f + c3 * m::pow(gone, c4) * ln_c);
-            let (ft, xt) = (m::exp(ln_ft), m::exp(ln_xt).min(c));
-            let ln_cut = if xt < c {
-                m::ln((c - xt) / (c * xt))
-            } else {
-                f64::NEG_INFINITY
-            };
-            let thin = |ln_x: f64| ft / (1.0 + m::exp(sharp * (ln_x + ln_cut)));
+        let (edge, over) = out_at(m::ln(c));
+        let mut bound = Vec::with_capacity(CUT_N + 1);
+        let mut ratio = Vec::with_capacity((CUT_N + 1) * OUT_N);
+        for j in 0..CUT_N {
+            let cut = m::exp(CUT_FROM + (CUT_TO - CUT_FROM) * j as f64 / (CUT_N - 1) as f64);
+            let thin = m::pow(1.0 + 1.0 / cut, -op.loosen);
             // ∫ H x / (1 + x)² dx and the same without H, trapezium in ln x;
             // inside the first point both go as x².
             let mut last = (0.0, 0.0);
             let (mut now, mut then) = (0.0, 0.0);
             for i in 0..OUT_N {
-                let ln_x = OUT_FROM + step * i as f64;
-                let x = m::exp(ln_x);
+                let x = m::exp(OUT_FROM + step * i as f64);
                 let was = x * x / ((1.0 + x) * (1.0 + x));
-                let is = was * thin(ln_x);
+                let is = was * thin * m::exp(-x / cut);
                 if i == 0 {
                     (now, then) = (0.5 * is, 0.5 * was);
                 } else {
@@ -548,11 +555,17 @@ impl Loosened {
                 last = (is, was);
                 ratio.push(now / then);
             }
+            let row = &ratio[j * OUT_N..];
+            bound.push(row[edge] + over * (row[edge + 1] - row[edge]));
         }
+        // Nothing lost yet.
+        bound.push(1.0);
+        ratio.resize((CUT_N + 1) * OUT_N, 1.0);
         Loosened {
             m0,
             rs: b.r200_kpc / c,
             mu_c: nfw_mu(b.concentration),
+            bound,
             ratio,
         }
     }
@@ -560,13 +573,10 @@ impl Loosened {
     /// What is inside `x` scale radii over what was at infall, when `bound`
     /// of its mass is left.
     fn share_of(&self, x: f64, bound: f64) -> f64 {
-        let at = |ln: f64, from: f64, to: f64, n: usize| {
-            let u = ((ln - from) / (to - from)).clamp(0.0, 1.0) * (n - 1) as f64;
-            let i = (m::floor(u) as usize).min(n - 2);
-            (i, u - i as f64)
-        };
-        let (j, w) = at(m::ln(bound.max(1.0e-300)), BOUND_FROM, 0.0, BOUND_N);
-        let (i, f) = at(m::ln(x.max(1.0e-300)), OUT_FROM, OUT_TO, OUT_N);
+        let j = self.bound.partition_point(|b| *b <= bound).clamp(1, CUT_N) - 1;
+        let (from, to) = (self.bound[j], self.bound[j + 1]);
+        let w = ((bound - from) / (to - from)).clamp(0.0, 1.0);
+        let (i, f) = out_at(m::ln(x.max(1.0e-300)));
         let row = |j: usize| {
             let k = j * OUT_N + i;
             self.ratio[k] + f * (self.ratio[k + 1] - self.ratio[k])
@@ -1088,6 +1098,8 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
     let mut batch = Leaving::default();
     let mut fastest = 0.0;
     let mut k_last = 1.0;
+    // What has come loose in about the last orbit and still goes along with it.
+    let mut near = 0.0;
     let mut next_path = t + op.path_gyr;
     let mut passes: Vec<Pass> = vec![];
     let kms_k = kms();
@@ -1165,7 +1177,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         if processes && bound {
             let s = m::sqrt(dot(v, v)).max(1.0e-9);
             let xx = s / (std::f64::consts::SQRT_2 * h.sigma.max(1.0e-9));
-            let ln_l = m::ln(1.0 + h.mass / mass.max(1.0));
+            let ln_l = op.drag * m::ln(1.0 + h.mass / mass.max(1.0));
             let k = 4.0 * m::PI * g * g * mass * h.rho * ln_l * drag.at(xx) / (s * s * s);
             a[0] -= k * v[0];
             a[1] -= k * v[1];
@@ -1211,7 +1223,7 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
         steps += 1;
         // The host here is read once a step, at the new position (the drag
         // uses the half-kicked speed, as kick-drift-kick does).
-        let (a_new, here) = accel(x, v, t, mass, bound);
+        let (a_new, here) = accel(x, v, t, mass + op.debris_drags * near, bound);
         a = a_new;
         for k in 0..3 {
             v[k] += 0.5 * h * a[k];
@@ -1254,10 +1266,12 @@ pub fn follow_with(host: &Host, b: &Body, t_to: f64, op: &OrbitParams, processes
             let gone = (op.strip_alpha * h / t_dyn).min(1.0);
             let (dark_in, held_in) = (halo.inside(rt, dark), within(rt).min(held));
             inside_rt = dark_in + stars0 * held_in;
+            let had = dark + stars0 * held;
             dark -= (dark - dark_in).max(0.0) * gone;
             if star_scale.is_some() {
                 held -= (held - held_in) * gone;
             }
+            near = near * m::exp(-0.25 * h / t_dyn) + had - (dark + stars0 * held);
             // A pass through the disc (impulsive heating, design 7.3).
             let big_r = m::sqrt(x[0] * x[0] + x[1] * x[1]);
             if z_before * x[2] < 0.0 && big_r < op.disc_reach * here.disc_kpc {
