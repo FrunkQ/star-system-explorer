@@ -83,7 +83,7 @@ Alpha, live at [v4.starsystemx.com](https://v4.starsystemx.com). Star System Exp
   phones) beside illustrative 2D and wireframe views; one command door the screens, tests and agents use.
 - Part way: the one collapse engine is built but only stars use it so far (haloes, galaxies, systems, belts,
   landforms, caves and rocks still have their own code); the one time axis in seconds is built but many records still
-  count in years; about a thousand physics laws are still written in Rust rather than as blocks. Shrink-only ledgers
+  count in years; over 400 physics blocks exist as editable formulas, and the ledger `handover/packages/rust-laws.txt` lists about 950 Rust functions (many of them small helper sums, so not 950 blocks to write) whose physics still runs outside a block and is being moved in area by area. Shrink-only ledgers
   in CI keep each old way from growing while it is moved.
 - Not yet: the final interface (the screens are working layouts), and waiting on a view to settle from the command
   door.
