@@ -311,9 +311,9 @@ impl Host {
         self.g
     }
 
-    /// The host at radius `r` (kpc) and time `t` (Gyr), linear in ln r
-    /// within a slice and in time between slices.
-    pub fn at(&self, t: f64, r: f64) -> Here {
+    /// The slices either side of `t` and how far it is from one to the other.
+    // plumbing: finding a place in a table.
+    fn about(&self, t: f64) -> (&Slice, &Slice, f64) {
         let ss = &self.slices;
         let j = ss
             .partition_point(|s| s.t_gyr <= t)
@@ -323,11 +323,24 @@ impl Host {
         } else {
             (&ss[j - 1], &ss[j])
         };
-        let w = if b.t_gyr > a.t_gyr {
-            ((t - a.t_gyr) / (b.t_gyr - a.t_gyr)).clamp(0.0, 1.0)
+        let (from, to) = (a.t_gyr, b.t_gyr);
+        let w = if to > from {
+            ((t - from) / (to - from)).clamp(0.0, 1.0)
         } else {
             0.0
         };
+        (a, b, w)
+    }
+
+    /// The date of its last slice, on the galaxy's clock.
+    pub fn last(&self) -> f64 {
+        self.slices.last().map_or(0.0, |s| s.t_gyr)
+    }
+
+    /// The host at radius `r` (kpc) and time `t` (Gyr), linear in ln r
+    /// within a slice and in time between slices.
+    pub fn at(&self, t: f64, r: f64) -> Here {
+        let (a, b, w) = self.about(t);
         let x = ((m::ln(r.max(1.0e-9)) - self.l0) / self.dl).clamp(0.0, (self.n - 1) as f64);
         let i = (m::floor(x) as usize).min(self.n - 2);
         let f = x - i as f64;
@@ -375,6 +388,26 @@ impl Host {
             disc_msun: mix(a.disc_msun, b.disc_msun),
             disc_kpc: mix(a.disc_kpc, b.disc_kpc),
         }
+    }
+}
+
+impl Host {
+    /// The pull (kpc/Gyr²) and the mass inside (solar masses) alone, for the
+    /// many test bodies of a disc pulled apart (`tails`): linear in ln r
+    /// between the table's points and in time between slices.
+    // plumbing: reading a table.
+    pub fn pull_at(&self, t: f64, r: f64) -> (f64, f64) {
+        let (a, b, w) = self.about(t);
+        let x = ((m::ln(r.max(1.0e-9)) - self.l0) / self.dl).clamp(0.0, (self.n - 1) as f64);
+        let i = (x as usize).min(self.n - 2);
+        let f = x - i as f64;
+        let mix = |p: &[f64], q: &[f64]| {
+            let (p, q) = (p[i] + f * (p[i + 1] - p[i]), q[i] + f * (q[i + 1] - q[i]));
+            p + w * (q - p)
+        };
+        // Inside the table's first point the mass is even, as in `at`.
+        let k = (r / self.radii[0]).min(1.0);
+        (mix(&a.pull, &b.pull) * k, mix(&a.mass, &b.mass) * k * k * k)
     }
 }
 
@@ -721,7 +754,7 @@ pub type Motion = ([f64; 3], [f64; 3]);
 
 /// Between two points of a path with their speeds (cubic Hermite).
 // plumbing: interpolation.
-fn between(a: (f64, Motion), b: (f64, Motion), t: f64) -> Motion {
+pub(crate) fn between(a: (f64, Motion), b: (f64, Motion), t: f64) -> Motion {
     let h = b.0 - a.0;
     if h <= 0.0 {
         return a.1;
@@ -958,6 +991,13 @@ pub struct Pass {
     /// orbit there over the body's own.
     pub inner_share: f64,
     pub slowness: f64,
+}
+
+impl Pass {
+    /// When it was, on the galaxy's clock.
+    pub fn date(&self) -> f64 {
+        self.t_gyr
+    }
 }
 
 /// Where a disc is at its brightest for its size: an exponential disc's own

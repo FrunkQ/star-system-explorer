@@ -403,6 +403,9 @@ pub struct Satellite {
     /// Half its stars' light lies inside this, kpc (1.68 disc scale lengths,
     /// an exponential disc's half-light radius).
     pub half_kpc: f64,
+    /// GH6: its own disc and pull as it fell in, for one heavy enough to
+    /// throw tails out (`tails`).
+    pub own: Option<crate::tails::Own>,
 }
 
 impl Satellite {
@@ -447,6 +450,7 @@ pub fn satellites(
             births,
             infall_msun: mb.progenitor.mass_at_infall_msun,
             half_kpc,
+            own: None,
         });
     }
     out

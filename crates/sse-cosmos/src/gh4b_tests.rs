@@ -43,7 +43,7 @@ fn one(host: &Host, r: f64, out: f64, round: f64, scale: f64) -> Component {
     }
 }
 
-fn host_of(w: &World) -> Host {
+fn host_of(w: &World) -> std::sync::Arc<Host> {
     fed_remains(w, "gh3", 1.0e12, "x3").host
 }
 
