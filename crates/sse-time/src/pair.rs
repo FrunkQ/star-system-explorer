@@ -77,6 +77,8 @@ pub struct PairSettings {
     pub transfer_step: f64,
     /// Steps across a main sequence at the least.
     pub main_sequence_steps: u32,
+    /// A step that brings a star to its lobe may overshoot it by this share.
+    pub contact_step: f64,
     /// The accretor takes at most this many times its own mass over its thermal timescale.
     pub accretor_thermal_factor: f64,
     /// A main-sequence star is rebuilt at its new mass after this share changes.
@@ -144,6 +146,7 @@ impl Default for PairSettings {
             radius_step: 0.02,
             transfer_step: 0.01,
             main_sequence_steps: 200,
+            contact_step: 1e-3,
             accretor_thermal_factor: 10.0,
             rebuild_share: 0.01,
             strip_share: 0.01,
@@ -1691,13 +1694,9 @@ fn age_two(
                         let q = md / ma;
                         let main_seq =
                             matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
-                        // BX3: a dwarf feeding a compact star has its own limit.
+                        // BX3: a low-mass dwarf feeding a compact star has its own limit.
                         let onto_compact = s[ai].remnant(t1);
-                        let qc = if main_seq && onto_compact {
-                            rules.q_crit_main_sequence_onto_degenerate
-                        } else {
-                            q_crit(rules, nd.phase, md, nd.core)
-                        };
+                        let qc = q_crit(rules, nd.phase, md, nd.core, onto_compact);
                         let mut numbers = BTreeMap::new();
                         numbers.insert("donor_mass".into(), md);
                         numbers.insert("accretor_mass".into(), ma);
@@ -1921,6 +1920,9 @@ fn age_two(
                     // what keeps it at its lobe: the gas lost from beside the accretor
                     // and the dwarf shrinking with its mass widen the lobe back to it.
                     let driven = !giant && s[ai].remnant(t1);
+                    // Solar masses this step's donor would give if a step might
+                    // let that much through, where that is more than it gives.
+                    let mut wants = 0.0;
                     if driven {
                         // The dwarf's radius as the star model gives it at its new
                         // mass (rebuilt, as it will be after the step), so the step
@@ -1970,18 +1972,35 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
-                        // Once more with the radius slope over the mass really
-                        // given, so the step ends at the lobe by the very radius
-                        // the next step reads (a slope probed over a smaller
-                        // change left it a little over its lobe on long steps).
-                        if let Some(z) = slope(md - dm, radius_at(md - dm)?) {
+                        // Whether giving brings it back inside, as `giving_now`
+                        // asks. A donor well above its partner's mass has a lobe
+                        // that shrinks faster than it does: no rate holds it
+                        // there, and it pours its gas out as its own heat lets it
+                        // (`dm` as set above, no faster than its thermal rate)
+                        // until the masses even out (Hurley, Tout and Pols 2002,
+                        // eqs. 58 and 61).
+                        let probe = 1e-9 * md;
+                        let held = dwarf || fill_after(probe, first)? < fill_after(0.0, first)?;
+                        if held {
+                            dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
+                            // Once more with the radius slope over the mass really
+                            // given, so the step ends at the lobe by the very radius
+                            // the next step reads (a slope probed over a smaller
+                            // change left it a little over its lobe on long steps).
+                            let z = slope(md - dm, radius_at(md - dm)?).unwrap_or(first);
                             dm = hold_at_lobe(cap, |x| fill_after(x, z))?;
+                            // All a step lets through left it over its lobe: the
+                            // next step is paced by what would bring it back
+                            // (below), not by what this one let through.
+                            if !dwarf && cap < thermal_cap && dm >= cap {
+                                let most = thermal_cap.min(0.5 * envelope);
+                                wants = hold_at_lobe(most, |x| fill_after(x, z))?;
+                            }
                         }
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);
-                    rate_pace = dm / (step * 1e6);
+                    rate_pace = dm.max(wants) / (step * 1e6);
                     if dm > most {
                         dm = most;
                     }
@@ -2149,14 +2168,13 @@ fn age_two(
                 grow = grow.min(set.radius_step / ch);
             }
         }
-        // The stars' main sequences pace the steps while either is alive; once
-        // nothing alive is left there is no main sequence to pace them (before,
-        // two remnants stepped at their dead stars' main-sequence pace until
-        // the step limit stopped the line). While one lives, the dead one's
-        // pace still stands: the driven transfer onto it is stepped by it.
-        let dead = s[0].remnant(t1) && (merged || s[1].remnant(t1));
+        // A living star's main sequence paces the steps. A dead one's does
+        // not: a 30 solar mass star's lasts 6 million years, and pacing by it
+        // after its death held its small companion's whole life to steps of
+        // 0.03 million years, until the step limit stopped the line. What
+        // moves faster (radii, orbit, contact, the feed) sets its own limit.
         let pace = |k: usize| {
-            if dead {
+            if s[k].remnant(t1) {
                 f64::INFINITY
             } else {
                 s[k].star.line.t_tms
@@ -2165,6 +2183,18 @@ fn age_two(
         let ms_step = pace(0).min(if merged { f64::INFINITY } else { pace(1) })
             / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
+        // A star nearing its lobe is stepped to touch it, not past it: a step
+        // that jumps the contact starts the feed late and with a false burst.
+        if !merged && !apart && donor.is_none() && step > 0.0 {
+            let peri = a * (1.0 - e);
+            let f_now = [fill(&s[0], &s[1], t1, peri), fill(&s[1], &s[0], t1, peri)];
+            for k in 0..2 {
+                if fills[k] > 0.0 && f_now[k] > fills[k] && f_now[k] < 1.0 {
+                    let pace = m::ln(f_now[k] / fills[k]) / step;
+                    dt = dt.min((set.contact_step - m::ln(f_now[k])) / pace);
+                }
+            }
+        }
         if let (Some(d), true) = (donor, rate_pace > 0.0) {
             // Paced by the rate the donor would give, not the rate the capped
             // step let through: pacing by the capped one held every later

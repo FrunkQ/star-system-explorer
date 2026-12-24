@@ -292,3 +292,17 @@ fn it_refuses_what_is_not_a_white_dwarf() {
     )
     .is_err());
 }
+
+/// Koester 2009 worked the metal-fed white dwarf G 29-38 (11690 K, log g 8.11) out
+/// apart from his grid: calcium sinks out of it in 0.79 years (his table 7).
+/// The tables, read between their rows, give the same within a tenth.
+#[test]
+fn calcium_sinks_out_of_g29_38_in_under_a_year() {
+    let s = settings();
+    let (_, log_tau) = retention(&s.retention_hydrogen, 11_690.0);
+    let tau = sse_core::math::pow(10.0, log_tau);
+    assert!((tau / 0.79 - 1.0).abs() < 0.1, "{tau}");
+    // A cool helium star holds its metals for millions of years.
+    let (_, log_tau) = retention(&s.retention_helium, 6000.0);
+    assert!((6.5..6.6).contains(&log_tau), "{log_tau}");
+}

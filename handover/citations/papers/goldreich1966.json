@@ -1,0 +1,1 @@
+{"key": "goldreich1966", "citation": "Goldreich and Peale 1966, AJ 71, 425", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/lib.rs"], "claims": ["/// however long the tides have had: Goldreich and Peale 1966, AJ 71, 425,"], "tier": 3}

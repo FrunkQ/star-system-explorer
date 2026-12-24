@@ -35,9 +35,9 @@
 //!   never fed back.
 //!
 //! The tables are a published-table fallback: they sit in the fudge register
-//! with what would replace them (model atmosphere and envelope grids). Every
-//! figure was written from memory and is unverified until the paper search
-//! returns (1 Dec 2026).
+//! with what would replace them (model atmosphere and envelope grids). The
+//! retention tables are copied from Koester 2009; every other figure was
+//! written from memory and is unverified.
 
 use serde::{Deserialize, Serialize};
 use sse_atoms::remnant as rb;
@@ -96,6 +96,8 @@ pub struct WhiteDwarfSettings {
 }
 
 impl Default for WhiteDwarfSettings {
+    // Koester's calcium time at 8000 K is 3.14 in the log; it is not pi.
+    #[allow(clippy::approx_constant)]
     fn default() -> Self {
         let src = |k: &str, v: &str| (k.to_string(), v.to_string());
         WhiteDwarfSettings {
@@ -139,25 +141,59 @@ impl Default for WhiteDwarfSettings {
                 (4000.0, -6.0),
             ],
             retention_hydrogen: vec![
-                (25000.0, -16.0, -2.5),
-                (15000.0, -15.5, -1.5),
-                (12000.0, -14.0, -1.0),
-                (10000.0, -12.5, 0.0),
-                (8000.0, -10.5, 2.0),
-                (6000.0, -9.0, 3.3),
-                (5000.0, -8.5, 3.7),
-                (4000.0, -8.0, 4.0),
+                (25000.0, -15.584, -1.6),
+                (24000.0, -15.607, -1.63),
+                (23000.0, -15.632, -1.65),
+                (22000.0, -15.658, -1.67),
+                (21000.0, -15.687, -1.69),
+                (20000.0, -15.719, -1.72),
+                (19000.0, -15.754, -1.74),
+                (18000.0, -15.794, -1.77),
+                (17000.0, -15.839, -1.8),
+                (16000.0, -15.891, -1.84),
+                (15000.0, -15.949, -1.89),
+                (14000.0, -16.009, -1.93),
+                (13000.0, -16.07, -1.99),
+                (12500.0, -15.555, -1.61),
+                (12000.0, -14.229, -0.64),
+                (11900.0, -13.996, -0.47),
+                (11800.0, -13.806, -0.33),
+                (11700.0, -13.544, -0.14),
+                (11600.0, -13.301, 0.03),
+                (11500.0, -13.058, 0.22),
+                (11400.0, -12.819, 0.39),
+                (11300.0, -12.587, 0.58),
+                (11200.0, -12.364, 0.75),
+                (11100.0, -12.151, 0.92),
+                (11000.0, -11.945, 1.07),
+                (10500.0, -11.04, 1.72),
+                (10000.0, -10.328, 2.22),
+                (9000.0, -9.429, 2.82),
+                (8000.0, -8.876, 3.14),
+                (7000.0, -8.376, 3.49),
+                (6000.0, -7.564, 4.15),
             ],
             retention_helium: vec![
-                (25000.0, -9.5, 3.0),
-                (20000.0, -7.5, 4.5),
-                (15000.0, -6.0, 5.3),
-                (12000.0, -5.6, 5.7),
-                (10000.0, -5.4, 5.9),
-                (8000.0, -5.3, 6.1),
-                (6000.0, -5.2, 6.4),
-                (5000.0, -5.1, 6.5),
-                (4000.0, -5.0, 6.6),
+                (25000.0, -11.911, 1.57),
+                (24000.0, -11.746, 1.75),
+                (23000.0, -11.581, 1.89),
+                (22000.0, -11.368, 2.03),
+                (21000.0, -10.046, 2.96),
+                (20000.0, -8.657, 3.78),
+                (19000.0, -7.572, 4.43),
+                (18000.0, -6.884, 4.83),
+                (17000.0, -6.413, 5.11),
+                (16000.0, -6.059, 5.33),
+                (15000.0, -5.78, 5.53),
+                (14000.0, -5.545, 5.72),
+                (13000.0, -5.332, 5.88),
+                (12000.0, -5.132, 6.05),
+                (11000.0, -4.954, 6.18),
+                (10000.0, -4.833, 6.27),
+                (9000.0, -4.789, 6.32),
+                (8000.0, -4.76, 6.41),
+                (7000.0, -4.754, 6.53),
+                (6000.0, -4.84, 6.56),
             ],
             calcium_seen_log: [-8.0, -11.0],
             carbon_seen_log: -7.5,
@@ -166,7 +202,7 @@ impl Default for WhiteDwarfSettings {
                 src("thinnest_log_q", "Herwig et al. 1999 (A&A 349, L5); Bédard et al. 2023 (MNRAS 518, 3237): a very late pulse leaves at most traces of hydrogen, down to about 1e-17 of the star diluted in its envelope. Unverified"),
                 src("surface_needs_log_q", "Rolland, Bergeron and Fontaine 2018 (ApJ 857, 56) and Bédard et al. 2022 (ApJ 930, 8): float-up of residual hydrogen from 100000 to 40000 K, convective dilution between 30000 and 18000 K, convective mixing from 12000 K down to about 5000 K for layers up to about 1e-9 of the star. Points read from their figures from memory; a published-table fallback. Unverified"),
                 src("opacity", "order-of-magnitude Rosseland means at a white dwarf's photosphere (hydrogen: bound-free and H-minus; helium: He-minus free-free, far lower when cool), written from memory and not yet compared with the photospheric densities of model atmospheres (Bergeron, Saumon and Wesemael 1995, ApJ 443, 764; Kowalski and Saumon 2006, ApJ 651, L137). A stand-in for model atmospheres. Unverified"),
-                src("retention", "Koester 2009 (A&A 498, 517) tables 1 to 6 and Koester, Gänsicke and Farihi 2014 (A&A 566, A34): the mixed mass and calcium's sinking time by surface gas and temperature, read from memory; one sinking time stands for every element. Unverified"),
+                src("retention", "Koester 2009 (A&A 498, 517, doi:10.1051/0004-6361/200811468, arXiv:0903.1499), surface gravity log g = 8: the mixed mass and calcium's sinking time by surface gas and temperature, copied from the paper's tables. Hydrogen: tables 2 and 5 up to 13000 K (the deeper convection the paper calls more realistic), tables 1 and 4 above, where it says the two sets are identical; the 9500 K row is left out. Helium: tables 3 and 6. The tables run from 25000 to 6000 K; hotter and cooler stars hold the end rows. One sinking time stands for every element. Read in full 24 Dec 2026"),
                 src("calcium_seen_log", "Zuckerman et al. 2003 (ApJ 596, 477) and 2010 (ApJ 722, 725): calcium shows on hydrogen above about log Ca/H -8 near 10000 K, on cool helium down to about log Ca/He -11. Unverified"),
                 src("carbon_seen_log", "Dufour, Bergeron and Fontaine 2005 (ApJ 627, 404): Swan bands show above about log C/He -7.5 in cool helium atmospheres. Unverified"),
             ]),
@@ -287,7 +323,7 @@ fn lerp(rows: &[Row], t: f64) -> f64 {
     rows[n - 1].1
 }
 
-fn retention(rows: &[RetentionRow], t: f64) -> (f64, f64) {
+pub(crate) fn retention(rows: &[RetentionRow], t: f64) -> (f64, f64) {
     let a: Vec<Row> = rows.iter().map(|r| (r.0, r.1)).collect();
     let b: Vec<Row> = rows.iter().map(|r| (r.0, r.2)).collect();
     (lerp(&a, t), lerp(&b, t))
@@ -496,6 +532,6 @@ fn notes() -> Vec<String> {
         "the mixing, opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
         "the photosphere's density is an ideal gas's; cool helium atmospheres are dense enough that this fails".into(),
         "cooling is Mestel's law with the core's own ions (helium, carbon-oxygen or oxygen-neon); no crystallisation, phase separation or Debye cooling yet (F-S37)".into(),
-        "every figure was written from memory and is unverified until the paper search returns (1 Dec 2026)".into(),
+        "the mixed mass and sinking time are Koester 2009's own tables, for a star of ordinary surface gravity (log g 8) between 6000 and 25000 K; a cooler or hotter one keeps the nearest row".into(),
     ]
 }
