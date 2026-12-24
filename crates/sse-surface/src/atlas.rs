@@ -1780,7 +1780,7 @@ impl Atlas {
         // fresher than the mature ground around it (only where the ground
         // weathers at all), whatever this level's smallest crater: a ray
         // system is many times its crater's size.
-        if let Some(wx) = &self.weathering {
+        if let (Some(wx), Some(laws)) = (&self.weathering, crate::rays::RayLaws::take()) {
             let spacing_km = self.spacing_m(key.level) / 1000.0;
             for c in &f.craters {
                 if c.ghost {
@@ -1790,7 +1790,7 @@ impl Atlas {
                 if fr[1] < crate::rays::FRESHER_THAN_MATURE * wx.mature_factor_rgb[1] {
                     continue;
                 }
-                if let Some(r) = crate::rays::Rays::of(c, rk, fr) {
+                if let Some(r) = crate::rays::Rays::of(&laws, c, rk, fr) {
                     let reach_km = m::acos(r.reach_cos.clamp(-1.0, 1.0)) * rk;
                     if reach_km >= spacing_km && near(c.dir, reach_km) {
                         tf.rays.push(r);
@@ -2397,6 +2397,9 @@ impl Atlas {
         });
         // L5: the vents whose plume deposits can reach the tile.
         let vents = self.vents.as_deref();
+        // RB5: the marks' laws, held for the whole tile.
+        let plume_law = vents.and_then(|_| sse_physics::law("sse.surface.plume_deposit").ok());
+        let streak_laws = crate::streaks::StreakLaws::take();
         let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
@@ -2446,6 +2449,7 @@ impl Atlas {
                     let mat = material[k];
                     let cov = &mut cover[k];
                     let marks = crate::streaks::at(
+                        &streak_laws,
                         streak_blocks
                             .at(i + 1, j + 1)
                             .iter()
@@ -2498,7 +2502,13 @@ impl Atlas {
                     {
                         for &q in plume_blocks.at(i + 1, j + 1) {
                             let vt = &v.vents[q as usize];
-                            let d = crate::vents::deposit_at(vs, vt, dc, self.radius_m);
+                            let d = crate::vents::deposit_at(
+                                plume_law.as_ref(),
+                                vs,
+                                vt,
+                                dc,
+                                self.radius_m,
+                            );
                             match vt.kind.as_str() {
                                 "pele" => red *= 1.0 - d,
                                 "prometheus" => white *= 1.0 - d,

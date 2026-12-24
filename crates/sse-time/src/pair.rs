@@ -77,6 +77,8 @@ pub struct PairSettings {
     pub transfer_step: f64,
     /// Steps across a main sequence at the least.
     pub main_sequence_steps: u32,
+    /// A step that brings a star to its lobe may overshoot it by this share.
+    pub contact_step: f64,
     /// The accretor takes at most this many times its own mass over its thermal timescale.
     pub accretor_thermal_factor: f64,
     /// A main-sequence star is rebuilt at its new mass after this share changes.
@@ -144,6 +146,7 @@ impl Default for PairSettings {
             radius_step: 0.02,
             transfer_step: 0.01,
             main_sequence_steps: 200,
+            contact_step: 1e-3,
             accretor_thermal_factor: 10.0,
             rebuild_share: 0.01,
             strip_share: 0.01,
@@ -728,7 +731,9 @@ pub(crate) fn orbit_loss_rates(
 /// partner that keeps `kept` of it, the rest leaving from beside the partner
 /// with its orbital angular momentum: its radius over its Roche lobe after,
 /// its radius going as its mass to the `zeta`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn fill_after_giving(
+    laws: &PairLaws,
     md: f64,
     ma: f64,
     a: f64,
@@ -736,16 +741,11 @@ pub(crate) fn fill_after_giving(
     zeta: f64,
     dm: f64,
     kept: f64,
-) -> f64 {
+) -> Result<f64, String> {
     let (md2, ma2) = (md - dm, ma + kept);
-    let mt = md + ma;
-    let j = md * ma * m::sqrt(G_AU * a / mt);
-    let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
-    let mt2 = md2 + ma2;
-    let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
-    let a2 = x * x / (G_AU * mt2);
+    let a2 = laws.transfer.run1(&[md, ma, a, dm, kept])?;
     let r2 = r0 * m::pow(md2 / md, zeta);
-    r2 / crate::binary::roche_lobe(md2 / ma2, a2)
+    Ok(r2 / crate::binary::roche_lobe(md2 / ma2, a2))
 }
 
 /// BX3 and GP6: the gas a donor driven by the orbit's loss gives to stay at its
@@ -804,6 +804,10 @@ pub(crate) struct PairLaws {
     burning: sse_physics::Law,
     ignition: sse_physics::Law,
     peak: sse_physics::Law,
+    /// RB5: the orbit after gas is given, after its losses, after winds.
+    transfer: sse_physics::Law,
+    drain: sse_physics::Law,
+    wind: sse_physics::Law,
 }
 
 impl PairLaws {
@@ -819,6 +823,9 @@ impl PairLaws {
             burning: sse_physics::law("sse.star.white_dwarf_burning")?,
             ignition: sse_physics::law("sse.star.nova_ignition")?,
             peak: sse_physics::law("sse.star.nova_peak")?,
+            transfer: sse_physics::law("sse.orbit.separation_after_transfer")?,
+            drain: sse_physics::law("sse.orbit.separation_after_drain")?,
+            wind: sse_physics::law("sse.orbit.separation_after_wind")?,
         })
     }
 
@@ -1035,8 +1042,7 @@ pub fn giving_now(
     // A span short against the orbit's own time to drain (years).
     let drain = (j / (-jdot).max(1e-300)).min(a / (-adot).max(1e-300));
     let span = 1e-6 * drain.min(1e12);
-    let jr = (1.0 + jdot * span / j).max(0.5);
-    let a2 = (a * jr * jr + adot * span).max(1e-9);
+    let a2 = laws.drain.run1(&[md, ma, a, jdot * span, adot * span])?;
     let r0 = crate::binary::roche_lobe(md / ma, a);
     let zeta = if dwarf {
         set.degenerate_radius_exponent
@@ -1051,7 +1057,7 @@ pub fn giving_now(
         } else {
             0.0
         };
-        Ok(fill_after_giving(md, ma, a2, r0, zeta, dm, kept))
+        fill_after_giving(&laws, md, ma, a2, r0, zeta, dm, kept)
     };
     // Whether giving brings it back inside: if its lobe shrinks faster than
     // the star as it gives, no rate holds it there.
@@ -1099,6 +1105,7 @@ pub fn giving_now(
     })
 }
 
+// plumbing: Kepler's period in au, solar masses and days
 fn kepler_days(a_au: f64, m: f64) -> f64 {
     m::sqrt(a_au * a_au * a_au / m.max(1e-9)) * JULIAN_YEAR / DAY
 }
@@ -1131,6 +1138,7 @@ pub(crate) fn draws_on(seed: &Seed, address: &str, stream: &str) -> Draws {
 /// BX2: where a body is on an orbit of `a_au` and `e` round `m_msun` at the
 /// mean anomaly `turn` (a share of the orbit): the distance (m) and the
 /// relative speed across and along the line between them (m/s).
+// plumbing: a place on a Kepler orbit
 pub(crate) fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64) {
     let mean = 2.0 * m::PI * turn;
     let mut ea = if e > 0.8 { m::PI } else { mean };
@@ -1148,6 +1156,7 @@ pub(crate) fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64
 /// BX2: a kick (m/s, in the orbits' plane and out of it) seen from an orbit
 /// whose line between the two points at `angle` (radians): (along the
 /// motion, outward, out of the plane).
+// plumbing: turning a vector to the orbit's own axes
 pub(crate) fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
     let (c, sn) = (m::cos(angle), m::sin(angle));
     [
@@ -1322,6 +1331,7 @@ fn accretion_words(acc: &Accretion, mass: f64, what: &str) -> (&'static str, Str
 }
 
 /// Two significant figures, as words write a year count.
+// plumbing: rounding for words
 fn sig(x: f64) -> String {
     if x >= 100.0 {
         let p = m::pow(10.0, m::floor(m::log10(x)) - 1.0);
@@ -1501,14 +1511,17 @@ fn age_two(
         }
         let m_after = s[0].mass + if merged { 0.0 } else { s[1].mass };
         if !merged && !apart {
-            a *= m_before / m_after;
+            a = laws.wind.run1(&[a, m_before, m_after])?;
             // BX3: gravitational waves and magnetic braking draw the orbit in.
             let (jdot, adot) = orbit_losses(&s, t1, a, &laws, set, &mut braking)?;
-            let mt = s[0].mass + s[1].mass;
-            let j = s[0].mass * s[1].mass * m::sqrt(G_AU * a / mt);
             let a0 = a;
-            let jr = (1.0 + jdot * step * 1e6 / j).max(0.5);
-            a = (a * jr * jr + adot * step * 1e6).max(1e-9);
+            a = laws.drain.run1(&[
+                s[0].mass,
+                s[1].mass,
+                a,
+                jdot * step * 1e6,
+                adot * step * 1e6,
+            ])?;
             drawn_in += (a0 - a).max(0.0);
             loss_rate = ((a0 - a) / a0).max(0.0) / (step * 1e6).max(1e-30);
         }
@@ -1681,13 +1694,9 @@ fn age_two(
                         let q = md / ma;
                         let main_seq =
                             matches!(nd.phase, Phase::MainSequence | Phase::PreMainSequence);
-                        // BX3: a dwarf feeding a compact star has its own limit.
+                        // BX3: a low-mass dwarf feeding a compact star has its own limit.
                         let onto_compact = s[ai].remnant(t1);
-                        let qc = if main_seq && onto_compact {
-                            rules.q_crit_main_sequence_onto_degenerate
-                        } else {
-                            q_crit(rules, nd.phase, md, nd.core)
-                        };
+                        let qc = q_crit(rules, nd.phase, md, nd.core, onto_compact);
                         let mut numbers = BTreeMap::new();
                         numbers.insert("donor_mass".into(), md);
                         numbers.insert("accretor_mass".into(), ma);
@@ -1911,6 +1920,9 @@ fn age_two(
                     // what keeps it at its lobe: the gas lost from beside the accretor
                     // and the dwarf shrinking with its mass widen the lobe back to it.
                     let driven = !giant && s[ai].remnant(t1);
+                    // Solar masses this step's donor would give if a step might
+                    // let that much through, where that is more than it gives.
+                    let mut wants = 0.0;
                     if driven {
                         // The dwarf's radius as the star model gives it at its new
                         // mass (rebuilt, as it will be after the step), so the step
@@ -1948,7 +1960,7 @@ fn age_two(
                             let rate = dm * msun_kg() / (step * 1e6 * JULIAN_YEAR).max(1e-30);
                             let phase = s[ai].now(t1).phase;
                             let kept = dm * compact_keeps(phase, s[ai].mass, rate, &laws, set)?;
-                            Ok(fill_after_giving(md, ma, a, r0, zeta, dm, kept))
+                            fill_after_giving(&laws, md, ma, a, r0, zeta, dm, kept)
                         };
                         // A degenerate dwarf has no thermal brake on how fast it can give.
                         let thermal_cap = if dwarf {
@@ -1960,18 +1972,35 @@ fn age_two(
                                 * 1e6
                         };
                         let cap = thermal_cap.min(set.transfer_step * envelope.max(1e-6));
-                        dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
-                        // Once more with the radius slope over the mass really
-                        // given, so the step ends at the lobe by the very radius
-                        // the next step reads (a slope probed over a smaller
-                        // change left it a little over its lobe on long steps).
-                        if let Some(z) = slope(md - dm, radius_at(md - dm)?) {
+                        // Whether giving brings it back inside, as `giving_now`
+                        // asks. A donor well above its partner's mass has a lobe
+                        // that shrinks faster than it does: no rate holds it
+                        // there, and it pours its gas out as its own heat lets it
+                        // (`dm` as set above, no faster than its thermal rate)
+                        // until the masses even out (Hurley, Tout and Pols 2002,
+                        // eqs. 58 and 61).
+                        let probe = 1e-9 * md;
+                        let held = dwarf || fill_after(probe, first)? < fill_after(0.0, first)?;
+                        if held {
+                            dm = hold_at_lobe(cap, |x| fill_after(x, first))?;
+                            // Once more with the radius slope over the mass really
+                            // given, so the step ends at the lobe by the very radius
+                            // the next step reads (a slope probed over a smaller
+                            // change left it a little over its lobe on long steps).
+                            let z = slope(md - dm, radius_at(md - dm)?).unwrap_or(first);
                             dm = hold_at_lobe(cap, |x| fill_after(x, z))?;
+                            // All a step lets through left it over its lobe: the
+                            // next step is paced by what would bring it back
+                            // (below), not by what this one let through.
+                            if !dwarf && cap < thermal_cap && dm >= cap {
+                                let most = thermal_cap.min(0.5 * envelope);
+                                wants = hold_at_lobe(most, |x| fill_after(x, z))?;
+                            }
                         }
                     }
                     // Keep each step small: take what the step allows, and shorten the next.
                     let most = set.transfer_step * envelope.max(1e-6);
-                    rate_pace = dm / (step * 1e6);
+                    rate_pace = dm.max(wants) / (step * 1e6);
                     if dm > most {
                         dm = most;
                     }
@@ -1997,15 +2026,9 @@ fn age_two(
                     };
                     let kept = dm.min(take);
                     let gone = dm - kept;
-                    // Angular momentum: the lost gas leaves from beside the accretor.
-                    let mt = md + ma;
-                    let j = md * ma * m::sqrt(G_AU * a / mt);
-                    let j_lost = gone * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
+                    // The lost gas leaves from beside the accretor.
                     let (md2, ma2) = (md - dm, ma + kept);
-                    let mt2 = md2 + ma2;
-                    let j2 = (j - j_lost).max(1e-12);
-                    let x = j2 * mt2 / (md2 * ma2);
-                    a = x * x / (G_AU * mt2);
+                    a = laws.transfer.run1(&[md, ma, a, dm, kept])?;
                     s[di].mass = md2;
                     s[ai].mass = ma2;
                     lost += gone;
@@ -2145,14 +2168,13 @@ fn age_two(
                 grow = grow.min(set.radius_step / ch);
             }
         }
-        // The stars' main sequences pace the steps while either is alive; once
-        // nothing alive is left there is no main sequence to pace them (before,
-        // two remnants stepped at their dead stars' main-sequence pace until
-        // the step limit stopped the line). While one lives, the dead one's
-        // pace still stands: the driven transfer onto it is stepped by it.
-        let dead = s[0].remnant(t1) && (merged || s[1].remnant(t1));
+        // A living star's main sequence paces the steps. A dead one's does
+        // not: a 30 solar mass star's lasts 6 million years, and pacing by it
+        // after its death held its small companion's whole life to steps of
+        // 0.03 million years, until the step limit stopped the line. What
+        // moves faster (radii, orbit, contact, the feed) sets its own limit.
         let pace = |k: usize| {
-            if dead {
+            if s[k].remnant(t1) {
                 f64::INFINITY
             } else {
                 s[k].star.line.t_tms
@@ -2161,6 +2183,18 @@ fn age_two(
         let ms_step = pace(0).min(if merged { f64::INFINITY } else { pace(1) })
             / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
+        // A star nearing its lobe is stepped to touch it, not past it: a step
+        // that jumps the contact starts the feed late and with a false burst.
+        if !merged && !apart && donor.is_none() && step > 0.0 {
+            let peri = a * (1.0 - e);
+            let f_now = [fill(&s[0], &s[1], t1, peri), fill(&s[1], &s[0], t1, peri)];
+            for k in 0..2 {
+                if fills[k] > 0.0 && f_now[k] > fills[k] && f_now[k] < 1.0 {
+                    let pace = m::ln(f_now[k] / fills[k]) / step;
+                    dt = dt.min((set.contact_step - m::ln(f_now[k])) / pace);
+                }
+            }
+        }
         if let (Some(d), true) = (donor, rate_pace > 0.0) {
             // Paced by the rate the donor would give, not the rate the capped
             // step let through: pacing by the capped one held every later

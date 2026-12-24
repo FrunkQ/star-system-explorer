@@ -4,6 +4,7 @@
 //! populations and events above it.
 #![forbid(unsafe_code)]
 
+pub mod aftermath;
 pub mod arms;
 pub mod assembly;
 pub mod birth;
@@ -128,6 +129,8 @@ pub fn ops() -> Vec<(&'static str, CostClass, &'static str)> {
     ]
 }
 
+#[cfg(test)]
+mod aftermath_tests;
 #[cfg(test)]
 mod arms_tests;
 #[cfg(test)]

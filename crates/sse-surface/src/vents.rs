@@ -252,34 +252,36 @@ pub fn place(s: &VentSettings, body: &str, key: [u32; 3]) -> [f64; 3] {
 /// the spreading plume), how high it rises and where it lands, m.
 fn flight(i: &VentInputs, s: &VentSettings, power_w: f64, v: f64) -> (bool, f64, f64) {
     let r = i.radius_m;
-    let gm = i.gravity_m_s2 * r * r;
-    if r <= 0.0 || gm <= 0.0 || v <= 0.0 {
+    if r <= 0.0 || i.gravity_m_s2 <= 0.0 || v <= 0.0 {
         return (false, 0.0, 0.0);
     }
-    // The plume's mass flux spreads over a hemisphere: ram pressure
-    // Ṁ v / (2π z²); the air presses P e^(−z/H). Their ratio is largest at
-    // z = 2H: 8π e^−2 P H² / (Ṁ v).
+    // RB5: the air's push against the plume's own (`sse.surface.plume_stifling`),
+    // where there is air at all.
     let mdot = s.gas_share * power_w / s.lava_j_kg.max(1.0);
-    let rg = sse_physics::constant_or_base("R_gas").expect("the sheet's gas constant");
-    let h_air = rg * i.t_surface_k.max(1.0) / (i.air_molar_kg.max(1e-3) * i.gravity_m_s2);
-    let stifle =
-        8.0 * m::PI * m::exp(-2.0) * i.pressure_pa.max(0.0) * h_air * h_air / (mdot * v).max(1e-30);
-    if stifle >= 1.0 {
-        return (false, 0.0, 0.0);
+    if i.pressure_pa > 0.0 {
+        let n_a = sse_physics::constant_or_base("N_A").expect("the sheet's Avogadro number");
+        let molecule = i.air_molar_kg.max(1e-3) / n_a;
+        let stifled = sse_physics::run(
+            "sse.air.scale_height",
+            &[i.t_surface_k.max(1.0), molecule, i.gravity_m_s2],
+        )
+        .and_then(|h| {
+            sse_physics::run(
+                "sse.surface.plume_stifling",
+                &[i.pressure_pa, h[0], mdot, v],
+            )
+        })
+        .map_or(true, |x| x[0] >= 1.0);
+        if stifled {
+            return (false, 0.0, 0.0);
+        }
     }
-    let esc2 = 2.0 * gm / r;
-    if v * v >= esc2 {
-        // It escapes: no ring on the ground (a torus along the orbit).
-        return (true, 0.0, 0.0);
+    // Its flight (`sse.surface.plume_flight`): no height and no ring where it
+    // escapes (a torus along the orbit).
+    match sse_physics::run("sse.surface.plume_flight", &[v, r, i.gravity_m_s2]) {
+        Ok(o) => (true, o[0], o[1]),
+        Err(_) => (false, 0.0, 0.0),
     }
-    let height = r * v * v / (esc2 - v * v);
-    let nu = v * v * r / gm;
-    let ring = if nu < 1.0 {
-        2.0 * r * m::asin(nu / (2.0 - nu))
-    } else {
-        m::PI * r
-    };
-    (true, height, ring)
 }
 
 /// A vent's kind and plume from its power and the world.
@@ -293,7 +295,13 @@ fn behave(
     if !i.sulphurous {
         return ("quiet".into(), 0.0, 0.0);
     }
-    let (kind, v) = if u_kind < power_w / (power_w + s.pele_half_w) {
+    let (kind, v) = if u_kind
+        < sse_physics::run(
+            "sse.surface.vent_degassing_chance",
+            &[power_w, s.pele_half_w],
+        )
+        .map_or(0.0, |v| v[0])
+    {
         ("pele", s.pele_speed_m_s)
     } else if i.t_surface_k < s.frost_below_k && u_flow < s.flow_plume_share {
         ("prometheus", s.prometheus_speed_m_s)
@@ -311,17 +319,20 @@ fn behave(
 fn vent_at(s: &VentSettings, i: &VentInputs, body: &str, key: [u32; 3], hi: f64) -> Vent {
     let b = fnv1a32(body);
     let (lo, a) = (s.power_w[0], s.power_slope.max(1e-6));
-    // Inverse of the truncated cumulative power law.
-    let x = draw(b, key, 2);
-    let (pl, ph) = (m::pow(lo, -a), m::pow(hi.max(lo), -a));
-    let power_w = m::pow(pl - x * (pl - ph), -1.0 / a);
+    // RB5: each law is a block; one that refuses gives the least of its kind.
+    let run = |id: &str, x: &[f64], or: f64| sse_physics::run(id, x).map_or(or, |v| v[0]);
+    let power_w = run("sse.surface.vent_power", &[draw(b, key, 2), lo, hi, a], lo);
     let (kind, plume_height_m, ring_radius_m) =
         behave(s, i, power_w, draw(b, key, 3), draw(b, key, 4));
     let k = KINDS.iter().position(|x| *x == kind).unwrap_or(2);
     // Log-normal life (Box-Muller from two of the vent's draws).
     let (u1, u2) = (draw(b, key, 5).max(1e-12), draw(b, key, 6));
     let z = m::sqrt(-2.0 * m::ln(u1)) * m::cos(m::TAU * u2);
-    let life_yr = s.life_median_yr[k] * m::exp(s.life_sigma * z);
+    let life_yr = run(
+        "sse.surface.vent_life",
+        &[s.life_median_yr[k], s.life_sigma, z],
+        0.0,
+    );
     let dir = place(s, body, key);
     let (lat_deg, lon_deg) = lat_lon(dir);
     Vent {
@@ -334,7 +345,11 @@ fn vent_at(s: &VentSettings, i: &VentInputs, body: &str, key: [u32; 3], hi: f64)
         kind,
         plume_height_m,
         ring_radius_m,
-        patera_radius_m: m::sqrt(power_w / (m::PI * s.floor_flux_w_m2.max(1e-9))),
+        patera_radius_m: run(
+            "sse.surface.lava_lake_radius",
+            &[power_w, s.floor_flux_w_m2.max(1e-9)],
+            0.0,
+        ),
         life_yr,
         age_yr: draw(b, key, 7) * life_yr,
         kept: false,
@@ -467,19 +482,21 @@ pub fn vents(
 
 /// The deposit a vent's plume lays at a place, 0 to 1: a ring at its fall-back
 /// radius (a Gaussian of width `ring_width` of the radius) over a thinner fill
-/// inside it.
-pub fn deposit_at(s: &VentSettings, v: &Vent, d: [f64; 3], radius_m: f64) -> f64 {
-    if v.ring_radius_m <= 0.0 {
+/// inside it (`law`: block `sse.surface.plume_deposit`, held by the caller).
+pub fn deposit_at(
+    law: Option<&sse_physics::Law>,
+    s: &VentSettings,
+    v: &Vent,
+    d: [f64; 3],
+    radius_m: f64,
+) -> f64 {
+    let Some(law) = law.filter(|_| v.ring_radius_m > 0.0) else {
         return 0.0;
-    }
+    };
     let x = m::acos(crate::sketch::dot(v.dir, d).clamp(-1.0, 1.0)) * radius_m;
     let w = (s.ring_width * v.ring_radius_m).max(1.0);
-    let ring = m::exp(-0.5 * ((x - v.ring_radius_m) / w) * ((x - v.ring_radius_m) / w));
-    if x < v.ring_radius_m {
-        ring.max(s.ring_fill)
-    } else {
-        ring
-    }
+    law.run1(&[x, v.ring_radius_m, w, s.ring_fill])
+        .unwrap_or(0.0)
 }
 
 /// How far a vent's marks reach from it, m: its ring and three widths past

@@ -2820,6 +2820,22 @@ pub enum Request {
         #[ts(optional)]
         cell: Option<[i64; 3]>,
     },
+    /// GE7: what a far galaxy's last collisions left on it, for a small
+    /// picture drawn by rule: a label (`ring`, `starburst`, `merger remnant`
+    /// or `quiet`), and the marks to draw, the one that names it first,
+    /// each dated, so a picture of older light fades them to its own time.
+    /// It follows only the heavy members of the galaxy's own merger tree, so
+    /// it is quicker than its chart and says the same. Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "galaxy_aftermath_read",
+        edge = "one galaxy's heavy companions followed on their orbits (about 0.05 s native)"
+    )]
+    GalaxyAftermath {
+        /// `home`, or a galaxy's halo address.
+        address: String,
+    },
     /// UR2 (one render engine design, section 6): one node of the one scene,
     /// for the picture. Today a galaxy (`home`, or a halo address from
     /// `halo_cell` or a named halo): its light in physical units as the sum
@@ -6805,6 +6821,12 @@ pub enum Response {
     GalaxyCharted {
         #[ts(type = "unknown")]
         chart: serde_json::Value,
+    },
+    /// `galaxy_aftermath`: `{address, label, marks}`
+    /// (GE7), each mark as in a galaxy chart's assembly.
+    GalaxyAftermathRead {
+        #[ts(type = "unknown")]
+        aftermath: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
     /// shape_kpc, dust, dark, closure, units, references, children?}`

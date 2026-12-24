@@ -88,6 +88,7 @@ pub enum Op {
     Tanh,
     Erfc,
     Gamma,
+    Asin,
 }
 
 /// Every op with its id and explain text (curious, science, formula).
@@ -147,6 +148,7 @@ const OPS: &[(Op, &str, &str, &str, &str)] = &[
     (Op::Tanh, "math.tanh", "A smooth step from -1 to 1 through 0, steepest in the middle.", "tanh(x), the hyperbolic tangent (pinned maths).", "tanh(x)"),
     (Op::Erfc, "math.erfc", "The share of a bell curve beyond a point, doubled: 2 at minus infinity, 1 at 0, 0 at plus infinity.", "erfc(x), the complementary error function (pinned maths).", "erfc(x)"),
     (Op::Gamma, "math.gamma", "The factorial carried to any number: tgamma(n + 1) = n!.", "tgamma(x), the gamma function (pinned maths).", "tgamma(x)"),
+    (Op::Asin, "math.asin", "The angle whose sine is x.", "asin(x), radians, for x from -1 to 1 (pinned maths).", "asin(x)"),
     (Op::Atan2, "math.atan2", "The angle of a direction, from its two parts.", "atan2(y, x) in radians, -pi to pi; both parts carry one dimension (pinned maths).", "atan2(y, x)"),
 ];
 
@@ -406,7 +408,7 @@ fn ports(op: Op, c: &Cfg) -> (Vec<Port>, Vec<Port>) {
             vec![port("value", num)],
         ),
         Sqrt | Cbrt => (vec![any("x", &num)], vec![any("value", &num)]),
-        Exp | Expm1 | Ln | Log10 | Sin | Cos | Tan | Tanh | Erfc | Gamma => {
+        Exp | Expm1 | Ln | Log10 | Sin | Cos | Tan | Tanh | Erfc | Gamma | Asin => {
             (vec![port("x", num.clone())], vec![port("value", num)])
         }
         Atan2 => (
@@ -770,9 +772,9 @@ impl Atom for Block {
                 }))
             }
             Add | Subtract | Multiply | Divide | Min | Max | Clamp | Sqrt | Cbrt | Exp | Expm1
-            | Ln | Log10 | Sin | Cos | Tan | Tanh | Erfc | Gamma | Atan2 => one(Val::Number(
-                number(op, &nums(op, v)?).map_err(|e| err(op, e))?,
-            )),
+            | Ln | Log10 | Sin | Cos | Tan | Tanh | Erfc | Gamma | Asin | Atan2 => one(
+                Val::Number(number(op, &nums(op, v)?).map_err(|e| err(op, e))?),
+            ),
             Power => {
                 let mut x = nums(op, v)?;
                 if let Some(e) = &c.exponent {

@@ -2319,6 +2319,308 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.weather.vortex_core_vorticity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "peak_wind",
+     "letter": "v"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "vorticity",
+     "letter": "w"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Mitchell, J. L., Beebe, R. F., Ingersoll, A. P. and Garneau, G. W. 1981, Journal of Geophysical Research 86, 8751: flow fields within Jupiter's Great Red Spot and white oval BC. doi:10.1029/JA086iA10p08751"
+   ],
+   "shown": "ω = 2√e v / R",
+   "equation": {
+    "name": "How fast a storm's heart spins",
+    "formula": "w = 2 * exp(1 / 2) * v / R",
+    "inputs": {
+     "v": {
+      "kind": "weather.vortex_peak_wind",
+      "unit": "m s-1",
+      "name": "the storm's strongest wind"
+     },
+     "R": {
+      "kind": "weather.vortex_radius",
+      "unit": "m",
+      "name": "the radius where that wind blows"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "weather.core_vorticity",
+      "unit": "s-1",
+      "name": "the core's vorticity"
+     }
+    },
+    "source": {
+     "text": "Mitchell, J. L., Beebe, R. F., Ingersoll, A. P. and Garneau, G. W. 1981, Journal of Geophysical Research 86, 8751: flow fields within Jupiter's Great Red Spot and white oval BC",
+     "doi": "10.1029/JA086iA10p08751",
+     "where": "vorticity of the Great Red Spot and oval BC"
+    },
+    "explain": {
+     "curious": "The Great Red Spot takes about six days to turn once, though its edge winds run faster than any hurricane's.",
+     "science": "For a round storm whose winds follow v (r/R) e^((1 − r²/R²)/2), the vorticity at the centre is 2√e v/R."
+    },
+    "examples": [
+     {
+      "v": 100.0,
+      "R": 8000000.0,
+      "w": 4.12180317675032e-05
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_largest_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "peak_wind",
+     "letter": "v"
+    },
+    {
+     "port": "least_vorticity",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "size",
+     "letter": "D"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "least_vorticity",
+     "says": "least vorticity"
+    }
+   ],
+   "references": [
+    "Mitchell, J. L., Beebe, R. F., Ingersoll, A. P. and Garneau, G. W. 1981, Journal of Geophysical Research 86, 8751: flow fields within Jupiter's Great Red Spot and white oval BC. doi:10.1029/JA086iA10p08751"
+   ],
+   "shown": "D = 4√e v / ω_min",
+   "equation": {
+    "name": "The widest a storm can be at its wind speed",
+    "formula": "D = 2 * (2 * exp(1 / 2) * v / w)",
+    "inputs": {
+     "v": {
+      "kind": "weather.vortex_peak_wind",
+      "unit": "m s-1",
+      "name": "the storm's strongest wind"
+     },
+     "w": {
+      "kind": "weather.core_vorticity",
+      "unit": "s-1",
+      "name": "the least core vorticity its kind holds together at"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "weather.vortex_size",
+      "unit": "m",
+      "name": "the storm's largest width"
+     }
+    },
+    "source": {
+     "text": "Mitchell, J. L., Beebe, R. F., Ingersoll, A. P. and Garneau, G. W. 1981, Journal of Geophysical Research 86, 8751: flow fields within Jupiter's Great Red Spot and white oval BC",
+     "doi": "10.1029/JA086iA10p08751",
+     "where": "Rossby numbers of the Great Red Spot and oval BC"
+    },
+    "explain": {
+     "curious": "A storm cannot spread out for ever: too wide for its winds, and the planet's own turning would pull it apart.",
+     "science": "The core's vorticity 2√e v/R must stay at or above the least its family is seen with (a Rossby number times the planet's own turning there), which caps the width."
+    },
+    "examples": [
+     {
+      "v": 100.0,
+      "w": 5e-05,
+      "D": 13189770.165601024
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_merger",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "first_size",
+     "letter": "a"
+    },
+    {
+     "port": "second_size",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "size",
+     "letter": "D"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Sánchez-Lavega, A. et al. 2001, Icarus 149, 491: the merger of two giant anticyclones in the atmosphere of Jupiter. doi:10.1006/icar.2000.6548"
+   ],
+   "shown": "D² = D₁² + D₂²",
+   "equation": {
+    "name": "How big two storms are once they merge",
+    "formula": "D = sqrt(a * a + b * b)",
+    "inputs": {
+     "a": {
+      "kind": "weather.vortex_size",
+      "unit": "km",
+      "name": "the larger storm's width"
+     },
+     "b": {
+      "kind": "weather.vortex_size",
+      "unit": "km",
+      "name": "the smaller storm's width"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "weather.vortex_size",
+      "unit": "km",
+      "name": "the merged storm's width"
+     }
+    },
+    "source": {
+     "text": "Sánchez-Lavega, A. et al. 2001, Icarus 149, 491: the merger of two giant anticyclones in the atmosphere of Jupiter",
+     "doi": "10.1006/icar.2000.6548",
+     "where": "ovals BE and FA becoming one in March 2000"
+    },
+    "explain": {
+     "curious": "Three white storms on Jupiter merged between 1998 and 2000; the one left behind later turned red.",
+     "science": "Like-turning storms that meet become one that holds the air of both, so their areas add."
+    },
+    "examples": [
+     {
+      "a": 9000.0,
+      "b": 6000.0,
+      "D": 10816.653826391968
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vortex_contact",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "first_half_length",
+     "letter": "a1"
+    },
+    {
+     "port": "second_half_length",
+     "letter": "a2"
+    },
+    {
+     "port": "first_half_width",
+     "letter": "b1"
+    },
+    {
+     "port": "second_half_width",
+     "letter": "b2"
+    },
+    {
+     "port": "offset",
+     "letter": "y"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reach",
+     "letter": "X"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Sánchez-Lavega, A. et al. 2001, Icarus 149, 491: the merger of two giant anticyclones in the atmosphere of Jupiter. doi:10.1006/icar.2000.6548"
+   ],
+   "shown": "X = (a₁ + a₂) √(1 − (y/(b₁ + b₂))²)",
+   "equation": {
+    "name": "How near two storms must drift before they touch",
+    "formula": "q = y / (b1 + b2)\nX = (a1 + a2) * sqrt(1 - q * q)",
+    "inputs": {
+     "a1": {
+      "kind": "weather.vortex_half_length",
+      "unit": "km",
+      "name": "half the first storm's length along the wind"
+     },
+     "a2": {
+      "kind": "weather.vortex_half_length",
+      "unit": "km",
+      "name": "half the second's"
+     },
+     "b1": {
+      "kind": "weather.vortex_half_width",
+      "unit": "km",
+      "name": "half the first storm's width across the wind"
+     },
+     "b2": {
+      "kind": "weather.vortex_half_width",
+      "unit": "km",
+      "name": "half the second's"
+     },
+     "y": {
+      "kind": "weather.vortex_offset",
+      "unit": "km",
+      "name": "how far apart their paths run"
+     }
+    },
+    "outputs": {
+     "X": {
+      "kind": "weather.vortex_contact_reach",
+      "unit": "km",
+      "name": "the distance along the wind at which they touch"
+     }
+    },
+    "source": {
+     "text": "Sánchez-Lavega, A. et al. 2001, Icarus 149, 491: the merger of two giant anticyclones in the atmosphere of Jupiter",
+     "doi": "10.1006/icar.2000.6548",
+     "where": "the approach and merger of ovals BE and FA"
+    },
+    "explain": {
+     "curious": "Jupiter's storms ride its winds like cars in lanes; two in the same lane bump when the faster one catches up.",
+     "science": "Each storm is an ellipse; they touch where the ellipse with both their lengths and both their widths added reaches the other's centre."
+    },
+    "examples": [
+     {
+      "a1": 5000.0,
+      "a2": 4000.0,
+      "b1": 3000.0,
+      "b2": 2000.0,
+      "y": 3000.0,
+      "X": 7200.0
+     }
+    ]
+   }
   }
  ]
 }
