@@ -67,3 +67,9 @@ outlives a thick one; a plunging orbit leaves shells that multiply, a round one 
 million years a frame. `galaxy_light_tests.rs`: rows run in order, a path ends where the scene has its satellite.
 With every strand counted as mixed at once, as before, four of the five in `gh4b_tests.rs` go red (the fifth, the budget,
 holds either way).
+
+## Fixed on the way
+A photograph keeps to its 6 s when the graphics layer is busy (`stage/stills.ts`). CI's phone photograph made 6 frames in
+7.9 s: its time ran from when the shared off-screen layer was free, not from the ask, so a wait for another still or for the
+layer to open came on top. With that layer held up 3 s for each still, the old page made 14 frames in 20.3 s and the new one
+stops after its first.
