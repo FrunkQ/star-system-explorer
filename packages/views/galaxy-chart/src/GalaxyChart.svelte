@@ -9,11 +9,13 @@
   import { untrack } from "svelte";
   import GalaxyScars from "./GalaxyScars.svelte";
   import GalaxyEdgeOn from "./GalaxyEdgeOn.svelte";
+  import GalaxyTorn from "./GalaxyTorn.svelte";
+  import TornStars from "./TornStars.svelte";
   import GalaxyName from "./GalaxyName.svelte";
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { markStrengthAt } from "../../../renderer/src/index.ts";
+  import { markStrengthAt, tornPaths, tornStars } from "../../../renderer/src/index.ts";
   import { constant, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -116,17 +118,19 @@
       if (picked === null) picked = ringAt(res.chart.rings, res.chart.sun_radius_kpc);
     });
   });
-  // True shown on a chart read without its light: read the light once, for this chart and its edits.
+  // A chart read without its light reads it once, for this chart and its edits: at once when True shows, and behind
+  // the drawn chart when the galaxy has taken others in, whose torn stars the chart marks (GE3b).
   let lightFor = "";
   $effect(() => {
     const c = chart;
-    if (!c || c.light || shownView.style !== "true" || !ctx.session.galaxyLight) return;
+    const lit = shownView.style === "true";
+    if (!c || c.light || !ctx.session.galaxyLight || !(lit || (!turned && (c.assembly?.stellar_halo_msun ?? 0) > 0))) return;
     const g = gen;
-    const key = `${g}|${c.halo}|${c.at_gyr}`;
+    const key = `${g}|${c.halo}|${c.at_gyr}|${lit}`;
     if (lightFor === key) return;
     lightFor = key;
     const ed = untrack(() => preview);
-    void ctx.session.galaxyLight(c, ed ?? undefined).then((l) => {
+    void ctx.session.galaxyLight(c, ed ?? undefined, !lit).then((l) => {
       if (g !== gen || chart !== c) return;
       chart = { ...c, light: l };
     });
@@ -161,6 +165,9 @@
 
   const W = 520;
   const f = $derived(chart ? discFrame(W, W, chart) : null);
+  // The stars other galaxies lost here, on streams and shells: on the disc in its own frame, and whole beside it.
+  const torn = $derived(chart?.light ? tornStars(chart.light.children ?? []) : null);
+  const tornOnDisc = $derived(torn && f ? tornPaths(torn, "above", f) : null);
   const shades = $derived(chart ? ringShades(chart.rings, layer) : []);
   const tNow = $derived(chart ? chart.at_gyr : 13.8);
   const green = $derived(chart ? greenAt(chart, tNow) : null);
@@ -335,6 +342,7 @@
             {/if}
             {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + chart.arm_contrast * 4}" />{/each}
             <GalaxyScars {chart} frame={f} />
+            {#if torn}<TornStars marks={tornOnDisc!} />{/if}
             {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
             {#if edgesOn}{#each chart.rings.filter((_, i) => i % 4 === 3) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
             {#if sunPathOn && chart.sun_radius_kpc > 0}<circle class="hud-sun" cx={f.cx} cy={f.cy} r={chart.sun_radius_kpc * f.k} data-hud-sun><title>The Sun's orbit round the centre, {chart.sun_radius_kpc.toFixed(1)} kpc</title></circle>{/if}
@@ -423,6 +431,7 @@
           </section>
         {/if}
         <GalaxyEdgeOn {chart} width={W} />
+        {#if torn}<GalaxyTorn {chart} {torn} />{/if}
         <section aria-label="History" class="hist">
           <h4>History, on cosmic time</h4>
           {#if ax}

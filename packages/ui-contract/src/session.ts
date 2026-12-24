@@ -429,7 +429,7 @@ export interface ViewSession {
   galaxyAftermath?(address: string): Promise<import("./galaxy.ts").GalaxyAftermath | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
-  galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null>;
+  galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background?: boolean): Promise<import("./galaxy.ts").GalaxyLight | null>;
   /**
    * Which body lands in which class of `scheme` under a candidate stack (kernel `classify_preview`), without loading it.
    * Read only; GM only. Used to preview a drafted game table.
@@ -2163,8 +2163,8 @@ export class Session implements ViewSession {
     return r.aftermath;
   }
 
-  async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyLight | null> {
-    return this.#lightOf(chart, edits, false);
+  async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background = false): Promise<import("./galaxy.ts").GalaxyLight | null> {
+    return this.#lightOf(chart, edits, background);
   }
 
   /**

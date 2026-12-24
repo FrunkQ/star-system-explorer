@@ -41,6 +41,32 @@ export function faintLight(w: FaintLight, unit_m: number): number {
   return sum > 0 ? Math.exp(logs / sum) / (unit_m * unit_m) : 0;
 }
 
+/** The side of the squares `columnLight` adds up in, in the cloud's units (kpc). */
+const SQUARE = 1;
+
+/**
+ * The middle brightness (cd/m²) of light strewn as thousands of small grains, whose own brightness says nothing of the
+ * whole's: added up in squares as seen along each of the three axes, then averaged in stops, counted by
+ * their light, so the thick of a stream is not burnt out. The same from everywhere, so the exposure holds still as the camera moves.
+ */
+export function columnLight(w: { at: Float32Array; lum: Float64Array }, unit_m: number): number {
+  let sum = 0;
+  let logs = 0;
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2]] as const) {
+    const squares = new Map<string, number>();
+    for (let i = 0; i < w.lum.length; i++) {
+      const k = `${Math.floor(w.at[3 * i + a]! / SQUARE)},${Math.floor(w.at[3 * i + b]! / SQUARE)}`;
+      squares.set(k, (squares.get(k) ?? 0) + w.lum[i]!);
+    }
+    for (const lum of squares.values()) {
+      if (!(lum > 0)) continue;
+      sum += lum;
+      logs += lum * Math.log(lum / (4 * Math.PI * SQUARE * SQUARE));
+    }
+  }
+  return sum > 0 ? Math.exp(logs / sum) / (unit_m * unit_m) : 0;
+}
+
 /** Under this brightness even at the longest exposure, a thing is not in the picture (a stream spread over megaparsecs). */
 const SHOWS = 0.02;
 

@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -369,7 +369,7 @@
     const { at, sigma, rgb, shape, lum } = cloud.c;
     return cloud.c.apart.map(({ kind, from, to }) => {
       const its = { at: at.subarray(3 * from, 3 * to), sigma: sigma.subarray(from, to), rgb: rgb.subarray(3 * from, 3 * to), shape: shape.subarray(6 * from, 6 * to) };
-      return { ...its, kind, what: APART[kind], key: `${cloud.key}:${kind}`, cd: faintLight({ sigma: its.sigma, lum: lum.subarray(from, to) }, KPC_M) };
+      return { ...its, kind, what: APART[kind], key: `${cloud.key}:${kind}`, cd: kind === "streams" ? columnLight({ at: its.at, lum: lum.subarray(from, to) }, KPC_M) : faintLight({ sigma: its.sigma, lum: lum.subarray(from, to) }, KPC_M) };
     });
   });
   /** How many times longer each is exposed, for the words (told when one moves a tenth of a stop). */
