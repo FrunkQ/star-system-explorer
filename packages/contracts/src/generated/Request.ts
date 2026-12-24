@@ -333,7 +333,11 @@ edits?: unknown[],
  * A halo cell's index (from `halo_cell`): `halo` is then one of its
  * catalogued haloes (`halo:3` or its full address), with its own history.
  */
-cell?: [bigint, bigint, bigint], } | { "op": "scene_node", 
+cell?: [bigint, bigint, bigint], } | { "op": "galaxy_aftermath", 
+/**
+ * `home`, or a galaxy's halo address.
+ */
+address: string, } | { "op": "scene_node", 
 /**
  * The node's address: `home`, or a galaxy's halo address.
  */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { galaxyColour, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
+import { biggestNeighbours, galaxyColour, haloR200, lightTravelWords, markedNeighbours, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, withinReach } from "../src/galaxies-nearby.ts";
 import type { Json } from "../src/json.ts";
 
 // The shape of the kernel's `sky_from_here` with galaxies and no stars (fields cut to what the view reads).
@@ -178,4 +178,14 @@ test("the biggest neighbours whose real charts are read: biggest in stars within
   assert.deepEqual(biggestNeighbours(r.galaxies, 12).map((g) => g.address), ["u:k/cell:0.0.-1/halo:1"]);
   assert.deepEqual(biggestNeighbours(r.galaxies, 1.5), [], "the only galaxy in the group is our satellite");
   assert.equal(REAL_FACES, 3);
+});
+
+test("GE7: the widest disc galaxies without a real face are asked for their collisions' marks", () => {
+  const g = (i: number, morphology: string, satellite = false) => ({ address: `u:k/cell:0.0.0/halo:${i}`, morphology, satellite, halo_mass_msun: 1e12, stellar_mass_msun: 1e10 / (i + 1), sfr_msun_yr: 1, distance_mpc: 3, dir: [1, 0, 0] as [number, number, number], half_light_kpc: 20 - i, axis_ratio: 1, inclination_deg: 0, position_angle_deg: 0, b_v: 0.6, abs_v: -20 - 0.1 * (10 - i), seen_at_gyr: 13.7, orbit_words: [] });
+  const gs = [g(0, "disc"), g(1, "disc"), g(2, "barred"), g(3, "elliptical"), g(4, "dwarf"), g(5, "disc"), g(6, "irregular"), g(7, "disc", true), g(8, "disc")];
+  const faces = new Set(biggestNeighbours(gs, 12).map((x) => x.address));
+  const got = markedNeighbours(gs, 12, (x) => x.half_light_kpc, 13);
+  assert.ok(got.length > 0 && got.every((x) => !faces.has(x.address) && !x.satellite && !["dwarf", "elliptical"].includes(x.morphology) && x.half_light_kpc > 13));
+  assert.deepEqual(got.map((x) => x.half_light_kpc), [...got.map((x) => x.half_light_kpc)].sort((a, b) => b - a));
+  assert.equal(markedNeighbours(gs, 12, (x) => x.half_light_kpc, 0, 1).length, 1);
 });

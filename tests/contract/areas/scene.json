@@ -5,5 +5,9 @@
  {"op": "scene_node", "address": "u:gz/cell:0.0.0/halo:0", "at_s": 284018400000000000},
  {"op": "scene_node", "address": "sys:sol"},
  {"op": "scene_node", "address": "home", "detail": 2},
- {"op": "scene_node", "address": "home", "paths_from_s": 433000000000000000}
+ {"op": "scene_node", "address": "home", "paths_from_s": 433000000000000000},
+ {"op": "galaxy_aftermath", "address": "u:gz/cell:1.1.0/halo:0"},
+ {"op": "galaxy_aftermath", "address": "sys:sol"},
+ {"op": "open_universe", "id": "a1", "seed": "a1"},
+ {"op": "galaxy_aftermath", "address": "u:a1/cell:-1.0.0/halo:10"}
 ]

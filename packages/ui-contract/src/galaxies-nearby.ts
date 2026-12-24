@@ -24,6 +24,8 @@ export interface NearGalaxy {
   b_v: number | null;
   /** Absolute V magnitude, or null. */
   abs_v: number | null;
+  /** When the light we see left it, Gyr after the Big Bang, or null. */
+  seen_at_gyr: number | null;
   /** One of home's own satellites (from its assembly tree), with what its orbit has done to it. */
   satellite: boolean;
   orbit_words: string[];
@@ -125,6 +127,7 @@ export function readNearby(sky: Json): NearbyRead | null {
       position_angle_deg: num(g.position_angle_deg) ?? 0,
       b_v: num(colour?.value) ?? null,
       abs_v: num(absV?.m_vega) ?? null,
+      seen_at_gyr: num(g.seen_at_gyr),
       satellite: g.satellite === true,
       orbit_words: Array.isArray(orbit?.labels) ? (orbit!.labels as unknown[]).filter((x): x is string => typeof x === "string") : [],
     });
@@ -373,6 +376,21 @@ export const REAL_FACES = 3;
 export function biggestNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, n = REAL_FACES): NearGalaxy[] {
   return withinReach(gs, reach_mpc)
     .filter((g) => !g.satellite)
+    .slice(0, n);
+}
+
+/** How many far galaxies are asked for their collisions' marks (GE7), the widest first. */
+export const AFTERMATHS = 24;
+
+/**
+ * The galaxies worth asking (GE7): neighbours with a disc to carry a mark, big enough on the page to show one
+ * (`radius` over `least`, page units), and not among those getting their real faces.
+ */
+export function markedNeighbours(gs: readonly NearGalaxy[], reach_mpc: number, radius: (g: NearGalaxy) => number, least = 2, n = AFTERMATHS): NearGalaxy[] {
+  const faces = new Set(biggestNeighbours(gs, reach_mpc).map((g) => g.address));
+  return withinReach(gs, reach_mpc)
+    .filter((g) => !g.satellite && !faces.has(g.address) && g.morphology !== "dwarf" && g.morphology !== "elliptical" && radius(g) > least)
+    .sort((a, b) => radius(b) - radius(a) || (a.address < b.address ? -1 : 1))
     .slice(0, n);
 }
 

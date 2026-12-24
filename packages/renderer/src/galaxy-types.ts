@@ -12,7 +12,9 @@
 // share of the light comes from the same rates (`GALAXY_LIGHT` below), so a type picture and a dot in the web agree on
 // how blue a galaxy of a given star formation looks. The galaxy being looked at is drawn from the kernel's own light
 // (galaxy-light.ts); these rates serve only galaxies whose chart has not been read (UR4 moves them onto kernel rows).
-import { cloudNoise } from "./galaxy-light.ts";
+import type { GalaxyMark } from "../../ui-contract/src/index.ts";
+import { cloudNoise, GALAXY_SHAPES } from "./galaxy-light.ts";
+import { brightnessAt, ringsAt, scarsAt, SCAR_SHAPES, type DiscScars } from "./galaxy-marks.ts";
 import { starRgb, tempFromBV } from "./sky.ts";
 
 /** Quick light rates for galaxies without a read chart. Old stars: L☉ per M☉ in V (a mass-to-light ratio of about
@@ -39,6 +41,16 @@ export interface GalaxyTypeFacts {
   b_v: number | null;
   stellar_mass_msun: number;
   sfr_msun_yr: number;
+  /** GE7: what its last collisions left on it (the kernel's `galaxy_aftermath`), and when its light left it. */
+  aftermath?: { marks: readonly GalaxyMark[]; at_gyr: number } | null;
+}
+
+/** The marks on a far galaxy's disc, by the same rule as its close picture, so the two agree. Null when it has none, or
+ * no disc to carry them. */
+export function typeScars(f: GalaxyTypeFacts): DiscScars | null {
+  const T = GALAXY_TYPES[f.morphology] ?? GALAXY_TYPES.dwarf!;
+  if (!f.aftermath?.marks.length || T.bulge >= 1) return null;
+  return scarsAt(f.aftermath.marks, f.aftermath.at_gyr, Math.max(0.05, f.half_light_kpc) / sersicB(1));
 }
 
 /**
@@ -100,7 +112,7 @@ export const PICTURE_REACH_RE = 4;
  * Light (linear, before the stretch) at a point of the sky picture, kpc from the centre, x to the right and y up on
  * the page. Exported for tests: the bulge and disc shares, the arms and the knots are all read here.
  */
-export function typeLight(f: GalaxyTypeFacts, x: number, y: number): { old: number; young: number } {
+export function typeLight(f: GalaxyTypeFacts, x: number, y: number, sc: DiscScars | null = typeScars(f)): { old: number; young: number } {
   const T = GALAXY_TYPES[f.morphology] ?? GALAXY_TYPES.dwarf!;
   const re = Math.max(0.05, f.half_light_kpc);
   const q = Math.min(1, Math.max(0.08, f.axis_ratio));
@@ -146,14 +158,27 @@ export function typeLight(f: GalaxyTypeFacts, x: number, y: number): { old: numb
       disc *= 1 - T.lumps + T.lumps * 2 * n;
     }
   }
+  // GE7: a splash's ring and its emptied middle, and a side left heavier.
+  const gather = sc ? ringsAt(sc, r) : 1;
+  if (sc) disc *= brightnessAt(sc, r, Math.atan2(Y, X));
   // Young stars: knots where the gas is, on the arms of a spiral, anywhere in the disc of a lumpy galaxy.
   const share = youngShare(f.stellar_mass_msun, f.sfr_msun_yr);
   let young = 0;
   if (share > 0 && T.bulge < 1) {
     const k = cloudNoise(seed ^ 0x5bd1e995, X, Y, 0.08 * re);
     const knot = Math.pow(Math.max(0, k - 0.55) / 0.45, 2);
-    const where = T.arms > 0 ? arm : 0.5 + T.lumps * 0.5;
-    young = (share * disc * where * knot * 6) / Math.max(1e-6, 1 - share);
+    const ring = Math.min(1, Math.max(0, gather - 1) / SCAR_SHAPES.ring.lift);
+    const where = Math.max(ring, T.arms > 0 ? arm : 0.5 + T.lumps * 0.5);
+    const blue = share / Math.max(1e-6, 1 - share);
+    young = blue * disc * where * knot * 6 * gather ** (GALAXY_SHAPES.ring_young - 1);
+    // A burst's knots, each with a share of the young light where it sits, so they thin out with the disc.
+    if (sc?.knots.length) {
+      const w = 0.12 * sc.disc_kpc;
+      const has = sc.knots.map((k) => GALAXY_SHAPES.knot_share * k.size * Math.exp(-k.r_kpc / sc.disc_kpc));
+      const share_of = Math.min(0.6, sc.knots.reduce((a, k) => a + GALAXY_SHAPES.knot_share * k.size, 0)) / has.reduce((a, h) => a + h, 0);
+      const each = ((1 - T.bulge) * blue * share_of) / (2 * Math.PI * w * w * q);
+      for (const [i, k] of sc.knots.entries()) young += each * has[i]! * Math.exp(-0.5 * (((X - k.r_kpc * Math.cos(k.phi)) ** 2 + (Y - k.r_kpc * Math.sin(k.phi)) ** 2) / (w * w)));
+    }
   }
   return { old: bulge + disc, young };
 }
@@ -173,6 +198,7 @@ export function galaxyTypePicture(f: GalaxyTypeFacts, width = 64): GalaxyTypePic
   const extent = PICTURE_REACH_RE * Math.max(0.05, f.half_light_kpc);
   const old = starRgb(bvTemperature(f.b_v));
   const blue = starRgb(15000);
+  const scars = typeScars(f);
   const lin = new Float32Array(width * width * 3);
   let peak = 0;
   for (let j = 0; j < width; j++)
@@ -182,7 +208,7 @@ export function galaxyTypePicture(f: GalaxyTypeFacts, width = 64): GalaxyTypePic
       // Faded over the picture's outer quarter, so its square edge never shows (a long-winged elliptical reaches it).
       const rr = Math.hypot(x, y) / extent;
       const fade = rr <= 0.75 ? 1 : rr >= 1 ? 0 : 1 - ((rr - 0.75) / 0.25) ** 2 * (3 - 2 * ((rr - 0.75) / 0.25));
-      const l0 = typeLight(f, x, y);
+      const l0 = typeLight(f, x, y, scars);
       const l = { old: l0.old * fade, young: l0.young * fade };
       const k = (j * width + i) * 3;
       for (let c = 0; c < 3; c++) lin[k + c] = l.old * old[c]! + l.young * blue[c]!;
