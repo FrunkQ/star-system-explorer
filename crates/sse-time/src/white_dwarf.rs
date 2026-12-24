@@ -61,8 +61,8 @@ pub const MAX_AGES: usize = 64;
 /// One table row: (surface temperature K, log10 value).
 pub type Row = (f64, f64);
 /// One retention row: (surface temperature K, log10 mixed mass over the
-/// star's, log10 sinking time in years).
-pub type RetentionRow = (f64, f64, f64);
+/// star's, log10 sinking time in years of each of `sinking_elements`).
+pub type RetentionRow = (f64, f64, Vec<f64>);
 
 /// Pack settings (`provides.other.time.white_dwarf`). The shipped values
 /// are this struct's default; `shipped_pack_matches_the_defaults` holds the
@@ -84,7 +84,11 @@ pub struct WhiteDwarfSettings {
     /// Mean opacity at the photosphere, log10 m2/kg, hottest first.
     pub opacity_hydrogen: Vec<Row>,
     pub opacity_helium: Vec<Row>,
-    /// The mixed layer and an element's sinking time, hottest first.
+    /// The elements the retention tables time, in their columns' order. One
+    /// that falls in without a column is read between its neighbours by
+    /// atomic weight.
+    pub sinking_elements: Vec<String>,
+    /// The mixed layer and each element's sinking time, hottest first.
     pub retention_hydrogen: Vec<RetentionRow>,
     pub retention_helium: Vec<RetentionRow>,
     /// log10 of calcium per atom of the surface gas above which its lines
@@ -140,60 +144,63 @@ impl Default for WhiteDwarfSettings {
                 (5000.0, -5.7),
                 (4000.0, -6.0),
             ],
+            sinking_elements: ["c", "na", "mg", "si", "ca", "fe"]
+                .map(String::from)
+                .to_vec(),
             retention_hydrogen: vec![
-                (25000.0, -15.584, -1.6),
-                (24000.0, -15.607, -1.63),
-                (23000.0, -15.632, -1.65),
-                (22000.0, -15.658, -1.67),
-                (21000.0, -15.687, -1.69),
-                (20000.0, -15.719, -1.72),
-                (19000.0, -15.754, -1.74),
-                (18000.0, -15.794, -1.77),
-                (17000.0, -15.839, -1.8),
-                (16000.0, -15.891, -1.84),
-                (15000.0, -15.949, -1.89),
-                (14000.0, -16.009, -1.93),
-                (13000.0, -16.07, -1.99),
-                (12500.0, -15.555, -1.61),
-                (12000.0, -14.229, -0.64),
-                (11900.0, -13.996, -0.47),
-                (11800.0, -13.806, -0.33),
-                (11700.0, -13.544, -0.14),
-                (11600.0, -13.301, 0.03),
-                (11500.0, -13.058, 0.22),
-                (11400.0, -12.819, 0.39),
-                (11300.0, -12.587, 0.58),
-                (11200.0, -12.364, 0.75),
-                (11100.0, -12.151, 0.92),
-                (11000.0, -11.945, 1.07),
-                (10500.0, -11.04, 1.72),
-                (10000.0, -10.328, 2.22),
-                (9000.0, -9.429, 2.82),
-                (8000.0, -8.876, 3.14),
-                (7000.0, -8.376, 3.49),
-                (6000.0, -7.564, 4.15),
+                (25000.0, -15.584, vec![-1.06, -1.67, -1.47, -1.24, -1.6, -1.57]),
+                (24000.0, -15.607, vec![-1.09, -1.7, -1.48, -1.27, -1.63, -1.59]),
+                (23000.0, -15.632, vec![-1.12, -1.74, -1.5, -1.31, -1.65, -1.61]),
+                (22000.0, -15.658, vec![-1.15, -1.77, -1.51, -1.34, -1.67, -1.64]),
+                (21000.0, -15.687, vec![-1.18, -1.8, -1.53, -1.38, -1.69, -1.66]),
+                (20000.0, -15.719, vec![-1.21, -1.83, -1.55, -1.43, -1.72, -1.68]),
+                (19000.0, -15.754, vec![-1.24, -1.86, -1.57, -1.48, -1.74, -1.71]),
+                (18000.0, -15.794, vec![-1.28, -1.9, -1.59, -1.53, -1.77, -1.77]),
+                (17000.0, -15.839, vec![-1.32, -1.94, -1.62, -1.58, -1.8, -1.83]),
+                (16000.0, -15.891, vec![-1.36, -1.98, -1.65, -1.64, -1.84, -1.9]),
+                (15000.0, -15.949, vec![-1.48, -2.03, -1.69, -1.7, -1.89, -1.97]),
+                (14000.0, -16.009, vec![-1.61, -2.08, -1.73, -1.76, -1.93, -2.04]),
+                (13000.0, -16.07, vec![-1.73, -2.14, -1.79, -1.83, -1.99, -2.12]),
+                (12500.0, -15.555, vec![-1.15, -1.74, -1.42, -1.41, -1.61, -1.68]),
+                (12000.0, -14.229, vec![-0.08, -0.66, -0.5, -0.26, -0.64, -0.62]),
+                (11900.0, -13.996, vec![0.1, -0.46, -0.34, -0.07, -0.47, -0.45]),
+                (11800.0, -13.806, vec![0.25, -0.3, -0.21, 0.06, -0.33, -0.31]),
+                (11700.0, -13.544, vec![0.45, -0.1, -0.03, 0.23, -0.14, -0.13]),
+                (11600.0, -13.301, vec![0.64, 0.07, 0.12, 0.38, 0.03, 0.04]),
+                (11500.0, -13.058, vec![0.82, 0.25, 0.29, 0.54, 0.22, 0.22]),
+                (11400.0, -12.819, vec![1.0, 0.43, 0.45, 0.69, 0.39, 0.38]),
+                (11300.0, -12.587, vec![1.19, 0.61, 0.61, 0.84, 0.58, 0.54]),
+                (11200.0, -12.364, vec![1.37, 0.79, 0.77, 0.98, 0.75, 0.7]),
+                (11100.0, -12.151, vec![1.51, 0.95, 0.91, 1.11, 0.92, 0.85]),
+                (11000.0, -11.945, vec![1.64, 1.12, 1.05, 1.24, 1.07, 0.99]),
+                (10500.0, -11.04, vec![2.19, 1.78, 1.68, 1.81, 1.72, 1.62]),
+                (10000.0, -10.328, vec![2.65, 2.3, 2.2, 2.27, 2.22, 2.11]),
+                (9000.0, -9.429, vec![3.22, 2.91, 2.81, 2.85, 2.82, 2.7]),
+                (8000.0, -8.876, vec![3.57, 3.25, 3.16, 3.2, 3.14, 3.03]),
+                (7000.0, -8.376, vec![3.91, 3.64, 3.58, 3.55, 3.49, 3.37]),
+                (6000.0, -7.564, vec![4.5, 4.34, 4.29, 4.21, 4.15, 4.01]),
             ],
             retention_helium: vec![
-                (25000.0, -11.911, 1.57),
-                (24000.0, -11.746, 1.75),
-                (23000.0, -11.581, 1.89),
-                (22000.0, -11.368, 2.03),
-                (21000.0, -10.046, 2.96),
-                (20000.0, -8.657, 3.78),
-                (19000.0, -7.572, 4.43),
-                (18000.0, -6.884, 4.83),
-                (17000.0, -6.413, 5.11),
-                (16000.0, -6.059, 5.33),
-                (15000.0, -5.78, 5.53),
-                (14000.0, -5.545, 5.72),
-                (13000.0, -5.332, 5.88),
-                (12000.0, -5.132, 6.05),
-                (11000.0, -4.954, 6.18),
-                (10000.0, -4.833, 6.27),
-                (9000.0, -4.789, 6.32),
-                (8000.0, -4.76, 6.41),
-                (7000.0, -4.754, 6.53),
-                (6000.0, -4.84, 6.56),
+                (25000.0, -11.911, vec![1.9, 1.66, 1.57, 1.42, 1.57, 1.37]),
+                (24000.0, -11.746, vec![2.07, 1.85, 1.75, 1.6, 1.75, 1.53]),
+                (23000.0, -11.581, vec![2.21, 2.0, 1.9, 1.74, 1.89, 1.67]),
+                (22000.0, -11.368, vec![2.36, 2.15, 2.05, 1.89, 2.03, 1.82]),
+                (21000.0, -10.046, vec![3.22, 3.12, 3.0, 2.86, 2.96, 2.68]),
+                (20000.0, -8.657, vec![4.06, 3.99, 3.91, 3.77, 3.78, 3.56]),
+                (19000.0, -7.572, vec![4.73, 4.62, 4.56, 4.44, 4.43, 4.22]),
+                (18000.0, -6.884, vec![5.26, 5.05, 4.99, 4.89, 4.83, 4.64]),
+                (17000.0, -6.413, vec![5.51, 5.35, 5.32, 5.23, 5.11, 4.98]),
+                (16000.0, -6.059, vec![5.68, 5.54, 5.54, 5.49, 5.33, 5.24]),
+                (15000.0, -5.78, vec![5.84, 5.72, 5.71, 5.71, 5.53, 5.46]),
+                (14000.0, -5.545, vec![5.96, 5.88, 5.85, 5.85, 5.72, 5.64]),
+                (13000.0, -5.332, vec![6.06, 6.01, 5.98, 5.96, 5.88, 5.8]),
+                (12000.0, -5.132, vec![6.17, 6.13, 6.13, 6.09, 6.05, 5.94]),
+                (11000.0, -4.954, vec![6.25, 6.21, 6.22, 6.2, 6.18, 6.06]),
+                (10000.0, -4.833, vec![6.31, 6.28, 6.28, 6.29, 6.27, 6.15]),
+                (9000.0, -4.789, vec![6.34, 6.32, 6.32, 6.32, 6.32, 6.22]),
+                (8000.0, -4.76, vec![6.4, 6.4, 6.41, 6.4, 6.41, 6.33]),
+                (7000.0, -4.754, vec![6.48, 6.52, 6.54, 6.52, 6.53, 6.49]),
+                (6000.0, -4.84, vec![6.5, 6.57, 6.55, 6.59, 6.56, 6.56]),
             ],
             calcium_seen_log: [-8.0, -11.0],
             carbon_seen_log: -7.5,
@@ -202,7 +209,7 @@ impl Default for WhiteDwarfSettings {
                 src("thinnest_log_q", "Herwig et al. 1999 (A&A 349, L5); Bédard et al. 2023 (MNRAS 518, 3237): a very late pulse leaves at most traces of hydrogen, down to about 1e-17 of the star diluted in its envelope. Unverified"),
                 src("surface_needs_log_q", "Rolland, Bergeron and Fontaine 2018 (ApJ 857, 56) and Bédard et al. 2022 (ApJ 930, 8): float-up of residual hydrogen from 100000 to 40000 K, convective dilution between 30000 and 18000 K, convective mixing from 12000 K down to about 5000 K for layers up to about 1e-9 of the star. Points read from their figures from memory; a published-table fallback. Unverified"),
                 src("opacity", "order-of-magnitude Rosseland means at a white dwarf's photosphere (hydrogen: bound-free and H-minus; helium: He-minus free-free, far lower when cool), written from memory and not yet compared with the photospheric densities of model atmospheres (Bergeron, Saumon and Wesemael 1995, ApJ 443, 764; Kowalski and Saumon 2006, ApJ 651, L137). A stand-in for model atmospheres. Unverified"),
-                src("retention", "Koester 2009 (A&A 498, 517, doi:10.1051/0004-6361/200811468, arXiv:0903.1499), surface gravity log g = 8: the mixed mass and calcium's sinking time by surface gas and temperature, copied from the paper's tables. Hydrogen: tables 2 and 5 up to 13000 K (the deeper convection the paper calls more realistic), tables 1 and 4 above, where it says the two sets are identical; the 9500 K row is left out. Helium: tables 3 and 6. The tables run from 25000 to 6000 K; hotter and cooler stars hold the end rows. One sinking time stands for every element. Read in full 24 Dec 2026"),
+                src("retention", "Koester 2009 (A&A 498, 517, doi:10.1051/0004-6361/200811468, arXiv:0903.1499), surface gravity log g = 8: the mixed mass and how long each metal takes to sink by surface gas and temperature, copied from the paper's tables. Hydrogen: tables 2 and 5 up to 13000 K (the deeper convection the paper calls more realistic), tables 1 and 4 above, where it says the two sets are identical; the 9500 K row is left out. Helium: tables 3 and 6. The tables run from 25000 to 6000 K; hotter and cooler stars hold the end rows. Oxygen has no column: its time is read between carbon's and sodium's by atomic weight. Read in full 24 Dec 2026"),
                 src("calcium_seen_log", "Zuckerman et al. 2003 (ApJ 596, 477) and 2010 (ApJ 722, 725): calcium shows on hydrogen above about log Ca/H -8 near 10000 K, on cool helium down to about log Ca/He -11. Unverified"),
                 src("carbon_seen_log", "Dufour, Bergeron and Fontaine 2005 (ApJ 627, 404): Swan bands show above about log C/He -7.5 in cool helium atmospheres. Unverified"),
             ]),
@@ -323,10 +330,59 @@ fn lerp(rows: &[Row], t: f64) -> f64 {
     rows[n - 1].1
 }
 
-pub(crate) fn retention(rows: &[RetentionRow], t: f64) -> (f64, f64) {
-    let a: Vec<Row> = rows.iter().map(|r| (r.0, r.1)).collect();
-    let b: Vec<Row> = rows.iter().map(|r| (r.0, r.2)).collect();
-    (lerp(&a, t), lerp(&b, t))
+/// The retention tables read at one temperature.
+pub(crate) struct Retention {
+    /// log10 mixed mass over the star's.
+    pub log_mixed: f64,
+    /// (atomic weight, log10 sinking time in years), lightest first.
+    times: Vec<(f64, f64)>,
+}
+
+impl Retention {
+    /// log10 of the years an atom of this weight takes to sink: its own
+    /// column's, or between the columns either side of it.
+    pub fn log_years(&self, weight: f64) -> f64 {
+        let v = &self.times;
+        if weight <= v[0].0 {
+            return v[0].1;
+        }
+        for w in v.windows(2) {
+            let ((a0, y0), (a1, y1)) = (w[0], w[1]);
+            if weight <= a1 {
+                return y1 + (y0 - y1) * (a1 - weight) / (a1 - a0);
+            }
+        }
+        v[v.len() - 1].1
+    }
+}
+
+pub(crate) fn retention(
+    rows: &[RetentionRow],
+    elements: &[String],
+    t: f64,
+) -> Result<Retention, String> {
+    if elements.is_empty() || rows.iter().any(|r| r.2.len() != elements.len()) {
+        return Err(
+            "each retention row needs one sinking time for each of sinking_elements".into(),
+        );
+    }
+    let known = rb::debris_elements();
+    let mut times = Vec::with_capacity(elements.len());
+    for (k, el) in elements.iter().enumerate() {
+        let weight = known
+            .iter()
+            .find(|x| x.0 == el)
+            .ok_or_else(|| format!("sinking_elements: no rubble element \"{el}\""))?
+            .2;
+        let column: Vec<Row> = rows.iter().map(|r| (r.0, r.2[k])).collect();
+        times.push((weight, lerp(&column, t)));
+    }
+    times.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mixed: Vec<Row> = rows.iter().map(|r| (r.0, r.1)).collect();
+    Ok(Retention {
+        log_mixed: lerp(&mixed, t),
+        times,
+    })
 }
 
 /// Read a white dwarf's surface at its ages.
@@ -416,9 +472,8 @@ pub fn read(
             )
         };
         let a_gas = rb::gas_weight(gas).expect("a surface gas");
-        let (log_qc, log_tau_yr) = retention(ret, t);
-        let mixed = mwd * m::exp(m::ln(10.0) * log_qc);
-        let tau = m::exp(m::ln(10.0) * log_tau_yr) * JULIAN_YEAR;
+        let ret = retention(ret, &s.sinking_elements, t)?;
+        let mixed = mwd * m::exp(m::ln(10.0) * ret.log_mixed);
         let rubble = match (&input.belt, onset) {
             (Some(b), Some(on)) => block(
                 "sse.remnant.debris_supply",
@@ -431,6 +486,7 @@ pub fn read(
         let per_atom = |x: f64, a: f64| m::log10((x / a) / (1.0 / a_gas)).max(-99.0);
         if rubble > 0.0 {
             for (el, share, a) in rb::debris_elements() {
+                let tau = m::exp(m::ln(10.0) * ret.log_years(a)) * JULIAN_YEAR;
                 let x = block("sse.remnant.settled_trace", &[rubble * share, tau, mixed])?[0];
                 if x > 0.0 {
                     taken += x;
@@ -528,10 +584,10 @@ pub fn read(
 fn notes() -> Vec<String> {
     vec![
         "facts only: no colour is worked out from them yet (the Orac showcase, new-physics demo ND2 onward)".into(),
-        "the rubble is taken as CI chondrite, and one sinking time (calcium's) stands for every element".into(),
+        "the rubble is taken as CI chondrite; each element sinks in its own time, oxygen's read between carbon's and sodium's".into(),
         "the mixing, opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
         "the photosphere's density is an ideal gas's; cool helium atmospheres are dense enough that this fails".into(),
         "cooling is Mestel's law with the core's own ions (helium, carbon-oxygen or oxygen-neon); no crystallisation, phase separation or Debye cooling yet (F-S37)".into(),
-        "the mixed mass and sinking time are Koester 2009's own tables, for a star of ordinary surface gravity (log g 8) between 6000 and 25000 K; a cooler or hotter one keeps the nearest row".into(),
+        "the mixed mass and sinking times are Koester 2009's own tables, for a star of ordinary surface gravity (log g 8) between 6000 and 25000 K; a cooler or hotter one keeps the nearest row".into(),
     ]
 }

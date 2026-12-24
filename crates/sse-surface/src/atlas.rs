@@ -1726,8 +1726,9 @@ impl Atlas {
             // gathered on their own reach).
             if !ly.dust_lift.is_empty() {
                 let listed = self.impacts.as_ref().map(|ip| &ip.features.craters);
+                let span = crate::streaks::reach_diameters();
                 for c in listed.into_iter().flatten().chain(&ly.craters) {
-                    let reach = crate::streaks::reach_km(c);
+                    let reach = c.d_km * span;
                     if !c.ghost
                         && c.d_km >= min
                         && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
@@ -1874,7 +1875,8 @@ impl Atlas {
             // wind marks reach the tile, from the cells their lees can span
             // (a cell is 1.5 of the band's largest diameters across).
             if marks {
-                let rings = m::ceil(crate::streaks::reach_km_of(hi) / (1.5 * hi)) as i32 + 1;
+                let span = crate::streaks::reach_diameters();
+                let rings = m::ceil(hi * span / (1.5 * hi)) as i32 + 1;
                 let mut wide = std::collections::BTreeSet::new();
                 for c in &cells_kept {
                     for nb in ip.field.neighbourhood_within(f.listed_d_km, k, *c, rings) {
@@ -1883,7 +1885,7 @@ impl Atlas {
                 }
                 for (face, i, j) in wide {
                     for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                        let reach = crate::streaks::reach_km(&c);
+                        let reach = c.d_km * span;
                         if !c.ghost && c.d_km >= min && near(c.dir, reach) {
                             tf.streak_cut.push(m::cos((reach / rk).min(m::PI)));
                             tf.streaks.push(c);
@@ -2400,6 +2402,14 @@ impl Atlas {
         // RB5: the marks' laws, held for the whole tile.
         let plume_law = vents.and_then(|_| sse_physics::law("sse.surface.plume_deposit").ok());
         let streak_laws = crate::streaks::StreakLaws::take();
+        let in_wind: Vec<Option<crate::streaks::InWind>> = match &self.layers {
+            Some(ly) => feats
+                .streaks
+                .iter()
+                .map(|c| crate::streaks::InWind::of(c, |lat| !ly.climate.easterly(lat)))
+                .collect(),
+            None => vec![None; feats.streaks.len()],
+        };
         let plume_blocks = near_blocks(key, s, vents.map_or(0, |v| v.1.vents.len()), |k| {
             let (vs, v) = vents.expect("counted");
             let reach = crate::vents::reach_m(vs, &v.vents[k]);
@@ -2453,12 +2463,12 @@ impl Atlas {
                         streak_blocks
                             .at(i + 1, j + 1)
                             .iter()
-                            .map(|&q| &feats.streaks[q as usize]),
+                            .filter_map(|&q| in_wind[q as usize].as_ref()),
                         dc,
                         rk,
-                        |lat| !ly.climate.easterly(lat),
                     );
                     let sl = ly.sample(
+                        &streak_laws,
                         t,
                         (tb, i + 1, j + 1),
                         dc,

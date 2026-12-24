@@ -45,3 +45,16 @@ Rust laws ledger: 951 to 926.
 
 Kernel scenarios timed in Node, main and this branch in turn (surface, atlas, impacts, cover, stars, giants, time): no
 slower within the noise. Kernel 22.61 MB, main 22.60 MB.
+
+## Added 24 Dec 2026: Mars's ground, slowed by the blocks, sped up again
+
+The "Land on a world" walk went from 22 to 29 s online to 47 to 49 s with RB5, then red (Mars's landmarks not listed in
+30 s). A trace put it in the wind marks round craters (`streaks.rs`), asked for every crater near every spot.
+
+- A crater's own part (its wind, its east and north, its rim) is worked out once a tile (`InWind`), not once a spot.
+- The lee block is not asked where it answers exactly 1 (past the streak's end, or 6.2 of its widths to the side, read
+  from its own settings). `a_lee_ends_where_its_block_says_so` checks every place skipped against the block.
+- `trapped_sand_share` is held for the tile, and the lee's length is read once a list, not once a crater.
+
+Mars's six map tiles and its landmark survey, seconds, optimised native build on a busy machine: before RB5 3.7 to 4.6
+and 3.1 to 3.9; with RB5 7.6 to 7.9 and 7.1 to 9.3; now 4.9 and 4.1. No golden moves.

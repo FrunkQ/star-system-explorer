@@ -59,4 +59,13 @@ Areas `remnants` (two lines). `time.json`: the pack's manifest and the chronicle
 ## Found, not fixed
 
 - A 30 + 1.5 solar mass pair 4 au apart (a black hole and a small star) takes more than four minutes to age. Main does the same. Fixed in `CR8-slow-pairs.md`.
-- Koester's tables give carbon, sodium, magnesium, silicon and iron their own sinking times; the reader still uses calcium's for all.
+
+## Added 24 Dec 2026: each metal its own sinking time (CR7b)
+
+- Koester's tables 4 to 6 time carbon, sodium, magnesium, silicon, calcium and iron; the reader used calcium's for all. Each
+  now has its own column (`sinking_elements` names them, in order), copied from the paper by script and checked against the
+  calcium column already there.
+- Oxygen falls in with the rubble but has no column. Its time is read between carbon's and sodium's by atomic weight
+  (F-WD2). Any other element added to the rubble is read the same way.
+- Check: G 29-38 (table 7) again, now for magnesium (0.97 years) and iron (0.80) as well as calcium.
+- Area golden `remnants` moves; no core line. Epoch raised.
