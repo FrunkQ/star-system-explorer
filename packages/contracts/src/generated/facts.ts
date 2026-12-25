@@ -72,6 +72,7 @@ export const FACTS = {
   "construct.radius": { shape: "number", unit: "m", stability: "settled", describes: "radius" },
   "construct.retired": { shape: "flag", stability: "internal", describes: "taken out of service" },
   "construct.source": { shape: "text", stability: "settling", describes: "where its figures come from" },
+  "construct.state": { shape: "map", stability: "settling", describes: "the named state of its design it is in: the state, the one it changed from, when the change began and how long it takes (s)" },
   "crew.audience": { shape: "any", stability: "internal", describes: "which audience the crew is" },
   "description": { shape: "text", stability: "settled", describes: "plain-text description every reader may see" },
   "description.notes": { shape: "text", stability: "settled", describes: "public notes kept beside the description" },

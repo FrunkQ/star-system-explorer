@@ -226,6 +226,23 @@ def axial(size, lines, length):
     ]
 
 
+# How a part folds (YD19, Shipyard design 21 point 7), in the part's own frame: x along it from its stern, y the way it
+# reaches out from the hull it is clipped to. Pose 0 is the shape as drawn. A wing (a panel, a radiator) folds about its
+# root line until it lies along the hull; a leg swings about its upper end until it lies up the hull. The angles are a
+# plain quarter and half turn: how a wing folds is the maker's choice, and any part may state another.
+FOLDS = {"solar": "wing", "radiator": "wing", "legs": "leg"}
+
+
+def fold_of(p):
+    """The part's fold, for the kinds that commonly stow; none for one that already states a motion."""
+    how = FOLDS.get(p["kind"])
+    if p.get("motion") or how is None:
+        return None
+    if how == "wing":
+        return {"kind": "hinge", "axis": [1, 0, 0], "at": [0, 0, 0], "poses": {"out": 0, "stowed": 90}}
+    return {"kind": "hinge", "axis": [0, 0, 1], "at": [p["shape"]["length_m"], 0, 0], "poses": {"down": 0, "stowed": -180}}
+
+
 def hull_ports(size, lines, length, radius, n=4):
     """n ports round the middle, evenly; clock 0 is up (+z), 90 towards +y."""
     import math
@@ -749,6 +766,9 @@ def sensor_parts(kinds):
 def build():
     kinds = sensor_kinds()
     parts = real_parts() + generic_parts() + tech_parts() + sensor_parts(kinds)
+    for p in parts:
+        if (fold := fold_of(p)) is not None:
+            p["motion"] = fold
     refuse_names(parts)
     check_examples(parts)
     ids = [p["id"] for p in parts]

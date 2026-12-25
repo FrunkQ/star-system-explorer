@@ -130,6 +130,7 @@ export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFact
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
+export { hangingOff, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, type SpinAbout } from "./ship-states.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
 export { assemblyAt, assemblySteps, craftModel, dayOf, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";

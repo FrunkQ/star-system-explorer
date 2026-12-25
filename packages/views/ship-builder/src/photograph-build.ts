@@ -5,11 +5,12 @@
 // card's wire look. Presentation only: a still never touches the kernel's state.
 import { mount, unmount } from "svelte";
 import type { AimResult, Pose, PostcardView, ViewContext, ViewPort } from "../../../ui-contract/src/index.ts";
-import { packShipDesigns } from "../../../ui-contract/src/index.ts";
+import { designById, type ShipState } from "../../../ui-contract/src/index.ts";
 import type { BuildRecipe } from "../../../renderer/src/index.ts";
 import { ShipBuilder } from "../../ship/src/index.ts";
 
-/** What a ship design's postcard names: `design:<id>`, a design kept in the campaign. */
+/** What a ship design's postcard names: `design:<id>`, a design kept in the campaign, and `design:<id>#<state>` for the
+ * ship standing in one of its states (YD19). */
 export const DESIGN_ABOUT = "design:";
 
 export interface BuildPhoto {
@@ -32,17 +33,15 @@ export interface BuildPhotoOptions {
 }
 
 /** The kept design a pose names, read from the campaign: its build and name, or why it cannot be drawn. */
-export async function designBuild(ctx: ViewContext, about: string): Promise<{ build: BuildRecipe; name: string } | string> {
+export async function designBuild(ctx: ViewContext, about: string): Promise<{ build: BuildRecipe; name: string; states: ShipState[]; state: string | null } | string> {
   if (!about.startsWith(DESIGN_ABOUT)) return "It is not a ship design's postcard.";
-  const id = about.slice(DESIGN_ABOUT.length);
-  const r = await ctx.session.designs();
-  if (!r.ok) return `The campaign's designs could not be read: ${r.message}`;
-  const kept = r.designs.find((x) => x.id === id);
-  const theirs = kept ? undefined : packShipDesigns(ctx.session.stack().base).find((x) => x.design.id === id)?.design;
-  const d = kept ?? (theirs && { id, name: theirs.name, design: theirs });
+  const [id, state] = about.slice(DESIGN_ABOUT.length).split("#") as [string, string?];
+  const d = await designById(ctx.session, id);
   if (!d) return "The ship design it shows is not kept in this campaign any more: keep the build as a design, then take the postcard again.";
   if (!("build" in d.design.made)) return "This design has no build of parts to draw.";
-  return { build: d.design.made.build as BuildRecipe, name: d.name || d.id };
+  const states = d.design.states ?? [];
+  const at = states.find((x) => x.id === state) ?? states[0];
+  return { build: d.design.made.build as BuildRecipe, name: d.name, states, state: at?.id ?? null };
 }
 
 /** The builder's stage colour, as the page's theme gives it. */
@@ -97,7 +96,7 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
   const look = o.view.style === "wireframe" ? "wire" : "3d";
   const ws = { ...o.ctx.workspace, view: o.view, camera: null, aim: null, select: () => {}, turned: () => {} };
   const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"] };
-  const c = mount(ShipBuilder, { target: host, props: { ctx, saved: got.build, readonly: true, about: o.pose.about, look, onport: (p: ViewPort | null) => (port = p) } });
+  const c = mount(ShipBuilder, { target: host, props: { ctx, saved: got.build, readonly: true, still: true, states: got.states, standing: got.state ? { state: got.state } : null, about: o.pose.about, look, onport: (p: ViewPort | null) => (port = p) } });
   const left = () => Math.max(0, budget - (performance.now() - t0));
   const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   try {

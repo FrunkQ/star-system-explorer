@@ -53,28 +53,53 @@ pub(crate) fn check(d: &Design, parts: &ShipParts) -> Result<(), String> {
     Ok(())
 }
 
-/// Each state of a design, summed. `whole` is the design's own sums (the
-/// state as built), used for a design with no parts.
+/// A design's build as a recipe; none for a design with no parts.
+pub(crate) fn recipe_of(d: &Design) -> Result<Option<Recipe>, Response> {
+    match &d.made {
+        Made::Build(b) => read_recipe(b).map(Some),
+        _ => Ok(None),
+    }
+}
+
+pub(crate) fn read_recipe(b: &J) -> Result<Recipe, Response> {
+    serde_json::from_value(b.clone()).map_err(|e| err("bad_design", format!("build: {e}")))
+}
+
+/// Check states given beside a build (the Shipyard's, not yet kept).
+pub(crate) fn check_given(
+    states: &[State],
+    recipe: &Recipe,
+    parts: &ShipParts,
+) -> Result<(), Response> {
+    states::check(states)
+        .and_then(|()| states::check_against(states, recipe, &parts.palette))
+        .map_err(|m| err("bad_design", m))
+}
+
+/// The build as it stands in the state `id`, for a craft that is in it.
+pub(crate) fn standing(states: &[State], recipe: &Recipe, id: &str) -> Result<Recipe, Response> {
+    let s = states
+        .iter()
+        .find(|s| s.id == id)
+        .ok_or_else(|| err("unknown_state", format!("the design has no state {id:?}")))?;
+    Ok(states::recipe_in(recipe, s))
+}
+
+/// Each state, summed. `whole` is the ship's own sums (the state as built),
+/// used for a design with no parts.
 pub(crate) fn sums(
-    d: &Design,
+    all: &[State],
+    recipe: Option<&Recipe>,
     parts: &ShipParts,
     reference: &sse_reference::Reference,
     year: Option<f64>,
     whole: &J,
 ) -> Result<J, Response> {
-    check(d, parts).map_err(|m| err("bad_design", m))?;
-    let recipe: Option<Recipe> = match &d.made {
-        Made::Build(b) => Some(
-            serde_json::from_value(b.clone())
-                .map_err(|e| err("bad_design", format!("build: {e}")))?,
-        ),
-        _ => None,
-    };
     let g0 = sse_physics::constant_or_base("g0").unwrap_or(f64::NAN);
     let comfort_rpm = parts.limits.as_ref().map(|l| l.spin_rpm);
     let mut out = vec![];
-    for s in &d.states {
-        let (here, r_here) = match &recipe {
+    for s in all {
+        let (here, r_here) = match recipe {
             Some(r) => {
                 let rs = states::recipe_in(r, s);
                 (sum(parts, reference, &rs, year)?, Some(rs))
@@ -108,7 +133,7 @@ pub(crate) fn sums(
             .to
             .iter()
             .map(|c| {
-                let to = d.states.iter().find(|x| x.id == c.state).expect("checked");
+                let to = all.iter().find(|x| x.id == c.state).expect("checked");
                 json!({"state": c.state, "s": c.s, "one_way": states::one_way(s, to)})
             })
             .collect::<Vec<_>>());
@@ -153,6 +178,22 @@ fn spin(
         .collect();
     let mut decks = vec![];
     let mut why = String::new();
+    // Two sides on one cable turn about their shared centre of mass, whatever
+    // radius the design states for its decks: where that is, for the picture.
+    let mut about = J::Null;
+    let mut two = None;
+    if let (Some(r), [(key, length)]) = (r, let_out.as_slice()) {
+        let (near, far) = states::sides(r, key);
+        let (m_near, m_far) = (
+            wet_t(&sum(parts, reference, &near, year)?),
+            wet_t(&sum(parts, reference, &far, year)?),
+        );
+        if m_near + m_far > 0.0 {
+            let (r_near, r_far) = states::lever(*length, m_near * 1000.0, m_far * 1000.0);
+            about = json!({"mount": key, "near_m": r_near, "far_m": r_far});
+        }
+        two = Some((near, far, m_near, m_far, *key, *length));
+    }
     if let Some(radius) = sp.radius_m {
         let named = r.map(habitats).unwrap_or_default();
         if named.is_empty() {
@@ -161,13 +202,8 @@ fn spin(
         for (k, n) in named {
             decks.push(deck(&k, &n, radius, "the radius the design states"));
         }
-    } else if let (Some(r), [(key, length)]) = (r, let_out.as_slice()) {
-        let (near, far) = states::sides(r, key);
-        let (m_near, m_far) = (
-            wet_t(&sum(parts, reference, &near, year)?),
-            wet_t(&sum(parts, reference, &far, year)?),
-        );
-        let (r_near, r_far) = states::lever(*length, m_near * 1000.0, m_far * 1000.0);
+    } else if let Some((near, far, m_near, m_far, key, length)) = two {
+        let (r_near, r_far) = states::lever(length, m_near * 1000.0, m_far * 1000.0);
         let how = format!(
             "{m_near:.1} t and {m_far:.1} t {length} m apart on {key}: each turns about their shared centre of mass"
         );
@@ -187,7 +223,7 @@ fn spin(
         why = "give the spin a radius, or let out one mount so its sides set it".into();
     }
     Ok(json!({
-        "rpm": sp.rpm, "axis": sp.axis, "decks": decks, "why": why,
+        "rpm": sp.rpm, "axis": sp.axis, "about": about, "decks": decks, "why": why,
         "comfort_rpm": comfort_rpm,
         "comfortable": comfort_rpm.map(|c| sp.rpm <= c),
         "blocks": [states::SPIN_GRAVITY, states::SPIN_LEVER],

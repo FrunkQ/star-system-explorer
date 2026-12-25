@@ -14,7 +14,9 @@
   import { craftModel } from "../../../renderer/src/index.ts";
   // Imported, not loaded on demand: the player screens already hold it (the party ship's picture), and a dynamic
   // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
-  import { ShipBuilder } from "../../ship/src/index.ts";
+  import { ShipBuilder, StateRow } from "../../ship/src/index.ts";
+  import type { BuildRecipe } from "../../../renderer/src/index.ts";
+  import { stateWay, type PlayerSubject, type ShipState } from "../../../ui-contract/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
@@ -67,6 +69,19 @@
     if (!mission?.jcat) return null;
     void ws.revision;
     return craftModel(ctx.session.stack().base, mission.jcat, craftDay);
+  });
+  // This campaign's own craft (YD19): its facts, for the state it is in and the design it is built to.
+  let craft = $state.raw<PlayerSubject | null>(null);
+  let craftStanding = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
+  let craftDesign = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
+  const craftAt = $derived(shipNow?.source === "record" ? shipNow.construct : null);
+  $effect(() => {
+    void ws.revision;
+    const a = craftAt;
+    if (!a) return void (craft = null);
+    void ctx.session.scene(a.slice(0, a.lastIndexOf("/"))).then((r) => {
+      if (craftAt === a) craft = r.ok ? (r.scene.subjects.find((x) => x.address === a) ?? null) : null;
+    });
   });
   // The model is opened afresh only when it is another design, or a station on a day it changed: each opening is a
   // new drawing surface, and re-opening on every tick of the clock ran the page out of them (a blank room).
@@ -323,6 +338,10 @@
             </dd>
           {/if}
         </dl>
+        {#if craft}
+          {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
+          {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} readonly /></div>{/key}{/if}
+        {/if}
         {#if model}
           {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><ShipBuilder {ctx} saved={model.build} readonly /></div>{/key}
         {/if}

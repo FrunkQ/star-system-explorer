@@ -152,6 +152,8 @@ export interface ShipSums {
   design?: import("./ship-design.ts").ShipDesignAbout;
   /** Each of the design's states, summed as it stands (YD19). */
   states?: ShipStateSums[];
+  /** The state the sums were asked in. */
+  state?: string;
   /** SN1: each sensor aboard, with what its instruments catch (absent: no sensors). */
   sensors?: ShipSensor[];
   /** SN1: every lens the ship's sensors give, in the band switch's order (absent: no sensors, so no claim). */
@@ -175,6 +177,9 @@ export interface ShipStateSums {
   spin?: {
     rpm: number;
     axis?: [number, number, number] | null;
+    /** Two sides on one cable: how far the near side (the part it is clipped to) and the far side are from the centre
+     * of mass they turn about, m. */
+    about?: { mount: string; near_m: number; far_m: number } | null;
     decks: { part: string; name: string; radius_m: number; felt_g: number; how: string }[];
     why: string;
     comfort_rpm: number | null;
@@ -237,6 +242,10 @@ export interface ShipSumsAsk {
   at_s?: number;
   /** What the craft has aboard now. */
   aboard?: import("./ship-design.ts").ShipAboard;
+  /** YD19: named states given beside a `build` that is not kept yet (a kept design brings its own). */
+  states?: import("./ship-design.ts").ShipState[];
+  /** YD19: the state it is in: the sums are of the build as it stands there, what it let go gone. */
+  state?: string;
 }
 
 const massWords = (kg: number): string => (kg >= 1e3 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);

@@ -44,7 +44,7 @@
   import PerfReadout from "./PerfReadout.svelte";
   import { perf } from "../../ui-contract/src/index.ts";
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
-  import { groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
+  import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
   import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
@@ -223,6 +223,10 @@
     askError = r.ok ? "" : r.reason;
     if (r.ok) ask = "";
   }
+  /** A request made from a card (the party ship's state): sent to the game master like a suggested name. */
+  const askGmFor = async (i: Intent) => (replicaRef ? await replicaRef.request(i) : { ok: false, reason: "This screen is not joined to a game." });
+  /** What a request asks for, in words. */
+  const askWords = (i: OwnRequest["intent"]) => (i.kind !== "set_value" ? i.kind : i.field === STATE_FIELD ? (craftStateOf(i.value)?.state ?? "a change of state").replaceAll("-", " ") : `"${i.value}"`);
   const seatId = new URLSearchParams(location.search).get("seat") ?? "table";
   // The seat's join key from its link: without it the game master's machine joins this screen as the table.
   const seatKey = seatKeyOf(location.hash);
@@ -591,7 +595,7 @@
       {#snippet ship()}
         {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
         <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
-        {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} /></div>{/if}
+        {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} onask={joined && link.state === "live" ? askGmFor : undefined} /></div>{/if}
       {/snippet}
       {#snippet banner()}
         {#if joined && link.state !== "live"}
@@ -655,7 +659,7 @@
     </form>
     {#if askError}<p class="err">{askError}</p>{/if}
     {#if mine.length}
-      <ul>{#each mine as r (r.id)}<li data-own-request={r.status}>{r.intent.kind === "set_value" ? `"${r.intent.value}"` : r.intent.kind}: {r.status === "waiting" ? "waiting for the game master" : r.status}{r.reason ? ` (${r.reason})` : ""}</li>{/each}</ul>
+      <ul>{#each mine as r (r.id)}<li data-own-request={r.status}>{askWords(r.intent)}: {r.status === "waiting" ? "waiting for the game master" : r.status}{r.reason ? ` (${r.reason})` : ""}</li>{/each}</ul>
     {/if}
   </section>
 {/snippet}

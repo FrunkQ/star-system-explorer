@@ -3985,6 +3985,16 @@ pub enum Request {
             type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
         )]
         aboard: Option<sse_nav::design::Aboard>,
+        /// YD19: named states given beside a `build` that is not kept yet,
+        /// each summed as a design's are.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        states: Option<Vec<sse_nav::states::State>>,
+        /// YD19: the state it is in: the sums are of the build as it stands
+        /// there, with what it let go gone.
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
     },
     /// SS2: the one set of station sums. Ask once with the record's figures
     /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,

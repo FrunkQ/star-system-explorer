@@ -1,6 +1,6 @@
 // The table as the Switchboard sees it (PB2, ui-contract `TablePort`), made from the shell's share. PB7 adds the
 // roles themselves for the role card (`seats`), which replaced the Seats dialog.
-import { fogViews, observeOf, type SceneSubject, type SeatPort, type Shown, type TablePort, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { STATE_FIELD, craftStateOf, fogViews, observeOf, type SceneSubject, type SeatPort, type Shown, type TablePort, type ViewSession } from "../../../ui-contract/src/index.ts";
 import type { Share } from "../share.svelte.ts";
 
 export interface SeatContext {
@@ -49,6 +49,8 @@ function seatPort(share: Share, c: SeatContext): SeatPort {
     const i = r.intent as { kind: string; field?: string; address?: string; value?: unknown };
     if (i.kind !== "set_value") return i.kind;
     const who = c.bodies().find((b) => b.address === i.address)?.label ?? i.address ?? "";
+    const st = i.field === STATE_FIELD ? craftStateOf(i.value) : null;
+    if (st) return `${who.split(":").pop()}: change to ${st.state.replaceAll("-", " ")}`;
     return `${i.field} of ${who} → ${JSON.stringify(i.value)}`;
   };
   return {

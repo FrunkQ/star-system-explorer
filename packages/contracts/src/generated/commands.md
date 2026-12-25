@@ -2069,6 +2069,8 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `design` | text | optional | SD1: a design the campaign keeps, by id (in place of `ship` or `build`), as in force at `at_s` (absent: now kept). |
 | `at_s` | date (universe seconds) | optional |  |
 | `aboard` | Aboard | optional | What the craft has aboard now: crew, cargo, propellant. |
+| `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
+| `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
 
 ## `station_sums`
 

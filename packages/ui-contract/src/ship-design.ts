@@ -4,6 +4,7 @@
 // cargo and propellant, which `ship_sums` takes as `aboard`. A design says only what its parts do: nothing rides beside
 // them as notes (Alex 7 Dec, on V3 ships).
 import { FUEL_FIELDS } from "./manifest.ts";
+import { deskDoc, type Desk } from "./desk.ts";
 
 export const SHIP_DESIGN_FORMAT = "sse.design/1";
 
@@ -118,4 +119,84 @@ export function packShipDesigns(packs: readonly { id: string }[]): { pack: strin
     for (const d of Array.isArray(all) ? (all as ShipDesign[]) : []) if (typeof d?.id === "string" && d.class === "ship") out.set(d.id, { pack: p.id, design: d });
   }
   return [...out.values()];
+}
+
+/** The fact a craft's state is kept in (YD19). */
+export const STATE_FIELD = "construct.state";
+
+/** The state a craft is in, as its `construct.state` fact holds it: the state, the one it came from, when the change
+ * began (seconds from the universe's present) and how long it takes. */
+export interface CraftState {
+  state: string;
+  from?: string;
+  since_s?: number;
+  s?: number;
+}
+
+/** A craft's kept state, or null when it was never put in one. */
+export function craftStateOf(v: unknown): CraftState | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const x = v as Record<string, unknown>;
+  if (typeof x.state !== "string" || !x.state) return null;
+  const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : typeof n === "bigint" ? Number(n) : undefined);
+  const since_s = num(x.since_s);
+  const s = num(x.s);
+  return { state: x.state, ...(typeof x.from === "string" && x.from ? { from: x.from } : {}), ...(since_s !== undefined ? { since_s } : {}), ...(s !== undefined ? { s } : {}) };
+}
+
+/** Where a craft is on its way from one state to the next at `now_s` (seconds from the present): 1 once it is there. */
+export function changeProgress(c: CraftState | null, now_s: number): number {
+  if (!c?.from || c.since_s === undefined || !c.s || c.s <= 0) return 1;
+  return Math.min(1, Math.max(0, (now_s - c.since_s) / c.s));
+}
+
+/** A state's name as a screen says it. */
+export const stateName = (s: Pick<ShipState, "id" | "name">): string => s.name || s.id.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Whether going from `a` to `b` cannot be taken back: it lets a part go (as the kernel's `states::one_way`). */
+export function letsGo(a: ShipState | undefined, b: ShipState | undefined): string[] {
+  return Object.entries(b?.mounts ?? {}).flatMap(([k, m]) => (m === "released" && a?.mounts?.[k] !== "released" ? [k] : []));
+}
+
+/** A new state's id from its name, unlike any already used. */
+export function stateIdOf(name: string, taken: readonly string[]): string {
+  const base = designIdOf(name) || "state";
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** States kept true to the build after an edit: a mount or a pose of a part that is no longer there (or no longer
+ * clipped to anything) is dropped, and so is a change to a state that is gone. */
+export function statesFor(states: readonly ShipState[], parts: readonly { key: string; on?: string }[]): ShipState[] {
+  const keys = new Map(parts.map((p) => [p.key, p]));
+  const ids = new Set(states.map((s) => s.id));
+  return states.map((s) => {
+    const mounts = Object.fromEntries(Object.entries(s.mounts ?? {}).filter(([k]) => keys.get(k)?.on !== undefined));
+    const poses = Object.fromEntries(Object.entries(s.poses ?? {}).filter(([k]) => keys.has(k)));
+    const { mounts: _m, poses: _p, to, ...rest } = s;
+    const next = to?.filter((t) => ids.has(t.state));
+    return { ...rest, ...(Object.keys(mounts).length ? { mounts } : {}), ...(Object.keys(poses).length ? { poses } : {}), ...(next?.length ? { to: next } : {}) };
+  });
+}
+
+/** The design a craft or a postcard names, from the campaign's own designs, else a pack's. Null when neither has it. */
+export async function designById(
+  session: { designs(): Promise<{ ok: true; designs: KeptDesign[] } | { ok: false; message: string }>; stack(): { base: readonly { id: string }[] } },
+  id: string,
+): Promise<{ id: string; name: string; design: ShipDesign } | null> {
+  const r = await session.designs();
+  const kept = r.ok ? r.designs.find((x) => x.id === id) : undefined;
+  const design = kept?.design ?? packShipDesigns(session.stack().base).find((x) => x.design.id === id)?.design;
+  return design ? { id, name: kept?.name || design.name || id, design } : null;
+}
+
+/** What a press on a craft's State row does: look, set how it stands, begin the change on the clock, or (a player, for
+ * their own ship) ask the game master. */
+export type StateWay = "look" | "set" | "begin" | "ask";
+
+/** The State row's way on a desk, from what the desk writes: a try is a look, the campaign is set, play begins it. */
+export function stateWay(desk: Desk | undefined, gm: boolean): StateWay {
+  if (!gm || !desk) return "look";
+  return ({ try: "look", campaign: "set", play: "begin" } as const)[deskDoc(desk).writes];
 }

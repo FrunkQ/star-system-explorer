@@ -394,7 +394,10 @@ export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number 
   const sx = length / p.shape.length_m;
   const sr = radius / p.shape.radius_m;
   const points = p.points.map((c) => ({ ...c, at: [c.at[0] * sx, c.at[1] * sr, c.at[2] * sr] as [number, number, number] }));
-  return { part: { ...p, shape, figures, points }, ...(note ? { note } : {}) };
+  // A hinge line keeps its place on a part that is resized.
+  const at = p.motion?.at;
+  const motion = p.motion && at ? { ...p.motion, at: [at[0] * sx, at[1] * sr, at[2] * sr] as [number, number, number] } : p.motion;
+  return { part: { ...p, shape, figures, points, ...(motion ? { motion } : {}) }, ...(note ? { note } : {}) };
 }
 
 /** What a part's figures and shape disagree on (8B.2), in words: warnings, never refusals. A part with no figures is a

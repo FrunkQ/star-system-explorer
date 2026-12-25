@@ -2997,7 +2997,24 @@
       },
       "year": 2007,
       "year_src": "launch of the craft it flew on (COSPAR id)",
-      "credit": "nssdca"
+      "credit": "nssdca",
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        1,
+        0,
+        0
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "poses": {
+        "out": 0,
+        "stowed": 90
+       }
+      }
      },
      {
       "id": "dish-dawn",
@@ -4546,7 +4563,24 @@
       },
       "to_read": [
        "watts (arrays: sunlight at the ship) and heat shed (radiators: their temperature) worked out by the kernel"
-      ]
+      ],
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        1,
+        0,
+        0
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "poses": {
+        "out": 0,
+        "stowed": 90
+       }
+      }
      },
      {
       "id": "radiator-panel",
@@ -4599,7 +4633,24 @@
       },
       "to_read": [
        "watts (arrays: sunlight at the ship) and heat shed (radiators: their temperature) worked out by the kernel"
-      ]
+      ],
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        1,
+        0,
+        0
+       ],
+       "at": [
+        0,
+        0,
+        0
+       ],
+       "poses": {
+        "out": 0,
+        "stowed": 90
+       }
+      }
      },
      {
       "id": "bay",
@@ -5578,7 +5629,24 @@
       },
       "to_read": [
        "strut size from the landed weight at the world's gravity"
-      ]
+      ],
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "at": [
+        4.0,
+        0,
+        0
+       ],
+       "poses": {
+        "down": 0,
+        "stowed": -180
+       }
+      }
      },
      {
       "id": "tech-chemical-rocket",

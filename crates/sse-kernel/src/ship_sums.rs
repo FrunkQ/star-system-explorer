@@ -203,6 +203,8 @@ impl crate::Kernel {
             design,
             at_s,
             aboard,
+            states,
+            state,
         }: crate::protocol::args::ShipSums,
     ) -> Result<Response, Response> {
         // A kept design stands in for `ship` or `build`.
@@ -219,8 +221,42 @@ impl crate::Kernel {
             Some(d) => crate::nav::made(d)?,
             None => (ship, build),
         };
+        let parts = sse_physics::read::<ShipParts>();
+        // YD19: the ship's named states: its design's, or those given beside a
+        // build that is not kept yet (the Shipyard's).
+        let given = states.unwrap_or_default();
+        if kept.is_some() && !given.is_empty() {
+            return Err(err("bad_value", "a design brings its own states"));
+        }
+        let recipe = match (&kept, &build) {
+            (Some(d), _) => crate::ship_states::recipe_of(d)?,
+            (None, Some(b)) if !given.is_empty() => {
+                let r = crate::ship_states::read_recipe(b)?;
+                crate::ship_states::check_given(&given, &r, &parts)?;
+                Some(r)
+            }
+            (None, None) if !given.is_empty() => {
+                return Err(err("bad_value", "states go with a build or a design"));
+            }
+            _ => None,
+        };
+        let all = kept.as_ref().map_or(given, |d| d.states.clone());
+        // Asked in a state: the build as it stands there, what it let go gone.
+        let build = match (&state, &recipe) {
+            (Some(id), Some(r)) => {
+                let r = crate::ship_states::standing(&all, r, id)?;
+                Some(serde_json::to_value(r).expect("plain"))
+            }
+            (Some(id), None) if !all.iter().any(|s| s.id == *id) => {
+                return Err(err(
+                    "unknown_state",
+                    format!("the ship has no state {id:?}"),
+                ));
+            }
+            _ => build,
+        };
         let mut sums = answer(
-            &sse_physics::read::<ShipParts>(),
+            &parts,
             &self.observe.reference,
             Ask {
                 ship: ship.as_ref(),
@@ -238,17 +274,21 @@ impl crate::Kernel {
         )?;
         if let Some(d) = &kept {
             sums["design"] = d.about();
-            // YD19: each of its states, summed as it stands.
-            if !d.states.is_empty() {
-                let year = year.or(d.year.map(|y| y as f64));
-                sums["states"] = crate::ship_states::sums(
-                    d,
-                    &sse_physics::read::<ShipParts>(),
-                    &self.observe.reference,
-                    year,
-                    &sums,
-                )?;
-            }
+        }
+        // YD19: each of its states, summed as it stands.
+        if !all.is_empty() {
+            let year = year.or(kept.as_ref().and_then(|d| d.year).map(|y| y as f64));
+            sums["states"] = crate::ship_states::sums(
+                &all,
+                recipe.as_ref(),
+                &parts,
+                &self.observe.reference,
+                year,
+                &sums,
+            )?;
+        }
+        if let Some(id) = state {
+            sums["state"] = J::String(id);
         }
         Ok(Response::ShipSumsAre { sums })
     }
