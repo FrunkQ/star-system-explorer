@@ -1,0 +1,136 @@
+{
+  "schema": "sse.guide/1",
+  "id": "jungle-drop",
+  "title": "Drop into the jungle",
+  "summary": "Take a drop ship from orbit down through the rain to a pad in a jungle",
+  "opens": {
+    "door": "starter",
+    "starter": "varrow"
+  },
+  "steps": [
+    {
+      "id": "menu",
+      "caption": "Ixora is made up: a warm, wet world. Its ground, weather and woods are worked out afresh in every campaign.",
+      "target": {
+        "css": "[data-address$=\"sys:varrow/body:0\"]"
+      },
+      "gesture": "menu",
+      "turn": "Your turn: right-click Ixora.",
+      "done": {
+        "shows": "[data-action=\"land\"]"
+      }
+    },
+    {
+      "id": "land",
+      "caption": "Land picks a spot to go down to.",
+      "target": {
+        "css": "[data-action=\"land\"]"
+      },
+      "turn": "Your turn: press Land on Ixora.",
+      "done": {
+        "screen": "surface"
+      }
+    },
+    {
+      "id": "open-card",
+      "size": "phone",
+      "caption": "On a phone the choices wait behind this name, so the map has the screen.",
+      "target": {
+        "css": "[data-panel-tab]"
+      },
+      "turn": "Your turn: press Where to land.",
+      "done": {
+        "shows": "[data-info-panel]"
+      }
+    },
+    {
+      "id": "find",
+      "caption": "This looks over the whole world for its thickest woods, and takes the ones it rains on most.",
+      "target": {
+        "css": "[data-find-jungle]"
+      },
+      "turn": "Your turn: press Find a jungle.",
+      "done": {
+        "shows": "[data-found-jungle]"
+      }
+    },
+    {
+      "id": "put",
+      "caption": "A pad would help. Anything you put on a world stays there, at its own place on the map.",
+      "target": {
+        "css": "[data-put-at-site]"
+      },
+      "turn": "Your turn: press Put something here.",
+      "done": {
+        "shows": "[data-construct-group]"
+      }
+    },
+    {
+      "id": "base",
+      "caption": "A landing base is a pad, the base it serves and an air plant.",
+      "target": {
+        "css": "[data-construct-group=\"landing-base\"]"
+      },
+      "turn": "Your turn: press Landing base.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "add",
+      "caption": "It goes on the ground in one press, and one Undo takes it back.",
+      "target": {
+        "css": "[data-construct-add]"
+      },
+      "turn": "Your turn: press Add Landing base.",
+      "done": {
+        "shows": "[data-surface][data-deck]"
+      }
+    },
+    {
+      "id": "ship",
+      "caption": "The Kittiwake is an armoured drop ship that lands on its own engines.",
+      "target": {
+        "css": "[data-lander]"
+      },
+      "turn": "Your turn: choose the Kittiwake.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "time",
+      "caption": "Choose the time of day you arrive.",
+      "target": {
+        "css": "[data-time=\"dusk\"]"
+      },
+      "turn": "Your turn: press Dusk.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "go",
+      "caption": "Then go down. The film cuts between the ship's screen, its window and outside.",
+      "target": {
+        "css": "[data-land]"
+      },
+      "turn": "Your turn: press Land.",
+      "done": {
+        "shows": "[data-film-bar]"
+      }
+    },
+    {
+      "id": "cut",
+      "caption": "You can hold any of those views yourself, whenever you like.",
+      "target": {
+        "css": "[data-film-view=\"window\"]"
+      },
+      "turn": "Your turn: press the window.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "All of it is worked out: the fire, the storm, the woods and the way down. Any world you make can be landed on like this."
+}

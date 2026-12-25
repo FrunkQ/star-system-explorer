@@ -31,8 +31,8 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { builtModel, builtPoint, builtWay, footprint, standBuilt, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
-  import { PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile } from "../../../ui-contract/src/index.ts";
+  import { findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, standBuilt, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { packDesigns, PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
@@ -296,7 +296,18 @@
   });
   // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>("capsule");
-  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : JSON.stringify(landerPick === "party" ? "capsule" : landerPick));
+  // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
+  let flown = $state.raw<ShipDesign[]>([]);
+  $effect(() => {
+    if (watching || !ctx) return;
+    const base = ctx.session.stack().base;
+    void readPartsFile().then((f) => {
+      const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => d.lander && "build" in d.made);
+      flown = all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+    });
+  });
+  const flownPick = $derived(flown.find((d) => `design:${d.id}` === landerPick) ?? null);
+  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify(landerPick.startsWith("design:") ? "capsule" : landerPick === "party" ? "capsule" : landerPick));
   let plan = $state<DescentPlan | null>(null);
   let planning = $state(false);
   let planFailed = $state<string | null>(null);
@@ -333,6 +344,29 @@
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
     cardOpen = true;
   };
+  // ── Somewhere to go: the wettest of the thickest woods, looked for in what grows here (find-ground.ts) ──────────
+  let looking = $state(false);
+  let foundSays = $state<string | null>(null);
+  async function goToJungle() {
+    const sub = subject;
+    const sys = system;
+    const t = tiles;
+    if (watching || !ctx || !sub || !t || looking) return;
+    looking = true;
+    foundSays = null;
+    const day = campaignDay();
+    const faces = [0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0));
+    const r = await findJungle(ctx.session as LivingReader, sys, sub.address, async (lat, lon) => {
+      const w = await readPlaceWeather(ctx!.session, { system: sys, body: sub.address, lat, lon, day, ground: groundUnder(faces, lat, lon) });
+      return w.ok ? w.weather.now.falling_mm_day : 0;
+    });
+    looking = false;
+    if (subject?.address !== sub.address) return;
+    if (!r.ok) return void (foundSays = r.why);
+    foundSays = `Trees up to ${Math.round(r.at.canopy_m)} m close ${Math.round(r.at.closure * 100)}% of the sky, and ${r.rain_mm_day >= 0.1 ? `${sayNumber(r.rain_mm_day, 2)} mm a day is falling` : "nothing is falling now"}.`;
+    site = { lat: Math.round(r.at.lat_deg * 100) / 100, lon: Math.round(r.at.lon_deg * 100) / 100, label: "Jungle" };
+    cardOpen = true;
+  }
   const worst = $derived(plan ? (plan.hazards.some((h) => h.level === "danger") ? "danger" : plan.hazards.some((h) => h.level === "caution") ? "caution" : "ok") : "");
   const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "N" : "S"}`;
   const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "E" : "W"}`;
@@ -691,9 +725,11 @@
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
+    const design = flownPick;
     if (watching) return;
     const g = ++mgen;
     ownModel = null;
+    if (design && "build" in design.made) return void (ownModel = { ship: {}, needs: null, style: "", build: design.made.build as Json });
     if (!ph || !ctx) return;
     const session = ctx.session;
     // The design kept with the construct, from the GM's own scene (where its facts are).
@@ -2195,6 +2231,8 @@
     ctx?.putOnGround?.({ world: subject.address, lat_deg: deg(Math.asin(Math.max(-1, Math.min(1, d[2])))), lon_deg: deg(Math.atan2(d[1], d[0])) });
   }
   const PUT_AHEAD_M = 60;
+  /** Put something at the spot chosen on the map, before going down to it: a pad there is what the landing comes down on. */
+  const putAtSite = () => void (subject && site && ctx?.putOnGround?.({ world: subject.address, lat_deg: site.lat, lon_deg: site.lon }));
   /** Go there on the ground: the one "go to this place" command (the way down's ground arrival), standing at eye height, no descent. */
   function hopTo(to: { lat: number; lon: number; label: string }) {
     if (!subject || !mayHop || !ctx?.goPlace) return;
@@ -2279,6 +2317,11 @@
   {#if choosing}
     {#if watching}<p class="quiet">The game master has chosen where to land; this screen follows.</p>{:else}<p class="quiet">Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.</p>{/if}
     {#if !watching}
+    <div class="find">
+      <button onclick={() => void goToJungle()} disabled={looking || !tiles} title="Look over the whole world for its thickest woods, and take the ones it rains on most" data-find-jungle>{looking ? "Looking…" : "Find a jungle"}</button>
+      {#if site && mayMark && ctx?.putOnGround}<button onclick={putAtSite} title="Put a base, a pad, a ship or wrecks at the spot chosen" data-put-at-site>Put something here</button>{/if}
+    </div>
+    {#if foundSays}<p class="quiet" data-found-jungle>{foundSays}</p>{/if}
     <ul class="marks">
       {#each landmarks.slice(0, 12) as l (l.id)}
         <li><button onclick={() => pickLandmark(l)} class:on={site?.label === (l.name ?? l.original_name)} data-landmark-row={l.id}>{l.name ?? l.original_name}<span class="quiet">{` ${l.kind}${l.remarkable.length ? `, ${l.remarkable[0]}` : ""}`}</span></button></li>
@@ -2292,12 +2335,13 @@
       <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
       {#if choosing}
         {#if watching}
-          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : "the party's ship"}</p>
+          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : typeof show?.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
         {:else}
         <label class="lander">Lander
           <select bind:value={landerPick} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
             {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
+            {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}
           </select>
         </label>
         {/if}

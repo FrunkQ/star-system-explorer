@@ -81,7 +81,8 @@
         "designs",
         "nav_ships",
         "recipes",
-        "examples"
+        "examples",
+        "groups"
       ]
     },
     {
@@ -472,6 +473,22 @@
       "floor": "base-surface/ground.json",
       "about": "Ground character below the survey: roughness, bedforms, cracks.",
       "redraws": "Close-up ground is drawn again: small features may differ from what players have seen"
+    },
+    {
+      "key": "groups",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Designs put down together on the ground, each some metres from the spot chosen.",
+      "refers_to": [
+        {
+          "at": "things.design",
+          "to": [
+            "designs"
+          ]
+        }
+      ]
     },
     {
       "key": "habitat_rules",

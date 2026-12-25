@@ -366,6 +366,30 @@ pub fn plan_down(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState)
     powered
 }
 
+/// How far a craft goes while it brakes from `speed`, m: a steady push
+/// `a` (m/s²) and air drag that starts at `drag` and falls with the square of
+/// the speed. Without drag it is v²/2a.
+fn stopping_distance(speed: f64, a: f64, drag: f64) -> f64 {
+    if a <= 0.0 {
+        return f64::INFINITY;
+    }
+    let x = drag / a;
+    let less = if x > 1e-6 { m::ln(1.0 + x) / x } else { 1.0 };
+    speed * speed / (2.0 * a) * less
+}
+
+/// Whether the air below will by itself slow a craft to its steady fall before
+/// the ground: the mass of air still under it, even straight down (for air that
+/// thins evenly with height), takes its speed below the fall speed there.
+fn air_finishes(speed: f64, z: f64, rho: f64, rho0: f64, cd_a: f64, mass: f64, g: f64) -> bool {
+    if rho0 <= rho || rho <= 0.0 {
+        return false;
+    }
+    let column = z * (rho0 - rho) / m::ln(rho0 / rho);
+    let left = speed * m::exp(-0.5 * cd_a * column / mass);
+    left * left <= 2.0 * mass * g / (rho0 * cd_a)
+}
+
 /// Fly one descent. `from_orbit`: the engines may light at the entry interface,
 /// not only once the air has done most of the braking.
 fn fly(
@@ -391,7 +415,8 @@ fn fly(
     let mut chute_cut = false;
     let mut peak_drag: f64 = 0.0;
     let mut drag_peaked = false;
-    let air_at_ground = (w.air)(w.ground_m).0 > 0.0;
+    let rho_ground = (w.air)(w.ground_m).0;
+    let air_at_ground = rho_ground > 0.0;
     let mut said_dry = false;
     let mut events = vec![DescentEvent {
         t_s: 0.0,
@@ -468,28 +493,23 @@ fn fly(
                 drag_peaked = true;
             }
             if fuel > 0.0 && !burning {
-                let net = BRAKE_SHARE * (a_max - g) + drag_now;
-                let stop = if net > 0.0 {
-                    speed * speed / (2.0 * net) * s.burn_margin
-                } else {
-                    f64::INFINITY
-                };
+                let spare = BRAKE_SHARE * (a_max - g);
+                let stop = stopping_distance(speed, spare, drag_now) * s.burn_margin;
                 // In air, wait for the aerodynamic braking to peak, and for
                 // the parachute when there is one (unless the ground is close).
                 // The backstop for a parachute that has not opened yet uses
                 // the vertical speed only, so it fires near the ground.
                 let down = (-speed * m::sin(gamma)).max(0.0);
-                let net_v = BRAKE_SHARE * (a_max - g);
-                let stop_v = if net_v > 0.0 {
-                    down * down / (2.0 * net_v) * s.burn_margin
-                } else {
-                    f64::INFINITY
-                };
+                let stop_v = stopping_distance(down, spare, 0.0) * s.burn_margin;
                 // Under a parachute the canopy kills the sideways speed, so
                 // the engines wait for the vertical stopping distance.
                 let chuted = v.chute.is_some() && air_at_ground;
                 let ready = from_orbit || !air_at_ground || (drag_peaked && drag_now < a_max);
-                let due = if chuted { z <= stop_v } else { z <= stop };
+                // The same where the air below will do the rest by itself.
+                let waits = chuted
+                    || (!from_orbit
+                        && air_finishes(speed, z, rho, rho_ground, cd_a, mass, w.gravity_m_s2));
+                let due = if waits { z <= stop_v } else { z <= stop };
                 if ready && due && speed > 0.5 * v.touchdown_m_s {
                     burning = true;
                     if v.jettison_kg > 0.0 {
@@ -530,10 +550,12 @@ fn fly(
                     v.touchdown_m_s * v.touchdown_m_s * 0.25
                         + 2.0 * BRAKE_SHARE * spare * z.max(0.0),
                 );
-                // The braking profile w² = w₀² + 2·share·spare·z needs share·spare of steady
-                // deceleration; feed it forward so the loop does not lag.
+                // Along the braking profile w² = w₀² + 2·share·spare·z the speed asked for falls at
+                // share·spare times how fast it comes down against the profile; feed that forward so
+                // the loop does not lag. (All of it at any speed held a strong engine in a hover.)
                 let (w_des, ff) = if w_brake <= w_side {
-                    (-w_brake, BRAKE_SHARE * spare)
+                    let on_it = (-w / w_brake).clamp(0.0, 1.0);
+                    (-w_brake, BRAKE_SHARE * spare * on_it)
                 } else {
                     (-w_side, 0.0)
                 };
@@ -590,11 +612,16 @@ fn fly(
         let k4 = deriv(h + dt * k3.0, speed + dt * k3.1, gamma + dt * k3.2);
         let nh = h + dt / 6.0 * (k1.0 + 2.0 * k2.0 + 2.0 * k3.0 + k4.0);
         let mut nsp = speed + dt / 6.0 * (k1.1 + 2.0 * k2.1 + 2.0 * k3.1 + k4.1);
-        let ng = gamma + dt / 6.0 * (k1.2 + 2.0 * k2.2 + 2.0 * k3.2 + k4.2);
+        let mut ng = gamma + dt / 6.0 * (k1.2 + 2.0 * k2.2 + 2.0 * k3.2 + k4.2);
         x += dt / 6.0 * (k1.3 + 2.0 * k2.3 + 2.0 * k3.3 + k4.3);
         if nsp < 0.0 {
-            // Thrust overshoot: hover straight down.
+            // Thrust overshoot: it stands still.
             nsp = 0.0;
+        }
+        if burning && nsp < 1.0 {
+            // Too slow for its path to have a direction of its own (the turn
+            // rate goes as one over the speed): what it does next is go down.
+            ng = -m::PI / 2.0;
         }
         if thrust > 0.0 {
             let used = thrust / (isp * G0) * dt;

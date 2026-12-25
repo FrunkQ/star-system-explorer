@@ -29,6 +29,8 @@ export interface ShipDesign {
   fit_out?: { crew?: number; fittings?: Record<string, number>; shield_g_cm2?: number };
   /** A ship of ships or a station of modules. */
   compound?: unknown;
+  /** What the descent sums ask of a lander (sse-nav `Lander`), for a design that can be flown down. */
+  lander?: Record<string, unknown> & { mass_kg: number };
   /** Presentation only. */
   paint?: unknown;
   /** The designer's drawing recipe: presentation only. */

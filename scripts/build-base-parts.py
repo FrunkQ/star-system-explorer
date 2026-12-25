@@ -660,11 +660,44 @@ GROUND_DESIGNS = [
                *_sym(6, "cool", "radiator-panel", "core", 30, along=0.8, length_m=14.0)]},
 ]
 
+# A design that can be flown down carries the figures the descent sums ask of a lander (sse-nav `Lander`), so the Land
+# screen offers it beside the stock ones and draws its own shape. Its figures are the kind of craft it is, authored for
+# play (fudge register, FILM-dropship); how the way down goes is worked out from them, never said here.
+LANDER_DESIGNS = [
+    {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "Blunt, armoured and heavy on engines: cargo hold, crew on top, four legs. It flies itself down",
+     "lander": {"name": "Kittiwake drop ship", "mass_kg": 32000.0, "area_m2": 78.0, "cd": 1.3, "nose_radius_m": 4.2, "engine": {"thrust_n": 960000.0, "isp_s": 320.0, "propellant_kg": 9000.0},
+                "heat_limit_w_cm2": 250.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.3},
+     "crew": 4,
+     "parts": [{"key": "cabin", "part": "crew-capsule", "length_m": 3.2, "radius_m": 2.0, "paint": "#5C6468"},
+               {"key": "hold", "part": "habitat-4m", "on": "cabin", "place": "behind", "length_m": 7.5, "radius_m": 3.4, "paint": "#6B7276"},
+               {"key": "shield", "part": "heat-shield", "on": "hold", "place": "behind", "radius_m": 3.8},
+               *_sym(4, "tank", "tank-2m", "hold", 0, along=0.45, length_m=5.5, radius_m=1.1, paint="#4A5054"),
+               *[{"key": f"engine{i + 1}", "part": "engine-rl10a-3", "on": f"tank{i + 1}", "place": "behind"} for i in range(4)],
+               *_sym(4, "leg", "landing-leg", "hold", 45, along=0.2, length_m=6.0),
+               *_sym(2, "lamp", "floodlight", "hold", 45, along=0.9),
+               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "front"}]},
+]
+
+# Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
+# on the spot itself, so a landing aimed there comes down on it.
+GROUPS = [
+    {"id": "landing-base", "name": "Landing base", "about": "A landing pad, the base it serves and an air plant beyond them",
+     "things": [{"design": "landing-pad", "name": "pad", "east_m": 0, "north_m": 0},
+                {"design": "ground-base", "name": "base", "east_m": 70, "north_m": 45},
+                {"design": "air-plant", "name": "air plant", "east_m": -60, "north_m": 190}]},
+]
+
 
 def ground_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
              "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
             for d in GROUND_DESIGNS]
+
+
+def lander_designs():
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], "lander": d["lander"],
+             "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], "parts": d["parts"]}}}
+            for d in LANDER_DESIGNS]
 
 
 EXAMPLES = [
@@ -835,7 +868,12 @@ def build():
             p["motion"] = fold
     refuse_names(parts)
     check_examples(parts)
-    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs()])
+    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs() + lander_designs()])
+    known = {d["id"] for d in ground_designs() + lander_designs()}
+    for g in GROUPS:
+        lost = [t["design"] for t in g["things"] if t["design"] not in known]
+        if lost:
+            raise SystemExit(f"build-base-parts: the group {g['id']} names designs that are not there: {lost}")
     ids = [p["id"] for p in parts]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -858,7 +896,8 @@ def build():
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
-                "designs": ground_designs(),
+                "designs": ground_designs() + lander_designs(),
+                "groups": GROUPS,
             }
         },
     }

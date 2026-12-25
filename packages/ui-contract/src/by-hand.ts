@@ -224,7 +224,7 @@ export function kindOfDesign(cls: string | undefined): string {
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: { from: MadeFrom; name: string; at: ConstructPlace[]; since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom; name: string; at: ConstructPlace }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -240,8 +240,9 @@ export async function putConstructs(
   };
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
-  for (const [i, at] of ask.at.entries()) {
-    const name = ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name;
+  // The same thing at each spot, numbered, or a set of different things, each with its own name.
+  const things = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  for (const { from, at, name } of things) {
     let here = at;
     if (at.around === "world" && at.ground && !at.ground.place) {
       const key = placeKey(name, taken);
@@ -256,7 +257,7 @@ export async function putConstructs(
       if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
       here = { ...at, ground: { ...at.ground, place } };
     }
-    const c = await session.createFrom({ ...ask.from, under: constructUnder(here), name, at_s: made_at_s });
+    const c = await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
     if (!c.ok) return stop(c.message);
     made.push(c.result.address);
     event_id = c.result.event_id;

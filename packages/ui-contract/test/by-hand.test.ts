@@ -8,7 +8,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
-import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
+import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
@@ -209,6 +209,13 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     await undoEdit(s, ws);
     const gone = await s.resolvedSystem(sys);
     assert.ok(gone.ok && poisFromPlaces(gone.result.facts as never, world.address).length === 0, "the pad's place goes with it");
+    // Several designs in one press, each where it was asked, and one Undo for the lot.
+    const design = (id: string) => ({ design: { id, kind: "site", label: id } });
+    const base = await putConstructs(s, ws, { name: "Halden", set: [{ from: design("landing-pad"), name: "Halden pad", at: spot }, { from: design("ground-base"), name: "Halden base", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when });
+    assert.ok(base.ok, JSON.stringify(base));
+    assert.deepEqual([...(await stands()).keys()].sort(), ["Halden base", "Halden pad"]);
+    await undoEdit(s, ws);
+    assert.equal((await stands()).size, 0, "one Undo takes both back");
   } finally {
     await k.close();
   }

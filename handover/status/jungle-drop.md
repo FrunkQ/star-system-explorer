@@ -18,4 +18,4 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | DM1 dam and lake | waits for the all-liquids work | |
 | TV11 to TV13: the film, its cameras, green screen, gates and horizon | done; the same look owed; plays on watching time, not the campaign's clock | same |
 | FC7: a camera record | not started | |
-| The scene: world, drop ship, base, guided walk | last | |
+| GS1 the scene: world, drop ship, base, guided walk | done; the same look owed | `packages/GS1-the-jungle-drop.md` |

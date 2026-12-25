@@ -53,6 +53,9 @@ pub struct Design {
     /// Crew, fittings and shielding it is fitted out with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fit_out: Option<FitOut>,
+    /// What the descent sums ask of it when it is flown down as a lander.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lander: Option<crate::descent::Lander>,
     /// A ship of ships or a station of modules: member designs and mounts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compound: Option<Value>,

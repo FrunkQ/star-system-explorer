@@ -7,6 +7,7 @@
 use crate::protocol::Response;
 use crate::{adopt, err};
 use sse_core::Address;
+use std::collections::BTreeMap;
 
 /// The outermost `sys` above `a` (the system a body belongs to).
 fn system_of(a: &Address) -> Option<Address> {
@@ -121,7 +122,16 @@ impl crate::Kernel {
 
     /// A world's whole life, kept (stage `life.world`).
     pub(crate) fn kept_life(&mut self, body: &str) -> Result<std::sync::Arc<WorldLived>, Response> {
+        self.kept_life_and_record(body).map(|(l, _)| l)
+    }
+
+    /// As `kept_life`, with the pigments the world's record names, by lineage.
+    pub(crate) fn kept_life_and_record(
+        &mut self,
+        body: &str,
+    ) -> Result<(std::sync::Arc<WorldLived>, BTreeMap<String, String>), Response> {
         let (reading, seed) = self.body_reading(body)?;
+        let recorded = reading.pigment_pins.clone();
         let s = surface_settings();
         let ask = LifeAsk {
             reading,
@@ -131,7 +141,7 @@ impl crate::Kernel {
         };
         let kept = sse_kept::get::<World>(&ask);
         match &kept.0 {
-            Ok(_) => Ok(kept),
+            Ok(_) => Ok((kept, recorded)),
             Err(e) => Err(err("life_failed", format!("{body}: {e}"))),
         }
     }

@@ -1519,6 +1519,8 @@
           {@const moons = !frame && !atCentre ? moonsOf(s) : 0}
           {@const view = known?.get(s.address)}
           {@const sel = ctx.workspace.selection === s.address}
+          <!-- A right press is the object menu's: picking on it would open the card under the pointer, which then took
+               the menu; it is picked as the menu opens instead. -->
           <g
             bind:this={focusables[i]}
             class="body"
@@ -1530,7 +1532,8 @@
             aria-label="{label(s)}{s.subtitle ? `, ${s.subtitle}` : ''}{through && !knows(s) ? ', not known to them' : ''}"
             aria-pressed={sel}
             aria-describedby={editable(s) ? "chart-drag-hint" : undefined}
-            onpointerdown={(e) => (measuring ? measurePick(s) : editable(s) && !atCentre ? startDrag(e, s) : ctx.workspace.select(s.address))}
+            onpointerdown={(e) => e.button === 0 && (measuring ? measurePick(s) : editable(s) && !atCentre ? startDrag(e, s) : ctx.workspace.select(s.address))}
+            oncontextmenu={() => !measuring && ctx.workspace.select(s.address)}
             ondblclick={() => moons > 0 && openFrame(s)}
             onpointerenter={(e) => e.pointerType === "mouse" && (peek = { address: s.address, x, y, r: markExtent(m) })}
             onpointerleave={() => peek?.address === s.address && (peek = null)}

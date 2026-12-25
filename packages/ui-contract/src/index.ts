@@ -346,5 +346,5 @@ export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateNam
 export type { ShipSums, ShipSumsAsk, ShipStateSums, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";
-export { PARTS_PACK, readPartsFile, type PartsFile } from "./built-in-designs.ts";
+export { PARTS_PACK, readPartsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";

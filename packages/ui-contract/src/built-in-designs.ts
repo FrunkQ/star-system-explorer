@@ -6,9 +6,19 @@ import type { ShipDesign } from "./ship-design.ts";
 
 export const PARTS_PACK = "packs/base-parts.json";
 
+/** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. */
+export interface DesignGroup {
+  id: string;
+  name: string;
+  about?: string;
+  things: { design: string; name: string; east_m: number; north_m: number }[];
+}
+
 export interface PartsFile {
   palette: PartsPalette;
   designs: ShipDesign[];
+  /** Designs put down together on the ground, each some way from the spot chosen. */
+  groups: DesignGroup[];
   /** Builds the Shipyard opens as examples, and what each figure's source is. */
   examples: unknown[];
   sources: Record<string, string>;
@@ -21,6 +31,6 @@ export function readPartsFile(): Promise<PartsFile | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   return (reading ??= fetch(new URL(PARTS_PACK, document.baseURI))
     .then((r) => r.json())
-    .then((q: { provides: { other: { palette: PartsPalette; designs?: ShipDesign[]; examples?: unknown[]; sources?: Record<string, string> } } }) => ({ palette: q.provides.other.palette, designs: q.provides.other.designs ?? [], examples: q.provides.other.examples ?? [], sources: q.provides.other.sources ?? {} }))
+    .then((q: { provides: { other: { palette: PartsPalette; designs?: ShipDesign[]; groups?: DesignGroup[]; examples?: unknown[]; sources?: Record<string, string> } } }) => ({ palette: q.provides.other.palette, designs: q.provides.other.designs ?? [], groups: q.provides.other.groups ?? [], examples: q.provides.other.examples ?? [], sources: q.provides.other.sources ?? {} }))
     .catch(() => ((reading = null), null)));
 }

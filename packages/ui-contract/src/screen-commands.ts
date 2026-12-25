@@ -31,7 +31,7 @@ export const MAKE_TABS = ["import", "generate"] as const;
 export const DEPTH_IDS = ["curious", "science", "engine"] as const;
 /** The fields `publish_set` may change on the Publish sheet. */
 export const PUBLISH_FIELDS = ["title", "summary", "name", "version", "licence", "handle", "fan_setting", "changes", "tick", "untick", "mine", "picture", "unpicture", "cover", "screen"] as const;
-export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16"] as const;
+export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16", "varrow"] as const;
 export type StarterId = (typeof STARTER_IDS)[number];
 
 /** What the screen is doing now, as the commands' why-nots need it. Read fresh on every drive. */
@@ -412,7 +412,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "fresh", words: "Open Start fresh (reset settings, or clear everything), which asks before it forgets anything.", args: [], run: (s) => s.fresh() },
   { id: "sol", words: "Open the Solar System as measured, entering it from its catalogue the first time.", args: [pick("then", ["ahead"], "Then look ahead on it.", { optional: true })], run: (s, a) => s.sol(a.then as "ahead" | undefined) },
-  { id: "starter", words: "Open a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16).", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
+  { id: "starter", words: "Open a system the app brings: a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16), or Varrow, a made-up one with a jungle world.", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
   { id: "pack_system", words: "Open a star system that one of the campaign's own packs carries, entering it the first time.", args: [text("id", "The system's id in its pack.")], run: (s, a) => s.packSystem(str(a, "id")) },
   { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },
   { id: "link", words: "Open a page in a new tab.", args: [text("url", "The address.")], run: (s, a) => s.link(str(a, "url")) },

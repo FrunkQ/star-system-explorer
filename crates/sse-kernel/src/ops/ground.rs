@@ -252,12 +252,15 @@ impl Kernel {
         // The world's own life first: most worlds have none on their land,
         // and are answered before anything is surveyed.
         let life = match &w {
-            WorldAsk::System { body, .. } => Some(self.kept_life(body)?),
+            WorldAsk::System { body, .. } => Some(self.kept_life_and_record(body)?),
             WorldAsk::Fixture(_) => None,
         };
+        let (life, recorded) = life.unzip();
+        let recorded = recorded.unwrap_or_default();
         let living = living::read(living::Ask {
             from: self.world_from(&w),
             life: life.as_deref(),
+            recorded: &recorded,
             tiles: &tiles,
             packed: packed.unwrap_or(true),
             points: &points,

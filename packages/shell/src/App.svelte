@@ -2276,15 +2276,17 @@
   // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
   // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
-  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16", varrow: "Varrow" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
     const title = STARTER_TITLES[id];
-    await openSheet(id, title, "catalogued", async () => {
+    // Varrow is made up (the jungle drop's own system), so its facts go in as somebody's word, not as measured.
+    const madeUp = id === "varrow";
+    await openSheet(id, title, madeUp ? "authored" : "catalogued", async () => {
       const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
       const sheet = readSol(doc, id);
       if (!sheet) throw new Error(`the ${title} sheet could not be read`);
       return sheet;
-    }, `${title}, as measured.`);
+    }, madeUp ? `${title}, a made-up system.` : `${title}, as measured.`);
   }
   // The star systems the campaign's own packs carry (`systems`, by id): entered once as the pack's word, then opened
   // like any other. A pack's facts are what somebody wrote, so they enter as authored, each with its source.
@@ -2295,10 +2297,11 @@
     makeDialog?.close();
     await openSheet(p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
   }
+  const starterAddress = (id: string) => `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
   async function openSheet(id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
-    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const address = starterAddress(id);
     if (!adoptedSystems.some((x) => x.system === address)) {
       whatNote = `Entering ${title} from its catalogue…`;
       entering = true;
@@ -2422,14 +2425,15 @@
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
-    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    // A walk that opens the Solar System, or a starter, begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && (g.opens.door === "sol" || g.opens.starter)) walkWaiting = g;
     else void tick().then(() => (walking = g));
   }
   let walkWaiting = $state<GuideDoc | null>(null);
   $effect(() => {
     const g = walkWaiting;
-    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+    const at = g?.opens && "door" in g.opens && g.opens.starter ? starterAddress(g.opens.starter) : SOL;
+    if (g && viewing?.system === at && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
   });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));

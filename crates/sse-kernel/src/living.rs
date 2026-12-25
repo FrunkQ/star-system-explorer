@@ -28,6 +28,9 @@ pub(crate) struct Ask<'a> {
     pub from: From<'a>,
     /// The world's own life; none for a fixture.
     pub life: Option<&'a WorldLived>,
+    /// The pigments its record names, by lineage: a world whose record names
+    /// its plants' has plants, whatever its own history came to.
+    pub recorded: &'a BTreeMap<String, String>,
     pub tiles: &'a [SurfaceTile],
     pub packed: bool,
     pub points: &'a [[f64; 2]],
@@ -143,7 +146,8 @@ fn look(
     seed: &Seed,
     life: Option<&sse_life::world_life::WorldLife>,
     light: GroundLight,
-    land_life: bool,
+    lived: bool,
+    recorded: &BTreeMap<String, String>,
     canopy_max_m: f64,
 ) -> Result<Look, String> {
     let packs = crate::life::life_packs();
@@ -151,22 +155,12 @@ fn look(
     let cl = &layers.climate.world.climate;
     let c = &cl.conditions;
     let body = &sv.envelope.address;
-    let colours = match life
-        .and_then(|l| l.biosphere.as_ref())
-        .filter(|_| land_life)
-    {
+    let colours = match life.and_then(|l| l.biosphere.as_ref()).filter(|_| lived) {
         Some(b) => b.traits.lineage_colours.clone(),
         None => {
             let pp = PigmentParams::from_packs(&packs)?;
             let ranks = pigments::rank(&pp, &light);
-            pigments::lineages(
-                &pp,
-                &ranks,
-                &BTreeMap::new(),
-                (true, true, true),
-                *seed,
-                body,
-            )?
+            pigments::lineages(&pp, &ranks, recorded, (true, true, true), *seed, body)?
         }
     };
     let speeds: Vec<f64> = cl.lat_deg.iter().map(|l| cl.land_speed10_at(*l)).collect();
@@ -384,12 +378,13 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     let life = a.life.map(whole);
     let bio = life.and_then(|l| l.biosphere.as_ref());
     // Land life that feeds on light: a lineage of its own colour (VG1).
-    let land_life = bio.is_some_and(|b| {
+    let lived = bio.is_some_and(|b| {
         b.traits
             .lineage_colours
             .iter()
             .any(|c| c.lineage == "flora")
     });
+    let land_life = lived || a.recorded.contains_key("flora");
     if !land_life && !a.suppose {
         let why = match (life, bio) {
             (None, _) => "a fixture has no life worked out; ask with suppose",
@@ -441,7 +436,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         light.par_share,
     );
     let canopy_max_m = world.canopy_max_m();
-    let look = look(&sv, &sv.seed, life, light, land_life, canopy_max_m).map_err(failed)?;
+    let look = look(&sv, &sv.seed, life, light, lived, a.recorded, canopy_max_m).map_err(failed)?;
     let reader = Reader { sv: &sv, world };
     let mut tiles = vec![];
     for t in a.tiles {
@@ -542,8 +537,10 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         },
         "tiles": tiles,
         "points": points,
-        "why": [if land_life {
+        "why": [if lived {
             "land life worked out from this world's own history"
+        } else if land_life {
+            "its record names its plants, so they grow here"
         } else {
             "supposed: what would grow had life reached this land"
         }],
