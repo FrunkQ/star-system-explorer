@@ -88,10 +88,13 @@ export interface PartShape {
   span_m?: number;
   /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node; open
    * trusswork between stages shows the stages through it; a flat panel lies across its carrier's axis, facing along
-   * it, as four-wing arrays that face the Sun together do).
+   * it, as four-wing arrays that face the Sun together do; a fluted section has raised ribs running along it; petals close round what
+   * sits inside and leave gaps; a panel may be a
+   * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat";
-  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice";
+  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round; a
+   * truss, with this many spars. */
   sides?: number;
   /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the
    * tip's leading edge sits from the root's. */
@@ -106,6 +109,8 @@ export interface PartScale {
   law: "volume" | "area" | "fixed";
   stretch: boolean;
   widen: boolean;
+  /** Its two ends may be narrowed on their own: a build's `ends` then sets its outline. */
+  taper?: boolean;
   /** Figures that follow each measure. Anything not named stays as it is. */
   with_volume?: string[];
   with_area?: string[];
@@ -375,13 +380,15 @@ export function shapeArea(s: PartShape): number {
  * lists with the volume scale with the volume, those with the area with the area, and each rescaled figure is marked
  * `derived` from the original, with the law in `why`. A `fixed` part, or a measure it does not allow, is left as it
  * is and the reason given. Connection points move with the ends; their sizes stay on the standard. */
-export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number }): { part: Part; note?: string } {
+export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number; ends?: readonly [number, number] }): { part: Part; note?: string } {
   const length = p.scale.stretch ? to.length_m ?? p.shape.length_m : p.shape.length_m;
   const radius = p.scale.widen ? to.radius_m ?? p.shape.radius_m : p.shape.radius_m;
   const refused = (to.length_m !== undefined && !p.scale.stretch) || (to.radius_m !== undefined && !p.scale.widen);
   const note = refused ? `${p.name} comes in the sizes its pack offers; ${!p.scale.stretch && to.length_m !== undefined ? "it does not stretch" : "it does not widen"}.` : undefined;
-  if (length === p.shape.length_m && radius === p.shape.radius_m) return note ? { part: p, note } : { part: p };
-  const shape: PartShape = { ...p.shape, length_m: length, radius_m: radius, ...(p.shape.span_m !== undefined ? { span_m: (p.shape.span_m * radius) / p.shape.radius_m } : {}) };
+  const ends = p.scale.taper && to.ends?.every(Number.isFinite) ? to.ends.map((x) => Math.min(1, Math.max(0, x))) : null;
+  const outline = ends && ends[0]! + ends[1]! > 0 ? ([[0, ends[0]!], [1, ends[1]!]] as [number, number][]) : null;
+  if (length === p.shape.length_m && radius === p.shape.radius_m && !outline) return note ? { part: p, note } : { part: p };
+  const shape: PartShape = { ...p.shape, length_m: length, radius_m: radius, ...(outline ? { profile: outline } : {}), ...(p.shape.span_m !== undefined ? { span_m: (p.shape.span_m * radius) / p.shape.radius_m } : {}) };
   const kv = shapeVolume(shape) / Math.max(shapeVolume(p.shape), 1e-12);
   const ka = shapeArea(shape) / Math.max(shapeArea(p.shape), 1e-12);
   const figures: Record<string, PartFigure> = { ...p.figures };
@@ -444,7 +451,7 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Tanks and stages", kinds: ["tank", "stage"] },
   { label: "Drives", kinds: ["engine"] },
   { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
-  { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
+  { label: "Structure", kinds: ["truss", "shell", "legs", "shield", "wing"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
   { label: "Weapons", kinds: ["weapon"] },
   { label: "Lights", kinds: ["light"] },

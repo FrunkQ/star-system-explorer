@@ -111,10 +111,15 @@ test("free points offer the open ends and the hull, not what is taken", async ()
   assert.ok(free.some((f) => f.key === "hab" && f.place === "front"));
   assert.ok(!free.some((f) => f.key === "hab" && f.place === "behind"), "the habitat's stern holds the tank");
   assert.ok(!free.some((f) => f.key === "tank" && f.place === "behind"), "the tank's stern holds the engine");
-  assert.ok(!free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 90 && Math.abs(f.along! - 0.5) < 0.12), "the radiator is there");
+  // One point on each part's hull, clear of what is there; the part is slid along and round from it.
+  for (const k of ["hab", "tank"]) assert.equal(free.filter((f) => f.key === k && f.place === "hull").length, 1, `${k}'s hull`);
+  assert.ok(!free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 90), "the radiator is there");
   // Copies round the hull: fewer starting clocks, each drop places them all.
   assert.ok(freePoints(stack, placed, { sym: 2 }).filter((f) => f.key === "hab" && f.place === "hull").every((f) => f.clock_deg === 0 || f.clock_deg === 90));
-  assert.ok(free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 270));
+  // With a part in hand, only the points it can use: a room joins a room at its ports, a panel goes on a hull.
+  const by = (id: string) => freePoints(stack, placed, { part: PALETTE.parts.find((p) => p.id === id)! });
+  assert.ok(!by("radiator-panel").some((f) => f.place === "port" || f.flip));
+  assert.ok(by("node-4").some((f) => f.key === "hab" && f.place === "port") && !by("node-4").some((f) => f.key === "hab" && f.place === "hull"));
 });
 
 test("a catalogue ship laid out by the old generator opens as parts, and redraws about the same size", async () => {

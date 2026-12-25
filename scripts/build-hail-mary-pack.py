@@ -237,12 +237,6 @@ def fig(v, unit, why, mark="authored", src="pack choice"):
     return {"v": v, "unit": unit, "src": src, "mark": mark, "why": why}
 
 
-def ends(length, size, lines):
-    return [{"id": "front", "place": "front", "size_m": size, "lines": lines, "at": [length, 0, 0], "facing": [1, 0, 0]},
-            {"id": "behind", "place": "behind", "size_m": size, "lines": lines, "at": [0, 0, 0], "facing": [-1, 0, 0]}]
-
-
-STRETCH = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
 WHERE = {
     "light": "a beam of infrared at 25.984 micrometres, straight back",
     "heat": "next to none stays: the cells take heat in and store it",
@@ -287,98 +281,160 @@ HM_DRY_T = 100.0
 HM_FUEL_T = HM_DRY_T * (HM_RATIO - 1)
 BA_RATIO, BA_YEARS = ratio(10.08, 1.5)
 
-HM_R = 4.3
-HM_TANK_M = HM_FUEL_T / FUEL_T_M3 / (math.pi * HM_R**2)
+HM_R = 2.3  # each of the three fuel hulls
+HM_TANK_M = HM_FUEL_T / 3 / FUEL_T_M3 / (math.pi * HM_R**2)
+HM_DRIVES_T = 42.6  # what is left of the book's 100 t once every other part is weighed
 HM_THRUST = (HM_DRY_T + HM_FUEL_T) * 1000 * 1.5 * G0
 
-# The Blip-A: 139 m (book). A long eight-faced diamond in front, three rods, and a broad flat-sided base behind (the
-# film's arrangement as people describe it, drawn our own way). Every inside figure is ours.
-BA_BOW, BA_RODS, BA_BASE, BA_DRIVE = 62.0, 26.0, 43.0, 8.0
-BA_HULL_T = 1600.0
-BA_DRY_T = 2600.0
+# The Blip-A as the film shows it beside the Hail Mary: a dark lattice core about 80 m tall, and above and below it racks
+# of long rods lying along the ship, longest near the middle. The book gives 139 m; the film's rods run to about 300 m
+# at the Hail Mary's scale. Every inside figure is ours.
+BA_ROD, BA_HUB, BA_HUB_R, BA_TALL, BA_DRIVE = 300.0, 45.0, 6.0, 40.0, 7.0
+BA_GANGWAY = 9.0  # clear space between the two ships when docked
+PAIR_RPM, PAIR_R = 2.95, 103.0
+BA_DRY_T = 3250.0
 BA_FUEL_T = BA_DRY_T * (BA_RATIO - 1)
-BA_BASE_R = math.sqrt(BA_FUEL_T / FUEL_T_M3 / BA_BASE / math.pi)
+BA_TANK_R = 5.7  # each of the six fuel spindles
+BA_TANK_M = BA_FUEL_T / 6 / FUEL_T_M3 / (math.pi * BA_TANK_R**2)
+BA_DRIVE_T = 400.0
 BA_THRUST = (BA_DRY_T + BA_FUEL_T) * 1000 * 1.5 * G0
 
 PARTS = [
-    spin_drive("spin-drives", "spin drives (1,009 of them)", 2.4, 4.3, HM_THRUST, 62.0, CREDIT, [[0, 0.98], [0.35, 1], [0.8, 0.9], [1, 0.7]]),
-    spin_drive("eridian-drive", "Eridian drive", 8.0, 14.0, BA_THRUST, 420.0, CREDIT, [[0, 1], [0.7, 0.86], [1, 0.6]]),
-    {
-        "id": f"{NS}.xenonite-bow", "name": "xenonite hull", "kind": "habitat", "alone": True,
-        "figures": {"volume_m3": fig(9000.0, "m3", "the room inside its flat faces, ours"),
-                    "mass_t": fig(BA_HULL_T, "t", "no source weighs it; thin walls, as xenonite is far stronger than steel")},
-        "points": ends(BA_BOW, 4.0, ["air", "people", "power", "propellant"]),
-        "shape": {"hint": "lathe", "length_m": BA_BOW, "radius_m": 17.0, "sides": 4,
-                  "profile": [[0, 0.12], [0.42, 1], [1, 0.02]], "shape_src": "a long diamond of flat faces; our own drawing"},
-        "scale": STRETCH | {"with_volume": ["volume_m3", "mass_t"]}, "maker": "Eridian (fictional)", "credit": CREDIT,
-    },
-    {
-        "id": f"{NS}.xenonite-rods", "name": "xenonite rods", "kind": "truss",
-        "figures": {"mass_t": fig(160.0, "t", "ours; three thick rods")},
-        "points": ends(BA_RODS, 4.0, ["power", "propellant"]),
-        "shape": {"hint": "truss", "length_m": BA_RODS, "radius_m": 6.0, "sides": 3, "shape_src": "three rods; our own drawing"},
-        "scale": STRETCH | {"with_volume": ["mass_t"]}, "maker": "Eridian (fictional)", "credit": CREDIT,
-    },
-    {
-        "id": f"{NS}.xenonite-tank", "name": "xenonite base and fuel hold", "kind": "tank",
-        "figures": {"volume_m3": fig(round(BA_FUEL_T / FUEL_T_M3, 1), "m3", "room for the fuel its flight needs"),
-                    "mass_t": fig(420.0, "t", "ours")},
-        "points": ends(BA_BASE, 6.0, ["propellant", "power"]),
-        "shape": {"hint": "lathe", "length_m": BA_BASE, "radius_m": round(BA_BASE_R * 1.12, 1), "sides": 4,
-                  "profile": [[0, 1], [0.8, 0.82], [1, 0.45]], "shape_src": "a broad flat-sided base; our own drawing"},
-        "scale": STRETCH | {"with_volume": ["volume_m3", "mass_t"]}, "maker": "Eridian (fictional)", "credit": CREDIT,
-    },
+    spin_drive("spin-drives", "spin drives (1,009 of them)", 2.4, 2.3, HM_THRUST, HM_DRIVES_T, CREDIT, [[0, 0.98], [0.35, 1], [0.8, 0.9], [1, 0.7]]),
+    spin_drive("eridian-drive", "Eridian drive", BA_DRIVE, 9.0, BA_THRUST, BA_DRIVE_T, CREDIT, [[0, 1], [0.7, 0.86], [1, 0.6]]),
 ]
 
 
 def hail_mary():
-    hab, lab, spine = 9.0, 8.0, 5.0
-    left = 47.0 - (1.2 + 3.5 + hab + lab + HM_TANK_M + 2.4)
+    """The film's arrangement from the Shipyard's own parts: an engine end, three fuel hulls round it with fluted skirts
+    drawn in to the engines, and the crew's stack down the middle, held at its middle by a swing joint on a mast. Only
+    the spin drives are the pack's own part. Lengths follow the proportions of Quake's model (CC BY 4.0) at the book's
+    47 m."""
+    skirt, body_r, ring = 11.2, 3.3, 5.6
+    white, black = "paint-white", "#151619"
+    parts = []
+
+    def put(key, part, on=None, place=None, **k):
+        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), **k})
+        return key
+
+    put("body", "hull-section", length_m=10.9, radius_m=body_r, ends=[0.68, 1], paint=white)
+    put("drives", f"{NS}.spin-drives", "body", "behind", length_m=2.4, radius_m=2.3)
+    put("collar", "hull-section", "body", "front", length_m=0.5, radius_m=2.4, ends=[1, 0.6], paint=black)
+    for i in range(2):
+        put(f"panel-{i + 1}", "radiator-panel", "body", "hull", along=0.3, clock_deg=90 + 180 * i, length_m=2.6, radius_m=0.12, sym="panels")
+
+    # The sampler that goes down into Adrian's air: let out on the same kind of cable as the crew's stack (LN1 adds the pull).
+    put("sampler", "hull-section", "body", "hull", along=0.86, clock_deg=60, length_m=1.0, radius_m=0.35, ends=[0.5, 1], paint="foil-gold")
+
+    # Three fuel hulls, alike: clipped on together and changed together.
+    def hulls(name, part, on, place, **k):
+        for i in range(3):
+            at = {"clock_deg": 120 * i, "along": 1} if place == "hull" else {}
+            put(f"{name}-{i + 1}", part, on if place == "hull" else f"{on}-{i + 1}", place, **at, **k, sym=name)
+
+    hulls("quilt", "hull-section", "body", "hull", length_m=1.0, radius_m=HM_R, paint="blanket-white")
+    hulls("skirt", "hull-section-fluted", "quilt", "behind", length_m=skirt, radius_m=HM_R, ends=[0.36, 0.96], lean_m=round(ring - 2.3, 2), paint=white)
+    hulls("lattice", "truss", "quilt", "front", length_m=0.5, radius_m=HM_R)
+    hulls("ribbed", "hull-section-fluted", "lattice", "front", length_m=0.9, radius_m=HM_R, paint="gunmetal")
+    hulls("tank", "tank-4m", "ribbed", "front", length_m=round(HM_TANK_M, 2), radius_m=HM_R, fuel="astrophage", paint=white)
+    hulls("foil", "hull-section", "tank", "front", length_m=0.5, radius_m=HM_R, paint="foil-gold")
+    hulls("cap", "hull-section", "foil", "front", length_m=1.5, radius_m=HM_R, ends=[0.97, 0.78], paint=white)
+
+    # The crew's stack: what is behind the joint runs back over the mast, what is in front carries the laboratory and nose.
+    put("mast", "truss", "collar", "front", length_m=16.6, radius_m=0.35)
+    put("joint", "swing-joint", "mast", "front", length_m=0.8, radius_m=1.35, paint=black)
+    put("hub", "node-4", "joint", "behind")
+    for i, c in enumerate(("port2", "port4")):
+        put(f"side-{i + 1}", "habitat-2m", "hub", "port", point=c, length_m=1.6, radius_m=0.9)
+    put("bunks", "habitat-4m", "hub", "behind", length_m=5.4, radius_m=1.3)
+    put("band", "hull-section", "bunks", "behind", length_m=0.5, radius_m=1.35, paint="foil-gold")
+    put("stores", "habitat-4m", "band", "behind", length_m=4.4, radius_m=1.2)
+    put("neck", "hull-section", "stores", "behind", length_m=1.0, radius_m=1.2, ends=[0.7, 1], paint=black)
+    put("foil-front", "hull-section", "joint", "front", length_m=0.5, radius_m=1.35, paint="foil-gold")
+    put("lab", "habitat-4m", "foil-front", "front", length_m=5.6, radius_m=1.35)
+    put("shoulder", "hull-section", "lab", "front", length_m=0.7, radius_m=1.35, ends=[1, 0.65], paint=black)
+    put("control", "habitat-2m", "shoulder", "front", length_m=3.6, radius_m=0.95)
+    put("nose", "node-4", "control", "front")
+    put("nose-port", "docking-port", "nose", "port", point="port1")
+    put("airlock", "docking-port", "nose", "front")
+    put("probe", "boom", "airlock", "front", length_m=1.7)
+    apart = {"joint": {"let_out_m": 71}}
+    across = {"joint": "across"}
     return {
         "format": "sse.design/1", "id": f"{NS}.hail-mary", "name": "Hail Mary", "class": "ship",
-        "about": "Humanity's one long shot: three crew, a laboratory, and a tank of the very thing that is eating the Sun. "
-                 "To work, the crew end lets itself out on cables and the whole ship turns about the point between, so the "
-                 "laboratory feels Earth's weight. "
+        "about": "Humanity's one long shot: three crew, a laboratory, and three hulls full of the very thing that is eating the "
+                 "Sun. To work, the crew's stack slides out from between the hulls on cables, swings across them, and the whole "
+                 "ship turns about the point between, so the laboratory feels Earth's weight. "
                  f"The book gives it about 2,000 t of fuel. Holding 1.5 g all the way to Tau Ceti, as its {HM_YEARS:.1f}-year trip needs, "
                  f"takes about {round(HM_FUEL_T, -2):,.0f} t, so that is what this one carries.",
-        "made": {"build": {
-            "format": "sse.build/1", "name": "Hail Mary", "fuels": ["astrophage"], "crew": 3,
-            "parts": [
-                {"key": "control", "part": "crew-capsule", "length_m": 3.5, "radius_m": 2.1},
-                {"key": "port", "part": "docking-port", "on": "control", "place": "front"},
-                {"key": "bunks", "part": "habitat-4m", "on": "control", "place": "behind", "length_m": hab, "radius_m": 2.1},
-                {"key": "lab", "part": "habitat-4m", "on": "bunks", "place": "behind", "length_m": lab, "radius_m": 2.1},
-                {"key": "reels", "part": "truss", "on": "lab", "place": "behind", "length_m": round(left, 2), "radius_m": 1.8},
-                {"key": "tank", "part": "tank-10m", "on": "reels", "place": "behind", "fuel": "astrophage",
-                 "length_m": round(HM_TANK_M, 2), "radius_m": HM_R},
-                {"key": "drives", "part": f"{NS}.spin-drives", "on": "tank", "place": "behind", "length_m": 2.4, "radius_m": 4.3},
-            ]}},
+        "made": {"build": {"format": "sse.build/1", "name": "Hail Mary", "fuels": ["astrophage"], "crew": 3, "parts": parts}},
         "states": [
             {"id": "whole", "name": "Together, under way", "to": [{"state": "let-out", "s": 1800}]},
-            {"id": "let-out", "name": "Let out on its cables", "mounts": {"reels": {"let_out_m": 75}},
-             "to": [{"state": "turning", "s": 1800}, {"state": "whole", "s": 1800}]},
-            {"id": "turning", "name": "Turning for weight", "mounts": {"reels": {"let_out_m": 75}},
-             "spin": {"rpm": 3.45, "radius_m": 75}, "to": [{"state": "let-out", "s": 1800}]},
+            {"id": "let-out", "name": "Slid out on its cables", "mounts": apart,
+             "to": [{"state": "across", "s": 600}, {"state": "whole", "s": 1800}]},
+            {"id": "across", "name": "Swung across them", "mounts": apart, "poses": across,
+             "to": [{"state": "turning", "s": 1800}, {"state": "let-out", "s": 600}]},
+            {"id": "turning", "name": "Turning for weight", "mounts": apart, "poses": across,
+             "spin": {"rpm": 3.45, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
         ],
         "year": 2030, "fit_out": {"crew": 3},
     }
 
 
 def blip_a():
+    """A hub with a stack of fuel above and below it inside fans of lattice plates, and fans of rod racks standing off it.
+    All from the Shipyard's own parts but the drive."""
+    gold, brass, dark, black = "#B98A3C", "#8F6B34", "#33271A", "#1B1612"
+    parts = []
+
+    def put(key, part, on=None, place=None, **k):
+        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), **k})
+
+    put("hub", "habitat-10m", length_m=BA_HUB, radius_m=BA_HUB_R, paint=dark)
+    put("drive", f"{NS}.eridian-drive", "hub", "behind")
+    put("snout", "hull-section-six", "hub", "front", length_m=9.0, radius_m=4.0, ends=[1, 0.55], paint=brass)
+    put("lock", "docking-port", "snout", "front")
+    for up, side in ((0, "top"), (180, "low")):
+        for i in range(3):
+            put(f"fuel-{side}-{i + 1}", "tank-10m", "hub", "hull", along=0.5, clock_deg=up, out_m=round(2 * BA_TANK_R * i, 2), length_m=round(BA_TANK_M, 2), radius_m=BA_TANK_R, fuel="astrophage", paint=black, sym="fuel")
+        # Lattice plates, fanned, each a little ahead of the last: the core's jagged gold edge.
+        for i in range(7):
+            put(f"plate-{side}-{i + 1}", "lattice-plate", "hub", "hull", along=round(0.29 + 0.07 * i, 2), clock_deg=(up + 11 * (i - 3)) % 360, length_m=27.0, radius_m=round(0.03 * (BA_TALL - BA_HUB_R) / 6, 3), paint=gold, sym="plate")
+        # Racks of rods, fanned between the plates and clear of the hub.
+        for i in range(8):
+            put(f"rods-{side}-{i + 1}", "rod-rack", "hub", "hull", along=round(0.5 + (0.12 if i % 2 else -0.12), 2), clock_deg=(up + 9 * (i - 3.5)) % 360, out_m=4.0, length_m=round(BA_ROD * (1 - 0.05 * abs(i - 3.5)), 1), radius_m=round(0.05 * (BA_TALL - BA_HUB_R - 6) / 10, 3), paint=brass if i % 2 else gold, sym="rods")
     return {
         "format": "sse.design/1", "id": f"{NS}.blip-a", "name": "Blip-A", "class": "ship",
-        "about": "What the Hail Mary's radar called the other ship, and the name stuck. 139 m of flat xenonite faces, a crew "
-                 "of twenty-three when it left Erid, and one engineer left when it was met. Inside it is hot, dark and thick with "
-                 "ammonia. Its length is the book's; everything inside, and its weight, is ours.",
-        "made": {"build": {
-            "format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23,
-            "parts": [
-                {"key": "bow", "part": f"{NS}.xenonite-bow"},
-                {"key": "rods", "part": f"{NS}.xenonite-rods", "on": "bow", "place": "behind"},
-                {"key": "base", "part": f"{NS}.xenonite-tank", "on": "rods", "place": "behind", "fuel": "astrophage"},
-                {"key": "drive", "part": f"{NS}.eridian-drive", "on": "base", "place": "behind"},
-            ]}},
+        "about": "What the Hail Mary's radar called the other ship, and the name stuck. Racks of xenonite "
+                 "rods lie above and below a lattice core, a crew of twenty-three when it left Erid, and one engineer left when it "
+                 "was met. Inside it is hot, dark and thick with ammonia. Its shape and size follow the film, where its rods run to "
+                 "about 300 m; the book says 139 m. Everything inside, and its weight, is ours.",
+        "made": {"build": {"format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23, "parts": parts}},
         "year": 2030, "fit_out": {"crew": 23},
+    }
+
+
+def docked():
+    """The two ships made fast: the Hail Mary lies along the Blip-A's hub on a short gangway, as the film shows them, and
+    her crew's stack goes out on its cables so that both turn together."""
+    hm, ba = hail_mary(), blip_a()
+    mine = hm["made"]["build"]["parts"]
+    theirs = [{**p, "key": f"blip-{p['key']}", **({"on": f"blip-{p['on']}"} if "on" in p else {}), **({"sym": f"blip-{p['sym']}"} if "sym" in p else {})}
+              for p in ba["made"]["build"]["parts"]]
+    theirs[0] |= {"on": "body", "place": "hull", "along": 0.2, "clock_deg": 90, "out_m": BA_GANGWAY, "flip": True}
+    gangway = {"key": "gangway", "part": "strut-plate", "on": "body", "place": "hull", "along": 0.7, "clock_deg": 90, "length_m": 2.4,
+               "radius_m": round(0.2 * (BA_GANGWAY + 0.6) / 8, 3), "paint": "#8F6B34"}
+    states = [s for s in json.loads(json.dumps(hm["states"]))]
+    states[0]["name"] = "Docked"
+    states[3] |= {"name": "Turning together", "spin": {"rpm": PAIR_RPM, "radius_m": PAIR_R}}
+    return {
+        "format": "sse.design/1", "id": f"{NS}.docked-pair", "name": "Hail Mary and Blip-A, docked", "class": "ship",
+        "about": "Two crews of one, a gangway between, and a great deal of arithmetic on the walls. With the Hail Mary's stack let "
+                 "out on its cables, both ships turn together, so the laboratory feels Earth's weight. The Blip-A outweighs her "
+                 "twenty times over, so they turn about a point inside its hub.",
+        "made": {"build": {"format": "sse.build/1", "name": "Hail Mary and Blip-A", "fuels": ["astrophage"], "crew": 2, "parts": [*mine, gangway, *theirs]}},
+        "states": states, "year": 2030, "fit_out": {"crew": 2},
     }
 
 
@@ -409,13 +465,15 @@ def build():
                                    "his publishers or the film's makers."},
                 "credits": [
                     "Project Hail Mary by Andy Weir (Ballantine Books, 2021): every name and the figures marked as the book's.",
-                    "The film Project Hail Mary (2026): the general arrangement of the two ships; the shapes here are our own.",
+                    "The film Project Hail Mary (2026): the general arrangement of the two ships, built here from the Shipyard's own parts.",
+                    "The Hail Mary's proportions and the way she slides out and swings: \"Project Hail Mary Ship\", a 3D model by Quake "
+                    "(CC BY 4.0), as shown on meWho Rob's Project Hail Mary page (mewho.com/pphm). No part of the model is copied.",
                     "Star System Explorer 3's example map (Local Neighbourhood, Science Fiction): Adrian's green and red, and its 8 bar of air.",
                 ],
                 "systems": {"tau_ceti": tau_ceti(), "40_eridani": eridani()},
                 "weather_blooms": BLOOMS,
                 "palette": {"parts": PARTS},
-                "designs": [hail_mary(), blip_a()],
+                "designs": [hail_mary(), blip_a(), docked()],
             },
         },
     }
@@ -428,7 +486,7 @@ def main():
             raise SystemExit("stale: run python3 -I scripts/build-hail-mary-pack.py")
         return
     OUT.write_text(text, encoding="utf-8")
-    print(f"Hail Mary: {HM_FUEL_T:,.0f} t of fuel, tank {HM_TANK_M:.1f} m; Blip-A: {BA_FUEL_T:,.0f} t, base {BA_BASE_R:.1f} m; "
+    print(f"Hail Mary: {HM_FUEL_T:,.0f} t of fuel, tank {HM_TANK_M:.1f} m; Blip-A: {BA_FUEL_T:,.0f} t, six tanks of {BA_TANK_M:.1f} m; "
           f"Adrian {ADRIAN_M/1000:,.0f} km, Erid {ERID_M/1000:,.0f} km at {ERID_A/AU:.3f} au; shares {SHARE}")
 
 

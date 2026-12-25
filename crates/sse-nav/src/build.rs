@@ -362,6 +362,10 @@ pub struct BuiltPart {
     pub length_m: Option<f64>,
     #[serde(default)]
     pub radius_m: Option<f64>,
+    /// How wide its stern and nose are, as shares of its radius (0 a point,
+    /// 1 full width), on a part whose scale allows a taper.
+    #[serde(default)]
+    pub ends: Option<[f64; 2]>,
     #[serde(default)]
     pub on: Option<String>,
     #[serde(default)]
@@ -464,7 +468,7 @@ fn profile(s: &Shape) -> Vec<[f64; 2]> {
     }
 }
 
-/// A part stretched and widened to the build's size: the figures its scale
+/// A part stretched, widened and tapered to the build's size: the figures its scale
 /// law names follow the shape's volume or area. A measure the part does not
 /// allow is left as it is (the builder says so).
 pub fn as_built(p: &Part, b: &BuiltPart) -> Part {
@@ -478,12 +482,20 @@ pub fn as_built(p: &Part, b: &BuiltPart) -> Part {
     } else {
         p.shape.radius_m
     };
-    if length == p.shape.length_m && radius == p.shape.radius_m {
+    let ends = b
+        .ends
+        .filter(|e| p.scale.taper && e.iter().all(|x| x.is_finite()))
+        .map(|[a, z]| [a.clamp(0.0, 1.0), z.clamp(0.0, 1.0)])
+        .filter(|[a, z]| a + z > 0.0);
+    if length == p.shape.length_m && radius == p.shape.radius_m && ends.is_none() {
         return p.clone();
     }
     let mut shape = p.shape.clone();
     shape.length_m = length;
     shape.radius_m = radius;
+    if let Some([a, z]) = ends {
+        shape.profile = Some(vec![[0.0, a], [1.0, z]]);
+    }
     if let Some(sp) = p.shape.span_m {
         shape.span_m = Some(sp * radius / p.shape.radius_m);
     }

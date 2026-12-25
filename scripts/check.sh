@@ -37,6 +37,8 @@ python3 scripts/build-base-parts.py --check
 python3 scripts/build-paper-spacecraft.py --check
 # The Hail Mary fan pack is written by its script, with the fuel each flight needs worked out from its light years.
 python3 -I scripts/build-hail-mary-pack.py --check
+# The Blake's 7 fan pack is written by its script.
+python3 -I scripts/build-blakes-7-pack.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
 node scripts/build-missions-set.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.

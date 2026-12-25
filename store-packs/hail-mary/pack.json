@@ -95,7 +95,8 @@
    },
    "credits": [
     "Project Hail Mary by Andy Weir (Ballantine Books, 2021): every name and the figures marked as the book's.",
-    "The film Project Hail Mary (2026): the general arrangement of the two ships; the shapes here are our own.",
+    "The film Project Hail Mary (2026): the general arrangement of the two ships, built here from the Shipyard's own parts.",
+    "The Hail Mary's proportions and the way she slides out and swings: \"Project Hail Mary Ship\", a 3D model by Quake (CC BY 4.0), as shown on meWho Rob's Project Hail Mary page (mewho.com/pphm). No part of the model is copied.",
     "Star System Explorer 3's example map (Local Neighbourhood, Science Fiction): Adrian's green and red, and its 8 bar of air."
    ],
    "systems": {
@@ -616,7 +617,7 @@
         "why": "all of the fuel's mass"
        },
        "mass_t": {
-        "v": 62.0,
+        "v": 42.6,
         "unit": "t",
         "src": "pack choice",
         "mark": "authored",
@@ -647,7 +648,7 @@
       "shape": {
        "hint": "lathe",
        "length_m": 2.4,
-       "radius_m": 4.3,
+       "radius_m": 2.3,
        "profile": [
         [
          0,
@@ -705,7 +706,7 @@
       "kind": "engine",
       "figures": {
        "thrust_n": {
-        "v": 11781627517.835817,
+        "v": 14727034397.294771,
         "unit": "N",
         "src": "pack choice",
         "mark": "authored",
@@ -726,7 +727,7 @@
         "why": "all of the fuel's mass"
        },
        "mass_t": {
-        "v": 420.0,
+        "v": 400.0,
         "unit": "t",
         "src": "pack choice",
         "mark": "authored",
@@ -743,7 +744,7 @@
          "power"
         ],
         "at": [
-         8.0,
+         7.0,
          0,
          0
         ],
@@ -756,8 +757,8 @@
       ],
       "shape": {
        "hint": "lathe",
-       "length_m": 8.0,
-       "radius_m": 14.0,
+       "length_m": 7.0,
+       "radius_m": 9.0,
        "profile": [
         [
          0,
@@ -804,271 +805,6 @@
       },
       "maker": "fictional",
       "credit": "Project Hail Mary (Andy Weir); figures as marked"
-     },
-     {
-      "id": "fan.hail-mary.xenonite-bow",
-      "name": "xenonite hull",
-      "kind": "habitat",
-      "alone": true,
-      "figures": {
-       "volume_m3": {
-        "v": 9000.0,
-        "unit": "m3",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "the room inside its flat faces, ours"
-       },
-       "mass_t": {
-        "v": 1600.0,
-        "unit": "t",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "no source weighs it; thin walls, as xenonite is far stronger than steel"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         62.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [
-         "air",
-         "people",
-         "power",
-         "propellant"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 62.0,
-       "radius_m": 17.0,
-       "sides": 4,
-       "profile": [
-        [
-         0,
-         0.12
-        ],
-        [
-         0.42,
-         1
-        ],
-        [
-         1,
-         0.02
-        ]
-       ],
-       "shape_src": "a long diamond of flat faces; our own drawing"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "src": "geometry",
-       "with_volume": [
-        "volume_m3",
-        "mass_t"
-       ]
-      },
-      "maker": "Eridian (fictional)",
-      "credit": "Project Hail Mary (Andy Weir); figures as marked"
-     },
-     {
-      "id": "fan.hail-mary.xenonite-rods",
-      "name": "xenonite rods",
-      "kind": "truss",
-      "figures": {
-       "mass_t": {
-        "v": 160.0,
-        "unit": "t",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "ours; three thick rods"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 4.0,
-        "lines": [
-         "power",
-         "propellant"
-        ],
-        "at": [
-         26.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 4.0,
-        "lines": [
-         "power",
-         "propellant"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "truss",
-       "length_m": 26.0,
-       "radius_m": 6.0,
-       "sides": 3,
-       "shape_src": "three rods; our own drawing"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "src": "geometry",
-       "with_volume": [
-        "mass_t"
-       ]
-      },
-      "maker": "Eridian (fictional)",
-      "credit": "Project Hail Mary (Andy Weir); figures as marked"
-     },
-     {
-      "id": "fan.hail-mary.xenonite-tank",
-      "name": "xenonite base and fuel hold",
-      "kind": "tank",
-      "figures": {
-       "volume_m3": {
-        "v": 21008.6,
-        "unit": "m3",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "room for the fuel its flight needs"
-       },
-       "mass_t": {
-        "v": 420.0,
-        "unit": "t",
-        "src": "pack choice",
-        "mark": "authored",
-        "why": "ours"
-       }
-      },
-      "points": [
-       {
-        "id": "front",
-        "place": "front",
-        "size_m": 6.0,
-        "lines": [
-         "propellant",
-         "power"
-        ],
-        "at": [
-         43.0,
-         0,
-         0
-        ],
-        "facing": [
-         1,
-         0,
-         0
-        ]
-       },
-       {
-        "id": "behind",
-        "place": "behind",
-        "size_m": 6.0,
-        "lines": [
-         "propellant",
-         "power"
-        ],
-        "at": [
-         0,
-         0,
-         0
-        ],
-        "facing": [
-         -1,
-         0,
-         0
-        ]
-       }
-      ],
-      "shape": {
-       "hint": "lathe",
-       "length_m": 43.0,
-       "radius_m": 14.0,
-       "sides": 4,
-       "profile": [
-        [
-         0,
-         1
-        ],
-        [
-         0.8,
-         0.82
-        ],
-        [
-         1,
-         0.45
-        ]
-       ],
-       "shape_src": "a broad flat-sided base; our own drawing"
-      },
-      "scale": {
-       "law": "volume",
-       "stretch": true,
-       "widen": true,
-       "src": "geometry",
-       "with_volume": [
-        "volume_m3",
-        "mass_t"
-       ]
-      },
-      "maker": "Eridian (fictional)",
-      "credit": "Project Hail Mary (Andy Weir); figures as marked"
      }
     ]
    },
@@ -1078,7 +814,7 @@
      "id": "fan.hail-mary.hail-mary",
      "name": "Hail Mary",
      "class": "ship",
-     "about": "Humanity's one long shot: three crew, a laboratory, and a tank of the very thing that is eating the Sun. To work, the crew end lets itself out on cables and the whole ship turns about the point between, so the laboratory feels Earth's weight. The book gives it about 2,000 t of fuel. Holding 1.5 g all the way to Tau Ceti, as its 3.9-year trip needs, takes about 41,500 t, so that is what this one carries.",
+     "about": "Humanity's one long shot: three crew, a laboratory, and three hulls full of the very thing that is eating the Sun. To work, the crew's stack slides out from between the hulls on cables, swings across them, and the whole ship turns about the point between, so the laboratory feels Earth's weight. The book gives it about 2,000 t of fuel. Holding 1.5 g all the way to Tau Ceti, as its 3.9-year trip needs, takes about 41,500 t, so that is what this one carries.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1089,57 +825,459 @@
        "crew": 3,
        "parts": [
         {
-         "key": "control",
-         "part": "crew-capsule",
-         "length_m": 3.5,
-         "radius_m": 2.1
-        },
-        {
-         "key": "port",
-         "part": "docking-port",
-         "on": "control",
-         "place": "front"
-        },
-        {
-         "key": "bunks",
-         "part": "habitat-4m",
-         "on": "control",
-         "place": "behind",
-         "length_m": 9.0,
-         "radius_m": 2.1
-        },
-        {
-         "key": "lab",
-         "part": "habitat-4m",
-         "on": "bunks",
-         "place": "behind",
-         "length_m": 8.0,
-         "radius_m": 2.1
-        },
-        {
-         "key": "reels",
-         "part": "truss",
-         "on": "lab",
-         "place": "behind",
-         "length_m": 4.1,
-         "radius_m": 1.8
-        },
-        {
-         "key": "tank",
-         "part": "tank-10m",
-         "on": "reels",
-         "place": "behind",
-         "fuel": "astrophage",
-         "length_m": 18.8,
-         "radius_m": 4.3
+         "key": "body",
+         "part": "hull-section",
+         "length_m": 10.9,
+         "radius_m": 3.3,
+         "ends": [
+          0.68,
+          1
+         ],
+         "paint": "paint-white"
         },
         {
          "key": "drives",
          "part": "fan.hail-mary.spin-drives",
-         "on": "tank",
+         "on": "body",
          "place": "behind",
          "length_m": 2.4,
-         "radius_m": 4.3
+         "radius_m": 2.3
+        },
+        {
+         "key": "collar",
+         "part": "hull-section",
+         "on": "body",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.4,
+         "ends": [
+          1,
+          0.6
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "panel-1",
+         "part": "radiator-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.3,
+         "clock_deg": 90,
+         "length_m": 2.6,
+         "radius_m": 0.12,
+         "sym": "panels"
+        },
+        {
+         "key": "panel-2",
+         "part": "radiator-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.3,
+         "clock_deg": 270,
+         "length_m": 2.6,
+         "radius_m": 0.12,
+         "sym": "panels"
+        },
+        {
+         "key": "sampler",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "along": 0.86,
+         "clock_deg": 60,
+         "length_m": 1.0,
+         "radius_m": 0.35,
+         "ends": [
+          0.5,
+          1
+         ],
+         "paint": "foil-gold"
+        },
+        {
+         "key": "quilt-1",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "quilt-2",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 120,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "quilt-3",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 240,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "skirt-1",
+         "part": "hull-section-fluted",
+         "on": "quilt-1",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "skirt-2",
+         "part": "hull-section-fluted",
+         "on": "quilt-2",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "skirt-3",
+         "part": "hull-section-fluted",
+         "on": "quilt-3",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "lattice-1",
+         "part": "truss",
+         "on": "quilt-1",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "lattice-2",
+         "part": "truss",
+         "on": "quilt-2",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "lattice-3",
+         "part": "truss",
+         "on": "quilt-3",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "ribbed-1",
+         "part": "hull-section-fluted",
+         "on": "lattice-1",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "ribbed-2",
+         "part": "hull-section-fluted",
+         "on": "lattice-2",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "ribbed-3",
+         "part": "hull-section-fluted",
+         "on": "lattice-3",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-4m",
+         "on": "ribbed-1",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-4m",
+         "on": "ribbed-2",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-4m",
+         "on": "ribbed-3",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "foil-1",
+         "part": "hull-section",
+         "on": "tank-1",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "foil-2",
+         "part": "hull-section",
+         "on": "tank-2",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "foil-3",
+         "part": "hull-section",
+         "on": "tank-3",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "cap-1",
+         "part": "hull-section",
+         "on": "foil-1",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "cap-2",
+         "part": "hull-section",
+         "on": "foil-2",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "cap-3",
+         "part": "hull-section",
+         "on": "foil-3",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "on": "collar",
+         "place": "front",
+         "length_m": 16.6,
+         "radius_m": 0.35
+        },
+        {
+         "key": "joint",
+         "part": "swing-joint",
+         "on": "mast",
+         "place": "front",
+         "length_m": 0.8,
+         "radius_m": 1.35,
+         "paint": "#151619"
+        },
+        {
+         "key": "hub",
+         "part": "node-4",
+         "on": "joint",
+         "place": "behind"
+        },
+        {
+         "key": "side-1",
+         "part": "habitat-2m",
+         "on": "hub",
+         "place": "port",
+         "point": "port2",
+         "length_m": 1.6,
+         "radius_m": 0.9
+        },
+        {
+         "key": "side-2",
+         "part": "habitat-2m",
+         "on": "hub",
+         "place": "port",
+         "point": "port4",
+         "length_m": 1.6,
+         "radius_m": 0.9
+        },
+        {
+         "key": "bunks",
+         "part": "habitat-4m",
+         "on": "hub",
+         "place": "behind",
+         "length_m": 5.4,
+         "radius_m": 1.3
+        },
+        {
+         "key": "band",
+         "part": "hull-section",
+         "on": "bunks",
+         "place": "behind",
+         "length_m": 0.5,
+         "radius_m": 1.35,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "stores",
+         "part": "habitat-4m",
+         "on": "band",
+         "place": "behind",
+         "length_m": 4.4,
+         "radius_m": 1.2
+        },
+        {
+         "key": "neck",
+         "part": "hull-section",
+         "on": "stores",
+         "place": "behind",
+         "length_m": 1.0,
+         "radius_m": 1.2,
+         "ends": [
+          0.7,
+          1
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "foil-front",
+         "part": "hull-section",
+         "on": "joint",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 1.35,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "lab",
+         "part": "habitat-4m",
+         "on": "foil-front",
+         "place": "front",
+         "length_m": 5.6,
+         "radius_m": 1.35
+        },
+        {
+         "key": "shoulder",
+         "part": "hull-section",
+         "on": "lab",
+         "place": "front",
+         "length_m": 0.7,
+         "radius_m": 1.35,
+         "ends": [
+          1,
+          0.65
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "control",
+         "part": "habitat-2m",
+         "on": "shoulder",
+         "place": "front",
+         "length_m": 3.6,
+         "radius_m": 0.95
+        },
+        {
+         "key": "nose",
+         "part": "node-4",
+         "on": "control",
+         "place": "front"
+        },
+        {
+         "key": "nose-port",
+         "part": "docking-port",
+         "on": "nose",
+         "place": "port",
+         "point": "port1"
+        },
+        {
+         "key": "airlock",
+         "part": "docking-port",
+         "on": "nose",
+         "place": "front"
+        },
+        {
+         "key": "probe",
+         "part": "boom",
+         "on": "airlock",
+         "place": "front",
+         "length_m": 1.7
         }
        ]
       }
@@ -1157,16 +1295,16 @@
       },
       {
        "id": "let-out",
-       "name": "Let out on its cables",
+       "name": "Slid out on its cables",
        "mounts": {
-        "reels": {
-         "let_out_m": 75
+        "joint": {
+         "let_out_m": 71
         }
        },
        "to": [
         {
-         "state": "turning",
-         "s": 1800
+         "state": "across",
+         "s": 600
         },
         {
          "state": "whole",
@@ -1175,12 +1313,37 @@
        ]
       },
       {
+       "id": "across",
+       "name": "Swung across them",
+       "mounts": {
+        "joint": {
+         "let_out_m": 71
+        }
+       },
+       "poses": {
+        "joint": "across"
+       },
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        },
+        {
+         "state": "let-out",
+         "s": 600
+        }
+       ]
+      },
+      {
        "id": "turning",
        "name": "Turning for weight",
        "mounts": {
-        "reels": {
-         "let_out_m": 75
+        "joint": {
+         "let_out_m": 71
         }
+       },
+       "poses": {
+        "joint": "across"
        },
        "spin": {
         "rpm": 3.45,
@@ -1188,7 +1351,7 @@
        },
        "to": [
         {
-         "state": "let-out",
+         "state": "across",
          "s": 1800
         }
        ]
@@ -1204,7 +1367,7 @@
      "id": "fan.hail-mary.blip-a",
      "name": "Blip-A",
      "class": "ship",
-     "about": "What the Hail Mary's radar called the other ship, and the name stuck. 139 m of flat xenonite faces, a crew of twenty-three when it left Erid, and one engineer left when it was met. Inside it is hot, dark and thick with ammonia. Its length is the book's; everything inside, and its weight, is ours.",
+     "about": "What the Hail Mary's radar called the other ship, and the name stuck. Racks of xenonite rods lie above and below a lattice core, a crew of twenty-three when it left Erid, and one engineer left when it was met. Inside it is hot, dark and thick with ammonia. Its shape and size follow the film, where its rods run to about 300 m; the book says 139 m. Everything inside, and its weight, is ours.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1215,27 +1378,496 @@
        "crew": 23,
        "parts": [
         {
-         "key": "bow",
-         "part": "fan.hail-mary.xenonite-bow"
-        },
-        {
-         "key": "rods",
-         "part": "fan.hail-mary.xenonite-rods",
-         "on": "bow",
-         "place": "behind"
-        },
-        {
-         "key": "base",
-         "part": "fan.hail-mary.xenonite-tank",
-         "on": "rods",
-         "place": "behind",
-         "fuel": "astrophage"
+         "key": "hub",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 6.0,
+         "paint": "#33271A"
         },
         {
          "key": "drive",
          "part": "fan.hail-mary.eridian-drive",
-         "on": "base",
+         "on": "hub",
          "place": "behind"
+        },
+        {
+         "key": "snout",
+         "part": "hull-section-six",
+         "on": "hub",
+         "place": "front",
+         "length_m": 9.0,
+         "radius_m": 4.0,
+         "ends": [
+          1,
+          0.55
+         ],
+         "paint": "#8F6B34"
+        },
+        {
+         "key": "lock",
+         "part": "docking-port",
+         "on": "snout",
+         "place": "front"
+        },
+        {
+         "key": "fuel-top-1",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 0.0,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "fuel-top-2",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 11.4,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "fuel-top-3",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 22.8,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "plate-top-1",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.29,
+         "clock_deg": 327,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-2",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.36,
+         "clock_deg": 338,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-3",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.43,
+         "clock_deg": 349,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-4",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-5",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.57,
+         "clock_deg": 11,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-6",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.64,
+         "clock_deg": 22,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-top-7",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.71,
+         "clock_deg": 33,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "rods-top-1",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 328.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-2",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 337.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-3",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 346.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-4",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 355.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-5",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 4.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-6",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 13.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-7",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 22.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-top-8",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 31.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "fuel-low-1",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 0.0,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "fuel-low-2",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 11.4,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "fuel-low-3",
+         "part": "tank-10m",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 22.8,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "fuel"
+        },
+        {
+         "key": "plate-low-1",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.29,
+         "clock_deg": 147,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-2",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.36,
+         "clock_deg": 158,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-3",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.43,
+         "clock_deg": 169,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-4",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-5",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.57,
+         "clock_deg": 191,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-6",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.64,
+         "clock_deg": 202,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "plate-low-7",
+         "part": "lattice-plate",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.71,
+         "clock_deg": 213,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "plate"
+        },
+        {
+         "key": "rods-low-1",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 148.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-2",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 157.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-3",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 166.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-4",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 175.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-5",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 184.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-6",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 193.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-7",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 202.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "rods"
+        },
+        {
+         "key": "rods-low-8",
+         "part": "rod-rack",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 211.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "rods"
         }
        ]
       }
@@ -1243,6 +1875,1068 @@
      "year": 2030,
      "fit_out": {
       "crew": 23
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.hail-mary.docked-pair",
+     "name": "Hail Mary and Blip-A, docked",
+     "class": "ship",
+     "about": "Two crews of one, a gangway between, and a great deal of arithmetic on the walls. With the Hail Mary's stack let out on its cables, both ships turn together, so the laboratory feels Earth's weight. The Blip-A outweighs her twenty times over, so they turn about a point inside its hub.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Hail Mary and Blip-A",
+       "fuels": [
+        "astrophage"
+       ],
+       "crew": 2,
+       "parts": [
+        {
+         "key": "body",
+         "part": "hull-section",
+         "length_m": 10.9,
+         "radius_m": 3.3,
+         "ends": [
+          0.68,
+          1
+         ],
+         "paint": "paint-white"
+        },
+        {
+         "key": "drives",
+         "part": "fan.hail-mary.spin-drives",
+         "on": "body",
+         "place": "behind",
+         "length_m": 2.4,
+         "radius_m": 2.3
+        },
+        {
+         "key": "collar",
+         "part": "hull-section",
+         "on": "body",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.4,
+         "ends": [
+          1,
+          0.6
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "panel-1",
+         "part": "radiator-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.3,
+         "clock_deg": 90,
+         "length_m": 2.6,
+         "radius_m": 0.12,
+         "sym": "panels"
+        },
+        {
+         "key": "panel-2",
+         "part": "radiator-panel",
+         "on": "body",
+         "place": "hull",
+         "along": 0.3,
+         "clock_deg": 270,
+         "length_m": 2.6,
+         "radius_m": 0.12,
+         "sym": "panels"
+        },
+        {
+         "key": "sampler",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "along": 0.86,
+         "clock_deg": 60,
+         "length_m": 1.0,
+         "radius_m": 0.35,
+         "ends": [
+          0.5,
+          1
+         ],
+         "paint": "foil-gold"
+        },
+        {
+         "key": "quilt-1",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "quilt-2",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 120,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "quilt-3",
+         "part": "hull-section",
+         "on": "body",
+         "place": "hull",
+         "clock_deg": 240,
+         "along": 1,
+         "length_m": 1.0,
+         "radius_m": 2.3,
+         "paint": "blanket-white",
+         "sym": "quilt"
+        },
+        {
+         "key": "skirt-1",
+         "part": "hull-section-fluted",
+         "on": "quilt-1",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "skirt-2",
+         "part": "hull-section-fluted",
+         "on": "quilt-2",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "skirt-3",
+         "part": "hull-section-fluted",
+         "on": "quilt-3",
+         "place": "behind",
+         "length_m": 11.2,
+         "radius_m": 2.3,
+         "ends": [
+          0.36,
+          0.96
+         ],
+         "lean_m": 3.3,
+         "paint": "paint-white",
+         "sym": "skirt"
+        },
+        {
+         "key": "lattice-1",
+         "part": "truss",
+         "on": "quilt-1",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "lattice-2",
+         "part": "truss",
+         "on": "quilt-2",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "lattice-3",
+         "part": "truss",
+         "on": "quilt-3",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "sym": "lattice"
+        },
+        {
+         "key": "ribbed-1",
+         "part": "hull-section-fluted",
+         "on": "lattice-1",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "ribbed-2",
+         "part": "hull-section-fluted",
+         "on": "lattice-2",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "ribbed-3",
+         "part": "hull-section-fluted",
+         "on": "lattice-3",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 2.3,
+         "paint": "gunmetal",
+         "sym": "ribbed"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-4m",
+         "on": "ribbed-1",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-4m",
+         "on": "ribbed-2",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-4m",
+         "on": "ribbed-3",
+         "place": "front",
+         "length_m": 21.9,
+         "radius_m": 2.3,
+         "fuel": "astrophage",
+         "paint": "paint-white",
+         "sym": "tank"
+        },
+        {
+         "key": "foil-1",
+         "part": "hull-section",
+         "on": "tank-1",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "foil-2",
+         "part": "hull-section",
+         "on": "tank-2",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "foil-3",
+         "part": "hull-section",
+         "on": "tank-3",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 2.3,
+         "paint": "foil-gold",
+         "sym": "foil"
+        },
+        {
+         "key": "cap-1",
+         "part": "hull-section",
+         "on": "foil-1",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "cap-2",
+         "part": "hull-section",
+         "on": "foil-2",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "cap-3",
+         "part": "hull-section",
+         "on": "foil-3",
+         "place": "front",
+         "length_m": 1.5,
+         "radius_m": 2.3,
+         "ends": [
+          0.97,
+          0.78
+         ],
+         "paint": "paint-white",
+         "sym": "cap"
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "on": "collar",
+         "place": "front",
+         "length_m": 16.6,
+         "radius_m": 0.35
+        },
+        {
+         "key": "joint",
+         "part": "swing-joint",
+         "on": "mast",
+         "place": "front",
+         "length_m": 0.8,
+         "radius_m": 1.35,
+         "paint": "#151619"
+        },
+        {
+         "key": "hub",
+         "part": "node-4",
+         "on": "joint",
+         "place": "behind"
+        },
+        {
+         "key": "side-1",
+         "part": "habitat-2m",
+         "on": "hub",
+         "place": "port",
+         "point": "port2",
+         "length_m": 1.6,
+         "radius_m": 0.9
+        },
+        {
+         "key": "side-2",
+         "part": "habitat-2m",
+         "on": "hub",
+         "place": "port",
+         "point": "port4",
+         "length_m": 1.6,
+         "radius_m": 0.9
+        },
+        {
+         "key": "bunks",
+         "part": "habitat-4m",
+         "on": "hub",
+         "place": "behind",
+         "length_m": 5.4,
+         "radius_m": 1.3
+        },
+        {
+         "key": "band",
+         "part": "hull-section",
+         "on": "bunks",
+         "place": "behind",
+         "length_m": 0.5,
+         "radius_m": 1.35,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "stores",
+         "part": "habitat-4m",
+         "on": "band",
+         "place": "behind",
+         "length_m": 4.4,
+         "radius_m": 1.2
+        },
+        {
+         "key": "neck",
+         "part": "hull-section",
+         "on": "stores",
+         "place": "behind",
+         "length_m": 1.0,
+         "radius_m": 1.2,
+         "ends": [
+          0.7,
+          1
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "foil-front",
+         "part": "hull-section",
+         "on": "joint",
+         "place": "front",
+         "length_m": 0.5,
+         "radius_m": 1.35,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "lab",
+         "part": "habitat-4m",
+         "on": "foil-front",
+         "place": "front",
+         "length_m": 5.6,
+         "radius_m": 1.35
+        },
+        {
+         "key": "shoulder",
+         "part": "hull-section",
+         "on": "lab",
+         "place": "front",
+         "length_m": 0.7,
+         "radius_m": 1.35,
+         "ends": [
+          1,
+          0.65
+         ],
+         "paint": "#151619"
+        },
+        {
+         "key": "control",
+         "part": "habitat-2m",
+         "on": "shoulder",
+         "place": "front",
+         "length_m": 3.6,
+         "radius_m": 0.95
+        },
+        {
+         "key": "nose",
+         "part": "node-4",
+         "on": "control",
+         "place": "front"
+        },
+        {
+         "key": "nose-port",
+         "part": "docking-port",
+         "on": "nose",
+         "place": "port",
+         "point": "port1"
+        },
+        {
+         "key": "airlock",
+         "part": "docking-port",
+         "on": "nose",
+         "place": "front"
+        },
+        {
+         "key": "probe",
+         "part": "boom",
+         "on": "airlock",
+         "place": "front",
+         "length_m": 1.7
+        },
+        {
+         "key": "gangway",
+         "part": "strut-plate",
+         "on": "body",
+         "place": "hull",
+         "along": 0.7,
+         "clock_deg": 90,
+         "length_m": 2.4,
+         "radius_m": 0.24,
+         "paint": "#8F6B34"
+        },
+        {
+         "key": "blip-hub",
+         "part": "habitat-10m",
+         "length_m": 45.0,
+         "radius_m": 6.0,
+         "paint": "#33271A",
+         "on": "body",
+         "place": "hull",
+         "along": 0.2,
+         "clock_deg": 90,
+         "out_m": 9.0,
+         "flip": true
+        },
+        {
+         "key": "blip-drive",
+         "part": "fan.hail-mary.eridian-drive",
+         "on": "blip-hub",
+         "place": "behind"
+        },
+        {
+         "key": "blip-snout",
+         "part": "hull-section-six",
+         "on": "blip-hub",
+         "place": "front",
+         "length_m": 9.0,
+         "radius_m": 4.0,
+         "ends": [
+          1,
+          0.55
+         ],
+         "paint": "#8F6B34"
+        },
+        {
+         "key": "blip-lock",
+         "part": "docking-port",
+         "on": "blip-snout",
+         "place": "front"
+        },
+        {
+         "key": "blip-fuel-top-1",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 0.0,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-fuel-top-2",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 11.4,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-fuel-top-3",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "out_m": 22.8,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-plate-top-1",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.29,
+         "clock_deg": 327,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-2",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.36,
+         "clock_deg": 338,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-3",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.43,
+         "clock_deg": 349,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-4",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-5",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.57,
+         "clock_deg": 11,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-6",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.64,
+         "clock_deg": 22,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-top-7",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.71,
+         "clock_deg": 33,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-rods-top-1",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 328.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-2",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 337.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-3",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 346.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-4",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 355.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-5",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 4.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-6",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 13.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-7",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 22.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-top-8",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 31.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-fuel-low-1",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 0.0,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-fuel-low-2",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 11.4,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-fuel-low-3",
+         "part": "tank-10m",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "out_m": 22.8,
+         "length_m": 42.88,
+         "radius_m": 5.7,
+         "fuel": "astrophage",
+         "paint": "#1B1612",
+         "sym": "blip-fuel"
+        },
+        {
+         "key": "blip-plate-low-1",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.29,
+         "clock_deg": 147,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-2",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.36,
+         "clock_deg": 158,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-3",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.43,
+         "clock_deg": 169,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-4",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-5",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.57,
+         "clock_deg": 191,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-6",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.64,
+         "clock_deg": 202,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-plate-low-7",
+         "part": "lattice-plate",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.71,
+         "clock_deg": 213,
+         "length_m": 27.0,
+         "radius_m": 0.17,
+         "paint": "#B98A3C",
+         "sym": "blip-plate"
+        },
+        {
+         "key": "blip-rods-low-1",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 148.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-2",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 157.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-3",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 166.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-4",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 175.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-5",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 184.5,
+         "out_m": 4.0,
+         "length_m": 292.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-6",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 193.5,
+         "out_m": 4.0,
+         "length_m": 277.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-7",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.38,
+         "clock_deg": 202.5,
+         "out_m": 4.0,
+         "length_m": 262.5,
+         "radius_m": 0.14,
+         "paint": "#B98A3C",
+         "sym": "blip-rods"
+        },
+        {
+         "key": "blip-rods-low-8",
+         "part": "rod-rack",
+         "on": "blip-hub",
+         "place": "hull",
+         "along": 0.62,
+         "clock_deg": 211.5,
+         "out_m": 4.0,
+         "length_m": 247.5,
+         "radius_m": 0.14,
+         "paint": "#8F6B34",
+         "sym": "blip-rods"
+        }
+       ]
+      }
+     },
+     "states": [
+      {
+       "id": "whole",
+       "name": "Docked",
+       "to": [
+        {
+         "state": "let-out",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "let-out",
+       "name": "Slid out on its cables",
+       "mounts": {
+        "joint": {
+         "let_out_m": 71
+        }
+       },
+       "to": [
+        {
+         "state": "across",
+         "s": 600
+        },
+        {
+         "state": "whole",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "across",
+       "name": "Swung across them",
+       "mounts": {
+        "joint": {
+         "let_out_m": 71
+        }
+       },
+       "poses": {
+        "joint": "across"
+       },
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        },
+        {
+         "state": "let-out",
+         "s": 600
+        }
+       ]
+      },
+      {
+       "id": "turning",
+       "name": "Turning together",
+       "mounts": {
+        "joint": {
+         "let_out_m": 71
+        }
+       },
+       "poses": {
+        "joint": "across"
+       },
+       "spin": {
+        "rpm": 2.95,
+        "radius_m": 103.0
+       },
+       "to": [
+        {
+         "state": "across",
+         "s": 1800
+        }
+       ]
+      }
+     ],
+     "year": 2030,
+     "fit_out": {
+      "crew": 2
      }
     }
    ]

@@ -4,9 +4,9 @@
 // reaching out from where it clips on, a dish is a bowl on a stalk. Geometry only: the sizes are the part's (its
 // palette entry stretched by the recipe), the looks are the style's skin through the material library (texture
 // coordinates in metres, `metreUVs`), and nothing here works out a figure.
-import { BoxGeometry, BufferAttribute, type BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { PlacedPart } from "./ship-build.ts";
+import { leanOf, type PlacedPart } from "./ship-build.ts";
 import type { Surface } from "./ship-mesh.ts";
 
 /** Which look a piece of a part takes: a surface of the style's skin, or one of the few the skin has no entry for yet. */
@@ -20,6 +20,14 @@ export interface ShapePiece {
 const V2 = (r: number, x: number) => new Vector2(Math.max(r, 1e-4), x);
 /** A lathe about the x axis: points are (radius, x), x from -L/2 (stern) to +L/2 (nose). */
 const lathe = (pts: Vector2[], seg: number) => new LatheGeometry(pts, seg).rotateZ(-Math.PI / 2);
+/** Outline points with every sharp corner doubled, so a lathe's light breaks there and stays smooth elsewhere. */
+const crisp = (pts: Vector2[]) =>
+  pts.flatMap((p, i) => {
+    const [a, b] = [pts[i - 1], pts[i + 1]];
+    if (!a || !b) return [p];
+    const turn = Math.abs(p.clone().sub(a).angle() - b.clone().sub(p).angle());
+    return Math.min(turn, 2 * Math.PI - turn) > 0.35 ? [p, p.clone()] : [p];
+  });
 /** A frustum along x, centred, radius r0 at the stern and r1 at the nose. */
 const cylX = (r0: number, r1: number, L: number, seg: number, open = false) => new CylinderGeometry(r1, r0, L, seg, 1, open).rotateZ(-Math.PI / 2);
 const merge = (gs: BufferGeometry[]) => {
@@ -107,8 +115,34 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     add(merge([1, -1].map((side) => new BoxGeometry(R * 0.16, R * 0.11, R * 0.04).translate(-0.05 * L, side * R * 0.7, R * 0.2))), "window");
     return out;
   }
-  if (q.part.kind === "wing") {
-    // A wing: a slab reaching out (+y) from its root, its chord along the ship, the tip narrowed by its taper and its
+  if (s.look === "rods" || s.look === "lattice") {
+    const span = s.span_m ?? Math.max(4 * R, L);
+    const gs: BufferGeometry[] = [];
+    if (s.look === "rods") {
+      // A rack of rods lying along the ship, one above another out to its span: the longest nearest its root, each
+      // shorter in a curve down to the tip's share of the length, and set a little fore or aft of its neighbour.
+      const n = Math.max(6, Math.min(40, Math.round(span / Math.max(4 * R, 0.4))));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const tip = s.taper ?? 1;
+        const long = L * (tip + (1 - tip) * (1 - t ** 1.7)) * (1 - 0.18 * ((i * 0.618034) % 1));
+        gs.push(new BoxGeometry(long, 2 * R, 2 * R).translate((((i * 0.754878) % 1) - 0.5) * 0.16 * L, t * span, (((i * 0.56984) % 1) - 0.5) * 0.1 * span));
+      }
+    } else {
+      // An open plate: a frame filled with a diamond lattice.
+      const [x, bar] = [L / 2, 2 * R];
+      gs.push(new BoxGeometry(L, bar, bar).translate(0, bar / 2, 0), new BoxGeometry(L, bar, bar).translate(0, span - bar / 2, 0), new BoxGeometry(bar, span, bar).translate(-x + bar / 2, span / 2, 0), new BoxGeometry(bar, span, bar).translate(x - bar / 2, span / 2, 0));
+      const nx = Math.max(2, Math.min(14, Math.round(L / Math.max(8 * bar, 0.5))));
+      const ny = Math.max(2, Math.min(14, Math.round((span * nx) / L)));
+      const [dx, dy] = [L / nx, span / ny];
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < ny; j++) gs.push(new BoxGeometry(Math.hypot(dx, dy), bar * 0.45, bar * 0.45).rotateZ(((i + j) % 2 ? 1 : -1) * Math.atan2(dy, dx)).translate(-x + (i + 0.5) * dx, (j + 0.5) * dy, 0));
+    }
+    add(merge(gs), "hull");
+    return out;
+  }
+  if (q.part.kind === "wing" || (q.part.kind === "shell" && s.hint === "panel")) {
+    // A wing or a strut: a slab reaching out (+y) from its root, its chord along the ship, the tip narrowed by its taper and its
     // leading edge set back by its sweep. Its thickness is twice its radius.
     const span = s.span_m ?? Math.max(4 * R, L);
     const g = new BoxGeometry(L, span, Math.max(0.04, 2 * R)).translate(0, span / 2, 0);
@@ -121,12 +155,115 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       pos.setX(i, pos.getX(i) > 0 ? L / 2 - t * back : -L / 2 + t * (L - back - taper * L));
     }
     g.computeVertexNormals();
-    add(g, "shield");
+    add(g, q.part.kind === "wing" ? "shield" : "hull");
     return out;
   }
   if (s.look === "port") {
     add(cylX(R, R, L, seg), "drive");
     add(new TorusGeometry(R * 0.95, R * 0.12, 8, seg).rotateY(Math.PI / 2).translate(L / 2, 0, 0), "hull");
+    return out;
+  }
+  if (s.look === "petals") {
+    // A shroud of three petals round what sits inside it: whole at its nose, each petal narrowing towards the stern so
+    // the gaps between them open out.
+    const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
+    const [n, across] = [3, 10];
+    // A narrow band over the stern half, then flaring to meet its neighbours.
+    const share = (a: number) => 0.16 + 0.84 * Math.min(1, Math.max(0, (a - 0.48) / 0.3)) ** 1.6;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    for (let k = 0; k < n; k++)
+      for (const [i, [a, r]] of prof.entries()) {
+        // The gaps face up and to either side, where three parts clip round a hull.
+        const half = (Math.PI / n) * share(a);
+        for (let j = 0; j <= across; j++) {
+          const t = ((k + 0.5) * 2 * Math.PI) / n + half * ((2 * j) / across - 1);
+          pos.push(-L / 2 + a * L, r * R * Math.sin(t), r * R * Math.cos(t));
+          uv.push(a * L, r * R * t);
+          if (i && j) {
+            const v = (k * prof.length + i) * (across + 1) + j;
+            idx.push(v, v - 1, v - across - 2, v, v - across - 2, v - across - 1);
+          }
+        }
+      }
+    // Seen from inside as well, through the gaps.
+    const faces = [idx, idx.map((_, i) => idx[i - (i % 3) + (2 - (i % 3))]!)].map((face) => {
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+      g.setIndex(face);
+      g.computeVertexNormals();
+      g.userData.metres = true;
+      return g;
+    });
+    add(merge(faces), "hull");
+    // Dark ribs across the gaps: rings about the middle of each petal, meeting halfway to the next, a little under the
+    // petals so that they show only between them.
+    const rAt = (x: number) => {
+      const a = Math.min(1, Math.max(0, x / L + 0.5));
+      const i = Math.max(1, prof.findIndex(([b]) => b >= a));
+      const [[a0, r0], [a1, r1]] = [prof[i - 1]!, prof[i]!];
+      return (r0 + ((r1 - r0) * (a - a0)) / Math.max(1e-9, a1 - a0)) * R;
+    };
+    const [rings, steps, wide] = [11, 72, 0.02];
+    const ribs = new BufferGeometry();
+    const rp: number[] = [];
+    const ri: number[] = [];
+    for (let k = 0; k < n; k++)
+      for (let j = 0; j < rings; j++) {
+        const rho = 0.2 + (j * 1.35) / (rings - 1);
+        let joined = false;
+        for (let i = 0; i <= steps; i++) {
+          const w = (i * 2 * Math.PI) / steps;
+          const at = [rho - wide, rho + wide].map((d) => {
+            const x = Math.sin(d) * Math.cos(w);
+            const t = Math.atan2(Math.sin(d) * Math.sin(w), Math.cos(d));
+            return { x: (x * L) / 2, t };
+          });
+          // Past the halfway line the next petal's rings take over; ahead of the gap the petals are closed.
+          const here = at.every((p) => Math.abs(p.t) <= Math.PI / n && p.x < 0.3 * L);
+          if (here)
+            for (const p of at) {
+              const t = p.t + ((k + 0.5) * 2 * Math.PI) / n;
+              const r = 0.975 * rAt(p.x);
+              rp.push(p.x, r * Math.sin(t), r * Math.cos(t));
+            }
+          const v = rp.length / 3;
+          if (here && joined) ri.push(v - 4, v - 2, v - 3, v - 3, v - 2, v - 1, v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
+          joined = here;
+        }
+      }
+    ribs.setAttribute("position", new BufferAttribute(new Float32Array(rp), 3));
+    ribs.setIndex(ri);
+    // Out from the middle, so both faces are lit as the ball under them is.
+    ribs.setAttribute("normal", new BufferAttribute(new Float32Array(rp.map((c, i) => c / Math.hypot(...rp.slice(i - (i % 3), i - (i % 3) + 3)))), 3));
+    add(ribs, "dark");
+    return out;
+  }
+  if (s.look === "outline") {
+    // Drawn as its outline says, whatever kind of part it is (a round tank, a drive that is a ball).
+    const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
+    add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), q.part.kind === "tank" ? "tanks" : "hull");
+    return out;
+  }
+  if (s.look === "fluted") {
+    // A fluted section: raised ribs along it with dark grooves between, narrowing with it, as many as fit one every
+    // half metre or so round its widest.
+    const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
+    const n = Math.max(8, Math.min(48, Math.round((2 * Math.PI * R) / 0.6)));
+    const staves = (from: number, share: number, k: number) => {
+      const step = (2 * Math.PI) / n;
+      return merge(Array.from({ length: n }, (_, i) => {
+        const g = new LatheGeometry([V2(0, -L / 2), ...prof.map(([a, r]) => V2(k * r * R, -L / 2 + a * L)), V2(0, L / 2)], 1, (i + from) * step, share * step);
+        // The share round of the whole body, so textures run on from one rib to the next.
+        const uv = g.getAttribute("uv") as BufferAttribute;
+        for (let j = 0; j < uv.count; j++) uv.setX(j, (i + from + share * uv.getX(j)) / n);
+        return g.rotateZ(-Math.PI / 2);
+      }));
+    };
+    add(staves(0, 0.6, 1), "hull");
+    add(staves(0.6, 0.4, 0.95), "dark");
     return out;
   }
   switch (q.part.kind) {
@@ -182,6 +319,30 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     case "truss": {
       const a = Math.max(R * 0.7, 0.05);
       const bar = Math.max(0.02, a * 0.16);
+      if (s.sides && s.sides !== 4) {
+        // A frame of three, six or more spars: a ring at each bay's end and a cross-tie on every face.
+        const m = s.sides;
+        const gs: BufferGeometry[] = [];
+        const at = (k: number) => [R * Math.cos((2 * Math.PI * k) / m), R * Math.sin((2 * Math.PI * k) / m)] as const;
+        const thin = Math.max(0.02, Math.min(R, (Math.PI * R) / m) * 0.08);
+        const rod = (p: Vector3, q: Vector3, r: number) => {
+          const d = q.clone().sub(p);
+          return new CylinderGeometry(r, r, d.length(), 6).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize())).translate(...(p.clone().add(q).multiplyScalar(0.5).toArray() as [number, number, number]));
+        };
+        const n = Math.max(1, Math.min(24, Math.round(L / (1.6 * R))));
+        for (let k = 0; k < m; k++) {
+          const [y, z] = at(k);
+          const [y1, z1] = at(k + 1);
+          gs.push(rod(new Vector3(-L / 2, y, z), new Vector3(L / 2, y, z), thin));
+          for (let i = 0; i <= n; i++) {
+            const x = -L / 2 + (i * L) / n;
+            gs.push(rod(new Vector3(x, y, z), new Vector3(x, y1, z1), thin * 0.8));
+            if (i < n) gs.push(rod(new Vector3(x, (i + k) % 2 ? y : y1, (i + k) % 2 ? z : z1), new Vector3(x + L / n, (i + k) % 2 ? y1 : y, (i + k) % 2 ? z1 : z), thin * 0.4));
+          }
+        }
+        add(merge(gs), "spine");
+        break;
+      }
       const gs: BufferGeometry[] = [];
       for (const [y, z] of [[a, a], [a, -a], [-a, a], [-a, -a]] as const) gs.push(new BoxGeometry(L, bar, bar).translate(0, y, z));
       const n = Math.max(1, Math.min(60, Math.round(L / (2 * a))));
@@ -280,7 +441,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     default: {
       // Any other lathe follows its own profile; without one, a can.
       const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
-      add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), "hull");
+      add(lathe(crisp([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)]), seg), "hull");
     }
   }
   return out;
@@ -291,19 +452,31 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
-  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing";
+  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel");
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
-  const pieces = local(q, q.part.shape.sides ?? seg, o.cut === true);
+  const pieces = local(q, (q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
   const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
   const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;
   const c = q.c ?? [q.x0 + L / 2, q.y, q.z];
+  // Leaning in: each slice moved over by its share, from the stern end's lean to the nose end's.
+  const by = leanOf(q);
+  const over = by ? new Matrix4().set(1, 0, 0, 0, (by.nose[0] - by.stern[0]) / L, 1, 0, (by.stern[0] + by.nose[0]) / 2, (by.nose[1] - by.stern[1]) / L, 0, 1, (by.stern[1] + by.nose[1]) / 2, 0, 0, 0, 1) : null;
+  // Flat sides are lit flat: each face its own light, with an edge between.
+  if (q.part.shape.sides && q.part.shape.hint !== "truss")
+    for (const p of pieces) {
+      const g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
+      g.computeVertexNormals();
+      g.userData.metres = true;
+      p.geometry = g;
+    }
   for (const p of pieces) {
     if (flat) {
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
       if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
     }
+    if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);
     p.geometry.translate(c[0], c[1], c[2]);
   }
