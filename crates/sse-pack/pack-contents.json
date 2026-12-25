@@ -579,6 +579,30 @@
       "about": "How life spreads over time."
     },
     {
+      "key": "life_living",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "How thickly plants cover the ground."
+    },
+    {
+      "key": "life_pigments",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Pigments and the light they take."
+    },
+    {
+      "key": "life_plants",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Shapes and sizes of a world's plants."
+    },
+    {
       "key": "life_sift",
       "rule": "whole",
       "physics": true,
