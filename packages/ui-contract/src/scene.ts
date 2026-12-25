@@ -113,6 +113,21 @@ export interface SystemScene {
   surveyed_to_au: number;
   subjects: SceneSubject[];
   events: SceneEvent[];
+  /**
+   * Only in a look ahead: the star as the ageing model has it at the date shown, unrounded (its card's facts are
+   * rounded). The kernel's own facts are the star's present, so whatever draws the star reads this first.
+   */
+  star_then?: StarThen;
+}
+
+/** A star at another date than the system's present (fate.ts `sceneAt`). */
+export interface StarThen {
+  address: string;
+  age_myr: number;
+  phase: string;
+  mass_sun: number;
+  radius_sun: number;
+  teff_k: number;
 }
 
 /** Kilometres in one astronomical unit (IAU 2012 exact definition). */
