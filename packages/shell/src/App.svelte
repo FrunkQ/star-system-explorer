@@ -2613,6 +2613,12 @@
   // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
+  // As a way down starts to fly, the last thing done (a base put there) goes from over its figures. Once, at the start:
+  // what is said during the flight (a postcard kept) still shows.
+  const flying = $derived(!!ws.frame?.flying);
+  $effect(() => {
+    if (flying) clipNote = null;
+  });
   let clipDialog: HTMLDialogElement | undefined = $state();
   let pasted = $state<{ clip: Clip; words: string; host: string; hostKind: string; hostLabel: string; a_au?: number; missing: { id: string; version: string; have?: string }[]; placed: { address: string; label: string; kind: string }[] } | null>(null);
   const clipArmed = $derived(desk === "build" && railScale !== "workshop" && hasTool(ws.lens, "clip"));

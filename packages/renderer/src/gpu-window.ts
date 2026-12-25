@@ -4,7 +4,7 @@
 // looks it is the frame's line alone; the Chart has none. Presentation only: nothing here is read back.
 import { CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, Vector2, Vector3, type Camera } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, clamp, dot, exp, float, floor, fract, length, max, min, mix, sin, smoothstep, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, abs, atan, clamp, dot, exp, float, floor, fract, length, log, max, min, mix, select, sin, smoothstep, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -59,14 +59,20 @@ export function createWindow(ink: N, ground: N): WindowGpu {
    * is (−1 to 1, along the glass's height). Each cell's drop runs, thins and is laid again on its own beat.
    */
   const drops = (p: N, size: number, seed: number): N => {
-    const run = uSlip.mul(1 / size);
-    // Blown back, the drops stream out from the middle of the glass; else straight down it.
-    const out: N = mix(uRun, p.div(max(length(p), 1e-3)), uBlown);
-    const g: N = p.div(size).sub(out.mul(run));
+    // Straight down the glass; or blown back, streaming out from its middle: cells round it in rings that widen as they
+    // go (angle by the log of the distance), so all of a ring moves out together however long the flight has run.
+    const blown = uBlown.greaterThan(0.5);
+    const round = Math.max(8, Math.round(2 / size));
+    const turn = round / (2 * Math.PI);
+    const middle = max(length(p), float(1e-3));
+    const out: N = select(blown, p.div(middle), uRun);
+    const g: N = select(blown, vec2(atan(p.y, p.x).mul(turn), log(middle).sub(uSlip.mul(3)).mul(turn)), p.div(size).sub(uRun.mul(uSlip.div(size))));
     const cell: N = floor(g);
     const h: N = hash2(cell.add(seed));
     const beat: N = fract(uT.mul(h.x.mul(0.25).add(0.12)).add(h.y));
-    const at: N = fract(g).sub(0.5).sub(h.sub(0.5).mul(0.5));
+    const inCell: N = fract(g).sub(0.5).sub(h.sub(0.5).mul(0.5));
+    const aside: N = vec2(out.y.negate(), out.x);
+    const at: N = select(blown, aside.mul(inCell.x).add(out.mul(inCell.y)), inCell);
     const alongRun = dot(at, out);
     const across = at.sub(out.mul(alongRun));
     // A drop pulled out behind the way it runs.
@@ -139,7 +145,7 @@ export function createWindow(ink: N, ground: N): WindowGpu {
       uBlown.value = Math.min(1, Math.max(0, (w.airspeed_m_s - 15) / 45));
       const dt = w.t_s > last && w.t_s - last < 1 ? w.t_s - last : 0;
       last = w.t_s;
-      slip = (slip + dt * (0.03 + 0.012 * Math.min(60, w.airspeed_m_s))) % 1000;
+      slip = (slip + dt * (0.03 + 0.012 * Math.min(60, w.airspeed_m_s))) % 100;
       uSlip.value = slip;
       uT.value = w.t_s % (200 * Math.PI);
     },

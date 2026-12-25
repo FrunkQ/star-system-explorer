@@ -22,7 +22,15 @@ the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordina
 - The descent (`sse-nav/src/descent.rs`), found by flying the Kittiwake: engines without a parachute lit at 53 km and ran
   dry. They now wait where the air below will do the braking (`air_finishes`), reckon drag falling with speed
   (`stopping_distance`), go straight down when nearly still, and feed the braking profile forward by how fast the craft
-  really falls. Generator epoch raised: `2026-12-25-drop-ship-descent.md`.
+  really falls. The two laws are blocks: `sse.flight.slowed_by_air` (Allen and Eggers 1958; the report's own pages
+  were not reachable from here to check a section number) and `sse.flight.braking_in_air`. Generator epoch raised: `2026-12-25-drop-ship-descent.md`.
+
+## Found by looking and mended
+
+- Rain blown back on the window was drawn in straight cells and looked like static. It now streams out from the middle.
+- What was last done ("Put Halden on the ground") no longer sits over the flight figures (`FrameFill.flying`).
+- A right press on the system chart opened the body's card under the pointer, which took the menu. The body is picked as
+  the menu opens. The menu's own focus could scroll the page, and a scroll closes the menu: it no longer scrolls.
 
 ## Not done
 

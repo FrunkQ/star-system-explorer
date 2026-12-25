@@ -40,8 +40,9 @@
     if (!root) return;
     const r = root.getBoundingClientRect();
     pos = sheet ? null : placeMenu(at.x, at.y, r.width, r.height, innerWidth, innerHeight);
-    // The first item that can be done takes the focus, so the keyboard is ready.
-    queueMicrotask(() => root?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus());
+    // The first item that can be done takes the focus, so the keyboard is ready. It must not scroll the page: a scroll
+    // closes the menu.
+    queueMicrotask(() => root?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: true }));
   });
 
   function close() {

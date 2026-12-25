@@ -366,28 +366,30 @@ pub fn plan_down(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState)
     powered
 }
 
-/// How far a craft goes while it brakes from `speed`, m: a steady push
-/// `a` (m/s²) and air drag that starts at `drag` and falls with the square of
-/// the speed. Without drag it is v²/2a.
+/// How far a craft goes while it brakes from `speed`, m: a steady push `a`
+/// (m/s²) and air drag that starts at `drag` and falls with the square of the
+/// speed (`sse.flight.braking_in_air`). Endless without a push.
 fn stopping_distance(speed: f64, a: f64, drag: f64) -> f64 {
     if a <= 0.0 {
         return f64::INFINITY;
     }
-    let x = drag / a;
-    let less = if x > 1e-6 { m::ln(1.0 + x) / x } else { 1.0 };
-    speed * speed / (2.0 * a) * less
+    let [d] = crate::sums::run("sse.flight.braking_in_air", &[speed, a, drag]);
+    d
 }
 
 /// Whether the air below will by itself slow a craft to its steady fall before
 /// the ground: the mass of air still under it, even straight down (for air that
-/// thins evenly with height), takes its speed below the fall speed there.
+/// thins evenly with height), takes its speed below the fall speed there
+/// (`sse.flight.slowed_by_air`).
 fn air_finishes(speed: f64, z: f64, rho: f64, rho0: f64, cd_a: f64, mass: f64, g: f64) -> bool {
     if rho0 <= rho || rho <= 0.0 {
         return false;
     }
-    let column = z * (rho0 - rho) / m::ln(rho0 / rho);
-    let left = speed * m::exp(-0.5 * cd_a * column / mass);
-    left * left <= 2.0 * mass * g / (rho0 * cd_a)
+    let [left, steady] = crate::sums::run(
+        "sse.flight.slowed_by_air",
+        &[speed, z.max(0.0), rho, rho0, mass / cd_a, g],
+    );
+    left <= steady
 }
 
 /// Fly one descent. `from_orbit`: the engines may light at the entry interface,

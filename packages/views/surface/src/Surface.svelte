@@ -2296,7 +2296,7 @@
     if (!framed) return;
     if (watching) return follow!.frame!({ words: show ? frameWords : "Waiting for the game master to send a landing.", refining: phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx });
     if (!ctx) return;
-    ctx.workspace.frame = { words: frameWords, refining: planning || phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx, time: null, campaignClock: true, ...(phase === "down" ? { home: goHome } : {}), ...(inside ? { depths: true } : {}) };
+    ctx.workspace.frame = { words: frameWords, refining: planning || phase === "loading" || !!arriving || (phase === "down" && look === "true" && groundLevels === 0), m_per_px: mPerPx, time: null, campaignClock: true, ...(phase === "flying" ? { flying: true } : {}), ...(phase === "down" ? { home: goHome } : {}), ...(inside ? { depths: true } : {}) };
   });
   $effect(() => () => {
     if (framed && ctx) ctx.workspace.frame = null;
