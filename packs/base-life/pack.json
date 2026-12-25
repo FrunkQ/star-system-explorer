@@ -2408,6 +2408,9 @@
     "droop_m": 0.8,
     "second_share": 0.18,
     "fungal_share": 0.06,
+    "strange_from": 0.15,
+    "strange_spread": 0.9,
+    "strange_plans": 3,
     "sources": [
      "McMahon, T. 1973, Science 179, 1201, https://doi.org/10.1126/science.179.4079.1201: a tree's height against its thickness follows elastic buckling (after Greenhill 1881), and the trees measured stand at about a quarter of the height at which they would buckle; crowded ones stand nearer it, and 0.45 is used",
      "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton: many thin layers of leaves in bright light, one dense layer in dim light",
