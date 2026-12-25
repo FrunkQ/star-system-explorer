@@ -9,7 +9,7 @@
      (Play from Web to Galaxy, 17.5): the date and the marks show where now sits; nothing moves time. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { frameDate, jogTo, markAt, shuttleNotch, windTo, sayNumber, type FrameTime } from "../../ui-contract/src/index.ts";
+  import { frameDate, jogTo, markAt, pictureFrame, pictureNow, shuttleNotch, windTo, sayNumber, type FrameTime } from "../../ui-contract/src/index.ts";
 
   let { time }: { time: FrameTime } = $props();
 
@@ -20,12 +20,13 @@
   let notch = $state<-3 | -2 | -1 | 0 | 1 | 2 | 3>(0);
   let push = $state(0);
 
-  // Run: the level's pace, stepping only as fast as the kernel works each moment out.
+  // Run: the level's pace, stepping only as fast as the kernel works each moment out. On the picture time, so a film can
+  // step it frame by frame.
   $effect(() => {
     if (!running) return;
-    let last = performance.now();
+    let last = pictureNow();
     let t = untrack(() => (time.again !== undefined && time.at >= time.max - 1e-9 ? time.again : (winding ?? time.at)));
-    let raf = 0;
+    let stop = () => {};
     const step = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
@@ -34,7 +35,7 @@
       if (time.follow) {
         time.follow(t);
         if (t >= time.max) return void rest();
-        raf = requestAnimationFrame(step);
+        stop = pictureFrame(step);
         return;
       }
       if (!time.busy && Math.abs(t - time.at) > 1e-9) time.go(t);
@@ -42,17 +43,17 @@
         // Still working out a moment before the end: wait for it, so the end itself is asked for once it is free (a run
         // that reached the end while the level was busy used to stop short, at whatever moment was last asked for).
         if (time.busy) {
-          raf = requestAnimationFrame(step);
+          stop = pictureFrame(step);
           return;
         }
         running = false;
         winding = null;
         return;
       }
-      raf = requestAnimationFrame(step);
+      stop = pictureFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    stop = pictureFrame(step);
+    return () => stop();
   });
   $effect(() => {
     // At rest again once the level has caught up with where the run stopped.
@@ -70,17 +71,17 @@
   let track = $state<HTMLElement | null>(null);
   $effect(() => {
     if (notch === 0) return;
-    let last = performance.now();
-    let raf = 0;
+    let last = pictureNow();
+    let stop = () => {};
     const step = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       winding = windTo(time, winding ?? time.at, notch, dt);
       time.follow?.(winding);
-      raf = requestAnimationFrame(step);
+      stop = pictureFrame(step);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    stop = pictureFrame(step);
+    return () => stop();
   });
   function grab(e: PointerEvent) {
     if (time.readOnly || !track) return;

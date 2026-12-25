@@ -12,7 +12,7 @@
   import { untrack } from "svelte";
   import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -443,12 +443,29 @@
     const d = Math.min(Math.hypot(...eye), outer * 2);
     return [-fw[0] * d, -fw[1] * d, -fw[2] * d];
   };
+  // While time plays the disc is grown anew in steps, a passing companion a step further on in each, and its light over the
+  // meter made the exposure jump with them (by a third at worst, filming the h2 collision). So it is eased, as a camera's is.
+  const EASE_MS = 1000;
+  let easedRead = 0;
+  let easedAt = 0;
+  // When the moment shown last moved: at rest (a day a tail still shows has a moment too) the meter is taken as read.
+  let movedAt = -Infinity;
+  let lastMoment: number | null = null;
+  function eased(read: number): number {
+    const now = pictureNow();
+    if (moment !== lastMoment) (movedAt = lastMoment === null ? -Infinity : now), (lastMoment = moment);
+    const on = moment !== null && now - movedAt < EASE_MS / 2 && read > 0 && easedRead > 0;
+    easedRead = on ? easedRead * (read / easedRead) ** (1 - Math.exp(-Math.max(0, now - easedAt) / EASE_MS)) : read;
+    easedAt = now;
+    return easedRead;
+  }
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
     // The near clouds first: the meter reads them as they are drawn.
     const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
-    const read = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const read = eased(metered);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
