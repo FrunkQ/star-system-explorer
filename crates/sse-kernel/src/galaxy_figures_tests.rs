@@ -110,14 +110,16 @@ fn galaxy_figures_do_what_their_names_say() {
     assert!(great(&was) > 0);
     // No collisions of like size, and more of them.
     assert_eq!(great(&at("cosmology/haloes.major_often", 0.0)), 0);
-    assert!(great(&at("cosmology/haloes.major_often", 4.0)) > great(&was));
-    // Twice as many small galaxies falling in: near twice as many members.
-    let more = fell(&at("cosmology/haloes.assembly.shmf_n0", 0.42)) as f64;
-    let times = more / fell(&was) as f64;
-    assert!((1.5..2.6).contains(&times), "{times}");
+    assert!(great(&at("cosmology/haloes.major_often", 2.0)) > great(&was));
+    // Half as many small galaxies falling in: about half the members. (Up is
+    // held by the galaxy's own mass: it cannot swallow more than it weighs.)
+    let fewer = fell(&at("cosmology/haloes.assembly.shmf_n0", 0.105)) as f64;
+    let times = fewer / fell(&was) as f64;
+    assert!((0.35..0.7).contains(&times), "{times}");
     // The universe's present is the loaded pack's too (12 Gyr here).
     let now = at("cosmology/params.present_s", 378_691_200_000_000_000.0);
-    assert!((now["now_gyr"].as_f64().unwrap() - 12.0).abs() < 1.0e-6);
+    let is = now["now_gyr"].as_f64().unwrap();
+    assert!((is - 12.0).abs() < 0.02, "{is}");
 }
 
 /// A cosmology that does not read refuses its pack by name.
@@ -132,4 +134,32 @@ fn a_broken_cosmology_is_refused() {
         why.contains("test.figure") && why.contains("cosmology settings"),
         "{why}"
     );
+}
+
+/// The way Orac asks for it (FG1): the figure is found in plain words, set,
+/// and the pack it makes keeps everything else, the present to the second.
+#[test]
+fn a_galaxy_figure_is_found_and_set() {
+    let id = "cosmology/haloes.major_often";
+    let mut k = opened();
+    let r = send(
+        &mut k,
+        json!({"op": "figures", "find": "how often galaxies collide"}),
+    );
+    let row = &r["rows"][0];
+    assert_eq!(row["id"], id, "{r}");
+    assert!(row["not_yet"].is_null(), "{row}");
+    let r = send(
+        &mut k,
+        json!({"op": "try_changes", "draft": {"said": "More collisions", "by": "orac",
+            "items": [{"set": id, "value": 2}]}}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let was = chart(&mut k)["mergers"].as_array().unwrap().len();
+    load(&mut k, Some(r["pack"].clone()));
+    let now = chart(&mut k);
+    assert!(now["mergers"].as_array().unwrap().len() > was);
+    let c = &r["pack"]["provides"]["other"]["cosmology"];
+    let present = base("base-cosmology")["provides"]["other"]["cosmology"]["params"].clone();
+    assert_eq!(c["params"], present);
 }

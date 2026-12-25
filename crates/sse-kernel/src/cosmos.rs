@@ -41,7 +41,8 @@ fn settings() -> Result<CosmologyPack, Response> {
     let kept =
         sse_physics::try_read::<CosmologyPack>().map_err(|e| err("bad_pack", e.to_string()))?;
     let mut cp = (*kept).clone();
-    cp.params = Params::from_cosmos(&sse_core::constants::cosmos(), cp.params.now_gyr);
+    let present = cp.present_s as f64 / sse_core::sheet::YR_JULIAN / 1.0e9;
+    cp.params = Params::from_cosmos(&sse_core::constants::cosmos(), present);
     Ok(cp)
 }
 

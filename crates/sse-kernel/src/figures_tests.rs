@@ -200,7 +200,7 @@ fn it_warns_outside_the_usual_and_refuses_what_would_do_nothing() {
     );
     for (id, why) in [
         ("light/x", "no figure"),
-        ("cosmology/params.present_s", "does not reach yet"),
+        ("patch_model/sun_radius_kpc", "does not reach yet"),
         ("weather_formations/tropical", "not a number"),
         ("weather_formations/tropical.nope", "no figure"),
         ("block:sse.nope/x", "no block"),

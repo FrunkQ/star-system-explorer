@@ -11,8 +11,8 @@
   "other": {
    "about": "Cosmology and the cosmic web (G1; galaxy design sections 2 and 3): the universe's parameters, how the web's noise octaves are laid out, and what sets each epoch. A fictional universe pack may change any of them; everything downstream follows.",
    "figures": [
-    {"id": "cosmology/haloes.major_often", "name": "How often galaxies of like size collide", "unit": "times the usual rate", "usual": [0, 4]},
-    {"id": "cosmology/haloes.assembly.shmf_n0", "name": "How many smaller galaxies fall into each galaxy (0.21 is what simulations give)", "unit": "number per e-fold of mass", "usual": [0.05, 0.6]},
+    {"id": "cosmology/haloes.major_often", "name": "How often galaxies of like size collide", "unit": "times the usual rate", "usual": [0, 2]},
+    {"id": "cosmology/haloes.assembly.shmf_n0", "name": "How many smaller galaxies fall into each galaxy", "unit": "number per e-fold of mass", "usual": [0.05, 0.4]},
     {"id": "cosmology/sky.satellites.orbits.speed_range.0", "name": "The slowest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [0.6, 1.2]},
     {"id": "cosmology/sky.satellites.orbits.speed_range.1", "name": "The fastest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [1.2, 1.8]},
     {"id": "cosmology/sky.satellites.orbits.radial_range.0", "name": "How head-on the gentlest falls are (1 is straight at the middle)", "unit": "share", "usual": [0.05, 0.95]},
