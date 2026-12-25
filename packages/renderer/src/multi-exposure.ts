@@ -9,7 +9,7 @@
 // This file holds the sum only: how long each longer exposure is. It is one number for all the dwarfs and one for all
 // the streams, so among themselves a bright dwarf still looks brighter than a faint one.
 
-import { DWARF_LIGHTS, dwarfLights, FLAT } from "./strewn.ts";
+import { DISC, discLights, DWARF_LIGHTS, dwarfLights, FLAT } from "./strewn.ts";
 
 /** The faint things' emitters (one of galaxy-light.ts `apart`): widths in the cloud's units and whole outputs. */
 export interface FaintLight {
@@ -25,6 +25,9 @@ const PUT_AT = { dwarfs: 1, streams: 0.35 } as const;
 
 /** How many times over that the brightest one may go: past it a dwarf is a white ball with none of its own shape. */
 const BURNT = 1.6;
+
+/** The brightness (1 is white) the inner half of a companion shown with the galaxy may have before the galaxy gives way. */
+const BESIDE = 0.5;
 
 /**
  * The middle brightness of the faint things (cd/m², `unit_m` metres to the cloud's unit): each one's own middle,
@@ -91,4 +94,41 @@ export function longerFor(kind: keyof typeof PUT_AT, faint_cd: number, scale: nu
   if (!(faint_cd > 0 && scale > 0)) return 0;
   const shown = faint_cd * scale;
   return shown * LONGEST < SHOWS ? 0 : Math.max(1, Math.min(LONGEST, PUT_AT[kind] / shown));
+}
+
+/** The mean brightness, cd/m², of a galaxy's inner half (`half` in units of `unit_m` metres). */
+export const middleLight = (lum: number, half: number, unit_m: number): number => lum / (8 * Math.PI * Math.PI * (half * unit_m) ** 2);
+
+let far0 = 0;
+const discFar = () => (far0 ||= discLights(0).reduce((a, l) => a + l.share * (l.at[0] ** 2 + l.at[1] ** 2 + l.at[2] ** 2), 0));
+
+/** The brightest of the companions drawn as discs (strewn.ts `discLights`, one after another), as `middleLight`. */
+export function heavyLight(w: { at: Float32Array; lum: Float64Array }, unit_m: number): number {
+  let most = 0;
+  for (let from = 0; from + DISC.lights <= w.lum.length; from += DISC.lights) {
+    let [all, x, y, z] = [0, 0, 0, 0];
+    for (let i = from; i < from + DISC.lights; i++) {
+      const l = w.lum[i]!;
+      all += l;
+      x += l * w.at[3 * i]!;
+      y += l * w.at[3 * i + 1]!;
+      z += l * w.at[3 * i + 2]!;
+    }
+    if (!(all > 0)) continue;
+    let far = 0;
+    for (let i = from; i < from + DISC.lights; i++) far += (w.lum[i]! / all) * ((w.at[3 * i]! - x / all) ** 2 + (w.at[3 * i + 1]! - y / all) ** 2 + (w.at[3 * i + 2]! - z / all) ** 2);
+    // Its half-light radius is 1 in `discLights`, so its lights' mean square distance there says it here.
+    most = Math.max(most, middleLight(all, Math.sqrt(far / discFar()), unit_m));
+  }
+  return most;
+}
+
+/**
+ * How much shorter the galaxy's own exposure is for a companion as heavy as itself, shown with it: one that would burn
+ * out is brought half way back (in stops) to white, so both keep their shapes. `away` is 0 inside the galaxy, where the
+ * galaxy alone is the picture, and 1 far enough off to see them both.
+ */
+export function besideHeavy(heavy_cd: number, scale: number, away: number): number {
+  const over = (heavy_cd * scale) / BESIDE;
+  return over > 1 ? over ** (-0.5 * Math.min(1, Math.max(0, away))) : 1;
 }
