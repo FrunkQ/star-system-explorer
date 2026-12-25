@@ -192,3 +192,73 @@ export function dwarfLights(seed: number): { at: [number, number, number]; size:
   }
   return out;
 }
+
+/** A companion heavy enough to be a disc (fudge GE3b-companion-discs), in half-light radii. */
+export const DISC = {
+  /** With this many stars, M☉, or more: the Large Magellanic Cloud has 2.7 billion, most lighter ones are round. */
+  over_msun: 1e9,
+  /** The visible light, W, that many old stars give, for a picture that is told its light and not its stars. */
+  over_w: 1.9e34,
+  /** Its small bulge: widths and shares of its light. */
+  bulge: [[0.15, 0.05], [0.3, 0.09]],
+  /** Its lights, the share of them that are smooth ones, not grains, and of its light in the grains. */
+  lights: 1000,
+  smooth: 0.8,
+  in_grains: 0.15,
+  /** A smooth light's width at the middle, and how much wider for each half-light radius out. */
+  wide: 0.08,
+  wider: 0.14,
+  /** How deep it is, how strongly its light gathers to its two arms, and how tightly they wind. */
+  deep: 0.08,
+  arms: 0.75,
+  pitch_deg: 20,
+  /** One turn of the pattern, years: discs of every size turn once a billion years at their rim (Meurer et al. 2018), and
+   * a few times faster half way in. */
+  turn_yr: 4e8,
+} as const;
+
+const unitOf = (a: V3): V3 => {
+  const l = Math.hypot(...a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+/** Two directions in the disc that turns about `spin`, the second a quarter turn on from the first. */
+export function discAxes(spin: readonly number[]): [V3, V3, V3] {
+  const n = unitOf([spin[0]!, spin[1]!, spin[2]!]);
+  const e = unitOf(Math.abs(n[2]) < 0.9 ? cross([0, 0, 1], n) : cross([1, 0, 0], n));
+  return [e, cross(n, e), n];
+}
+/** Which way a companion whose spin nobody has told turns: any way as likely, its own for good. */
+export function keyedSpin(seed: number): V3 {
+  const z = 2 * keyed01(seed, 0, 20) - 1;
+  const a = 2 * Math.PI * keyed01(seed, 1, 20);
+  return [Math.sqrt(1 - z * z) * Math.cos(a), Math.sqrt(1 - z * z) * Math.sin(a), z];
+}
+
+/** A disc companion's lights: places in the disc's own axes (`discAxes`), its pattern trailing as it turns. Half its light lies inside 1. */
+export function discLights(seed: number): { at: [number, number, number]; size: number; share: number; grain: boolean }[] {
+  const out = DISC.bulge.map(([size, share]) => ({ at: [0, 0, 0] as [number, number, number], size: size as number, share: share as number, grain: false }));
+  const n = DISC.lights - out.length;
+  const smooth = Math.round(n * DISC.smooth);
+  const disc = 1 - out.reduce((a, l) => a + l.share, 0);
+  const w = Array.from({ length: n - smooth }, (_, q) => 1 / (1 - (1 - 1 / STREWN.range) * keyed01(seed, q, 4)));
+  const sum = w.reduce((a, v) => a + v, 0);
+  for (let q = 0; q < n; q++) {
+    const wash = q < smooth;
+    const u = 0.985 * (wash ? (q + keyed01(seed, q, 0)) / smooth : (q - smooth + keyed01(seed, q, 0)) / (n - smooth));
+    // How far out an exponential disc holds that share of its light.
+    let [lo, hi] = [0, 12];
+    for (let k = 0; k < 30; k++) {
+      const x = (lo + hi) / 2;
+      if (1 - (1 + x) * Math.exp(-x) < u) lo = x;
+      else hi = x;
+    }
+    const r = lo / 1.678;
+    // Spread round evenly (by the golden angle, the smooth ones), then drawn towards the nearer arm.
+    const even = wash ? q * 2.399963 + 0.5 * keyed01(seed, q, 2) : 2 * Math.PI * keyed01(seed, q, 2);
+    const crest = -Math.log(Math.max(0.15, r)) / Math.tan((DISC.pitch_deg * Math.PI) / 180);
+    const a = even + (DISC.arms / 2) * Math.min(1, r / 0.4) * Math.sin(2 * (crest - even));
+    const h = Math.sqrt(-2 * Math.log(1 - 0.999 * keyed01(seed, q, 3))) * Math.cos(2 * Math.PI * keyed01(seed, q, 5));
+    out.push({ at: [r * Math.cos(a), r * Math.sin(a), DISC.deep * h], size: wash ? DISC.wide + DISC.wider * r : DWARF_GRAIN, share: disc * (wash ? (1 - DISC.in_grains) / smooth : (DISC.in_grains * w[q - smooth]!) / sum), grain: true });
+  }
+  return out;
+}
