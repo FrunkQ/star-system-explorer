@@ -1151,7 +1151,7 @@
           {#if ship}<option value="this">As capable as {ship.name}</option>{/if}
           {#if saved?.plan}<option value="saved">The kept plan ({saved.plan.name})</option>{/if}
           {#if planId === "broker" && planShip}<option value="broker">The broker's plan ({planShip.name})</option>{/if}
-          {#each catalogue.filter((c) => c.name !== ship?.name) as c (c.id)}<option value={c.id}>As capable as {c.name}</option>{/each}
+          {#each catalogue.filter((c) => c.name !== ship?.name && !/^(mine|pack):/.test(c.id)) as c (c.id)}<option value={c.id}>As capable as {c.name}</option>{/each}
         </select>
       </div>
       <div class="bars" data-budgets={bars.length ? "" : undefined}>
@@ -1298,7 +1298,7 @@
     display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(760px, 90vh); min-height: 420px; border: 1px solid var(--b-line); border-radius: 8px; overflow: hidden; min-width: 0;
   }
   .builder:fullscreen { border-radius: 0; height: 100vh !important; }
-  .builder.readonly { display: block; min-height: 0; height: 360px; }
+  .builder.readonly { display: block; min-height: 0; height: var(--builder-height, 360px); }
   .builder.readonly .stage { height: 100%; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }

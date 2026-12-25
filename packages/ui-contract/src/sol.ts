@@ -47,6 +47,8 @@ export interface SolSource {
   url?: string;
 }
 export interface SolSheet {
+  /** What the system is called on the chart's list (a content pack's own systems). */
+  title?: string;
   about: string;
   bodies: SolBody[];
   regions: SolRegion[];
@@ -61,6 +63,19 @@ export const SOL_TITLE = "The Solar System";
 export function readSol(pack: unknown, id = "sol"): SolSheet | null {
   const s = (pack as { provides?: { other?: { systems?: Record<string, SolSheet> } } } | null)?.provides?.other?.systems?.[id];
   return s && Array.isArray(s.bodies) && Array.isArray(s.regions) && Array.isArray(s.sources) ? s : null;
+}
+
+/** The star systems the campaign's own packs carry, ready to open (`provides.other.systems`), a later pack's winning. */
+export function packSystems(packs: readonly { id: string }[]): { id: string; title: string; about: string; pack: string; sheet: SolSheet }[] {
+  const out = new Map<string, { id: string; title: string; about: string; pack: string; sheet: SolSheet }>();
+  for (const p of packs) {
+    const all = (p as { provides?: { other?: { systems?: Record<string, SolSheet> } } }).provides?.other?.systems ?? {};
+    for (const id of Object.keys(all)) {
+      const sheet = readSol(p, id);
+      if (sheet) out.set(id, { id, title: sheet.title ?? sheet.bodies[0]?.name ?? id, about: sheet.about, pack: p.id, sheet });
+    }
+  }
+  return [...out.values()];
 }
 
 /**

@@ -44,7 +44,7 @@
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
-  import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { packSystems, readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -2277,19 +2277,34 @@
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
   const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const title = STARTER_TITLES[id];
+    await openSheet(id, title, "catalogued", async () => {
+      const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+      const sheet = readSol(doc, id);
+      if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+      return sheet;
+    }, `${title}, as measured.`);
+  }
+  // The star systems the campaign's own packs carry (`systems`, by id): entered once as the pack's word, then opened
+  // like any other. A pack's facts are what somebody wrote, so they enter as authored, each with its source.
+  const ownSystems = $derived(makeOpen && session ? packSystems(stackParts().added) : []);
+  async function openPackSystem(id: string) {
+    const p = session ? packSystems(stackParts().added).find((x) => x.id === id) : undefined;
+    if (!p) return void (whatNote = `No pack in this campaign carries a system called ${id}.`);
+    makeDialog?.close();
+    await openSheet(p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
+  }
+  async function openSheet(id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
     const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
-    const title = STARTER_TITLES[id];
     if (!adoptedSystems.some((x) => x.system === address)) {
       whatNote = `Entering ${title} from its catalogue…`;
       entering = true;
       try {
-        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol(doc, id);
-        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        const sheet = await read();
         for (const b of solBatches(sheet, address, title).batches) {
-          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence, source: solSourceText(sheet, b.source) });
           if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
         }
       } catch (e) {
@@ -2298,7 +2313,7 @@
         entering = false;
       }
       adoptedSystems = [...adoptedSystems, { system: address, title }];
-      whatNote = `${title}, as measured.`;
+      whatNote = said;
     }
     railScale = "system";
     ws.screen = "system";
@@ -2993,6 +3008,7 @@
     fresh: openFresh,
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
+    packSystem: openPackSystem,
     walk: (id) => {
       const g = findWalk(id);
       if (g) startWalk(g);
@@ -3462,7 +3478,7 @@
 </dialog>
 
 <dialog bind:this={makeDialog} class="help make-dialog" aria-label="Make a system" onclose={() => (makeOpen = !!makeDialog?.open)}>
-  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
+  {#if makeOpen && session}<MakeSystem {session} packs={ownSystems} onpack={(id) => void drive("pack_system", { id })} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

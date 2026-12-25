@@ -1362,7 +1362,8 @@ pub enum Request {
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
-    /// y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards) or `sound`,
+    /// y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards), `sound` or `place` (the weather card:
+    /// now, the sea, outside, what is coming and the usual year),
     /// at `day` (days since the campaign epoch) and `lat`/`lon` where a place
     /// is needed. The world is a weather fixture by `world` label, given
     /// `conditions`, or a `body` of an adopted `system` (read at `at_s`, like
@@ -1439,6 +1440,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         light_t_k: Option<f64>,
+        /// `want: "place"`: the height pressed on above the datum, m, and
+        /// whether it is under the sea. Neither given: the band's own mix.
+        #[serde(default)]
+        #[ts(optional)]
+        height_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        sea: Option<bool>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)

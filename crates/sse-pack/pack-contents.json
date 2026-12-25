@@ -998,6 +998,14 @@
       "about": "Dust, haze and smoke."
     },
     {
+      "key": "weather_blooms",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Living or made things hanging in a world's air, each in its band and its own colour, where the air holds some."
+    },
+    {
       "key": "weather_formations",
       "rule": "whole",
       "physics": true,

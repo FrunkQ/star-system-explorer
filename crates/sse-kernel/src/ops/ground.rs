@@ -94,6 +94,8 @@ impl Kernel {
             block,
             colour,
             light_t_k,
+            height_m,
+            sea,
         }: args::Weather,
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
@@ -133,6 +135,11 @@ impl Kernel {
             sheet: self.observe.reference.clone(),
             colour: colour.unwrap_or(false),
             light_t_k,
+            ground: (height_m.is_some() || sea.is_some()).then(|| sse_weather::place::Ground {
+                height_m: height_m.unwrap_or(0.0),
+                sea: sea.unwrap_or(false),
+            }),
+            atlas: self.observe.atlas.clone(),
         })
     }
 

@@ -104,6 +104,10 @@
      { "id": "si", "family": "si", "rungs": [{ "unit": "m" }, { "unit": "km", "from": 1, "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "ft" }, { "unit": "mi", "from": 1, "words": true }] }
     ],
+    "*.fall": [
+     { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "m", "prefixes": ["m"] }] },
+     { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "ft" }] }
+    ],
     "*.orbit": [
      { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "km", "words": true }, { "unit": "au", "from": 0.01 }, { "unit": "ly", "from": 0.2 }] },
      { "id": "light", "family": "scientific", "through": "light", "rungs": [{ "unit": "s" }, { "unit": "min", "from": 1 }, { "unit": "h", "from": 1 }, { "unit": "day", "from": 1 }] },

@@ -297,7 +297,7 @@ pub fn position_at(sys: &WeatherSystem, day: f64) -> (f64, f64) {
 }
 
 /// Where a system's core lies, as a share of its size: the radius of its peak wind, and of its imprint below.
-const CORE: f64 = 0.45;
+pub(crate) const CORE: f64 = 0.45;
 
 /// The vortex a system spins, if it turns cloud (RC2, `folds.rs`): the systems whose strength is a peak wind (the
 /// contract's "peak wind m/s for storms"), cyclonic, so anticlockwise in the north on a forward spin and the other way
@@ -888,14 +888,18 @@ pub fn imprint(
     // What falls: snow where it is freezing.
     if cell.precip_mm_day > 0.0 && c.liquid.as_deref() == Some("water") {
         let t = t_at(p, c, lat, p.phase) + cell.temp_offset_k - 0.0065 * height.max(0.0);
-        cell.precip_kind = if t < sse_core::sheet::T0C {
-            "snow"
-        } else if cell.precip_kind == "drizzle" {
-            "drizzle"
-        } else {
-            "rain"
-        }
-        .into();
+        cell.precip_kind = falls_as(t, &cell.precip_kind).into();
+    }
+}
+
+/// Water falling at `t_k`: snow where it is freezing, else as it left the cloud.
+pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
+    if t_k < sse_core::sheet::T0C {
+        "snow"
+    } else if kind == "drizzle" {
+        "drizzle"
+    } else {
+        "rain"
     }
 }
 

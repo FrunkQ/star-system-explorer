@@ -49,6 +49,7 @@ const WEATHER: &[&str] = &[
     "weather_formations",
     "weather_giants",
     "weather_aerosols",
+    "weather_blooms",
     "climate",
 ];
 

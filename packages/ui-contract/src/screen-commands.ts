@@ -119,6 +119,7 @@ export interface ScreenSeat {
   fresh(): void;
   sol(then?: "ahead"): Promise<void>;
   starter(id: StarterId): Promise<void>;
+  packSystem(id: string): Promise<void>;
   walk(id: string): void;
   /** Open a web address in a new tab; why not when it is not one. */
   link(url: string): string | void;
@@ -412,6 +413,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "fresh", words: "Open Start fresh (reset settings, or clear everything), which asks before it forgets anything.", args: [], run: (s) => s.fresh() },
   { id: "sol", words: "Open the Solar System as measured, entering it from its catalogue the first time.", args: [pick("then", ["ahead"], "Then look ahead on it.", { optional: true })], run: (s, a) => s.sol(a.then as "ahead" | undefined) },
   { id: "starter", words: "Open a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16).", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
+  { id: "pack_system", words: "Open a star system that one of the campaign's own packs carries, entering it the first time.", args: [text("id", "The system's id in its pack.")], run: (s, a) => s.packSystem(str(a, "id")) },
   { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },
   { id: "link", words: "Open a page in a new tab.", args: [text("url", "The address.")], run: (s, a) => s.link(str(a, "url")) },
   { id: "share", words: "Share with the players: make the players' link and open their screen.", args: [], run: (s) => s.shareOpen() },

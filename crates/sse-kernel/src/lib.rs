@@ -157,6 +157,7 @@ mod one_builder_tests;
 mod op_table_tests;
 mod ops;
 mod orbits;
+mod outside;
 mod own_chains;
 #[cfg(test)]
 mod own_chains_tests;
@@ -396,6 +397,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
     let sift = sse_sift::load(ms)?;
     let rules = sift.rules;
     let sifters = sift.sifters;
+    let atlas = std::sync::Arc::new(sift.atlas);
     let mut kept = Vec::new();
     for p in ms {
         if let Some(v) = p.provides.other.get("record") {
@@ -616,6 +618,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         setup,
         rules,
         sifters,
+        atlas,
         record,
         facts,
         triggers,
@@ -872,6 +875,9 @@ struct Observe {
     rules: sse_sift::RuleSet,
     /// Sifters (`provides.other.sifters`): the story finder's patterns (U8).
     sifters: Vec<sse_sift::Sifter>,
+    /// The stack's classes (`provides.other.classes`): what a place asks of
+    /// a person outside is read from them (WX0).
+    atlas: std::sync::Arc<sse_sift::Atlas>,
     /// Kept kinds (`provides.other.record`, J1).
     record: sse_record::Registry,
     /// The fact table (launch review 3.5): the built-in names, the stack's

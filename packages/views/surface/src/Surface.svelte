@@ -32,7 +32,8 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
-  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
@@ -347,6 +348,34 @@
       if (g === seaGen && r.ok) seaRead = landingSeaOf(r.data, t_s);
     });
   });
+
+  // ── The weather at the site (WX0): the card's Weather section, the same read as the World level's press. The party is
+  // there, so a seat gets what it is like and whether it is safe outside; the rest when the game master shows it. ─────
+  let siteWeather = $state.raw<PlaceWeather | null>(null);
+  let weatherBusy = $state(false);
+  let weatherFailed = $state<string | null>(null);
+  let weatherAll = $state(false);
+  let weatherGen = 0;
+  $effect(() => {
+    const s = site;
+    const sub = subject;
+    const sys = system;
+    const t = tiles;
+    const g = ++weatherGen;
+    weatherFailed = null;
+    if (watching || !s || !sub || !t) return void ((siteWeather = null), (weatherBusy = false));
+    const day = campaignDay();
+    weatherBusy = true;
+    const ground = groundUnder([0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0)), s.lat, s.lon);
+    void readPlaceWeather(ctx!.session, { system: sys, body: sub.address, lat: s.lat, lon: s.lon, day, ground }).then((r) => {
+      if (g !== weatherGen) return;
+      weatherBusy = false;
+      siteWeather = r.ok ? r.weather : null;
+      weatherFailed = r.ok ? null : r.message;
+    });
+  });
+  const weatherHere = $derived(watching ? placeWeatherOf(show?.weather) : siteWeather);
+  const outsideHere = $derived(weatherHere ? weatherWords(weatherHere).outside : null);
 
   // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
   type Haze = NonNullable<LandingShow["haze"]>;
@@ -1413,6 +1442,7 @@
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       sea: seaHere ? seaRead : null,
       haze: hazeRead,
+      ...(siteWeather ? { weather: placeWeatherForPlayers(siteWeather, weatherAll) } : {}),
       hour_deg: Math.round(sunHour * 100) / 100,
       decl_deg: Math.round(sunDecl * 100) / 100,
       look,
@@ -1437,7 +1467,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel];
+    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel, siteWeather, weatherAll];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -1983,6 +2013,9 @@
         {#if groundFailed}<p class="quiet">{groundFailed}</p>{/if}
       {/if}
     </div>
+    {#if weatherHere || weatherBusy || weatherFailed}
+      <WeatherCard where={site.label || latLonWords(site.lat, site.lon)} weather={weatherHere} busy={weatherBusy} failed={weatherFailed} shown={watching ? null : { on: weatherAll, set: (on) => (weatherAll = on) }} />
+    {/if}
   {/if}
 {/snippet}
 
@@ -2051,7 +2084,7 @@
             {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}{/if}
           {#if el("scale")}<span>{fmtM(fromSite)} from it</span>
           <span>horizon {fmtM(horizon)}</span>{/if}
-          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}</span>
+          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}</span>
             {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
           {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
         </div>

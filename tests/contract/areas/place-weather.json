@@ -1,0 +1,9 @@
+[
+ {"op": "weather", "want": "place", "world": "Earth", "lat": 45.0, "lon": 0.0, "day": 100.0},
+ {"op": "weather", "want": "place", "world": "Earth", "lat": 45.0, "lon": 0.0, "day": 100.0, "sea": true},
+ {"op": "weather", "want": "place", "world": "Earth", "lat": 28.0, "lon": 87.0, "day": 100.0, "height_m": 8849.0},
+ {"op": "weather", "want": "place", "world": "Mars", "lat": -20.0, "lon": 0.0, "day": 100.0, "height_m": 0.0},
+ {"op": "weather", "want": "place", "world": "Titan", "lat": 70.0, "lon": 0.0, "day": 100.0, "sea": true},
+ {"op": "weather", "want": "place", "world": "Venus", "lat": 0.0, "lon": 0.0, "day": 100.0, "height_m": 0.0},
+ {"op": "weather", "want": "place", "world": "Jupiter", "lat": -22.0, "lon": 0.0, "day": 100.0}
+]

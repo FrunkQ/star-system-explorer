@@ -8,6 +8,7 @@
   OC1's currents diagram lived in its own CurrentsMap until this map took it in, so a current is drawn one way.
 -->
 <script lang="ts">
+  import { stormAt, stormMarks, stormName, type StormMark } from "../../../ui-contract/src/index.ts";
   import { currentTone, MAP_OVERLAYS, poiOrder, poisFromLandmarks, poiWords, worldMapPixels, zoneColour, type ClimateSummary, type CurrentLine, type Globe, type Landmark, type MapOverlay, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -18,6 +19,11 @@
     measured = false,
     on = $bindable<MapOverlay[]>(["zones", "currents"]),
     label,
+    storms = [],
+    day = 0,
+    giant = false,
+    mark = null,
+    onpress,
   }: {
     globe: Globe;
     climate: ClimateSummary | null;
@@ -29,6 +35,14 @@
     measured?: boolean;
     on?: MapOverlay[];
     label: string;
+    /** The world's storms on `day` (WX0), marked where they are with the way they go. */
+    storms?: readonly StormMark[];
+    day?: number;
+    giant?: boolean;
+    /** The place the card tells the weather of. */
+    mark?: { lat: number; lon: number } | null;
+    /** A press on any place: bare ground, sea, a point of interest or a storm's mark. */
+    onpress?: (at: { lat: number; lon: number; label?: string; storm?: string }) => void;
   } = $props();
 
   const W = 360;
@@ -38,7 +52,15 @@
   const zones = $derived(climate?.zones ?? null);
   const currents = $derived<CurrentLine[]>(climate?.currents ?? []);
   const has = (o: MapOverlay) => on.includes(o);
-  const offered = $derived(MAP_OVERLAYS.filter((o) => (o.id === "places" ? !!places : o.id === "zones" ? !!zones?.areas.length : currents.length > 0)));
+  const stormy = $derived(
+    stormMarks(storms).map((s) => {
+      const at = stormAt(s, day, giant);
+      // Where it goes from here, along its own track.
+      const ahead = giant ? [] : (s.track ?? []).filter((p) => p[0] > day);
+      return { s, at, d: ahead.length ? paths({ points: [[at.lat, at.lon], ...ahead.map((p) => [p[1], p[2]] as [number, number])] }) : [] };
+    }),
+  );
+  const offered = $derived(MAP_OVERLAYS.filter((o) => (o.id === "places" ? !!places : o.id === "zones" ? !!zones?.areas.length : o.id === "storms" ? stormy.length > 0 : currents.length > 0)));
   function flip(o: MapOverlay) {
     on = has(o) ? on.filter((x) => x !== o) : [...on, o];
   }
@@ -60,7 +82,7 @@
   });
 
   // A line crossing the map's edge at ±180° is cut there, not drawn across.
-  function paths(l: CurrentLine): string[] {
+  function paths(l: Pick<CurrentLine, "points">): string[] {
     const out: string[] = [];
     let d = "";
     let prev: number | null = null;
@@ -88,6 +110,24 @@
       .map((p) => ({ p, l: why(p), climate: p.id.startsWith("climate@") }));
   });
   let picked = $state<string | null>(null);
+  /** A press on the map itself, wherever it lands. */
+  function press(e: MouseEvent) {
+    const r = (e.currentTarget as SVGElement).getBoundingClientRect();
+    if (!onpress || !(r.width > 0)) return;
+    picked = null;
+    onpress({ lat: 90 - (180 * (e.clientY - r.top)) / r.height, lon: (360 * (e.clientX - r.left)) / r.width - 180 });
+  }
+  function pressPoi(p: PointOfInterest) {
+    picked = picked === p.id ? null : p.id;
+    if (picked) onpress?.({ lat: p.lat_deg, lon: p.lon_deg, label: poiWords(p) });
+  }
+  const pressStorm = (q: (typeof stormy)[number]) => onpress?.({ ...q.at, storm: q.s.id });
+  const byKey = (f: () => void) => (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopPropagation();
+    f();
+  };
   const pick = $derived(points.find((q) => q.p.id === picked) ?? null);
   const pct = (s: number) => (s >= 0.995 ? "all" : s < 0.005 ? "under 1%" : `${Math.round(s * 100)}%`);
 </script>
@@ -100,7 +140,8 @@
   </div>
   <div class="frame">
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
-    <svg viewBox="0 0 {W} {H}" role="img" aria-label="Map of {label}{on.length ? `: ${MAP_OVERLAYS.filter((o) => has(o.id)).map((o) => o.label.toLowerCase()).join(", ")}` : ""}">
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (a press anywhere tells the weather there; the points and storms are buttons of their own, and the globe takes Enter) -->
+    <svg viewBox="0 0 {W} {H}" class:pressable={!!onpress} role="group" onclick={press} data-map-press aria-label="Map of {label}{on.length ? `: ${MAP_OVERLAYS.filter((o) => has(o.id)).map((o) => o.label.toLowerCase()).join(", ")}` : ""}">
       <defs>
         {#each ["warm", "cold", "mild"] as t (t)}
           <marker id="pm-cur-{t}" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
@@ -120,12 +161,24 @@
         {#each points as q (q.p.id)}
           <g class="poi" class:climate={q.climate} class:picked={picked === q.p.id} data-poi={q.p.id} transform="translate({x(q.p.lon_deg)} {y(q.p.lat_deg)})">
             <!-- A press target bigger than the mark. -->
-            <circle r="6" class="hit" role="button" tabindex="0" aria-label={poiWords(q.p)} onclick={() => (picked = picked === q.p.id ? null : q.p.id)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (picked = picked === q.p.id ? null : q.p.id)} />
+            <circle r="6" class="hit" role="button" tabindex="0" aria-label={poiWords(q.p)} onclick={(e) => (e.stopPropagation(), pressPoi(q.p))} onkeydown={byKey(() => pressPoi(q.p))} />
             {#if q.climate}<path d="M0 -3 L3 0 L0 3 L-3 0 z" class="mark" />{:else}<circle r="1.8" class="mark" />{/if}
             {#if q.climate || q.l.remarkable.length || q.p.from === "place"}<text x="4" y="1.5" class="name">{poiWords(q.p)}</text>{/if}
           </g>
         {/each}
       {/if}
+      {#if has("storms")}
+        {#each stormy as q (q.s.id)}
+          {#each q.d as d, k (k)}<path {d} class="track halo" /><path {d} class="track" />{/each}
+          <g class="stormy" data-storm={q.s.id} transform="translate({x(q.at.lon)} {y(q.at.lat)})">
+            <circle r="6" class="hit" role="button" tabindex="0" aria-label={stormName(q.s.kind)} onclick={(e) => (e.stopPropagation(), pressStorm(q))} onkeydown={byKey(() => pressStorm(q))} />
+            <path d="M-3.4 -0.6 A3.4 3.4 0 0 1 2 -2.8 M3.4 0.6 A3.4 3.4 0 0 1 -2 2.8" class="swirl halo" />
+            <path d="M-3.4 -0.6 A3.4 3.4 0 0 1 2 -2.8 M3.4 0.6 A3.4 3.4 0 0 1 -2 2.8" class="swirl" />
+            <circle r="1.1" class="mark" />
+          </g>
+        {/each}
+      {/if}
+      {#if mark}<g class="here" data-map-mark transform="translate({x(mark.lon)} {y(mark.lat)})"><circle r="3.4" /><path d="M-5 0H-2 M2 0H5 M0 -5V-2 M0 2V5" /></g>{/if}
     </svg>
   </div>
   {#if pick && has("places")}
@@ -229,6 +282,39 @@
   /* Cold runs dashed so the two read apart where a theme has no colour. */
   .line.cold {
     stroke-dasharray: 3 2;
+  }
+  .pressable {
+    cursor: crosshair;
+  }
+  .track {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 0.6;
+    stroke-dasharray: 1.5 1.5;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .swirl,
+  .here * {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  /* The same line under itself in the paper's colour, so a storm reads on a dark sea as it does on ice. */
+  .halo {
+    stroke: var(--sse-ground);
+    stroke-width: 2.2;
+    stroke-dasharray: none;
+    opacity: 0.85;
+  }
+  .track.halo {
+    stroke-width: 1.4;
+    opacity: 0.6;
+  }
+  .here * {
+    stroke: var(--sse-accent-ink);
   }
   .hit {
     fill: transparent;

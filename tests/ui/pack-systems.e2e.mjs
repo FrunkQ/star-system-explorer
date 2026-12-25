@@ -1,0 +1,91 @@
+// A pack's own star systems and ships, in a real browser against the built shell (scripts/build-shell.sh first): the
+// Hail Mary fan pack is added as a file, Make a system offers its systems, Tau Ceti opens with Adrian on the chart,
+// Adrian's globe and air are read, and the Shipyard lists and opens both ships.
+// Usage: node tests/ui/pack-systems.e2e.mjs [--screens DIR]
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { desk, go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const shot = shooter(screens);
+const server = await serve();
+const file = "store-packs/hail-mary/pack.json";
+
+let failed = false;
+try {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
+  const errors = collectErrors(page);
+  await startAt(page, server.base);
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  await more(page, "Campaign…");
+  const od = page.getByRole("dialog", { name: "Campaign" });
+  await od.getByLabel("File", { exact: true }).setInputFiles(file);
+  await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Add it to this campaign" }).click();
+  await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Close", exact: true }).click();
+
+  await go(page, "system");
+  await more(page, "Make a system");
+  const dlg = page.getByRole("dialog", { name: "Make a system" });
+  const offered = await dlg.locator("[data-pack-system]").evaluateAll((l) => l.map((e) => e.getAttribute("data-pack-system")));
+  assert.deepEqual(offered.sort(), ["40_eridani", "tau_ceti"]);
+  await shot(page, "offered");
+  await dlg.locator('[data-pack-system="tau_ceti"]').click();
+  const adrian = page.locator('.area-chart .body[aria-label^="Adrian"]').first();
+  await adrian.waitFor({ timeout: 60000 }).catch(async (e) => {
+    await shot(page, "no-adrian");
+    throw new Error(`no Adrian: ${(await page.locator("body").innerText()).slice(0, 600)} (${e.message})`);
+  });
+  await shot(page, "tau-ceti");
+  await adrian.locator(".hit").click();
+  await go(page, "body");
+  await page.waitForSelector("[data-body] [data-tier]:not([data-tier='']):not([data-facing]) canvas", { timeout: 40000 }).catch(async (e) => {
+    await shot(page, "no-globe");
+    throw new Error(`Adrian's globe was not drawn: ${errors.join(" | ")} (${e.message})`);
+  });
+  // Its living layers, from the pack: with the day's weather on, the middle of the globe is green. The picture must
+  // still be the new one after it has come to rest (a slow GPU put the old one back, 25 Dec 2026).
+  const weather = page.locator("[data-weather-controls] button", { hasText: "Today's weather" }).first();
+  await weather.scrollIntoViewIfNeeded();
+  await weather.click();
+  await page.waitForSelector('[data-weather-controls][data-weather="on"]', { timeout: 60000 });
+  await page.waitForSelector('[data-body] [data-tier] canvas[data-rest="sharp"]', { timeout: 60000 });
+  await page.waitForTimeout(1000);
+  const box = await page.locator("[data-body] [data-tier]").first().boundingBox();
+  const png = await page.screenshot({ clip: { x: box.x + box.width * 0.45, y: box.y + box.height * 0.55, width: 24, height: 24 } });
+  const [r, g, b] = await page.evaluate(async (d) => {
+    const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob());
+    const c = Object.assign(document.createElement("canvas"), { width: im.width, height: im.height }).getContext("2d");
+    c.drawImage(im, 0, 0);
+    const px = c.getImageData(0, 0, im.width, im.height).data;
+    return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
+  }, png.toString("base64"));
+  assert.ok(g > 1.2 * r && g > 1.2 * b, `Adrian is green under its Taumoeba: ${[r, g, b].map(Math.round)}`);
+  await shot(page, "adrian");
+
+  // Both ships are in the Shipyard's list, and each opens as its parts.
+  await desk(page, "Edit");
+  await go(page, "ship-builder");
+  const builder = page.locator("[data-builder-screen]");
+  await builder.locator("[data-builder]").waitFor({ timeout: 30000 });
+  for (const id of ["fan.hail-mary.hail-mary", "fan.hail-mary.blip-a"]) {
+    await builder.locator("[data-example-ships]").click();
+    await builder.locator(`[data-catalogue-ship="pack:${id}"]`).click();
+    await page.waitForSelector(`[data-builder-screen][data-opened="pack:${id}"] canvas[data-ship-model]`, { timeout: 30000 });
+    await page.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) >= 3, null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    await shot(page, id.split(".").at(-1));
+  }
+  assert.deepEqual(errors, [], "no page errors");
+  await browser.close();
+  console.log("pack systems: ok");
+} catch (e) {
+  failed = true;
+  console.error(e);
+} finally {
+  server.kill();
+}
+process.exit(failed ? 1 : 0);

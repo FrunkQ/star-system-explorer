@@ -19,7 +19,8 @@ import type { CarryTable, FlowTable } from "./stirred-carry.ts";
 import { flowRows } from "./deck-folds.ts";
 import { coverFrequency, coverOffsets, coverThreshold, type CloudDecks } from "./cloud-cover.ts";
 import type { MixingProfile } from "./mixed-face.ts";
-import { addLayers, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
+import { DIFFUSIVITY, addAbsorbing, addLayers, albedoOfColour, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
+export { albedoOfColour };
 
 /** Linear RGB, 0..1. */
 export type Rgb = [number, number, number];
@@ -112,21 +113,6 @@ export interface Stack {
 }
 
 /**
- * Diffusivity factor: diffuse light crosses a thin layer as if it were this many times thicker (the two-stream mean
- * of 1/μ over a hemisphere; Elsasser 1942, as used by Goody and Yung 1989, section 6.3).
- */
-const DIFFUSIVITY = 1.66;
-
-/**
- * A layer that scatters (reflectance r) and absorbs (absorption depth a) over what is below it (reflectance below),
- * by the adding method: light crossing it both ways loses exp(-D a) each way.
- */
-function addAbsorbing(r: number, a: number, below: number): number {
-  const t = Math.max(0, 1 - r) * Math.exp(-DIFFUSIVITY * Math.max(0, a));
-  return r + (t * t * below) / Math.max(1e-9, 1 - r * below);
-}
-
-/**
  * What a giant's deep air sends back from below its decks when its gases are not known: conservative Rayleigh
  * scatterers over thick deeper decks return all the light that reaches it. With its gases, `deepAirOf` (TA4).
  */
@@ -139,13 +125,6 @@ export const DEEP_AIR: Rgb = [1, 1, 1];
 export function deepReflectance(w: number): number {
   const s = Math.sqrt(Math.max(0, 1 - Math.min(1, w)));
   return (1 - s) / (1 + s);
-}
-
-/** The single-scattering albedo whose thick layer looks this colour (deepReflectance inverted): w = 1 - ((1 - R) / (1 + R))^2. */
-export function albedoOfColour(r: number): number {
-  const c = Math.min(1, Math.max(0, r));
-  const q = (1 - c) / (1 + c);
-  return 1 - q * q;
 }
 
 /** Wavelengths sampled across each channel (red, green, blue), nm: the deep air's colour is each channel's mean reflectance over them. */
@@ -240,7 +219,9 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
 /**
  * PQ4: a world's haze for the air's shell (air-luts.ts), from the weather op's cells: the mean over the cells of the
  * summed aerosol depth (a chromophore's carried to the visible as in the faces), and each colour's single-scattering
- * albedo read back from the depth-weighted colour (`albedoOfColour`). Undefined with no haze.
+ * albedo read back from the depth-weighted colour (`albedoOfColour`). Undefined with no haze. A layer with a height of
+ * its own (`at_bar`, a pack's living layer) is left to the picture, which holds its patches: spread through the air as
+ * its mean, a thick one hid every patch behind one flat colour.
  */
 export function hazeOf(tiles: readonly WeatherTile[]): AirShape["haze"] {
   const cells = tiles.flatMap((t) => t.cells);
@@ -248,6 +229,7 @@ export function hazeOf(tiles: readonly WeatherTile[]): AirShape["haze"] {
   const rgb = [0, 0, 0];
   for (const c of cells)
     for (const x of c.aerosols ?? []) {
+      if (x.at_bar !== undefined) continue;
       const t = Math.max(0, x.optical_depth) * (x.kind === "chromophore" ? CHROMOPHORE_VISIBLE : 1);
       tau += t;
       for (let ch = 0; ch < 3; ch++) rgb[ch]! += t * (x.colour[ch] ?? 1);
@@ -255,6 +237,31 @@ export function hazeOf(tiles: readonly WeatherTile[]): AirShape["haze"] {
   if (!cells.length || !(tau > 0)) return undefined;
   const albedo = rgb.map((v) => albedoOfColour(v / tau)) as [number, number, number];
   return { tau: tau / cells.length, albedo, g: HAZE_G };
+}
+
+/**
+ * The share of a world's gas that is seen in front of its picture (AD1): all of it over bare ground; over a layer that
+ * hangs at a height, what lies above the layer and as much of the rest as shows through it. The mean over the cells, as
+ * the rim has one air for the whole world. Without it eight bars of blue air were drawn in front of a layer at a
+ * fiftieth of a bar.
+ */
+export function gasInFront(tiles: readonly WeatherTile[], pressure_bar: number): number {
+  const cells = tiles.flatMap((t) => t.cells);
+  if (!(pressure_bar > 0) || !cells.length) return 1;
+  let sum = 0;
+  for (const c of cells) {
+    let seen = 0;
+    let above = 0;
+    let through = 1;
+    for (const x of (c.aerosols ?? []).filter((x) => x.at_bar !== undefined).sort((a, b) => a.at_bar! - b.at_bar!)) {
+      const at = Math.min(x.at_bar!, pressure_bar);
+      seen += through * (at - above);
+      above = at;
+      through *= Math.exp(-DIFFUSIVITY * Math.max(0, x.optical_depth));
+    }
+    sum += seen + through * (pressure_bar - above);
+  }
+  return sum / cells.length / pressure_bar;
 }
 
 /**
@@ -947,6 +954,12 @@ export async function withGasAbsorb(k: { lightThroughGas?: FaceReader["lightThro
  * says why there is none (no air, or a reader without those doors).
  */
 export async function readTrueAir(k: FaceReader, system: string, body: string): Promise<AirShape | string> {
+  const a = await readAirAt(k, system, body);
+  return typeof a === "string" ? a : a.shape;
+}
+
+/** `readTrueAir` with the surface pressure it was read at, bar. */
+async function readAirAt(k: FaceReader, system: string, body: string): Promise<{ shape: AirShape; pressure_bar: number } | string> {
   if (!k.resolvedSystem || !k.readAirOptics) return "this view cannot read the air";
   const rs = await k.resolvedSystem(system);
   if (!rs.ok) return rs.message;
@@ -956,7 +969,8 @@ export async function readTrueAir(k: FaceReader, system: string, body: string): 
   if (!facts || !req) return "no air";
   const ao = await k.readAirOptics([req.air]);
   if (!ao.ok || !ao.airs[0]) return ao.ok ? "no optics" : ao.message;
-  return airShapeOf(await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req)), facts.radius_m);
+  const shape = airShapeOf(await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req)), facts.radius_m);
+  return { shape, pressure_bar: facts.pressure_pa / sheetUnitFactor("bar") };
 }
 
 /**
@@ -1075,7 +1089,10 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
   const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
-  const gas = ground ? await readTrueAir(k, system, body) : null;
+  const read = ground ? await readAirAt(k, system, body) : null;
+  const front = read && typeof read !== "string" && air.ok ? gasInFront(air.tiles, read.pressure_bar) : 1;
+  const thinned = (x: [number, number, number]) => x.map((v) => v * front) as [number, number, number];
+  const gas = !read || typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}) } : read.shape;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
   const shell = gas && typeof gas !== "string" ? (haze ? { ...gas, haze } : gas) : null;

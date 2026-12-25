@@ -211,6 +211,11 @@ export interface LandingShow {
    * read): depth, albedo per colour, grey asymmetry and the grains' two-lobe phase. Absent: clear air.
    */
   haze?: { tau: number; albedo: [number, number, number]; g: number; phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number } } | null;
+  /**
+   * WX0: the weather at the site today, as the party there feels it: what it is like and whether it is safe outside;
+   * the forecast and the year only when the game master shows them (place-weather.ts `placeWeatherForPlayers`).
+   */
+  weather?: import("./place-weather.ts").PlaceWeather | null;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   world: LandingWorld;

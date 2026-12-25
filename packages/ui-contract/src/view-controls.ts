@@ -210,6 +210,21 @@ export interface ViewChoice {
   /** Wireframe's look (WF1, wire-look.ts): Lines when left out. One device preference, laid over every recalled view
    * like the lens, so every Wireframe everywhere draws the same look. */
   wire?: WireLook;
+  /** A postcard's only: the day's weather that was on the globe when it was taken, by its date (days, and seconds where
+   * the campaign has a date), so its front is drawn with it again. A live view's weather is its own switch. */
+  weather?: ShownWeather;
+}
+
+/** The date a world's weather was shown for: the campaign's day, and its seconds where the campaign has a date. */
+export interface ShownWeather {
+  day: number;
+  at_s?: number;
+}
+
+function readShownWeather(v: unknown): ShownWeather | undefined {
+  const w = v as Partial<ShownWeather> | null | undefined;
+  if (typeof w !== "object" || w === null || typeof w.day !== "number" || !Number.isFinite(w.day)) return undefined;
+  return { day: w.day, ...(typeof w.at_s === "number" && Number.isFinite(w.at_s) ? { at_s: w.at_s } : {}) };
 }
 export const DEFAULT_VIEW: ViewChoice = { style: "chart", seen: "tilted", scale: "readable" };
 
@@ -240,7 +255,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "hidden" | "shutter_s">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -504,6 +519,7 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(v?.camera === "manual" && onStep(SHUTTER_STEPS, v?.shutter_s) !== undefined ? { camera: "manual" as const, shutter_s: onStep(SHUTTER_STEPS, v?.shutter_s)! } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
       ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),
+      ...(readShownWeather(v?.weather) ? { weather: readShownWeather(v?.weather)! } : {}),
     };
   } catch {
     return { ...DEFAULT_VIEW };

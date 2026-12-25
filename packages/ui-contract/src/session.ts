@@ -29,8 +29,8 @@ export interface SkyAsk {
 
 /** One ask of the kernel `weather` op (presentation reads; nothing is recorded). */
 export interface WeatherAsk {
-  /** `from_here`: what light is like at every level of a giant's air, for going down into it. */
-  want: "climate" | "systems" | "field" | "report" | "glint" | "column" | "sound" | "from_here";
+  /** `from_here`: what light is like at every level of a giant's air, for going down into it. `place`: the weather card for a spot (place-weather.ts). */
+  want: "climate" | "systems" | "field" | "report" | "glint" | "column" | "sound" | "from_here" | "place";
   world?: string;
   system?: string;
   body?: string;
@@ -42,6 +42,9 @@ export interface WeatherAsk {
   n?: number;
   lat?: number;
   lon?: number;
+  /** `place`: the ground pressed on, its height above the datum and whether it is under the sea. */
+  height_m?: number;
+  sea?: boolean;
   /** A world given as conditions alone (a lab giant), in place of `system` and `body`. */
   conditions?: Json;
 }

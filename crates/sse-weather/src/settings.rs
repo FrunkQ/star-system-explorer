@@ -18,6 +18,9 @@ pub struct Photochemical {
     pub min_flux_w_m2: f64,
     /// Least surface pressure for it to hold together as a layer, bar.
     pub min_pressure_bar: f64,
+    /// One gas must also be at least this many times another, or the chemistry goes elsewhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratio: Option<Ratio>,
     /// `deck` or `haze`.
     pub cloud_type: String,
     pub layer: usize,
@@ -28,6 +31,29 @@ pub struct Photochemical {
     #[serde(default)]
     pub particle_radius_um: f64,
     pub source: String,
+}
+
+/// `of` over `to`, by molecules, is `least` or more (methane over carbon dioxide for an organic haze: with less, the
+/// oxygen freed from the carbon dioxide takes the carbon before it can build a grain).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Ratio {
+    pub of: String,
+    pub to: String,
+    pub least: f64,
+}
+
+impl Photochemical {
+    /// Whether the rule's light, pressure and gases hold under `c`.
+    pub fn holds(&self, c: &crate::Conditions) -> bool {
+        let x = |g: &str| c.gases.get(g).copied().unwrap_or(0.0);
+        c.flux_w_m2 >= self.min_flux_w_m2
+            && c.pressure_bar >= self.min_pressure_bar
+            && self.needs.iter().all(|(g, least)| x(g) >= *least)
+            && self
+                .ratio
+                .as_ref()
+                .is_none_or(|r| x(&r.of) >= r.least * x(&r.to))
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
