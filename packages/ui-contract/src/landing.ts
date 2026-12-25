@@ -262,7 +262,7 @@ export interface LandingShow {
    * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build). A seat draws the
    * same ship from these.
    */
-  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json };
+  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json };
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);

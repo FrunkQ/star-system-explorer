@@ -1327,6 +1327,32 @@
           ]
         },
         {
+          "id": "armour-plating",
+          "name": "Armour plating",
+          "why": "plates 3.2 m by 1.6 m laid like brickwork with 6 cm gaps, wide enough to read from a hundred metres off",
+          "steps": [
+            { "op": "bricks", "w_m": 3.2, "h_m": 1.6, "stagger": 0.5, "mortar_m": 0.06, "out": "shade", "seed": 59 }
+          ]
+        },
+        {
+          "id": "armour-tile-grid",
+          "name": "Armour tile grid",
+          "why": "thick heat tiles 60 cm square with 3.5 cm gaps",
+          "steps": [
+            { "op": "bricks", "w_m": 0.6, "h_m": 0.6, "stagger": 0, "mortar_m": 0.035, "out": "shade", "seed": 61 }
+          ]
+        },
+        {
+          "id": "chips",
+          "name": "Paint chips",
+          "why": "small ragged patches where paint has come off, in drifts; high where the metal shows",
+          "steps": [
+            { "op": "noise", "size_m": 2.2, "octaves": 2, "seed": 47, "lo": 0.5, "hi": 0.75 },
+            { "op": "noise", "size_m": 0.35, "octaves": 4, "gain": 0.6, "seed": 53, "lo": 0.6, "hi": 0.63 },
+            { "op": "multiply", "a": 0, "b": 1 }
+          ]
+        },
+        {
           "id": "camouflage",
           "name": "Blotch camouflage",
           "why": "soft-edged blotches a few metres across",
@@ -1825,6 +1851,32 @@
           "shimmer_nm": [
             400,
             800
+          ]
+        },
+        {
+          "id": "armour-plate",
+          "name": "Armour plate",
+          "why": "painted plates bolted over a hull, each weathered a little differently, chipped to the metal",
+          "colour": [0.09, 0.1, 0.09],
+          "metallic": 0.2,
+          "roughness": 0.7,
+          "layers": [
+            { "texture": "armour-plating", "strength": 0.75, "drives": ["colour", "relief"], "relief_m": 0.01 },
+            { "texture": "panels", "scale": 5, "strength": 0.3 },
+            { "texture": "grime", "scale": 2.5, "strength": 0.35, "drives": ["colour", "rough"] },
+            { "texture": "chips", "strength": 0.6, "tint": [0.3, 0.3, 0.29] }
+          ]
+        },
+        {
+          "id": "armour-tiles",
+          "name": "Armour tiles",
+          "why": "thick black carbon-capped heat tiles 60 cm across, a few newer than the rest, greyed by use",
+          "colour": [0.035, 0.036, 0.04],
+          "roughness": 0.9,
+          "layers": [
+            { "texture": "armour-tile-grid", "strength": 0.7, "drives": ["colour", "relief"], "relief_m": 0.01 },
+            { "texture": "grime", "scale": 2, "strength": 0.5 },
+            { "texture": "chips", "scale": 0.8, "strength": 0.35, "tint": [0.2, 0.19, 0.18] }
           ]
         },
         {

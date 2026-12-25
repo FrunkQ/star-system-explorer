@@ -91,8 +91,8 @@ export interface BrokerSize {
 }
 
 const byId = (palette: PartsPalette, id: string) => palette.parts.find((p) => p.id === id);
-/** The generic part of a kind (no year, no advance), smallest first. */
-const generic = (palette: PartsPalette, kind: Part["kind"]) => palette.parts.filter((p) => p.kind === kind && p.year === undefined && !p.advance).sort((a, b) => a.shape.radius_m - b.shape.radius_m);
+/** The generic part of a kind (no year, no advance, no hull shape of its own), smallest first. */
+const generic = (palette: PartsPalette, kind: Part["kind"]) => palette.parts.filter((p) => p.kind === kind && p.year === undefined && !p.advance && !p.shape.solids).sort((a, b) => a.shape.radius_m - b.shape.radius_m);
 
 /** The smallest of a kind's generic sizes that holds the room within the fineness, else the largest. */
 function sizeFor(palette: PartsPalette, kind: Part["kind"], m3: number, fineness: number): Part | undefined {

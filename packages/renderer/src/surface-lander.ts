@@ -15,11 +15,19 @@ import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, 
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
+import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
+import { liveryPaint, type LiveryPaint } from "./livery.ts";
+import type { Library } from "./materials/library.ts";
 
 /** A ship's own model for the ground: its mesh (x along the ship from the stern, metres) and each surface's albedo. */
 export interface LanderShip {
   mesh: ShipMesh;
   albedo: Partial<Record<Surface, readonly [number, number, number]>>;
+  /** It comes down belly first and stands on its feet: drawn from this in place of `mesh`, its height feet to top, its nose east. */
+  belly?: BellyShip;
+  /** How a belly lander is painted (its design's `look`), and the library its materials are read from. */
+  livery?: Livery;
+  library?: Library;
 }
 
 /** Where the lander stands and how it looks, in the site's frame (the same metres as the surface's meshes). */
@@ -54,6 +62,8 @@ export interface LanderFlight {
   up: readonly [number, number, number];
   /** Its legs are out. */
   legs_out: boolean;
+  /** A belly lander's engines have swung down, and its feet with them. */
+  engines_down?: boolean;
   /** The open parachute's radius, metres; 0: none. */
   chute_m: number;
   /** The hot face's own glow, the glowing air round it and the engine's flame; all zeros: dark. */
@@ -180,7 +190,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   // in units of the base's radius, but for the parachute, which has its own size.
   const flight = new Group();
   const canopy = new Group();
-  group.add(flight, canopy);
+  const flames = new Group();
+  group.add(flight, canopy, flames);
   const uFace = uniform(new Vector3(0, 0, 0));
   const uSheath = uniform(new Vector3(0, 0, 0));
   const uFlame = uniform(new Vector3(0, 0, 0));
@@ -211,7 +222,24 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const sheath = new Mesh(lathe(28, (t) => [Math.sqrt(Math.min(1, 3 * t)) * 1.3 + 0.5 * t, -0.42 + 11 * t * t]).rotateX(Math.PI / 2), sheathMat);
   const flame = new Mesh(lathe(14, (t) => [0.3 + 0.35 * Math.sqrt(t) - 0.2 * t, -0.1 - 4.5 * t]).rotateX(Math.PI / 2), flameMat);
   for (const m of [sheath, flame]) (m.renderOrder = 1040), (m.userData["glows"] = true);
-  flight.add(face, sheath, flame);
+  flight.add(face, sheath);
+  flames.add(flame);
+  /** One more flame for each more nozzle, all of one shape. */
+  const jetFlames = [flame];
+  const flameTo = (jets: readonly { at: readonly [number, number, number]; r: number }[]) => {
+    while (jetFlames.length < jets.length) {
+      const m = new Mesh(flame.geometry, flame.material);
+      (m.renderOrder = flame.renderOrder), (m.userData["glows"] = true), (m.frustumCulled = false);
+      flames.add(m);
+      jetFlames.push(m);
+      flown.push({ mesh: m, lit: flameMat, glows: true });
+    }
+    jetFlames.forEach((m, i) => {
+      const j = jets[i];
+      m.visible = !!j;
+      if (j) m.position.set(...j.at), m.scale.setScalar(j.r);
+    });
+  };
   // The parachute: a dome of gores, its lines down to the craft's top.
   const clothMat = new MeshBasicNodeMaterial({ side: DoubleSide });
   clothMat.colorNode = finish(mix(vec3(0.75, 0.75, 0.72), vec3(0.7, 0.16, 0.04), step(float(0.5), fract(uv().x.mul(8)))));
@@ -228,7 +256,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const flown = [face, sheath, flame, ...(canopy.children as Mesh[])].map((mesh) => ({ mesh, lit: mesh.material as Material, glows: mesh === sheath || mesh === flame }));
   for (const f of flown) (f.mesh.frustumCulled = false), geoms.push(f.mesh.geometry);
   /** The base's radius and height, and the top's, in units of the craft's height. */
-  let base = { r: BODY.r * 1.08, z: BODY.z0 };
+  type Base = { r: number; z: number; long?: number; jets?: { at: [number, number, number]; r: number }[] };
+  let base: Base = { r: BODY.r * 1.08, z: BODY.z0 };
 
   // The ship's own model, when set: built once per ship, its parts painted like the stock shape's.
   const own = new Group();
@@ -236,17 +265,77 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownParts: { mesh: Mesh; lit: Material; lamp?: boolean }[] = [];
   let ownLamps: [number, number, number][] = [];
   let ownOf: LanderShip | null = null;
-  let ownBase = base;
+  let ownBase: Base = base;
+  let ownPaint: LiveryPaint | null = null;
+  /** A belly lander's two models: engines astern in the air, down for the ground. */
+  let ownStates: { entry: Group; landed: Group } | null = null;
   const dropOwn = () => {
     for (const p of ownParts) {
       p.mesh.geometry.dispose();
       if (!p.lamp) p.lit.dispose();
-      own.remove(p.mesh);
+      p.mesh.removeFromParent();
     }
+    own.clear();
+    ownPaint?.dispose();
+    ownPaint = null;
     ownParts = [];
     ownLamps = [];
+    ownStates = null;
+  };
+  const lampsOn = () => {
+    for (const lp of ownLamps) {
+      const g = new SphereGeometry(1, 8, 6);
+      const m = new Mesh(g, lampMat);
+      m.position.set(...lp);
+      m.frustumCulled = false;
+      own.add(m);
+      ownParts.push({ mesh: m, lit: lampMat, lamp: true });
+    }
+  };
+  const buildBelly = (sh: LanderShip, b: BellyShip) => {
+    // Its own frame is the ground's (nose east, up up): only moved to its middle and its soles, in units of its height.
+    const [lo, hi] = b.landed.bounds;
+    const H = hi[2] - lo[2];
+    const mid = b.feet.reduce((a, f) => a + f[0] / b.feet.length, 0);
+    const own01 = (p: readonly number[]): [number, number, number] => [(p[0]! - mid) / H, p[1]! / H, (p[2]! - lo[2]) / H];
+    ownPaint = liveryPaint(sh.library, sh.livery ?? {}, b.hull[0][2]);
+    const painted = (cover: Cover) => {
+      const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
+      const seen = finish(ownPaint!.albedo(cover));
+      lit.colorNode = cover === "tiles" ? seen.add(paint.glow(uFace.mul(ownPaint!.hot())).mul(vec4(1, 1, 1, 0))) : seen;
+      return lit;
+    };
+    const lits = { plate: painted("plate"), tiles: painted("tiles"), frames: painted("frames"), glass: painted("glass") };
+    const mesh = (s: PosedShip) => {
+      const pos = new Float32Array(s.positions.length);
+      for (let i = 0; i < pos.length; i += 3) pos.set(own01(s.positions.subarray(i, i + 3) as unknown as number[]), i);
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(pos, 3));
+      g.setAttribute("normal", new BufferAttribute(s.normals, 3));
+      g.setAttribute("tint", new BufferAttribute(s.colours, 3));
+      g.setAttribute("coord", new BufferAttribute(s.coords, 2));
+      g.setAttribute("place", new BufferAttribute(s.places, 3));
+      const hull = new Group();
+      for (const cover of ["plate", "tiles", "frames", "glass"] as const) {
+        const part = new BufferGeometry();
+        for (const [k, a] of Object.entries(g.attributes)) part.setAttribute(k, a);
+        part.setIndex(new BufferAttribute(s.faces[cover], 1));
+        const m = new Mesh(part, lits[cover]);
+        m.frustumCulled = false;
+        hull.add(m);
+        ownParts.push({ mesh: m, lit: lits[cover] });
+      }
+      own.add(hull);
+      return hull;
+    };
+    ownStates = { entry: mesh(b.entry), landed: mesh(b.landed) };
+    const [hlo, hhi] = [own01(b.hull[0]), own01(b.hull[1])];
+    ownBase = { r: (hhi[1] - hlo[1]) / 2, long: (hhi[0] - hlo[0]) / 2, z: hlo[2], jets: b.jets.map((j) => ({ at: own01(j.at), r: j.r_m / H })) };
+    ownLamps = b.lamps.map((l) => own01(l.at));
+    lampsOn();
   };
   const buildOwn = (sh: LanderShip) => {
+    if (sh.belly) return buildBelly(sh, sh.belly);
     const [lo, hi] = sh.mesh.bounds;
     const len = hi[0] - lo[0];
     if (!(len > 0)) return;
@@ -285,14 +374,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       ownLamps.push([Math.cos(b) * r * 1.05, Math.sin(b) * r * 1.05, z]);
     }
     ownLamps.push([0, 0, (hhi[0] - lo[0]) / len]);
-    for (const lp of ownLamps) {
-      const g = new SphereGeometry(1, 8, 6);
-      const m = new Mesh(g, lampMat);
-      m.position.set(...lp);
-      m.frustumCulled = false;
-      own.add(m);
-      ownParts.push({ mesh: m, lit: lampMat, lamp: true });
-    }
+    lampsOn();
   };
 
   let pose: LanderPose | null = null;
@@ -332,15 +414,19 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const fl = p.flight;
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
+      if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
       flight.visible = !!fl;
-      flight.scale.setScalar(base.r);
+      flight.scale.set(base.long ?? base.r, base.r, base.r);
+      // A belly lander's own tiles glow; the air stands off them as it does off any face.
+      face.visible = !ownStates;
+      flameTo(base.jets ?? [{ at: [0, 0, base.z], r: base.r }]);
       flight.position.set(0, 0, base.z);
       canopy.visible = !!fl && fl.chute_m > 0;
       canopy.scale.setScalar(Math.max(1e-6, (fl?.chute_m ?? 0) / s));
       canopy.position.set(0, 0, 0.9);
       const bright = (v: readonly [number, number, number] | undefined) => !!v && Math.max(...v) > 0;
       sheath.visible = bright(fl?.sheath);
-      flame.visible = bright(fl?.flame);
+      flames.visible = bright(fl?.flame);
       uFace.value.set(...(fl?.face ?? NONE));
       uSheath.value.set(...(fl?.sheath ?? NONE));
       uFlame.value.set(...(fl?.flame ?? NONE));
@@ -368,7 +454,11 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
     },
     base() {
-      return pose ? { at: new Vector3(0, 0, base.z).applyMatrix4(frame).toArray() as [number, number, number], r_m: base.r * pose.height_m } : null;
+      // Several nozzles give the light of one as wide as all of them, from their middle.
+      const jets = base.jets;
+      const r = jets ? Math.hypot(...jets.map((j) => j.r)) : base.r;
+      const z = jets ? jets.reduce((a, j) => a + j.at[2] / jets.length, 0) : base.z;
+      return pose ? { at: new Vector3(0, 0, z).applyMatrix4(frame).toArray() as [number, number, number], r_m: r * pose.height_m } : null;
     },
     dispose() {
       dropOwn();

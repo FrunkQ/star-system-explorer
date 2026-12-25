@@ -11,6 +11,7 @@
 // spot within its divert reach that is fit, and says how far it moved and why; if none is, it takes the least bad.
 // It never refuses a landing. Pure numbers; no three.js, so it runs in tests and on any seat.
 
+import type { BellyShip } from "./belly-lander.ts";
 import type { ShipMesh } from "./ship-mesh.ts";
 import { say } from "../../ui-contract/src/index.ts";
 
@@ -44,7 +45,15 @@ export const STOCK_FOOTING: LanderFooting = {
  * with no legs to give; its centre of mass at the middle of its hull (fudge register, "The lander settles on the
  * ground": no mass distribution along the ship yet). Units are the ship's length, as the lander draws it.
  */
-export function shipFooting(mesh: ShipMesh): LanderFooting {
+export function shipFooting(mesh: ShipMesh, belly?: BellyShip): LanderFooting {
+  if (belly) {
+    // On its own feet, its middle between them; its hull's middle stands in for its centre of mass.
+    const [lo, hi] = belly.landed.bounds;
+    const H = hi[2] - lo[2];
+    const mid = belly.feet.reduce((a, f) => a + f[0] / belly.feet.length, 0);
+    const round = belly.feet.map((f) => [(f[0] - mid) / H, f[1] / H] as const).sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+    return { feet: round, com: ((belly.hull[0][2] + belly.hull[1][2]) / 2 - lo[2]) / H, stroke: 0 };
+  }
   const [lo, hi] = mesh.bounds;
   const len = hi[0] - lo[0];
   const [hlo, hhi] = mesh.hull_bounds;

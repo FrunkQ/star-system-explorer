@@ -42,6 +42,12 @@ pub struct Engine {
     pub thrust_n: f64,
     pub isp_s: f64,
     pub propellant_kg: f64,
+    /// Thrust and specific impulse in vacuum, where they differ from those in
+    /// the air it lands in: what a climb back to orbit reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vacuum_thrust_n: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vacuum_isp_s: Option<f64>,
 }
 
 /// A lander (stock templates in the pack).
@@ -76,6 +82,10 @@ pub struct Lander {
     /// entry: heat shield and back shell.
     #[serde(default)]
     pub jettison_kg: f64,
+    /// It meets the air and stands on the ground belly down, its nose ahead,
+    /// in place of base first on its tail: how it is drawn.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub belly_down: bool,
 }
 fn heat() -> f64 {
     500.0
