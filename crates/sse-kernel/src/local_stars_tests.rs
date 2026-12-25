@@ -71,6 +71,26 @@ fn a_system_sits_at_the_middle_among_its_own_galaxys_stars() {
     assert_eq!(send(&mut k, ask), r, "the same read twice");
 }
 
+/// A read finds the stars near its centre, however short its reach: what a
+/// wide read holds inside 10 pc, a 10 pc read holds too, but for the few that
+/// strayed in from farther cells. It found one in six while the grid was read
+/// where it stood as its frame began.
+#[test]
+fn a_short_read_holds_what_a_wide_one_does() {
+    let mut k = adopted();
+    let mut near = |r: f64| {
+        let l = send(
+            &mut k,
+            json!({"op": "local_stars", "centre": SYS, "radius_pc": r}),
+        );
+        let stars = l["local"]["stars"].as_array().unwrap().clone();
+        let d = |s: &Value| s["distance_pc"].as_f64().unwrap();
+        stars.iter().filter(|s| d(s) <= 10.0).count()
+    };
+    let (short, wide) = (near(10.0), near(20.0));
+    assert!(wide > 100 && short * 10 >= wide * 9, "{short} of {wide}");
+}
+
 #[test]
 fn a_later_read_puts_each_star_where_its_arrow_pointed() {
     let mut k = adopted();

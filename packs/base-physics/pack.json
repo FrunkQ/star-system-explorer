@@ -57450,6 +57450,186 @@
             "equation": {
               "examples": [
                 {
+                  "H": 0.5370631828626454,
+                  "t": 2.0,
+                  "tolerance": 1e-9,
+                  "x": 1.0
+                },
+                {
+                  "H": 0.05429317604420337,
+                  "t": 0.05,
+                  "tolerance": 1e-9,
+                  "x": 0.1
+                }
+              ],
+              "explain": {
+                "curious": "A small galaxy that falls into a big one loses the outside of its dark halo first. What is left shrinks faster than it thins, so it grows denser the more it loses, and a tight little middle can hold on for billions of years.",
+                "science": "An NFW halo stripped by tides follows one curve whatever its orbit: its density is its old one times e^(−r/r_cut)/(1 + r_s/r_cut)^κ, with r_cut set by the share of mass still bound."
+              },
+              "formula": "H = exp(-x / t) / (1 + 1 / t)^k",
+              "inputs": {
+                "k": {
+                  "kind": "model.middle_thinning",
+                  "name": "how much the middle thins as the cut moves in",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "galaxy.halo_cut_scaled",
+                  "name": "where the halo is cut off, over its scale radius",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "galaxy.halo_radius_scaled",
+                  "name": "distance from the halo's middle over its scale radius",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a dark halo's density is left once a bigger galaxy has stripped it",
+              "outputs": {
+                "H": {
+                  "kind": "galaxy.halo_density_left",
+                  "name": "density there over what it was before anything was lost",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stab1215",
+                "text": "Errani and Navarro 2021, MNRAS 505, 18",
+                "where": "the density of what is left"
+              }
+            },
+            "id": "sse.galaxy.stripped_halo",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "galaxy.halo_radius_scaled"
+              },
+              {
+                "letter": "t",
+                "port": "galaxy.halo_cut_scaled"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "galaxy.halo_density_left"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.3,
+                "description": "how much the middle thins as the cut moves in: the power of 1 + r_s/r_cut",
+                "letter": "k",
+                "param": "middle_thinning",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Errani, R. and Navarro, J. F. 2021, MNRAS 505, 18: the asymptotic tidal remnants of cold dark matter subhaloes; what a steady pull leaves of a halo depends only on how much it lost, and nears a halo cut off by an exponential. The power 0.3 is recalled, not read at source. doi:10.1093/mnras/stab1215"
+            ],
+            "shown": "ρ/ρ₀ = e^(−r/r_cut) / (1 + r_s/r_cut)^κ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 0.800637432081548,
+                  "h": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "K": 0.4505371492755897,
+                  "h": 10.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Each time a small galaxy dives through a big one's disc, the pull rises and falls so fast that its stars and dark matter are jolted. The loose outside flies off. The middle hardly feels it, so even a jolt far stronger than the grip that holds the galaxy together leaves some of it behind.",
+                "science": "Impulsive heating goes as r², so it goes mostly to matter that is barely bound. Simulated haloes given 1 and 10 times their binding energy lose 20 and 55 percent; a curve with two numbers runs through them and never reaches everything."
+              },
+              "formula": "K = 1 / (1 + (h / a)^b)",
+              "inputs": {
+                "a": {
+                  "kind": "model.jolt_for_half",
+                  "name": "jolt that frees half",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.jolt_steepness",
+                  "name": "how steeply the freed part climbs",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "galaxy.jolt_over_binding",
+                  "name": "energy the jolt gives over the energy that holds the halo together",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a small galaxy's halo a sudden jolt leaves in place",
+              "outputs": {
+                "K": {
+                  "kind": "galaxy.jolt_kept_share",
+                  "name": "share of the halo still bound",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stx2956",
+                "text": "van den Bosch et al. 2018, MNRAS 474, 3043",
+                "where": "section 4.1.1, a two-number fit to its results"
+              }
+            },
+            "id": "sse.galaxy.jolt_kept",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "galaxy.jolt_over_binding"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "galaxy.jolt_kept_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 7.5,
+                "description": "heat over binding energy that frees half of the halo, fitted to section 4.1.1 of van den Bosch et al. 2018",
+                "letter": "a",
+                "param": "jolt_for_half",
+                "range": [
+                  1.0,
+                  50.0
+                ]
+              },
+              {
+                "default": 0.69,
+                "description": "how steeply the share freed over the share kept climbs with the heat, fitted to the same",
+                "letter": "b",
+                "param": "jolt_steepness",
+                "range": [
+                  0.2,
+                  3.0
+                ]
+              }
+            ],
+            "references": [
+              "van den Bosch, F. C., Ogiya, G., Hahn, O. and Burkert, A. 2018, MNRAS 474, 3043: disruption of dark matter substructure, fact or fiction; a jolt of 1 and 10 times a halo's binding energy frees 20 and 55 percent of it. doi:10.1093/mnras/stx2956"
+            ],
+            "shown": "kept = 1 / (1 + (E/E_b ÷ 7.5)^0.69)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "M": 1.98840987e+41,
                   "m": 1.98840987e+38,
                   "s": 0.10000000000000002,
@@ -64843,6 +65023,48 @@
         "range": null
       },
       {
+        "description": "where a stripped dark halo is cut off, over its scale radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_cut_scaled",
+        "range": null
+      },
+      {
+        "description": "a stripped dark halo's density at a place over what it was before anything was lost",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_density_left",
+        "range": null
+      },
+      {
+        "description": "distance from a dark halo's middle over its scale radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_radius_scaled",
+        "range": null
+      },
+      {
         "description": "mass of the host galaxy inside a satellite's distance",
         "dim": [
           0,
@@ -64868,6 +65090,34 @@
           0
         ],
         "id": "galaxy.hydrogen_line_power",
+        "range": null
+      },
+      {
+        "description": "share of a satellite galaxy still bound after a sudden pull",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.jolt_kept_share",
+        "range": null
+      },
+      {
+        "description": "energy a sudden pull gives a satellite galaxy over the energy that holds it together",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.jolt_over_binding",
         "range": null
       },
       {

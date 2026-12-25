@@ -55,8 +55,7 @@ fn the_far_label_is_the_full_one() {
             assert_eq!(far.marks.len(), full.marks.len(), "{mass:e} {name}");
             for (a, b) in far.marks.iter().zip(&full.marks) {
                 assert_eq!(a.caused_by, b.caused_by, "{mass:e} {name}");
-                // The host's table of pulls starts at another date, so an
-                // orbit differs in its last digits, never in what it does.
+                // Each moves in the same pull, whoever else is followed.
                 assert!((a.began_gyr - b.began_gyr).abs() < 0.1, "{a:?} {b:?}");
                 assert!((a.strength - b.strength).abs() < 0.05, "{a:?} {b:?}");
             }

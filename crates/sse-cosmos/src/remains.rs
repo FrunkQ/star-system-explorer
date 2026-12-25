@@ -1047,7 +1047,9 @@ pub fn threads<'a>(
             let mut then: Vec<[f64; 4]> = (0..=4)
                 .map(|k| row(b.starts_s + (end - b.starts_s) * k as f64 / 4.0))
                 .collect();
-            for k in 1..=AGES {
+            // Still leaving, or gone only now: nothing comes after.
+            let ages = if last > end { AGES } else { 0 };
+            for k in 1..=ages {
                 let u = k as f64 / AGES as f64;
                 let r = row(end + (last - end) * u * u);
                 then.push(r);
