@@ -16,7 +16,7 @@
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt, MOTION, TAILS, tailsShow, tornPaths, tornStars } from "../../../renderer/src/index.ts";
-  import { PRESENT_S, constant, type GalaxyMotion, type GalaxyTails, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { PRESENT_S, constant, type GalaxyMotion, type GalaxyTails, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -58,8 +58,10 @@
   let resting = false;
   let motion = $state.raw<GalaxyMotion | null>(null);
   let tails = $state.raw<GalaxyTails | null>(null);
-  /** How far the disc may fall behind the moment shown, Gyr. */
-  const BEHIND = 0.5;
+  /** How far the disc may fall behind the moment shown, Gyr: small enough that it reddens in steps the eye passes over,
+   * large enough that a slow device is not always growing it. Held picture time (a film) waits for each, so it goes finer. */
+  const BEHIND = 0.2;
+  const BEHIND_HELD = 0.02;
   /** Run's paces, Gyr a second: Alex's 100 million years a second first. */
   const PACES = [{ rate: 0.02, label: "20 million years a second" }, { rate: 0.1, label: "100 million years a second" }, { rate: 0.5, label: "500 million years a second" }, { rate: 2, label: "2 billion years a second" }];
   let pace = $state(0.1);
@@ -280,7 +282,7 @@
                   follow: (t: number) => {
                     playing = t;
                     resting = false;
-                    if (!busy && Math.abs(t - c.at_gyr) > BEHIND) at = Math.round(t * 1000) / 1000;
+                    if (!busy && Math.abs(t - c.at_gyr) > (pictureTime.held() ? BEHIND_HELD : BEHIND)) at = Math.round(t * 1000) / 1000;
                   },
                 }
               : {}),

@@ -251,6 +251,48 @@ mod tests {
         );
     }
 
+    /// Streams too faint to matter are left out of a sight line's sum: no
+    /// pixel loses more than the share the settings allow, at the Sun and
+    /// high above the disc, where there is little else to see.
+    #[test]
+    fn what_the_glow_leaves_out_is_held_to_its_share() {
+        use sse_sky::glow::{glow, GlowSettings, MILLION_YEARS};
+        let mut k = open();
+        let u = k.universe().unwrap();
+        let table = sse_light::LightTable::base();
+        let bands = sse_light::photometry::bands_of(&table, &["V".to_string()]).unwrap();
+        let pc_m = sse_core::Units::standard().get("pc").unwrap().scale;
+        let set = GlowSettings {
+            nside: 4,
+            ..GlowSettings::default()
+        };
+        let every = GlowSettings {
+            leave_out: 0.0,
+            ..set.clone()
+        };
+        assert!(set.leave_out > 0.0 && set.leave_out <= 1.0e-2);
+        crate::cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
+            for at in [[-359.0, 7770.0, 0.0], [0.0, 9000.0, 8000.0]] {
+                let map = |set: &GlowSettings| {
+                    let sky = crate::cosmos::sky_params().unwrap();
+                    let t = now * MILLION_YEARS;
+                    let g = glow(st, &sky, set, at, t, 6.5, bands[0], &bands, pc_m);
+                    g.unwrap().intensity.remove(0)
+                };
+                let (some, all) = (map(&set), map(&every));
+                for (s, a) in some.iter().zip(&all) {
+                    let short = 1.0 - s / a;
+                    assert!(
+                        (-1.0e-12..=set.leave_out).contains(&short),
+                        "{at:?}: {short}"
+                    );
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+    }
+
     /// The eight parts laid end to end are the one read's map, to the bit.
     #[test]
     fn the_glow_in_eight_parts_is_the_glow_in_one() {
