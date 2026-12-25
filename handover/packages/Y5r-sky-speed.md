@@ -33,3 +33,8 @@ only now. No kernel between the two was timed, so GH2b is named by its effect an
 answer the postcard asks for is the same to the byte but for the generator's epoch number. Not seen yet on the PC.
 
 The nebulae (20 s) and the brightest stars' first step (8 s) are now the longest reads.
+
+## Goldens
+
+One line of `tests/golden/contract.jsonl` moved, the glow of the sky (`sky_glowed`): brightness by at most 0.025%, 0.0003
+magnitudes. Epoch file `2026-12-25-faint-streams-left-out-of-the-glow.md`.
