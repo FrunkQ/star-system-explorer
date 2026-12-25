@@ -68,6 +68,34 @@ test("both lineages stand in a wood, and rotters are the rare ones", () => {
   assert.ok(f > 0 && f < 400, `${f} in 10,000`);
 });
 
+test("a world set to a jungle hides its ground, whatever its plants are (VG7)", () => {
+  // Shares of a patch seen from above that some low plant or bush covers, laid as squares of points.
+  const hidden = (l: LivingLook, low: number) => {
+    const life = new PlantLife(l, SPACING);
+    const at = [];
+    for (const storey of ["ground", "bush"] as const) {
+      const cell = SPACING / 2 ** life.level[storey];
+      const n = Math.ceil(24 / cell);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) at.push(plantOfCell(life, 7, 2, storey, 5000 * 2 ** life.level[storey] + i, 5000 * 2 ** life.level[storey] + j, SPACING, everywhere({ low, closure: 0 })));
+    }
+    const plants = at.filter((p) => p !== null).map((p) => ({ x: (p.px - 5000) * SPACING, y: (p.py - 5000) * SPACING, r: p.w / 2 }));
+    let n = 0;
+    for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) if (plants.some((p) => Math.hypot(p.x - 4 - i / 4, p.y - 4 - j / 4) < p.r)) n++;
+    return { share: n / 3600, plants: plants.length, widest: Math.max(...plants.map((p) => p.r * 2)) };
+  };
+  const bare = { ...look, kinds: [...look.kinds, kind({ id: "u", part: "bush", form: "bush", height_m: 2, width: 0.8 })] } as LivingLook;
+  const jungle = { ...bare, growth: { id: "jungle", leaf: 3, apart: 1.2, bushes: 0.4, floor: 0.3 } } as LivingLook;
+  const was = hidden(bare, 0.4);
+  const now = hidden(jungle, 0.99);
+  assert.ok(was.share < 0.7, `${was.share} hidden as grown`);
+  assert.ok(now.share > 0.97, `${now.share} hidden in a jungle`);
+  // No more plants than the tier already draws in a full meadow, for bigger leaves.
+  assert.ok(now.plants <= 1.1 * hidden(bare, 1).plants, `${now.plants}`);
+  // Great sheets are not made greater still: the eye stands among them.
+  const sheets = { ...jungle, kinds: jungle.kinds.map((k) => (k.part === "bush" ? { ...k, height_m: 3, width: 2 } : k)) } as LivingLook;
+  assert.ok(hidden(sheets, 0.99).widest < 6 * 1.25 * 1.5);
+});
+
 test("a crown is widest inside and closes at both ends", () => {
   for (const c of [0, 0.5, 1, 1.5, 2]) {
     assert.equal(crownRadius(c, 0), 0);

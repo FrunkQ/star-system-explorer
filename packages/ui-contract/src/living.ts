@@ -72,6 +72,49 @@ export interface LivingLook {
   wind_m_s: number;
   locked: boolean;
   canopy_max_m: number;
+  /** How the plants are packed, where the world's record sets them thicker than its climate feeds (VG7); absent: as grown. */
+  growth?: PlantGrowth;
+}
+
+/**
+ * A thicker growth (kernel settings `life_plants.growths`): low plants `leaf` times bigger and `apart` times as far
+ * apart, the share of the low cover's ground its bushes take, and the share of their light left on the ground under
+ * them. The covers a read gives are already as thick as it makes them.
+ */
+export interface PlantGrowth {
+  id: string;
+  leaf: number;
+  apart: number;
+  bushes: number;
+  floor: number;
+}
+
+/** The facts a maker sets a world's plants by; each absent leaves it to the world (sse-life plants.rs `Chosen`). */
+export const PLANT_FACTS = { growth: "life.plants.growth", shapes: "life.plants.shapes" } as const;
+
+/** How thick plants may be set, thinnest first; "" is as the climate feeds them. */
+export const PLANT_GROWTHS = [
+  { id: "", label: "As grown" },
+  { id: "thick", label: "Thick" },
+  { id: "jungle", label: "Jungle" },
+] as const;
+
+/** The shapes plants may be set to take, any of them together; none is the world's own mix (sse-life plants.rs `PLANS`). */
+export const PLANT_SHAPES = [
+  { id: "branches", label: "Like Earth's" },
+  { id: "sails", label: "Sails" },
+  { id: "fan", label: "Fans" },
+  { id: "spiral", label: "Spirals" },
+  { id: "dishes", label: "Dishes" },
+  { id: "globes", label: "Globes" },
+  { id: "hoops", label: "Hoops" },
+  { id: "ribbons", label: "Ribbons" },
+] as const;
+
+/** The shapes a fact's text names, those known only. */
+export function plantShapesOf(text: unknown): string[] {
+  const said = typeof text === "string" ? text.split(",").map((s) => s.trim()) : [];
+  return PLANT_SHAPES.map((s) => s.id).filter((id) => said.includes(id));
 }
 
 /** One tile's living cover, a value a sample, on the same samples as its surface tile. */

@@ -198,3 +198,62 @@ fn earth_keeps_its_trees_and_titan_does_not() {
         "{titan:?}"
     );
 }
+
+/// VG7: what a maker sets on a world is what its ground is read with, the
+/// world's own picture is drawn again for it.
+#[test]
+fn a_world_set_to_jungle_is_read_as_one() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let sol = "u:home/sys:sol";
+    let earth = earth_of(&mut k, sol);
+    let look = |k: &mut Kernel| {
+        ask(
+            k,
+            json!({"op": "read_living_cover", "system": sol, "body": earth, "suppose": true,
+                   "points": [[-25, 132], [23, 10]]}),
+        )
+    };
+    let picture = |k: &mut Kernel| {
+        let r = say(
+            k,
+            json!({"op": "resolved_system", "system": sol, "picture_keys": true}),
+        );
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == earth.as_str())
+            .unwrap()["kept"]["picture"]
+            .clone()
+    };
+    let was = look(&mut k);
+    assert!(was["look"]["growth"].is_null());
+    let drawn = picture(&mut k);
+    for (field, value) in [("growth", "jungle"), ("shapes", "sails")] {
+        let r = say(
+            &mut k,
+            json!({"op": "set_authored", "edit": {"address": earth, "field": format!("life.plants.{field}"),
+                   "value": value, "occurred_at_s": 0}}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    }
+    let now = look(&mut k);
+    assert_eq!(now["look"]["growth"]["id"], "jungle");
+    let cover = |v: &Value, i: usize| v["points"][i]["cover"]["ground_cover"].as_f64().unwrap();
+    assert!(
+        cover(&was, 0) < 0.7 && cover(&now, 0) > 0.9,
+        "{} {}",
+        cover(&was, 0),
+        cover(&now, 0)
+    );
+    assert!(
+        cover(&was, 1) < 0.005 && cover(&now, 1) < 0.05,
+        "sand stays bare: {}",
+        cover(&now, 1)
+    );
+    for p in now["look"]["kinds"].as_array().unwrap() {
+        assert!(p["part"] == "fungal" || p["plan"] == "sails", "{p}");
+    }
+    assert!(!drawn.is_null());
+    assert_ne!(picture(&mut k), drawn);
+}

@@ -251,6 +251,8 @@ export interface LandingShow {
   weather?: import("./place-weather.ts").PlaceWeather | null;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
+  /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
+  plants?: string;
   world: LandingWorld;
   /** What stands on the ground round the site, for each seat to draw. */
   built?: LandingBuilt[];

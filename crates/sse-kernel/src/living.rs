@@ -16,7 +16,7 @@ use sse_core::math as m;
 use sse_core::Seed;
 use sse_life::living::{LivingParams, LivingWorld, Place, LIVING_VERSION};
 use sse_life::pigments::{self, GroundLight, LineageColour, PigmentParams};
-use sse_life::plants::{self, PlantKind, PlantParams, PlantWorld};
+use sse_life::plants::{self, Chosen, Growth as Packed, PlantKind, PlantParams, PlantWorld};
 use sse_surface::atlas::{Tile, TileKey, COVERS};
 use sse_surface::ground::Sample;
 use std::collections::BTreeMap;
@@ -31,6 +31,8 @@ pub(crate) struct Ask<'a> {
     /// The pigments its record names, by lineage: a world whose record names
     /// its plants' has plants, whatever its own history came to.
     pub recorded: &'a BTreeMap<String, String>,
+    /// What its record says its plants are, over what its physics gives.
+    pub chosen: Chosen,
     pub tiles: &'a [SurfaceTile],
     pub packed: bool,
     pub points: &'a [[f64; 2]],
@@ -139,6 +141,8 @@ struct Look {
     kinds: Vec<PlantKind>,
     light: GroundLight,
     world: PlantWorld,
+    /// The growth its record sets, by name, where it sets one.
+    growth: Option<(String, Packed)>,
 }
 
 fn look(
@@ -149,6 +153,7 @@ fn look(
     lived: bool,
     recorded: &BTreeMap<String, String>,
     canopy_max_m: f64,
+    chosen: &Chosen,
 ) -> Result<Look, String> {
     let packs = crate::life::life_packs();
     let layers = sv.atlas.layers().ok_or("no layers")?;
@@ -181,12 +186,17 @@ fn look(
         locked: c.star_locked,
         fungi: colours.iter().any(|x| x.lineage == "fungal"),
     };
-    let kinds = plants::kinds(&PlantParams::from_packs(&packs)?, &world, *seed, body)?;
+    let params = PlantParams::from_packs(&packs)?;
+    let kinds = plants::kinds(&params, &world, chosen, *seed, body)?;
+    let growth = chosen
+        .growth_in(&params)
+        .map(|(id, g)| (id.to_string(), g.clone()));
     Ok(Look {
         colours,
         kinds,
         light,
         world,
+        growth,
     })
 }
 
@@ -212,6 +222,7 @@ const RUNG_M: f64 = 150.0;
 struct Reader<'a> {
     sv: &'a Kept,
     world: LivingWorld<'a>,
+    growth: Option<&'a Packed>,
 }
 
 /// Closure, ground cover, moisture and canopy height, before the slope.
@@ -227,6 +238,11 @@ struct Field {
 }
 
 impl Reader<'_> {
+    /// A share of ground covered, as thick as the record sets it.
+    fn thick(&self, c: f64) -> f64 {
+        self.growth.map_or(c, |g| g.over(c))
+    }
+
     // plumbing: the latitude of a direction
     fn at_dir(&self, d: [f64; 3], height_m: f64) -> Growth {
         let layers = self.sv.atlas.layers().expect("checked in read");
@@ -336,7 +352,7 @@ impl Reader<'_> {
             let x = if grows(&s) {
                 let c = self.between(&mut field, t, k, s.height_m);
                 let held = self.world.living.held(s.slope_deg);
-                [c[0] * held, c[1] * held, c[2], c[3]]
+                [self.thick(c[0] * held), self.thick(c[1] * held), c[2], c[3]]
             } else {
                 [0.0; 4]
             };
@@ -437,8 +453,22 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         light.par_share,
     );
     let canopy_max_m = world.canopy_max_m();
-    let look = look(&sv, &sv.seed, life, light, lived, a.recorded, canopy_max_m).map_err(failed)?;
-    let reader = Reader { sv: &sv, world };
+    let look = look(
+        &sv,
+        &sv.seed,
+        life,
+        light,
+        lived,
+        a.recorded,
+        canopy_max_m,
+        &a.chosen,
+    )
+    .map_err(failed)?;
+    let reader = Reader {
+        sv: &sv,
+        world,
+        growth: look.growth.as_ref().map(|(_, g)| g),
+    };
     let mut tiles = vec![];
     for t in a.tiles {
         let key = TileKey::new(t.face, t.level, t.x, t.y)
@@ -499,8 +529,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
                     COVERS.get(s.cover as usize).copied().unwrap_or("?")
                 )]
             };
-            c.closure *= held;
-            c.ground_cover *= held;
+            c.closure = reader.thick(c.closure * held);
+            c.ground_cover = reader.thick(c.ground_cover * held);
             points.push(serde_json::json!({
                 "lat_deg": p[0],
                 "lon_deg": p[1],
@@ -546,6 +576,11 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             "supposed: what would grow had life reached this land"
         }],
     });
+    if let Some((id, g)) = &look.growth {
+        o["look"]["growth"] = serde_json::json!({
+            "id": id, "leaf": g.leaf, "apart": g.apart, "bushes": g.bushes, "floor": g.floor,
+        });
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }
