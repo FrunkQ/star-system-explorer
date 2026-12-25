@@ -10,7 +10,8 @@ Owner thread: "Build one settings door for packs" (Opus, from 6 Dec 2026). Propo
 | SD2 | Weather through the door, parsed once per physics | built with SD1 |
 | SD3 | Surface, climate, ground character, landforms (and nav, from SD4) | built with SD1 |
 | PC1 | Pack contract `sse.pack/2`: one id grammar with `sse.`, `campaign.`, `local.` reserved, unknown fields refused, one fingerprint (`pack_fingerprint` op), key renames before the table freezes, Traveller licence and OGL text | built (`design/SSE4-pack-contract.md`) |
-| SD4 | Light, fog, cosmology, cosmos, life, small bodies, Sol data | next |
+| SD4a | Cosmology: every galaxy setting, and nineteen named galaxy figures | built (`packages/SD4a-galaxy-figures.md`) |
+| SD4 | Light, fog, cosmos (`patch_model`), life, small bodies, Sol data | next |
 | SD5 | `session.settings(key)`; the 20 screen fetches (`packages/SD-pack-fetches.txt`); station shapes (ship parts are on the door since PR 1031) | after SD4 |
 | SD6 | Rust defaults, crate data files and side files into their floor packs | rolling, by area |
 

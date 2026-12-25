@@ -83,7 +83,6 @@ settings crates/sse-field/src/sol.rs 1
 settings crates/sse-hazard/src/lib.rs 1
 settings crates/sse-import-v3/src/reconstruct.rs 1
 settings crates/sse-kernel/src/atmos.rs 1
-settings crates/sse-kernel/src/cosmos.rs 1
 settings crates/sse-kernel/src/frame.rs 1
 settings crates/sse-kernel/src/life.rs 1
 settings crates/sse-kernel/src/reference.rs 1

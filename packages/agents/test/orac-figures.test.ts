@@ -74,7 +74,7 @@ test("a change that moves a check opens as the draft; what cannot be done is ref
     assert.match(await says([{ figure: "weather/nope", to: 1 }]), /there is no figure weather\/nope: search with find/);
     assert.match(await says([{ figure: STORMS }]), /needs to \(a number\) or times/);
     assert.match(await says([{ figure: `figure:${STORMS}`, to: 80 }]), /already 80/);
-    assert.match(await says([{ figure: "cosmology/params.present_s", times: 2 }]), /cannot be changed yet/);
+    assert.match(await says([{ figure: "patch_model/sun_radius_kpc", times: 2 }]), /cannot be changed yet/);
     assert.match(await says([{ figure: QUIET, to: 50 }]), /outside its range/);
 
     const c = await t.check({ changes: [{ figure: QUIET, times: 1.6 }] }, made);
