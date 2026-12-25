@@ -67,7 +67,7 @@ SOURCES = {
     "base-light": "packs/base-light sensing.default_fits, tech today (each instrument cited there: Rosetta OSIRIS, WISE, an X-ray monitor, a radio receiver).",
     "galex": "Martin, D. C. et al. 2005, The Galaxy Evolution Explorer: a space ultraviolet survey mission, ApJ 619, L1: a 50 cm telescope imaging 135 to 280 nm. doi:10.1086/426387 (unverified).",
     "ralph": "Reuter, D. C. et al. 2008, Ralph: a visible/infrared imager for the New Horizons Pluto/Kuiper Belt mission, Space Sci. Rev. 140, 129: a 75 mm aperture; LEISA images 1.25 to 2.5 um at a resolving power of about 240. doi:10.1007/s11214-008-9375-7 (unverified).",
-    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: a fluxgate magnetometer on a boom; its noise of a few picotesla per root hertz (unverified: the figure here is a starting value from memory). doi:10.1007/s11214-004-1432-2",
+    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: the magnetometers and their boom. doi:10.1007/s11214-004-1432-2. Its fluxgate's noise, 'better than 5 pT/√Hz at 1 Hz' measured on the ground: Imperial College London, Cassini magnetometer instrument page, https://www.imperial.ac.uk/space-and-atmospheric-physics/research/missions-and-projects/space-missions/cassini/mag_instrument/.",
 }
 
 # Engine dry masses (CM14c part 3): a cited published table, keyed by GCAT's engine name. An engine not listed here
@@ -728,7 +728,7 @@ def sensor_kinds():
     out.append({"id": "imaging-spectrometer", "label": "imaging spectrometer", "source": "ralph",
                 "instrument": {"name": "imaging spectrometer", "kind": "photon", "from_m": 1.25e-6, "to_m": 2.5e-6, "aperture_m": 0.075, "efficiency": 0.3, "dark_photons_s": 10.0, "threshold_snr": 5.0, "stare_s": 60.0, "method": "spectrum", "resolving_power": 240.0}})
     out.append({"id": "magnetometer", "label": "fluxgate magnetometer", "source": "cassini-mag",
-                "instrument": {"name": "fluxgate magnetometer", "kind": "photon", "from_m": 1.0, "to_m": 1.0, "aperture_m": 0.01, "method": "magnetometer", "noise_density": 1e-11, "threshold_snr": 5.0, "stare_s": 60.0}})
+                "instrument": {"name": "fluxgate magnetometer", "kind": "photon", "from_m": 1.0, "to_m": 1.0, "aperture_m": 0.01, "method": "magnetometer", "noise_density": 5e-12, "threshold_snr": 5.0, "stare_s": 60.0}})
     return out
 
 

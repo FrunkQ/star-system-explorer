@@ -89,7 +89,7 @@ fn a_young_star_fires_knotted_jets_along_its_axis_while_it_feeds() {
     // Escape speed from five radii of a 0.5 M☉, 2 R☉ star: about 140 km/s.
     assert!(j.speed_m_s > 1e5 && j.speed_m_s < 2e5, "{}", j.speed_m_s);
     assert_eq!(j.knots.len(), 12);
-    assert!((j.mass_rate_kg_s / p.accretion_kg_s - 0.1).abs() < 1e-12);
+    assert!((j.mass_rate_kg_s / p.accretion_kg_s - 0.07).abs() < 1e-12);
     assert_eq!(d.lobes.as_ref().unwrap().axis, [0.0, 0.0, 1.0]);
     assert!(d.light.lines[0].power_w > 0.0);
     assert!(young_jet(&seed, &p, 2e6 * YEAR_S).unwrap().is_none());

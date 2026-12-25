@@ -1654,7 +1654,7 @@ pub fn jet_profile(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> JetPr
         eddy_speed_m_s: vec![],
         rhines_scale_m: vec![],
         deformation_radius_m: vec![],
-        source: "Band winds of the S6 layout; Rhines width pi sqrt(2U/beta) with U the eddy speed (Rhines 1975; Gastine et al. 2014: the factor of 2 is not settled); deformation radius N H / f.".into(),
+        source: "Band winds of the S6 layout; Rhines width pi sqrt(2U/beta) with U the eddy speed (Rhines 1975; Gastine et al. 2014 take U from the whole flow, and find the factor of 2 not settled); deformation radius N H / f.".into(),
     };
     for w in e.windows(2) {
         let lat = 0.5 * (w[0] + w[1]);
