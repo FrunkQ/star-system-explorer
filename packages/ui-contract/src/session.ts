@@ -82,7 +82,7 @@ import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type 
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
 import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut, PRESENT_S } from "./present.ts";
-import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
+import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsNotAfter, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
@@ -2374,7 +2374,7 @@ export class Session implements ViewSession {
 
   async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: ask.at_s ?? 0 });
+    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 

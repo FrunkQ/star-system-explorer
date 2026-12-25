@@ -5,8 +5,21 @@ import { checkScreen, type ScreenDoc } from "../src/screen.ts";
 import { resolveParams, type ViewModule } from "../src/view.ts";
 import { subjectOf } from "../src/mark.ts";
 import { markerFor, type SymbologyDoc } from "../src/symbology.ts";
-import { secondsToYears, yearsToSeconds } from "../src/intent.ts";
+import { secondsNotAfter, secondsToYears, yearsToSeconds } from "../src/intent.ts";
 import { within } from "../src/seat.ts";
+
+test("a date sent as a plain number is never after the date itself, so an Undo dated the same finds what it made", () => {
+  const now = yearsToSeconds(13.787e9);
+  let rounded_up = 0;
+  for (let i = 0n; i < 500n; i++) {
+    const at = now + i * 7n;
+    const sent = BigInt(String(secondsNotAfter(at)));
+    assert.ok(sent <= at && at - sent < 128n, `${sent} for ${at}`);
+    if (BigInt(String(Number(at))) > at) rounded_up++;
+  }
+  assert.ok(rounded_up > 100, "plain rounding goes past the date about half the time");
+  assert.equal(secondsNotAfter(1000n), 1000);
+});
 
 test("bigint times are written as exact digits", () => {
   assert.equal(encodeRequest({ at_s: 145_477_536_000_000_000n, x: 1 }), '{"at_s":145477536000000000,"x":1}');

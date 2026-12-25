@@ -28,6 +28,8 @@ repeatable flat polygon surface with markings and lights - just like a ship comp
 
 - What is created must be dated as edits are (`editedAt`): the campaign's now, in whole seconds, can fall a minute later
   than the same moment held in years, and then the Undo that withdraws it finds nothing there.
+- Such a date passes 2^53 s, and a plain number rounds it, up about half the time. `createFrom` sends it with
+  `secondsNotAfter` (intent.ts), so the made thing is never dated after the Undo.
 - The parts pack is not in `session.stack().base`: read it through `readPartsFile()`.
 
 ## Not done
