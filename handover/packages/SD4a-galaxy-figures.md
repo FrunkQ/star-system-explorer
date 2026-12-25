@@ -17,7 +17,8 @@ galaxy. The figures for falling galaxies (orbits, tearing, marks, remains) were 
 - `Kernel::handle` puts the physics in force before it works out the call's date, so the date is read against the same
   present.
 - **The satellites' figures are written out in base-cosmology** (`sky.satellites`, `haloes.assembly`), same values. A test
-  holds them equal to what the code falls back on.
+  holds them equal to what the code falls back on. Two are left to the code, because the typed-numbers check takes
+  `slice_gyr` for ice and `seen_strength` for a material's strength: a time step and a test's yardstick, neither for a GM.
 - **`haloes.major_often`**, new, 1: how often galaxies of like size collide, times the simulations' rate. There was no
   single number for the thing people will ask for first.
 - **Nineteen named figures** in base-cosmology's `figures`, each with a unit and a usual range.

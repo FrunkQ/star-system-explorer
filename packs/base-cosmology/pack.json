@@ -103,7 +103,6 @@
        "radial_range": [0.3, 1.0],
        "steps_near_peri": 25.0,
        "step_range_gyr": [0.0001, 0.01],
-       "slice_gyr": 0.25,
        "table_points": 96,
        "table_kpc": [0.05, 2000.0],
        "strip_alpha": 1.0,
@@ -128,8 +127,7 @@
         "reach_scale_lengths": 0.4,
         "halo_disc_min": 2.0,
         "halo_disc_full": 8.0,
-        "seen_share_max": 0.0425,
-        "seen_strength": 0.25
+        "seen_share_max": 0.0425
        },
        "marks": {
         "warp": {"half": 0.05, "fades_gyr": 1.0},
