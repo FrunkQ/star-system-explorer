@@ -78,8 +78,8 @@ pub struct Now {
     pub falling_of: String,
     pub falling_mm_day: f64,
     pub visibility_km: f64,
-    /// Lightning flashes per km² per year at today's rate.
-    pub lightning_km2_yr: f64,
+    /// Lightning flashes per m² per second at today's rate.
+    pub flashes_m2_s: f64,
     pub in_the_air: Vec<InTheAir>,
 }
 
@@ -177,6 +177,7 @@ fn season_t(
 /// How far a storm is felt from its centre, km. A giant's storms are sized
 /// across, so half is all of it; elsewhere the storm's imprint on the ground
 /// is a bell curve (`formations::imprint`) and this is where half is left.
+// plumbing: the half width of the storm's own bell curve, which `formations::imprint` draws.
 pub fn reach_km(c: &Conditions, s: &WeatherSystem) -> f64 {
     if crate::giants::is_giant(c) {
         0.5 * s.size_km
@@ -310,7 +311,7 @@ pub fn place(
             .unwrap_or_default(),
         falling_mm_day: cell.precip_mm_day,
         visibility_km: report.visibility_km,
-        lightning_km2_yr: cell.lightning_km2_yr,
+        flashes_m2_s: crate::formations::flashes_m2_s(&cell),
         in_the_air: cell
             .aerosols
             .iter()

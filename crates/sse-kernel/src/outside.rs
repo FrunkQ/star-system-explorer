@@ -8,7 +8,6 @@
 
 use serde_json::{json, Value};
 use sse_core::cbor::Value as Fact;
-use sse_core::sheet::unit::BAR;
 use sse_sift::classify::AxisFit;
 use sse_sift::{Atlas, Subject};
 use std::collections::BTreeMap;
@@ -26,10 +25,11 @@ pub(crate) struct Spot<'a> {
 
 impl Spot<'_> {
     fn subject(&self) -> Subject {
-        let part = |g: &str| self.gases.get(g).copied().unwrap_or(0.0) * self.pressure_bar * BAR;
+        let (bar, _) = sse_core::quantity::parse_unit("bar").expect("the unit bar");
+        let part = |g: &str| self.gases.get(g).copied().unwrap_or(0.0) * self.pressure_bar * bar;
         let row = [
             ("planet.surface_temperature", self.temperature_k),
-            ("atmosphere.surface_pressure", self.pressure_bar * BAR),
+            ("atmosphere.surface_pressure", self.pressure_bar * bar),
             ("atmosphere.partial_pressure.o2", part("o2")),
             ("atmosphere.partial_pressure.co2", part("co2")),
             ("body.surface_gravity", self.gravity_m_s2),

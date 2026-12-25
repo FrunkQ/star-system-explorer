@@ -54,7 +54,7 @@ export interface PlaceWeather {
     falling_of: string;
     falling_mm_day: number;
     visibility_km: number;
-    lightning_km2_yr: number;
+    flashes_m2_s: number;
     in_the_air: { kind: string; optical_depth: number }[];
   };
   /** Absent on a player's copy until the game master shows it. */
@@ -207,7 +207,7 @@ const warmth = (k: number) => {
   return say(c + ZERO_C, "temperature", { class: "site" }, { sig: Math.max(1, String(Math.abs(c)).length), source: "typed" }).text;
 };
 const share = (x: number) => say(x, "share", undefined, { sig: 2, source: "typed" }).text;
-const DAY_S = 86_400;
+const DAY_S = constant("day");
 
 /**
  * A wait in the world's own days, or in plain hours and days where its day is longer than the wait or never ends.
@@ -233,7 +233,6 @@ export function fallingName(falling: string, of: string): string {
 const CLOUD_WORDS: Readonly<Record<string, string>> = { cap: "Cap cloud", deck: "Cloud deck" };
 const AIR_WORDS: Readonly<Record<string, string>> = { chromophore: "coloured haze", "titan-tholin": "tholin haze", spray: "sea spray" };
 
-const YEAR_S = 365.25 * DAY_S;
 /** Near enough to hear and to matter, km. */
 const NEAR_KM = 10;
 
@@ -265,9 +264,9 @@ function nowLines(p: PlaceWeather): WeatherLine[] {
     out.push({ id: "airborne", label: "In the air", says: words[0]!.toUpperCase() + words.slice(1), more: `Optical depth: ${airborne.map(([kind, tau]) => `${kind} ${sayNumber(tau, 2)}`).join(", ")}.` });
   }
   out.push({ id: "visibility", label: "You can see", says: length(n.visibility_km * 1000) });
-  const flashes = n.lightning_km2_yr * Math.PI * NEAR_KM * NEAR_KM;
+  const flashes = n.flashes_m2_s * Math.PI * (NEAR_KM * 1000) ** 2;
   // Rarer than one a day nearby is no weather to speak of.
-  if (flashes >= YEAR_S / DAY_S) out.push({ id: "lightning", label: "Lightning", says: `a flash within ${length(NEAR_KM * 1000)} about every ${say(YEAR_S / flashes, "time", undefined, { sig: 2, source: "typed" }).text}` });
+  if (flashes * DAY_S >= 1) out.push({ id: "lightning", label: "Lightning", says: `a flash within ${length(NEAR_KM * 1000)} about every ${say(1 / flashes, "time", undefined, { sig: 2, source: "typed" }).text}` });
   return out;
 }
 

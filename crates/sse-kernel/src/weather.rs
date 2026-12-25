@@ -142,6 +142,21 @@ pub(crate) fn weather(a: Ask) -> Out {
             Ok(())
         }
     };
+    // The sea at the site asked about: waves under this wind, and the tides.
+    let sea_here = |r: &sse_weather::Report| {
+        let cs = &block.settings.climate;
+        let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
+        let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
+        crate::sea::site(
+            &a.sheet,
+            cs,
+            &kept,
+            a.lat,
+            r.wind_km_h,
+            r.wind_from_deg,
+            body,
+        )
+    };
     let data = match a.want.as_str() {
         "climate" => {
             // The one climate (W7a), kept by key so a re-read reuses it.
@@ -275,20 +290,7 @@ pub(crate) fn weather(a: Ask) -> Out {
             rule_only("report")?;
             let r = block.report(&c, date, a.lat, a.lon, &pins, None);
             let mut out = to_json(&r);
-            // The sea at the site: waves under this wind, and the tides.
-            let cs = &block.settings.climate;
-            let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
-            let core = &*kept;
-            let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
-            if let Some(sea) = crate::sea::site(
-                &a.sheet,
-                cs,
-                core,
-                a.lat,
-                r.wind_km_h,
-                r.wind_from_deg,
-                body,
-            ) {
+            if let Some(sea) = sea_here(&r) {
                 out["sea"] = sea;
             }
             out
@@ -300,18 +302,7 @@ pub(crate) fn weather(a: Ask) -> Out {
             let mut out = to_json(&p);
             // Dry land has no sea state; ground nobody named might be either.
             if a.ground.is_none_or(|g| g.sea) {
-                let cs = &block.settings.climate;
-                let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
-                let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
-                if let Some(sea) = crate::sea::site(
-                    &a.sheet,
-                    cs,
-                    &kept,
-                    a.lat,
-                    r.wind_km_h,
-                    r.wind_from_deg,
-                    body,
-                ) {
+                if let Some(sea) = sea_here(&r) {
                     out["sea"] = sea;
                 }
             }

@@ -183,6 +183,7 @@ pub fn scatter(
 /// The share of a cell under today's patches of something the air carries that is no cloud (AD1, `blooms.rs`): the
 /// same carried field and the same threshold as the day's cloud, drawn from the thing's own name and riding the middle
 /// layer's wind. Averaged over the world it is `cover`. A world with no spin or no circulation wears it evenly.
+// plumbing: where the day's carried noise lies, thresholded so the mean stays the pack's cover.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn patch_cover(
     fs: &FormationSettings,

@@ -160,7 +160,7 @@ years crates/sse-trigger/src/intents.rs 21
 years crates/sse-weather/examples/regimes.rs 1
 years crates/sse-weather/src/circulation.rs 5
 years crates/sse-weather/src/contract.rs 3
-years crates/sse-weather/src/formations.rs 7
+years crates/sse-weather/src/formations.rs 5
 years crates/sse-weather/src/giants.rs 1
 years crates/sse-weather/src/hooks.rs 2
 years crates/sse-weather/src/rules.rs 2
