@@ -90,6 +90,7 @@ import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
 import { unpackTile, type SurfaceTile } from "./globe.ts";
+import { unpackLiving } from "./living.ts";
 import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
 import type { LookedAhead, SystemSpec } from "./fate.ts";
@@ -348,6 +349,8 @@ export interface ViewSession {
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
   groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }>;
+  /** VG2's living cover: what grows on a world's own ground, tile by tile, and what its plants look like. */
+  livingCover(ask: import("./living.ts").LivingCoverAsk): Promise<{ ok: true; living: import("./living.ts").LivingRead } | { ok: false; code: string; message: string }>;
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
   /**
    * A world's climate from its quick survey; with `places`, also its register's places for the planet map (the
@@ -1799,6 +1802,13 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads a world's ground" };
     const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) }, false, { lane: true });
     return r.type === "ground_read" ? { ok: true, ground: (r as unknown as { ground: GroundCharacterRead }).ground } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async livingCover(ask: import("./living.ts").LivingCoverAsk): Promise<{ ok: true; living: import("./living.ts").LivingRead } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads what grows on a world" };
+    // A picture's read, as the ground tiles it is laid on are.
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "read_living_cover", system: ask.system, body: ask.body, packed: true, tiles: ask.tiles as unknown as Json }, true)), true);
+    return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {

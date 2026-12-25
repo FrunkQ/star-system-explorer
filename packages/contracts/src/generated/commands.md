@@ -1515,6 +1515,25 @@ S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fix
 | `lon_deg` | number (degrees) | required |  |
 | `radius_km` | number (kilometres) | optional |  |
 
+## `read_living_cover`
+
+VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). Read only.
+
+- heavy, reads; needs seat; settling
+- Answers: `living_read`
+- Edge: a world's life as life_view (kept), then where land life lives a survey as survey_surface (kept) and one closed sum per kind of place on each tile (samples at the same height, wetness and latitude share one)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `tiles` | list of SurfaceTile | optional |  |
+| `packed` | true or false | optional |  |
+| `points` | list of list of number | optional |  |
+| `suppose` | true or false | optional |  |
+
 ## `read_ground_character`
 
 GU3's ground character (Site level): survey a world as `survey_surface` does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and read what its ground is like below the fact floor: for each of `tiles` (fact-floor keys or coarser), every sample's numbers (packed like `resolved_system`'s tiles unless `packed` is false); for each of `points` (`[lat_deg, lon_deg]`), the numbers in the read's own names with the tile sample they came from; and with `site`, the landform table's features placed below the fact floor within `radius_m` (default 2000) of it, from `min_size_m` (default 5) up. Read only.

@@ -4,13 +4,13 @@
 # Then run `python3 scripts/audit-old-shapes.py --shrink`. Never add a line.
 years crates/sse-atoms/src/test/heat.rs 6
 years crates/sse-climate/examples/bands.rs 2
-years crates/sse-climate/examples/water.rs 7
+years crates/sse-climate/examples/water.rs 5
 years crates/sse-climate/src/climate.rs 20
 years crates/sse-climate/src/exchange.rs 2
 years crates/sse-climate/src/forcing.rs 45
 years crates/sse-climate/src/ocean.rs 2
 years crates/sse-climate/src/settings.rs 8
-years crates/sse-climate/src/water.rs 28
+years crates/sse-climate/src/water.rs 26
 years crates/sse-core/src/time.rs 3
 years crates/sse-cosmos/src/assembly.rs 4
 years crates/sse-cosmos/src/birth.rs 6
@@ -95,7 +95,7 @@ years crates/sse-kernel/src/world_stack.rs 6
 years crates/sse-life/src/biosphere.rs 29
 years crates/sse-life/src/budget.rs 33
 years crates/sse-life/src/chemistry.rs 2
-years crates/sse-life/src/cover.rs 23
+years crates/sse-life/src/cover.rs 15
 years crates/sse-life/src/feedback.rs 88
 years crates/sse-life/src/gradients.rs 37
 years crates/sse-life/src/habitat.rs 5

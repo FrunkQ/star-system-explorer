@@ -255,6 +255,7 @@ export interface LandingGround {
   planDescent: import("./session.ts").ViewSession["planDescent"];
   surveyCaves?: import("./session.ts").ViewSession["surveyCaves"];
   groundCharacter?: import("./session.ts").ViewSession["groundCharacter"];
+  livingCover?: import("./session.ts").ViewSession["livingCover"];
 }
 
 /** The tide's height at a time from the kernel's tide raisers (each a range and a period), all in phase at time 0 (the phase is not on record; fudge register). */

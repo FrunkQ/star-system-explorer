@@ -209,6 +209,9 @@ impl Default for CoverParams {
     }
 }
 
+/// A watt held for a year, MJ.
+const YEAR_MJ: f64 = sse_core::sheet::YR_JULIAN * 1.0e-6;
+
 /// One region's inputs (the shared climate's water supply at the place,
 /// with light, gravity and air).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -217,13 +220,13 @@ pub struct CoverInput {
     pub t_k: f64,
     pub t_cold_k: f64,
     pub t_warm_k: f64,
-    /// Potential and actual evaporation, m a year.
-    pub pet_m_yr: f64,
-    pub evap_m_yr: f64,
-    /// Snow less melt, m a year (above zero a glacier grows).
-    pub ice_balance_m_yr: f64,
-    /// Photosynthetically active light at the ground, MJ m-2 yr-1.
-    pub par_mj_m2_yr: f64,
+    /// Potential and actual evaporation, metres of liquid a second.
+    pub pet_m_s: f64,
+    pub evap_m_s: f64,
+    /// Snow less melt, metres of liquid a second (above zero a glacier grows).
+    pub ice_balance_m_s: f64,
+    /// Photosynthetically active light at the ground, W m-2, the year's mean.
+    pub par_w_m2: f64,
     pub gravity_m_s2: f64,
     /// The oxygen fire ignition index relative to today's air (E3), 1 on
     /// Earth today, 0 with no free oxygen.
@@ -233,11 +236,11 @@ pub struct CoverInput {
 impl CoverInput {
     /// Moisture index: actual over potential evaporation (BIOME's α).
     pub fn alpha(&self) -> f64 {
-        if self.pet_m_yr <= 0.0 {
+        if self.pet_m_s <= 0.0 {
             // Nothing can evaporate: cold or dark, not dry.
             1.0
         } else {
-            (self.evap_m_yr / self.pet_m_yr).clamp(0.0, 1.0)
+            (self.evap_m_s / self.pet_m_s).clamp(0.0, 1.0)
         }
     }
 }
@@ -260,6 +263,13 @@ pub struct Cover {
     pub ice: bool,
 }
 
+impl Cover {
+    /// Fires in a year, for words.
+    pub fn fires_a_year(&self) -> f64 {
+        self.fire_per_yr
+    }
+}
+
 /// The label read off a cover.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Biome {
@@ -280,6 +290,20 @@ fn e_sat(t_k: f64) -> f64 {
 }
 
 impl CoverParams {
+    /// A pack's `life_cover`, else the settings written here.
+    pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        match stack
+            .iter()
+            .rev()
+            .find_map(|p| p.provides.other.get("life_cover"))
+        {
+            Some(v) => serde_json::to_value(v)
+                .and_then(serde_json::from_value)
+                .map_err(|e| format!("life_cover: {e}")),
+            None => Ok(CoverParams::default()),
+        }
+    }
+
     /// Share of the year above the growing base, for a sinusoidal year
     /// between the coldest and warmest season.
     pub fn season(&self, x: &CoverInput) -> f64 {
@@ -296,7 +320,7 @@ impl CoverParams {
     pub fn cover(&self, x: &CoverInput, fire: bool) -> Cover {
         let alpha = x.alpha();
         let season = self.season(x);
-        let ice = x.ice_balance_m_yr > 0.0;
+        let ice = x.ice_balance_m_s > 0.0;
         if ice || season <= 0.0 {
             return Cover {
                 alpha,
@@ -309,7 +333,7 @@ impl CoverParams {
         let wet = smooth((alpha - self.alpha_open) / (self.alpha_closed - self.alpha_open));
         let woody_potential = wet * warm;
         let ground = smooth(alpha / self.alpha_grass);
-        let light = self.lue_gc_mj * x.par_mj_m2_yr * season;
+        let light = self.lue_gc_mj * x.par_w_m2 * YEAR_MJ * season;
         let weather = (e_sat(x.t_warm_k) / e_sat(self.fire_ref_k)).min(1.0);
         let dry = 1.0 - alpha;
         let rate = |c: f64| {

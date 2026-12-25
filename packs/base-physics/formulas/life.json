@@ -1,0 +1,1218 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.life",
+ "about": "Living things that feed on light: what colour they take and the shapes that hold leaves up (VG1, VG4).",
+ "atoms": [
+  {
+   "id": "sse.life.pigment_band",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "lam"
+    },
+    {
+     "port": "centre",
+     "letter": "c0"
+    },
+    {
+     "port": "width",
+     "letter": "w"
+    },
+    {
+     "port": "peak",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "absorbed",
+     "letter": "A"
+    }
+   ],
+   "references": [
+    "Kiang, N. Y. et al. 2007, Spectral signatures of photosynthesis II, Astrobiology 7, 252. https://arxiv.org/abs/astro-ph/0701391"
+   ],
+   "shown": "A = s exp(−½((λ − λ₀) / w)²)",
+   "equation": {
+    "name": "How much light one band of a pigment takes",
+    "formula": "t = (lam - c0) / w\nA = s * exp(-t * t / 2)",
+    "inputs": {
+     "lam": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     },
+     "c0": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "middle of the band"
+     },
+     "w": {
+      "kind": "light.band_width",
+      "unit": "m",
+      "name": "width of the band"
+     },
+     "s": {
+      "kind": "life.absorbed_share",
+      "unit": "1",
+      "name": "share taken at the middle"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "life.absorbed_share",
+      "unit": "1",
+      "name": "share of the light the band takes"
+     }
+    },
+    "source": {
+     "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 252",
+     "url": "https://arxiv.org/abs/astro-ph/0701391",
+     "where": "pigments and the light at the ground"
+    },
+    "explain": {
+     "curious": "A pigment takes light best near a few wavelengths and less to either side; what it leaves is its colour.",
+     "science": "An absorption band as a Gaussian in wavelength. Bands add; the sum is held between 0 and 1 by the caller."
+    },
+    "examples": [
+     {
+      "lam": 4.5e-07,
+      "c0": 4.32e-07,
+      "w": 3e-08,
+      "s": 0.9,
+      "A": 0.7517431902701452
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.photon_spectrum",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "lam"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radiance",
+     "letter": "B"
+    },
+    {
+     "port": "photons",
+     "letter": "N"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "c": "sheet/c",
+    "k": "sheet/k_B"
+   },
+   "models": {
+    "dark": {
+     "value": 700.0,
+     "grade": "derived",
+     "source": "Past this the exponential is beyond what a number holds and the light is nothing"
+    }
+   },
+   "references": [
+    "Planck, M. 1901, Über das Gesetz der Energieverteilung im Normalspektrum, Annalen der Physik 309, 553. doi:10.1002/andp.19013090310",
+    "Kiang, N. Y. et al. 2007, Spectral signatures of photosynthesis II, Astrobiology 7, 252. https://arxiv.org/abs/astro-ph/0701391"
+   ],
+   "shown": "B = 2hc²/λ⁵ / (e^(hc/λkT) − 1), N = Bλ / hc",
+   "equation": {
+    "name": "The light a star's surface gives at one wavelength, as power and as photons",
+    "formula": "x = h * c / (lam * k * T)\nB = if x > dark then 0 * h * c * c / lam ^ 5 else 2 * h * c * c / lam ^ 5 / expm1(x)\nN = B * lam / (h * c)",
+    "inputs": {
+     "lam": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature of the star's surface"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann constant"
+     },
+     "dark": {
+      "kind": "model.dark_switch",
+      "unit": "1",
+      "name": "where the law is taken as dark"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "light.spectral_radiance",
+      "unit": "W m-3",
+      "name": "power given at this wavelength, per steradian"
+     },
+     "N": {
+      "kind": "light.photon_radiance",
+      "unit": "m-3 s-1",
+      "name": "photons given at this wavelength, per steradian"
+     }
+    },
+    "source": {
+     "text": "Planck, M. 1901, Annalen der Physik 309, 553",
+     "url": "https://doi.org/10.1002/andp.19013090310",
+     "where": "the radiation law"
+    },
+    "explain": {
+     "curious": "Living things count photons, not watts, and red photons are cheaper, so a star gives most of its photons at a longer wavelength than most of its power.",
+     "science": "Planck's law for a black body at the star's effective temperature, and the same divided by a photon's energy."
+    },
+    "examples": [
+     {
+      "lam": 6e-07,
+      "T": 6000.0,
+      "B": 28676391377692.91,
+      "N": 8.661617815906968e+31
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.stand_reflectance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "absorbed",
+     "letter": "a"
+    },
+    {
+     "port": "tissue",
+     "letter": "ti"
+    },
+    {
+     "port": "leaf_depth",
+     "letter": "d"
+    },
+    {
+     "port": "cuticle",
+     "letter": "cu"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reflectance",
+     "letter": "R"
+    }
+   ],
+   "references": [
+    "Meador, W. E. and Weaver, W. R. 1980, Two-stream approximations to radiative transfer in planetary atmospheres, J. Atmos. Sci. 37, 630. doi:10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2",
+    "Terashima, I. et al. 2009, Green light drives leaf photosynthesis more efficiently than red light in strong white light, Plant and Cell Physiology 50, 684. doi:10.1093/pcp/pcp034"
+   ],
+   "shown": "ω = (1 − t) e^(−da), R = c + (1 − c)(1 − √(1 − ω)) / (1 + √(1 − ω))",
+   "equation": {
+    "name": "The light a deep stand of leaves sends back",
+    "formula": "o = (1 - ti) * exp(-d * a)\ns = sqrt(max(1 - o, 0))\nR = cu + (1 - cu) * (1 - s) / (1 + s)",
+    "inputs": {
+     "a": {
+      "kind": "life.absorbed_share",
+      "unit": "1",
+      "name": "share of the light the pigment takes",
+      "valid": [
+       0,
+       1
+      ]
+     },
+     "ti": {
+      "kind": "life.tissue_share",
+      "unit": "1",
+      "name": "share the bare tissue takes",
+      "valid": [
+       0,
+       1
+      ]
+     },
+     "d": {
+      "kind": "life.leaf_depth",
+      "unit": "1",
+      "name": "optical depth of a leaf where its pigment takes everything"
+     },
+     "cu": {
+      "kind": "life.cuticle_share",
+      "unit": "1",
+      "name": "share the leaf's surface turns back at once",
+      "valid": [
+       0,
+       1
+      ]
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "life.stand_reflectance",
+      "unit": "1",
+      "name": "share of the light the stand sends back"
+     }
+    },
+    "source": {
+     "text": "Meador, W. E. and Weaver, W. R. 1980, J. Atmos. Sci. 37, 630",
+     "url": "https://doi.org/10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2",
+     "where": "the deep-layer limit"
+    },
+    "explain": {
+     "curious": "Light folds back and forth inside a leaf and between leaves, so a forest is darker and purer in colour than one leaf held up to the sky.",
+     "science": "The deep-layer limit of the two-stream equations for isotropic scattering, with a leaf's single-scattering albedo from its pigment and tissue, under a clear surface reflection."
+    },
+    "examples": [
+     {
+      "a": 0.5,
+      "ti": 0.25,
+      "d": 16.0,
+      "cu": 0.028,
+      "R": 0.028061145756220686
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.photon_harm",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "lam"
+    },
+    {
+     "port": "reaction_centre",
+     "letter": "r"
+    },
+    {
+     "port": "damage",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "harm",
+     "letter": "E"
+    }
+   ],
+   "models": {
+    "n": {
+     "value": 2.0,
+     "grade": "assumed",
+     "source": "How much more a bond-breaking photon costs: a choice, fudge VG1-pressures"
+    }
+   },
+   "references": [
+    "Kiang, N. Y. et al. 2007, Spectral signatures of photosynthesis II, Astrobiology 7, 252. https://arxiv.org/abs/astro-ph/0701391"
+   ],
+   "shown": "E = max(λ_r/λ − 1, 0) + 2 max(λ_d/λ − 1, 0)",
+   "equation": {
+    "name": "What a photon's spare energy costs a light-feeder",
+    "formula": "E = max(r / lam - 1, 0) + n * max(b / lam - 1, 0)",
+    "inputs": {
+     "lam": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     },
+     "r": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength the reaction centre works at"
+     },
+     "b": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength below which a photon breaks bonds"
+     },
+     "n": {
+      "kind": "model.harm_weight",
+      "unit": "1",
+      "name": "weight of the bond-breaking part"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "life.photon_harm",
+      "unit": "1",
+      "name": "spare energy over the energy used"
+     }
+    },
+    "source": {
+     "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 252",
+     "url": "https://arxiv.org/abs/astro-ph/0701391",
+     "where": "pigments and the light at the ground"
+    },
+    "explain": {
+     "curious": "A blue photon carries more than a leaf can use. The rest is heat, and past the violet it breaks things.",
+     "science": "A photon's energy goes as one over its wavelength: the excess over the reaction centre's own, with the excess over the bond-breaking energy counted twice. The weight is a choice (fudge VG1-pressures)."
+    },
+    "examples": [
+     {
+      "lam": 3.5e-07,
+      "r": 7e-07,
+      "b": 4e-07,
+      "E": 1.2857142857142856
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.light_slope",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "photons_below",
+     "letter": "a"
+    },
+    {
+     "port": "photons_above",
+     "letter": "b"
+    },
+    {
+     "port": "apart",
+     "letter": "dl"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "slope",
+     "letter": "S"
+    }
+   ],
+   "models": {
+    "least": {
+     "value": 1e-21,
+     "grade": "derived",
+     "source": "A floor far below any light, so the dark has a slope of nothing"
+    }
+   },
+   "references": [
+    "Arp, T. B. et al. 2020, Quieting a noisy antenna reproduces photosynthetic light-harvesting spectra, Science 368, 1490. doi:10.1126/science.aba6630"
+   ],
+   "shown": "S = |ln(N₂ / N₁)| / Δλ",
+   "equation": {
+    "name": "How steeply the light changes with wavelength",
+    "formula": "S = abs(ln(max(b, least) / max(a, least))) / dl",
+    "inputs": {
+     "a": {
+      "kind": "light.photon_flux_per_wavelength",
+      "unit": "m-3 s-1",
+      "name": "photons just below this wavelength"
+     },
+     "b": {
+      "kind": "light.photon_flux_per_wavelength",
+      "unit": "m-3 s-1",
+      "name": "photons just above it"
+     },
+     "dl": {
+      "kind": "light.wavelength_step",
+      "unit": "m",
+      "name": "how far apart the two are"
+     },
+     "least": {
+      "kind": "light.photon_flux_per_wavelength",
+      "unit": "m-3 s-1",
+      "name": "the least light counted"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "light.log_slope",
+      "unit": "m-1",
+      "name": "steepness of the light"
+     }
+    },
+    "source": {
+     "text": "Arp, T. B. et al. 2020, Science 368, 1490",
+     "url": "https://doi.org/10.1126/science.aba6630",
+     "where": "absorption on the flanks of the spectrum"
+    },
+    "explain": {
+     "curious": "Taking light from the steep side of the spectrum rather than its top gives a steadier supply when clouds and leaves flicker over.",
+     "science": "The size of the logarithmic slope of the photon flux between two wavelengths, the quantity Arp et al. match pigments to."
+    },
+    "examples": [
+     {
+      "a": 1e+27,
+      "b": 2e+27,
+      "dl": 2e-08,
+      "S": 34657359.02799726
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.pigment_score",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "absorbed",
+     "letter": "Na"
+    },
+    {
+     "port": "saturation",
+     "letter": "Ns"
+    },
+    {
+     "port": "harm",
+     "letter": "e"
+    },
+    {
+     "port": "flank",
+     "letter": "f"
+    },
+    {
+     "port": "harm_scale",
+     "letter": "ds"
+    },
+    {
+     "port": "capture_power",
+     "letter": "q"
+    },
+    {
+     "port": "protection_power",
+     "letter": "p"
+    },
+    {
+     "port": "steadiness_power",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "capture",
+     "letter": "Q"
+    },
+    {
+     "port": "protection",
+     "letter": "P"
+    },
+    {
+     "port": "score",
+     "letter": "F"
+    }
+   ],
+   "models": {
+    "tiny": {
+     "value": 1e-12,
+     "grade": "derived",
+     "source": "Keeps a power of nothing finite"
+    }
+   },
+   "references": [
+    "Kiang, N. Y. et al. 2007, Spectral signatures of photosynthesis II, Astrobiology 7, 252. https://arxiv.org/abs/astro-ph/0701391",
+    "Arp, T. B. et al. 2020, Quieting a noisy antenna reproduces photosynthetic light-harvesting spectra, Science 368, 1490. doi:10.1126/science.aba6630"
+   ],
+   "shown": "F = (1 − e^(−l))^q (1 / (1 + l(1 + e)d))^p f^z",
+   "equation": {
+    "name": "How well a pigment does under a light",
+    "formula": "l = Na / Ns\nQ = 1 - exp(-l)\nP = 1 / (1 + l * (1 + e) * ds)\nF = max(Q, tiny) ^ q * max(P, tiny) ^ p * max(f, tiny) ^ z",
+    "inputs": {
+     "Na": {
+      "kind": "life.photon_flux",
+      "unit": "m-2 s-1",
+      "name": "photons the pigment takes"
+     },
+     "Ns": {
+      "kind": "life.photon_flux",
+      "unit": "m-2 s-1",
+      "name": "photons at which its machinery is busy"
+     },
+     "e": {
+      "kind": "life.photon_harm",
+      "unit": "1",
+      "name": "mean spare energy of the photons taken"
+     },
+     "f": {
+      "kind": "life.flank",
+      "unit": "1",
+      "name": "steepness of the light where it takes it, over the mean"
+     },
+     "ds": {
+      "kind": "life.harm_scale",
+      "unit": "1",
+      "name": "how much harm counts"
+     },
+     "q": {
+      "kind": "life.pressure_power",
+      "unit": "1",
+      "name": "weight of capture"
+     },
+     "p": {
+      "kind": "life.pressure_power",
+      "unit": "1",
+      "name": "weight of protection"
+     },
+     "z": {
+      "kind": "life.pressure_power",
+      "unit": "1",
+      "name": "weight of steadiness"
+     },
+     "tiny": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least a pressure counts as"
+     }
+    },
+    "outputs": {
+     "Q": {
+      "kind": "life.capture",
+      "unit": "1",
+      "name": "how full its machinery runs"
+     },
+     "P": {
+      "kind": "life.protection",
+      "unit": "1",
+      "name": "how little the light harms it"
+     },
+     "F": {
+      "kind": "life.pigment_score",
+      "unit": "1",
+      "name": "how well it does"
+     }
+    },
+    "source": {
+     "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 252",
+     "url": "https://arxiv.org/abs/astro-ph/0701391",
+     "where": "pigments and the light at the ground"
+    },
+    "explain": {
+     "curious": "Under a dim sky the pigment that takes everything wins. Under a bright one every pigment has enough, and what counts is not being burned.",
+     "science": "Three pressures multiplied, so one that does not bite switches itself off: capture that saturates, protection against the photons past what can be used, and steadiness from the flanks of the spectrum. Weights are choices (fudge VG1-pressures)."
+    },
+    "examples": [
+     {
+      "Na": 3e+20,
+      "Ns": 3e+20,
+      "e": 0.5,
+      "f": 1.2,
+      "ds": 1.0,
+      "q": 1.0,
+      "p": 0.5,
+      "z": 0.5,
+      "Q": 0.6321205588285577,
+      "P": 0.4,
+      "F": 0.4379459697599573
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.pigment_chance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "score",
+     "letter": "F"
+    },
+    {
+     "port": "best",
+     "letter": "B"
+    },
+    {
+     "port": "viability",
+     "letter": "v"
+    },
+    {
+     "port": "sharpness",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weight",
+     "letter": "W"
+    }
+   ],
+   "references": [
+    "Kiang, N. Y. et al. 2007, Spectral signatures of photosynthesis II, Astrobiology 7, 252. https://arxiv.org/abs/astro-ph/0701391"
+   ],
+   "shown": "W = (F / F_best)ⁿ where F ≥ v F_best",
+   "equation": {
+    "name": "The chance a line of life settles on a pigment",
+    "formula": "W = if F >= B * v then (F / B) ^ n else 0",
+    "inputs": {
+     "F": {
+      "kind": "life.pigment_score",
+      "unit": "1",
+      "name": "how well it does"
+     },
+     "B": {
+      "kind": "life.pigment_score",
+      "unit": "1",
+      "name": "how well the best does here"
+     },
+     "v": {
+      "kind": "life.viability",
+      "unit": "1",
+      "name": "share of the best that can still win",
+      "valid": [
+       0,
+       1
+      ]
+     },
+     "n": {
+      "kind": "life.sharpness",
+      "unit": "1",
+      "name": "how strongly the best is favoured"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "life.pigment_weight",
+      "unit": "1",
+      "name": "its weight in the draw"
+     }
+    },
+    "source": {
+     "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 252",
+     "url": "https://arxiv.org/abs/astro-ph/0701391",
+     "where": "pigments and the light at the ground"
+    },
+    "explain": {
+     "curious": "Evolution keeps what works, not only what works best, so two worlds under the same star can wear different colours.",
+     "science": "Pigments scoring within a share of the best can win, weighted by a power of the score ratio. A rule of choice, not a measured law (fudge VG1-pressures)."
+    },
+    "examples": [
+     {
+      "F": 0.4,
+      "B": 0.5,
+      "v": 0.6,
+      "n": 6.0,
+      "W": 0.2621440000000001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.stem_width",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height",
+     "letter": "H"
+    },
+    {
+     "port": "crown_width",
+     "letter": "w"
+    },
+    {
+     "port": "crown_depth",
+     "letter": "d"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "air_density",
+     "letter": "ra"
+    },
+    {
+     "port": "wind",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "diameter",
+     "letter": "D"
+    }
+   ],
+   "models": {
+    "n": {
+     "value": 0.792,
+     "grade": "derived",
+     "source": "McMahon 1973, after Greenhill 1881: a tapering column under its own weight"
+    },
+    "bs": {
+     "value": 0.45,
+     "grade": "assumed",
+     "source": "Trees measured stand at about a quarter of the height at which they buckle and crowded ones nearer it: fudge VG4-stem-and-leaf"
+    },
+    "Y": {
+     "value": 10000000000.0,
+     "grade": "measured",
+     "source": "About the stiffness of green wood, 10 GPa (McMahon 1973 uses about this ratio of stiffness to density)"
+    },
+    "rs": {
+     "value": 900.0,
+     "grade": "assumed",
+     "source": "Green wood, water and all: fudge VG4-stem-and-leaf"
+    },
+    "sb": {
+     "value": 50000000.0,
+     "grade": "assumed",
+     "source": "Green wood in bending, tens of megapascals: fudge VG4-stem-and-leaf"
+    },
+    "sf": {
+     "value": 5.0,
+     "grade": "assumed",
+     "source": "A storm over the mean wind: fudge VG4-stem-and-leaf"
+    },
+    "cd": {
+     "value": 0.3,
+     "grade": "assumed",
+     "source": "A crown that streams in the wind: fudge VG4-stem-and-leaf"
+    }
+   },
+   "references": [
+    "McMahon, T. 1973, Size and shape in biology, Science 179, 1201. doi:10.1126/science.179.4079.1201",
+    "Greenhill, A. G. 1881, Determination of the greatest height consistent with stability that a vertical pole or mast can be made, Proc. Cambridge Phil. Soc. 4, 65"
+   ],
+   "shown": "D = max((H / 0.792s)^(3/2) √(ρg / E), ∛(32 M / πσ))",
+   "equation": {
+    "name": "How thick a stem must be to stand",
+    "formula": "x = H / (n * bs)\nDb = x * sqrt(x * rs * g / Y)\nv = u * sf\nP = ra * v * v * cd * w * d / 4\nDs = cbrt(32 * P * max(H - d / 2, 0 * H) / (pi * sb))\nD = max(Db, Ds)",
+    "inputs": {
+     "H": {
+      "kind": "life.height",
+      "unit": "m",
+      "name": "height of the plant"
+     },
+     "w": {
+      "kind": "life.crown_width",
+      "unit": "m",
+      "name": "width of the crown"
+     },
+     "d": {
+      "kind": "life.crown_depth",
+      "unit": "m",
+      "name": "height of the crown from its lowest leaf"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the surface"
+     },
+     "ra": {
+      "kind": "atmosphere.density",
+      "unit": "kg m-3",
+      "name": "density of the air"
+     },
+     "u": {
+      "kind": "atmosphere.wind_speed",
+      "unit": "m s-1",
+      "name": "mean wind over land"
+     },
+     "n": {
+      "kind": "model.buckling_factor",
+      "unit": "1",
+      "name": "buckling factor of a column"
+     },
+     "bs": {
+      "kind": "model.buckling_share",
+      "unit": "1",
+      "name": "share of the buckling height grown to"
+     },
+     "Y": {
+      "kind": "life.stem_stiffness",
+      "unit": "Pa",
+      "name": "stiffness of the stem"
+     },
+     "rs": {
+      "kind": "life.stem_density",
+      "unit": "kg m-3",
+      "name": "density of the stem"
+     },
+     "sb": {
+      "kind": "life.stem_breaking_stress",
+      "unit": "Pa",
+      "name": "stress at which the stem snaps"
+     },
+     "sf": {
+      "kind": "model.storm_factor",
+      "unit": "1",
+      "name": "strong wind over the mean"
+     },
+     "cd": {
+      "kind": "model.crown_drag",
+      "unit": "1",
+      "name": "drag of the crown"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "life.stem_diameter",
+      "unit": "m",
+      "name": "width of the stem"
+     }
+    },
+    "source": {
+     "text": "McMahon, T. 1973, Science 179, 1201",
+     "url": "https://doi.org/10.1126/science.179.4079.1201",
+     "where": "a tree's height against its thickness"
+    },
+    "explain": {
+     "curious": "Double a tree's height and its trunk must grow nearly three times as thick, or it folds under itself. Heavy worlds grow stout stems, light ones wands, and thick windy air wants stout stems too.",
+     "science": "The larger of two widths. Buckling under its own weight: H = 0.792 (E / ρg)^⅓ D^⅔, with the plant standing at a share of the height at which it would buckle. Snapping in a storm: the crown's drag at its middle bends a round stem, which breaks at 32 M / (π D³)."
+    },
+    "examples": [
+     {
+      "H": 20.0,
+      "w": 8.0,
+      "d": 12.0,
+      "g": 5.0,
+      "ra": 1.2,
+      "u": 4.0,
+      "D": 0.28199714232862283
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.leaf_layers",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "photons",
+     "letter": "N"
+    },
+    {
+     "port": "least",
+     "letter": "m"
+    },
+    {
+     "port": "fade",
+     "letter": "k"
+    },
+    {
+     "port": "most",
+     "letter": "top"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "layers",
+     "letter": "n"
+    }
+   ],
+   "references": [
+    "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton University Press",
+    "Monsi, M. and Saeki, T. 2005, On the factor light in plant communities and its importance for matter production, Annals of Botany 95, 549 (a translation of the 1953 paper). doi:10.1093/aob/mci052"
+   ],
+   "shown": "n = ln(N / N_least) / k",
+   "equation": {
+    "name": "How many layers of leaves the light can feed",
+    "formula": "n = clamp(ln(max(N / m, 1)) / k, 1, top)",
+    "inputs": {
+     "N": {
+      "kind": "life.photon_flux",
+      "unit": "m-2 s-1",
+      "name": "photons at the ground at noon"
+     },
+     "m": {
+      "kind": "life.photon_flux",
+      "unit": "m-2 s-1",
+      "name": "least photons a leaf can live on"
+     },
+     "k": {
+      "kind": "life.fade_per_layer",
+      "unit": "1",
+      "name": "how fast light fades per layer"
+     },
+     "top": {
+      "kind": "life.layers_most",
+      "unit": "1",
+      "name": "most layers grown"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "life.leaf_layers",
+      "unit": "1",
+      "name": "layers of leaves"
+     }
+    },
+    "source": {
+     "text": "Monsi, M. and Saeki, T. 2005, Annals of Botany 95, 549",
+     "url": "https://doi.org/10.1093/aob/mci052",
+     "where": "light fading through leaf layers"
+    },
+    "explain": {
+     "curious": "Under a bright star leaves can live in the shade of other leaves, so plants stack them. Under a dim one they hold a single flat sheet.",
+     "science": "Light fades exponentially through leaf layers (Beer's law), so the layers it can feed go as the logarithm of the noon light over the least a leaf lives on."
+    },
+    "examples": [
+     {
+      "N": 6e+19,
+      "m": 6e+18,
+      "k": 0.5,
+      "top": 7.0,
+      "n": 4.605170185988092
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.crown_slimness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sun_height",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "slimness",
+     "letter": "s"
+    }
+   ],
+   "models": {
+    "low": {
+     "value": 0.05,
+     "grade": "derived",
+     "source": "Keeps a sun on the horizon finite; the bounds already hold there"
+    },
+    "lo": {
+     "value": 0.35,
+     "grade": "assumed",
+     "source": "The flattest crown: fudge VG4-kinds"
+    },
+    "hi": {
+     "value": 2.6,
+     "grade": "assumed",
+     "source": "The slimmest crown: fudge VG4-kinds"
+    }
+   },
+   "references": [
+    "Kuuluvainen, T. 1992, Tree architectures adapted to efficient light utilization, Oikos 65, 275. doi:10.2307/3545019"
+   ],
+   "shown": "s = cot(e)",
+   "equation": {
+    "name": "How tall a crown is for its width",
+    "formula": "s = clamp(cos(e) / max(sin(e), low), lo, hi)",
+    "inputs": {
+     "e": {
+      "kind": "light.sun_height",
+      "unit": "1",
+      "name": "height of the noon sun, in radians"
+     },
+     "low": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "least sine of the sun's height"
+     },
+     "lo": {
+      "kind": "model.crown_flattest",
+      "unit": "1",
+      "name": "flattest crown"
+     },
+     "hi": {
+      "kind": "model.crown_slimmest",
+      "unit": "1",
+      "name": "slimmest crown"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "life.crown_slimness",
+      "unit": "1",
+      "name": "height of the crown over its width"
+     }
+    },
+    "source": {
+     "text": "Kuuluvainen, T. 1992, Oikos 65, 275",
+     "url": "https://doi.org/10.2307/3545019",
+     "where": "crown shape against sun height"
+    },
+    "explain": {
+     "curious": "Where the sun stays low, a tall thin crown catches it side on. Under a high sun a broad one does better.",
+     "science": "The crown's height over its width follows the cotangent of the noon sun's height, held between a flat top and a spire. The bounds are choices (fudge VG4-kinds)."
+    },
+    "examples": [
+     {
+      "e": 1.0471975511965976,
+      "s": 0.577350269189626
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.leaf_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "moisture",
+     "letter": "w"
+    },
+    {
+     "port": "dry",
+     "letter": "a"
+    },
+    {
+     "port": "wet",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "length",
+     "letter": "l"
+    }
+   ],
+   "references": [
+    "Wright, I. J. et al. 2017, Global climatic drivers of leaf size, Science 357, 917. doi:10.1126/science.aal4760"
+   ],
+   "shown": "l = l_dry (l_wet / l_dry)^w",
+   "equation": {
+    "name": "How long a leaf is for how wet the ground is",
+    "formula": "l = a * (b / a) ^ clamp(w, 0, 1)",
+    "inputs": {
+     "w": {
+      "kind": "life.moisture",
+      "unit": "1",
+      "name": "how wet the ground is, 0 to 1"
+     },
+     "a": {
+      "kind": "life.leaf_length",
+      "unit": "m",
+      "name": "leaf length in the driest places"
+     },
+     "b": {
+      "kind": "life.leaf_length",
+      "unit": "m",
+      "name": "leaf length in the wettest places"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "life.leaf_length",
+      "unit": "m",
+      "name": "length of a leaf"
+     }
+    },
+    "source": {
+     "text": "Wright, I. J. et al. 2017, Science 357, 917",
+     "url": "https://doi.org/10.1126/science.aal4760",
+     "where": "leaf size against climate"
+    },
+    "explain": {
+     "curious": "Big leaves lose water and overheat, so they grow only where water is plentiful.",
+     "science": "Leaf length runs evenly in its logarithm from the dry end to the wet end. The ends are read off Earth's plants (fudge VG4-stem-and-leaf)."
+    },
+    "examples": [
+     {
+      "w": 0.5,
+      "a": 0.03,
+      "b": 0.6,
+      "l": 0.1341640786499874
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.life.low_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "height_one_g",
+     "letter": "h"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "H"
+    }
+   ],
+   "constants": {
+    "g0": "sheet/g0"
+   },
+   "models": {
+    "low": {
+     "value": 0.05,
+     "grade": "assumed",
+     "source": "The lightest pull the rule is read at: fudge VG4-kinds"
+    }
+   },
+   "references": [
+    "McMahon, T. 1973, Size and shape in biology, Science 179, 1201. doi:10.1126/science.179.4079.1201"
+   ],
+   "shown": "H = h / √(g / g₀)",
+   "equation": {
+    "name": "How tall the low plants stand",
+    "formula": "H = h / sqrt(max(g / g0, low))",
+    "inputs": {
+     "h": {
+      "kind": "life.height",
+      "unit": "m",
+      "name": "height under standard gravity"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the surface"
+     },
+     "g0": {
+      "kind": "constant.g0",
+      "unit": "m s-2",
+      "name": "standard gravity"
+     },
+     "low": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "lightest gravity read, in standard gravities"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "life.height",
+      "unit": "m",
+      "name": "height here"
+     }
+    },
+    "source": {
+     "text": "McMahon, T. 1973, Science 179, 1201",
+     "url": "https://doi.org/10.1126/science.179.4079.1201",
+     "where": "a tree's height against its thickness"
+    },
+    "explain": {
+     "curious": "Blades of grass bend under their own weight, so lighter worlds grow them longer.",
+     "science": "A blade of a given build droops at a length that falls as its weight grows; the square root is a middle course between a stem that keeps its shape and one that thickens to match (fudge VG4-kinds)."
+    },
+    "examples": [
+     {
+      "h": 0.5,
+      "g": 2.4516625,
+      "H": 1.0
+     }
+    ]
+   }
+  }
+ ]
+}

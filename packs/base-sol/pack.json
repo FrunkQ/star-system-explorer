@@ -509,6 +509,24 @@
          "unit": "heights",
          "src": "terrain-tiles",
          "note": "measured heights (AWS Terrain Tiles (ETOPO1 and GMTED2010 at globe scale), about 5 km) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
+        },
+        "life.pigment.mat": {
+         "v": "chlorophyll",
+         "unit": "pigment",
+         "src": "kiang2007",
+         "note": "the light-harvesting pigment of this lineage, as seen"
+        },
+        "life.pigment.flora": {
+         "v": "chlorophyll",
+         "unit": "pigment",
+         "src": "kiang2007",
+         "note": "the light-harvesting pigment of this lineage, as seen"
+        },
+        "life.pigment.second": {
+         "v": "chlorophyll",
+         "unit": "pigment",
+         "src": "kiang2007",
+         "note": "the light-harvesting pigment of this lineage, as seen"
         }
        }
       },
@@ -3151,6 +3169,12 @@
        "text": "Kaib, N. A. and Volk, K. 2022, Dynamical population of comet reservoirs, arXiv:2206.00010 (the Galactic tide sets the Oort cloud's outer limit near 1 to 2 × 10^5 au)",
        "status": "verified",
        "url": "https://arxiv.org/abs/2206.00010"
+      },
+      {
+       "id": "kiang2007",
+       "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 222 (Spectral signatures of photosynthesis I: review of Earth organisms)",
+       "status": "exists",
+       "url": "https://arxiv.org/abs/astro-ph/0701382"
       },
       {
        "id": "konopliv1998",

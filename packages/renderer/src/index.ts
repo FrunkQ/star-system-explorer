@@ -220,6 +220,8 @@ export type { LandformSolid, SolidLandform } from "./ground-standing.ts";
 // Surface stains hued from the data sheet's optics (TRUE4).
 export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRAIN_UM } from "./sheet-optics.ts";
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
+export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
+export type { LivingReader } from "./living-look.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).

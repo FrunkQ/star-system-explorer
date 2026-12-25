@@ -336,7 +336,7 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
     }
 }
 
-fn dir(lat: f64, lon: f64) -> [f64; 3] {
+pub(crate) fn dir(lat: f64, lon: f64) -> [f64; 3] {
     use sse_core::math as m;
     let (la, lo) = (lat.to_radians(), lon.to_radians());
     [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]

@@ -19,7 +19,9 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
+import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
+import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -68,6 +70,9 @@ export const sunVisOf = (light: GroundLight, p: N, n: N): N => (light.sunVis ? l
 export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bounce ? alb.mul(light.bounce(p, n)).mul(1 / Math.PI) : vec3(0, 0, 0));
 
 
+/** How far a carpet of crowns goes lighter and darker about its colour (fudge register, VG3-crown-shade). */
+const CARPET_DAPPLE = 1.3;
+
 export interface GroundFrame {
   look: "true" | "3d" | "wireframe";
   /** Wireframe's look (WF1): Vector adds the lines as light; the others draw them plain. */
@@ -83,16 +88,16 @@ export interface GroundFrame {
 
 export interface GroundGpu {
   readonly group: Group;
-  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks drawn as shapes. */
+  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks and plants drawn as shapes. */
   readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra, anisotropy = 1): GroundGpu {
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number; plants?: PlantReach } = { ...GROUND_MARCH.ultra, plants: PLANT_REACH.ultra }, anisotropy = 1): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -279,7 +284,16 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   };
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
-  group.add(rocks.group);
+  const plantReach = march.plants ?? PLANT_REACH.basic;
+  const plants = createPlantsGpu(light, plantReach);
+  // Rocks and plants together: what casts.
+  const casters = new Group();
+  casters.frustumCulled = false;
+  casters.add(rocks.group, plants.casters);
+  group.add(casters, plants.group);
+  // Where the wood stops being trees and lies on the ground as a carpet at its own height (VG3), m from the eye: over
+  // the last of the cards, or, where none are drawn, from near enough that the ground is never seen to rise.
+  const uCarpet = uniform(new Vector2(150, 400));
   // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
   const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
   // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
@@ -447,14 +461,18 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const hz = mix(h, parent, alpha).add(t0.z);
       // Place in the eye's frame, on the curve.
       const xy = placeAt(k, d);
-      const z: N = hz.sub(drop(xy));
+      const z0: N = hz.sub(drop(xy));
+      // The canopy's height over the ground, as the look carries it (ground-clipmap.ts `look`): lifted where no tree is drawn.
+      const luv = g.mul(t7.z).add(t7.xy).add(0.5).div(uN);
+      const canopy = max((texture(look, luv) as N).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
+      const z: N = z0.add(canopy);
       // The normal: the slope along the grid's two ways through the expansion's linear part, eased like the height.
       const J = P(k, 1);
       const ex = vec3(J.x, J.z, dhi);
       const ey = vec3(J.y, J.w, dhj);
       const nrm = normalize(cross(ex, ey));
       vNormal.assign(nrm);
-      vUv.assign(g.mul(t7.z).add(t7.xy).add(0.5).div(uN));
+      vUv.assign(luv);
       vDelta.assign(d);
       // Inside the finer level's square: collapse to its middle (triangles there have no area; see the fragment stage).
       const inner = d.x.greaterThan(t4.x.add(1)).and(d.x.lessThan(t4.z.sub(1))).and(d.y.greaterThan(t4.y.add(1))).and(d.y.lessThan(t4.w.sub(1)));
@@ -618,7 +636,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
       const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
         .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
-      const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      // A carpet of crowns: lit tops and the shade between them, evenly both ways about the wood's colour.
+      const crowns = min(max(lk.w.negate(), float(0)).div(6), float(1)).mul(smoothstep(uCarpet.x, uCarpet.y, length(p)));
+      const lumps = (size: number): N => {
+        const v: N = site.div(size);
+        const i: N = floor(v);
+        const f: N = fract(v);
+        const e = f.mul(f).mul(vec2(3, 3).sub(f.mul(2)));
+        const h = (a: number, b: number): N => {
+          const q: N = fract(vec3(i.x.add(a), i.y.add(b), i.x.add(a)).mul(vec3(0.1031, 0.103, 0.0973)));
+          const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
+          return fract(r.x.add(r.y).mul(r.z));
+        };
+        // Gone before a lump is smaller than a pixel, so a far wood does not shimmer.
+        const seen = float(1).sub(smoothstep(float(0.25), float(0.8), length(fwidth(v))));
+        return mix(mix(h(0, 0), h(1, 0), e.x), mix(h(0, 1), h(1, 1), e.x), e.y).sub(0.5).mul(seen);
+      };
+      const dapple = lumps(11).add(lumps(47).mul(0.6)).mul(crowns).mul(CARPET_DAPPLE);
+      const alb = lk.xyz.mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
@@ -643,7 +678,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   let lookVersion = -1;
   return {
     group,
-    casters: rocks.group,
+    casters,
     setStanding(m) {
       standing.set(m);
       standingRefined = -1;
@@ -757,6 +792,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
+      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius);
+      if (grown.far_m > 0) uCarpet.value.set(CARPET_FROM * grown.far_m, grown.far_m);
       // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
       if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {
         standingRefined = c.levels[0]!.version;
@@ -787,10 +824,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
       standing.place(f.eye, f.look === "true");
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy || grown.busy, standing: standing.triangles, plants: { ...grown, version: plants.version } };
     },
     dispose() {
       rocks.dispose();
+      plants.dispose();
       standing.dispose();
       rec0.dispose();
       rec1.dispose();

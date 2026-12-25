@@ -67,6 +67,8 @@ pub const FAMILIES: &[&str] = &[
     "web",
     // How sound travels in a world's own air (AS2).
     "sound",
+    // Living things that feed on light (VG1, VG4).
+    "life",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

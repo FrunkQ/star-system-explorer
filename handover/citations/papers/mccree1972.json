@@ -1,0 +1,1 @@
+{"key": "mccree1972", "citation": "McCree 1972", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-life/src/pigments_tests.rs"], "claims": ["// that light (McCree 1972), so 1000 W/m² gives about 2.1e21 of them"], "tier": 3}

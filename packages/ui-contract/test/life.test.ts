@@ -43,8 +43,9 @@ test("the five example worlds through life_view, drawn and read as designed", as
       assert.ok(web.links.some((l) => l.to === n.guild.id && !l.recycle), `${n.guild.plain_name} eats something`);
     }
     const et = scanTiers(earth.signatures);
-    // Under a Sun-like star land plants are green, yellow-green or red-brown, which drawn from the biosphere's key.
-    assert.match(et[0]!.lines[0]!, /green|red-brown/);
+    // Under a Sun-like star several pigments would do (VG1, sse-life pigments_tests.rs): which one this world's land
+    // plants drew is the biosphere's key's, so the words are held to name one of them, never which.
+    assert.match(et[0]!.lines[0]!, /^(green|orange|pink|blue|purple|olive|black|brown)\S* where life covers the land/);
     assert.match(et[1]!.lines.join(" "), /life candidate, confidence 99%/);
     assert.match(et[3]!.lines.join(" "), /fossils: abundant/);
     assert.match(carbonWords(7.98e16), /^8\.0 × 10¹⁶ g C\/yr$/);

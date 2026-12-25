@@ -185,6 +185,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/cosmic-web.md` | Build cosmic web view | the web cube in 3D and True, light from haloes (V9w follow-ups) |
 | `status/light.md` | Build light and nebulae | O, the light side of Y, MF6, MF7, MF9, ND2 |
 | `status/weather.md` | Build shared climate and weather | W, seas (colour, waves, whitecaps) |
+| `status/vegetation.md` | Build vegetation (25 Dec 2026) | VG: pigments, living cover, tint and canopy carpet, plant kinds, plants up close |
 | `status/rocky-clouds.md` | Make rocky-world clouds by stirring | RC: rocky worlds' cloud carried round their storms by the giants' folds, kernel and GPU |
 | `status/data-sheet.md` | Build the master matter data sheet | MP data waves, MP22, SOL, DM1, DM6, RK1, RK2, RK10, citation checks |
 | `status/renderer.md` | Build photoreal renderer | R, the drawing side of Y5 and MF14a, V14 |

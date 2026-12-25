@@ -11,7 +11,7 @@ import { grainAlbedo, indexAt, indexTableOf, layerReflectance, seenColour } from
 import { bandsOf, GROUND_BANDS_NM, type ReflectanceTable } from "./ground-optics.ts";
 import type { Prepared } from "./surface.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { bareColour } from "../../ui-contract/src/index.ts";
+import { bareColour, plantsLeave } from "../../ui-contract/src/index.ts";
 
 /**
  * A stain's grain size, µm, for a row whose optics are intrinsic (a film's or crystal's n and k): stains are fine
@@ -176,7 +176,7 @@ export function stainPrepared(p: Prepared, stains: readonly StainHue[]): Prepare
   for (const f of p.faces) {
     if (!f) continue;
     const n = f.s * f.s;
-    for (let k = 0; k < n; k++) if (f.cover[k] === 0) stainTexel(f.rgb, k * 3, ground, dustOf(f.tile, k), channelsOf(f.tile, k));
+    for (let k = 0; k < n; k++) if (f.cover[k] === 0) stainTexel(f.rgb, k * 3, ground, dustOf(f.tile, k), channelsOf(f.tile, k), plantsLeave(f.tile, k));
   }
   return p;
 }
@@ -218,7 +218,8 @@ export function stainShareAt(s: StainHue, dust = 1, at?: (channel: string) => nu
 /**
  * One sRGB texel at `o` stained in place by `ground` (from `groundStains`): its luminance kept and its hue moved, or,
  * for a stain with a measured reflectance, the stain's own reflectance mixed in by its share. `dust` is the sample's dust
- * mantle (PQ19): a stain the air lays on the dust fades toward its bare-rock share where the mantle is thin.
+ * mantle (PQ19): a stain the air lays on the dust fades toward its bare-rock share where the mantle is thin. `open` is
+ * the share of the ground no plant hides (ui-contract `plantsLeave`): a stain coats ground, not leaves.
  */
 export function stainTexel(
   rgb: Uint8Array | Uint8ClampedArray,
@@ -226,12 +227,13 @@ export function stainTexel(
   ground: readonly StainHue[],
   dust = 1,
   at?: (channel: string) => number,
+  open = 1,
 ): void {
   let c = [toLin(rgb[o]!), toLin(rgb[o + 1]!), toLin(rgb[o + 2]!)];
   const y = lum(c);
   for (const s of ground) {
     const own = s.reflectance;
-    const k = stainShareAt(s, dust, at);
+    const k = stainShareAt(s, dust, at) * open;
     c = c.map((v, j) => (1 - k) * v + k * (own ? own[j]! : y * s.hue[j]!));
   }
   rgb[o] = toByte(c[0]!);
