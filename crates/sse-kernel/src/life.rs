@@ -136,6 +136,26 @@ impl crate::Kernel {
         }
     }
 
+    /// What a world's record says its land's plants are (VG7).
+    pub(crate) fn plants_chosen(&self, body: &str) -> Result<sse_life::plants::Chosen, Response> {
+        let mut out = sse_life::plants::Chosen::default();
+        let (Some(u), Ok(a)) = (self.universe.as_ref(), body.parse::<Address>()) else {
+            return Ok(out);
+        };
+        let Some(sys) = system_of(&a) else {
+            return Ok(out);
+        };
+        let runs = u.runs.get(&sys.to_string());
+        let s = surface_settings();
+        let w = adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, runs, &s)?;
+        if let Some(f) = w.facts.get(&a) {
+            let said = |k: &str| f.get(k).and_then(adopt::as_text).map(str::to_string);
+            out.growth = said("life.plants.growth");
+            out.shapes = said("life.plants.shapes");
+        }
+        Ok(out)
+    }
+
     /// What the life suite reads of a world now, and its seed text.
     pub(crate) fn body_reading(
         &mut self,

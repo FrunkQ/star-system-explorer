@@ -10,6 +10,7 @@ Owner thread: "Build vegetation" (opened 25 Dec 2026).
 | VG4 kinds per world | done | same |
 | VG5 cards and shapes | done; frame time on a real graphics card owed | same |
 | VG6 plants that are not trees, by how unlike Earth a world is | in review | `packages/VG6-strange-plants.md` |
+| VG7 a world's plants set by hand: how thick, what shapes | in review | `packages/VG7-plants-set-by-hand.md` |
 
 Next, unowned: the climate's inland rain (Amazon, Congo, India dry); a catalogued world's life held to today's; wind
 sway. Life that evolves its own plants is 4.1.

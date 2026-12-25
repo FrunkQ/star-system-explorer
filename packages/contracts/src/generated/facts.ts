@@ -118,6 +118,8 @@ export const FACTS = {
   "life.obvious.colour": { shape: "text", stability: "settling", describes: "colour life gives the world" },
   "life.obvious.seasonal": { shape: "flag", stability: "settling", describes: "life shows seasons" },
   "life.past.traces": { shape: "list", stability: "settling", describes: "traces of past life" },
+  "life.plants.growth": { shape: "text", stability: "settling", describes: "how thickly the land's plants grow, where a maker sets it (thick, jungle); as the climate feeds them when absent" },
+  "life.plants.shapes": { shape: "text", stability: "settling", describes: "the body plans the land's plants take, by commas, where a maker sets them; drawn from the world's own physics when absent" },
   "life.present": { shape: "flag", stability: "settled", describes: "has life now" },
   "life.signature.candidate": { shape: "flag", stability: "settling", describes: "a biosignature candidate" },
   "life.signature.ch4": { shape: "number", unit: "1", stability: "settling", describes: "methane mole fraction behind the signature" },

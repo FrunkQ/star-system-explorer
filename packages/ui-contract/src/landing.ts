@@ -218,6 +218,8 @@ export interface LandingShow {
   weather?: import("./place-weather.ts").PlaceWeather | null;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
+  /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
+  plants?: string;
   world: LandingWorld;
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`

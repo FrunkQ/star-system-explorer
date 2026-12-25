@@ -2339,6 +2339,12 @@ fn picture_key(
     let mut h = sse_kept::Hashing::new("sse-kernel.picture");
     h.bytes(&atlas.0);
     h.value(v).expect("plain data");
+    // VG7: plants set by hand tint the ground seen from above too.
+    for (k, x) in facts.get(&b.address).into_iter().flatten() {
+        if k.starts_with("life.plants.") {
+            h.value(&(k, x)).expect("plain data");
+        }
+    }
     Some(h.finish().hex())
 }
 
