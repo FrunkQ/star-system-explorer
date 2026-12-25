@@ -218,6 +218,10 @@ pub enum State {
         /// `lat_deg`/`lon_deg` still say where it is.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         place: Option<String>,
+        /// It is a wreck there (CP2): what brought it down, in words. The
+        /// piece's own start is when. Absent: it stands as it was landed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wrecked: Option<String>,
     },
     Docked {
         to: String,
@@ -650,7 +654,7 @@ impl FlightLog {
                     None => blank("course", None, "on a planned course".into()),
                 }
             }
-            State::Landed { body, .. } => {
+            State::Landed { body, wrecked, .. } => {
                 let r = eph.body(body, t);
                 At {
                     kind: "landed".into(),
@@ -658,7 +662,10 @@ impl FlightLog {
                     v_m_s: r.map(|x| x.1),
                     with: Some(body.clone()),
                     mark: Some(p.mark),
-                    words: format!("on the ground on {body}"),
+                    words: match wrecked {
+                        Some(_) => format!("wrecked on the ground on {body}"),
+                        None => format!("on the ground on {body}"),
+                    },
                     progress: None,
                     at_pc: None,
                 }

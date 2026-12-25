@@ -77,6 +77,8 @@ export interface DescentPlan {
   air_at_site: { density_kg_m3: number; sound_m_s: number; gas: string | null };
   gravity_m_s2: number;
   hazards: DescentHazard[];
+  /** The deck it was asked to come down on, as asked. */
+  deck?: LandingDeck;
   /** landed, landed-on-a-bad-site, hard-landing, crash, burned-up, out-of-fuel, still-descending. */
   verdict: string;
   descent: {
@@ -180,6 +182,35 @@ export interface LandingPose {
   lamps?: boolean;
 }
 
+/** A thing's own model as a seat rebuilds it: a ship's numbers and needs with its design's style, or its build. */
+export interface BuiltFrom {
+  ship?: Json;
+  needs?: Json;
+  style?: string;
+  seed?: number;
+  overrides?: Json;
+  build?: Json;
+}
+
+/** Something built that stands on the ground near the site (GC1): a base, a pad, a parked ship or a wreck. */
+export interface LandingBuilt {
+  id: string;
+  name: string;
+  lat_deg: number;
+  lon_deg: number;
+  /** What brought it down, when it lies there a wreck. */
+  wrecked?: string;
+  model: BuiltFrom;
+}
+
+/** The deck a craft comes down on in place of the bare ground (GC2, kernel `plan_descent` `deck`). */
+export interface LandingDeck {
+  name: string;
+  rated_kg: number;
+  radius_m: number;
+  height_m: number;
+}
+
 /** One landing as the table watches it. */
 export interface LandingShow {
   system: string;
@@ -219,6 +250,8 @@ export interface LandingShow {
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   world: LandingWorld;
+  /** What stands on the ground round the site, for each seat to draw. */
+  built?: LandingBuilt[];
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the

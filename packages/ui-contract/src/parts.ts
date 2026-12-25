@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration" | "drive" | "store";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "deck" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration" | "drive" | "store";
 
 /** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
  * tests/formats/sse.part-1.json. Unknown fields are refused. */
@@ -89,8 +89,9 @@ export interface PartShape {
   /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node; open
    * trusswork between stages shows the stages through it; a flat panel lies across its carrier's axis, facing along
    * it, as four-wing arrays that face the Sun together do).
+   * `marking` is a landing pad's ring and H painted on the face it is clipped to.
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat";
+  look?: "capsule" | "port" | "open" | "flat" | "marking";
   /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
   sides?: number;
   /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the
@@ -404,7 +405,8 @@ export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number 
  * decoration and says so; a tank that cannot hold its stated volume; a port or hull point off the size standard (axial joints take their part's own diameter, and an adapter joins two that differ, as real stacks do). */
 export function partWarnings(p: Part, sizes: readonly PortSize[]): string[] {
   const out: string[] = [];
-  if (!Object.keys(p.figures).length && !p.advance) out.push(`${p.name} has no figures, so it is a decoration: the physics reads nothing from it.`);
+  // A part that says it is a decoration is one on purpose.
+  if (!Object.keys(p.figures).length && !p.advance && p.kind !== "decoration") out.push(`${p.name} has no figures, so it is a decoration: the physics reads nothing from it.`);
   const vol = p.figures.volume_m3?.v;
   const room = shapeVolume(p.shape);
   if (vol !== undefined && room > 0 && vol > room * 1.001) out.push(`${p.name} is said to hold ${vol} m3 but its shape holds ${Math.round(room * 10) / 10} m3.`);
@@ -444,7 +446,7 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Tanks and stages", kinds: ["tank", "stage"] },
   { label: "Drives", kinds: ["engine"] },
   { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
-  { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
+  { label: "Structure", kinds: ["truss", "deck", "legs", "shield", "wing", "decoration"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
   { label: "Weapons", kinds: ["weapon"] },
   { label: "Lights", kinds: ["light"] },

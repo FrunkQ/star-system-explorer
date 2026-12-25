@@ -201,6 +201,8 @@ export interface ClipmapSetup {
    * in the drawn ground's fragment stage, never in its heights: the solid's own surfaces fill the hole.
    */
   holes?: readonly Hole[];
+  /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
+  clear?: readonly { x: number; y: number; r: number }[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
 }
@@ -516,7 +518,7 @@ export class GroundClipmap {
       age = t.surface_age_myr[a] ?? 0;
       plants = plantsAt(t, a);
       const lv = t.living;
-      if (this.plants && lv) {
+      if (this.plants && lv && !(s.clear?.length && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) {
         canopy = lv.canopy_dm[a]! / 10;
         this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(canopy * 2))], q * 4);
         canopy *= lv.closure[a]! / 255;
@@ -749,11 +751,16 @@ export class GroundClipmap {
   rocksIn(x0: number, y0: number, x1: number, y1: number, classes: readonly number[] = this.rockClasses): Rock[] {
     const all = rocksIn(this.s.seed, this.face, classes, this.s.spacing_m, x0, y0, x1, y1, this.cellAt);
     const cut = this.s.cut;
-    if (!cut) return all;
+    if (!cut && !this.s.clear?.length) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
-      return !(cut.at(x, y) > 0);
+      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
     });
+  }
+
+  /** Is this spot (and `more` metres round it) on ground cleared for something built? */
+  cleared(x: number, y: number, more = 0): boolean {
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */
@@ -887,7 +894,7 @@ export class GroundClipmap {
       if (dist > per_m * r.d) continue;
       const x = lx + eye_x;
       const y = ly + eye_y;
-      if (cut && cut.at(x, y) > 0) continue;
+      if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
       const k = this.levelAtNode(r.px, r.py);
       if (k < 0) continue;
       const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));

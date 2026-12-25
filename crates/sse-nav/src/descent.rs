@@ -166,6 +166,60 @@ pub fn level(value: f64, limit: f64) -> &'static str {
     }
 }
 
+/// A deck to come down on in place of the bare ground (GC2): a built thing's
+/// flat top, as its part states it. The screen reads it from the design that
+/// stands there; the verdict on it is worked out here.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deck {
+    pub name: String,
+    /// The heaviest craft it is built for, kg, weighed at one standard gravity
+    /// (its maker's figure, with the allowance for a hard set-down in it).
+    pub rated_kg: f64,
+    /// From its middle to its nearest edge, m.
+    pub radius_m: f64,
+    /// Its top above the ground it stands on, m.
+    #[serde(default)]
+    pub height_m: f64,
+}
+
+impl Deck {
+    pub fn check(&self) -> Result<(), String> {
+        let ok = |v: f64| v.is_finite() && v > 0.0;
+        if !ok(self.rated_kg) || !ok(self.radius_m) {
+            return Err("deck: rated_kg and radius_m are above zero".into());
+        }
+        if !(self.height_m.is_finite() && (0.0..=1.0e3).contains(&self.height_m)) {
+            return Err("deck: height_m is 0 to 1000".into());
+        }
+        Ok(())
+    }
+
+    /// The deck's hazards for a craft of this mass on a world of this gravity.
+    pub fn hazards(&self, mass_kg: f64, gravity_m_s2: f64) -> Vec<Hazard> {
+        let h = |kind: &str, lv: &str, why: String| Hazard {
+            kind: kind.into(),
+            level: lv.into(),
+            source: "deck".into(),
+            why,
+        };
+        // plumbing: the craft's weight here, said as a mass at one standard gravity, the unit the deck is rated in.
+        let weighs = mass_kg * gravity_m_s2 / crate::G0;
+        vec![
+            h("slope", "ok", format!("the deck of {} is level", self.name)),
+            h(
+                "strength",
+                level(weighs, self.rated_kg),
+                format!(
+                    "the craft weighs {:.1} t (at one Earth gravity) here, the deck takes {:.0} t",
+                    weighs / 1000.0,
+                    self.rated_kg / 1000.0
+                ),
+            ),
+        ]
+    }
+}
+
 /// The descent's own hazards.
 pub fn hazards(v: &Lander, o: &DescentOutcome) -> Vec<Hazard> {
     let h = |kind: &str, value: f64, limit: f64, why: String| Hazard {

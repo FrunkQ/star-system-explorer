@@ -11,7 +11,7 @@
   import { untrack } from "svelte";
   import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
+  import { legOfCourse, poisFromPlaces, type PointOfInterest, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
   import FlightComputer from "./FlightComputer.svelte";
   import PlaceChooser from "./PlaceChooser.svelte";
@@ -364,9 +364,24 @@
       .filter((x) => x.parent === to && (x.kind === "station" || x.kind === "construct" || x.kind === "ship"))
       .map((x) => ({ kind: "construct" as const, id: x.address, name: x.label, ...(x.orbit?.r_m ? { r_m: Math.hypot(...x.orbit.r_m) } : {}) })),
   );
+  // The places marked by hand on the two worlds in question (CP1): a pad, a base, a wreck, each a place to fly to.
+  let sitesOf = $state.raw<PointOfInterest[]>([]);
+  $effect(() => {
+    void ctx.workspace.revision;
+    const worlds = [to, moving ? moveWorld : null].filter((w): w is string => !!w && !w.startsWith("belt:"));
+    const system = scene.system;
+    if (!gm || !worlds.length || !(computerOn || moving)) return void (sitesOf = []);
+    let live = true;
+    void ctx.session.resolvedSystem(system).then((r) => {
+      if (live) sitesOf = r.ok ? [...new Set(worlds)].flatMap((w) => poisFromPlaces(r.result.facts as Record<string, Record<string, Json>>, w)) : [];
+    });
+    return () => (live = false);
+  });
+  const siteSpots = $derived(new Map(sitesOf.map((p) => [p.address!, { lat_deg: p.lat_deg, lon_deg: p.lon_deg }])));
+  const sitesKnown = (world: string) => sitesOf.filter((p) => p.address!.startsWith(`${world}/`)).map((p) => ({ kind: "site" as const, id: p.address!, name: p.name ?? p.kind }));
   // The place list words each place from the course the computer recommends for the same wishes (the dials below it).
   let dials = $state.raw<FlightDials>({ fuel_share: 0.5, risk: "some" });
-  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known, dials, ...departAsk } : null);
+  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known: [...known, ...sitesKnown(to)], dials, ...departAsk } : null);
   function pickPlace(p: PlaceRow) {
     place = p;
     aim = p.default_aim;
@@ -411,11 +426,11 @@
     moveWho = moveWho || moveChoices[0]?.construct || "";
     moveWorld = moveWorld ?? (to || from || null);
   }
-  const moveAsk = $derived(moving && moveWorld && where && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: moveWorld, known: [], ...departAsk } : null);
+  const moveAsk = $derived(moving && moveWorld && where && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: moveWorld, known: sitesKnown(moveWorld), ...departAsk } : null);
   const purpose = $derived<"to" | "stop" | "move">(moving ? "move" : addingStop ? "stop" : "to");
   /** GM only: Move (TV10): put a construct at a place at once, not flown; the log says so. */
   async function moveShip(p: PlaceRow) {
-    const state = moveState(p, nowS);
+    const state = moveState(p, nowS, siteSpots);
     const who = moving && moveWho ? moveWho : party?.ship;
     if (!who || !gm || !state || !ctx.session.changeFlight) return;
     const r = await ctx.session.changeFlight({ construct: who, change: "move", when_s: nowS, to: state, at_s: nowS, ...(where ?? {}) });
@@ -579,6 +594,7 @@
       map={picture === "map"}
       world={purpose === "move" ? moveWorld : to || null}
       worldName={nameOf((purpose === "move" ? moveWorld : to) ?? "")}
+      sites={siteSpots}
       placesAsk={purpose === "move" ? moveAsk : !live && computerOn ? placesAsk : null}
       picked={purpose === "move" ? null : placeKey}
       course={purpose !== "move" && computerOn && !live ? (shownCourse?.track ?? null) : null}

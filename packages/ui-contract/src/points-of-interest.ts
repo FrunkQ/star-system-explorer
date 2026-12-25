@@ -41,7 +41,7 @@ export interface PointOfInterest {
 }
 
 /** What a hand-made place may be (its `feature.kind`); the first is the default. Free text is accepted too. */
-export const PLACE_KINDS = ["site", "city", "settlement", "base", "landing", "ruin", "anomaly"] as const;
+export const PLACE_KINDS = ["site", "city", "settlement", "base", "landing", "ruin", "wreck", "anomaly"] as const;
 
 /** A world's hand-made places, from its system read's facts (`resolved_system` facts by address). */
 export function poisFromPlaces(facts: Readonly<Record<string, Readonly<Record<string, Json>>>>, body: string): PointOfInterest[] {

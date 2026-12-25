@@ -2602,7 +2602,7 @@
   async function undo(back: boolean) {
     if (!session) return;
     const r = await (back ? undoEdit(session, ws) : redoEdit(session, ws));
-    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : "Could not change it back.";
+    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : `Could not change it back${r.status === "refused" ? `: ${r.reason}` : r.status === "error" ? `: ${r.message}` : ""}.`;
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
@@ -2781,12 +2781,15 @@
     constructAt = p;
     constructDialog?.showModal();
   }
-  function openAddConstruct(at?: string) {
+  function openAddConstruct(at?: string, ground?: { lat_deg: number; lon_deg: number }) {
     const star = primaryOf(scene);
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     // Where it goes is the command's to say (round the world selected, else the star): `at` is that world, or none.
     const sel = at ? scene.subjects.find((x) => x.address === at) : undefined;
-    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
+    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") {
+      const p = constructPlaceAt(sel);
+      return showConstruct(ground && p.around === "world" ? { ...p, ground } : p);
+    }
     const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
@@ -2804,7 +2807,8 @@
   function constructAdded(address: string, words: string) {
     constructDialog?.close();
     clipNote = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
-    ws.select(address);
+    // Put down from the ground, it stands there in front of them: the ground stays open.
+    if (ws.screen !== "surface") ws.select(address);
   }
   async function addClip(clip: Clip, words: string): Promise<string | null> {
     if (!session || !addFor) return "The chart is not ready.";
@@ -3121,7 +3125,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);

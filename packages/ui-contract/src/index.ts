@@ -186,7 +186,7 @@ export type { PartyShip } from "./party.ts";
 export { campaignSecond, flightClock, flightOf, tanksLeft, voyageLegs, voyageEnd_s, flightNow, nextStopLeg, stageWords, placeAt, flyParty, partyFlying, type FlightDoor, type ChartedLeg } from "./flight.ts";
 export { spanWords, daySpanWords, whenWords } from "./span.ts";
 export type { Flight, FlightLeg, FlightEnd, FlightNow, Stage } from "./flight.ts";
-export { placesInOrder, verdictWord, moveState, legOfCourse, stripGeometry, pathGeometry, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
+export { placesInOrder, verdictWord, moveState, type SiteSpots, legOfCourse, stripGeometry, pathGeometry, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
 export type { PlaceRow, PlacesFound, FlightNowRead } from "./flight-computer.ts";
 export { arrivalOffer, arrivalReveal } from "./arrival.ts";
 export type { ArrivalOffer } from "./arrival.ts";
@@ -239,8 +239,8 @@ export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
-export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, constructUnder, parkPiece, placeWords } from "./by-hand.ts";
-export type { MapLayoutFrame, StarStart, ConstructPlace } from "./by-hand.ts";
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
+export type { MapLayoutFrame, StarStart, ConstructPlace, GroundSpot, MadeFrom } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";
@@ -341,7 +341,9 @@ export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } f
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
-export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
+export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, packDesigns, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { ShipSums, ShipSumsAsk, ShipStateSums, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";
+export { PARTS_PACK, readPartsFile, type PartsFile } from "./built-in-designs.ts";
+export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";

@@ -10,6 +10,16 @@ use sse_op_table::OpTable;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
+/// A design something is built to when it is made (`create`): its id, the
+/// address segment it goes under (`ship`, `station`, `site`), and its name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct BuiltTo {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+}
+
 /// Cost class of an operation in deterministic work units (build plan 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
@@ -3193,6 +3203,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         entry: Option<sse_nav::descent::EntryState>,
+        /// GC2: a built deck at the site, judged in place of the bare ground.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number }"
+        )]
+        deck: Option<sse_nav::descent::Deck>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -4735,7 +4752,9 @@ pub enum Request {
     /// Make an authored object from a template under `under`
     /// (`<under>/<kind>:<key>`, the next free number when no key): its facts,
     /// tags and programs in one universe event, its kept values in the record.
-    /// GM machine only.
+    /// GM machine only. In place of a template, `design` makes one built to a
+    /// design (`construct.design`), so a stack with no game pack can place
+    /// what its Shipyard holds.
     #[op(
         light,
         writes,
@@ -4745,7 +4764,12 @@ pub enum Request {
         edge = "one universe event and one record event per kept value"
     )]
     Create {
-        template: String,
+        #[serde(default)]
+        #[ts(optional)]
+        template: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        design: Option<BuiltTo>,
         under: String,
         #[serde(default)]
         #[ts(optional)]

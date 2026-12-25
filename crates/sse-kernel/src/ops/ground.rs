@@ -301,6 +301,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry,
+            deck,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -312,6 +313,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry: entry.as_ref(),
+            deck: deck.as_ref(),
         };
         let w = self.world_ask(fixture, system, body, at_s)?;
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;

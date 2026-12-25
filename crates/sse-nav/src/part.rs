@@ -26,6 +26,7 @@ pub const FORMAT: &str = "sse.part/1";
 /// a rule by themselves.
 pub const KINDS: &[&str] = &[
     "bay",
+    "deck",
     "decoration",
     "dish",
     "drive",
@@ -215,7 +216,8 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
-    /// trusswork, "flat" panel facing along its carrier's axis):
+    /// trusswork, "flat" panel facing along its carrier's axis, "marking" a
+    /// landing pad's painted ring and H):
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,

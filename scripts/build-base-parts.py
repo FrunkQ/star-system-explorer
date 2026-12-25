@@ -33,6 +33,7 @@ Run after editing, and in check.sh with --check:
     python3 scripts/build-base-parts.py [--check]
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -582,6 +583,32 @@ def generic_parts():
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 0.12},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
                 "to_read": ["strut size from the landed weight at the world's gravity"]})
+    # Things that stand on the ground (GC2, GC3; Alex 19 Dec 2026: a landing pad is "just part of a modular based
+    # repeatable flat polygon surface with markings and lights - just like a ship component"). On the ground a design
+    # stands on its stern, so a slab is a flat eight-sided body with what stands on it clipped in front of it. A part with
+    # `deck_rated_kg` is a deck to land on: the landing verdict reads it in place of the bare ground. Slabs carry their
+    # own foundation down to the ground (renderer ground-built.ts).
+    slab = lambda r, h: round(8 * math.tan(PI / 8) * r * r * h, 6)
+    slab_scale = {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}
+    out.append({"id": "pad-tile", "name": "landing pad tile", "kind": "deck", "alone": True,
+                "figures": {"area_m2": fig(slab(12.0, 1.0), "m2", "geometry", "derived", why="the octagon it covers"),
+                            "deck_rated_kg": fig(250000.0, "kg", "authored", "authored",
+                                                 why="the craft it is built to take in one standard gravity, a hard landing included; a starting value for play")},
+                "points": axial(4.0, ["power"], 0.6) + hull_ports(2.0, ["power"], 0.6, 12.0, 8),
+                "shape": {"hint": "lathe", "length_m": 0.6, "radius_m": 12.0, "sides": 8},
+                "scale": {**slab_scale, "stretch": False, "widen": False, "law": "fixed", "with_area": []},
+                "to_read": ["its mass, from the load it carries and what it is made of", "the heat and blast it takes from a drive"]})
+    out.append({"id": "slab", "name": "foundation slab", "kind": "deck", "alone": True,
+                "figures": {"area_m2": fig(slab(12.0, 1.0), "m2", "geometry", "derived", why="the octagon it covers")},
+                "points": axial(4.0, ["power"], 0.6) + hull_ports(2.0, ["power"], 0.6, 12.0, 8),
+                "shape": {"hint": "lathe", "length_m": 0.6, "radius_m": 12.0, "sides": 8}, "scale": slab_scale,
+                "to_read": ["its mass, from the load it carries and what it is made of"]})
+    out.append({"id": "pad-marking", "name": "landing marking (ring and H)", "kind": "decoration", "alone": False, "figures": {},
+                "points": [{"id": "face", "place": "behind", "size_m": 4.0, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 0.01, "radius_m": 10.0, "look": "marking"},
+                "scale": {"law": "area", "stretch": False, "widen": True, "src": "geometry"}})
+    out.append(light_part("pad-light", "pad edge light", 400.0, 180.0,
+                          "a low all-round marker lamp at a pad's edge, a starting value for play", 0.3, 0.12, colour_k=2200.0))
     return out
 
 
@@ -601,6 +628,43 @@ def lathe_volume(prof, L, R):
 def _sym(n, base, part, on, clock=0, **kw):
     g = f"{base}-g"
     return [dict({"key": f"{base}{i + 1}", "part": part, "on": on, "place": "hull", "clock_deg": (clock + i * 360 / n) % 360}, **({"sym": g} if n > 1 else {}), **kw) for i in range(n)]
+
+
+# Designs that stand on the ground (GC3), offered wherever a construct is put: each is only parts, like any ship.
+GROUND_DESIGNS = [
+    {"id": "landing-pad", "name": "Landing pad", "about": "A marked eight-sided tile, edge lights, two lit masts",
+     "parts": [{"key": "tile", "part": "pad-tile", "paint": "#3C3F42"},
+               {"key": "mark", "part": "pad-marking", "on": "tile", "place": "front", "paint": "#E8E4D8"},
+               *_sym(8, "edge", "pad-light", "tile", 22.5, along=1.0),
+               *[x for i, c in enumerate((112.5, 292.5)) for x in (
+                   {"key": f"mast{i + 1}", "part": "truss", "on": "tile", "place": "front", "ring_m": 12.0, "clock_deg": c, "length_m": 9.0, "radius_m": 0.25},
+                   {"key": f"lamp{i + 1}", "part": "floodlight", "on": f"mast{i + 1}", "place": "hull", "clock_deg": (c + 180) % 360, "along": 0.97})]]},
+    {"id": "ground-base", "name": "Ground base", "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast", "crew": 12,
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 14.0, "paint": "#55585A"},
+               {"key": "hall", "part": "habitat-10m", "on": "slab", "place": "front", "length_m": 6.0, "radius_m": 4.2, "paint": "#C9C5B8"},
+               *[{"key": f"hab{i + 1}", "part": "habitat-4m", "on": "slab", "place": "front", "ring_m": 8.4, "clock_deg": c, "length_m": 7.5, "paint": p}
+                 for i, (c, p) in enumerate(((30, "#C9C5B8"), (150, "#C9C5B8"), (270, "#B8632E")))],
+               {"key": "top", "part": "node-4", "on": "hall", "place": "front"},
+               {"key": "dish", "part": "dish", "on": "top", "place": "front"},
+               {"key": "mast", "part": "truss", "on": "slab", "place": "front", "ring_m": 12.0, "clock_deg": 90, "length_m": 12.0, "radius_m": 0.3},
+               {"key": "lamp", "part": "floodlight", "on": "mast", "place": "hull", "clock_deg": 270, "along": 0.97},
+               {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"}]},
+    {"id": "air-plant", "name": "Air plant", "about": "A terraforming plant: three great process towers over their tanks, vents and cooling panels",
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 34.0, "length_m": 1.5, "paint": "#4A4C4E"},
+               *[x for i, c in enumerate((0, 120, 240)) for x in (
+                   {"key": f"tank{i + 1}", "part": "tank-10m", "on": "slab", "place": "front", "ring_m": 17.0, "clock_deg": c, "length_m": 26.0, "radius_m": 9.0, "paint": "#8C8F8E"},
+                   {"key": f"neck{i + 1}", "part": "tank-10m", "on": f"tank{i + 1}", "place": "front", "length_m": 22.0, "radius_m": 5.5, "paint": "#A6A294"},
+                   {"key": f"vent{i + 1}", "part": "tank-10m", "on": f"neck{i + 1}", "place": "front", "length_m": 6.0, "radius_m": 7.0, "paint": "#B8632E"},
+                   {"key": f"mark{i + 1}", "part": "beacon", "on": f"vent{i + 1}", "place": "front"})],
+               {"key": "core", "part": "tank-10m", "on": "slab", "place": "front", "length_m": 40.0, "radius_m": 6.0, "paint": "#6F7476"},
+               *_sym(6, "cool", "radiator-panel", "core", 30, along=0.8, length_m=14.0)]},
+]
+
+
+def ground_designs():
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
+             "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
+            for d in GROUND_DESIGNS]
 
 
 EXAMPLES = [
@@ -674,9 +738,9 @@ EXAMPLES = [
 ]
 
 
-def check_examples(parts):
+def check_examples(parts, examples=None):
     ids = {p["id"] for p in parts}
-    for e in EXAMPLES:
+    for e in examples or EXAMPLES:
         keys = set()
         for b in e["build"]["parts"]:
             if b["part"] not in ids:
@@ -771,6 +835,7 @@ def build():
             p["motion"] = fold
     refuse_names(parts)
     check_examples(parts)
+    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs()])
     ids = [p["id"] for p in parts]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -793,6 +858,7 @@ def build():
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
+                "designs": ground_designs(),
             }
         },
     }

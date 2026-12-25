@@ -20,7 +20,8 @@ import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
-import { createLander, type LanderPose } from "./surface-lander.ts";
+import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
+import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
 import type { PlantReach } from "./ground-plants.ts";
 import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts";
@@ -202,6 +203,8 @@ export interface SurfaceGpu {
   setMeshes(meshes: SurfaceMesh[]): void;
   /** The lander standing on the ground (LR6, surface-lander.ts); null: none. */
   setLander(l: LanderPose | null): void;
+  /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
+  setBuilt: BuiltOnGround["set"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /**
@@ -643,7 +646,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uGroundAlb = uniform(new Vector3(0.18, 0.18, 0.18));
   const bounce = (p: Node<"vec3">, n: Node<"vec3">) => uGroundAlb.mul(sunLightOn(vec3(0, 0, 1), p)).mul(float(1).sub(n.z).mul(0.5));
   // The lander on the ground (LR6): lit as the ground is, by the sun through the air and by the sky; its lamps glow.
-  const lander = createLander({
+  const hullPaint: LanderPaint = {
     lit: (alb) =>
       Fn(() => {
         const n = normalize(normalWorld);
@@ -652,9 +655,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       })(),
     glow: (radiance) => vec4(radiance.mul(uExp), 1),
     ink: vec4(vec3(uInk), 1),
-  });
+  };
+  const lander = createLander(hullPaint);
   scene.add(lander.group);
   castShadows(lander.group);
+  // Built things (GC1), in the same paint, casting onto the ground and each other.
+  const builtHere = createBuilt(hullPaint);
+  scene.add(builtHere.group);
+  let builtN = 0;
 
   // The baked ground (GU2): lit by the same sun and sky, and seen through the same air (GU1's shared tables).
   let ground: GroundGpu | null = null;
@@ -749,6 +757,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // the ship's model only by its identity, never its mesh's numbers.
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
       landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}` : "";
+    },
+    setBuilt(things, lamp) {
+      builtHere.set(things, lamp);
+      castShadows(builtHere.group);
+      builtN++;
     },
     landerLamps() {
       return lander.lamps();
@@ -923,6 +936,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
       }
       lander.place(f.eye, f.look);
+      builtHere.place(f.eye, f.look);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: f.eye, sun: f.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
@@ -930,7 +944,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
         castShadows(lander.group);
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}`);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}`);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
@@ -952,6 +966,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       ground?.dispose();
       dropAll();
       lander.dispose();
+      builtHere.dispose();
       shadow.dispose();
       dome.geometry.dispose();
       for (const t of [farTex, tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();

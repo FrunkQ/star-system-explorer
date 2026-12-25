@@ -5649,6 +5649,549 @@
       }
      },
      {
+      "id": "pad-tile",
+      "name": "landing pad tile",
+      "kind": "deck",
+      "alone": true,
+      "figures": {
+       "area_m2": {
+        "v": 477.174024,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the octagon it covers"
+       },
+       "deck_rated_kg": {
+        "v": 250000.0,
+        "unit": "kg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the craft it is built to take in one standard gravity, a hard landing included; a starting value for play"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         0.0,
+         12.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         8.485281374,
+         8.485281374
+        ],
+        "facing": [
+         0,
+         0.707106781187,
+         0.707106781187
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         12.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         8.485281374,
+         -8.485281374
+        ],
+        "facing": [
+         0,
+         0.707106781187,
+         -0.707106781187
+        ]
+       },
+       {
+        "id": "port5",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         0.0,
+         -12.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port6",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -8.485281374,
+         -8.485281374
+        ],
+        "facing": [
+         0,
+         -0.707106781187,
+         -0.707106781187
+        ]
+       },
+       {
+        "id": "port7",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -12.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       },
+       {
+        "id": "port8",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -8.485281374,
+         8.485281374
+        ],
+        "facing": [
+         0,
+         -0.707106781187,
+         0.707106781187
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.6,
+       "radius_m": 12.0,
+       "sides": 8
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "with_area": [],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of",
+       "the heat and blast it takes from a drive"
+      ]
+     },
+     {
+      "id": "slab",
+      "name": "foundation slab",
+      "kind": "deck",
+      "alone": true,
+      "figures": {
+       "area_m2": {
+        "v": 477.174024,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the octagon it covers"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         0.0,
+         12.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         8.485281374,
+         8.485281374
+        ],
+        "facing": [
+         0,
+         0.707106781187,
+         0.707106781187
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         12.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         8.485281374,
+         -8.485281374
+        ],
+        "facing": [
+         0,
+         0.707106781187,
+         -0.707106781187
+        ]
+       },
+       {
+        "id": "port5",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         0.0,
+         -12.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port6",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -8.485281374,
+         -8.485281374
+        ],
+        "facing": [
+         0,
+         -0.707106781187,
+         -0.707106781187
+        ]
+       },
+       {
+        "id": "port7",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -12.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       },
+       {
+        "id": "port8",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.3,
+         -8.485281374,
+         8.485281374
+        ],
+        "facing": [
+         0,
+         -0.707106781187,
+         0.707106781187
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.6,
+       "radius_m": 12.0,
+       "sides": 8
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "pad-marking",
+      "name": "landing marking (ring and H)",
+      "kind": "decoration",
+      "alone": false,
+      "figures": {},
+      "points": [
+       {
+        "id": "face",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.01,
+       "radius_m": 10.0,
+       "look": "marking"
+      },
+      "scale": {
+       "law": "area",
+       "stretch": false,
+       "widen": true,
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "pad-light",
+      "name": "pad edge light",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 400.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a low all-round marker lamp at a pad's edge, a starting value for play"
+       },
+       "beam_deg": {
+        "v": 180.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 400.0,
+       "beam_deg": 180.0,
+       "efficacy_lm_w": 130.0,
+       "colour_k": 2200.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.12
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.3,
+       "radius_m": 0.12
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ]
+     },
+     {
       "id": "tech-chemical-rocket",
       "name": "hydrogen-oxygen rocket",
       "kind": "engine",
@@ -7541,6 +8084,436 @@
         "place": "behind"
        }
       ]
+     }
+    }
+   ],
+   "designs": [
+    {
+     "format": "sse.design/1",
+     "id": "landing-pad",
+     "name": "Landing pad",
+     "class": "site",
+     "about": "A marked eight-sided tile, edge lights, two lit masts",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Landing pad",
+       "parts": [
+        {
+         "key": "tile",
+         "part": "pad-tile",
+         "paint": "#3C3F42"
+        },
+        {
+         "key": "mark",
+         "part": "pad-marking",
+         "on": "tile",
+         "place": "front",
+         "paint": "#E8E4D8"
+        },
+        {
+         "key": "edge1",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge2",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge3",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge4",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge5",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge6",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge7",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "edge8",
+         "part": "pad-light",
+         "on": "tile",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "edge-g",
+         "along": 1.0
+        },
+        {
+         "key": "mast1",
+         "part": "truss",
+         "on": "tile",
+         "place": "front",
+         "ring_m": 12.0,
+         "clock_deg": 112.5,
+         "length_m": 9.0,
+         "radius_m": 0.25
+        },
+        {
+         "key": "lamp1",
+         "part": "floodlight",
+         "on": "mast1",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "along": 0.97
+        },
+        {
+         "key": "mast2",
+         "part": "truss",
+         "on": "tile",
+         "place": "front",
+         "ring_m": 12.0,
+         "clock_deg": 292.5,
+         "length_m": 9.0,
+         "radius_m": 0.25
+        },
+        {
+         "key": "lamp2",
+         "part": "floodlight",
+         "on": "mast2",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "along": 0.97
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "ground-base",
+     "name": "Ground base",
+     "class": "site",
+     "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Ground base",
+       "crew": 12,
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 14.0,
+         "paint": "#55585A"
+        },
+        {
+         "key": "hall",
+         "part": "habitat-10m",
+         "on": "slab",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 4.2,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "hab1",
+         "part": "habitat-4m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 8.4,
+         "clock_deg": 30,
+         "length_m": 7.5,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "hab2",
+         "part": "habitat-4m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 8.4,
+         "clock_deg": 150,
+         "length_m": 7.5,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "hab3",
+         "part": "habitat-4m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 8.4,
+         "clock_deg": 270,
+         "length_m": 7.5,
+         "paint": "#B8632E"
+        },
+        {
+         "key": "top",
+         "part": "node-4",
+         "on": "hall",
+         "place": "front"
+        },
+        {
+         "key": "dish",
+         "part": "dish",
+         "on": "top",
+         "place": "front"
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 12.0,
+         "clock_deg": 90,
+         "length_m": 12.0,
+         "radius_m": 0.3
+        },
+        {
+         "key": "lamp",
+         "part": "floodlight",
+         "on": "mast",
+         "place": "hull",
+         "clock_deg": 270,
+         "along": 0.97
+        },
+        {
+         "key": "beacon",
+         "part": "beacon",
+         "on": "mast",
+         "place": "front"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "air-plant",
+     "name": "Air plant",
+     "class": "site",
+     "about": "A terraforming plant: three great process towers over their tanks, vents and cooling panels",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Air plant",
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 34.0,
+         "length_m": 1.5,
+         "paint": "#4A4C4E"
+        },
+        {
+         "key": "tank1",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 17.0,
+         "clock_deg": 0,
+         "length_m": 26.0,
+         "radius_m": 9.0,
+         "paint": "#8C8F8E"
+        },
+        {
+         "key": "neck1",
+         "part": "tank-10m",
+         "on": "tank1",
+         "place": "front",
+         "length_m": 22.0,
+         "radius_m": 5.5,
+         "paint": "#A6A294"
+        },
+        {
+         "key": "vent1",
+         "part": "tank-10m",
+         "on": "neck1",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 7.0,
+         "paint": "#B8632E"
+        },
+        {
+         "key": "mark1",
+         "part": "beacon",
+         "on": "vent1",
+         "place": "front"
+        },
+        {
+         "key": "tank2",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 17.0,
+         "clock_deg": 120,
+         "length_m": 26.0,
+         "radius_m": 9.0,
+         "paint": "#8C8F8E"
+        },
+        {
+         "key": "neck2",
+         "part": "tank-10m",
+         "on": "tank2",
+         "place": "front",
+         "length_m": 22.0,
+         "radius_m": 5.5,
+         "paint": "#A6A294"
+        },
+        {
+         "key": "vent2",
+         "part": "tank-10m",
+         "on": "neck2",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 7.0,
+         "paint": "#B8632E"
+        },
+        {
+         "key": "mark2",
+         "part": "beacon",
+         "on": "vent2",
+         "place": "front"
+        },
+        {
+         "key": "tank3",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 17.0,
+         "clock_deg": 240,
+         "length_m": 26.0,
+         "radius_m": 9.0,
+         "paint": "#8C8F8E"
+        },
+        {
+         "key": "neck3",
+         "part": "tank-10m",
+         "on": "tank3",
+         "place": "front",
+         "length_m": 22.0,
+         "radius_m": 5.5,
+         "paint": "#A6A294"
+        },
+        {
+         "key": "vent3",
+         "part": "tank-10m",
+         "on": "neck3",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 7.0,
+         "paint": "#B8632E"
+        },
+        {
+         "key": "mark3",
+         "part": "beacon",
+         "on": "vent3",
+         "place": "front"
+        },
+        {
+         "key": "core",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "length_m": 40.0,
+         "radius_m": 6.0,
+         "paint": "#6F7476"
+        },
+        {
+         "key": "cool1",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 30.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        },
+        {
+         "key": "cool2",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        },
+        {
+         "key": "cool3",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 150.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        },
+        {
+         "key": "cool4",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 210.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        },
+        {
+         "key": "cool5",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        },
+        {
+         "key": "cool6",
+         "part": "radiator-panel",
+         "on": "core",
+         "place": "hull",
+         "clock_deg": 330.0,
+         "sym": "cool-g",
+         "along": 0.8,
+         "length_m": 14.0
+        }
+       ]
+      }
      }
     }
    ]

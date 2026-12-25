@@ -134,7 +134,7 @@ export interface ScreenSeat {
   keepClip(text: string): void;
   add(): void;
   /** The construct tool, round this world, or round the star when left out. */
-  addConstruct(at?: string): void;
+  addConstruct(at?: string, ground?: { lat_deg: number; lon_deg: number }): void;
   typeAdd(): void;
   // Bookmarks and postcards.
   /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
@@ -462,9 +462,17 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
   {
     id: "add_construct",
-    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is.",
-    args: [address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true })],
-    run: (s, a) => s.addConstruct(opt(a, "at") ?? constructHost(s.state())),
+    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
+    args: [
+      address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true }),
+      { name: "lat", kind: "number", words: "On the ground of that world: the latitude, degrees.", optional: true },
+      { name: "lon", kind: "number", words: "On the ground of that world: the longitude, degrees.", optional: true },
+    ],
+    run: (s, a) => {
+      const at = opt(a, "at") ?? constructHost(s.state());
+      const spot = typeof a.lat === "number" && typeof a.lon === "number" ? { lat_deg: a.lat, lon_deg: a.lon } : null;
+      return spot ? s.addConstruct(at, spot) : s.addConstruct(at);
+    },
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.

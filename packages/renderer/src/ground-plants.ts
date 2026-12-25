@@ -249,6 +249,7 @@ export class PlantField {
     if (Math.hypot(dx, dy) > e * (storey === "tall" || storey === "bush" ? STEEP_TALL : STEEP_LOW)) return null;
     if (m.s.holes?.some((h) => inHole(h, x, y))) return null;
     if (m.s.cut && m.s.cut.at(x, y) > 0) return null;
+    if (m.cleared(x, y, p.w / 2)) return null;
     const { px: _px, py: _py, ...rest } = p;
     return { ...rest, x, y, z };
   }

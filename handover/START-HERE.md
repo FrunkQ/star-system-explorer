@@ -186,6 +186,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/light.md` | Build light and nebulae | O, the light side of Y, MF6, MF7, MF9, ND2 |
 | `status/weather.md` | Build shared climate and weather | W, seas (colour, waves, whitecaps) |
 | `status/vegetation.md` | Build vegetation (25 Dec 2026) | VG: pigments, living cover, tint and canopy carpet, plant kinds, plants up close |
+| `status/jungle-drop.md` | Build the jungle drop (25 Dec 2026) | CP, GC, WX, DM, TV: things built on the ground, landing decks, the storm, the film |
 | `status/rocky-clouds.md` | Make rocky-world clouds by stirring | RC: rocky worlds' cloud carried round their storms by the giants' folds, kernel and GPU |
 | `status/data-sheet.md` | Build the master matter data sheet | MP data waves, MP22, SOL, DM1, DM6, RK1, RK2, RK10, citation checks |
 | `status/renderer.md` | Build photoreal renderer | R, the drawing side of Y5 and MF14a, V14 |

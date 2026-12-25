@@ -1,0 +1,16 @@
+# The jungle drop (CP, GC, WX, DM, TV)
+
+Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
+`sse4/designs/SSE4-jungle-drop-golden-shot-plan.md`; Alex's answers are its section 1A.
+
+| Package | State | Log |
+|---|---|---|
+| CP1 constructs stand at places | done | `packages/CP1-GC3-on-the-ground.md` |
+| CP2 scatter and wrecks | done | same |
+| GC1 ground constructs drawn and settled | done; a True look on a real graphics card owed | same |
+| GC2 landing decks in the flight door | done | same |
+| GC3 pad tile and ground parts | done | same |
+| WX1 falling rain, WX2 lightning, AS3, AS4, WX7 | next | |
+| DM1 dam and lake | waits for the all-liquids work | |
+| TV11 to TV13, DN4 to DN7, FC7: the film | after the storm | |
+| The scene: world, drop ship, base, guided walk | last | |
