@@ -255,7 +255,12 @@ impl Kernel {
             WorldAsk::System { body, .. } => Some(self.kept_life(body)?),
             WorldAsk::Fixture(_) => None,
         };
+        let chosen = match &w {
+            WorldAsk::System { body, .. } => self.plants_chosen(body)?,
+            WorldAsk::Fixture(_) => Default::default(),
+        };
         let living = living::read(living::Ask {
+            chosen,
             from: self.world_from(&w),
             life: life.as_deref(),
             tiles: &tiles,

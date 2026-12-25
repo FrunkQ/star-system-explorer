@@ -21,9 +21,14 @@ fn earth() -> PlantWorld {
 }
 
 fn grow(w: &PlantWorld, s: &str) -> Vec<PlantKind> {
+    set(w, &Chosen::default(), s)
+}
+
+fn set(w: &PlantWorld, chosen: &Chosen, s: &str) -> Vec<PlantKind> {
     kinds(
         &params(),
         w,
+        chosen,
         Seed::from_text(s),
         &Address::universe("vg4").unwrap(),
     )
@@ -180,4 +185,55 @@ fn the_less_like_earth_the_stranger_the_plants() {
             assert!(folds.len() <= 1, "{l} {folds:?}");
         }
     }
+}
+
+/// VG7: shapes named for a world are the ones it grows, whatever its physics
+/// would give; a name nobody knows changes nothing.
+#[test]
+fn a_world_grows_the_shapes_it_is_set_to() {
+    let plans = |w: &PlantWorld, shapes: &str| -> Vec<String> {
+        let c = Chosen {
+            shapes: Some(shapes.into()),
+            ..Chosen::default()
+        };
+        (0..12)
+            .flat_map(|s| set(w, &c, &format!("vg7-{s}")))
+            .filter(|k| k.part != "fungal")
+            .map(|k| k.plan)
+            .collect()
+    };
+    let w = earth();
+    let far = PlantWorld {
+        gravity_m_s2: 1.4,
+        air_kg_m3: 6.0,
+        photons_m2_s: 1.0e18,
+        locked: true,
+        ..earth()
+    };
+    assert!(plans(&w, "sails").iter().all(|p| p == "sails"));
+    assert!(plans(&far, "branches").iter().all(|p| p == "branches"));
+    let two = plans(&w, "hoops, globes");
+    assert!(two.iter().all(|p| p == "hoops" || p == "globes"));
+    assert!(two.iter().any(|p| p == "hoops") && two.iter().any(|p| p == "globes"));
+    let mixed = plans(&w, "branches,spiral");
+    let odd = mixed.iter().filter(|p| *p == "spiral").count() as f64 / mixed.len() as f64;
+    assert!((0.3..0.7).contains(&odd), "{odd}");
+    assert_eq!(plans(&far, "triffids"), plans(&far, ""));
+}
+
+/// VG7: a thicker growth hides more ground the thicker it is set, leaves bare
+/// ground bare, and never passes a full cover.
+#[test]
+fn a_thicker_growth_closes_what_grows_and_nothing_else() {
+    let p = params();
+    let (thick, jungle) = (&p.growths["thick"], &p.growths["jungle"]);
+    for g in [thick, jungle] {
+        assert_eq!(g.over(0.0), 0.0);
+        assert_eq!(g.over(1.0), 1.0);
+    }
+    for c in [0.05, 0.2, 0.5, 0.8] {
+        assert!(c < thick.over(c) && thick.over(c) < jungle.over(c) && jungle.over(c) < 1.0);
+    }
+    // Ground a third grown over is out of sight in a jungle.
+    assert!(jungle.over(0.33) > 0.98);
 }

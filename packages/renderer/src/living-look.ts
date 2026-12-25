@@ -53,8 +53,8 @@ export function plantsOver(stand: { tall: RGB; low: RGB }, closure: number, low:
   return { rgb: [at(0), at(1), at(2)], share };
 }
 
-/** One tile's plants as `plants_rgba` (ui-contract globe.ts), or null where nothing stands on it. */
-export function plantsRgba(t: LivingTile, look: LivingLook): Uint8Array | null {
+/** One tile's plants as `plants_rgba` (ui-contract globe.ts), or null where nothing stands on it. `floor`: the share of their light the plants drawn over it leave on it. */
+export function plantsRgba(t: LivingTile, look: LivingLook, floor = 1): Uint8Array | null {
   const n = t.closure.length;
   const out = new Uint8Array(n * 4);
   // The stand's colour at each step of moisture, worked out once.
@@ -65,9 +65,9 @@ export function plantsRgba(t: LivingTile, look: LivingLook): Uint8Array | null {
     const low = t.ground[i]! / 255;
     if (closure <= 0 && low <= 0) continue;
     const p = plantsOver(stands[Math.round((t.moist[i]! / 255) * 32)]!, closure, low);
-    out[i * 4] = toByte(p.rgb[0]);
-    out[i * 4 + 1] = toByte(p.rgb[1]);
-    out[i * 4 + 2] = toByte(p.rgb[2]);
+    out[i * 4] = toByte(p.rgb[0] * floor);
+    out[i * 4 + 1] = toByte(p.rgb[1] * floor);
+    out[i * 4 + 2] = toByte(p.rgb[2] * floor);
     out[i * 4 + 3] = Math.round(255 * Math.min(1, p.share));
     any ||= out[i * 4 + 3]! > 0;
   }
@@ -87,7 +87,7 @@ export function withLiving(tiles: readonly SurfaceTile[], read: Pick<LivingRead,
   return tiles.map((t) => {
     const l = by.get(keyOf(t.key));
     if (!l || l.samples !== t.samples) return t;
-    const p = plantsRgba(l, look);
+    const p = plantsRgba(l, look, keep ? (look.growth?.floor ?? 1) : 1);
     return p ? { ...t, plants_rgba: p, ...(keep ? { living: l } : {}) } : t;
   });
 }
