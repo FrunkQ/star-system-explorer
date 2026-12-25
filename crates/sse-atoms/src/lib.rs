@@ -1624,6 +1624,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("life.crown_slimness", "height of the crown over its width"),
     ("life.moisture", "how wet the ground is, 0 to 1"),
     ("life.leaf_length", "length of a leaf"),
+    ("life.light_redness", "red photons over blue in the light"),
+    ("life.star_still", "1 where the star never moves in the sky"),
+    ("life.unlike_earth", "how unlike Earth a world is to a plant, 0 to 1"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

@@ -61515,6 +61515,198 @@
             ],
             "shown": "H = h / √(g / g₀)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "g0": "sheet/g0"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "U": 0.17158111097417206,
+                  "a": 1.8,
+                  "g": 8.0,
+                  "k": 0.0,
+                  "n": 9.2e+20,
+                  "r": 1.43
+                },
+                {
+                  "U": 0.9962242342822669,
+                  "a": 6.0,
+                  "g": 4.0,
+                  "k": 1.0,
+                  "n": 4.6e+20,
+                  "r": 2.86
+                }
+              ],
+              "explain": {
+                "curious": "The less a world is like Earth, the stranger its plants are drawn.",
+                "science": "A choice, not a law. A plant's shape answers to weight, wind and light, so those are compared, each as a ratio; a star that never moves counts as a difference of its own (fudge VG6-strange-plants)."
+              },
+              "formula": "U = 1 - exp(-((ln(max(g / g0, low)) / wg)^2 + (ln(max(a / a1, low)) / wa)^2 + (ln(max(n / n1, low)) / wn)^2 + (ln(max(r / r1, low)) / wr)^2 + k))",
+              "inputs": {
+                "a": {
+                  "kind": "atmosphere.density",
+                  "name": "density of the air",
+                  "unit": "kg m-3"
+                },
+                "a1": {
+                  "kind": "atmosphere.density",
+                  "name": "Earth's air",
+                  "unit": "kg m-3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the surface",
+                  "unit": "m s-2"
+                },
+                "g0": {
+                  "kind": "constant.g0",
+                  "name": "standard gravity",
+                  "unit": "m s-2"
+                },
+                "k": {
+                  "kind": "life.star_still",
+                  "name": "1 where the star never moves in the sky, 0 where it does",
+                  "unit": "1"
+                },
+                "low": {
+                  "kind": "model.floor",
+                  "name": "the least share read",
+                  "unit": "1"
+                },
+                "n": {
+                  "kind": "life.photon_flux",
+                  "name": "photons at the ground at noon, 400 to 700 nm",
+                  "unit": "m-2 s-1"
+                },
+                "n1": {
+                  "kind": "life.photon_flux",
+                  "name": "Earth's light",
+                  "unit": "m-2 s-1"
+                },
+                "r": {
+                  "kind": "life.light_redness",
+                  "name": "red photons over blue",
+                  "unit": "1"
+                },
+                "r1": {
+                  "kind": "life.light_redness",
+                  "name": "the redness of Earth's light",
+                  "unit": "1"
+                },
+                "wa": {
+                  "kind": "life.likeness_width",
+                  "name": "how far air may differ",
+                  "unit": "1"
+                },
+                "wg": {
+                  "kind": "life.likeness_width",
+                  "name": "how far gravity may differ",
+                  "unit": "1"
+                },
+                "wn": {
+                  "kind": "life.likeness_width",
+                  "name": "how far light may differ",
+                  "unit": "1"
+                },
+                "wr": {
+                  "kind": "life.likeness_width",
+                  "name": "how far redness may differ",
+                  "unit": "1"
+                }
+              },
+              "name": "How unlike Earth a world is to a plant",
+              "outputs": {
+                "U": {
+                  "kind": "life.unlike_earth",
+                  "name": "0 as Earth is, 1 nothing like it",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "A choice of the program's, not a law; what a plant answers to is McMahon 1973 and Horn 1971",
+                "url": "https://doi.org/10.1126/science.179.4079.1201",
+                "where": "fudge VG6-strange-plants"
+              }
+            },
+            "id": "sse.life.unlike_earth",
+            "inputs": [
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "a",
+                "port": "air"
+              },
+              {
+                "letter": "n",
+                "port": "light"
+              },
+              {
+                "letter": "r",
+                "port": "redness"
+              },
+              {
+                "letter": "k",
+                "port": "locked"
+              }
+            ],
+            "models": {
+              "a1": {
+                "grade": "assumed",
+                "source": "Air at the ground on Earth, kg/m3: fudge VG6-strange-plants",
+                "value": 1.2
+              },
+              "low": {
+                "grade": "assumed",
+                "source": "The least air read, as a share of Earth's: fudge VG6-strange-plants",
+                "value": 0.001
+              },
+              "n1": {
+                "grade": "assumed",
+                "source": "Photons at noon on Earth, 400 to 700 nm: fudge VG6-strange-plants",
+                "value": 9.2e+20
+              },
+              "r1": {
+                "grade": "assumed",
+                "source": "Red photons (600 to 700 nm) over blue (400 to 500 nm) in the Sun's light at the ground: fudge VG6-strange-plants",
+                "value": 1.43
+              },
+              "wa": {
+                "grade": "assumed",
+                "source": "The same for the air's density: fudge VG6-strange-plants",
+                "value": 1.5
+              },
+              "wg": {
+                "grade": "assumed",
+                "source": "How far gravity, as a natural logarithm, may stand from Earth's before plants look different: fudge VG6-strange-plants",
+                "value": 0.6
+              },
+              "wn": {
+                "grade": "assumed",
+                "source": "The same for the light: fudge VG6-strange-plants",
+                "value": 1.5
+              },
+              "wr": {
+                "grade": "assumed",
+                "source": "The same for the light's redness: fudge VG6-strange-plants",
+                "value": 0.7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "U",
+                "port": "unlike"
+              }
+            ],
+            "references": [
+              "McMahon, T. 1973, Size and shape in biology, Science 179, 1201. doi:10.1126/science.179.4079.1201"
+            ],
+            "shown": "U = 1 - e^-(ln²(g/g₀)/w_g² + ln²(a/a₁)/w_a² + ln²(n/n₁)/w_n² + ln²(r/r₁)/w_r² + k)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.life",
@@ -68935,6 +69127,20 @@
         "range": null
       },
       {
+        "description": "red photons over blue in the light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.light_redness",
+        "range": null
+      },
+      {
         "description": "how wet the ground is, 0 to 1",
         "dim": [
           0,
@@ -69061,6 +69267,20 @@
         "range": null
       },
       {
+        "description": "1 where the star never moves in the sky",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.star_still",
+        "range": null
+      },
+      {
         "description": "width of the stem",
         "dim": [
           1,
@@ -69086,6 +69306,20 @@
           0
         ],
         "id": "life.tissue_share",
+        "range": null
+      },
+      {
+        "description": "how unlike Earth a world is to a plant, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.unlike_earth",
         "range": null
       },
       {
