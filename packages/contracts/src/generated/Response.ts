@@ -6,6 +6,8 @@ import type { DerivedValue } from "./DerivedValue";
 import type { EventSummary } from "./EventSummary";
 import type { FateEvent } from "./FateEvent";
 import type { FateSnapshot } from "./FateSnapshot";
+import type { FigureGroup } from "./FigureGroup";
+import type { FigureRow } from "./FigureRow";
 import type { FlowStartsRow } from "./FlowStartsRow";
 import type { FlowValues } from "./FlowValues";
 import type { NodeFace } from "./NodeFace";
@@ -203,7 +205,12 @@ routes?: unknown[],
 /**
  * With `apply` and routes: the record's hash after the links.
  */
-record_hash?: string, } | { "type": "profile_rolled", program: string, body: string, steps: unknown[], events: Array<string>, state_hash?: string, } | { "type": "sector_export", text: string, written: number, skipped: Array<string>, } | { "type": "sector_mapped", sheet: string, worlds: unknown[], skipped: Array<string>, } | { "type": "error", code: string, message: string, kind: string, op?: string, arg?: string, } | { "type": "home_galaxy", home: unknown, } | { "type": "home_set", home: unknown, event_id: string, state_hash: string, } | { "type": "star_slot", slot: unknown, } | { "type": "star_slot_set", slot: unknown, events: Array<string>, state_hash: string, } | { "type": "site_history", history: unknown, } | { "type": "galaxy_events_read", events: unknown, } | { "type": "cell_events_read", events: unknown, } | { "type": "place_chain", chain: unknown, } | { "type": "halo_celled", cell: unknown, } | { "type": "matter_budgeted", budget: unknown, } | { "type": "star_celled", cell: unknown, } | { "type": "local_stars_read", local: unknown, } | { "type": "sky", sky: unknown, } | { "type": "sky_glowed", glow: unknown, } | { "type": "voyage_planned", voyage: unknown, } | { "type": "campaign_tags_listed", pack: unknown, } | { "type": "dressed", scope: string, candidates: unknown[], orphans: unknown[], } | { "type": "matter", value: unknown, } | { "type": "pack_reports", reports: unknown, } | { "type": "block_form", block: string, pack?: string, form?: BlockForm, says: Array<string>, } | { "type": "block_checked", ok: boolean, problems: Array<Problem>, 
+record_hash?: string, } | { "type": "profile_rolled", program: string, body: string, steps: unknown[], events: Array<string>, state_hash?: string, } | { "type": "sector_export", text: string, written: number, skipped: Array<string>, } | { "type": "sector_mapped", sheet: string, worlds: unknown[], skipped: Array<string>, } | { "type": "error", code: string, message: string, kind: string, op?: string, arg?: string, } | { "type": "home_galaxy", home: unknown, } | { "type": "home_set", home: unknown, event_id: string, state_hash: string, } | { "type": "star_slot", slot: unknown, } | { "type": "star_slot_set", slot: unknown, events: Array<string>, state_hash: string, } | { "type": "site_history", history: unknown, } | { "type": "galaxy_events_read", events: unknown, } | { "type": "cell_events_read", events: unknown, } | { "type": "place_chain", chain: unknown, } | { "type": "halo_celled", cell: unknown, } | { "type": "matter_budgeted", budget: unknown, } | { "type": "star_celled", cell: unknown, } | { "type": "local_stars_read", local: unknown, } | { "type": "sky", sky: unknown, } | { "type": "sky_glowed", glow: unknown, } | { "type": "voyage_planned", voyage: unknown, } | { "type": "campaign_tags_listed", pack: unknown, } | { "type": "dressed", scope: string, candidates: unknown[], orphans: unknown[], } | { "type": "matter", value: unknown, } | { "type": "pack_reports", reports: unknown, } | { "type": "figures", 
+/**
+ * How many were met: with nothing asked, every figure the stack holds;
+ * for a search, more than `rows` lists when it gives only its best.
+ */
+total: number, rows: Array<FigureRow>, groups: Array<FigureGroup>, } | { "type": "block_form", block: string, pack?: string, form?: BlockForm, says: Array<string>, } | { "type": "block_checked", ok: boolean, problems: Array<Problem>, 
 /**
  * The `sse.box/1` document as drafted (also when it fails).
  */

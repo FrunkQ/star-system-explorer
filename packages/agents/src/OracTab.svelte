@@ -3,18 +3,21 @@
   fixes (up to three times); only drafts that passed every check get an
   Accept button. Accepting goes through the GM's own path (a physics change
   is filed on the Physics screen for adoption; a lens joins your lenses; an
-  atom issue opens GitHub's new-issue page for you to read and send).
+  atom issue opens Suggest an idea for you to read and send). A changed
+  setting is applied at once, with its warnings shown first and one Undo here.
 -->
 <script lang="ts">
   import { asker, estimate, linked, type AgentsState, type ChatMessage, type LedgerRow } from "./agents.ts";
   import type { LoopResult, Round } from "./loop.ts";
-  import { oracRequest, oracSystem, runOrac, type Entry, type OracTarget } from "./orac.ts";
+  import { oracRequest, oracSystem, runOrac, type Entry, type LiveLookup, type OracTarget } from "./orac.ts";
   import { draftFromPlanRequest, paperBlock, paperTokens, planPaper, planText, type Paper, type PaperPlan } from "./paper.ts";
   import { browserInflate, pdfText } from "./pdf-text.ts";
 
   export interface OracHost {
     targets: () => OracTarget[];
     catalogue: () => Entry[];
+    /** Entries the kernel answers as Orac asks (every figure). */
+    live?: () => LiveLookup;
     /** What is open now (selected body, flow on the bench), as plain text. */
     here: () => string;
   }
@@ -27,6 +30,9 @@
   let rounds = $state<Round[]>([]);
   let result = $state<LoopResult<{ target: OracTarget; value: unknown }> | null>(null);
   let accepted = $state<Record<number, string>>({});
+  // How to take back what an accept applied at once.
+  let undoes = $state.raw<Record<number, () => Promise<string | null>>>({});
+  let undoing = $state(false);
   // ND4: a paper handed to Orac. Read here, sent as labelled data; Orac plans in words first.
   let paper = $state.raw<Paper | null>(null);
   let paperProblem = $state("");
@@ -62,12 +68,13 @@
     rounds = [];
     result = null;
     accepted = {};
+    undoes = {};
     const snap = JSON.parse(JSON.stringify(st)) as AgentsState;
     const ask = asker(snap, "building", { onRow: onrow });
     if (paper) {
       plan = null;
-      plan = await planPaper({ paper, request, here: host.here(), targets: host.targets(), catalogue: host.catalogue(), ask, onRound: (r) => (rounds = [...rounds, r]) });
-    } else result = await runOrac({ request, here: host.here(), targets: host.targets(), catalogue: host.catalogue(), ask, onRound: (r) => (rounds = [...rounds, r]) });
+      plan = await planPaper({ paper, request, here: host.here(), targets: host.targets(), catalogue: host.catalogue(), live: host.live?.(), ask, onRound: (r) => (rounds = [...rounds, r]) });
+    } else result = await runOrac({ request, here: host.here(), targets: host.targets(), catalogue: host.catalogue(), live: host.live?.(), ask, onRound: (r) => (rounds = [...rounds, r]) });
     running = false;
   }
   /** Step two for a paper: draft what the plan the GM has read says, with the paper as data. */
@@ -78,8 +85,9 @@
     rounds = [];
     result = null;
     accepted = {};
+    undoes = {};
     const snap = JSON.parse(JSON.stringify(st)) as AgentsState;
-    result = await runOrac({ request: draftFromPlanRequest(request, JSON.parse(JSON.stringify(p)), paper), here: host.here(), targets: host.targets(), catalogue: host.catalogue(), ask: asker(snap, "building", { onRow: onrow }), onRound: (r) => (rounds = [...rounds, r]) });
+    result = await runOrac({ request: draftFromPlanRequest(request, JSON.parse(JSON.stringify(p)), paper), here: host.here(), targets: host.targets(), catalogue: host.catalogue(), live: host.live?.(), ask: asker(snap, "building", { onRow: onrow }), onRound: (r) => (rounds = [...rounds, r]) });
     running = false;
   }
   const DONE: Record<string, string> = {
@@ -92,6 +100,11 @@
     box: "Added to the campaign's boxes: any flow can use it as one block now.",
     table: "Added to the class atlas: the codes are worked out from each world's facts.",
     substance: "Added to your setting's data sheet: the editing screens offer it now.",
+    chain: "Opened as the draft on the Physics screen: try it and adopt it there.",
+    starts: "Opened as the draft on the Physics screen: try it and adopt it there.",
+    physics: "Filed on the Physics screen: adopt it there.",
+    atom_issue: "Opened in Suggest an idea for you to read and send.",
+    blend: "Saved with your lenses: pick it from the Lens menu.",
     trigger: "Added to the campaign's triggers: it fires from now on.",
     template: "Added to the campaign's templates: objects can be made from it.",
     reveal: "Sent: who knows it has changed, and the change undoes as one.",
@@ -104,18 +117,30 @@
     const c = result?.passed[i]?.value;
     if (!c) return;
     // The result lives in component state (deep proxies); a target gets plain data.
+    const value = JSON.parse(JSON.stringify(c.value));
     let problem: string | null;
     try {
-      problem = await c.target.accept(JSON.parse(JSON.stringify(c.value)));
+      problem = await c.target.accept(value);
     } catch (e) {
       problem = `Not applied: ${(e as Error).message}`;
     }
-    accepted[i] = problem ?? (c.target.kind === "physics" ? "Filed on the Physics screen: adopt it there." : c.target.kind === "atom_issue" ? "Opened on GitHub for you to read and send." : (DONE[c.target.kind] ?? "Done."));
+    accepted[i] = problem ?? c.target.done?.(value) ?? DONE[c.target.kind] ?? "Done.";
+    const back = problem ? null : c.target.undo?.(value);
+    if (back) undoes = { ...undoes, [i]: back };
+  }
+  async function undo(i: number) {
+    undoing = true;
+    const problem = await undoes[i]!();
+    undoing = false;
+    if (problem) return void (accepted[i] = problem);
+    const { [i]: _, ...rest } = undoes;
+    undoes = rest;
+    delete accepted[i];
   }
 </script>
 
 <div role="tabpanel" aria-label="Orac">
-  <p>Orac drafts changes from a sentence: physics, lenses, styles, player screens, symbols, data views, programs (autopilots), object templates, triggers, reveals (who knows what, for many things at once), whole player interfaces (kits), Atlas editions and margin notes, story sifters, boxes (blocks made of blocks), game tables as classes, missing gases and substances for the data sheet, and new physics blocks as issues. Hand it a paper (PDF or text) and it first answers with a plan in words: what the paper claims, what SSE has for it, what it would add and what is missing. SSE checks every draft and sends problems back to Orac, up to three times. Only drafts that pass can be accepted, and nothing changes until you accept.</p>
+  <p>Ask Orac to turn something up or down (storms twice as often, a gentler radiation belt) or to make something new: physics, chains, lenses, styles, player screens, symbols, data views, programs (autopilots), object templates, triggers, reveals (who knows what, for many things at once), whole player interfaces (kits), Atlas editions and margin notes, story sifters, boxes (blocks made of blocks), game tables as classes, missing gases and substances for the data sheet, and new physics blocks as issues. Hand it a paper (PDF or text) and it first answers with a plan in words: what the paper claims, what SSE has for it, what it would add and what is missing. SSE checks every draft and sends problems back to Orac, up to three times. Only drafts that pass can be accepted, and nothing changes until you accept.</p>
   {#if !host}
     <p class="hint" data-agent-off="orac">Orac works on the GM's chart room only.</p>
   {:else}
@@ -161,9 +186,10 @@
       {#each result.passed as c, i (i)}
         <article class="cand" data-candidate="passed" data-kind={c.made.kind}>
           <h4>{c.made.title ?? c.made.kind} <span class="meta">· {c.made.kind} · passed SSE's checks</span></h4>
+          {#each c.value!.target.warns?.(c.value!.value) ?? [] as w (w)}<p class="warn" data-orac-warn>{w}</p>{/each}
           <p>{c.value!.target.summary(c.value!.value)}</p>
           {#if c.made.rationale}<p class="meta">{c.made.rationale}</p>{/if}
-          {#if accepted[i]}<p class="meta" role="status">{accepted[i]}</p>{:else}<button type="button" class="primary" onclick={() => accept(i)}>Accept</button>{/if}
+          {#if accepted[i]}<p class="meta" role="status">{accepted[i]}{#if undoes[i]} <button type="button" class="link" disabled={undoing} onclick={() => undo(i)}>Undo</button>{/if}</p>{:else}<button type="button" class="primary" onclick={() => accept(i)}>Accept</button>{/if}
         </article>
       {/each}
       {#each result.failed as c, i (i)}
@@ -190,6 +216,22 @@
     border: var(--sse-line) solid var(--sse-rule);
     padding: 8px 10px;
     margin: 8px 0;
+  }
+  .warn {
+    border-left: 2px solid var(--sse-accent);
+    padding-left: 8px;
+    margin: 4px 0;
+  }
+  .link {
+    height: auto;
+    margin-left: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--sse-accent-ink);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .cand.bad {
     border-style: dashed;

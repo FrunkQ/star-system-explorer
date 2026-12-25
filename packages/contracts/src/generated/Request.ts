@@ -643,7 +643,19 @@ facts?: { [key in string]: string }, } | { "op": "read_names", address: string, 
  * `typed`: the galaxies' given names in one ask (GZM1). The game
  * master's only.
  */
-kinds?: Array<string>, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, 
+kinds?: Array<string>, } | { "op": "set_naming", address: string, layer: string, scheme?: string, kind?: string, at_s: bigint, rename_fixed?: boolean, } | { "op": "rename", address: string, layer?: string, text?: string, at_s: bigint, } | { "op": "fix_names", address: string, at_s: bigint, } | { "op": "pack_reports", pack?: string, } | { "op": "figures", 
+/**
+ * Plain words ("how often dust storms"): the nearest figures, best first.
+ */
+find?: string, 
+/**
+ * Only ids that start with this (`weather_formations/`, `block:sse.tides.`).
+ */
+under?: string, 
+/**
+ * These figures, by id.
+ */
+ids?: Array<string>, } | { "op": "form_of_block", block: string, box?: string, } | { "op": "check_block", form?: BlockForm, doc?: unknown, } | { "op": "edit_flow", flow: string, edits: Array<FlowEdit>, boxes?: unknown[], inputs?: { [key in string]: InputSpec }, 
 /**
  * RB7: as `derive`, read at the campaign's now.
  */
