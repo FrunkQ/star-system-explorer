@@ -52,6 +52,15 @@ try {
   await gm.waitForFunction(() => /landing/.test(document.querySelector("[data-table-sees]")?.textContent ?? ""), null, { timeout: 15000 });
   await pl.waitForSelector("[data-surface][data-watching]:not([data-verdict=''])", { timeout: 60000 });
   assert.equal(await pl.locator("[data-surface]").getAttribute("data-verdict"), await gm.locator("[data-surface]").getAttribute("data-verdict"), "the same verdict on both kernels");
+  // The weather where the party is (WX0): players read Now and Outside; what is coming and the year wait for the GM.
+  await pl.waitForSelector("[data-weather-card] [data-outside]", { timeout: 60000 });
+  const later = pl.locator("[data-weather-card] [data-weather-coming]");
+  assert.equal(await later.count(), 0, "players do not see what is coming");
+  assert.equal(await pl.locator("[data-weather-card] [data-weather-show]").count(), 0, "the choice is the game master's");
+  await gm.locator("[data-weather-show]").check();
+  await later.first().waitFor({ timeout: 30000 });
+  await gm.locator("[data-weather-show]").uncheck();
+  await later.first().waitFor({ state: "detached", timeout: 30000 });
   await shot(pl, "landing-player-site");
 
   // The GM lands: the player flies too; the GM goes down and walks: the player follows.

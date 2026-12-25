@@ -603,7 +603,7 @@ A body's world stack (`sse.world-stack/1`: shells, regions, features) with its d
 
 ## `weather`
 
-Weather from the rule-based weather block (weather track): `want` is `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x, y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards) or `sound`, at `day` (days since the campaign epoch) and `lat`/`lon` where a place is needed. The world is a weather fixture by `world` label, given `conditions`, or a `body` of an adopted `system` (read at `at_s`, like `survey_surface`), whose conditions are built by the same function the surface's wear and cover use (W7a, one climate); `pins` are recorded or GM-authored systems to honour.
+Weather from the rule-based weather block (weather track): `want` is `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x, y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards), `sound` or `place` (the weather card: now, the sea, outside, what is coming and the usual year), at `day` (days since the campaign epoch) and `lat`/`lon` where a place is needed. The world is a weather fixture by `world` label, given `conditions`, or a `body` of an adopted `system` (read at `at_s`, like `survey_surface`), whose conditions are built by the same function the surface's wear and cover use (W7a, one climate); `pins` are recorded or GM-authored systems to honour.
 
 - light, reads; needs seat; settling
 - Answers: `weather_read`
@@ -629,6 +629,8 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `block` | any JSON | optional | Which weather block, `{id, version, level}`; default the rule block. |
 | `colour` | true or false | optional | `want: "field"` or `"patch"` on a giant: each cell also carries `seen_rgb`, its colour seen from above (linear sRGB as a reflectance, 0 to 1), worked out layer by layer from the gas mix, the decks and the hazes (picture quality P2). |
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
+| `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
+| `sea` | true or false | optional |  |
 
 ## `read_light`
 

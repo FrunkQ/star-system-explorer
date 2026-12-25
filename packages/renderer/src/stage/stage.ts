@@ -601,7 +601,9 @@ export function createStage(o: StageOptions): Stage {
     const step = r.next(now);
     if (!step) {
       if (r.state === "waiting") return void (restTimer = setTimeout(restStep, Math.max(1, r.dueIn(performance.now()))));
-      if (r.state === "sharp" && layerMode()) layer?.show("sharp");
+      // A device too slow to refine rests on the live picture: with no frame averaged in this rest, the layer still holds
+      // the last rest's picture, and showing it put the old look back (Today's weather went on and never showed).
+      if (r.state === "sharp" && r.frames > 0 && layerMode()) layer?.show("sharp");
       markRest();
       tell(true);
       checkSettled();

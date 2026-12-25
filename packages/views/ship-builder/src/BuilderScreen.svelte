@@ -7,7 +7,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { BuildRecipe, DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, shipRecordOf, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, packShipDesigns, shipRecordOf, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
 
   let { ctx, scene = null, onport }: { ctx: ViewContext; scene?: SystemScene | null; onport?: (p: ViewPort | null) => void } = $props();
@@ -30,7 +30,14 @@
       mine = r.designs.flatMap((d) => ("build" in d.design.made ? [{ id: d.id, name: d.name || d.id, build: d.design.made.build as BuildRecipe }] : []));
     });
   });
-  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS]);
+  // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
+  const PACK = "pack:";
+  const theirs = $derived.by(() => {
+    void ctx.workspace.revision;
+    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made ? [{ id: d.id, name: d.name || d.id, build: d.made.build as BuildRecipe }] : []));
+  });
+  const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
+  const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, drive: "from a pack" }))]);
   const design = $derived(pick.startsWith(MINE) ? (mine.find((d) => `${MINE}${d.id}` === pick) ?? null) : null);
   async function keepDesign(r: BuildRecipe) {
     const taken = new Set(mine.map((d) => d.id));
@@ -47,7 +54,7 @@
   $effect(() => {
     const id = pick;
     const g = ++gen;
-    if (!id || id.startsWith(MINE)) return void (ship = null);
+    if (!id || id.startsWith(MINE) || id.startsWith(PACK)) return void (ship = null);
     void shipRecordOf(ctx.session, id).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((ship = null), (note = r.message));
@@ -81,7 +88,7 @@
       <button type="button" class="link" data-builder-publish-all onclick={() => ctx.publish?.(mine.map((d) => `designs/${d.id}`))}>Publish all {mine.length} of your designs…</button>
     {/if}
   </div>{/if}
-  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={design?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" {onport} {look} about={design ? `design:${design.id}` : undefined} />{/key}
+  {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} {catalogue} onopen={(id) => (pick = id)} onkeep={(r) => keepDesign(r)} keepLabel="Keep as a design" {onport} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
 </section>
 
 <style>

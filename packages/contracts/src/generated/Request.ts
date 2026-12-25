@@ -215,7 +215,12 @@ colour?: boolean,
  * The light's black-body temperature for `colour`, K; default the
  * Sun's.
  */
-light_t_k?: number, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
+light_t_k?: number, 
+/**
+ * `want: "place"`: the height pressed on above the datum, m, and
+ * whether it is under the sea. Neither given: the band's own mix.
+ */
+height_m?: number, sea?: boolean, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
 /**
  * The setting's range bands (a measure, RK11): each detection's
  * distance and range are labelled with them.

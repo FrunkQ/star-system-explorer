@@ -103,6 +103,7 @@ export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, neare
 export * from "./landing.ts";
 export * from "./points-of-interest.ts";
 export * from "./planet-map.ts";
+export * from "./place-weather.ts";
 export * from "./map-controls.ts";
 export * from "./place-event.ts";
 export * from "./atlas/index.ts";
@@ -222,7 +223,7 @@ export { copyClip, readClip, placeClip, clipWords, missingPacks, subtree, CLIP_V
 export type { Clip, ClipNode, ClipEvent, ClipSource, ClipRead, Copied, PlacedBody } from "./clip.ts";
 export { pickLine, shownLines, opensKey, checkStartLines, startSteps } from "./start.ts";
 export type { StartLine, StartLinesDoc, StartOpens, StartStep } from "./start.ts";
-export { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "./sol.ts";
+export { packSystems, readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "./sol.ts";
 // The performance readout and its reports (PF1).
 export * from "./perf.ts";
 // The master data sheet's constants (MP22): one door to a constant's value for every package.
@@ -339,7 +340,7 @@ export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } f
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
-export { SHIP_DESIGN_FORMAT, designRefOf, aboardOf, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
+export { SHIP_DESIGN_FORMAT, designRefOf, aboardOf, packShipDesigns, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";

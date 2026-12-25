@@ -109,3 +109,13 @@ export function aboardOf(facts: readonly { field: string; value?: unknown }[]): 
 export function designIdOf(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
 }
+
+/** The ship designs the campaign's packs bring (`provides.other.designs`), by id, a later pack's winning. */
+export function packShipDesigns(packs: readonly { id: string }[]): { pack: string; design: ShipDesign }[] {
+  const out = new Map<string, { pack: string; design: ShipDesign }>();
+  for (const p of packs) {
+    const all = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
+    for (const d of Array.isArray(all) ? (all as ShipDesign[]) : []) if (typeof d?.id === "string" && d.class === "ship") out.set(d.id, { pack: p.id, design: d });
+  }
+  return [...out.values()];
+}

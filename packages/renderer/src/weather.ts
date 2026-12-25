@@ -32,7 +32,7 @@ export interface WeatherCell {
   precip_mm_day: number;
   temp_offset_k: number;
   lightning_km2_yr: number;
-  aerosols: { kind: string; optical_depth: number; colour: [number, number, number]; /** Typical grain radius, µm, where the kernel holds one. */ particle_radius_um?: number }[];
+  aerosols: { kind: string; optical_depth: number; colour: [number, number, number]; /** Typical grain radius, µm, where the kernel holds one. */ particle_radius_um?: number; /** Where a layer with a height of its own hangs, bar; absent, it is mixed through the air. */ at_bar?: number; width_ln_p?: number }[];
   /**
    * A giant's cell seen from above, asked with `colour: true`: linear sRGB as a reflectance, 0 to 1, worked out by the
    * kernel layer by layer from the gas mix, the decks and the hazes (picture quality P2). Drawn as given.
@@ -69,6 +69,8 @@ export interface WeatherMap {
   cloudR: Float32Array;
   hazeR: Float32Array;
   hazeRgb: Float32Array;
+  /** Per cell and channel: the haze's absorption depth, so a dark or coloured layer dims what is under it. */
+  hazeA: Float32Array;
   systems: WeatherSystem[];
   /** Which block made it (`sse.weather.rules` …) and how (`drawn` or `calculated`). */
   block: string;
@@ -98,6 +100,28 @@ export function addLayers(r1: number, r2: number): number {
   return r1 + (t1 * t1 * r2) / Math.max(1e-9, 1 - r1 * r2);
 }
 
+/**
+ * Diffusivity factor: diffuse light crosses a thin layer as if it were this many times thicker (the two-stream mean
+ * of 1/μ over a hemisphere; Elsasser 1942, as used by Goody and Yung 1989, section 6.3).
+ */
+export const DIFFUSIVITY = 1.66;
+
+/**
+ * A layer that scatters (reflectance r) and absorbs (absorption depth a) over what is below it (reflectance below),
+ * by the adding method: light crossing it both ways loses exp(-D a) each way.
+ */
+export function addAbsorbing(r: number, a: number, below: number): number {
+  const t = Math.max(0, 1 - r) * Math.exp(-DIFFUSIVITY * Math.max(0, a));
+  return r + (t * t * below) / Math.max(1e-9, 1 - r * below);
+}
+
+/** The single-scattering albedo whose thick layer looks this colour (deepReflectance inverted): w = 1 - ((1 - R) / (1 + R))^2. */
+export function albedoOfColour(r: number): number {
+  const c = Math.min(1, Math.max(0, r));
+  const q = (1 - c) / (1 + c);
+  return 1 - q * q;
+}
+
 /** A cell's clouds as one reflectance: each layer's slab reflectance weighted by its cover, stacked high over middle over low. */
 export function cloudReflectance(c: WeatherCell): number {
   let r = 0;
@@ -123,6 +147,7 @@ export function readWeather(tiles: readonly WeatherTile[], systems: readonly Wea
   const cloudR = new Float32Array(cells.length);
   const hazeR = new Float32Array(cells.length);
   const hazeRgb = new Float32Array(cells.length * 3);
+  const hazeA = new Float32Array(cells.length * 3);
   cells.forEach((c, i) => {
     dirs.set(dirOfLatLon(c.lat_deg, c.lon_deg), i * 3);
     cloudR[i] = cloudReflectance(c);
@@ -132,12 +157,15 @@ export function readWeather(tiles: readonly WeatherTile[], systems: readonly Wea
     for (const a of c.aerosols ?? []) {
       const t = Math.max(0, a.optical_depth);
       tau += t;
-      for (let k = 0; k < 3; k++) rgb[k]! += t * (a.colour[k] ?? 1);
+      for (let k = 0; k < 3; k++) {
+        rgb[k]! += t * (a.colour[k] ?? 1);
+        hazeA[i * 3 + k]! += t * (1 - albedoOfColour(a.colour[k] ?? 1));
+      }
     }
     hazeR[i] = slabReflectance(tau, HAZE_G);
     for (let k = 0; k < 3; k++) hazeRgb[i * 3 + k] = tau > 0 ? rgb[k]! / tau : 1;
   });
-  return { day: meta.day ?? 0, cells, dirs, index: dirIndex(dirs, cells.length), cloudR, hazeR, hazeRgb, systems: [...systems], block: meta.block ?? "", evidence: meta.evidence ?? "" };
+  return { day: meta.day ?? 0, cells, dirs, index: dirIndex(dirs, cells.length), cloudR, hazeR, hazeRgb, hazeA, systems: [...systems], block: meta.block ?? "", evidence: meta.evidence ?? "" };
 }
 
 export function weatherCellAt(w: WeatherMap, d: V3): number {
@@ -148,7 +176,7 @@ export function weatherCellAt(w: WeatherMap, d: V3): number {
  * Cloud and haze reflectance at a direction, blended from the nearby cells with a Gaussian of about half a cell,
  * so the coarse weather tiles do not show as blocks. Presentation only: each cell's own values are the kernel's.
  */
-export function blendAt(w: WeatherMap, d: V3): { cloud: number; haze: number; rgb: [number, number, number] } {
+export function blendAt(w: WeatherMap, d: V3): { cloud: number; haze: number; rgb: [number, number, number]; absorb: [number, number, number] } {
   const { cell, grid } = w.index;
   // Bucket width is 1.5 cell spacings (dirIndex); the kernel width is about half a spacing.
   const sig = cell / 1.5 / 2;
@@ -160,6 +188,7 @@ export function blendAt(w: WeatherMap, d: V3): { cloud: number; haze: number; rg
   let cloud = 0;
   let haze = 0;
   const rgb: [number, number, number] = [0, 0, 0];
+  const absorb: [number, number, number] = [0, 0, 0];
   for (let i = i0 - 1; i <= i0 + 1; i++)
     for (let j = j0 - 1; j <= j0 + 1; j++)
       for (let k = k0 - 1; k <= k0 + 1; k++) {
@@ -174,15 +203,18 @@ export function blendAt(w: WeatherMap, d: V3): { cloud: number; haze: number; rg
           ws += g;
           cloud += g * w.cloudR[p]!;
           haze += g * w.hazeR[p]!;
-          for (let ch = 0; ch < 3; ch++) rgb[ch]! += g * w.hazeRgb[p * 3 + ch]!;
+          for (let ch = 0; ch < 3; ch++) {
+            rgb[ch]! += g * w.hazeRgb[p * 3 + ch]!;
+            absorb[ch]! += g * w.hazeA[p * 3 + ch]!;
+          }
         }
       }
   if (ws <= 0) {
     const c = weatherCellAt(w, d);
-    if (c < 0) return { cloud: 0, haze: 0, rgb: [1, 1, 1] };
-    return { cloud: w.cloudR[c]!, haze: w.hazeR[c]!, rgb: [w.hazeRgb[c * 3]!, w.hazeRgb[c * 3 + 1]!, w.hazeRgb[c * 3 + 2]!] };
+    if (c < 0) return { cloud: 0, haze: 0, rgb: [1, 1, 1], absorb: [0, 0, 0] };
+    return { cloud: w.cloudR[c]!, haze: w.hazeR[c]!, rgb: [w.hazeRgb[c * 3]!, w.hazeRgb[c * 3 + 1]!, w.hazeRgb[c * 3 + 2]!], absorb: [w.hazeA[c * 3]!, w.hazeA[c * 3 + 1]!, w.hazeA[c * 3 + 2]!] };
   }
-  return { cloud: cloud / ws, haze: haze / ws, rgb: [rgb[0] / ws, rgb[1] / ws, rgb[2] / ws] };
+  return { cloud: cloud / ws, haze: haze / ws, rgb: [rgb[0] / ws, rgb[1] / ws, rgb[2] / ws], absorb: [absorb[0] / ws, absorb[1] / ws, absorb[2] / ws] };
 }
 
 const toLin = (c: number) => {
@@ -214,8 +246,9 @@ export function withWeather<P extends { faces: ({ s: number; rgb: Uint8ClampedAr
         let a = addLayers(rc, A);
         const lin = [0, 1, 2].map((ch) => addLayers(rc, toLin(f.rgb[k * 3 + ch]!)));
         if (rh > 0) {
-          a = addLayers(rh * (0.2126 * b.rgb[0] + 0.7152 * b.rgb[1] + 0.0722 * b.rgb[2]), a);
-          for (let ch = 0; ch < 3; ch++) lin[ch] = addLayers(rh * b.rgb[ch]!, lin[ch]!);
+          const grey = (v: readonly number[]) => 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]!;
+          a = addAbsorbing(rh * grey(b.rgb), grey(b.absorb), a);
+          for (let ch = 0; ch < 3; ch++) lin[ch] = addAbsorbing(rh * b.rgb[ch]!, b.absorb[ch]!, lin[ch]!);
         }
         albedo[k] = a;
         for (let ch = 0; ch < 3; ch++) rgb[k * 3 + ch] = toSrgb(lin[ch]!);

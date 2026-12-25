@@ -87,6 +87,7 @@
       },
       "min_flux_w_m2": 1.0,
       "min_pressure_bar": 0.1,
+      "ratio": { "of": "ch4", "to": "co2", "least": 0.1 },
       "cloud_type": "haze",
       "layer": 2,
       "cover": 1.0,
@@ -97,7 +98,7 @@
        0.25
       ],
       "particle_radius_um": 0.72,
-      "source": "Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
+      "source": "In air with carbon dioxide the haze forms only where methane is at least a tenth of it (Trainer et al. 2006, PNAS 103, 18035, laboratory; Haqq-Misra et al. 2008, Astrobiology 8, 1127, model). Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
      }
     ],
     "sound": {

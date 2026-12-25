@@ -8,6 +8,7 @@
 
 pub mod aerosols;
 pub mod barriers;
+pub mod blooms;
 pub mod circulation;
 pub mod colourants;
 pub mod conditions;
@@ -18,6 +19,7 @@ pub mod formations;
 pub mod giants;
 pub mod hooks;
 pub mod mixing;
+pub mod place;
 pub mod rules;
 pub mod scenario;
 pub mod settings;
@@ -38,5 +40,7 @@ pub const WEATHER_VERSION: &str = "weather-v1";
 mod acid_tests;
 #[cfg(test)]
 mod colourants_tests;
+#[cfg(test)]
+mod place_tests;
 #[cfg(test)]
 mod tests;

@@ -30,7 +30,7 @@ test("zones: a cell's code names its area, the sea none, and the colour lies ove
   assert.ok(c[0] > 150 && c[0] < ZONE_COLOURS.desert![0], String(c));
   // An area a pack adds still gets a steady colour.
   assert.deepEqual(zoneColour("made-up-area"), zoneColour("made-up-area"));
-  assert.deepEqual(MAP_OVERLAYS.map((o) => o.id), ["places", "zones", "currents"]);
+  assert.deepEqual(MAP_OVERLAYS.map((o) => o.id), ["places", "zones", "currents", "storms"]);
 });
 
 test("the climate's extremes are never hidden as made-up names on a measured world", () => {

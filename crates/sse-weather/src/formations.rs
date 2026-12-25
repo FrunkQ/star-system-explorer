@@ -297,7 +297,7 @@ pub fn position_at(sys: &WeatherSystem, day: f64) -> (f64, f64) {
 }
 
 /// Where a system's core lies, as a share of its size: the radius of its peak wind, and of its imprint below.
-const CORE: f64 = 0.45;
+pub(crate) const CORE: f64 = 0.45;
 
 /// The vortex a system spins, if it turns cloud (RC2, `folds.rs`): the systems whose strength is a peak wind (the
 /// contract's "peak wind m/s for storms"), cyclonic, so anticlockwise in the north on a forward spin and the other way
@@ -818,7 +818,7 @@ pub fn imprint(
                 cell.layers[1].cloud_type = "cumulonimbus".into();
                 cell.layers[1].optical_depth = 40.0 * k;
                 cell.precip_mm_day += 60.0 * k;
-                cell.lightning_km2_yr += 20.0 * k;
+                *strikes(cell) += 20.0 * k;
                 spin(cell, lat, sl, so, lon, sys.strength * k, p.circ.spin_sign);
             }
             "dust-storm" => {
@@ -835,7 +835,7 @@ pub fn imprint(
                 cell.layers[0].turbulence = cell.layers[0].turbulence.max(0.5 * core);
             }
             "substellar-storm" => {
-                cell.lightning_km2_yr += 10.0 * core;
+                *strikes(cell) += 10.0 * core;
                 cell.layers[1].turbulence = cell.layers[1].turbulence.max(0.6 * core);
             }
             "polar-vortex" => {
@@ -862,7 +862,7 @@ pub fn imprint(
         };
         let per_min = ab[0] * m::pow(top_km, ab[1]);
         let cells = fs.lightning.storms_per_1e4_km2 * cell.layers[1].cloud_cover / 1.0e4;
-        cell.lightning_km2_yr += per_min * 60.0 * 24.0 * 365.25 * cells;
+        *strikes(cell) += per_min * 60.0 * 24.0 * 365.25 * cells;
     }
     // GM orders win over everything drawn (authored, marked as such).
     if ordered_clear {
@@ -874,7 +874,7 @@ pub fn imprint(
         }
         cell.precip_mm_day = 0.0;
         cell.precip_kind = "none".into();
-        cell.lightning_km2_yr = 0.0;
+        *strikes(cell) = 0.0;
     }
     if orders_here(c, systems, date, lat, lon, "order-calm") {
         for l in cell.layers.iter_mut() {
@@ -888,14 +888,18 @@ pub fn imprint(
     // What falls: snow where it is freezing.
     if cell.precip_mm_day > 0.0 && c.liquid.as_deref() == Some("water") {
         let t = t_at(p, c, lat, p.phase) + cell.temp_offset_k - 0.0065 * height.max(0.0);
-        cell.precip_kind = if t < sse_core::sheet::T0C {
-            "snow"
-        } else if cell.precip_kind == "drizzle" {
-            "drizzle"
-        } else {
-            "rain"
-        }
-        .into();
+        cell.precip_kind = falls_as(t, &cell.precip_kind).into();
+    }
+}
+
+/// Water falling at `t_k`: snow where it is freezing, else as it left the cloud.
+pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
+    if t_k < sse_core::sheet::T0C {
+        "snow"
+    } else if kind == "drizzle" {
+        "drizzle"
+    } else {
+        "rain"
     }
 }
 
@@ -1075,6 +1079,18 @@ fn capital(s: &str) -> String {
         Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
         None => String::new(),
     }
+}
+
+/// A cell's lightning flashes per m² per second (the cell keeps them per km² and Julian year).
+pub(crate) fn flashes_m2_s(cell: &Cell) -> f64 {
+    cell.lightning_km2_yr
+        / (KM * KM)
+        / (365.25 * sse_physics::constant_or_base("day").expect("sheet row day"))
+}
+
+/// A cell's lightning, as the cell keeps it.
+fn strikes(cell: &mut Cell) -> &mut f64 {
+    &mut cell.lightning_km2_yr
 }
 
 fn orders_here(

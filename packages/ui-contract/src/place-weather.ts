@@ -1,0 +1,392 @@
+// The weather where someone presses (WX0; audioscope and ground weather design, section 25): the kernel's one answer
+// for a spot (`weather { want: "place" }`) as the words the info panel's Weather section shows. One reader for every
+// style and both the World and the Ground levels. Nothing here works weather out: the kernel says what it is like
+// there, what is on its way and whether a person can stand in it; this file asks for it and says it.
+
+import { say, sayNumber } from "./figures.ts";
+import { COVERS, sampleAt, type Globe } from "./globe.ts";
+import { constant, sheetUnitFactor } from "./sheet.ts";
+import type { Json } from "./json.ts";
+
+/** One storm heading for the place, or over it. */
+export interface StormComing {
+  id: string;
+  kind: string;
+  here: boolean;
+  in_days: number;
+  /** Absent: still here at the end of the days looked at. */
+  until_days?: number;
+  closest_km: number;
+  reach_km: number;
+  strength: number;
+  why: string;
+}
+
+/** What a person needs to step outside there: the easiest class of the atlas's habitability scheme the spot allows. */
+export interface OutsideHere {
+  class: string | null;
+  name: string | null;
+  summary: string | null;
+  steps_from_easiest: number;
+  steps: number;
+  /** What rules out the next easier class. `needs` is the nearest value that would do. */
+  why: { axis: string; label: string; unit: string; value: number | null; needs: number | null }[];
+  not_counted: string[];
+}
+
+/** The kernel's `place` answer. */
+export interface PlaceWeather {
+  lat_deg: number;
+  lon_deg: number;
+  day: number;
+  /** The day under the star here, in days of 86,400 s; absent where one face keeps to it. */
+  solar_day_days?: number;
+  year_days: number;
+  now: {
+    temperature_k: number;
+    pressure_bar: number;
+    wind_m_s: number;
+    wind_from_deg: number;
+    gustiness: number;
+    clouds: { kind: string; of: string; cover: number; base_m: number; top_m: number }[];
+    cloud_cover: number;
+    falling: string;
+    falling_of: string;
+    falling_mm_day: number;
+    visibility_km: number;
+    flashes_m2_s: number;
+    in_the_air: { kind: string; optical_depth: number }[];
+  };
+  /** Absent on a player's copy until the game master shows it. */
+  coming?: StormComing[];
+  ahead_days?: number;
+  year?: { temperature_k: number; falling_mm_day: number }[];
+  season?: number;
+  sea?: { liquid?: string | null; wave_m: number; period_s: number; tides?: { by?: { range_m?: number; period_h?: number }[] } };
+  outside?: OutsideHere;
+}
+
+/** A storm or standing pattern of the world, as the `systems` read lists it. */
+export interface StormMark {
+  id: string;
+  kind: string;
+  lat_deg: number;
+  lon_deg: number;
+  track?: [number, number, number][];
+  size_km: number;
+  strength: number;
+  born: number;
+  ends: number;
+  why: string;
+}
+
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+/** The kernel's answer, or null when it is not one (also a player's copy off the wire). */
+export function placeWeatherOf(x: unknown): PlaceWeather | null {
+  const p = x as Partial<PlaceWeather> | null;
+  if (!p || typeof p !== "object" || !num(p.lat_deg) || !num(p.lon_deg) || !p.now || !num(p.now.temperature_k) || !num(p.now.pressure_bar) || !Array.isArray(p.now.clouds) || !Array.isArray(p.now.in_the_air)) return null;
+  return p as PlaceWeather;
+}
+
+/** What the players may see of it: what it is like there and outside; the forecast and the year when `all` is shown. */
+export function placeWeatherForPlayers(p: PlaceWeather, all: boolean): PlaceWeather {
+  if (all) return p;
+  const { coming: _c, ahead_days: _a, year: _y, season: _s, ...rest } = p;
+  return rest;
+}
+
+/** Latitude and longitude of a direction, degrees, east positive, -180 to 180. */
+export function latLonOf(d: readonly number[]): { lat: number; lon: number } {
+  const k = 180 / Math.PI;
+  return { lat: Math.asin(Math.max(-1, Math.min(1, d[2]!))) * k, lon: Math.atan2(d[1]!, d[0]!) * k };
+}
+
+const dirOf = (lat: number, lon: number): [number, number, number] => {
+  const k = Math.PI / 180;
+  return [Math.cos(lat * k) * Math.cos(lon * k), Math.cos(lat * k) * Math.sin(lon * k), Math.sin(lat * k)];
+};
+
+/**
+ * Where a place is on the globe's picture, in globe radii from its middle (right, up), or null when it is on the far
+ * side: the way back from `viewToWorld`.
+ */
+export function placeOnGlobe(lat: number, lon: number, seen_lon: number, seen_lat: number): { x: number; y: number } | null {
+  const k = Math.PI / 180;
+  const dl = (lon - seen_lon) * k;
+  const [s, c, s0, c0] = [Math.sin(lat * k), Math.cos(lat * k), Math.sin(seen_lat * k), Math.cos(seen_lat * k)];
+  if (s0 * s + c0 * c * Math.cos(dl) <= 0) return null;
+  return { x: c * Math.sin(dl), y: c0 * s - s0 * c * Math.cos(dl) };
+}
+
+/** The ground under a place on the world's level-0 tiles: how high it stands and whether it is under a sea. Null without tiles there. */
+export function groundUnder(globe: Globe, lat: number, lon: number): { height_m: number; sea: boolean } | null {
+  const s = sampleAt(globe, dirOf(lat, lon));
+  if (!s) return null;
+  const cover = COVERS[s.tile.cover[s.i]!];
+  return { height_m: s.tile.elevation_dm[s.i]! / 10, sea: cover === "water" || cover === "hydrocarbon" };
+}
+
+/** What asking needs of a session. */
+export interface PlaceWeatherReads {
+  weather(ask: import("./session.ts").WeatherAsk): Promise<{ ok: true; data: Json } | { ok: false; message: string }>;
+}
+
+/** The weather at a place on a day, or why there is none. `ground` null: a world with no ground, or none read yet. */
+export async function readPlaceWeather(
+  reads: PlaceWeatherReads,
+  at: { system: string; body: string; lat: number; lon: number; day: number; ground: { height_m: number; sea: boolean } | null },
+): Promise<{ ok: true; weather: PlaceWeather } | { ok: false; message: string }> {
+  const { system, body, lat, lon, day, ground } = at;
+  const r = await reads.weather({ want: "place", system, body, lat, lon, day, ...(ground ? { height_m: ground.height_m, sea: ground.sea } : {}) });
+  if (!r.ok) return r;
+  const weather = placeWeatherOf(r.data);
+  return weather ? { ok: true, weather } : { ok: false, message: "the kernel's answer could not be read" };
+}
+
+// ------------------------------------------------------------------------------------------------------- the words
+
+/** One line of the card: what it is, how it is, and more behind a hover. */
+export interface WeatherLine {
+  id: string;
+  label: string;
+  says: string;
+  more?: string;
+}
+
+/** How safe the outside is, for the line's look. */
+export type OutsideLevel = "safe" | "gear" | "suit" | "deadly";
+
+export interface WeatherWords {
+  now: WeatherLine[];
+  sea: WeatherLine[];
+  outside: { level: OutsideLevel; says: string; why: string; more?: string } | null;
+  coming: (WeatherLine & { here: boolean })[] | null;
+  /** How far ahead the forecast looked, in words. */
+  ahead: string;
+  year: { id: string; label: string; says: string; now: boolean }[] | null;
+}
+
+/** What the plain word for a kind of storm is. A kind a pack adds later reads as its own name. */
+const STORM_WORDS: Readonly<Record<string, string>> = {
+  cyclone: "Storm",
+  "tropical-cyclone": "Tropical cyclone",
+  oval: "Great oval storm",
+  "dark-spot": "Dark spot storm",
+  outbreak: "Storm outbreak",
+  string: "Storm in a string",
+  "polar-vortex": "Polar vortex",
+  "cyclone-ring": "Ring of polar storms",
+  "polygon-jet": "Polar jet",
+  "diffuse-cap": "Polar cap haze",
+  plume: "Plume",
+  "dust-storm": "Dust storm",
+  "substellar-storm": "Standing storm under the star",
+  gyre: "Standing gyre",
+};
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const stormName = (kind: string): string => STORM_WORDS[kind] ?? upper(kind.replace(/-/g, " "));
+
+/** Kinds whose strength is a peak wind, m/s (`WeatherSystem::strength`). */
+const WINDY = ["cyclone", "tropical-cyclone", "oval", "dark-spot", "string", "outbreak", "cyclone-ring", "polygon-jet"];
+/** Kinds sized from the centre out; every other world's storm is sized across. */
+export const stormWidthKm = (s: Pick<StormMark, "size_km">, giant: boolean): number => (giant ? s.size_km : 2 * s.size_km);
+
+const POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
+/** "from the north-west" of a bearing the wind comes from. */
+export const fromWords = (deg: number): string => `from the ${POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]}`;
+
+const ZERO_C = constant("T0C");
+const length = (m: number) => say(m, "length", undefined, { sig: 2, source: "typed" }).text;
+const speed = (v: number) => say(v, "speed", { class: "site" }, { sig: 2, source: "typed" }).text;
+/** Rain and snow, in millimetres as every rain gauge has it. */
+const depth = (m: number) => say(m, "length", { what: "fall" }, { sig: 2, source: "typed" }).text;
+/** To the degree: the air at a spot is no steadier than that. */
+const warmth = (k: number) => {
+  const c = Math.round(k - ZERO_C);
+  return say(c + ZERO_C, "temperature", { class: "site" }, { sig: Math.max(1, String(Math.abs(c)).length), source: "typed" }).text;
+};
+const share = (x: number) => say(x, "share", undefined, { sig: 2, source: "typed" }).text;
+const DAY_S = constant("day");
+
+/**
+ * A wait in the world's own days, or in plain hours and days where its day is longer than the wait or never ends.
+ */
+export function waitWords(days: number, solar_day_days: number | undefined): string {
+  const own = solar_day_days && solar_day_days > 0 ? days / solar_day_days : 0;
+  if (own >= 1) {
+    const n = Math.round(own * 2) / 2;
+    // A day within a hundredth of a standard one needs no "local".
+    const local = Math.abs(solar_day_days! - 1) < 0.01 ? "" : "local ";
+    return `${sayNumber(n, 2)} ${local}${n === 1 ? "day" : "days"}`;
+  }
+  return say(days * DAY_S, "time", undefined, { sig: 2, source: "typed" }).text;
+}
+
+/** "Methane rain", "Snow": what falls by its own name; water needs none. */
+export function fallingName(falling: string, of: string): string {
+  const what = falling.replace(/-/g, " ");
+  return upper(!of || of === "water" ? what : `${of} ${what}`);
+}
+
+/** The kernel's cloud and haze kinds that do not read as words by themselves. */
+const CLOUD_WORDS: Readonly<Record<string, string>> = { cap: "Cap cloud", deck: "Cloud deck" };
+const AIR_WORDS: Readonly<Record<string, string>> = { chromophore: "coloured haze", "titan-tholin": "tholin haze", spray: "sea spray" };
+
+/** Near enough to hear and to matter, km. */
+const NEAR_KM = 10;
+
+function nowLines(p: PlaceWeather): WeatherLine[] {
+  const n = p.now;
+  const air = n.pressure_bar > 0;
+  const out: WeatherLine[] = [
+    { id: "temperature", label: "Temperature", says: warmth(n.temperature_k), more: "At this height, day and night together, with today's weather on it." },
+    { id: "pressure", label: "Air", says: air ? say(n.pressure_bar * sheetUnitFactor("bar"), "pressure").text : "none" },
+  ];
+  if (!air) return out;
+  const gusts = n.gustiness >= 0.6 ? ", gusting hard" : n.gustiness >= 0.3 ? ", gusty" : "";
+  out.push({ id: "wind", label: "Wind", says: n.wind_m_s < 0.5 ? "still" : `${speed(n.wind_m_s)} ${fromWords(n.wind_from_deg)}${gusts}` });
+  if (n.falling !== "none" && n.falling_mm_day > 0) out.push({ id: "falling", label: "Falling", says: `${fallingName(n.falling, n.falling_of)}, ${depth(n.falling_mm_day / 1000)} a day`, more: "As depth of liquid." });
+  if (!n.clouds.length) out.push({ id: "cloud", label: "Cloud", says: "clear sky" });
+  for (const [i, c] of n.clouds.entries()) {
+    const deck = `${c.base_m > 1 ? length(c.base_m) : "the ground"} to ${length(c.top_m)} up`;
+    out.push({ id: `cloud-${i}`, label: i ? "" : "Cloud", says: `${CLOUD_WORDS[c.kind] ?? upper(c.kind.replace(/-/g, " "))} over ${share(c.cover)} of the sky, from ${deck}`, more: `Made of ${c.of}.` });
+  }
+  const air_of = new Map<string, number>();
+  for (const a of n.in_the_air) {
+    const k = AIR_WORDS[a.kind] ?? a.kind.replace(/-/g, " ");
+    air_of.set(k, (air_of.get(k) ?? 0) + a.optical_depth);
+  }
+  // Thinner than a twentieth of the light and nobody would notice it.
+  const airborne = [...air_of].filter(([, tau]) => tau >= 0.05).sort((a, b) => b[1] - a[1]);
+  if (airborne.length) {
+    const words = airborne.map(([kind, tau]) => `${tau >= 1 ? "thick" : tau >= 0.3 ? "some" : "a little"} ${kind}`).join(", ");
+    out.push({ id: "airborne", label: "In the air", says: words[0]!.toUpperCase() + words.slice(1), more: `Optical depth: ${airborne.map(([kind, tau]) => `${kind} ${sayNumber(tau, 2)}`).join(", ")}.` });
+  }
+  out.push({ id: "visibility", label: "You can see", says: length(n.visibility_km * 1000) });
+  const flashes = n.flashes_m2_s * Math.PI * (NEAR_KM * 1000) ** 2;
+  // Rarer than one a day nearby is no weather to speak of.
+  if (flashes * DAY_S >= 1) out.push({ id: "lightning", label: "Lightning", says: `a flash within ${length(NEAR_KM * 1000)} about every ${say(1 / flashes, "time", undefined, { sig: 2, source: "typed" }).text}` });
+  return out;
+}
+
+function seaLines(p: PlaceWeather): WeatherLine[] {
+  const s = p.sea;
+  if (!s || !num(s.wave_m)) return [];
+  const tide = (s.tides?.by ?? []).reduce((a, b) => a + (num(b.range_m) ? b.range_m : 0), 0);
+  return [
+    { id: "waves", label: "Waves", says: `${length(s.wave_m)} high, one every ${say(s.period_s, "time", undefined, { sig: 2, source: "typed" }).text}`, ...(s.liquid ? { more: `A sea of ${s.liquid}, under this wind.` } : {}) },
+    ...(tide >= 0.01 ? [{ id: "tide", label: "Tide", says: `${length(tide)} between high and low`, more: "When every pull lines up." }] : []),
+  ];
+}
+
+const AXIS_WORDS: Readonly<Record<string, readonly [string, string]>> = {
+  tsurf: ["too cold", "too hot"],
+  pressure: ["too little air", "too much pressure"],
+  pp_o2: ["too little oxygen", "too much oxygen"],
+  pp_co2: ["too little carbon dioxide", "too much carbon dioxide"],
+  gravity: ["too light", "too heavy"],
+  dose: ["", "too much radiation"],
+};
+
+/** Why the outside is no easier: "too cold and too little air". */
+function whyWords(why: OutsideHere["why"]): string {
+  const said = why.map((w) => (w.axis === "gas" ? "nothing to stand on" : w.value !== null && w.needs !== null ? (AXIS_WORDS[w.axis]?.[w.value < w.needs ? 0 : 1] ?? w.label) : w.label)).filter(Boolean);
+  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : (said[0] ?? "");
+}
+
+function outsideWords(o: OutsideHere | undefined): WeatherWords["outside"] {
+  if (!o || !num(o.steps)) return null;
+  const why = whyWords(o.why ?? []);
+  // The scheme's own order: the easiest class needs no gear, the last people can go out in is a suit, then a habitat.
+  const left = o.steps - o.steps_from_easiest;
+  const level: OutsideLevel = o.steps_from_easiest === 0 ? "safe" : left <= 1 ? "deadly" : left === 2 ? "suit" : "gear";
+  const head = level === "safe" ? "Safe outside" : level === "gear" ? `Safe with ${/^[aeiou]/.test(o.name ?? "") ? "an " : /apparatus/.test(o.name ?? "") ? "" : "a "}${o.name}` : level === "suit" ? "Safe in a suit" : "Not survivable outside, even in a suit";
+  const not = o.not_counted?.length ? ` Not counted: ${o.not_counted.join(", ")}, wind.` : " Not counted: wind.";
+  return { level, says: head, why, more: `${o.summary ?? "Nowhere to stand, inside a habitat or out."}${not}` };
+}
+
+/** A storm's own figures: how wide it is and its winds. */
+export function stormSays(s: Pick<StormMark, "kind" | "size_km" | "strength">, giant: boolean): string {
+  const wide = `${length(stormWidthKm(s, giant) * 1000)} across`;
+  if (WINDY.includes(s.kind) && s.strength > 0) return `${wide}, winds to ${speed(s.strength)}`;
+  if (s.kind === "plume" && s.strength > 0) return `${wide}, ${length(s.strength * 1000)} high`;
+  return wide;
+}
+
+function comingLines(p: PlaceWeather): WeatherWords["coming"] {
+  if (!p.coming) return null;
+  const wait = (d: number) => waitWords(d, p.solar_day_days);
+  return p.coming.map((s) => {
+    const wind = WINDY.includes(s.kind) && s.strength > 0 ? `, adding up to ${speed(s.strength)} of wind` : "";
+    const gone = s.until_days;
+    const when = s.here ? (gone === undefined ? "here now, and staying" : `here now, gone in ${wait(gone)}`) : `arrives in ${wait(s.in_days)}${gone === undefined ? "" : `, stays ${wait(gone - s.in_days)}`}`;
+    return { id: s.id, here: s.here, label: stormName(s.kind), says: `${when}${wind}`, more: s.why };
+  });
+}
+
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"] as const;
+
+/** The usual year in its four quarters, named for the hemisphere the place is in. */
+function yearLines(p: PlaceWeather): WeatherWords["year"] {
+  const y = p.year;
+  if (!y?.length) return null;
+  const t = y.map((s) => s.temperature_k);
+  const range = (v: number[]) => {
+    const [lo, hi] = [Math.round(Math.min(...v)), Math.round(Math.max(...v))];
+    return lo === hi ? warmth(lo) : `${warmth(lo)} to ${warmth(hi)}`;
+  };
+  const wet = (v: { falling_mm_day: number }[]) => {
+    const mm = v.reduce((a, s) => a + s.falling_mm_day, 0) / v.length;
+    return mm >= 0.05 ? `, ${depth(mm / 1000)} a day` : "";
+  };
+  if (Math.max(...t) - Math.min(...t) < 1) return [{ id: "all", label: "All year", says: `about ${warmth(t[0]!)}${wet(y)}`, now: true }];
+  const q = Math.max(1, y.length / 4);
+  return SEASONS.map((_, k) => {
+    const part = y.slice(Math.floor(k * q), Math.max(Math.floor(k * q) + 1, Math.floor((k + 1) * q)));
+    const name = SEASONS[(k + (p.lat_deg < 0 ? 2 : 0)) % 4]!;
+    return { id: name.toLowerCase(), label: name, says: `${range(part.map((s) => s.temperature_k))}${wet(part)}`, now: p.season !== undefined && Math.floor(p.season / q) === k };
+  });
+}
+
+/** The card's words for a place. */
+export function weatherWords(p: PlaceWeather): WeatherWords {
+  return { now: nowLines(p), sea: seaLines(p), outside: outsideWords(p.outside), coming: comingLines(p), ahead: waitWords(p.ahead_days ?? 0, p.solar_day_days), year: yearLines(p) };
+}
+
+/** "12.3° N, 45.6° W". */
+export function latLonWords(lat: number, lon: number): string {
+  const d = (x: number) => sayNumber(Math.abs(x), 3, { decimals: 1 });
+  const l = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return `${d(lat)}° ${lat < 0 ? "S" : "N"}, ${d(l)}° ${l < 0 ? "W" : "E"}`;
+}
+
+/** Where a storm is on a day: between its track's points, or where the kernel read a giant's (its track is coarse). */
+export function stormAt(s: StormMark, day: number, giant: boolean): { lat: number; lon: number } {
+  const t = s.track ?? [];
+  if (giant || !t.length) return { lat: s.lat_deg, lon: s.lon_deg };
+  const wrap = (x: number) => ((((x + 180) % 360) + 360) % 360) - 180;
+  const i = t.findIndex((p) => p[0] >= day);
+  if (i === 0) return { lat: t[0]![1], lon: t[0]![2] };
+  if (i < 0) return { lat: t[t.length - 1]![1], lon: t[t.length - 1]![2] };
+  const [a, b] = [t[i - 1]!, t[i]!];
+  const f = (day - a[0]) / Math.max(1e-12, b[0] - a[0]);
+  return { lat: a[1] + (b[1] - a[1]) * f, lon: wrap(a[2] + wrap(b[2] - a[2]) * f) };
+}
+
+/** The storms worth a mark: named weather, not a GM's order nor a feature centred on the pole itself. */
+export const stormMarks = (systems: readonly StormMark[]): StormMark[] => systems.filter((s) => !s.kind.startsWith("order-") && Math.abs(s.lat_deg) < 89.9);
+
+/** The pressed storm for the card: its size and winds, and where it is heading. */
+export function stormCard(s: StormMark, day: number, giant: boolean, solar_day_days?: number): { name: string; says: string; track: string; why: string } {
+  const now = stormAt(s, day, giant);
+  const next = giant ? now : stormAt(s, Math.min(day + 1, s.ends), giant);
+  const k = Math.PI / 180;
+  const east = ((((next.lon - now.lon + 180) % 360) + 360) % 360 - 180) * Math.cos(now.lat * k);
+  const north = next.lat - now.lat;
+  const heads = Math.hypot(east, north) > 0.5 ? `Heading ${fromWords(Math.atan2(east, north) / k).slice("from the ".length)}` : "Keeping its place";
+  const left = s.ends - day;
+  // One that outlasts anything a table plays through has no end worth saying.
+  const ends = left > 0 && left < 3650 ? `, over in ${waitWords(left, solar_day_days)}` : "";
+  return { name: stormName(s.kind), says: stormSays(s, giant), track: `${giant && !ends ? "Long lived" : `${heads}${ends}`}.`, why: s.why };
+}
