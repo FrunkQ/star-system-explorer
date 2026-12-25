@@ -15,7 +15,7 @@
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { markStrengthAt, MOTION, TAILS, tailShown, tornPaths, tornStars } from "../../../renderer/src/index.ts";
+  import { markStrengthAt, MOTION, TAILS, tailsShow, tornPaths, tornStars } from "../../../renderer/src/index.ts";
   import { PRESENT_S, constant, type GalaxyMotion, type GalaxyTails, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
@@ -166,8 +166,8 @@
     });
   });
   const follows = $derived(shownView.style === "true" && !!motion?.satellites.length);
-  /** Whether a collision's tails still show today: the resting picture then has them too, drawn as a moment of the play. */
-  const pulledNow = $derived(!!motion && !!tails?.meetings.some((g) => g.discs.some((d) => tailShown(d, Number(PRESENT_S)) > 0)));
+  /** Whether a collision's tails, or a dwarf that formed in one, still show today: the resting picture then has them too, drawn as a moment of the play. */
+  const pulledNow = $derived(!!motion && !!tails && tailsShow(tails, Number(PRESENT_S)));
   /** The moment shown, whole seconds from the origin (the chart's now is the present itself). */
   const moment = $derived(playing !== null && chart ? Math.round(Number(PRESENT_S) * (playing / chart.now_gyr)) : pulledNow ? Number(PRESENT_S) : null);
   function chooseHalo(h: HaloKey) {

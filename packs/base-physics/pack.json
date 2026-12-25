@@ -17881,7 +17881,7 @@
               },
               {
                 "default": 0.5,
-                "description": "share of the weathering done by the star's wind at 1 AU; the rest by micrometeorites, taken as the same at any distance (Pieters and Noble 2016)",
+                "description": "share of the weathering done by the star's wind at 1 AU; the rest by micrometeorites, taken as the same at any distance (an even split is our own estimate: which of the two leads is still argued, Pieters and Noble 2016; fudge register, SW1)",
                 "letter": "fw",
                 "param": "wind_share",
                 "range": [
@@ -17892,7 +17892,7 @@
             ],
             "references": [
               "Grier, J. A., McEwen, A. S., Lucey, P. G., Milazzo, M. and Strom, R. G. 2001, Journal of Geophysical Research 106, 32847: the optical maturity of the ejecta of large rayed lunar craters; bright rays fade as their soil matures, over about a billion years. doi:10.1029/1999JE001160",
-              "Pieters, C. M. and Noble, S. K. 2016, Journal of Geophysical Research: Planets 121, 1865: space weathering on airless bodies; solar wind ions and micrometeorites both make nanophase iron that darkens and reddens soil. doi:10.1002/2016JE005128"
+              "Pieters, C. M. and Noble, S. K. 2016, Journal of Geophysical Research: Planets 121, 1865: space weathering on airless bodies; solar wind ions and micrometeorites both make nanophase iron that darkens and reddens soil; which of them leads is not settled. doi:10.1002/2016JE005128"
             ],
             "shown": "M = 1 − e^(−t (f_w w o + 1 − f_w)/τ)",
             "version": "1.0.0"
@@ -34137,24 +34137,24 @@
             "equation": {
               "examples": [
                 {
-                  "Lr": 5.339440790943514e+22,
-                  "Ls": 5.339440790943514e+22,
+                  "Lr": 3.73760855366046e+22,
+                  "Ls": 3.73760855366046e+22,
                   "M": 1e+30,
                   "Ma": 6000000000000000.0,
-                  "Mj": 600000000000000.0,
-                  "Pj": 5.339440790943514e+24,
+                  "Mj": 420000000000000.0,
+                  "Pj": 3.73760855366046e+24,
                   "g": 1.000000099015485,
                   "op": 0.1,
                   "rl": 7500000000.0,
                   "vj": 133409.6448287504
                 },
                 {
-                  "Lr": 2.0199061705773064e+28,
-                  "Ls": 2.0199061705773064e+28,
+                  "Lr": 1.4139343194041145e+28,
+                  "Ls": 1.4139343194041145e+28,
                   "M": 4.1757869999999995e+31,
                   "Ma": 1000000000000000.0,
-                  "Mj": 100000000000000.0,
-                  "Pj": 2.0199061705773063e+30,
+                  "Mj": 69999999999999.99,
+                  "Pj": 1.4139343194041145e+30,
                   "g": 1.224744871391589,
                   "op": 0.1,
                   "rl": 186060.38107021333,
@@ -34252,9 +34252,9 @@
                 }
               },
               "source": {
-                "doi": "10.1086/176343",
-                "text": "Hartigan, Edwards and Ghandour 1995, ApJ 452, 736",
-                "where": "section 5"
+                "doi": "10.1051/0004-6361/201730834",
+                "text": "Nisini et al. 2018, A&A 609, A87",
+                "where": "section 6 and figure 10"
               }
             },
             "id": "sse.outflow.jet",
@@ -34280,8 +34280,8 @@
               },
               "f": {
                 "grade": "measured",
-                "source": "Hartigan, Edwards and Ghandour 1995: jets carry about a tenth of what the launching flow brings in",
-                "value": 0.1
+                "source": "Nisini et al. 2018: both jets together, the average over the young stars with a jet seen (0.01 to 0.5 from star to star); taken for every body that feeds (fudge F-GP6)",
+                "value": 0.07
               },
               "opening": {
                 "grade": "measured",
@@ -34335,7 +34335,9 @@
               }
             ],
             "references": [
-              "Hartigan, P., Edwards, S. and Ghandour, L. 1995, Disk accretion and mass loss from young stars, ApJ 452, 736: young stars put about a tenth of what they accrete into their jets. doi:10.1086/176343",
+              "Nisini, B. et al. 2018, Connection between jets, winds and accretion in T Tauri stars: the X-shooter view, A&A 609, A87: 131 young stars; where a jet is seen the two jets together carry 0.01 to 0.5 of what the star takes in, 0.07 on average, and under 0.03 in more than 40% of the stars, most of which show no fast jet. doi:10.1051/0004-6361/201730834",
+              "Hartigan, P., Edwards, S. and Ghandour, L. 1995, Disk accretion and mass loss from young stars, ApJ 452, 736: the first such survey, about 0.01; its accretion rates were later found too high (Gullbring et al. 1998). doi:10.1086/176344",
+              "Gullbring, E., Hartmann, L., Briceno, C. and Calvet, N. 1998, Disk accretion rates for T Tauri stars, ApJ 492, 323: accretion rates up to ten times lower than some earlier surveys gave. doi:10.1086/305032",
               "Bally, J. 2016, Protostellar outflows, ARA&A 54, 491: jets leave at speeds near the escape speed from where they are launched in the inner disc, and are knotted by episodic accretion. doi:10.1146/annurev-astro-081915-023341",
               "Fender, R. P., Belloni, T. M. and Gallo, E. 2004, Towards a unified model for black hole X-ray binary jets, MNRAS 355, 1105: steady jets come from the hot, puffed-up inner flow and are quenched when the thin disc reaches in. doi:10.1111/j.1365-2966.2004.08384.x",
               "Fender, R. P. 2001, Powerful jets from black hole X-ray binaries in low/hard X-ray states, MNRAS 322, 31: a flat radio to infrared spectrum; the jet radiates at most a few per cent of its power. doi:10.1046/j.1365-8711.2001.04080.x"
@@ -54585,7 +54587,7 @@
               ],
               "explain": {
                 "curious": "From one number, how far through its beat the star is, come its size, its heat and its light. It is brightest not when it is smallest but a quarter beat later, as it swells fastest; the heat matters more than the size, because light goes as the fourth power of temperature.",
-                "science": "Radius follows the fundamental wave with the observed quarter-cycle lag to the light maximum; temperature carries the Fourier shape; light is R² T⁴. The kernel samples this block 64 times a cycle to divide out the cycle's mean light, so the star gives out on average exactly its steady light, and to find the shift and norm that put the temperature peak at phase 0 with height 1. Unverified until the paper search returns (from memory)."
+                "science": "Radius follows the fundamental wave with the observed quarter-cycle lag to the light maximum; temperature carries the Fourier shape; light is R² T⁴. The kernel samples this block 64 times a cycle to divide out the cycle's mean light, so the star gives out on average exactly its steady light, and to find the shift and norm that put the temperature peak at phase 0 with height 1. The Fourier shape is unverified (from memory); the lag is read in its paper."
               },
               "formula": "x = 2 * pi * ph\ny = x + 2 * pi * sh\ns = (sin(y) + A2 * sin(2 * y + p2) + A3 * sin(3 * y + p3)) / nm\nr = 1 - dR * cos(x + 2 * pi * lag)\nt = 1 + dT * s\nl = r * r * t * t * t * t\nv = dR * R * 2 * pi / P * sin(x + 2 * pi * lag)",
               "inputs": {
@@ -54729,7 +54731,7 @@
             "models": {
               "lag": {
                 "grade": "measured",
-                "source": "turns from the smallest radius to the greatest light: a quarter cycle, the star brightest as it swells fastest through its middle size (Stellingwerf 1979) Unverified until the paper search returns (from memory).",
+                "source": "turns from the smallest radius to the greatest light: a quarter cycle, the star brightest as it swells fastest through its middle size (Szabo, Buchler and Bartee 2007: seen in Cepheids, whose light and speed keep step to within about 0.05 of a turn for the fundamental mode, 0.04 to 0.11 for the first overtone)",
                 "value": 0.25
               }
             },
@@ -54767,7 +54769,7 @@
             ],
             "references": [
               "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291: the structural properties of Cepheid light curves (Fourier decomposition) https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
-              "Stobie, R. S. 1969 and Stellingwerf, R. F. 1979, ApJ 227, 935: pulsation in the lower Cepheid strip; the quarter-cycle lag between smallest radius and greatest light https://ui.adsabs.harvard.edu/abs/1979ApJ...227..935S"
+              "Szabo, R., Buchler, J. R. and Bartee, J. 2007, The Cepheid phase lag revisited, ApJ 667, 1150: Cepheids are brightest close to their fastest swelling, about a quarter cycle after their smallest radius. doi:10.1086/520917"
             ],
             "shown": "R/R̄ = 1 − δR cos 2π(φ + lag),  T/T̄ = 1 + δT s(φ),  L/L̄ ∝ (R/R̄)² (T/T̄)⁴",
             "version": "1.0.0"

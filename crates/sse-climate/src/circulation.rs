@@ -280,7 +280,9 @@ impl Circulation {
 /// local speed, as Jupiter's jets sit near u_yy ≈ β, Ingersoll et al. 1981),
 /// the width is the same at every latitude, so the half circumference π a
 /// holds round(½ sqrt(a |Ω| / U)) of them, U the equator's eddy speed (10 to
-/// 40 m/s on Jupiter), not the jet speed (Rhines 1975; Gastine et al. 2014).
+/// 40 m/s on Jupiter), not the jet speed (Rhines 1975). Gastine et al. 2014 find
+/// the same form in simulations, but with U from the whole flow, which on the
+/// giants is mostly the jets' own speed.
 /// The count is block `sse.climate.giant_jet_count` (RB2b), rounded and held
 /// to 1 to 60 here; 1 where the block refuses.
 pub fn giant_jets(radius_m: f64, spin_rate: f64, eddy_m_s: f64) -> u32 {
