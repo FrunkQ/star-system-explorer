@@ -34,6 +34,8 @@ fn an_edit_to_a_dynamo_block_reaches_earths_core() {
         ("sse.dynamo.reynolds", 1.1),
         ("sse.dynamo.rossby", 1.1),
         ("sse.dynamo.onset", 0.5),
+        ("sse.magnetic.dynamo_field", 1.1),
+        ("sse.dynamo.kept_field", 1.1),
         ("sse.magnetic.surface_dipole", 1.1),
     ] {
         moves(id, by, &core);
@@ -55,6 +57,8 @@ fn an_edit_to_a_dynamo_block_reaches_a_giant() {
     for id in [
         "sse.dynamo.flow_speed",
         "sse.dynamo.reynolds",
+        "sse.magnetic.dynamo_field",
+        "sse.dynamo.kept_field",
         "sse.magnetic.surface_dipole",
     ] {
         moves(id, 1.1, &read);

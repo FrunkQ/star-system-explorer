@@ -15,8 +15,8 @@
   import { Galaxy3D } from "../../galaxy-3d/src/index.ts";
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
-  import { markStrengthAt, tornPaths, tornStars } from "../../../renderer/src/index.ts";
-  import { constant, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { markStrengthAt, MOTION, TAILS, tailShown, tornPaths, tornStars } from "../../../renderer/src/index.ts";
+  import { PRESENT_S, constant, type GalaxyMotion, type GalaxyTails, discNames, frameDate, partShows, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -52,6 +52,17 @@
   });
   let layer = $state<RingLayer>((["metals", "heavy", "stars", "supernovae"].includes(first.layer) ? first.layer : "metals") as RingLayer);
   let at = $state<number | null>(null);
+  // Time playing (GE3b): the moment shown while it runs or is wound, Gyr; null at rest, where the chart's own is. The
+  // dwarfs and torn stars follow it every frame; the disc, which changes slowly, is grown anew as it goes.
+  let playing = $state<number | null>(null);
+  let resting = false;
+  let motion = $state.raw<GalaxyMotion | null>(null);
+  let tails = $state.raw<GalaxyTails | null>(null);
+  /** How far the disc may fall behind the moment shown, Gyr. */
+  const BEHIND = 0.5;
+  /** Run's paces, Gyr a second: Alex's 100 million years a second first. */
+  const PACES = [{ rate: 0.02, label: "20 million years a second" }, { rate: 0.1, label: "100 million years a second" }, { rate: 0.5, label: "500 million years a second" }, { rate: 2, label: "2 billion years a second" }];
+  let pace = $state(0.1);
   let picked = $state<number | null>(null);
   let chart = $state<GalaxyChart | null>(null);
   // True's camera meter (UR2): the galaxy's light read under the camera, as the web's is.
@@ -115,6 +126,7 @@
       if (!res.ok) return void ((failed = res.message), (chart = null));
       failed = null;
       chart = res.chart;
+      if (resting) (resting = false), (playing = null);
       if (picked === null) picked = ringAt(res.chart.rings, res.chart.sun_radius_kpc);
     });
   });
@@ -135,8 +147,33 @@
       chart = { ...c, light: l };
     });
   });
+  // How its dwarfs and torn stars move: read once for each galaxy and its edits, behind its light, for True to play.
+  let motionFor = "";
+  $effect(() => {
+    const c = chart;
+    if (!c?.light || shownView.style !== "true" || !ctx.session.galaxyMotion) return;
+    const ed = preview;
+    const key = `${c.halo}|${JSON.stringify(ed ?? c.edits)}`;
+    if (motionFor === key) return;
+    motionFor = key;
+    motion = null;
+    tails = null;
+    void ctx.session.galaxyTails?.(c, TAILS.over_msun, ed ?? undefined).then((x) => {
+      if (motionFor === key) tails = x;
+    });
+    void ctx.session.galaxyMotion(c, MOTION.over_msun, ed ?? undefined).then((m) => {
+      if (motionFor === key) motion = m;
+    });
+  });
+  const follows = $derived(shownView.style === "true" && !!motion?.satellites.length);
+  /** Whether a collision's tails still show today: the resting picture then has them too, drawn as a moment of the play. */
+  const pulledNow = $derived(!!motion && !!tails?.meetings.some((g) => g.discs.some((d) => tailShown(d, Number(PRESENT_S)) > 0)));
+  /** The moment shown, whole seconds from the origin (the chart's now is the present itself). */
+  const moment = $derived(playing !== null && chart ? Math.round(Number(PRESENT_S) * (playing / chart.now_gyr)) : pulledNow ? Number(PRESENT_S) : null);
   function chooseHalo(h: HaloKey) {
     if (h === halo) return;
+    playing = null;
+    resting = false;
     picked = null;
     at = null;
     preview = null;
@@ -224,11 +261,29 @@
             unit: "gyr",
             marks,
             rates: [0.1, 0.5, 2],
-            run: 0.5,
+            run: follows ? pace : 0.5,
             busy,
             // Play is read only from Web to Galaxy (17.5): where the free ruler is not offered, the bar only shows where now sits.
             readOnly: !!ws.desk && !partShows("ruler", ws.desk),
-            go: (t: number) => (at = Math.round(Math.min(c.now_gyr, Math.max(Math.ceil(c.t_start_gyr * 10) / 10, t)) * 100) / 100),
+            go: (t: number) => {
+              const to = Math.round(Math.min(c.now_gyr, Math.max(Math.ceil(c.t_start_gyr * 10) / 10, t)) * 1000) / 1000;
+              if (playing !== null && to === at && !busy) playing = null;
+              else resting = playing !== null;
+              at = to;
+            },
+            ...(follows
+              ? {
+                  paces: PACES,
+                  pace: (r: number) => (pace = r),
+                  // Pressed at today, it plays the last few billion years up to it.
+                  again: Math.max(c.t_start_gyr, c.now_gyr - 3),
+                  follow: (t: number) => {
+                    playing = t;
+                    resting = false;
+                    if (!busy && Math.abs(t - c.at_gyr) > BEHIND) at = Math.round(t * 1000) / 1000;
+                  },
+                }
+              : {}),
           }
         : null,
       home: () => {
@@ -323,7 +378,7 @@
       <div class="disc">
         {#if turned}
             <div class="frame3d">
-              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
+              {#snippet turnedDisc(band: string, base: boolean)}<Galaxy3D chart={chart!} {motion} {tails} {moment} wire={shownView.style === "wireframe" ? shownView.wire : null} look={shownView.style === "true" ? "true" : "3d"} {band} telescope={viewed.lens.id === TELESCOPE_LENS} multi={shownView.camera.mode === "multi"} hidden={ctx.workspace.view?.hidden} seen={shownView.seen} hud={base && shownView.hud} names={base && namesOn} sunPath={base && sunPathOn} edges={base && edgesOn} reframe={shownView.framed} onturned={() => ctx.workspace.turned?.()} onport={base ? onport : undefined} exposure={shownView.style === "true" ? exposureScale(shownView.camera, metered?.auto_s, metered?.eye_scale) : 1} onmetered={base ? (m) => ((metered = m), (ctx.workspace.metered = m)) : undefined} />{/snippet}
               {#if viewed.composite}
                 <!-- Composite (XO17): the galaxy drawn once per band and laid into one picture. -->
                 <CompositeStack layers={viewed.layers} dark={shownView.style === "true" ? true : undefined}>{#snippet children(band, base)}{@render turnedDisc(band, base)}{/snippet}</CompositeStack>

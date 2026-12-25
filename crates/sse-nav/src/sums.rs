@@ -12,6 +12,7 @@
 
 use crate::Ship;
 use serde::{Deserialize, Serialize};
+use sse_physics::starts;
 use std::collections::BTreeMap;
 
 /// Δv of one burn from the mass at lighting and at burnout.
@@ -40,8 +41,6 @@ pub const CREW_VOLUME: &str = "sse.ship.crew_volume";
 pub const WASTE_HEAT: &str = "sse.ship.waste_heat";
 /// Radiator panel area for that heat.
 pub const RADIATOR_AREA: &str = "sse.ship.radiator_area";
-/// A pressure tank's wall.
-pub const TANK_WALL: &str = "sse.ship.tank_wall_mass";
 /// A radiation shield's mass.
 pub const SHIELD_MASS: &str = "sse.ship.shield_mass";
 /// How long a burn lasts at steady thrust.
@@ -113,10 +112,39 @@ pub fn radiator_area(heat_w: f64, k: f64, emissivity: f64, faces: f64) -> f64 {
     let [x] = run(RADIATOR_AREA, &[heat_w, k, emissivity, faces]);
     x
 }
+/// A pressure tank's wall mass, kg, from the flow that starts when a ship's
+/// sums are worked out (CT4b, shipped: `sse.base.ship-tank-wall`); NaN where
+/// it does not start or fails.
 pub fn tank_wall(pressure: f64, volume: f64, density: f64, stress: f64, shape: f64) -> f64 {
-    let [x] = run(TANK_WALL, &[pressure, volume, density, stress, shape]);
-    x
+    let ins = std::collections::BTreeMap::from(
+        [
+            ("tank_pressure", pressure),
+            ("stowed_volume", volume),
+            ("wall_density", density),
+            ("wall_stress", stress),
+            ("vessel_shape", shape),
+        ]
+        .map(|(k, v)| (k.to_string(), v)),
+    );
+    tank_wall_flow()
+        .run(&ins, &[], A_TANK)
+        .ok()
+        .and_then(|r| r.published(WALL_MASS))
+        .unwrap_or(f64::NAN)
 }
+const WALL_MASS: &str = "ship.wall_mass";
+fn tank_wall_flow() -> std::sync::Arc<starts::Started> {
+    starts::base("sse-nav.tank-wall", starts::SHIP_SUMMED, WALL_MASS)
+}
+/// The block the wall's mass comes out of, in the flow in force.
+pub fn tank_wall_block() -> String {
+    tank_wall_flow()
+        .block_of(WALL_MASS)
+        .unwrap_or_default()
+        .to_string()
+}
+/// What a run for a tank is noted under: a build has no address of its own.
+const A_TANK: &str = "tank";
 pub fn shield_mass(areal_kg_m2: f64, area_m2: f64) -> f64 {
     let [x] = run(SHIELD_MASS, &[areal_kg_m2, area_m2]);
     x

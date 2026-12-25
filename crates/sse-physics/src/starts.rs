@@ -17,6 +17,7 @@ use sse_core::predicate::{Said, Subject};
 use sse_core::{Quantity, Units};
 use sse_flow::{Context, Evaluation, Flow, FlowDoc, InputValue, SourceLabel};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
 
 /// One start point.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -36,6 +37,8 @@ pub const SYSTEM_FORMED: &str = "system.formed";
 pub const WORLD_PLACED: &str = "world.placed";
 pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
+pub const MAKEUP_ASKED: &str = "makeup.asked";
+pub const SHIP_SUMMED: &str = "ship.summed";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -63,7 +66,7 @@ impl StartPoint {
 }
 
 /// Every start point, in the order things happen to a world.
-pub const TABLE: [StartPoint; 7] = [
+pub const TABLE: [StartPoint; 9] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -91,6 +94,20 @@ pub const TABLE: [StartPoint; 7] = [
         false,
     ),
     row(
+        MAKEUP_ASKED,
+        "When a world's makeup is asked for",
+        "each world formed here",
+        false,
+    )
+    .not_own(),
+    row(
+        SHIP_SUMMED,
+        "When a ship's sums are worked out",
+        "each tank of a ship",
+        false,
+    )
+    .not_own(),
+    row(
         PAGE_BUILT,
         "Each time a system's page is built",
         "each star and planet",
@@ -104,6 +121,25 @@ pub const TABLE: [StartPoint; 7] = [
     ),
     row(ASKED, "Runs only here", "the world on the bench", true).not_own(),
 ];
+
+/// What the kernel itself asks a flow for while it works out a world's facts
+/// (CT4b): a flow of its own that starts at [`WORLD_RESOLVED`] and publishes
+/// one of these drives the world. Any other shipped flow a GM starts there
+/// is shown beside the facts.
+const WORLD_ASKS: [&str; 2] = [MAGNETIC_MOMENT, TIDAL_POWER];
+pub const MAGNETIC_MOMENT: &str = "body.magnetic_moment";
+pub const TIDAL_POWER: &str = "tides.heating_power";
+
+/// Whether the kernel's own work runs `doc` while a world's facts are worked
+/// out.
+pub fn drives_worlds(doc: &FlowDoc) -> bool {
+    doc.attach.is_none()
+        && declares(doc, WORLD_RESOLVED)
+        && doc
+            .publishes
+            .iter()
+            .any(|p| WORLD_ASKS.contains(&p.kind.as_str()))
+}
 
 /// The start point `id`, if the table has it.
 pub fn point(id: &str) -> Option<&'static StartPoint> {
@@ -303,6 +339,25 @@ pub fn started(
     Ok(held(flow, atoms))
 }
 
+/// The flow a caller runs at `at` for `kind`: the one in force, else base
+/// physics' own ([`started`]); worked out once and kept with the physics in
+/// force under `key`, which names the caller.
+///
+/// # Panics
+/// When base physics has no flow that starts at `at` and publishes `kind`:
+/// a start point ships together with its flow.
+pub fn base(key: &'static str, at: &'static str, kind: &str) -> Arc<Started> {
+    static SHIPPED: OnceLock<sse_pack::ResolvedStack> = OnceLock::new();
+    crate::memo(key, || {
+        let shipped = SHIPPED.get_or_init(|| {
+            let text = sse_builtin::text("packs/base-physics/pack.json");
+            let pack = sse_pack::PackManifest::from_json(text).expect("base-physics pack parses");
+            sse_pack::resolve(&[pack], "0.1.0").expect("base-physics pack resolves")
+        });
+        started(at, kind, shipped).unwrap_or_else(|e| panic!("{e}"))
+    })
+}
+
 /// One run at a start point: the values the flow's starts give there.
 pub struct Run<'a> {
     ev: Option<Evaluation<'a>>,
@@ -321,6 +376,14 @@ impl Run<'_> {
 }
 
 impl Started {
+    /// The block a published value comes straight out of.
+    pub fn block_of(&self, kind: &str) -> Option<&str> {
+        let doc = &self.flow.doc;
+        let from = &doc.publishes.iter().find(|p| p.kind == kind)?.from;
+        let (node, _) = from.split_once('.')?;
+        doc.nodes.iter().find(|n| n.id == node)?.atom.as_deref()
+    }
+
     /// Run it on SI values by input name, for `thing` (an address, or empty
     /// where the caller has none), and note that it ran. The flow's own
     /// condition decides: `facts` are what the caller knows of the thing

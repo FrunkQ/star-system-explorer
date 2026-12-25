@@ -220,6 +220,38 @@ export interface SatelliteTrack {
   stars_kept: number[];
 }
 
+type Six = [number, number, number, number, number, number];
+/** GE3b: how a galaxy's satellites and torn stars move, for all its time (kernel `galaxy_motion`): dates in whole seconds
+ * from the origin, lengths in kpc, speeds in kpc a second, in the host's frame. */
+export interface GalaxyMotion {
+  address: string;
+  /** Each satellite while it was whole: rows of date, place and speed, and the share of its stars it still held. */
+  satellites: { address: string; fate: "survives" | "torn apart" | "merged"; fell_s: number; ends_s: number; half_kpc: number; stars_msun: number; path: [number, Six, number][] }[];
+  strands: MotionStrand[];
+  /** No strand is narrower than this spread. */
+  least_kpc: number;
+}
+/** One strand of stars lost together. A star on it keeps its offset q, and goes round the strand's orbit `lam` times as
+ * far out and as slowly: at `lam` times the place the orbit has `since / lam` after the strand left. */
+export interface MotionStrand {
+  from: string;
+  strand: number;
+  kind: "stream" | "shell";
+  leaves_s: number;
+  period_s: number;
+  /** The orbit's axis, and how far round it each lap is from the last, radians. */
+  axis: [number, number, number];
+  turn: number;
+  /** The first lap at even steps: place and speed. */
+  lap: Six[];
+  /** Where the satellite was before the strand left it. */
+  before: [number, [number, number, number]][];
+  /** From the leading end to the trailing one: q, lam, and the share of the stars with a lesser q. */
+  stars_by: [number, number, number][];
+  /** By date: stars on it (M☉), its spread across over its distance out, and its depth over that spread. */
+  then: [number, [number, number, number]][];
+}
+
 /** UR2: a galaxy as a node of the one scene (one render engine design section 2). */
 export interface GalaxyLight {
   address: string;
@@ -263,12 +295,83 @@ export interface GalaxyMark {
   shape: Record<string, number>;
 }
 
+/** GE7: what is left of one companion, as far as it shows from afar. `share`: how thick its stars lie at their thickest over
+ * the host's middle, from above. `blobs`: a centre (kpc, the host's frame), a covariance (kpc²: xx yy zz xy xz yz), and its
+ * stars over the host's. */
+export interface FarTorn {
+  from: string;
+  kind: "shell" | "stream" | "tail" | "bridge";
+  share: number;
+  blobs: number[][];
+}
+
+/** GH6: one disc a heavy companion pulled apart, as a sheet of rings and spokes. Corner `ring * spokes + spoke` and cell
+ * `ring * spokes + spoke` count alike; a cell lies between its ring and the next, its spoke and the next (the last joins
+ * the first). The disc outside `rings_kpc[0]` is all on the sheet while it lasts, and lies flat in its disc at `from_s`. */
+export interface TailDisc {
+  of: "host" | "arriving";
+  spin: [number, number, number];
+  /** The pass's sense against the disc's turning: 1 forward, -1 backward. */
+  prograde: number;
+  from_s: number;
+  to_s: number;
+  tick_s: number;
+  rings_kpc: number[];
+  spokes: number;
+  depth_kpc: number;
+  /** Stars and gas, solar masses: the whole disc's, the sheet's, and one cell's for each ring. */
+  disc_msun: [number, number];
+  holds_msun: [number, number];
+  thrown_msun: number;
+  each_msun: [number, number][];
+  /** 1 for each cell thrown out. */
+  thrown: (0 | 1)[];
+  /** Each corner's own path: ticks from `from_s`, place, speed; a cubic between rows. */
+  paths: [number, number, number, number, number, number, number][][];
+  /** An arriving galaxy only: date, then over all its stars what is still in its body and what comes off the host's
+   * count, with between them the part still to draw of each strand in `strands` (as `galaxy_motion` names them). */
+  shares?: [number, number, number, number][];
+  strands?: number[];
+  /** Small galaxies that formed from its thrown gas, first to form first; left out where there are none. */
+  dwarfs?: TidalDwarf[];
+}
+
+/** GH6: a tidal dwarf, with no dark matter. It forms from the gas of cells of its sheet and goes its own way from
+ * `from_s`, past the sheet's end, until it is pulled apart (`torn`) or to now. */
+export interface TidalDwarf {
+  from_s: number;
+  to_s: number;
+  torn: boolean;
+  /** Gas and the disc's own old stars as it forms. The gas falls to 1/e in `uses_gas_s`, and what goes is new stars. */
+  gas_msun: number;
+  stars_msun: number;
+  uses_gas_s: number;
+  /** How far its gas reaches. */
+  reach_kpc: number;
+  /** Cell, and the shares of its stars and of its gas that are the dwarf's from `from_s` on: take them off the sheet. */
+  takes: [number, number, number][];
+  /** Date, place, speed; a cubic between rows, as for the sheet. */
+  path: [number, number, number, number, number, number, number][];
+}
+
+/** GH6: the tails and bridges of a galaxy's heavy companions, for all its time (kernel `galaxy_tails`): dates in whole
+ * seconds from the origin, lengths in kpc, speeds in kpc a second, in the host's frame. */
+export interface GalaxyTails {
+  address: string;
+  /** `passes`: date, distance, sense. */
+  meetings: { with: string; fate: "survives" | "torn apart" | "merged"; ends_s: number; stars_msun: number; passes: [number, number, number][]; discs: TailDisc[] }[];
+}
+
 /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
 export interface GalaxyAftermath {
   address: string;
-  label: "ring" | "starburst" | "merger remnant" | "quiet";
+  label: "ring" | "tails" | "starburst" | "shells" | "torn dwarf" | "merger remnant" | "quiet";
   /** Each with its own date; the one that names the galaxy first. */
   marks: GalaxyMark[];
+  /** Companions torn apart whose stars show from afar, the plainest first; left out when there are none. */
+  torn?: FarTorn[];
+  /** GH6: tails and bridges heavy companions pulled out, in the same form; `from` is `host` for its own disc's. */
+  tails?: FarTorn[];
 }
 
 /** GH3's tally of what the galaxy's assembly tree delivered. */

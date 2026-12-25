@@ -84,6 +84,68 @@ impl Kernel {
         Ok(Response::GalaxyAftermathRead { aftermath })
     }
 
+    pub(crate) fn galaxy_motion(
+        &mut self,
+        args::GalaxyMotion {
+            address,
+            over_msun,
+            edits,
+        }: args::GalaxyMotion,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
+            .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
+        let (cell, halo) = galaxy_at(&address)?;
+        let home = u.home();
+        let at = cosmos::GalaxyAt {
+            seed: &u.seed,
+            root: &u.root,
+            cell,
+            halo: halo.as_deref(),
+            mass_msun: None,
+            home: &home,
+        };
+        let motion = cosmos::galaxy_motion(&at, edits.as_deref(), over_msun.unwrap_or(0.0))?;
+        Ok(Response::GalaxyMotionRead { motion })
+    }
+
+    pub(crate) fn galaxy_tails(
+        &mut self,
+        args::GalaxyTails {
+            address,
+            over_msun,
+            edits,
+        }: args::GalaxyTails,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
+            .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
+        let (cell, halo) = galaxy_at(&address)?;
+        let home = u.home();
+        let at = cosmos::GalaxyAt {
+            seed: &u.seed,
+            root: &u.root,
+            cell,
+            halo: halo.as_deref(),
+            mass_msun: None,
+            home: &home,
+        };
+        let tails = cosmos::galaxy_tails(&at, edits.as_deref(), over_msun.unwrap_or(0.0))?;
+        Ok(Response::GalaxyTailsRead { tails })
+    }
+
     pub(crate) fn scene_node(
         &mut self,
         args::SceneNode {

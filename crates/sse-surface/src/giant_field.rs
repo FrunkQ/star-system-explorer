@@ -19,6 +19,7 @@
 //! An ice giant runs the same sums; that the conducting fluid there is
 //! ionic water, not hydrogen, is in the fudge register.
 
+use crate::magnetism::{Dynamo, Field};
 use crate::{Body, Climate};
 use sse_core::math as m;
 use sse_reference::Reference;
@@ -192,8 +193,8 @@ pub struct GiantField {
     pub rm: f64,
     pub onset: f64,
     pub spin_factor: f64,
-    /// rms field inside the dynamo, T.
-    pub field_t: f64,
+    /// The field the flow gives (CT4b).
+    pub field: Field,
 }
 
 /// A giant's dynamo, or None when the body is not a giant or the sheet has
@@ -237,7 +238,11 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
         rm: 0.0,
         onset: 0.0,
         spin_factor: 0.0,
-        field_t: 0.0,
+        field: Field {
+            rms_t: Some(0.0),
+            surface_t: Some(0.0),
+            moment: Some(0.0),
+        },
     };
     if top <= 0.0 {
         return Some(empty);
@@ -278,7 +283,17 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
     let rm = run("sse.dynamo.reynolds", &[u, rt, sigma_mid])?[0];
     let onset = run("sse.dynamo.onset", &[rm])?[0];
     let spin_factor = run("sse.dynamo.rossby", &[spin_s, rt, u])?[1];
-    let field_t = run("sse.magnetic.dynamo_field", &[density, flux])?[0] * onset * spin_factor;
+    let field = Dynamo {
+        density,
+        heat_flux: flux,
+        onset,
+        spin_period: spin_s,
+        shell: rt,
+        flow_speed: u,
+        dynamo_radius: rt,
+        radius: r,
+    }
+    .field(&crate::magnetism::law(), &b.address.to_string());
     Some(GiantField {
         dynamo_top_m: rt,
         density,
@@ -288,36 +303,21 @@ pub fn giant_field(b: &Body, s: &crate::SurfaceSettings, g: &GiantDynamo) -> Opt
         rm,
         onset,
         spin_factor,
-        field_t,
+        field,
     })
-}
-
-/// The equatorial dipole field (T) at `r_m` from a dynamo of rms field
-/// `rms_t` and outer radius `top_m`, and its moment (A m²): the
-/// `sse.magnetic.surface_dipole` block.
-pub(crate) fn surface_dipole(rms_t: f64, top_m: f64, r_m: f64) -> Option<(f64, f64)> {
-    let v = sse_physics::run("sse.magnetic.surface_dipole", &[rms_t, top_m, r_m]).ok()?;
-    Some((v[0], v[1]))
 }
 
 /// The giant's field facts, as `core::field_facts` gives a rocky world's.
 pub fn field_facts(b: &Body) -> Option<Vec<(&'static str, f64)>> {
     let s = crate::settings();
     let gf = giant_field(b, &s, &GiantDynamo::default())?;
-    let r = b.radius_earth * sse_core::sheet::R_EARTH_EQUATORIAL;
-    let (b_eq, moment) = if gf.field_t > 0.0 && r > 0.0 {
-        surface_dipole(gf.field_t, gf.dynamo_top_m, r)?
-    } else {
-        (0.0, 0.0)
-    };
-    Some(vec![
-        ("magnetic.dynamo_field", gf.field_t),
-        ("body.surface_magnetic_field", b_eq),
-        ("body.magnetic_moment", moment),
+    let mut out = gf.field.facts();
+    out.extend([
         ("interior.dynamo_radius", gf.dynamo_top_m),
         ("interior.dynamo_shell_thickness", gf.dynamo_top_m),
         ("interior.dynamo_flow_speed", gf.flow_m_s),
         ("interior.magnetic_reynolds", gf.rm),
         ("interior.dynamo_onset", gf.onset),
-    ])
+    ]);
+    Some(out)
 }

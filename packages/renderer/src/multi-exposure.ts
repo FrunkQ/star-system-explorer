@@ -9,6 +9,8 @@
 // This file holds the sum only: how long each longer exposure is. It is one number for all the dwarfs and one for all
 // the streams, so among themselves a bright dwarf still looks brighter than a faint one.
 
+import { DWARF_LIGHTS, dwarfLights, FLAT } from "./strewn.ts";
+
 /** The faint things' emitters (one of galaxy-light.ts `apart`): widths in the cloud's units and whole outputs. */
 export interface FaintLight {
   sigma: Float32Array;
@@ -21,6 +23,9 @@ export const LONGEST = 2 ** 13;
  * bright spot, a stream softer, as it lies over the galaxy and must not hide it. */
 const PUT_AT = { dwarfs: 1, streams: 0.35 } as const;
 
+/** How many times over that the brightest one may go: past it a dwarf is a white ball with none of its own shape. */
+const BURNT = 1.6;
+
 /**
  * The middle brightness of the faint things (cd/m², `unit_m` metres to the cloud's unit): each one's own middle,
  * averaged in stops and counted by the square root of its light, between the one giant that would hide the rest and
@@ -30,15 +35,25 @@ const PUT_AT = { dwarfs: 1, streams: 0.35 } as const;
 export function faintLight(w: FaintLight, unit_m: number): number {
   let sum = 0;
   let logs = 0;
+  let most = 0;
   for (let i = 0; i < w.sigma.length; i++) {
     const lum = w.lum[i]!;
     const s = w.sigma[i]!;
     if (!(lum > 0) || !(s > 0)) continue;
     const share = Math.sqrt(lum);
     sum += share;
-    logs += share * Math.log(lum / (8 * Math.PI * Math.PI * s * s));
+    const middle = lum / (8 * Math.PI * Math.PI * s * s);
+    logs += share * Math.log(middle);
+    most = Math.max(most, middle);
   }
-  return sum > 0 ? Math.exp(logs / sum) / (unit_m * unit_m) : 0;
+  return sum > 0 ? Math.max(Math.exp(logs / sum), most / BURNT) / (unit_m * unit_m) : 0;
+}
+
+/** The dwarfs of a cloud, each one's lights (strewn.ts `dwarfLights`) added up again: its half-light radius and its light. */
+export function wholeDwarfs(sigma: Float32Array, lum: Float64Array): FaintLight {
+  const n = Math.floor(sigma.length / DWARF_LIGHTS);
+  const first = dwarfLights(0)[0]!.size * Math.cbrt(FLAT);
+  return { sigma: Float32Array.from({ length: n }, (_, k) => sigma[k * DWARF_LIGHTS]! / first), lum: Float64Array.from({ length: n }, (_, k) => lum.subarray(k * DWARF_LIGHTS, (k + 1) * DWARF_LIGHTS).reduce((a, v) => a + v, 0)) };
 }
 
 /** The side of the squares `columnLight` adds up in, in the cloud's units (kpc). */

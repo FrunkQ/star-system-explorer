@@ -223,7 +223,12 @@ try {
       await shot(gm, "gz6-nearby-real-faces");
       // GE7: the other wide galaxies are asked what their last collisions left on them.
       await gm.waitForFunction(() => document.querySelectorAll(".clu [data-type-picture][data-aftermath]").length > 0, null, { timeout: 60000 });
-      trueNote = `, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces`;
+      // Torn companions are exposed longer than their galaxy, and wherever one is drawn the page says so.
+      const tornAt = near.locator("[data-type-picture][data-aftermath='torn dwarf'], [data-type-picture][data-aftermath='shells']");
+      if (await tornAt.count()) await near.locator("[data-torn-exposed]").first().waitFor({ timeout: 10000 });
+      const tornDrawn = await tornAt.count();
+      await shot(gm, "ge7-far-torn");
+      trueNote = `, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces, ${tornDrawn} with torn companions`;
     } else await view(gm, "View style", "Wireframe");
     await near.locator("[data-reach='group']").click();
     await view(gm, "Seen from", "Free");

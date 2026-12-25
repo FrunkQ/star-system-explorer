@@ -24,22 +24,31 @@
   let result = $state<{ ok: true; explanation: Explanation } | { ok: false; message: string } | null>(null);
   const kind = $derived(trail.length ? trail[trail.length - 1]!.ref : why.kind);
 
+  // Every new reading of the page's facts hands over a new `why` for the same question. The answer is asked for again,
+  // but the one on show stays until the new one lands, and the trail stays where the reader had got to.
+  const question = $derived([why.thing, why.flow, why.kind].join(" "));
   $effect(() => {
+    void question;
     trail = [];
-    void why;
   });
+  let onShow = "";
+  let asks = 0;
   $effect(() => {
-    result = null;
-    session.explain(why, kind).then((r) => (result = r));
+    const ask = ++asks;
+    const now = `${question} ${kind}`;
+    if (now !== onShow) result = null;
+    onShow = now;
+    session.explain(why, kind).then((r) => ask === asks && (result = r));
   });
 
   // The block this value comes from, when it is kept in Rust: it wears a padlock and opens to be read, not changed.
   const atomOf = (e: Explanation) => session.flowDoc(e.publisher.flow ?? "")?.doc.nodes.find((n) => n.id === e.publisher.node)?.atom;
   let locked = $state(false);
+  const from = $derived(result?.ok ? atomOf(result.explanation) : undefined);
   $effect(() => {
-    const atom = result?.ok ? atomOf(result.explanation) : undefined;
+    const atom = from;
     locked = false;
-    if (atom && session.atoms) session.atoms([atom]).then((r) => (locked = r.ok && !!r.atoms[0]?.code && result?.ok === true && atomOf(result.explanation) === atom));
+    if (atom && session.atoms) session.atoms([atom]).then((r) => from === atom && (locked = r.ok && !!r.atoms[0]?.code));
   });
 
   const fmt = (v: number) => (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : String(roundTo(v, 4)));
@@ -108,7 +117,7 @@
       <p class="flowlink"><button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "")}>Open the flow</button> · <button type="button" class="link" onclick={() => onopenflow(e.publisher.node ?? "", true)}>{locked ? "What this block does" : "Change this"}</button>{#if locked}&nbsp;<Padlock size={11} />{/if} <span class="src">{e.publisher.flow} · node {e.publisher.node}</span></p>
     {/if}
     {#if e.references.length}
-      <References refs={e.references} />
+      <References refs={e.references} block={atomOf(e)} />
     {/if}
   {/if}
 </div>

@@ -15,6 +15,7 @@ pub(crate) fn fed_remains(w: &World, seed: &str, mass: f64, name: &str) -> Fed {
     let mut f = fed(w, seed, mass, name);
     with_remains(
         &mut f,
+        &w.c,
         &GalaxyParams::default(),
         &OrbitParams::default(),
         &RingParams::default(),
@@ -61,6 +62,7 @@ fn explore() {
             let t = std::time::Instant::now();
             with_remains(
                 &mut f,
+                &w.c,
                 &GalaxyParams::default(),
                 &OrbitParams::default(),
                 &RingParams::default(),

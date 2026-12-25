@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GALAXY_SHAPES, TELESCOPE, dustOrder, galaxyLightCloud, lightFacePicture, telescopeColour, type GalaxyDust } from "../src/galaxy-light.ts";
+import { DWARF_LIGHTS } from "../src/strewn.ts";
 import { STRANDS, STRAND_SIZE, strandAt, strandTile, strandsAt, throughStrands } from "../src/galaxy-strands.ts";
 import type { GalaxyChart, GalaxyLight, GalaxyLightPart, LightPart } from "../../ui-contract/src/index.ts";
 
@@ -361,9 +362,9 @@ test("the companions and streams stand apart from the galaxy's own light, and st
   const alone = with_([...rings, bulge]);
   const c = with_([...rings, sat, stream, bulge]);
   assert.equal(c.own, alone.sigma.length);
-  assert.deepEqual(c.apart, [{ kind: "dwarfs", from: c.own, to: c.own + 2 }, { kind: "streams", from: c.own + 2, to: c.own + 4 }]);
-  assert.ok(Math.abs(sum(c.lum.subarray(c.own, c.own + 2)) / (683 * 3e33) - 1) < 1e-9, "the dwarf's light");
-  assert.ok(Math.abs(sum(c.lum.subarray(c.own + 2)) / (683 * 1e26 * 3e8) - 1) < 1e-9, "the stream's light");
+  assert.deepEqual(c.apart, [{ kind: "dwarfs", from: c.own, to: c.own + DWARF_LIGHTS }, { kind: "streams", from: c.own + DWARF_LIGHTS, to: c.own + DWARF_LIGHTS + 2 }]);
+  assert.ok(Math.abs(sum(c.lum.subarray(c.own, c.own + DWARF_LIGHTS)) / (683 * 3e33) - 1) < 1e-9, "the dwarf's light");
+  assert.ok(Math.abs(sum(c.lum.subarray(c.own + DWARF_LIGHTS)) / (683 * 1e26 * 3e8) - 1) < 1e-9, "the stream's light");
   const mixed = with_([...rings, bulge, { ...stream, kind: "mixed remains" } as GalaxyLightPart]);
   assert.deepEqual(mixed.apart, []);
   assert.equal(mixed.own, mixed.sigma.length);

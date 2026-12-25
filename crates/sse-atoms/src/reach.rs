@@ -175,6 +175,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("math.erfc", Reach::Follows(&[])),
     ("math.gamma", Reach::Follows(&[])),
     ("math.asin", Reach::Follows(&[])),
+    // A dynamo's field times two shares (CT4b): arithmetic.
+    ("sse.dynamo.kept_field", Reach::Follows(&[])),
     // Tanks and dishes (CM13 part 2): closed forms, the link reading k_B.
     ("sse.ship.tank_wall_mass", Reach::Follows(&[])),
     ("sse.ship.split_surface", Reach::Follows(&[])),

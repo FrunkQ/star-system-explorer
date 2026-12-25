@@ -47,6 +47,7 @@
         "habitat_rules",
         "gas_mixes",
         "cosmology",
+        "galaxy_tails",
         "light",
         "sensing",
         "nav",
@@ -434,6 +435,14 @@
       "read_by": "screens",
       "floor": null,
       "about": "Files a pack carries."
+    },
+    {
+      "key": "galaxy_tails",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-cosmology",
+      "about": "How the tails and bridges of colliding galaxies are followed: which passes count, how fine the sheets are and when they end (GH6)."
     },
     {
       "key": "gas_mixes",

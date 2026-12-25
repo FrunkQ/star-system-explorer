@@ -1400,7 +1400,7 @@ G1 to G4 for the galaxy chart (U6): one galaxy grown from the open universe's se
 
 ## `galaxy_aftermath`
 
-GE7: what a far galaxy's last collisions left on it, for a small picture drawn by rule: a label (`ring`, `starburst`, `merger remnant` or `quiet`), and the marks to draw, the one that names it first, each dated, so a picture of older light fades them to its own time. It follows only the heavy members of the galaxy's own merger tree, so it is quicker than its chart and says the same. Read only.
+GE7: what a far galaxy's last collisions left on it, for a small picture drawn by rule: a label (`ring`, `tails`, `starburst`, `shells`, `torn dwarf`, `merger remnant` or `quiet`), and the marks to draw, the one that names it first, each dated, so a picture of older light fades them to its own time; and the companions it tore apart whose stars show from afar, and the tails and bridges heavy ones have pulled out, as soft blobs. It follows only the heavy members of the galaxy's own merger tree, so it is quicker than its chart and says the same. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `galaxy_aftermath_read`
@@ -1409,6 +1409,34 @@ GE7: what a far galaxy's last collisions left on it, for a small picture drawn b
 | argument | type | | what |
 |---|---|---|---|
 | `address` | address | required | `home`, or a galaxy's halo address. |
+
+## `galaxy_motion`
+
+GE3b: how the small galaxies round a galaxy move and come apart, for all its time in one read, so a picture can play it at any pace: every satellite's path while it was whole, and for every strand of torn stars the orbit its stars keep, how they spread along it, and how many are on it as it ages. It needs only the galaxy's growth, so it is quicker than `scene_node`. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_motion_read`
+- Edge: the galaxy's growth as its chart has it, kept once grown, then a table for each strand
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+| `over_msun` | number | optional | Leave out satellites and strands that never held more stars than this, solar masses. |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
+
+## `galaxy_tails`
+
+GH6: the tails and bridges a galaxy's heavy companions pulled out of its disc and their own, for all its time in one read. Each disc is a sheet of rings and spokes whose corners each go their own way from before the close pass, so a picture can play it at any pace: the stars and gas between four corners stay between them. For an arriving galaxy it says, date by date, what of its stars is still to be drawn as its body and as its strands (`galaxy_motion`). Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_tails_read`
+- Edge: the galaxy's growth as its chart has it, kept once grown, then a few hundred test orbits for each heavy companion (about 0.4 s native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+| `over_msun` | number | optional | Leave out discs that threw out no more stars than this, solar masses. |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
 
 ## `scene_node`
 

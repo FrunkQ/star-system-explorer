@@ -11,4 +11,4 @@ Owner thread: "Build chain start points and triggers" (Opus, from 23 Dec 2026). 
 | CT3b | A GM changes what starts a shipped chain (design 6A) | built (same log) |
 | CT4 | Redo this world | built (same log) |
 | CT5 | One answer for "is it tidally locked", read by the climate, the ground and the fact: Mercury is free | built (`packages/CT5-one-locking-answer.md`) |
-| CT4b | The four flows the kernel still runs as code of its own, run as flows (each moves the core golden) | not started |
+| CT4b | The four flows the kernel ran as code of its own (magnetism, moon tides, heat in young rock, tank walls), run as flows | built (`packages/CT4b-chains-the-kernel-runs.md`) |

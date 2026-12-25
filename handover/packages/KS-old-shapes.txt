@@ -25,7 +25,7 @@ years crates/sse-cosmos/src/galaxy_events.rs 19
 years crates/sse-cosmos/src/glow_mix.rs 3
 years crates/sse-cosmos/src/haloes.rs 5
 years crates/sse-cosmos/src/home.rs 11
-years crates/sse-cosmos/src/infall.rs 52
+years crates/sse-cosmos/src/infall.rs 51
 years crates/sse-cosmos/src/model.rs 26
 years crates/sse-cosmos/src/nucleus.rs 49
 years crates/sse-cosmos/src/origin.rs 60

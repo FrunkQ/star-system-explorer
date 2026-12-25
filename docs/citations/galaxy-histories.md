@@ -52,10 +52,14 @@ on them is built. That package's row then goes into the area file it belongs to,
 | Massari, Koppelman and Helmi 2019 | doi:10.1051/0004-6361/201936135 | verified (metadata) | Crossref: Massari 2019 A&A 630 L4 |
 | Vanzella et al. 2023 | doi:10.1051/0004-6361/202346981 | verified (metadata) | Crossref: Vanzella 2023 A&A 678 A173 |
 | Lamers et al. 2005 | doi:10.1051/0004-6361:20042241 | verified (metadata) | Crossref: Lamers 2005 A&A 441 117 |
-| Bournaud and Duc 2006 | doi:10.1051/0004-6361:20065248 | verified (metadata) | Crossref: Bournaud 2006 A&A 456 481 |
+| Bournaud and Duc 2006 | doi:10.1051/0004-6361:20065248 | read in part (Consensus) | A&A 456 481; 96 collisions: 1.3 lasting dwarfs a forward disc, none backward, a quarter of 593 clumps last (`tail_dwarfs_tests.rs`, GH6) |
+| Duc, Bournaud and Masset 2004 | doi:10.1051/0004-6361:20041410 | read in part (Consensus) | A&A; gas piles up near a tail's tip, then collapses (`tail_dwarfs.rs`, GH6) |
+| Kovakkuni et al. 2023 | doi:10.1093/mnras/stad2790 | read in part (Consensus) | MNRAS; tidal dwarfs' gas would last 2, 4 and 7 Gyr at their rate of star formation (`galaxy_tails`, GH6) |
 | Harris 1996, 2010 edition | doi:10.1086/118116 | verified (metadata) | Crossref: Harris 1996 AJ 112 1487 |
 | Chandrasekhar 1943 | doi:10.1086/144517 | verified (metadata) | Crossref: Chandrasekhar 1943 ApJ 97 255 |
 | Gunn and Gott 1972 | doi:10.1086/151605 | verified (metadata) | Crossref: Gunn 1972 ApJ 176 1 |
+| Toomre and Toomre 1972 | doi:10.1086/151823 | unverified by Crossref | ApJ 178 623, tails and bridges as test orbits (`tails.rs`, GH6) |
+| D'Onghia et al. 2010 | doi:10.1088/0004-637X/725/1/353 | read in full | ApJ 725 353; tail lengths 50 to 100 kpc after Hibbard and Mihos 1995 |
 | Lynds and Toomre 1976 | doi:10.1086/154730 | verified (metadata) | Crossref: Lynds 1976 ApJ 209 382 |
 | Blumenthal et al. 1986 | doi:10.1086/163867 | verified (metadata) | Crossref: Blumenthal 1986 ApJ 301 27 |
 | Toth and Ostriker 1992 | doi:10.1086/171185 | verified (metadata) | Crossref: Toth 1992 ApJ 389 5 |

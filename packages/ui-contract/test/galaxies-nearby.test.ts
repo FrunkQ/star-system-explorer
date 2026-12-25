@@ -185,7 +185,7 @@ test("GE7: the widest disc galaxies without a real face are asked for their coll
   const gs = [g(0, "disc"), g(1, "disc"), g(2, "barred"), g(3, "elliptical"), g(4, "dwarf"), g(5, "disc"), g(6, "irregular"), g(7, "disc", true), g(8, "disc")];
   const faces = new Set(biggestNeighbours(gs, 12).map((x) => x.address));
   const got = markedNeighbours(gs, 12, (x) => x.half_light_kpc, 13);
-  assert.ok(got.length > 0 && got.every((x) => !faces.has(x.address) && !x.satellite && !["dwarf", "elliptical"].includes(x.morphology) && x.half_light_kpc > 13));
+  assert.ok(got.length > 0 && got.every((x) => !faces.has(x.address) && !x.satellite && x.morphology !== "dwarf" && x.half_light_kpc > 13));
   assert.deepEqual(got.map((x) => x.half_light_kpc), [...got.map((x) => x.half_light_kpc)].sort((a, b) => b - a));
   assert.equal(markedNeighbours(gs, 12, (x) => x.half_light_kpc, 0, 1).length, 1);
 });

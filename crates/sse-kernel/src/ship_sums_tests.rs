@@ -18,7 +18,7 @@ fn kernel() -> Kernel {
     k
 }
 
-fn example(id: &str) -> J {
+pub(crate) fn example(id: &str) -> J {
     let p: J = serde_json::from_str(sse_builtin::text("packs/base-parts/pack.json")).unwrap();
     p["provides"]["other"]["examples"]
         .as_array()

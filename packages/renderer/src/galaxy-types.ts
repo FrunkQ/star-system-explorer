@@ -12,9 +12,10 @@
 // share of the light comes from the same rates (`GALAXY_LIGHT` below), so a type picture and a dot in the web agree on
 // how blue a galaxy of a given star formation looks. The galaxy being looked at is drawn from the kernel's own light
 // (galaxy-light.ts); these rates serve only galaxies whose chart has not been read (UR4 moves them onto kernel rows).
-import type { GalaxyMark } from "../../ui-contract/src/index.ts";
+import type { FarTorn, GalaxyMark } from "../../ui-contract/src/index.ts";
 import { cloudNoise, GALAXY_SHAPES } from "./galaxy-light.ts";
 import { brightnessAt, ringsAt, scarsAt, SCAR_SHAPES, type DiscScars } from "./galaxy-marks.ts";
+import { LONGEST } from "./multi-exposure.ts";
 import { starRgb, tempFromBV } from "./sky.ts";
 
 /** Quick light rates for galaxies without a read chart. Old stars: L☉ per M☉ in V (a mass-to-light ratio of about
@@ -42,7 +43,7 @@ export interface GalaxyTypeFacts {
   stellar_mass_msun: number;
   sfr_msun_yr: number;
   /** GE7: what its last collisions left on it (the kernel's `galaxy_aftermath`), and when its light left it. */
-  aftermath?: { marks: readonly GalaxyMark[]; at_gyr: number } | null;
+  aftermath?: { marks: readonly GalaxyMark[]; torn?: readonly FarTorn[]; tails?: readonly FarTorn[]; at_gyr: number } | null;
 }
 
 /** The marks on a far galaxy's disc, by the same rule as its close picture, so the two agree. Null when it has none, or
@@ -103,6 +104,8 @@ export interface GalaxyTypePicture {
   width: number;
   /** Half the picture's width in kpc: the picture spans this far each way from the galaxy's centre. */
   extent_kpc: number;
+  /** GE7: how many times longer the stars of torn companions are exposed than the galaxy; 0 when none are in it. */
+  longer: number;
 }
 
 /** How far out the picture reaches, in half-light radii: past where a disc's light has fallen a hundredfold. */
@@ -184,6 +187,49 @@ export function typeLight(f: GalaxyTypeFacts, x: number, y: number, sc: DiscScar
 }
 
 /**
+ * GE7: the light of the companions it tore apart at a point of the sky picture, in `typeLight`'s units (the galaxy's own
+ * whole light is 1): each star as bright as one of the host's (fudge GE7-far-torn). The kernel's blobs, turned and tilted as
+ * the disc is; `pixel_kpc` widens them to what one pixel can hold. Null when none shows.
+ */
+export function tornLight(f: GalaxyTypeFacts, pixel_kpc: number): ((x: number, y: number) => number) | null {
+  const blobs = [...(f.aftermath?.torn ?? []), ...(f.aftermath?.tails ?? [])].flatMap((t) => t.blobs);
+  if (!blobs.length) return null;
+  const q = Math.min(1, Math.max(0.08, f.axis_ratio));
+  const pa = (f.position_angle_deg * Math.PI) / 180;
+  const [c, s] = [Math.cos(pa), Math.sin(pa)];
+  // The disc's own axes on the page, x to the right and y up, as `typeLight` lays them: its X along the long axis, its Y
+  // foreshortened along the short one, and its height, which a tilt brings into view.
+  const up = Math.sqrt(1 - q * q);
+  const px = [-s, q * c, up * c] as const;
+  const py = [c, q * s, up * s] as const;
+  const wide = pixel_kpc ** 2 / 12;
+  const flat = blobs.map((b) => {
+    const [x, y, z, xx, yy, zz, xy, xz, yz, stars] = b as [number, number, number, number, number, number, number, number, number, number];
+    const over = (a: readonly [number, number, number], d: readonly [number, number, number]) =>
+      a[0] * d[0] * xx + a[1] * d[1] * yy + a[2] * d[2] * zz + (a[0] * d[1] + a[1] * d[0]) * xy + (a[0] * d[2] + a[2] * d[0]) * xz + (a[1] * d[2] + a[2] * d[1]) * yz;
+    const [A, B, C] = [over(px, px) + wide, over(py, py) + wide, over(px, py)];
+    const det = A * B - C * C;
+    return { x: px[0] * x + px[1] * y + px[2] * z, y: py[0] * x + py[1] * y + py[2] * z, a: B / det, b: A / det, c: C / det, top: stars / (2 * Math.PI * Math.sqrt(det)) };
+  });
+  return (x, y) => {
+    let sum = 0;
+    for (const g of flat) {
+      const [dx, dy] = [x - g.x, y - g.y];
+      const far = g.a * dx * dx - 2 * g.c * dx * dy + g.b * dy * dy;
+      if (far < 40) sum += g.top * Math.exp(-0.5 * far);
+    }
+    return sum;
+  };
+}
+
+/** GE7: how bright the thickest of a torn companion's stars are put, over the picture's brightest point. At their own
+ * brightness they are lost in the galaxy's; so, as in the close picture's Multi-exposure (multi-exposure.ts), they are
+ * exposed longer, and the view says so (`longer`). Our own choice: about a quarter of the way up the picture's stretch. */
+export const TORN_AT = 0.1;
+/** Read from this far out, half-light radii. */
+const TORN_FROM_RE = 1.5;
+
+/**
  * How deep the picture's log stretch reaches below its brightest pixel, decades: shallower than the charted True
  * galaxy's, because a picture a few pixels across shows its middle and shape best, as a short exposure would (fudge
  * GZ-F14).
@@ -199,8 +245,11 @@ export function galaxyTypePicture(f: GalaxyTypeFacts, width = 64): GalaxyTypePic
   const old = starRgb(bvTemperature(f.b_v));
   const blue = starRgb(15000);
   const scars = typeScars(f);
+  const torn = tornLight(f, (2 * extent) / width);
   const lin = new Float32Array(width * width * 3);
+  const faint = new Float32Array(torn ? width * width : 0);
   let peak = 0;
+  let thick = 0;
   for (let j = 0; j < width; j++)
     for (let i = 0; i < width; i++) {
       const x = (((i + 0.5) / width) * 2 - 1) * extent;
@@ -209,11 +258,21 @@ export function galaxyTypePicture(f: GalaxyTypeFacts, width = 64): GalaxyTypePic
       const rr = Math.hypot(x, y) / extent;
       const fade = rr <= 0.75 ? 1 : rr >= 1 ? 0 : 1 - ((rr - 0.75) / 0.25) ** 2 * (3 - 2 * ((rr - 0.75) / 0.25));
       const l0 = typeLight(f, x, y, scars);
+      if (torn) {
+        const v = (faint[j * width + i] = torn(x, y) * fade);
+        // Read off the galaxy's bright middle, where nothing of theirs could be told apart.
+        if (rr * PICTURE_REACH_RE > TORN_FROM_RE) thick = Math.max(thick, v);
+      }
       const l = { old: l0.old * fade, young: l0.young * fade };
       const k = (j * width + i) * 3;
       for (let c = 0; c < 3; c++) lin[k + c] = l.old * old[c]! + l.young * blue[c]!;
       peak = Math.max(peak, lin[k]!, lin[k + 1]!, lin[k + 2]!);
     }
+  const longer = thick > 0 ? Math.max(1, Math.min(LONGEST, (TORN_AT * peak) / thick)) : 0;
+  // Where they lie thicker over the middle they ease off short of hiding it.
+  const cap = 2 * TORN_AT * peak;
+  const soft = (v: number) => v / (1 + v / cap);
+  if (longer > 0) for (let p = 0; p < faint.length; p++) for (let c = 0; c < 3; c++) peak = Math.max(peak, (lin[p * 3 + c]! += soft(longer * faint[p]!) * old[c]!));
   const rgba = new Uint8ClampedArray(width * width * 4);
   const decades = TYPE_DECADES;
   for (let p = 0; p < width * width; p++) {
@@ -228,7 +287,7 @@ export function galaxyTypePicture(f: GalaxyTypeFacts, width = 64): GalaxyTypePic
     rgba[p * 4 + 2] = enc((b / m) * level);
     rgba[p * 4 + 3] = enc(level);
   }
-  return { rgba, width, extent_kpc: extent };
+  return { rgba, width, extent_kpc: extent, longer };
 }
 
 /** Linear light to an 8-bit sRGB value. */

@@ -3,6 +3,9 @@
   "id": "sse.base.moon-tides",
   "version": "0.2.0",
   "hook": "moon.tides",
+  "starts": [
+    {"at": "world.resolved", "when": {"if": "all", "of": [{"if": "range", "field": "orbit.host_mass", "above": 0}, {"if": "range", "field": "orbit.semi_major_axis", "above": 0}, {"if": "range", "field": "body.radius", "above": 0}]}}
+  ],
   "inputs": [
     { "name": "host_mass", "kind": "orbit.host_mass" },
     { "name": "mass", "kind": "body.mass" },

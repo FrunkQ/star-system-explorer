@@ -370,7 +370,7 @@ pub(crate) struct LightAsk<'a> {
 
 /// Four figures are plenty for a blob, and halve what is sent.
 // plumbing: rounding.
-fn four_figures(v: f64) -> f64 {
+pub(crate) fn four_figures(v: f64) -> f64 {
     format!("{v:.3e}").parse().unwrap_or(v)
 }
 
@@ -417,6 +417,173 @@ pub(crate) fn satellite_tracks(
         }))
     });
     tracks.collect()
+}
+
+/// GE3b: a galaxy's satellites and what they lost, for all its time: each
+/// satellite's path, and each strand's own orbit with the tables that place
+/// its stars. Dates are whole seconds from the origin; lengths kpc and speeds
+/// kpc a second, in the host's frame.
+// plumbing: reads the followed orbits and the strands' tables.
+pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> serde_json::Value {
+    let gyr = sse_cosmos::infall::GYR;
+    let Some(asm) = &g.assembled else {
+        return serde_json::json!({ "satellites": [], "strands": [], "least_kpc": 0.0 });
+    };
+    // Place and speed, four figures each.
+    let six = |(x, v): ([f64; 3], [f64; 3])| {
+        let v = v.map(|c| c / gyr);
+        [x[0], x[1], x[2], v[0], v[1], v[2]].map(four_figures)
+    };
+    let whole = asm.satellites.iter().filter_map(|s| {
+        let f = &s.fate;
+        let stars = s.births.iter().map(|b| b.stars).sum::<f64>();
+        let fell = f.track.first()?.0;
+        let (end, fate) = f.ended();
+        if stars <= over {
+            return None;
+        }
+        let last = end - 1.0e-9;
+        let times = f.path.iter().map(|p| p.0).filter(|t| *t < last);
+        let path = times.chain([last]).filter_map(|t| {
+            let kept = s.at(t)?.1;
+            let m = six(f.motion_at(t)?);
+            Some((seconds(t), m, four_figures(kept)))
+        });
+        let path: Vec<_> = path.collect();
+        Some(serde_json::json!({
+            "address": s.from, "fate": fate, "fell_s": seconds(fell),
+            "ends_s": seconds(end), "half_kpc": s.half_kpc, "stars_msun": stars, "path": path,
+        }))
+    });
+    let whole: Vec<_> = whole.collect();
+    let Some((op, rp)) = &asm.shapes_with else {
+        return serde_json::json!({ "satellites": whole, "strands": [], "least_kpc": 0.0 });
+    };
+    let threads = sse_cosmos::remains::threads(&asm.components, op, rp, &g.now, over);
+    let strands = threads.iter().map(|h| {
+        let c = &asm.components[h.component];
+        let date = |since: f64| seconds(c.date(since));
+        let (axis, turn, lap) = h.batch.orbit.table();
+        let then: Vec<_> = h
+            .then
+            .iter()
+            .map(|r| (date(r[0]), [r[1], r[2], r[3]].map(four_figures)))
+            .collect();
+        let before: Vec<_> = h
+            .batch
+            .before
+            .iter()
+            .map(|b| (date(b.0), b.1.map(four_figures)))
+            .collect();
+        serde_json::json!({
+            "from": c.from, "strand": h.strand, "kind": h.kind,
+            "leaves_s": date(h.batch.leaves_s), "period_s": h.batch.orbit.period_s,
+            "axis": axis, "turn": turn,
+            "lap": lap.iter().map(|m| six(*m)).collect::<Vec<_>>(),
+            "before": before, "stars_by": h.stars_by, "then": then,
+        })
+    });
+    serde_json::json!({
+        "satellites": whole,
+        "strands": strands.collect::<Vec<_>>(),
+        "least_kpc": rp.min_width_kpc,
+    })
+}
+
+/// Dates an arriving galaxy's shares are told at.
+const SHARES: usize = 24;
+
+/// GH6: every disc a heavy companion pulled apart, as a sheet whose corners
+/// each tell their own path (`sse_cosmos::tails`). Dates are whole seconds
+/// from the origin; a path's own rows count ticks of `tick_s` from `from_s`.
+/// Lengths kpc and speeds kpc a second, in the host's frame.
+// plumbing: writes the followed sheets out.
+pub(crate) fn tails(
+    g: &Galaxy,
+    tp: &sse_cosmos::tails::TailParams,
+    over: f64,
+    seconds: &dyn Fn(f64) -> i64,
+) -> serde_json::Value {
+    let gyr = sse_cosmos::infall::GYR;
+    let Some(asm) = &g.assembled else {
+        return serde_json::json!({ "meetings": [] });
+    };
+    let mut meetings = sse_cosmos::tails::meetings(g, tp, None);
+    for mt in &mut meetings {
+        mt.sheets.retain(|d| d.thrown_msun() > over);
+    }
+    meetings.retain(|mt| !mt.sheets.is_empty());
+    let told = meetings.iter().map(|mt| {
+        let s = &asm.satellites[mt.with];
+        let comp = asm.components.iter().find(|c| c.from == s.from);
+        let discs =
+            mt.sheets.iter().map(|d| {
+                let path = |p: &Vec<(usize, sse_cosmos::infall::Motion)>| {
+                    let row = |r: &(usize, sse_cosmos::infall::Motion)| {
+                        let ([x, y, z], v) = r.1;
+                        let [u, v, w] = v.map(|c| c / gyr);
+                        let [x, y, z, u, v, w] = [x, y, z, u, v, w].map(four_figures);
+                        (r.0, x, y, z, u, v, w)
+                    };
+                    p.iter().map(row).collect::<Vec<_>>()
+                };
+                let made = sse_cosmos::tail_dwarfs::dwarfs(g, mt, d, tp);
+                let dwarfs = made.iter().map(|w| {
+                let row = |r: &(f64, sse_cosmos::infall::Motion)| {
+                    let ([x, y, z], v) = r.1;
+                    let [u, v, w] = v.map(|c| c / gyr);
+                    let [x, y, z, u, v, w] = [x, y, z, u, v, w].map(four_figures);
+                    (seconds(r.0), x, y, z, u, v, w)
+                };
+                let takes = w.takes.iter().map(|(cell, [stars, gas])| (*cell, *stars, *gas));
+                serde_json::json!({
+                    "from_s": seconds(w.born), "to_s": seconds(w.to), "torn": w.torn,
+                    "gas_msun": four_figures(w.gas_msun), "stars_msun": four_figures(w.stars_msun),
+                    "uses_gas_s": tp.uses_gas_s, "reach_kpc": four_figures(w.settled_kpc),
+                    "takes": takes.collect::<Vec<_>>(),
+                    "path": w.path.iter().map(row).collect::<Vec<_>>(),
+                })
+            });
+                let dwarfs = dwarfs.collect::<Vec<_>>();
+                let mut out = serde_json::json!({
+                    "of": if d.arriving { "arriving" } else { "host" },
+                    "spin": d.spin.map(four_figures), "prograde": four_figures(d.prograde),
+                    "from_s": seconds(d.from), "to_s": seconds(d.to()),
+                    "tick_s": (seconds(d.to()) - seconds(d.from)) as f64 / d.ticks as f64,
+                    "rings_kpc": d.radii.iter().map(|r| four_figures(*r)).collect::<Vec<_>>(),
+                    "spokes": d.spokes, "depth_kpc": four_figures(d.depth_kpc),
+                    "disc_msun": d.disc_msun.map(four_figures),
+                    "holds_msun": d.holds().map(four_figures),
+                    "thrown_msun": four_figures(d.thrown_msun()),
+                    "each_msun": d.each.iter().map(|e| e.map(four_figures)).collect::<Vec<_>>(),
+                    "thrown": d.thrown.iter().map(|t| u8::from(*t)).collect::<Vec<_>>(),
+                    "paths": d.paths.iter().map(path).collect::<Vec<_>>(),
+                });
+                if !dwarfs.is_empty() {
+                    out["dwarfs"] = serde_json::json!(dwarfs);
+                }
+                if d.arriving {
+                    let shares = d.shares(s, comp, SHARES);
+                    let rows = shares.iter().map(|r| {
+                        let [body, strands, host] = [r.body, r.strands, r.host].map(four_figures);
+                        (seconds(r.t), body, strands, host)
+                    });
+                    out["shares"] = serde_json::json!(rows.collect::<Vec<_>>());
+                    out["strands"] = serde_json::json!(comp.map_or(vec![], |c| d.stands_for(c)));
+                }
+                out
+            });
+        let (ended, fate) = s.fate.ended();
+        serde_json::json!({
+            "with": s.from, "fate": fate, "ends_s": seconds(ended),
+            "stars_msun": s.births.iter().map(|b| b.stars).sum::<f64>(),
+            "passes": s.fate.passes.iter().filter(|q| !q.disc)
+                .map(|q| (seconds(q.date()), four_figures(q.r_kpc), four_figures(q.prograde)))
+                .collect::<Vec<_>>(),
+            "discs": discs.collect::<Vec<_>>(),
+        })
+    });
+    serde_json::json!({ "meetings": told.collect::<Vec<_>>() })
 }
 
 /// The galaxy's node: its summary light and, at detail 1, its parts.

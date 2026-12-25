@@ -44,7 +44,7 @@
     </dl>
   {/if}
   <h3>Sources</h3>
-  <References refs={atom.references} />
+  <References refs={atom.references} block={atom.id} />
 </article>
 
 <style>

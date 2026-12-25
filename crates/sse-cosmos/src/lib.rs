@@ -36,6 +36,8 @@ pub mod star_tree;
 pub mod stars;
 pub mod strands;
 pub mod structure;
+pub mod tail_dwarfs;
+pub mod tails;
 pub mod web;
 pub mod web_light;
 pub mod web_route;
@@ -135,6 +137,10 @@ mod aftermath_tests;
 mod arms_tests;
 #[cfg(test)]
 mod pairs_tests;
+#[cfg(test)]
+mod tail_dwarfs_tests;
+#[cfg(test)]
+mod tails_tests;
 #[cfg(test)]
 mod tests;
 

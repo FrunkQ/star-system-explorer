@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -315,16 +315,19 @@
   const ink = $derived(wireSvg(wire, (void look, wireInk(wireEl))));
   // GE7: with its collisions' marks, once the kernel has read them, it is drawn again.
   const pictures = new Map<string, string>();
+  /** How many times longer a drawn galaxy's torn companions are exposed, by address. */
+  let longer = $state.raw<Record<string, number>>({});
   let aftermaths = $state.raw<Record<string, GalaxyAftermath>>({});
   function pictureOf(g: NearGalaxy): string {
     const a = aftermaths[g.address];
-    const aftermath = a?.marks.length ? { marks: a.marks, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
+    const aftermath = a?.marks.length || a?.torn?.length || a?.tails?.length ? { marks: a.marks, torn: a.torn, tails: a.tails, at_gyr: g.seen_at_gyr ?? read!.t_gyr } : null;
     const key = `${g.address}${aftermath ? " marked" : ""}`;
     let u = pictures.get(key);
     if (u) return u;
     const pic = galaxyTypePicture({ ...g, aftermath }, 48);
     u = toUrl(pic.rgba, pic.width);
     pictures.set(key, u);
+    if (pic.longer > 0) queueMicrotask(() => (longer = { ...longer, [g.address]: pic.longer }));
     return u;
   }
   function toUrl(rgba: Uint8ClampedArray, w: number): string {
@@ -499,6 +502,7 @@
     <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
     <span class="chip">as it is at the campaign's date, shapes as seen from home</span>
     {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
+          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
     {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
     {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
   </div>
@@ -661,6 +665,7 @@
         <p class="chips">
           <span class="chip" data-nearby-scale={scale}>{scale === "readable" ? `galaxies drawn ${factor} times size` : "true sizes: most are points of light"}</span>
           {#if isTrue}<span class="chip" data-true-chip>True: each galaxy a picture made by rule from its type, size, tilt, colour and star formation{homeFace ? "; ours its real face from the galaxy chart" : ""}; visible light only</span>{/if}
+          {#if isTrue && Object.keys(longer).length}<span class="chip" data-torn-exposed={one && longer[one.address] ? longer[one.address] : ""}>The stars of torn companions and of tails are exposed longer than their galaxies, so they show{one && longer[one.address] ? `: here ${longerWords(longer[one.address]!)}` : ""}</span>{/if}
           {#if seen === "free"}<span class="chip">drag the map to turn it</span>{/if}
           {#if read && wanted.length}<span class="chip" data-histories-read={facesRead}>Histories read: {facesRead} of {wanted.length}{isTrue ? "" : " (their real faces show in True)"}</span>{/if}
         </p>

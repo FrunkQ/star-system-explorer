@@ -918,10 +918,11 @@ pub(crate) enum Before {
 }
 
 /// Whether [`run_over`] runs `d` at `at`: a chain attached there, or a
-/// shipped flow a GM starts where a world's facts are worked out, where the
-/// kernel itself asks no flow.
+/// shipped flow a GM starts where a world's facts are worked out, unless the
+/// kernel's own work runs it there already (CT4b).
 pub(crate) fn runs_here(d: &FlowDoc, at: &str) -> bool {
-    (d.attach.is_some() || at == starts::WORLD_RESOLVED) && starts::declares(d, at)
+    starts::declares(d, at)
+        && (d.attach.is_some() || at == starts::WORLD_RESOLVED && !starts::drives_worlds(d))
 }
 
 /// Every chain of the bench, in the order given, for each thing of its

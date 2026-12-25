@@ -10,6 +10,27 @@
  "provides": {
   "other": {
    "about": "Cosmology and the cosmic web (G1; galaxy design sections 2 and 3): the universe's parameters, how the web's noise octaves are laid out, and what sets each epoch. A fictional universe pack may change any of them; everything downstream follows.",
+   "galaxy_tails": {
+    "heavy": 0.1,
+    "rings": 9,
+    "spokes": 36,
+    "inner": 1.0,
+    "outer": 6.0,
+    "thrown": 2.0,
+    "least": 0.005,
+    "step_s": 63115200000000.0,
+    "lead_s": 3155760000000000.0,
+    "lasts_s": 47336400000000000.0,
+    "coarse": 0.5,
+    "loose": 0.2,
+    "near_kpc": 0.3,
+    "depth": 0.1,
+    "gas_speed_m_s": 11000.0,
+    "dwarf_msun": 1e8,
+    "look_s": 630720000000000.0,
+    "settles": 0.5,
+    "uses_gas_s": 1.262304e+17
+   },
    "cosmology": {
     "params": {
      "present_s": 435494880000000000

@@ -64,6 +64,26 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         json!({"op": "read_light", "fixture": "solar-system"}),
     );
     assert_eq!(r["type"], "light_read", "{r}");
+    // CT4b: a formed system's facts, one read of its makeup, and a ship.
+    ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "st", "seed": "st"}),
+    );
+    let sys = "u:st/sys:1";
+    let r = ask(
+        &mut k,
+        json!({"op": "adopt", "formation": {"seed": "starts", "system": sys}}),
+    );
+    assert_eq!(r["type"], "adopted", "{r}");
+    let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
+    assert_eq!(r["type"], "system_resolved", "{r}");
+    let r = ask(&mut k, json!({"op": "read_composition", "system": sys}));
+    assert_eq!(r["type"], "composition_read", "{r}");
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": crate::ship_sums_tests::example("kestrel")}),
+    );
+    assert_eq!(r["type"], "ship_sums_are", "{r}");
     let p = k.physics.clone();
     sse_physics::with(&p, p.constants(), || {
         let model = sse_place::scenario::model();
@@ -85,16 +105,20 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the five flows the kernel runs itself, by name.
+    // Absolute: the nine flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
             pair("light.asked", "base-light.body-emission"),
+            pair("makeup.asked", "base.planetesimal-water"),
+            pair("ship.summed", "base.ship-tank-wall"),
             pair("system.formed", "base.planet-heat"),
             pair("world.placed", "base.planet-bulk"),
             pair("world.placed", "base.planet-climate"),
             pair("world.placed", "base.star-main-sequence"),
+            pair("world.resolved", "base.body-magnetism"),
+            pair("world.resolved", "base.moon-tides"),
         ])
     );
     assert_eq!(ran(&packs), want);
