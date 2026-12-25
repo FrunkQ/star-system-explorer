@@ -100,6 +100,8 @@ mod from_here_tests;
 mod from_star_tests;
 mod galaxies;
 #[cfg(test)]
+mod galaxy_figures_tests;
+#[cfg(test)]
 mod galaxy_ink_tests;
 mod galaxy_light;
 #[cfg(test)]
@@ -1771,13 +1773,16 @@ impl Kernel {
     }
 
     pub fn handle(&mut self, mut req: Request) -> Response {
-        if let Err(r) = self.admit(&mut req) {
-            return r;
-        }
         // ER1: the physics in force for the whole call, with its two views:
         // the stack's constants (MP1c; DM6: read at the call's date when any
         // constant has a history) and its sheet for the Look up block (MP17a).
         let physics = self.physics.clone();
+        // SD4: in force from here, so the date itself is read against this
+        // stack's present.
+        let _in_force = sse_physics::Scope::new(&physics);
+        if let Err(r) = self.admit(&mut req) {
+            return r;
+        }
         let c = match self.dated(&req) {
             Some(t) => physics.sheet().handle_on(t),
             None => physics.constants(),
