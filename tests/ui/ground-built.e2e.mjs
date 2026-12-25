@@ -2,7 +2,7 @@
 // first). Usage: node tests/ui/ground-built.e2e.mjs [--screens <dir>]. On the ground on Earth the game master presses "Put
 // something here": the landing pad goes down as a construct built to its design, at a new place on the map; three
 // wrecks are scattered near it in one press; all stand in the picture and one Undo takes the wrecks away together.
-// Then a landing at the pad's place comes down on its deck.
+// Then a landing at the pad's place comes down on its deck, and with the sound on the place itself is heard.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -80,6 +80,12 @@ try {
   await land();
   assert.match(await gm.locator(surface).innerText(), /the deck of Port Ada is level/, "the landing is judged on the deck");
   await shot(gm, "4-on-the-pad");
+
+  // Sound on, the place is heard and not the planets' tones: whatever falls, blows or is still there (AS4).
+  await gm.locator(".sound .toggle").click();
+  await gm.getByLabel("Sound on").check();
+  await gm.keyboard.press("Escape");
+  await gm.waitForFunction(() => /quiet here|wind|rain|drizzle|thunder/i.test(document.querySelector(".sound .caption")?.textContent ?? ""), undefined, { timeout: 30000 });
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("ground-built.e2e: ok");

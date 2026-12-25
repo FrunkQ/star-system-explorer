@@ -46291,6 +46291,681 @@
             ],
             "shown": "X = (a₁ + a₂) √(1 − (y/(b₁ + b₂))²)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_density",
+                "says": "the liquid's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "surface_tension",
+                "says": "surface tension must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "port": "air_density",
+                "says": "air density must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "dmax": 0.006680193002128261,
+                  "g": 9.8,
+                  "rhoa": 1.2,
+                  "rhol": 1000.0,
+                  "sigma": 0.0728
+                }
+              ],
+              "explain": {
+                "curious": "A falling drop is squashed by the air it pushes through, and past a certain size it blows up like a bag and bursts. A liquid with a strong skin, or a world with weak gravity, makes bigger drops: Titan's methane rain falls in blobs nearly a centimetre across.",
+                "science": "The drag on a drop at its fall speed equals its weight; it bursts when that pressure beats surface tension across its width, which gives a capillary length times the square root of six."
+              },
+              "formula": "drho = max(rhol - rhoa, rhol / 10 ^ 3)\ndmax = sqrt(6 * sigma / (g * drho))",
+              "inputs": {
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "rhoa": {
+                  "kind": "atmosphere.density",
+                  "name": "density of the air it falls through",
+                  "unit": "kg m-3"
+                },
+                "rhol": {
+                  "kind": "material.density",
+                  "name": "density of what falls",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "material.surface_tension",
+                  "name": "the liquid's surface tension",
+                  "unit": "N m-1"
+                }
+              },
+              "name": "The largest drop that holds together as it falls",
+              "outputs": {
+                "dmax": {
+                  "kind": "weather.drop_width",
+                  "name": "the widest drop that holds together",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1038/nphys1340",
+                "text": "Villermaux and Bossa 2009; Lorenz 1993",
+                "where": "the bursting size of a falling drop"
+              }
+            },
+            "id": "sse.weather.largest_drop",
+            "inputs": [
+              {
+                "letter": "rhol",
+                "port": "drop_density"
+              },
+              {
+                "letter": "rhoa",
+                "port": "air_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "sigma",
+                "port": "surface_tension"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "dmax",
+                "port": "largest_width"
+              }
+            ],
+            "references": [
+              "Villermaux, E. and Bossa, B. 2009, Single-drop fragmentation determines size distribution of raindrops, Nature Physics 5, 697: a falling drop bursts near sqrt(6 sigma / (rho g)) (unverified). doi:10.1038/nphys1340",
+              "Lorenz, R. D. 1993, The life, death and afterlife of a raindrop on Titan, Planet. Space Sci. 41, 647: the same balance for methane (unverified). doi:10.1016/0032-0633(93)90049-7"
+            ],
+            "shown": "d_max = √(6 σ / (g (ρ_l − ρ_a)))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "largest_width",
+                "says": "the largest drop's width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "rain_rate",
+                "says": "the rain rate must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 2.777777777777778e-6,
+                  "d": 0.0015812690616312098,
+                  "dmax": 0.0066781
+                }
+              ],
+              "explain": {
+                "curious": "Light rain is small drops and a downpour is big ones. The same rule is used for any liquid here, scaled to the biggest drop it can make.",
+                "science": "The mass-weighted mean width of Marshall and Palmer's exponential law, 4 / Lambda, written as a share of the largest stable drop so that it carries to other liquids and gravities. That scaling is an assumption: the law was measured in Earth's rain."
+              },
+              "formula": "d = min(dmax, dmax * k * (R / R1) ^ p)",
+              "inputs": {
+                "R": {
+                  "kind": "weather.rain_rate",
+                  "name": "depth of liquid falling on level ground each second",
+                  "unit": "m/s"
+                },
+                "R1": {
+                  "kind": "weather.rain_rate",
+                  "name": "one millimetre an hour",
+                  "unit": "m/s"
+                },
+                "dmax": {
+                  "kind": "weather.drop_width",
+                  "name": "the widest drop that holds together",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.drop_share",
+                  "name": "the typical drop's share of the largest at 1 mm an hour",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "model.drop_growth",
+                  "name": "how the drops grow with the rain rate",
+                  "unit": "1"
+                }
+              },
+              "name": "How wide the drops of a shower are",
+              "outputs": {
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the width of the drops that carry most of the rain",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1948)005<0165:TDORWS>2.0.CO;2",
+                "text": "Marshall and Palmer 1948",
+                "where": "the slope of the drop size law"
+              }
+            },
+            "id": "sse.weather.rain_drop_width",
+            "inputs": [
+              {
+                "letter": "dmax",
+                "port": "largest_width"
+              },
+              {
+                "letter": "R",
+                "port": "rain_rate"
+              }
+            ],
+            "models": {
+              "R1": {
+                "grade": "derived",
+                "source": "definition: one millimetre an hour, the unit of the measured law",
+                "value": 2.777777777777778e-7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.146,
+                "description": "the typical drop's width at 1 mm an hour over the largest drop's (Marshall and Palmer's 4 / 4100 m over water's 6.7 mm on Earth)",
+                "letter": "k",
+                "param": "drop_share",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.21,
+                "description": "how the typical width grows with the rain rate (Marshall and Palmer 1948)",
+                "letter": "p",
+                "param": "drop_growth",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Marshall, J. S. and Palmer, W. McK. 1948, The distribution of raindrops with size, J. Meteorol. 5, 165: a slope of 4.1 R^-0.21 per mm (unverified). doi:10.1175/1520-0469(1948)005<0165:TDORWS>2.0.CO;2"
+            ],
+            "shown": "d = min(d_max, k d_max (R / 1 mm h⁻¹)^p)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the drop's width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_density",
+                "says": "the drop's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "air_density",
+                "says": "air density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "viscosity",
+                "says": "the air's viscosity must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Re": 594.7709177542328,
+                  "d": 0.00159,
+                  "g": 9.8,
+                  "mu": 0.000018,
+                  "rhoa": 1.2,
+                  "rhol": 1000.0,
+                  "v": 5.6110463939078565
+                }
+              ],
+              "explain": {
+                "curious": "A drop falls at the speed where the air pushes up as hard as gravity pulls down. Rain on Earth comes down at a run; on Titan, in thick air under weak gravity, it drifts down at walking pace.",
+                "science": "One drag law from slow creeping flow to fast flow: a sphere with a boundary layer added to its width. Solved for the speed through the Best number, so nothing is stepped. Large drops flatten and fall a little slower than this."
+              },
+              "formula": "X = max(4 * rhoa * (rhol - rhoa) * g * d ^ 3 / (3 * mu * mu), 0)\nb = sqrt(1 + 4 * sqrt(X / C0) / (D0 * D0)) - 1\nRe = D0 * D0 / 4 * b * b\nv = mu * Re / (rhoa * d)",
+              "inputs": {
+                "C0": {
+                  "kind": "model.drag_coefficient",
+                  "name": "drag coefficient of the boundary-layer law",
+                  "unit": "1"
+                },
+                "D0": {
+                  "kind": "model.boundary_layer",
+                  "name": "boundary-layer constant",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the drop's width",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "mu": {
+                  "kind": "atmosphere.viscosity",
+                  "name": "the air's viscosity",
+                  "unit": "Pa s"
+                },
+                "rhoa": {
+                  "kind": "atmosphere.density",
+                  "name": "density of the air it falls through",
+                  "unit": "kg m-3"
+                },
+                "rhol": {
+                  "kind": "material.density",
+                  "name": "density of what falls",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "How fast a drop or a flake falls",
+              "outputs": {
+                "Re": {
+                  "kind": "weather.drop_reynolds",
+                  "name": "the drop's Reynolds number in the air",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "weather.fall_speed",
+                  "name": "how fast it falls",
+                  "unit": "m/s"
+                }
+              },
+              "source": {
+                "doi": "10.1063/1.1693218",
+                "text": "Abraham 1970",
+                "where": "the drag of a sphere with its boundary layer"
+              }
+            },
+            "id": "sse.weather.drop_fall",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "rhol",
+                "port": "drop_density"
+              },
+              {
+                "letter": "rhoa",
+                "port": "air_density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "mu",
+                "port": "viscosity"
+              }
+            ],
+            "models": {
+              "C0": {
+                "grade": "measured",
+                "source": "Abraham 1970, the drag far from the boundary layer",
+                "value": 0.292
+              },
+              "D0": {
+                "grade": "measured",
+                "source": "Abraham 1970, the boundary layer's thickness constant",
+                "value": 9.06
+              }
+            },
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "fall_speed"
+              },
+              {
+                "letter": "Re",
+                "port": "reynolds"
+              }
+            ],
+            "references": [
+              "Abraham, F. F. 1970, Functional dependence of drag coefficient of a sphere on Reynolds number, Phys. Fluids 13, 2194 (unverified). doi:10.1063/1.1693218",
+              "Boehm, H. P. 1989, A general equation for the terminal fall speed of solid hydrometeors, J. Atmos. Sci. 46, 2419: the same law from the Best number (unverified). doi:10.1175/1520-0469(1989)046<2419:AGEFTT>2.0.CO;2"
+            ],
+            "shown": "X = 4 ρ_a (ρ − ρ_a) g d³ / (3 μ²); Re = (δ²/4)(√(1 + 4√(X/C₀)/δ²) − 1)²; v = μ Re / (ρ_a d)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "port": "rain_rate",
+                "says": "the rain rate must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the drops' width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "fall_speed",
+                "says": "the fall speed must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 2.777777777777778e-6,
+                  "d": 0.00159,
+                  "k": 0.0009359089547768794,
+                  "n": 235.6782349380317,
+                  "v": 5.6
+                }
+              ],
+              "explain": {
+                "curious": "The rain in the air hides the hills. Many small slow drops hide more than a few big fast ones carrying the same water.",
+                "science": "The liquid in the air is the rain rate over the fall speed; split into drops of one width, each takes out twice its cross-section (the large-drop limit)."
+              },
+              "formula": "k = 3 * R / (d * v)\nn = 6 * R / (pi * d ^ 3 * v)",
+              "inputs": {
+                "R": {
+                  "kind": "weather.rain_rate",
+                  "name": "depth of liquid falling on level ground each second",
+                  "unit": "m/s"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the drop's width",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "weather.fall_speed",
+                  "name": "how fast it falls",
+                  "unit": "m/s"
+                }
+              },
+              "name": "How thick falling rain is to look through",
+              "outputs": {
+                "k": {
+                  "kind": "weather.extinction",
+                  "name": "share of a sightline's light the falling drops take out each metre",
+                  "unit": "m-1"
+                },
+                "n": {
+                  "kind": "weather.drop_count",
+                  "name": "drops in each cubic metre of air",
+                  "unit": "m-3"
+                }
+              },
+              "source": {
+                "doi": "10.1175/1520-0469(1953)010<0486:OEBR>2.0.CO;2",
+                "text": "Atlas 1953",
+                "where": "extinction of drops in the geometric limit"
+              }
+            },
+            "id": "sse.weather.rain_veil",
+            "inputs": [
+              {
+                "letter": "R",
+                "port": "rain_rate"
+              },
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "v",
+                "port": "fall_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "k",
+                "port": "extinction"
+              },
+              {
+                "letter": "n",
+                "port": "drop_count"
+              }
+            ],
+            "references": [
+              "Atlas, D. 1953, Optical extinction by rainfall, J. Meteorol. 10, 486: drops far wider than light's waves take out twice their shadow (unverified). doi:10.1175/1520-0469(1953)010<0486:OEBR>2.0.CO;2"
+            ],
+            "shown": "κ = 3 R / (d v); n = 6 R / (π d³ v)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_width",
+                "says": "the drop's width must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "drop_density",
+                "says": "the liquid's density must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "fall_speed",
+                "says": "the fall speed must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "surface_tension",
+                "says": "surface tension must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "liquid_viscosity",
+                "says": "the liquid's viscosity must be more than zero, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "gravity",
+                "says": "gravity must be more than zero, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "d": 0.00159,
+                  "g": 9.8,
+                  "h": 0.007999999999999998,
+                  "mu": 0.001,
+                  "rhol": 1000.0,
+                  "s": 4.405968361031019,
+                  "sigma": 0.0728,
+                  "v": 5.6
+                }
+              ],
+              "explain": {
+                "curious": "A fast drop of thin liquid shatters into a little crown. A slow or sticky one only spreads out with a plop.",
+                "science": "The splash parameter weighs the drop's push against surface tension and stickiness together; past the measured limit it breaks up. The height is a share of its energy turned upward, so weak gravity throws it higher."
+              },
+              "formula": "We = rhol * v * v * d / sigma\nRe = rhol * v * d / mu\ns = sqrt(We) * sqrt(sqrt(Re)) / Kc\nh = if s > 1 then e * v * v / (2 * g) else 0",
+              "inputs": {
+                "Kc": {
+                  "kind": "model.splash_limit",
+                  "name": "the splashing limit",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "weather.drop_width",
+                  "name": "the drop's width",
+                  "unit": "m"
+                },
+                "e": {
+                  "kind": "model.splash_share",
+                  "name": "share of the drop's energy thrown upward",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "mu": {
+                  "kind": "material.viscosity",
+                  "name": "the liquid's viscosity",
+                  "unit": "Pa s"
+                },
+                "rhol": {
+                  "kind": "material.density",
+                  "name": "density of what falls",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "material.surface_tension",
+                  "name": "the liquid's surface tension",
+                  "unit": "N m-1"
+                },
+                "v": {
+                  "kind": "weather.fall_speed",
+                  "name": "how fast it falls",
+                  "unit": "m/s"
+                }
+              },
+              "name": "Whether a drop splashes when it lands, and how high",
+              "outputs": {
+                "h": {
+                  "kind": "weather.splash_height",
+                  "name": "how high the broken drop is thrown",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "weather.splash",
+                  "name": "how far past splashing the drop hits: above 1 it breaks up, below it just spreads",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/0301-9322(94)00069-V",
+                "text": "Mundo, Sommerfeld and Tropea 1995",
+                "where": "the splashing limit K = 57.7"
+              }
+            },
+            "id": "sse.weather.drop_splash",
+            "inputs": [
+              {
+                "letter": "d",
+                "port": "drop_width"
+              },
+              {
+                "letter": "rhol",
+                "port": "drop_density"
+              },
+              {
+                "letter": "v",
+                "port": "fall_speed"
+              },
+              {
+                "letter": "sigma",
+                "port": "surface_tension"
+              },
+              {
+                "letter": "mu",
+                "port": "liquid_viscosity"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "models": {
+              "Kc": {
+                "grade": "measured",
+                "source": "Mundo, Sommerfeld and Tropea 1995, the splashing limit on a rough wall",
+                "value": 57.7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "splash"
+              },
+              {
+                "letter": "h",
+                "port": "splash_height"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.005,
+                "description": "share of the drop's energy of motion that throws its pieces upward (a stand-in: a raindrop's splash reaches a centimetre or two)",
+                "letter": "e",
+                "param": "splash_share",
+                "range": [
+                  0.0,
+                  0.2
+                ]
+              }
+            ],
+            "references": [
+              "Mundo, C., Sommerfeld, M. and Tropea, C. 1995, Droplet-wall collisions: experimental studies of the deformation and breakup process, Int. J. Multiphase Flow 21, 151 (unverified). doi:10.1016/0301-9322(94)00069-V"
+            ],
+            "shown": "s = √We Re^¼ / 57.7; We = ρ v² d / σ, Re = ρ v d / μ; h = e v² / (2 g) where s > 1",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.weather",
@@ -62349,6 +63024,20 @@
         "range": null
       },
       {
+        "description": "the air's dynamic viscosity (Pa s)",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.viscosity",
+        "range": null
+      },
+      {
         "description": "mean wind over land",
         "dim": [
           1,
@@ -70083,6 +70772,20 @@
         "range": null
       },
       {
+        "description": "a liquid's surface tension (N/m)",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.surface_tension",
+        "range": null
+      },
+      {
         "description": "the rock's tensile strength at the scale of a landform",
         "dim": [
           -1,
@@ -70108,6 +70811,20 @@
           0
         ],
         "id": "material.vapour_pressure",
+        "range": null
+      },
+      {
+        "description": "a liquid's dynamic viscosity (Pa s)",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.viscosity",
         "range": null
       },
       {
@@ -79711,6 +80428,48 @@
         "range": null
       },
       {
+        "description": "falling drops in each cubic metre of air (m⁻³)",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.drop_count",
+        "range": null
+      },
+      {
+        "description": "a falling drop's Reynolds number in the air",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.drop_reynolds",
+        "range": null
+      },
+      {
+        "description": "how wide a falling drop or flake is (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.drop_width",
+        "range": null
+      },
+      {
         "description": "how fast rising heat mixes the air up and down (m²/s)",
         "dim": [
           2,
@@ -79778,6 +80537,20 @@
           0
         ],
         "id": "weather.eddy_width",
+        "range": null
+      },
+      {
+        "description": "share of a sightline's light that falling drops take out each metre (m⁻¹)",
+        "dim": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.extinction",
         "range": null
       },
       {
@@ -79879,6 +80652,20 @@
         "range": null
       },
       {
+        "description": "depth of liquid falling on level ground each second (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.rain_rate",
+        "range": null
+      },
+      {
         "description": "how long a cloud deck takes to fall out and be made anew (s)",
         "dim": [
           0,
@@ -79918,6 +80705,34 @@
           0
         ],
         "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
+        "description": "how far past splashing a drop hits: above 1 it breaks up",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.splash",
+        "range": null
+      },
+      {
+        "description": "how high a broken drop is thrown (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.splash_height",
         "range": null
       },
       {

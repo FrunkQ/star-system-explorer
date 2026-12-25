@@ -95,6 +95,27 @@ pub struct Clouds {
     pub source: String,
 }
 
+/// `weather.falling` in the pack: what the weather's day does not say about
+/// what falls. Drop sizes and speeds are blocks (`sse.weather.*`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Falling {
+    #[serde(default)]
+    pub about: String,
+    /// Share of a day with rain in which it is falling.
+    pub wet_share: f64,
+    /// The same where the air turns over deeply enough for lightning: the
+    /// rain comes in short hard showers.
+    pub shower_share: f64,
+    /// Drizzle's drops as a share of the rain's that carries as much.
+    pub drizzle_share: f64,
+    /// A snowflake's width, m.
+    pub flake_width_m: f64,
+    /// A snowflake's own density as a share of its liquid's: mostly air.
+    pub flake_fill: f64,
+    #[serde(default)]
+    pub source: String,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct WeatherSettings {
     pub season_samples: u32,
@@ -106,6 +127,8 @@ pub struct WeatherSettings {
     pub photochemical: Vec<Photochemical>,
     /// What sound reads of each gas (AS2, `sound_air`).
     pub sound: crate::sound_air::SoundSettings,
+    /// How a day's rain falls (WX1, `falling` in the kernel).
+    pub falling: Falling,
     pub references: Vec<Reference>,
     /// The one climate this weather is drawn on (W7a): the climate pack in
     /// the same stack, or the base climate pack.

@@ -105,6 +105,7 @@ export * from "./landing.ts";
 export * from "./points-of-interest.ts";
 export * from "./planet-map.ts";
 export * from "./place-weather.ts";
+export * from "./flash.ts";
 export * from "./map-controls.ts";
 export * from "./place-event.ts";
 export * from "./atlas/index.ts";

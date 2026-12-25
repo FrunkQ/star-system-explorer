@@ -10,7 +10,11 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | GC1 ground constructs drawn and settled | done; a True look on a real graphics card owed | same |
 | GC2 landing decks in the flight door | done | same |
 | GC3 pad tile and ground parts | done | same |
-| WX1 falling rain, WX2 lightning, AS3, AS4, WX7 | next | |
+| WX1 falling rain, veil, overcast, wet ground | done; a True look on a real graphics card owed | `packages/WX1-AS4-the-storm.md` |
+| WX2 lightning | done; the same look owed | same |
+| AS3 a hull under load | done for the stock landers; the Shipyard's own parts later | same |
+| AS4 thunder, wind, rain, the roar of air | done; Alex's ears owed | same |
+| WX7 rain and glow on the window | with the film's window view | |
 | DM1 dam and lake | waits for the all-liquids work | |
 | TV11 to TV13, DN4 to DN7, FC7: the film | after the storm | |
 | The scene: world, drop ship, base, guided walk | last | |
