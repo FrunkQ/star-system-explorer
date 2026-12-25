@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, type MovingLights } from "../src/galaxy-motion.ts";
-import type { GalaxyLightPart, GalaxyMotion, GalaxyTails, MotionStrand, TailDisc } from "../../ui-contract/src/index.ts";
+import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, tailsShow, tidalStars, type MovingLights } from "../src/galaxy-motion.ts";
+import type { GalaxyLightPart, GalaxyMotion, GalaxyTails, MotionStrand, TailDisc, TidalDwarf } from "../../ui-contract/src/index.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
+import { PRESENT_S } from "../../ui-contract/src/present.ts";
 
 const MYR = 3.15576e13;
 const GYR = 1e3 * MYR;
@@ -195,4 +196,62 @@ test("today's moment is today's still picture: every torn star's strand lies whe
   } finally {
     await k.close();
   }
+});
+
+test("tidal dwarfs: one takes its stars off its tail, lives on past it, and is blue while its gas lasts", () => {
+  const each = 683 * 1e26;
+  const blue = { seen_w: 1e26 * 1e6, linear_srgb: [0.5, 0.9, 2], bands: {} };
+  const lit = [{ part: "ring", young: blue, old: { ...per, seen_w: 1e26 * 1e8 } }] as unknown as GalaxyLightPart[];
+  const [from_s, end] = [T / 8 + 20 * MYR, T / 8 + 1500 * MYR];
+  const w = (more: Partial<TidalDwarf> = {}): TidalDwarf => ({
+    from_s,
+    to_s: end,
+    torn: false,
+    gas_msun: 0,
+    stars_msun: 5e4,
+    uses_gas_s: 500 * MYR,
+    reach_kpc: 1,
+    takes: [[8, 0.5, 0]],
+    path: [[from_s, 30, 0, 0, 0, 0, 0], [end, 60, 0, 0, 0, 0, 0]],
+    ...more,
+  });
+  const of = (d: TidalDwarf) => movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("host", { to_s: T / 8 + 1000 * MYR, dwarfs: [d] })]), lit_msun: 1e8, lit_sfr: 1, host_msun: () => 1e8 });
+  // Forming, formed, as its tail goes and long after: all the old stars are drawn once.
+  const g = of(w());
+  // The host's own light per M☉ has its young stars in it.
+  const all = each * (1e8 + 1e6);
+  for (const at of [10, 30, 45, 200, 960, 990, 1200, 1500]) {
+    g.to(T / 8 + at * MYR);
+    const drawn = total(g.dwarfs) + total(g.streams) + g.host * all;
+    assert.ok(Math.abs(drawn / all - 1) < 1e-9, `${at}: ${drawn / all}`);
+  }
+  assert.ok(Math.abs(total(g.dwarfs) / ((all / 1e8) * 5e4) - 1) < 1e-6);
+  assert.ok(near(middle(g.dwarfs), [60, 0, 0]) < 0.2, String(middle(g.dwarfs)));
+  g.to(from_s - MYR);
+  assert.equal(g.dwarfs.count, 0);
+  // Its gas makes new stars, bluest and brightest first: light a M☉ a year from the host's own young stars.
+  const wet = w({ gas_msun: 1e8, stars_msun: 0, takes: [] });
+  const made = tidalStars(wet, from_s + 100 * MYR);
+  assert.ok(Math.abs(made.young_a_yr * 1e8 - 1e8 * (1 - Math.exp(-0.2))) < 1 && Math.abs(made.grown) < 1);
+  const old = tidalStars(wet, end);
+  assert.ok(Math.abs(old.grown + old.young_a_yr * 1e8 - 1e8 * (1 - Math.exp(-(end - from_s) / (500 * MYR)))) < 1);
+  const h = of(wet);
+  const blueness = () => h.dwarfs.rgb.subarray(0, 3 * h.dwarfs.count).reduce((a, v, i) => a + (i % 3 === 2 ? v : i % 3 === 0 ? -v : 0), 0);
+  h.to(from_s + 100 * MYR);
+  assert.ok(Math.abs(total(h.dwarfs) / (made.young_a_yr * 683 * 1e26 * 1e6) - 1) < 1e-6);
+  assert.ok(blueness() > 0);
+  // Pulled apart, it thins out and is gone, and its stars are the tail's again.
+  const torn = of(w({ torn: true, to_s: T / 8 + 300 * MYR }));
+  torn.to(T / 8 + 301 * MYR);
+  assert.equal(torn.dwarfs.count, 0);
+  assert.ok(Math.abs(total(torn.streams) / ((all / 1e8) * 4e5) - 1) < 1e-6);
+});
+
+test("tails: one still there at the present is drawn whole then, not faded out", () => {
+  const now = Number(PRESENT_S);
+  const d = sheet("host", { from_s: now - 600 * MYR, to_s: now - 0.6 * MYR, tick_s: 4 * MYR });
+  assert.equal(tailShown(d, now), 1);
+  assert.equal(tailShown(d, now - 10 * MYR), 1);
+  assert.equal(tailShown({ ...d, to_s: now - 5 * MYR }, now), 0);
+  assert.ok(tailsShow(pulled([d]), now));
 });

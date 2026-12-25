@@ -5,7 +5,7 @@
 // A star is one strand and one offset along it for as long as the strand can be told apart, so it is followed, never
 // dealt again: the picture moves as the stars do. This only reads the kernel's tables; no law is worked out here. Where
 // a star lies across its strand is keyed, as in the still picture (strewn.ts; fudge GE3b-strewn-stars).
-import { constant, type GalaxyLightPart, type GalaxyMotion, type GalaxyTails, type MotionStrand, type TailDisc } from "../../ui-contract/src/index.ts";
+import { constant, PRESENT_S, type GalaxyLightPart, type GalaxyMotion, type GalaxyTails, type MotionStrand, type TailDisc, type TidalDwarf } from "../../ui-contract/src/index.ts";
 import { partIn, seedOf, telescopeColour, type GalaxyBand } from "./galaxy-light.ts";
 import { DWARF_LIGHTS, dwarfLights, FLAT, keyed01, STREWN } from "./strewn.ts";
 
@@ -133,6 +133,8 @@ export interface MovingGalaxy {
 export interface MovingTails {
   read: GalaxyTails;
   lit_msun: number;
+  /** The host's new stars, M☉ a year, at that date: how bright the young stars of a tail's dwarf are is read from its own. */
+  lit_sfr?: number;
   host_msun(t: number): number;
 }
 
@@ -153,10 +155,55 @@ export const TAILS = {
   widest: 2.5,
 } as const;
 
-/** How far a sheet is drawn at `t`, 0 to 1: nothing outside its dates. */
+/** Dwarfs that form in the tails (fudge GE3b-tidal-dwarfs). */
+export const TIDAL = {
+  /** Half its light lies inside this share of how far its gas reaches. */
+  half: 0.4,
+  /** It gathers out of its tail, and thins out when it is pulled apart, over this long, years. */
+  gathers_yr: 5e7,
+  /** Stars younger than this are the young light of the host's rings, years (the kernel's `YOUNG_GYR`). */
+  young_yr: 1e8,
+} as const;
+
+const YEAR = () => constant("yr_julian");
+
+/** How far a tail's dwarf has formed at `t`, 0 to 1: nothing before it forms or once it is pulled apart. */
+export function tidalShown(w: TidalDwarf, t: number): number {
+  const over = TIDAL.gathers_yr * YEAR();
+  const u = Math.max(0, Math.min(1, (t - w.from_s) / over, w.torn ? (w.to_s - t) / over : 1));
+  return u * u * (3 - 2 * u);
+}
+
+/** Where a tail's dwarf is at `t`: one still whole drifts on from its last row. */
+export function tidalAt(w: TidalDwarf, t: number, out: Float64Array): void {
+  const p = w.path;
+  const end = p.at(-1)!;
+  if (p.length < 2 || t >= end[0]) {
+    for (let j = 0; j < 3; j++) out[j] = end[j + 1]! + end[j + 4]! * (t - end[0]);
+    return;
+  }
+  const i = after(p.length, (k) => p[k]![0], t);
+  const [a, b] = [p[i - 1]!, p[i]!];
+  between(a.slice(1), b.slice(1), b[0] - a[0], Math.max(0, (t - a[0]) / (b[0] - a[0] || 1)), out);
+}
+
+/** The stars its gas has made by `t`, M☉: those past their youth, and the young, as M☉ a year. */
+export function tidalStars(w: TidalDwarf, t: number): { grown: number; young_a_yr: number } {
+  const young = TIDAL.young_yr * YEAR();
+  const left = (s: number) => w.gas_msun * Math.exp(-Math.max(0, s) / w.uses_gas_s);
+  const age = t - w.from_s;
+  return { grown: w.gas_msun - left(age - young), young_a_yr: (left(age - young) - left(age)) / TIDAL.young_yr };
+}
+
+/** Whether a collision's tails, or a dwarf that formed in one, show at `t`. */
+export const tailsShow = (read: GalaxyTails, t: number): boolean => read.meetings.some((g) => g.discs.some((d) => tailShown(d, t) > 0 || !!d.dwarfs?.some((w) => tidalShown(w, t) > 0)));
+
+/** How far a sheet is drawn at `t`, 0 to 1: nothing outside its dates. One the kernel followed up to the present (to
+ * within a tick of it) has not ended, so it does not go over. */
 export function tailShown(d: TailDisc, t: number): number {
-  if (t <= d.from_s || t >= d.to_s) return 0;
-  const u = Math.min(1, Math.min(t - d.from_s, d.to_s - t) / (TAILS.fade * (d.to_s - d.from_s)));
+  const left = d.to_s + d.tick_s >= Number(PRESENT_S) ? Infinity : d.to_s - t;
+  if (t <= d.from_s || left <= 0) return 0;
+  const u = Math.min(1, Math.min(t - d.from_s, left) / (TAILS.fade * (d.to_s - d.from_s)));
   return u * u * (3 - 2 * u);
 }
 
@@ -220,6 +267,11 @@ function hostLight(parts: readonly GalaxyLightPart[], msun: number, band: Galaxy
   return { per: sum / msun, rgb: telescope && band === "visible" ? telescopeColour(mean) : mean };
 }
 
+/** The host's young stars' light for each M☉ a year they are made at, and its colour. */
+function youngLight(parts: readonly GalaxyLightPart[], sfr: number, band: GalaxyBand, telescope: boolean): { per: number; rgb: [number, number, number] } {
+  return hostLight(parts.map((p) => (p.part === "ring" ? { ...p, old: { ...p.old, seen_w: 0, bands: { ...p.old.bands, [band]: 0 } } } : p)), sfr, band, telescope);
+}
+
 /**
  * GH6: a disc a heavy companion pulled apart, as lights between the corners of the kernel's sheet. The stars between four
  * corners stay between them, so each light keeps its own place in its cell for as long as the sheet lasts. The arriving
@@ -229,7 +281,7 @@ function hostLight(parts: readonly GalaxyLightPart[], msun: number, band: Galaxy
 function sheetOf(d: TailDisc, from: string, brought: number, l: { per: number; rgb: [number, number, number] }) {
   const seed = seedOf(`${from}/${d.of}/${d.from_s}`);
   const rings = d.each_msun.length;
-  const cells: { thrown: boolean; ring: number; spoke: number; stars: number; n: number; first: number }[] = [];
+  const cells: { thrown: boolean; cell: number; ring: number; spoke: number; stars: number; n: number; first: number }[] = [];
   let n = 0;
   let msun = 0;
   for (let ring = 0; ring < rings; ring++)
@@ -237,7 +289,7 @@ function sheetOf(d: TailDisc, from: string, brought: number, l: { per: number; r
       const thrown = !!d.thrown[ring * d.spokes + k];
       if (d.of === "host" && !thrown) continue;
       const many = thrown ? TAILS.thrown : TAILS.kept;
-      cells.push({ thrown, ring, spoke: k, stars: d.each_msun[ring]![0], n: many, first: n });
+      cells.push({ thrown, cell: ring * d.spokes + k, ring, spoke: k, stars: d.each_msun[ring]![0], n: many, first: n });
       n += many;
       msun += d.each_msun[ring]![0];
     }
@@ -271,6 +323,12 @@ function sheetOf(d: TailDisc, from: string, brought: number, l: { per: number; r
     rgb: l.rgb,
     draw(t: number, shown: number, put: (thrown: boolean, x: number, y: number, z: number, size: number, out: number) => void) {
       for (const [k, at] of all.entries()) cornerAt(d, k, t, at);
+      // What its dwarfs hold is drawn with them.
+      const held = new Map<number, number>();
+      for (const w of d.dwarfs ?? []) {
+        const there = tidalShown(w, t);
+        if (there > 0) for (const [cell, stars] of w.takes) held.set(cell, (held.get(cell) ?? 0) + there * stars);
+      }
       const p = [0, 0, 0];
       const near = new Float64Array(48);
       for (const [n, cell] of cells.entries()) {
@@ -285,7 +343,7 @@ function sheetOf(d: TailDisc, from: string, brought: number, l: { per: number; r
             for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) sum += x.v[r]! * x.u[k]! * near[3 * (4 * r + k) + j]!;
             p[j] = sum + d.depth_kpc * x.off[j]!;
           }
-          put(cell.thrown, p[0]!, p[1]!, p[2]!, x.wash ? wide : STREWN.grain_most, shown * l.per * cell.stars * x.share);
+          put(cell.thrown, p[0]!, p[1]!, p[2]!, x.wash ? wide : STREWN.grain_most, shown * l.per * cell.stars * Math.max(0, 1 - (held.get(cell.cell) ?? 0)) * x.share);
         }
       }
     },
@@ -334,7 +392,17 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
   });
   const sheets = tails ? tails.read.meetings.flatMap((g) => g.discs.map((d) => sheetOf(d, g.with, g.stars_msun, d.of === "host" ? hostLight(parts, tails.lit_msun, band, telescope) : light(g.with)))) : [];
   const own = m.satellites.map((s) => dwarfLights(seedOf(s.address)));
-  const dwarfs = cloud(DWARF_LIGHTS * m.satellites.length);
+  const young = tails ? youngLight(parts, tails.lit_sfr ?? 0, band, telescope) : null;
+  // Each with its old stars and its young ones apart: two colours.
+  const tidal = tails
+    ? tails.read.meetings.flatMap((g) =>
+        g.discs.flatMap((d) => {
+          const old = d.of === "host" ? hostLight(parts, tails.lit_msun, band, telescope) : light(g.with);
+          return (d.dwarfs ?? []).map((w, k) => ({ d, w, old, lights: [0, 1].map((y) => dwarfLights(seedOf(`${g.with}/${d.of}/${d.from_s}/dwarf/${k}/${y}`))) }));
+        }),
+      )
+    : [];
+  const dwarfs = cloud(DWARF_LIGHTS * (m.satellites.length + 2 * tidal.length));
   const streams = cloud(stars.reduce((a, x) => a + x.n, 0) + sheets.reduce((a, x) => a + x.n, 0));
   const pulled = cloud(sheets.reduce((a, x) => a + x.n, 0));
   const kpc = KPC_M();
@@ -367,6 +435,8 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
       });
       let off = 0;
       for (const { x, shown, left } of now) off += shown * (left ? left[2] * x.brought : x.msun);
+      // A dwarf keeps its old stars when the rest of its tail has gone back to the host.
+      for (const { d, w } of tidal) off += tidalShown(w, t) * w.stars_msun * (1 - tailShown(d, t));
       this.host = tails && off > 0 ? Math.max(0, 1 - off / tails.host_msun(t)) : 1;
       dwarfs.count = 0;
       for (const [k, s] of m.satellites.entries()) {
@@ -381,6 +451,17 @@ export function movingGalaxy(m: GalaxyMotion, parts: readonly GalaxyLightPart[],
         const [x, y, z] = here.at;
         // Round here: a moving light has no shape of its own, so it takes the still one's middle width.
         for (const l of own[k]!) put(dwarfs, x + l.at[0] * h, y + l.at[1] * h, z + l.at[2] * h, l.size * h * (l.grain ? 1 : Math.cbrt(FLAT)), l.share * out, rgb);
+      }
+      for (const { w, old, lights } of tidal) {
+        const there = tidalShown(w, t);
+        if (!(there > 0)) continue;
+        tidalAt(w, t, p);
+        const made = tidalStars(w, t);
+        const h = Math.max(0.02, TIDAL.half * w.reach_kpc);
+        for (const [y, l] of [old, young!].entries()) {
+          const out = there * l.per * (y ? made.young_a_yr : w.stars_msun + made.grown);
+          if (out > 0) for (const x of lights[y]!) put(dwarfs, p[0]! + x.at[0] * h, p[1]! + x.at[1] * h, p[2]! + x.at[2] * h, x.size * h * (x.grain ? 1 : Math.cbrt(FLAT)), x.share * out, l.rgb);
+        }
       }
       dwarfs.stamp++;
       streams.count = 0;

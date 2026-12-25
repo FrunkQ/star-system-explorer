@@ -15,6 +15,18 @@ Render engine thread, 24 Dec 2026. The kernel side is `GH6-tidal-tails.md`.
 ## Far galaxies
 `tornLight` takes `galaxy_aftermath`'s `tails` beside `torn`, in the same form.
 
+## Dwarfs that form in the tails (25 Dec 2026)
+- `galaxy_tails` tells each: `movingGalaxy` draws it on its own path, in the dwarfs' cloud and so at the dwarfs' exposure.
+- Its old stars come off the sheet's cells the kernel says it takes, by as much as it shows; when its tail has gone back to
+  the host, off the host. Its gas makes new stars, blue for their first 100 million years, at the host's own light for each
+  solar mass a year.
+- A whole one is in the resting picture too, with its tail long gone (`tailsShow`).
+- Fudge: GE3b-tidal-dwarfs.
+- Good example, today: `u:h2/cell:-1.0.-1/halo:1`, four of them along one tail 100 kpc long, born 320 to 410 million years ago.
+- Fixed with it: the kernel follows a tail that is still there up to now, and the picture took that for its end and had faded
+  it to nothing by today. So the picture at rest never had a tail, against what is said above; now it has.
+
 ## Left out
-- Gas in the tails, and the new stars it makes there: they are as old stars.
+- Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
+- Tidal dwarfs on far galaxies.
 - The host's thrown stars are taken off its light evenly, not from the outer disc they left.

@@ -389,9 +389,9 @@
     const band = shownBand;
     const read = tails;
     // Their colours are read once, from the light in hand: a new chart as time plays never deals the stars again.
-    /** The host's stars at a date, from its history as charted. */
-    const starsAt = (c: GalaxyChart, gyr: number) => (gyr >= c.now_gyr ? c.now : (c.history.filter((h) => h.t_gyr <= gyr).at(-1) ?? c.now)).stars;
-    const pulled = read?.meetings.length ? untrack(() => ({ read, lit_msun: starsAt(chart, chart.at_gyr), host_msun: ((c) => (t: number) => starsAt(c, t / (1e9 * constant("yr_julian"))))(chart) })) : null;
+    /** The host at a date, from its history as charted. */
+    const then = (c: GalaxyChart, gyr: number) => (gyr >= c.now_gyr ? c.now : (c.history.filter((h) => h.t_gyr <= gyr).at(-1) ?? c.now));
+    const pulled = read?.meetings.length ? untrack(() => ({ read, lit_msun: then(chart, chart.at_gyr).stars, lit_sfr: then(chart, chart.at_gyr).sfr, host_msun: ((c) => (t: number) => then(c, t / (1e9 * constant("yr_julian"))).stars)(chart) })) : null;
     return untrack(() => ({ of: movingGalaxy(m, chart.light?.children ?? [], band, telescope, undefined, pulled), key: `moving:${chart.halo}:${band}:${++movingVersion}`, cds: new Map<number, { dwarfs: number; streams: number }>() }));
   });
   /** How often, in seconds of the galaxy's time, their brightness is measured for their exposures: between two, in stops. */
