@@ -6,6 +6,7 @@ import type { LivingLook, LivingTile, PlantKind, SurfaceTile } from "../../ui-co
 import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
 import { groundColours } from "../src/surface-patch.ts";
 import { cellChance, crownRadius, keepAt, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
+import { PICTURE_H, PICTURE_LAYERS, PICTURE_W, PICTURE_WAYS, plantPictures } from "../src/plant-cards.ts";
 import { LEAVES, PART, plantShape } from "../src/plant-shapes.ts";
 
 const kind = (over: Partial<PlantKind>): PlantKind => ({ id: "k", part: "tall", form: "layered crown", colour: "main", height: 1, height_m: 20, stem: 0.025, clear: 0.35, width: 0.35, crown: 1, tiers: 4, leaf_m: 0.08, leaf_aspect: 0.5, droop: 0.2, lean_deg: 0, to_star: 0, sun_deg: 40, moist: 0.6, share: 1, ...over }) as PlantKind;
@@ -124,4 +125,116 @@ test("a tile with nothing growing on it is handed back as it was", () => {
   const near = withLiving([t], { look, tiles: [l(255)] }, true)[0]!;
   assert.equal(near.plants_rgba![3], 255);
   assert.ok(near.living);
+});
+
+const PLANS = ["sails", "fan", "spiral", "dishes", "globes", "hoops", "ribbons"] as const;
+const odd = (over: Partial<PlantKind>) => kind({ fold: 3, twist: 0.6, lobes: 5, leaf_aspect: 0.6, ...over });
+
+test("a plant that is not a tree is a whole, lit shape that keeps to its own size, whatever its numbers", () => {
+  for (const plan of PLANS)
+    for (const part of ["tall", "bush", "ground"] as const)
+      for (const over of [{}, { fold: 8, twist: -3, lobes: 14, width: 0.2, clear: 0, crown: 0 }, { fold: plan === "fan" ? 2 : 3, twist: 0, lobes: 0, width: 2.5, tiers: 1, crown: 2, droop: 1 }])
+        for (const weight of [0, 1]) {
+          const s = plantShape(odd({ plan, part, ...over }), 1, weight);
+          const what = `${plan} ${part} ${JSON.stringify(over)} ${weight}`;
+          const n = s.position.length / 9;
+          assert.ok(n > 30 && n < 12000, `${what}: ${n} triangles`);
+          for (let i = 0; i < s.position.length; i += 3) {
+            const [x, y, z] = [s.position[i]!, s.position[i + 1]!, s.position[i + 2]!];
+            assert.ok(Math.hypot(x, y) < 0.95 && z > -0.45 && z < 1.35, `${what}: ${x},${y},${z}`);
+            assert.ok(Math.abs(Math.hypot(s.normal[i]!, s.normal[i + 1]!, s.normal[i + 2]!) - 1) < 1e-3, `${what}: a normal`);
+            assert.ok(s.look[i + 1]! >= 0 && s.look[i + 1]! <= 1.001 && Math.abs(s.look[i + 2]!) <= 1, `${what}: its look`);
+          }
+        }
+});
+
+test("dishes, globes and sails repeat round the stem as many times as their lineage's symmetry", () => {
+  // The share of a full turn's outline that comes back after 1/fold of a turn, against a turn that is no symmetry of it.
+  const rim = (plan: PlantKind["plan"], fold: number) => {
+    const s = plantShape(odd({ plan, fold, tiers: 1, twist: 0, lobes: 0, lean_deg: -1.5 }), 0, 0);
+    const far = new Float64Array(360);
+    for (let i = 0; i < s.position.length; i += 3) {
+      const [x, y] = [s.position[i]!, s.position[i + 1]!];
+      const a = Math.floor(((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * 360);
+      far[a] = Math.max(far[a]!, Math.hypot(x, y));
+    }
+    return Math.max(...far.map((r, a) => (r > 0.45 ? Math.cos((2 * Math.PI * fold * a) / 360) : -1)));
+  };
+  for (const fold of [3, 5]) assert.ok(rim("dishes", fold) > 0.95);
+  const across = plantShape(odd({ plan: "fan", fold: 2, twist: 0, lobes: 0 }), 0, 0).position;
+  let deep = 0;
+  for (let i = 1; i < across.length; i += 3) deep = Math.max(deep, Math.abs(across[i]!));
+  assert.ok(deep < 0.15, `a fan is flat: ${deep}`);
+});
+
+test("far pictures hold the shape: only for tall plants that are not trees, each way round and from above", () => {
+  const p = plantPictures([kind({}), odd({ plan: "fan", fold: 2, twist: 0 }), odd({ plan: "globes", part: "bush" }), odd({ plan: "dishes" })]);
+  assert.deepEqual(p.first, [-1, 0, -1, PICTURE_LAYERS]);
+  assert.equal(p.layers, 2 * PICTURE_LAYERS);
+  const filled = (layer: number) => {
+    let n = 0;
+    for (let q = 0; q < PICTURE_W * PICTURE_H; q++) if (p.data[(layer * PICTURE_W * PICTURE_H + q) * 4 + 3]) n++;
+    return n / (PICTURE_W * PICTURE_H);
+  };
+  // A flat fan is wide seen from its face, thin from its edge.
+  const ways = Array.from({ length: PICTURE_WAYS }, (_, w) => filled(w));
+  assert.ok(Math.max(...ways) > 0.3 && Math.min(...ways) < 0.35 * Math.max(...ways), ways.join());
+  for (let l = PICTURE_LAYERS; l < p.layers; l++) assert.ok(filled(l) > 0.05, `layer ${l}`);
+  // Bytes: across, up, leaf, there. The foot is at the bottom row.
+  const foot = Array.from({ length: PICTURE_W }, (_, i) => p.data[(PICTURE_LAYERS * PICTURE_W * PICTURE_H + PICTURE_W + i) * 4 + 3]!).filter(Boolean).length;
+  assert.ok(foot > 0 && foot < PICTURE_W / 3, `${foot}`);
+});
+
+test("a plant drawn close up stands where it grows, wherever the eye is and whoever holds the shadow casters", async () => {
+  const { Group, Matrix4, Vector3 } = await import("three");
+  const { vec4, vec3 } = await import("three/tsl");
+  const { createPlantsGpu } = await import("../src/gpu-plants.ts");
+  const { PLANT_REACH } = await import("../src/ground-plants.ts");
+  const light = { lit: () => vec3(0, 0, 0), seen: () => vec4(0, 0, 0, 1), ink: vec3(0, 0, 0) } as unknown as Parameters<typeof createPlantsGpu>[0];
+  const gpu = createPlantsGpu(light, { ...PLANT_REACH.high, card_m: 200, bush_m: 0, tuft_m: 0 });
+  // Flat ground, wooded all over.
+  const map = {
+    s: { living: { ...look, kinds: [look.kinds[0]!] }, spacing_m: SPACING, seed: 7, radius_m: 6.4e6 },
+    face: 2,
+    plants: new Uint8Array(4),
+    levels: [{ filled: true, version: 1 }],
+    levelAtNode: () => 0,
+    growthAt: everywhere({ closure: 0.5 }),
+    nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
+    localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
+    heightAt: () => 3,
+    heightAtNode: () => 3,
+    cleared: () => false,
+  } as unknown as Parameters<typeof gpu.place>[0];
+  // As the ground holds it (gpu-ground.ts): the casters under a group of its own.
+  const ground = new Group();
+  const held = new Group();
+  held.add(gpu.casters);
+  ground.add(held, gpu.group);
+  const feet = (eye: [number, number, number]) => {
+    for (let i = 0; i < 50 && gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005).busy; i++);
+    gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005);
+    ground.updateMatrixWorld(true);
+    const out = new Set<string>();
+    held.traverse((o) => {
+      const m = o as InstanceType<typeof import("three").InstancedMesh>;
+      if (!m.isInstancedMesh) return;
+      for (let i = 0; i < m.count; i++) {
+        const M = new Matrix4();
+        m.getMatrixAt(i, M);
+        const at = new Vector3().setFromMatrixPosition(M.premultiply(m.matrixWorld));
+        out.add(`${Math.round((at.x + eye[0]) * 10)}/${Math.round((at.y + eye[1]) * 10)}/${Math.round((at.z + eye[2]) * 10)}`);
+      }
+    });
+    return out;
+  };
+  const a = feet([0, 0, 5]);
+  const b = feet([12, -9, 6]);
+  assert.ok(a.size > 5 && b.size > 5, `${a.size} ${b.size}`);
+  const both = [...a].filter((k) => b.has(k)).length;
+  assert.ok(both > 0.6 * Math.min(a.size, b.size), `${both} of ${a.size} and ${b.size} stand still`);
+  for (const k of a) assert.ok(Math.abs(Number(k.split("/")[2]) - 30) <= 1, k);
+  gpu.place(map, [0, 0, 5], [0.3, 0, 0.95], false, 0.005);
+  assert.equal(gpu.casters.visible, false);
+  gpu.dispose();
 });

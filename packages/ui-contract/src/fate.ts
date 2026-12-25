@@ -153,6 +153,15 @@ export function snapshotAt(r: LookedAhead, age_myr: number): FateSnapshot | unde
   return best;
 }
 
+/** A black hole gives off no light of its own: the model's surface temperature and colour for it mean nothing. */
+export const BLACK_HOLE = "black hole";
+
+/** A star's phase and colour in words; a black hole has no colour. */
+export function starWords(star: Pick<FateStar, "phase" | "colour">): string {
+  const phase = PHASE_WORDS[star.phase] ?? star.phase;
+  return star.phase === BLACK_HOLE ? phase : `${phase}, ${star.colour}`;
+}
+
 export const PHASE_WORDS: Record<string, string> = { "main sequence": "main-sequence star", subgiant: "subgiant", "red giant": "red giant", "white dwarf": "white dwarf" };
 
 /**
@@ -171,10 +180,10 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
         const keep = s.facts.filter((f) => !["mass_sun", "luminosity_sun", "radius_sun", "teff_k"].includes(f.field) && f.field !== "spectral");
         return {
           ...s,
-          subtitle: `${PHASE_WORDS[snap.star.phase] ?? snap.star.phase}, ${snap.star.colour}`,
+          subtitle: starWords(snap.star),
           // The star's own prose describes it now, not then.
-          prose: `At ${fmtAge(snap.age_myr)} ${s.label} is a ${PHASE_WORDS[snap.star.phase] ?? snap.star.phase}, ${snap.star.colour}, ${sig(snap.star.luminosity)} times the Sun's luminosity.`,
-          facts: [...keep.map((f) => ({ ...f, editable: false })), fact("mass_sun", "Mass", snap.star.mass, "M☉"), fact("luminosity_sun", "Luminosity", snap.star.luminosity, "L☉"), fact("radius_sun", "Radius", snap.star.radius_rsun, "R☉"), fact("teff_k", "Surface", snap.star.teff, "K")],
+          prose: `At ${fmtAge(snap.age_myr)} ${s.label} is a ${starWords(snap.star)}${snap.star.phase === BLACK_HOLE ? "" : `, ${sig(snap.star.luminosity)} times the Sun's luminosity`}.`,
+          facts: [...keep.map((f) => ({ ...f, editable: false })), fact("mass_sun", "Mass", snap.star.mass, "M☉"), fact("luminosity_sun", "Luminosity", snap.star.luminosity, "L☉"), fact("radius_sun", "Radius", snap.star.radius_rsun, "R☉"), ...(snap.star.phase === BLACK_HOLE ? [] : [fact("teff_k", "Surface", snap.star.teff, "K")])],
           stamps: [...s.stamps.filter((x) => x !== "resolved"), "look-ahead", ...(beyond ? ["plausible-future"] : [])],
           tags: s.tags.filter((t) => !t.startsWith("spectral:")),
         };
@@ -200,6 +209,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
     surveyed_to_au: Math.ceil(far),
     subjects: live,
     events: [...scene.events.filter((e) => e.tone !== "future"), ...fateEvents(r, scene)],
+    ...(star ? { star_then: { address: star.address, age_myr: snap.age_myr, phase: snap.star.phase, mass_sun: snap.star.mass, radius_sun: snap.star.radius_rsun, teff_k: snap.star.teff } } : {}),
   };
 }
 

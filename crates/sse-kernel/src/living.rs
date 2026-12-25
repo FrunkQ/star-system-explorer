@@ -176,6 +176,7 @@ fn look(
         },
         wind_m_s: cl.mean_of(&speeds),
         photons_m2_s: light.between(400.0, 700.0),
+        redness: light.between(600.0, 700.0) / light.between(400.0, 500.0).max(1.0),
         canopy_m: canopy_max_m,
         locked: c.star_locked,
         fungi: colours.iter().any(|x| x.lineage == "fungal"),

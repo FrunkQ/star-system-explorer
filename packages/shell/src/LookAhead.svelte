@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { KIND_WORDS, fmtAge, fmtAgeAmong, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { KIND_WORDS, fmtAge, fmtAgeAmong, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -129,7 +129,7 @@
       {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
         <label class="scrub">
-          <span>Showing <b>{snapAge}</b>: {snap.star.phase}, {snap.star.colour}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
+          <span>Showing <b>{snapAge}</b>: {starWords(snap.star)}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
           <input type="range" min="0" max={ahead.snapshots.length - 1} step="1" bind:value={at} aria-label="Age shown" aria-valuetext={snapAge} />
         </label>
         <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>

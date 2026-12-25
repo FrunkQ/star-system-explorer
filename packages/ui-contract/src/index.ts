@@ -41,7 +41,7 @@ export { resolveSymbology, markerFor, legendFor, sameLook, checkSymbology, CHANN
 export type { Mark, Binding, Channel, Shape, Pattern, Scale, SymbologyDoc, Marker, LegendEntry, MarkSubject, ThemeCapability, SymbologyHost, TagColour, Aura } from "./symbology.ts";
 export { parseV3Palette, symbologyFromV3Palette, coloursFromV3Save, withV3TagColours, objectColourSummary, campaignCopy, v3SaveText } from "./v3-colours.ts";
 export type { V3TokenMap, V3ImportLine, V3PaletteImport, V3ObjectColour, V3SaveColours } from "./v3-colours.ts";
-export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource } from "./scene.ts";
+export type { SystemScene, SceneSubject, SceneFact, SceneEvent, FactSource, StarThen } from "./scene.ts";
 export { KM_PER_AU, primaryOf, childrenOf, systemOrder, frameFor, isShell } from "./scene.ts";
 export { describeFact, wordsFor, fact, subjectName, parentOf, sentence, checkPlayerScene } from "./player-scene.ts";
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
@@ -154,7 +154,7 @@ export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./tabl
 export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./table.ts";
 export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
-export { specFromScene, sceneAt, snapshotAt, fateEvents, subjectNames, fmtAge, fmtAgeAmong, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
+export { specFromScene, sceneAt, snapshotAt, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";

@@ -284,9 +284,9 @@
   // A part with no mass yet leaves the build's masses unknown: delta-v and push are said as needing them.
   const massKnown = $derived(!!layout && !layout.totals.unmassed.length);
   const needsMass = $derived(layout?.totals.unmassed.length ? `needs part masses (${layout.totals.unmassed.length > 2 ? `${layout.totals.unmassed.slice(0, 2).join(", ")} and more` : layout.totals.unmassed.join(", ")})` : "");
-  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym }) : []);
   const partOf = (id: string) => palette?.parts.find((p) => p.id === id) ?? null;
   const placingPart = $derived(placing ? partOf(placing) : null);
+  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym, ...(placingPart ? { part: placingPart } : {}) }) : []);
   const chosen = $derived(layout?.placed.find((q) => q.key === selected) ?? null);
   // Copies clipped together round a hull move and paint together (the mock-up's symmetry groups).
   const groupOf = (key: string | null): string[] => {
@@ -298,6 +298,9 @@
 
   // The ghost: the part being placed, tried at the hovered point.
   const ghostParts = (f: FreePoint, p: Part): BuiltPart[] => {
+    // Clipping ×3 onto one of three copies clips onto each of the three.
+    const on = groupOf(f.key);
+    if (sym > 1 && on.length === sym && f.place !== "hull") return on.map((k, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: k, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}) }));
     const n = f.place === "hull" ? sym : 1;
     const g = n > 1 ? `sym-${recipe.parts.length}` : undefined;
     return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
@@ -416,6 +419,8 @@
     if (!f || !placingPart) return;
     push();
     const parts = ghostParts(f, placingPart).map((b) => ({ ...b, key: keyFor(placingPart.id) }));
+    const g = parts.length > 1 && f.place !== "hull" ? `sym-${parts[0]!.key}` : undefined;
+    if (g) for (const b of parts) b.sym = g;
     recipe = { ...recipe, parts: [...recipe.parts, ...parts], ...(placingPart.kind === "tank" && !recipe.fuels?.length && (planShip ?? ship)?.fuels ? { fuels: [...(planShip ?? ship)!.fuels!] } : {}) };
     report = null;
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name ?? "the build";
@@ -438,6 +443,27 @@
   function setClock(keys: string[], c: number) {
     const base = recipe.parts.find((b) => b.key === keys[0])?.clock_deg ?? 0;
     edit(keys, (b) => ({ ...b, clock_deg: ((((b.clock_deg ?? 0) - base + c) % 360) + 360) % 360 }));
+  }
+  function setAlong(keys: string[], a: number) {
+    edit(keys, (b) => ({ ...b, along: a }));
+  }
+  const endsOf = (b: BuiltPart): [number, number] => b.ends ?? [1, 1];
+  function setEnds(keys: string[], stern: number | null, nose: number | null) {
+    edit(keys, (b) => {
+      const [s, n] = endsOf(b);
+      const to: [number, number] = [stern ?? s, nose ?? n];
+      const { ends: _, ...own } = b;
+      return to[0] === 1 && to[1] === 1 ? own : { ...own, ends: to };
+    });
+  }
+  function setLean(keys: string[], m: number, end: "lean_m" | "lean_nose_m" = "lean_m") {
+    edit(keys, ({ [end]: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, [end]: m }) as BuiltPart);
+  }
+  function setTip(keys: string[], m: number) {
+    edit(keys, ({ tip_m: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, tip_m: m }));
+  }
+  function setOut(keys: string[], m: number) {
+    edit(keys, ({ out_m: _, ...own }) => (m < 0.01 ? own : { ...own, out_m: m }));
   }
   function removeSel() {
     if (readonly || !selected) return;
@@ -710,6 +736,13 @@
         if (!scene) return false;
         standNow();
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
+        // A state that makes the ship longer or sets it turning is stood further off at the same zoom: the camera is told
+        // again, or a postcard taken now would stand as near as the last state's did.
+        const r = scene.framing().radius_m;
+        if (r !== framedAt) {
+          framedAt = r;
+          world?.moved();
+        }
         return true;
       },
     });
@@ -795,6 +828,8 @@
   let standMoves = false;
   let standFrame: ShipFrame | null = null;
   let standFresh = true;
+  /** The framed radius the camera was last reported at. */
+  let framedAt = 0;
   function standNow() {
     if (!scene || (!standFresh && !standMoves)) return;
     standFresh = false;
@@ -1108,7 +1143,7 @@
         <div class="panel-h"><h2>Parts</h2><span class="lbl">{listed?.parts.length ?? 0} parts</span><button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button></div>
         <div class="symrow"><span class="lbl">Clip on</span>
           <div class="seg" role="group" aria-label="Copies round the hull">
-            {#each [1, 2, 3, 4] as k (k)}<button type="button" aria-pressed={sym === k} onclick={() => (sym = k)} data-sym={k}>×{k}</button>{/each}
+            {#each [1, 2, 3, 4, 6] as k (k)}<button type="button" aria-pressed={sym === k} onclick={() => (sym = k)} data-sym={k}>×{k}</button>{/each}
           </div>
           <span class="note">copies round the hull</span>
         </div>
@@ -1151,10 +1186,28 @@
             {#if base}
               {@const s = sizeOf(chosen.built, base)}
               <div class="sect">
-                <div class="row"><label for="b-len">Length</label><input id="b-len" type="range" min={Math.log(base.shape.length_m / 4)} max={Math.log(base.shape.length_m * 8)} step="0.01" value={Math.log(s.L)} disabled={!base.scale.stretch} onpointerdown={push} oninput={(e) => setSize(grp, Math.exp(+e.currentTarget.value), null)} data-length /><output>{sayNumber(s.L, 0, { decimals: 1 })} m</output></div>
-                <div class="row"><label for="b-r">Across</label><input id="b-r" type="range" min={Math.log(base.shape.radius_m / 4)} max={Math.log(base.shape.radius_m * 6)} step="0.01" value={Math.log(s.R)} disabled={!base.scale.widen} onpointerdown={push} oninput={(e) => setSize(grp, null, Math.exp(+e.currentTarget.value))} data-across /><output>{sayNumber(2 * s.R, 0, { decimals: 1 })} m</output></div>
+                <div class="row"><label for="b-len">Length</label><input id="b-len" type="range" min={Math.log(base.shape.length_m / 4)} max={Math.log(base.shape.length_m * 25)} step="0.01" value={Math.log(s.L)} disabled={!base.scale.stretch} onpointerdown={push} oninput={(e) => setSize(grp, Math.exp(+e.currentTarget.value), null)} data-length /><output>{sayNumber(s.L, 0, { decimals: 1 })} m</output></div>
+                <div class="row"><label for="b-r">Across</label><input id="b-r" type="range" min={Math.log(base.shape.radius_m / 8)} max={Math.log(base.shape.radius_m * 12)} step="0.01" value={Math.log(s.R)} disabled={!base.scale.widen} onpointerdown={push} oninput={(e) => setSize(grp, null, Math.exp(+e.currentTarget.value))} data-across /><output>{sayNumber(2 * s.R, 0, { decimals: 1 })} m</output></div>
                 {#if chosen.built.place === "hull"}
                   <div class="row"><label for="b-c">Round</label><input id="b-c" type="range" min="0" max="359" step="1" value={chosen.built.clock_deg ?? 0} onpointerdown={push} oninput={(e) => setClock(grp, +e.currentTarget.value)} data-clock /><output>{Math.round(chosen.built.clock_deg ?? 0)}°</output></div>
+                {/if}
+                {#if chosen.built.place === "hull"}
+                  <div class="row"><label for="b-a">Along</label><input id="b-a" type="range" min="0" max="1" step="0.01" value={chosen.built.along ?? 0.5} onpointerdown={push} oninput={(e) => setAlong(grp, +e.currentTarget.value)} data-along /><output>{Math.round(100 * (chosen.built.along ?? 0.5))}%</output></div>
+                  <div class="row"><label for="b-o" title="Held this far off the hull; put a strut plate in the gap to carry it">Stand off</label><input id="b-o" type="range" min="0" max="7" step="0.01" value={Math.log1p(chosen.built.out_m ?? 0)} onpointerdown={push} oninput={(e) => setOut(grp, Math.expm1(+e.currentTarget.value))} data-stand-off /><output>{sayNumber(chosen.built.out_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                {/if}
+                {#if base.shape.hint === "panel" && chosen.built.place === "hull"}
+                  {@const reach = chosen.part.shape.span_m ?? s.L}
+                  <div class="row"><label for="b-t" title="How far its tip is carried towards the nose: a slanted strut">Tip ahead</label><input id="b-t" type="range" min={-1.5 * reach} max={1.5 * reach} step="0.01" value={chosen.built.tip_m ?? 0} onpointerdown={push} oninput={(e) => setTip(grp, +e.currentTarget.value)} data-tip /><output>{sayNumber(chosen.built.tip_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                {/if}
+                {#if base.scale.taper}
+                  {@const [es, en] = endsOf(chosen.built)}
+                  {@const off = Math.hypot(chosen.y, chosen.z)}
+                  <div class="row"><label for="b-es">Stern end</label><input id="b-es" type="range" min="0" max="1" step="0.01" value={es} onpointerdown={push} oninput={(e) => setEnds(grp, +e.currentTarget.value, null)} data-end-stern /><output>{sayNumber(2 * s.R * es, 0, { decimals: 1 })} m</output></div>
+                  <div class="row"><label for="b-en">Nose end</label><input id="b-en" type="range" min="0" max="1" step="0.01" value={en} onpointerdown={push} oninput={(e) => setEnds(grp, null, +e.currentTarget.value)} data-end-nose /><output>{sayNumber(2 * s.R * en, 0, { decimals: 1 })} m</output></div>
+                  {#if off > 0.01}
+                    <div class="row"><label for="b-le" title="How far its stern end is drawn in towards the ship's middle line">Stern in</label><input id="b-le" type="range" min={-off} max={off} step="0.01" value={chosen.built.lean_m ?? 0} onpointerdown={push} oninput={(e) => setLean(grp, +e.currentTarget.value)} data-lean /><output>{sayNumber(chosen.built.lean_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                    <div class="row"><label for="b-ln" title="How far its nose end is drawn in towards the ship's middle line">Nose in</label><input id="b-ln" type="range" min={-off} max={off} step="0.01" value={chosen.built.lean_nose_m ?? 0} onpointerdown={push} oninput={(e) => setLean(grp, +e.currentTarget.value, "lean_nose_m")} data-lean-nose /><output>{sayNumber(chosen.built.lean_nose_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                  {/if}
                 {/if}
                 {#if !base.scale.stretch && !base.scale.widen}<p class="note">Real hardware: it comes in the sizes its pack offers.</p>{:else}<p class="note">Over the part, the mouse wheel stretches it and Shift + wheel widens it. The figures follow.</p>{/if}
               </div>

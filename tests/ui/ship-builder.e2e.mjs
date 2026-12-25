@@ -91,6 +91,18 @@ try {
     await gm.mouse.click(at[0], at[1]);
     await gm.waitForFunction((n) => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) > n, before);
 
+    // The part is then slid along the hull and stood off it with its sliders, and the words say where it is.
+    await sheet("inspector");
+    await b.locator("[data-tab=tree]").click();
+    await b.locator("[data-tree] button", { hasText: "radiator" }).last().click();
+    const slide = (which, v) => b.locator(`[data-${which}]`).evaluate((el, v) => ((el.value = String(v)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
+    const row = (which) => b.locator(`.row:has([data-${which}]) output`);
+    await slide("along", 0.25);
+    assert.equal((await row("along").innerText()).trim(), "25%");
+    await slide("stand-off", Math.log1p(3));
+    assert.match(await row("stand-off").innerText(), /^3(\.\d)? m/);
+    await done();
+
     // A shopping list for a plan: bars that count down.
     await b.locator("[data-plan]").selectOption({ value: "this" });
     await b.locator("[data-budget=tanks]").waitFor();

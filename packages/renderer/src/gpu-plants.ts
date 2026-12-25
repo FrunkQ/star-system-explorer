@@ -9,13 +9,14 @@
 //
 // Light: the ground's (GroundLight). A leaf is lit on whichever side faces the star, less through its back; how deep in
 // the crown it sits takes the sky's light down. Colour: the lineage's own (kernel pigments, VG1), never a green.
-import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { bounceOf, sunVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
 import { kindRgb } from "./living-look.ts";
+import { PICTURE_H, PICTURE_W, PICTURE_WAYS, plantPictures, type PlantPictures } from "./plant-cards.ts";
 import { plantShape } from "./plant-shapes.ts";
 
 // TSL nodes as the ground shader types them (gpu-ground.ts): swizzles and maths read untyped.
@@ -27,6 +28,10 @@ type N = any;
 const LEAF_OVER_STAND = 1.5;
 /** The share of the star's light a leaf passes on from its far side. */
 const LEAF_THROUGH = 0.6;
+/** The dark bands and ribs of a great sheet (plant-strange.ts), against the lineage's colour. */
+const SHEET_DARK = 0.5;
+/** The height, m, up to which a plant's far picture is fine enough at the shape reach. */
+const PICTURE_TALL_M = 25;
 /** Wood and bark, linear reflectance: dead tissue, the same on every world until wood has a chemistry of its own. */
 const BARK: readonly [number, number, number] = [0.105, 0.082, 0.062];
 /** A plant at this share of the shape reach takes the lighter shape. */
@@ -51,7 +56,7 @@ export interface PlantsDrawn {
 
 export interface PlantsGpu {
   readonly group: Group;
-  /** What casts the sun's shadow: the plants drawn as shapes. */
+  /** What casts the sun's shadow: the plants drawn as shapes. A group of its own: whoever draws `group` adds this too. */
   readonly casters: Group;
   /** Changes when the shapes do (the shadow picture's key). */
   readonly version: number;
@@ -72,8 +77,8 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   const group = new Group();
   group.frustumCulled = false;
   const casters = new Group();
+  // Beside `group`, not in it: the ground gathers all its casters under one group of its own, so this one is placed itself.
   casters.frustumCulled = false;
-  group.add(casters);
   const uSun = uniform(new Vector3(0, 0, 1));
   const mats: MeshBasicNodeMaterial[] = [];
 
@@ -113,7 +118,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
       const wood = l.x.lessThan(0.5);
       const cap = l.x.greaterThan(1.5);
       // No two sprays alike: a little lighter or darker about the lineage's colour, evenly both ways.
-      const own = mix(float(0.82), float(1.18), l.z);
+      const own = select(l.z.lessThan(0), mix(float(0.82), float(SHEET_DARK), l.z.negate()), mix(float(0.82), float(1.18), l.z));
       // A rotter's stalk is pale and its cap spotted by its own rings.
       const a = select(wood, vec3(...BARK).mul(mix(float(0.8), float(1.2), fract(l.y.mul(7.3)))), t.xyz.mul(select(cap, mix(float(1), float(0.8), l.z), own)));
       const lit = lightOn(a, n, p, t.w.mul(sunVisOf(light, p, n)), l.y, select(wood.or(cap), float(0), float(LEAF_THROUGH)));
@@ -146,6 +151,17 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
   /** The way to the eye over the ground (unit), how steeply down the eye looks (0 level, 1 straight down), and the card's height over its half-width. */
   const cardWay = new InstancedInterleavedBuffer(new Float32Array(cardCap * 4), 4);
   for (const b of [cardTone, cardForm, cardWay]) b.setUsage(DynamicDrawUsage);
+  // Pictures of the kinds no crown's outline tells (plant-cards.ts); one empty layer where a world has none.
+  const pictureTex = (data: Uint8Array, w: number, h: number, layers: number) => {
+    const t = new DataArrayTexture(data as Uint8Array<ArrayBuffer>, w, h, layers);
+    t.magFilter = LinearFilter;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  };
+  let pictures: PlantPictures = { data: new Uint8Array(4), layers: 0, first: [] };
+  const picTex = texture(pictureTex(new Uint8Array(4), 1, 1, 1));
   const cardMat = new MeshBasicNodeMaterial({ side: DoubleSide });
   cardMat.colorNode = Fn(() => {
     const t: N = instancedDynamicBufferAttribute(cardTone, "vec4");
@@ -179,16 +195,21 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     const edge = R.mul(mix(float(0.4), float(1.25), lump));
     // Sky shows through between the sprays, as it does through the shapes; none seen from above.
     const gap = spray.lessThan(mix(float(0.27), float(0), w.z)).and(abs(at.x).greaterThan(edge.mul(0.3)));
-    const crown = abs(at.x).lessThan(edge).and(gap.not());
-    const stem = abs(at.x).lessThan(f.z.mul(float(1.15).sub(at.y))).and(at.y.lessThan(foot.add(0.25))).and(w.z.lessThan(0.7));
+    // A picture of the shape: its layer comes in place of the crown's shape, below nought.
+    const isPic = f.x.lessThan(0);
+    const pic: N = picTex.sample(vec2(at.x.mul(0.5).add(0.5), at.y)).depth(max(f.x.negate().sub(1), float(0)).add(0.5).floor());
+    const picLeaf = pic.z.greaterThan(0.16);
+    const outlineCrown = abs(at.x).lessThan(edge).and(gap.not());
+    const crown = select(isPic, pic.w.greaterThan(0.3).and(picLeaf), outlineCrown);
+    const stem = select(isPic, pic.w.greaterThan(0.3).and(picLeaf.not()), abs(at.x).lessThan(f.z.mul(float(1.15).sub(at.y))).and(at.y.lessThan(foot.add(0.25))).and(w.z.lessThan(0.7)));
     Discard(crown.or(stem).not());
     // The crown as a round thing: out along the card, up by where on it, and the rest toward the eye.
-    const nx = clamp(at.x.div(max(edge, float(0.02))), float(-1), float(1));
-    const nz = mix(u.sub(0.38).mul(1.5), float(0.75), w.z).add(lump.sub(0.5).mul(2.2));
-    const toward = sqrt(max(float(1).sub(nx.mul(nx)), float(0.05)));
+    const nx = select(isPic, pic.x.mul(2).sub(1), clamp(at.x.div(max(edge, float(0.02))), float(-1), float(1)));
+    const nz = select(isPic, pic.y.mul(2).sub(1), mix(u.sub(0.38).mul(1.5), float(0.75), w.z).add(lump.sub(0.5).mul(2.2)));
+    const toward = sqrt(max(float(1).sub(nx.mul(nx)).sub(select(isPic, nz.mul(nz), float(0))), float(0.05)));
     const n = normalize(vec3(w.x.mul(toward).sub(w.y.mul(nx)), w.y.mul(toward).add(w.x.mul(nx)), nz));
-    const open = mix(float(0.35), float(1), mix(u, float(0.8), w.z)).mul(mix(float(0.3), float(1.25), lump));
-    const a = select(crown, t.xyz.mul(mix(float(0.7), float(1.3), spray)), vec3(...BARK));
+    const open = mix(float(0.35), float(1), mix(u, float(0.8), w.z)).mul(select(isPic, float(1), mix(float(0.3), float(1.25), lump)));
+    const a = select(crown, t.xyz.mul(select(isPic, mix(float(SHEET_DARK), float(1.18), clamp(pic.z.sub(0.31).div(0.69), float(0), float(1))), mix(float(0.7), float(1.3), spray))), vec3(...BARK));
     // The crown's own shade: its lower and far sides stand behind its leaves.
     const self = select(crown, mix(float(0.45), float(1), clamp(dot(n, uSun).mul(0.7).add(0.5), float(0), float(1))), float(0.4));
     const lit = lightOn(a, n, p, t.w.mul(self), open, select(crown, float(LEAF_THROUGH * 0.5), float(0)));
@@ -236,6 +257,12 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     return v;
   };
 
+  /** How a plant is turned: under a star that never moves it leans to it, and stops turning. */
+  const turnOf = (p: Plant, k: { to_star: boolean }, sun: [number, number, number]): [number, number] => {
+    const flat = Math.hypot(sun[0], sun[1]);
+    return k.to_star && flat > 1e-3 ? [sun[0] / flat, sun[1] / flat] : [p.cos, p.sin];
+  };
+
   const shapeGeometry = (at: number, variant: number, weight: number) => (): BufferGeometry => {
     const s = plantShape(field!.life.look.kinds[at]!, variant, weight);
     const g = new BufferGeometry();
@@ -266,12 +293,20 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
     },
     place(c, eye, sun, visible, sun_radius) {
       const look = c.s.living;
-      group.visible = visible;
+      group.visible = casters.visible = visible;
       if (!visible || !look || !c.plants || reach.cards <= 0) {
         if (!look || !c.plants) (clear(), (field = null), (fieldMap = null));
         return NONE;
       }
-      if (c !== fieldMap) (clear(), (fieldMap = c), (field = new PlantField(c, look)));
+      if (c !== fieldMap) {
+        (clear(), (fieldMap = c), (field = new PlantField(c, look)));
+        const next = plantPictures(look.kinds);
+        if (next.layers > 0) {
+          picTex.value.dispose();
+          picTex.value = pictureTex(next.data, PICTURE_W, PICTURE_H, next.layers);
+        }
+        pictures = next;
+      }
       const F = field!;
       const kinds = look.kinds;
       const rgb = kinds.map((k) => kindRgb(look, k) ?? [0, 0, 0]);
@@ -311,9 +346,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
           const b = batchOf(`${p.kind}/${variant}/${weight}`, shapeGeometry(p.kind, variant, weight), cap, casts);
           if (b.n >= cap) return false;
           const i = b.n++;
-          // Under a star that never moves a plant leans to it, and stops turning.
-          const flat = Math.hypot(sun[0], sun[1]);
-          const [cos, sin] = k.to_star && flat > 1e-3 ? [sun[0] / flat, sun[1] / flat] : [p.cos, p.sin];
+          const [cos, sin] = turnOf(p, k, sun);
           M.set(cos * p.w, -sin * p.w, 0, p.x, sin * p.w, cos * p.w, 0, p.y, 0, 0, p.h, p.z - dropAt(p.x, p.y), 0, 0, 0, 1);
           b.mesh.setMatrixAt(i, M);
           const tone = LEAF_OVER_STAND * (0.85 + 0.3 * ((p.own * 7.31) % 1));
@@ -347,22 +380,32 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
           const tone = LEAF_OVER_STAND * (0.85 + 0.3 * ((p.own * 7.31) % 1));
           const a = rgb[p.kind]!;
           cardTone.array.set([a[0]! * tone, a[1]! * tone, a[2]! * tone, sunShare(c, p.x, p.y, p.h / 2, sun, sun_radius)], i * 4);
-          cardForm.array.set([k.crown, Math.min(0.85, k.clear), Math.min(0.5, k.stem / Math.max(0.05, k.width)), p.own], i * 4);
+          let form = k.crown;
+          const first = pictures.first[p.kind] ?? -1;
+          if (first >= 0) {
+            // The way round nearest the eye's, in the plant's own frame.
+            const [c, s] = turnOf(p, k, sun);
+            const way = Math.round((Math.atan2(c * wy - s * wx, c * wx + s * wy) / (2 * Math.PI)) * PICTURE_WAYS + PICTURE_WAYS) % PICTURE_WAYS;
+            form = -1 - first - (down * down > 0.5 ? PICTURE_WAYS : way);
+          }
+          cardForm.array.set([form, Math.min(0.85, k.clear), Math.min(0.5, k.stem / Math.max(0.05, k.width)), p.own], i * 4);
           cardWay.array.set([wx, wy, down * down, tall / hw], i * 4);
         };
         for (const ch of nearFirst)
           for (const p of ch.plants) {
             const [dx, dy] = [p.x - eye[0], p.y - eye[1]];
-            const d = Math.hypot(dx, dy, eye[2] - p.z - p.h / 2);
+            // A giant drawn from its small picture is coarse at the reach of a tree, so it keeps its shape in step with its height.
+            const giant = (pictures.first[p.kind] ?? -1) >= 0 ? Math.max(1, p.h / PICTURE_TALL_M) : 1;
+            const d = Math.hypot(dx, dy, eye[2] - p.z - p.h / 2) / giant;
             if (d < reach.shape_m * (0.82 + 0.18 * p.own)) near.push({ p, d });
             // The last of the cards thin out one by one as the carpet rises under them, so the wood has no edge.
-            else if (d < far * (CARPET_FROM + (1 - CARPET_FROM) * p.own)) card(p, dx, dy, d);
+            else if (d * giant < far * (CARPET_FROM + (1 - CARPET_FROM) * p.own)) card(p, dx, dy, d * giant);
           }
         near.sort((a, b) => a.d - b.d);
         for (const { p, d } of near) {
           const light2 = d > reach.shape_m * LIGHT_FROM * (0.85 + 0.3 * p.own);
           if (shapes < reach.shapes && put(p, light2 ? 1 : 0, reach.shapes, true)) shapes++;
-          else card(p, p.x - eye[0], p.y - eye[1], d);
+          else card(p, p.x - eye[0], p.y - eye[1], Math.hypot(p.x - eye[0], p.y - eye[1], eye[2] - p.z - p.h / 2));
         }
         let nLow = 0;
         for (const p of low.bush) if (put(p, Math.hypot(p.x - eye[0], p.y - eye[1]) > reach.tuft_m ? 1 : 0, Math.ceil(reach.shapes / 2), true)) nLow++;
@@ -385,12 +428,14 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         drawn = { shapes, cards: nCards, low: nLow, far_m: far, busy: false };
       }
       group.position.set(-eye[0], -eye[1], -eye[2]);
+      casters.position.copy(group.position);
       return (drawn = { ...drawn, busy: F.waiting > 0 });
     },
     dispose() {
       clear();
       quad.dispose();
       cards.dispose();
+      picTex.value.dispose();
       for (const m of mats) m.dispose();
     },
   };

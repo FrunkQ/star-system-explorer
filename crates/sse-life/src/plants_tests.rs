@@ -13,6 +13,7 @@ fn earth() -> PlantWorld {
         air_kg_m3: 1.2,
         wind_m_s: 4.0,
         photons_m2_s: 1.0e21,
+        redness: 1.4,
         canopy_m: 35.0,
         locked: false,
         fungi: true,
@@ -109,4 +110,74 @@ fn a_world_has_kinds_for_every_sun_height_and_rotters_only_where_something_rots(
         "a",
     );
     assert!(k.iter().all(|x| x.part != "fungal"));
+}
+
+/// VG6: Earth, and a world much like it, keep branches and leaves; one little
+/// like it grows other plans, and a lineage keeps one symmetry.
+#[test]
+fn the_less_like_earth_the_stranger_the_plants() {
+    let strange = |w: &PlantWorld| {
+        let mut n = 0;
+        let mut of = 0;
+        for i in 0..40 {
+            for k in grow(w, &format!("s{i}")) {
+                if k.part == "fungal" {
+                    assert_eq!(k.plan, "branches");
+                    continue;
+                }
+                of += 1;
+                if k.plan != "branches" {
+                    n += 1;
+                    assert!(PLANS.contains(&k.plan.as_str()), "{}", k.plan);
+                    assert!((2..=8).contains(&k.fold) && k.lobes <= 14, "{k:?}");
+                    assert!(k.width <= 2.5 && k.twist.abs() <= 3.0, "{k:?}");
+                }
+            }
+        }
+        f64::from(n) / f64::from(of)
+    };
+    let near = PlantWorld {
+        gravity_m_s2: 8.9,
+        air_kg_m3: 1.5,
+        ..earth()
+    };
+    let half = PlantWorld {
+        gravity_m_s2: 7.0,
+        air_kg_m3: 2.2,
+        ..earth()
+    };
+    let far = PlantWorld {
+        gravity_m_s2: 3.0,
+        air_kg_m3: 6.0,
+        redness: 9.0,
+        locked: true,
+        ..earth()
+    };
+    assert_eq!(strange(&earth()), 0.0);
+    assert_eq!(strange(&near), 0.0);
+    let (h, f) = (strange(&half), strange(&far));
+    assert!((0.1..0.7).contains(&h), "{h}");
+    assert!(f > 0.95, "{f}");
+    // Heavier and lighter count alike: the nearness is a ratio's.
+    let g = |x: f64| {
+        unlike_earth(&PlantWorld {
+            gravity_m_s2: sse_core::sheet::G0 * x,
+            ..earth()
+        })
+        .unwrap()
+    };
+    assert!((g(1.7) - g(1.0 / 1.7)).abs() < 1e-12);
+    // One lineage, one symmetry (a fan is flat whatever its kin are).
+    for i in 0..20 {
+        let ks = grow(&far, &format!("s{i}"));
+        for l in ["flora", "second"] {
+            let mut folds: Vec<u32> = ks
+                .iter()
+                .filter(|k| k.colour == l && k.plan != "branches" && k.plan != "fan")
+                .map(|k| k.fold)
+                .collect();
+            folds.dedup();
+            assert!(folds.len() <= 1, "{l} {folds:?}");
+        }
+    }
 }

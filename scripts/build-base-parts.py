@@ -53,6 +53,7 @@ SOURCES = {
     "wiki-engines": "Wikipedia, Comparison of orbital rocket engines, the Mass (kg) column, read 28 Nov 2026 (RS-25 3,526; F-1 8,391; J-2 1,438; Merlin 1D FT 470; AJ10-190 118). https://en.wikipedia.org/wiki/Comparison_of_orbital_rocket_engines (unverified: the page does not say dry or wet; liquid rows carry no 'with fuel' label).",
     "nasa-std-5001b": "NASA-STD-5001B with Change 3 (2022), Structural design and test factors of safety for spaceflight hardware, section 4.2.1 Table 1: metallic structures, ultimate design factor 1.4, yield design factor 1.25 (protoflight). https://standards.nasa.gov/standard/nasa/nasa-std-5001 (unverified).",
     "nasa-tnd6876": "Szabo, S. V. and Groesbeck, W. A. 1972, Centaur space vehicle pressurized propellant feed system tests, NASA TN D-6876, page 20: the flight-weight Centaur tank 'was structurally limited to maximum tank pressures of 19.6 N/cm2 (28.5 psia) in the hydrogen tank and 27.6 N/cm2 (40.0 psia) in the liquid oxygen tank'. https://ntrs.nasa.gov/api/citations/19720025206/downloads/19720025206.pdf (unverified).",
+    "nasa-apollo13-ch3": "Report of the Apollo 13 Review Board (1970), chapter 3, description of the Apollo 13 space vehicle: S-IC/S-II interstage weight 10,460 lb, read from a search summary of the copy at http://large.stanford.edu/courses/2012/ph240/johnson1/apollo/docs/ch3.pdf (unverified).",
     "nss-iss-elements": "International Space Station reference guide, Elements chapter (NASA; the copy at nss.org, an edition before Node 3 flew): Destiny length 8.5 m, diameter 4.3 m, mass 14,515 kg; Node 1 length 5.5 m, diameter 4.3 m, mass 11,895 kg. https://nss.org/wp-content/uploads/2017/07/ISS-International-Space-Station-03-Elements.pdf (unverified).",
     "nasa-iss-atcs": "NASA, International Space Station active thermal control system overview: 'Each Radiator ORU measures 76.4 feet (23.3 meters) by 11.2 feet (3.4 meters) and weighs 2,475 pounds (1,122.64 kilograms)'. https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf (unverified).",
     "jpl-dawn-launch": "NASA/JPL 2007, Dawn launch press kit, Quick Facts: 'Two 8.3-meter-by-2.3-meter (27-foot-by-8-foot) solar panels ... Each wing weighs almost 63 kilograms (139 pounds).' https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf (unverified).",
@@ -132,6 +133,9 @@ MASS_BY_KIND = [
     # CM14e: a dish by the disc of its aperture, from the one flown dish whose structure has a published mass.
     {"kind": "dish", "per": "area_m2", "v": round(50.9 / (PI * (3.66 / 2) ** 2), 4), "unit": "kg m-2", "src": "jpl-descanso-voyager", "check": "unverified",
      "why": "Voyager's high-gain antenna: 50.9 kg of structure with its main reflector, 3.66 m across"},
+    # Hull sections with nothing inside: one flown skin-and-stringer ring by its side's area.
+    {"kind": "shell", "per": "area_m2", "v": round(10460 * 0.45359237 / (PI * 33 * 18 * 0.3048 ** 2), 4), "unit": "kg m-2", "src": "nasa-apollo13-ch3", "check": "unverified",
+     "why": "the Saturn V's ring between its first and second stages: 10,460 lb, 33 ft across and about 18 ft long (the length is from memory, still to be read)"},
 ]
 
 
@@ -548,6 +552,54 @@ def generic_parts():
                           "an all-round marker lamp seen kilometres off at night, a starting value for play", 0.2, 0.1))
     out.append(light_part("hand-lamp", "hand lamp", 1000.0, 20.0,
                           "a bright hand torch or head lamp, a starting value for play", 0.15, 0.025, carried=True))
+    # Hull sections and a swing joint: the plain pieces a hull is made up from between its tanks and rooms (skirts,
+    # shoulders, bands, fairings, nose caps). Each end narrows on its own (a build's `ends`). The joint is held at its
+    # middle: let out on a cable it swings across it with everything clipped to both its ends.
+    shell_area = round(2 * PI * 2.0 * 4.0 + 2 * PI * 2.0 ** 2, 6)
+    for sid, name, look in (("hull-section", "hull section", {}), ("hull-section-fluted", "hull section, fluted", {"look": "fluted"}),
+                            ("hull-section-flat", "hull section, eight flat sides", {"sides": 8}), ("hull-section-six", "hull section, six flat sides", {"sides": 6})):
+        out.append({"id": sid, "name": name, "kind": "shell", "alone": False,
+                    "figures": {"area_m2": fig(shell_area, "m2", "geometry", "derived", why="its side and its two ends")},
+                    "points": axial(4.0, ["air", "people", "power", "propellant"], 4.0),
+                    "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, **look},
+                    "scale": {"law": "area", "stretch": True, "widen": True, "taper": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # A strut plate stands out from a hull to hold a pod off it (a build's `out_m`); a petal shroud closes round what
+    # sits inside it, leaving gaps; a round tank; a six-sided frame.
+    out.append({"id": "strut-plate", "name": "strut plate", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(2 * 4.0 * 8.0, "m2", "geometry", "derived", why="its two faces")},
+                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": ["power", "propellant"], "at": [2.0, 0, 0], "facing": [0, -1, 0]}],
+                "shape": {"hint": "panel", "length_m": 4.0, "radius_m": 0.2, "span_m": 8.0},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # Two open panels: a rack of long rods lying along the ship, and a lattice plate. Each is weighed by the metal it has.
+    for pid, name, look, length, r, span, share, more in (("rod-rack", "rack of long rods", "rods", 40.0, 0.05, 10.0, 0.3, {"taper": 0.25}),
+                                                           ("lattice-plate", "lattice plate", "lattice", 6.0, 0.03, 6.0, 0.2, {})):
+        out.append({"id": pid, "name": name, "kind": "shell", "alone": False,
+                    "figures": {"area_m2": fig(round(2 * length * span * share, 6), "m2", "geometry", "derived", why="both faces of the share of it that is metal, not gaps")},
+                    "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [length / 2, 0, 0], "facing": [0, -1, 0]}],
+                    "shape": {"hint": "panel", "length_m": length, "radius_m": r, "span_m": span, "look": look, **more},
+                    "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    ball = [[round((1 - math.cos(i * PI / 16)) / 2, 6), round(math.sin(i * PI / 16), 6)] for i in range(17)]
+    out.append({"id": "petal-shroud", "name": "petal shroud", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(0.6 * 4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="three fifths of the ball it closes round; the rest is gaps")},
+                "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": [[a, r if a < 0.5 else max(r, 0.62)] for a, r in ball], "look": "petals"},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    tank = next(x for x in out if x["id"] == "tank-4m")
+    out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
+                "figures": tank["figures"] | {"volume_m3": fig(round(lathe_volume(ball, 4.0, 2.0), 6), "m3", "geometry", "derived", why="its outline turned about its axis")},
+                "wall_material": tank["wall_material"], "points": axial(4.0, ["propellant"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"}, "scale": vol(),
+                "to_read": tank["to_read"]})
+    out.append({"id": "frame-six", "name": "open frame, six spars", "kind": "truss", "alone": False, "figures": {},
+                "points": axial(4.0, ["power", "propellant"], 10.0) + [{"id": "inside", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [10.0, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "truss", "length_m": 10.0, "radius_m": 3.0, "sides": 6}, "scale": {"law": "volume", "stretch": True, "widen": True, "src": "geometry"},
+                "to_read": ["mass from strength for weight (base-tech materials) and the load it carries"]})
+    out.append({"id": "swing-joint", "name": "swing joint", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(2 * PI * 1.0 * 1.0 + 2 * PI * 1.0 ** 2, 6), "m2", "geometry", "derived", why="its side and its two ends")},
+                "points": axial(1.27, ["air", "people", "power"], 1.0),
+                "shape": {"hint": "lathe", "length_m": 1.0, "radius_m": 1.0},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
+                "motion": {"kind": "hinge", "axis": [0, 1, 0], "at": [0.5, 0, 0], "poses": {"in-line": 0, "across": 90}}})
     # Crew capsule, docking port, heat and shadow shields and landing legs (CM14c part 2): the mock-up's example ships
     # are assembled from these. Geometry only; their masses are read like every other part's (none typed here).
     cap = [[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]]
