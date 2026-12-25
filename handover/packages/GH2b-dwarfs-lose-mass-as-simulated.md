@@ -76,7 +76,7 @@ disc's jolt leaves bound.
 - `gh4_tests::the_stellar_halo_is_made_of_what_was_swallowed` reads the share of halo stars near the Sun as the mean all round
   the Sun's orbit, not at one place on it. Halo stars now lie in streams, and one place can be between them. Alex agreed,
   24 Dec. Its lower limit goes from 3 to 2 stars in 10,000: one halo of 1.4 × 10⁹ M☉ reads 2.97, since what it swallowed left its
-  stars inside 5 kpc, well within the Sun's orbit at 10. **That limit waits for Alex's yes before this merges.**
+  stars inside 5 kpc, well within the Sun's orbit at 10. Alex agreed, 25 Dec.
 - `audit-rust-laws.py`: a plumbing note counts only just above its `fn`. A note inside `follow_with` had taken that whole
   function off the ledger; it is back as owed to RB6 (the coordinator granted the line, 24 Dec).
 
