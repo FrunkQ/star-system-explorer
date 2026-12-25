@@ -280,11 +280,12 @@ impl Stars<'_> {
         self.sky_walk_part(radii_pc, observer, t_myr, None)
     }
 
-    /// The walk's centre: the observer in grid coordinates (pc) in the
-    /// frame holding `t_myr`.
+    /// The walk's centre: the observer in grid coordinates (pc) at `t_myr`.
+    /// The stars were laid in the grid as its frame began and have turned
+    /// with it since, so the grid is read where it is now: a frame's turning
+    /// is some 20 pc at the Sun's radius.
     pub fn walk_centre(&self, observer: [f64; 3], t_myr: f64) -> [f64; 3] {
-        let frame = self.frame_of(t_myr);
-        self.to_grid(observer, frame as f64 * self.params.frame_myr)
+        self.to_grid(observer, t_myr)
     }
 
     /// Which octant round a walk's centre (grid pc) a cell's centre lies in:

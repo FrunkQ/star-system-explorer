@@ -14,8 +14,8 @@ A new function that does maths must be one of:
 - a block (a formula in `packs/*/formulas/*.json`) that the code runs through
   `sse_physics::run`, a held law (`sse_physics::law`, then `.run1` or
   `.run_into`), a flow or a repeat box; or
-- plumbing, marked with a line `// plumbing: <why>` in its doc comment or
-  body: geometry, grids and their neighbours, noise, orbits by Kepler or
+- plumbing, marked with a line `// plumbing: <why>` in the comment just above
+  its `fn` (a note inside covers nothing: it may speak of one closure only): geometry, grids and their neighbours, noise, orbits by Kepler or
   n-body, a solver's stepping, unit changes. Physics laws with a citation
   are never plumbing; a reviewer reads every new mark; or
 - inside a code block (CB2; Alex 17 Dec 2026: per-step laws stay kernel
@@ -164,7 +164,7 @@ def laws_in(text):
             opened
             and MATH.search(code)
             and not RUNS.search(code)
-            and not any(PLUMBING.search(x) for x in doc + body)
+            and not any(PLUMBING.search(x) for x in doc)
         ):
             out.append((m.group(1), n))
         i = j + 1

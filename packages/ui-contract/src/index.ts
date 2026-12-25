@@ -17,10 +17,12 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey, KEPT_SCREENS, keptScreensFrom, keepScreen, forgetScreen, placeKept } from "./displays.ts";
 export type { Split, Display, KeptScreen } from "./displays.ts";
-export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, FlowStartsRead, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { CalendarRead, ViewSession, KernelIdentity, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, FlowStartsRead, FiguresRead, ChangesTried, BlockFormAnswer, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { flowParams, editFlow, diffFlow, providerOf, checkRequest, flowColumns, paramText, publishedText, siText } from "./physics.ts";
 export { declineRequest, benchRef, givenByWorld, readable } from "./physics-edit.ts";
 export * from "./changes.ts";
+export type { FigureRow } from "../../contracts/src/generated/FigureRow.ts";
+export type { FigureGroup } from "../../contracts/src/generated/FigureGroup.ts";
 export type { FlowDoc, PackDoc, ParamEdit, ChangeRequest, RequestStatus } from "./physics.ts";
 export { deriveScene, thingsOf, applyEdits, sig } from "./derivation.ts";
 export type { DerivationDoc, DerivationRule, InputBinding, OutputBinding } from "./derivation.ts";

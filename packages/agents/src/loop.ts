@@ -70,7 +70,7 @@ export interface LoopOptions<T> {
   /** Check one made thing: every problem at once, in words the model and the GM can act on. */
   check: (m: Made) => Promise<{ problems: string[]; value?: T }>;
   /** Answer a lookup: the full entries asked for by key, or the nearest entries to some plain words. */
-  lookup?: (need: readonly string[], find: string | null) => string;
+  lookup?: (need: readonly string[], find: string | null) => string | Promise<string>;
   /** Read an answer in another form than {note, make, missing} (Tars answers {words, sources}). */
   read?: (text: string) => { note: string; make: Made[]; missing: Missing[] } | null;
   /** What to say when an answer cannot be read. */
@@ -139,7 +139,7 @@ export async function draftLoop<T>(o: LoopOptions<T>): Promise<LoopResult<T>> {
       const rr: Round = { round: round + 1, lookup: look, problems: [], note: "" };
       rounds.push(rr);
       o.onRound?.(rr);
-      turns.push({ role: "user", content: `${o.lookup(look.need, look.find)}\nNow answer with the note and what you make.` });
+      turns.push({ role: "user", content: `${await o.lookup(look.need, look.find)}\nNow answer with the note and what you make.` });
       continue;
     }
     const a = (o.read ?? readAnswer)(r.text);

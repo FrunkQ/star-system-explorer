@@ -1140,6 +1140,7 @@ pub(crate) struct SliceAsk<'a> {
 }
 
 /// The cube with its fine strands (V9w6): packed for the binary lane.
+// plumbing: packing numbers into bytes.
 fn strand_cube(
     c: &Cosmology,
     f: &Web,
@@ -1156,7 +1157,6 @@ fn strand_cube(
     let place: Vec<u8> = at
         .iter()
         .flat_map(|x| {
-            // plumbing: packing.
             let u = ((f64::from(*x) / span + 0.5) * 65535.0).clamp(0.0, 65535.0);
             ((u + 0.5) as u16).to_le_bytes()
         })

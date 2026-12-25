@@ -496,7 +496,10 @@ pub fn evolve_feeding(
                 inflow: &mut fed_inflow,
                 agn: &mut agn,
             };
-            f.step(t + dt, mh, p, &quiet, &mut pools);
+            // What arrives at the very date it is read at has arrived: the last
+            // step's end is that date, but for rounding.
+            let end = if k + 1 == n { 1.0 + 1.0e-9 } else { 1.0 };
+            f.step((t + dt) * end, mh, p, &quiet, &mut pools);
         }
         // Major mergers in this step: bulge, burst, black hole.
         while next_merger < mergers.len() && mergers[next_merger].0 < t + dt {

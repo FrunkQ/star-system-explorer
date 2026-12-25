@@ -77,6 +77,14 @@
    {"id": "climate.latitude_wind_speed", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "the mean wind speed ten metres above the ground at one latitude"}
   ],
   "other": {
+   "figures": [
+    {"id": "climate/ice.albedo_step", "name": "How much brighter ice makes the ground", "unit": "share of light", "usual": [0.05, 0.6]},
+    {"id": "climate/diffusion.d_earth_w_m2_k", "name": "How readily heat spreads from equator to poles", "unit": "W m-2 K-1", "usual": [0.1, 2]},
+    {"id": "climate/cloud.cover_max", "name": "The cloudiest a sky gets", "unit": "share of sky", "usual": [0.3, 1]},
+    {"id": "climate/surface_wind_share", "name": "How strong winds are at the ground beside the winds aloft", "unit": "share", "usual": [0.05, 0.8]},
+    {"id": "climate/water.ddf_ice_mm", "name": "How fast ice melts for each warm day and degree", "unit": "mm per day per K", "usual": [2, 20]},
+    {"id": "climate/saltation.gusts_per_year", "name": "How often the wind gusts hard enough to lift sand", "unit": "per year", "usual": [5000, 500000]}
+   ],
    "water_zone": {
     "about": "The liquid-water zone round a star (world histories design 2E; the system edit screen's strip): the starlight, in Earth's, at which an Earth-mass world with water tips into a runaway greenhouse (the inner edge) and at which a thick carbon-dioxide air can no longer keep it warm (the outer edge, maximum greenhouse). Each is S_eff = s_sun + a T + b T^2 + c T^3 + d T^4 with T the star's temperature less t_origin (the fit's own origin, in kelvin, as Kopparapu et al. write it; not the sheet's solar temperature), read at the nearer end of teff_k outside it. The kernel's star_zones turns each into a distance through the light door.",
     "t_origin": 5780.0, "t_origin_why": "# not-sheet: the fit's own origin as Kopparapu et al. write it, not the Sun's measured temperature",

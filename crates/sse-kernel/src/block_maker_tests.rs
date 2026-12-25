@@ -704,7 +704,7 @@ fn a_set_whose_checks_move_is_left_out_and_items_that_cannot_apply_say_why() {
         "{says:?}"
     );
     assert!(
-        says[2].starts_with("item 5: setting sse.surface.albedo_default"),
+        says[2].starts_with("item 5: there is no figure sse.surface.albedo_default"),
         "{says:?}"
     );
     assert!(

@@ -61,6 +61,11 @@ pub struct Key {
     /// one (`base-surface/ground.json`, whose whole text is the value).
     pub floor: Option<String>,
     pub about: String,
+    /// What a GM would see redrawn when a figure under this key changes, where
+    /// a change alters what a generated place holds or when things happened,
+    /// not only a number (FG1). A pack may say it for one figure instead.
+    #[serde(default)]
+    pub redraws: Option<String>,
     /// Where this key's things name other things by id (push to the store,
     /// PS2, design section 4): the one walker follows these rows and nothing
     /// else. Absent: the key goes to the store only as a whole pack. Empty:
