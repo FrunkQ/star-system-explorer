@@ -93,7 +93,8 @@ import { unpackTile, type SurfaceTile } from "./globe.ts";
 import { unpackLiving } from "./living.ts";
 import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
-import type { LookedAhead, SystemSpec } from "./fate.ts";
+import { shedAsks, shedShell, type LookedAhead, type SystemSpec } from "./fate.ts";
+import type { ShedShell } from "./scene.ts";
 
 export type IntentResult =
   /** For a stack change the kernel chronicles a `stack.adopt` event; `view` is the data view a scan_toggle left in force. */
@@ -587,7 +588,7 @@ export interface ViewSession {
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
-  readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
+  readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
    * modes with periods from its own density, swing and shape, the star at `at_s`, its light now with every modulator,
    * and with `from_s`, `to_s` and `samples` that many samples. Read only. */
@@ -1606,7 +1607,31 @@ export class Session implements ViewSession {
     // point and keeping it replays to the same state.
     const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr });
     if (!w.ok) return w;
-    return w.reply.type === "looked_ahead" ? { ok: true, result: w.reply as unknown as LookedAhead } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+    if (w.reply.type !== "looked_ahead") return { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+    const result = w.reply as unknown as LookedAhead;
+    return { ok: true, result: { ...result, shed: await this.#shedIn(result, system.star_address) } };
+  }
+
+  /** What the star throws off as it dies, at each snapshot from then until the kernel says it has faded away. */
+  async #shedIn(r: LookedAhead, star: string): Promise<Record<number, ShedShell>> {
+    const out: Record<number, ShedShell> = {};
+    let early_s: number | null = null;
+    for (const { i, at_s, from_m, planetary } of shedAsks(r, star)) {
+      const read = async (at: number) => {
+        const n = await this.#call({ op: "read_nebulae", at_s: at, planetary } as Json);
+        const d = n.type === "nebulae_read" ? (n as unknown as { nebulae: Parameters<typeof shedShell>[2][] }).nebulae[0] : undefined;
+        return d ? shedShell(star, at_s, d) : null;
+      };
+      // How long the gas took from the middle to the star's surface, at the speed the kernel gives it.
+      if (early_s === null) {
+        const speed = (await read(at_s))?.speed_m_s ?? 0;
+        early_s = speed > 0 ? from_m / speed : 0;
+      }
+      const shell = await read(at_s + early_s);
+      if (!shell) break;
+      out[i] = shell;
+    }
+    return out;
   }
 
   /**
@@ -2073,8 +2098,8 @@ export class Session implements ViewSession {
     return { ok: true, want: x.want, world: x.world, provenance: x.provenance, data: x.data };
   }
 
-  async readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "read_activity", ...ask } as Json);
+  async readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#read({ op: "read_activity", ...ask } as Json, !!o?.background);
     return r.type === "activity_read" ? { ok: true, stars: (r as unknown as { stars: Json[] }).stars } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

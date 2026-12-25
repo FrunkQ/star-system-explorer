@@ -35,28 +35,33 @@ function keyOf(s: string): number {
   return h >>> 0;
 }
 
-const lattices = new Map<string, Float64Array>();
-/** The even spread of cell homes on the unit sphere (a Fibonacci lattice), kept per cell count. */
-function lattice(n: number): Float64Array {
-  const k = String(n);
-  const hit = lattices.get(k);
-  if (hit) return hit;
-  const pts = new Float64Array(n * 3);
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i++) {
-    const z = 1 - (2 * (i + 0.5)) / n;
-    const q = Math.sqrt(Math.max(0, 1 - z * z));
-    pts[i * 3] = q * Math.cos(i * golden);
-    pts[i * 3 + 1] = z;
-    pts[i * 3 + 2] = q * Math.sin(i * golden);
+/**
+ * The cells' homes on the unit sphere: one endless list, evenly spread however many of it are taken (Roberts' R2
+ * sequence, the plane's golden ratio, laid over the sphere by equal areas). A star with more cells than another has
+ * the same homes and then some, so as a star swells and its cells grow fewer the ones that stay keep their places,
+ * where a lattice made for each count would move them all.
+ */
+let homes = new Float64Array(0);
+function homesFor(n: number): Float64Array {
+  if (homes.length < n * 3) {
+    const pts = new Float64Array(Math.max(n, 512) * 3 * 2);
+    for (let i = 0; i < pts.length / 3; i++) {
+      const z = 1 - 2 * ((0.5 + i * R2[0]) % 1);
+      const q = Math.sqrt(Math.max(0, 1 - z * z));
+      const lon = 2 * Math.PI * ((i * R2[1]) % 1);
+      pts[i * 3] = q * Math.cos(lon);
+      pts[i * 3 + 1] = z;
+      pts[i * 3 + 2] = q * Math.sin(lon);
+    }
+    homes = pts;
   }
-  if (lattices.size > 8) lattices.clear();
-  lattices.set(k, pts);
-  return pts;
+  return homes;
 }
+/** 1/g and 1/g² for the plastic number g (g³ = g + 1). */
+const R2 = [0.7548776662466927, 0.5698402909980532] as const;
 
 /**
- * The star's cells at time `t_s` (star time). Each home on the lattice holds one cell at a time; each cell lives
+ * The star's cells at time `t_s` (star time). Each home holds one cell at a time; each cell lives
  * `life_s` and its home's clock is offset by a share of a life drawn from the star, so cells are born and die at
  * different moments. A new cell takes a fresh place near its home and drifts across it as it lives; its strength
  * rises and falls as sin(π · age / life). The same star at the same moment always gives the same cells.
@@ -104,7 +109,7 @@ export function bigCellContrast(c: { supergranule_size_m?: number; supergranule_
 }
 
 function churn(key: number, n: number, t_s: number, life_s: number): Granules {
-  const home = lattice(n);
+  const home = homesFor(n);
   const spacing = Math.sqrt((4 * Math.PI) / n) * 1.07;
   const life = Math.max(1, life_s);
   const pts = new Float64Array(n * 3);

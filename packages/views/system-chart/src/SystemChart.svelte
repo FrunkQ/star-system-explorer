@@ -9,14 +9,6 @@
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
   import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
-  /** Stars read for True's living star, by `starKey` (a string: why there is none). */
-  const liveStars = new Map<string, LiveStar | string>();
-  /** The most kept: a look ahead reads one for each age it rests on. */
-  const LIVE_STARS_KEPT = 48;
-  function keepStar(key: string, r: LiveStar | string) {
-    liveStars.set(key, r);
-    while (liveStars.size > LIVE_STARS_KEPT) liveStars.delete(liveStars.keys().next().value!);
-  }
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
@@ -36,7 +28,7 @@
   import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
-  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, carriedStar, keepStar, keptStar, readLiveStar, readStarAges, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
@@ -148,7 +140,7 @@
     fitScale(
       // A sphere round the system (the Oort cloud) is drawn as a haze from where it begins; the fit frames the worlds and
       // belts, so they fill the chart instead of huddling in the middle of a cloud a thousand times wider.
-      [...orbiting.map((s) => s.orbit!.a_au), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
+      [...(frame ? [] : (scene.drawn_au ?? [])), ...orbiting.filter((s) => !s.leaving).map((s) => s.orbit!.a_au), ...bands.filter((b) => !isShell(b)).flatMap((b) => b.band_au!)],
       narrow ? 22 : 34,
       Math.max(60, Math.min(w, band.bottom - band.top) * (narrow ? 0.47 : 0.44) * zoom),
     ),
@@ -1071,14 +1063,15 @@
   const mainStarKey = $derived(star ? starKey(scene.system, star.address, starGiven(scene, star.address)) : "");
   $effect(() => {
     const key = mainStarKey;
+    void agesRead;
     if (!looksTrue || !key || ctx.session.seat.authority !== "gm") return;
     const { sys, a, given } = untrack(() => ({ sys: scene.system, a: star!.address, given: starGiven(scene, star!.address) }));
-    const kept = liveStars.get(key);
+    const kept = keptStar(key);
     const show = (r: LiveStar | string) => ((liveStar = typeof r === "string" ? null : r), (liveStarWhy = typeof r === "string" ? r : ""));
     if (kept !== undefined) return void show(kept);
-    // While this star is read, the last system's star (or the last age's) must not stand in for it: draw this one bare (its own
-    // temperature's limb darkening, nothing on it yet) until its activity comes.
-    liveStar = readingStar(a, given, given.at_age_s);
+    // While this star is read, another star must not stand in for it: it is drawn at once in its own size and colour,
+    // bare, or in a look ahead wearing the surface of the age beside it (`carriedStar`), until its own activity comes.
+    liveStar = carriedStar(untrack(() => liveStar), a, given);
     liveStarWhy = "";
     let live = true;
     const read = () =>
@@ -1091,6 +1084,16 @@
       live = false;
       clearTimeout(wait);
     };
+  });
+  // A look ahead's star is read at every age it can show while the person looks at the first, a few at a time behind
+  // everything else, so moving through the ages finds each one's surface ready.
+  let agesRead = $state(0);
+  $effect(() => {
+    const ages = scene.star_ages;
+    if (!looksTrue || !ages || ctx.session.seat.authority !== "gm") return;
+    let on = true;
+    void readStarAges(ctx.session as unknown as StarReader, untrack(() => scene.system), ages, untrack(() => scene.star_then?.age_myr ?? 0), () => agesRead++, () => !on);
+    return () => void (on = false);
   });
   // Mag (V10e): each world's field facts. Until the kernel publishes a field for every world (MF2), read_field's
   // Solar System fixture is the source, matched by name inside the campaign's Solar System, as on the Body screen.
@@ -1262,7 +1265,7 @@
     for (const o of others) {
       const given = starGiven(scene, o.address);
       const key = starKey(sys, o.address, given);
-      const kept = liveStars.get(key);
+      const kept = keptStar(key);
       if (kept !== undefined) {
         if (typeof kept !== "string") have.set(o.address, kept);
         continue;
@@ -1409,6 +1412,7 @@
     if (dims !== "3d") untrack(() => (ctx.workspace.camera = null));
     return () => untrack(() => (ctx.workspace.camera = null));
   });
+  const heldOrbits = $derived(scene.drawn_au ? ([scene.drawn_au[0] * sheetConstant("au"), scene.drawn_au[1] * sheetConstant("au")] as [number, number]) : null);
   const bands3d = $derived(dims === "3d" && on("zones") ? bandsFromScene(scene) : []);
   // Measure (V14): pick two bodies; the chart draws the line and says how far apart they are now.
   let measuring = $state(false);
@@ -1441,7 +1445,7 @@
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
+      <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} covered={cover} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
@@ -1503,7 +1507,7 @@
           {#if drag?.address === s.address}
             <Ink circle={{ cx, cy, r: rr(s.orbit!.a_au) }} tone="faint" dash="dashed" />
             <Ink circle={{ cx, cy, r: rr(drag.a_au) }} tone="accent" weight="heavy" dash="dashed" />
-          {:else if on("orbits") || sel}
+          {:else if !s.leaving && (on("orbits") || sel)}
             <!-- Resting on a body lifts its orbit out of the grid, so the eye can follow it round. -->
             <Ink circle={{ cx, cy, r: rr(s.orbit!.a_au) }} tone={sel ? "accent" : peek?.address === s.address ? "ink" : "faint"} weight={sel ? "heavy" : "line"} />
           {/if}
