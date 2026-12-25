@@ -42,6 +42,8 @@ GE3b-time-plays.
 - On the RTX 4070 the galaxy went black for one frame each time its disc was grown anew. The old light cloud was let go
   before the new one was drawn, so the same shaders were built again, in the background since STG6, with nothing to show
   meanwhile. `gpu-light-cloud.ts` now lets a cloud go one frame late: 3 programs built at a new disc before, 0 after.
+- Its automatic exposure jumped too, by up to a third, as a companion passing close came into the meter a step at a time.
+  While time plays the reading is eased over a second of picture time (`Galaxy3D.svelte` `eased`); at rest it is as read.
 - Run and the shuttle go by the picture time (`pictureFrame`), so `ssePictureTime` films them frame by frame.
 - `scripts/trailer/collision.mjs` films the h2 collision (trailer, timescale sequence).
 
