@@ -1,4 +1,4 @@
-# GH6, first part: tails and bridges of colliding galaxies
+# GH6: tails and bridges of colliding galaxies
 
 Built 24 Dec 2026, thread "Build tidal tails for colliding galaxies". Kernel only, no core golden moves. The picture is the
 render engine's.
@@ -45,5 +45,39 @@ Showing tails today: `u:h2/cell:0.1.0/halo:2`.
 
 ## Left out
 - Taking the thrown stars out of the host's own count (moves the core golden).
-- Tidal dwarfs in the tails: next.
 - Fudge: GH6-tidal-tails.
+
+# GH6, second part: tidal dwarfs
+
+Built 24 Dec 2026, same thread. Kernel only, no core golden moves.
+
+## The rule (`crates/sse-cosmos/src/tail_dwarfs.rs`)
+Every 20 million years of a sheet, around each thrown cell outside both discs, the most gas that holds together is found:
+- its own stirring (11 km/s), its turning and its spreading must be under what the pull of all in it, stars too, can hold;
+- that pull must beat, at its edge, how the two galaxies' pulls change across it, dark matter and all;
+- if so for one free fall, it is a dwarf. It keeps the old stars that move slowly enough past it.
+From then on it follows the same pulls as the sheet's corners, past the sheet's end, until one of the galaxies pulls it apart
+or to now. No gate asks for forward passes, gas-rich discs or near-equal pairs.
+
+First tries that were wrong: the Hill radius took the galaxies as points and asked three times the pull (Duc et al. 2004 say
+the dark halo's reach is what lets dwarfs form); all motion counted, also gas running into gas; the tail's stars did not pull.
+
+## Checks (nothing was tuned to them)
+- Discs like Bournaud and Duc 2006's (2 x 10^11 solar masses of stars, a tenth as much gas) on 14 of our companions' orbits:
+  34 dwarfs forward, 12 of them lasting over a billion years, 0.9 a disc; backward 38 and none. Theirs: 3.2 a disc, a quarter
+  lasting; 1.3 a disc on forward passes near its plane; none backward.
+- Our own galaxies hold less gas than theirs: of 150 above 5 x 10^11 solar masses, 125 dwarfs formed and 14 lasted, in 10
+  galaxies. With three times the gas there are many more, so the count follows the galaxies' gas.
+- A lasting one here lives to today: slow mass loss and drag are left out (theirs thin out with a life of 2.5 Gyr).
+
+## What a picture reads
+Each disc of `galaxy_tails` has `dwarfs`: dates, gas and old stars as it forms, its reach, how fast its gas is used up, the
+shares of the sheet's cells it takes, and its own dated path (`TidalDwarf` in `packages/ui-contract/src/galaxy.ts`).
+
+## Good example
+In a tail today: `u:a1/cell:-1.0.0/halo:2`, companion `prog:m2`, forward, born at 13.57 Gyr, 34 kpc out.
+
+## Left out
+- Dwarfs on far galaxies' marks, and in the list of a galaxy's satellites.
+- Their gas and stars stay in the host's count, as the tails' do.
+- Fudge: GH6-tidal-dwarfs.

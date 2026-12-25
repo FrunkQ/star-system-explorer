@@ -24,7 +24,12 @@
     "coarse": 0.5,
     "loose": 0.2,
     "near_kpc": 0.3,
-    "depth": 0.1
+    "depth": 0.1,
+    "gas_speed_m_s": 11000.0,
+    "dwarf_msun": 1e8,
+    "look_s": 630720000000000.0,
+    "settles": 0.5,
+    "uses_gas_s": 1.262304e+17
    },
    "cosmology": {
     "params": {

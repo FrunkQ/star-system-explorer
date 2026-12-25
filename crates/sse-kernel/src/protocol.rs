@@ -6898,8 +6898,8 @@ pub enum Response {
         motion: serde_json::Value,
     },
     /// `galaxy_tails`: `{address, meetings: [{with, fate, ends_s, stars_msun,
-    /// passes, discs}]}` (GH6, galaxy_light.rs `tails`); no meetings where no
-    /// companion was heavy enough.
+    /// passes, discs}]}` (GH6, galaxy_light.rs `tails`), each disc with the
+    /// `dwarfs` its tails made; no meetings where no companion was heavy enough.
     GalaxyTailsRead {
         #[ts(type = "unknown")]
         tails: serde_json::Value,
