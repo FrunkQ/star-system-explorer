@@ -741,6 +741,19 @@ def charted_facts(pid):
     return {"surface.charted": val(v, "m", src, note=note)}
 
 
+# The pigment a world's light-feeders are seen to use, where anyone has seen
+# them (VG1): an observation, so it outranks the draw from the light.
+PIGMENTS = {"earth": {"mat": "chlorophyll", "flora": "chlorophyll", "second": "chlorophyll"}}
+PIGMENT_SOURCES = [
+    {"id": "kiang2007", "text": "Kiang, N. Y. et al. 2007, Astrobiology 7, 222 (Spectral signatures of photosynthesis I: review of Earth organisms)",
+     "status": "exists", "url": "https://arxiv.org/abs/astro-ph/0701382"},
+]
+
+
+def pigment_facts(pid):
+    return {f"life.pigment.{k}": val(v, "pigment", "kiang2007", note="the light-harvesting pigment of this lineage, as seen") for k, v in PIGMENTS.get(pid, {}).items()}
+
+
 def build():
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import sol_extra  # the Sun's age, Ceres and the regions, each with its source
@@ -759,9 +772,10 @@ def build():
         b["values"].update(spin_facts(b["id"]))
         b["values"].update(charted_facts(b["id"]))
         b["values"].update(heights_facts(b["id"]))
+        b["values"].update(pigment_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + HORIZONS_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + CHARTED_SOURCES + HEIGHTS_SOURCES + MOTION_SOURCES + HORIZONS_SOURCES + PIGMENT_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/2", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -799,6 +813,10 @@ def validate(pack):
                 assert v["v"] in g["worlds"], "%s: no measured heights %s in ground.json" % (b["id"], v["v"])
                 for f in g["worlds"][v["v"]]["files"]:
                     assert os.path.exists(os.path.join(ROOT, f)), "%s: missing %s" % (b["id"], f)
+                continue
+            if v["unit"] == "pigment":
+                known = {x["id"] for x in json.load(open(os.path.join(ROOT, "packs", "base-life", "pack.json"), encoding="utf-8"))["provides"]["other"]["life_pigments"]["pigments"]}
+                assert v["v"] in known, "%s %s: %s is not a pigment of the life pack" % (b["id"], k, v["v"])
                 continue
             if v["unit"] == "substance":
                 assert v["v"] in subs, "%s %s: %s is not a substance on the sheet" % (b["id"], k, v["v"])

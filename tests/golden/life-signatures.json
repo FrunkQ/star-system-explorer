@@ -155,7 +155,7 @@
       "gm.life.alive": true,
       "gm.life.ever_alive": true,
       "life.evidence": "plausible reconstruction",
-      "life.obvious.colour": "red-brown",
+      "life.obvious.colour": "orange",
       "life.obvious.seasonal": true,
       "life.past.traces": [
         "isotopes (rare)",
@@ -175,7 +175,7 @@
       "life.survey.biomass_carbon": 418635678341487.4,
       "life.survey.guilds": [
         "forests and grasslands",
-        "seaweeds and green scums of the sunlit sea",
+        "seaweeds and scums of the sunlit sea",
         "fungi and soil life",
         "rotters of the sunlit sea",
         "grazers of the land",
@@ -184,7 +184,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "teeming biosphere, 14 guilds, about 911 lineages"
     },
-    "hash": "23a13fa403a97d44c2faa4d7e7c383b3d958dd87d9e5a678bcc330b047c55df5",
+    "hash": "b888c48db627fab0b8964518fc63e5fd160ecdb53cf7cc5e9601e394e6ea8606",
     "hooks": []
   },
   "earth-archean": {
@@ -204,7 +204,7 @@
       ],
       "life.survey.biomass_carbon": 150365400000.0,
       "life.survey.guilds": [
-        "rusty purple mats",
+        "rusty mats",
         "gas-making microbes",
         "gas-making microbes",
         "gas-making microbes",
@@ -214,7 +214,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "modest biosphere, 9 guilds, about 5 lineages"
     },
-    "hash": "610a056b706526814afc6e95d336082647bcd397584f8bb1072a26c53da86ba5",
+    "hash": "506d5c7aecd4237375d65126c91c9cd61765817366e6ee9f4b3024cc7b74c35b",
     "hooks": []
   },
   "europa": {
@@ -243,7 +243,7 @@
       "life.survey.hazard": "biochemically unrelated to visitors: probably inert, rarely toxic, not infectious",
       "life.survey.summary": "sparse biosphere, 4 guilds, about 2 lineages"
     },
-    "hash": "b7cf3003212f2cb4a86790cb76d8e447952b353f52f3cd52703e572e1a975447",
+    "hash": "34279321a483561576b9973c7bd96c5db8baa075fa3016830c83361cadce6de2",
     "hooks": [
       "hidden_life"
     ]

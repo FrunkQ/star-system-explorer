@@ -316,6 +316,11 @@ pub fn history_golden() -> serde_json::Value {
     serde_json::Value::Object(out)
 }
 
+/// The base pack's pigments (VG1).
+pub fn pigment_params() -> crate::pigments::PigmentParams {
+    crate::pigments::PigmentParams::from_packs(&[base_life_pack()]).expect("base-life's pigments")
+}
+
 /// Fixture physics for trait derivation (Williams, NASA planetary fact sheets).
 pub fn physics(name: &str) -> crate::biosphere::WorldPhysics {
     let (g, air, day, tilt, locked) = match name {
@@ -326,6 +331,13 @@ pub fn physics(name: &str) -> crate::biosphere::WorldPhysics {
         "venus" => (8.87, Some(65.0), 2802.0, 2.6, false),
         _ => (sse_core::sheet::G0, Some(1.225), 24.0, 23.4, false),
     };
+    // Two thirds of Earth's sunlight reaching the ground at noon, clear air.
+    let light = crate::pigments::GroundLight::new(
+        sse_core::sheet::T_SUN,
+        sse_core::sheet::S_SUN * 2.0 / 3.0,
+        None,
+        "fixture",
+    );
     crate::biosphere::WorldPhysics {
         surface_gravity_m_s2: g,
         air_density_kg_m3: air,
@@ -333,6 +345,9 @@ pub fn physics(name: &str) -> crate::biosphere::WorldPhysics {
         day_hours: day,
         obliquity_deg: tilt,
         tidally_locked: locked,
+        pigments: crate::pigments::rank(&pigment_params(), &light),
+        light_peak_nm: light.peak_nm(),
+        pigment_pins: Default::default(),
     }
 }
 
@@ -369,6 +384,7 @@ pub fn biospheres() -> Vec<(String, crate::biosphere::Biosphere)> {
         &first,
         Some(66.0),
         &physics("earth"),
+        &pigment_params(),
         sse_core::Seed::from_text("earth"),
         (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )
@@ -385,6 +401,7 @@ pub fn biospheres() -> Vec<(String, crate::biosphere::Biosphere)> {
         &first,
         None,
         &physics("earth-archean"),
+        &pigment_params(),
         sse_core::Seed::from_text("earth"),
         (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )
@@ -428,6 +445,7 @@ pub fn europa_biosphere() -> crate::biosphere::Biosphere {
         &first,
         None,
         &physics("europa"),
+        &pigment_params(),
         sse_core::Seed::from_text("europa"),
         (9_230_000_000 - 4_570_000_000) * sse_core::time::YEAR_S,
     )

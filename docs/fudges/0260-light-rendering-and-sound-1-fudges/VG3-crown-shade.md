@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| VG3-crown-shade. `CROWN_SHADE` in `packages/renderer/src/living-look.ts`; `CARPET_DAPPLE` in `packages/renderer/src/gpu-ground.ts` | A wood is drawn at 0.65 of the brightness of a level stand of the same leaves, and past the last drawn tree its carpet goes lighter and darker by keyed lumps 11 m and 47 m across | Crowns shade each other; a carpet has no crowns to do it | The shade worked from the crowns' own spacing, height and the star's angle (a gap model of the canopy) | starting set, 25 Dec 2026 |

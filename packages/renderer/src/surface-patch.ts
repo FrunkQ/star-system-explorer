@@ -89,6 +89,14 @@ export interface Patch {
   tiles: string[];
   /** The world's liquid and its optics, where the tiles carry them (liquid-optics.ts). */
   liquid?: LiquidOptics;
+  /** What grows at each point: its colour (sRGB 0..255) and the share of the ground it hides (0..255), four bytes. */
+  plants?: Uint8Array;
+}
+
+/** What grows on a tile's sample: its colour (sRGB 0..255) and the share of the ground it hides (0..255); undefined where nothing does. */
+export function plantsAt(t: SurfaceTile, q: number): GroundPoint["plants"] {
+  const p = t.plants_rgba;
+  return p && p[q * 4 + 3]! > 0 ? [p[q * 4]!, p[q * 4 + 1]!, p[q * 4 + 2]!, p[q * 4 + 3]!] : undefined;
 }
 
 /**
@@ -107,6 +115,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   const p: Patch = { n, half_m, step_m: step, spacing_m: tiles[0]?.spacing_m ?? 0, level, height_m: new Float32Array(N), floor_m: new Float32Array(N), cover: new Uint8Array(N), material: new Uint8Array(N), albedo: new Float32Array(N), missing: 0, tiles: tiles.map((t) => t.hash) };
   const liquid = tiles.find((t) => t.liquid)?.liquid;
   if (liquid) p.liquid = liquid;
+  if (tiles.some((t) => t.plants_rgba)) p.plants = new Uint8Array(N * 4);
   let last = 0;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -138,6 +147,8 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
       p.cover[k] = cover;
       p.material[k] = t.material[near]!;
       p.albedo[k] = (al(at(i0, j0)) * (1 - fx) + al(at(i1, j0)) * fx) * (1 - fy) + (al(at(i0, j1)) * (1 - fx) + al(at(i1, j1)) * fx) * fy;
+      const grows = p.plants && cover === 0 ? plantsAt(t, near) : undefined;
+      if (grows) p.plants!.set(grows, k * 4);
       last = p.height_m[k]!;
     }
   return p;
@@ -245,7 +256,11 @@ export interface GroundPoint {
   kernel_z?: number;
   /** The liquid lying here and its own optics (liquid-optics.ts), which colour it; a liquid without them is drawn clear. */
   liquid?: LiquidOptics;
+  /** What grows here: its colour (sRGB 0..255) and the share of the ground it hides (0..255). */
+  plants?: readonly [number, number, number, number] | undefined;
 }
+
+const srgbToLinear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
 
 /**
  * A point's two colours: its reflectance (linear, for the True look: the palette's hue at the kernel's albedo, as
@@ -261,7 +276,13 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
   if ((cov === "water" || cov === "hydrocarbon") && g.liquid?.deep_rgb && g.liquid.absorb_per_m) return { albedo: [Math.min(1, lin[0]), Math.min(1, lin[1]), Math.min(1, lin[2])], chart };
   const lum = Math.max(0.01, 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]);
   const k = Math.max(0.01, g.albedo) / lum;
-  return { albedo: [Math.min(1, lin[0] * k), Math.min(1, lin[1] * k), Math.min(1, lin[2] * k)], chart };
+  const bare: [number, number, number] = [Math.min(1, lin[0] * k), Math.min(1, lin[1] * k), Math.min(1, lin[2] * k)];
+  const p = g.plants;
+  if (!p) return { albedo: bare, chart };
+  // Plants over the ground, mixed by the share of it they hide (living-look.ts), in light and in the chart's colours.
+  const s = p[3] / 255;
+  const over = (a: readonly number[], c: (j: number) => number) => [0, 1, 2].map((j) => a[j]! * (1 - s) + c(j) * s) as [number, number, number];
+  return { albedo: over(bare, (j) => srgbToLinear(p[j]!)), chart: over(chart, (j) => p[j]! / 255) };
 }
 
 /**
@@ -341,7 +362,7 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const j = Math.min(p.n - 1, Math.max(0, Math.round((y + p.half_m) / p.step_m)));
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
-  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}) };
+  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
 }
 
 /**

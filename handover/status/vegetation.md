@@ -1,0 +1,14 @@
+# Vegetation (VG)
+
+Owner thread: "Build vegetation" (opened 25 Dec 2026).
+
+| Package | State | Log |
+|---|---|---|
+| VG1 pigments as blocks | done | `packages/VG1-VG5-vegetation.md` |
+| VG2 living layer on tiles | done | same |
+| VG3 tint and canopy carpet | done | same |
+| VG4 kinds per world | done | same |
+| VG5 cards and shapes | done; frame time on a real graphics card owed | same |
+
+Next, unowned: the climate's inland rain (Amazon, Congo, India dry); a catalogued world's life held to today's; wind
+sway. Life that evolves its own plants is 4.1.

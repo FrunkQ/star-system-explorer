@@ -2205,6 +2205,215 @@
      "Oxidative weathering limited by both the oxygen and the supply of old organic carbon brought up by erosion: weathering ~ k_oxidw (pO2)^0.5 x C/C0, with k_oxidw 3.75 Tmol a year at today's air, sedimentary organic carbon recycled by erosion about 3.5 times as fast as by metamorphism: Daines, Mills and Lenton 2017, https://doi.org/10.1038/ncomms14379. Today's sedimentary organic carbon C0 1.25e21 mol: Bergman, Lenton and Watson 2004, https://doi.org/10.2475/ajs.304.5.397",
      "Sedimentary organic carbon subducted 4.4 to 5.5 Mt C a year, carrying the inventory down in about 2.7 Gyr (block sse.redox.carbon_subduction): Plank and Malinverno 2026, Geochemistry, Geophysics, Geosystems, https://doi.org/10.1029/2025gc012824; about 1.1 Tmol a year, Derry 2024, PNAS, https://doi.org/10.1073/pnas.2409333121 (cross-check)"
     ]
+   },
+   "life_pigments": {
+    "about": "VG1: what colour light-feeding life takes. Each pigment is a table of absorption bands; the light at the ground scores them by three pressures (capture that saturates, protection, steadiness), and each lineage draws from the ranked set. Carried from Star System Explorer 3 by Alex's choice (19 Dec 2026). Fudges VG1-pigment-bands, VG1-pressures, VG1-fungal-colours.",
+    "capture": 1.0,
+    "protection": 0.5,
+    "steadiness": 0.5,
+    "tissue": 0.25,
+    "leaf_depth": 16,
+    "cuticle": 0.028,
+    "saturation_m2_s": 3e+20,
+    "reaction_centre_nm": 700.0,
+    "damage_nm": 400.0,
+    "damage_scale": 1.0,
+    "viability": 0.6,
+    "sharpness": 6.0,
+    "pigments": [
+     {
+      "id": "chlorophyll",
+      "label": "Chlorophyll",
+      "baseline": 0.06,
+      "bands": [
+       {
+        "centre_nm": 432,
+        "width_nm": 30,
+        "peak": 0.92
+       },
+       {
+        "centre_nm": 662,
+        "width_nm": 34,
+        "peak": 0.88
+       }
+      ],
+      "note": "Two bands BRACKETING the green"
+     },
+     {
+      "id": "bacteriorhodopsin",
+      "label": "Bacteriorhodopsin",
+      "baseline": 0.08,
+      "bands": [
+       {
+        "centre_nm": 568,
+        "width_nm": 55,
+        "peak": 0.86
+       }
+      ],
+      "note": "A retinal pigment absorbing straight through the green-yellow, so it presents purple"
+     },
+     {
+      "id": "carotenes",
+      "label": "Carotenes",
+      "baseline": 0.05,
+      "bands": [
+       {
+        "centre_nm": 450,
+        "width_nm": 26,
+        "peak": 0.9
+       },
+       {
+        "centre_nm": 478,
+        "width_nm": 24,
+        "peak": 0.82
+       }
+      ],
+      "note": "Blue absorbers reflecting orange"
+     },
+     {
+      "id": "phycoerythrin",
+      "label": "Phycoerythrin",
+      "baseline": 0.06,
+      "bands": [
+       {
+        "centre_nm": 498,
+        "width_nm": 22,
+        "peak": 0.7
+       },
+       {
+        "centre_nm": 545,
+        "width_nm": 22,
+        "peak": 0.86
+       },
+       {
+        "centre_nm": 566,
+        "width_nm": 18,
+        "peak": 0.8
+       }
+      ],
+      "note": "Harvests the blue-green that penetrates deep water; presents pink-red"
+     },
+     {
+      "id": "phycocyanin",
+      "label": "Phycocyanin",
+      "baseline": 0.06,
+      "bands": [
+       {
+        "centre_nm": 620,
+        "width_nm": 40,
+        "peak": 0.9
+       }
+      ],
+      "note": "An orange-red absorber presenting blue-cyan"
+     },
+     {
+      "id": "pheophytin",
+      "label": "Pheophytin",
+      "baseline": 0.07,
+      "bands": [
+       {
+        "centre_nm": 408,
+        "width_nm": 24,
+        "peak": 0.9
+       },
+       {
+        "centre_nm": 505,
+        "width_nm": 20,
+        "peak": 0.32
+       },
+       {
+        "centre_nm": 535,
+        "width_nm": 20,
+        "peak": 0.28
+       },
+       {
+        "centre_nm": 667,
+        "width_nm": 26,
+        "peak": 0.68
+       }
+      ],
+      "note": "Chlorophyll with the magnesium gone: the same bracketing shape, shifted and weaker, presenting olive-brown"
+     },
+     {
+      "id": "melanin",
+      "label": "Melanin",
+      "baseline": 0.8,
+      "bands": [
+       {
+        "centre_nm": 300,
+        "width_nm": 170,
+        "peak": 0.18
+       }
+      ],
+      "note": "Broadband absorption rising into the ultraviolet"
+     }
+    ],
+    "fungal": [
+     [
+      0.597,
+      0.521,
+      0.371
+     ],
+     [
+      0.254,
+      0.181,
+      0.125
+     ],
+     [
+      0.462,
+      0.117,
+      0.042
+     ],
+     [
+      0.027,
+      0.023,
+      0.021
+     ],
+     [
+      0.631,
+      0.356,
+      0.045
+     ]
+    ],
+    "sources": [
+     "Kiang, N. Y. et al. 2007, Astrobiology 7, 252, https://arxiv.org/abs/astro-ph/0701391: a pigment's colour follows the photon flux at the ground, and so the host star",
+     "Arp, T. B. et al. 2020, Science 368, 1490, https://doi.org/10.1126/science.aba6630: photosynthetic pigments sit on the steep flanks of the spectrum, which quiets the supply",
+     "DasSarma, S. and Schwieterman, E. W. 2021, International Journal of Astrobiology 20(3), https://doi.org/10.1017/S1473550418000423: retinal pigments, and an early purple Earth",
+     "Meador, W. E. and Weaver, W. R. 1980, Journal of the Atmospheric Sciences 37, 630: the two-stream equations whose deep-layer limit gives a stand's reflectance",
+     "Terashima, I. et al. 2009, Plant and Cell Physiology 50, 684, https://doi.org/10.1093/pcp/pcp034: a green leaf takes most of the green light too, because light folds back and forth inside it"
+    ]
+   },
+   "life_living": {
+    "about": "VG2: the living cover on a world's own ground: what holds on a slope, and how readily its air burns. The rest is E6's cover. Fudge VG2-living-cover.",
+    "slope_full_deg": 30.0,
+    "slope_bare_deg": 60.0,
+    "ignition_slope": 48.0,
+    "ignition_offset": 9.08,
+    "sources": [
+     "Loose soil rests at up to about 30 to 35 degrees, and roots hold it on steeper ground (Selby 1993, Hillslope Materials and Processes, 2nd ed., Oxford)",
+     "Fire ignition index clamp(48 r - 9.08) with the O2 mixing ratio r: COPSE reloaded, Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1, https://doi.org/10.1016/j.earscirev.2017.12.004"
+    ]
+   },
+   "life_plants": {
+    "about": "VG4: the shapes land life takes to hold collectors up to a star. A stand-in until life grows for real in 4.1. Fudges VG4-kinds and VG4-stem-and-leaf.",
+    "tall_kinds": 3,
+    "bush_kinds": 2,
+    "ground_kinds": 3,
+    "fungal_kinds": 2,
+    "least_light_m2_s": 6e+18,
+    "fade_per_layer": 0.5,
+    "tiers_max": 7.0,
+    "leaf_dry_m": 0.03,
+    "leaf_wet_m": 0.6,
+    "droop_m": 0.8,
+    "second_share": 0.18,
+    "fungal_share": 0.06,
+    "sources": [
+     "McMahon, T. 1973, Science 179, 1201, https://doi.org/10.1126/science.179.4079.1201: a tree's height against its thickness follows elastic buckling (after Greenhill 1881), and the trees measured stand at about a quarter of the height at which they would buckle; crowded ones stand nearer it, and 0.45 is used",
+     "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton: many thin layers of leaves in bright light, one dense layer in dim light",
+     "Kuuluvainen, T. 1992, Oikos 65, 275, https://doi.org/10.2307/3545019: narrow tall crowns catch a low sun, broad ones a high sun",
+     "Wright, I. J. et al. 2017, Science 357, 917, https://doi.org/10.1126/science.aal4760: leaf size follows water, warmth and frost"
+    ]
    }
   }
  }

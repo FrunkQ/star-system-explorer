@@ -25,6 +25,9 @@ pub mod gradients;
 pub mod habitat;
 pub mod history;
 pub mod ledger;
+pub mod living;
+pub mod pigments;
+pub mod plants;
 pub mod scenario;
 pub mod sift;
 pub mod signatures;
@@ -262,6 +265,12 @@ mod history_heat_tests;
 mod history_tests;
 #[cfg(test)]
 mod ledger_tests;
+#[cfg(test)]
+mod living_tests;
+#[cfg(test)]
+mod pigments_tests;
+#[cfg(test)]
+mod plants_tests;
 #[cfg(test)]
 mod signatures_tests;
 #[cfg(test)]

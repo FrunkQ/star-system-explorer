@@ -331,6 +331,7 @@ export const FACT_FAMILIES = {
   "classic.**": { shape: "any", stability: "internal", describes: "the SSE3 classic scheme's own derived features (labels only, never physics inputs)" },
   "gm.life.*": { shape: "flag", stability: "settling", describes: "the GM pinned whether life is or was alive" },
   "held.**": { shape: "any", stability: "settled", describes: "a pinned value: held.<fact name> holds that fact against the flows" },
+  "life.pigment.*": { shape: "text", stability: "settling", describes: "the pigment a lineage of light-feeding life (mat, flora, second) is seen to use; outranks the draw" },
   "name.*": { shape: "text", stability: "settling", describes: "its name in one naming scheme (name.<scheme>)" },
   "names.**": { shape: "any", stability: "internal", describes: "naming bookkeeping: a drawn name made permanent (names.fixed.<layer>: its form and parts)" },
   "naming.*": { shape: "text", stability: "internal", describes: "which naming scheme a place uses" },

@@ -3063,6 +3063,49 @@ pub enum Request {
         #[ts(optional)]
         radius_km: Option<f64>,
     },
+    /// VG2's living cover: what grows on a world's ground, from the life its
+    /// own history left it and the climate at each place. For a `body` of an
+    /// adopted `system` at `at_s` (or a surface `fixture`): whether land life
+    /// lives here, its lineages' colours and the kinds of plant it grows
+    /// (`look`), and for each of `tiles` every sample's closure, ground
+    /// cover, moisture and canopy height (packed unless `packed` is false),
+    /// and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their
+    /// reasons. A world with no land life answers so at once, with no tiles,
+    /// before any survey. `suppose` true asks what would grow if life had
+    /// reached the land (a what-if, marked as one; a fixture has no history,
+    /// so it answers only so). Read only.
+    #[op(
+        heavy,
+        reads,
+        answers = "living_read",
+        edge = "a world's life as life_view (kept), then where land life lives a survey as survey_surface (kept) and one closed sum per kind of place on each tile (samples at the same height, wetness and latitude share one)"
+    )]
+    ReadLivingCover {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        tiles: Option<Vec<SurfaceTile>>,
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        #[ts(optional)]
+        suppose: Option<bool>,
+    },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
     /// at `at_s`) and read what its ground is like below the fact floor:
@@ -7034,6 +7077,15 @@ pub enum Response {
     GroundRead {
         #[ts(type = "unknown")]
         ground: serde_json::Value,
+    },
+    /// `read_living_cover`: `{body, label, source, at_s?, version, land_life,
+    /// supposed, look? (colours, kinds, light, gravity_m_s2, air_kg_m3,
+    /// wind_m_s, locked, canopy_max_m), tiles (key, samples, packed channels
+    /// or plain arrays), points (lat_deg, lon_deg, cover, biome, input, why),
+    /// why}`.
+    LivingRead {
+        #[ts(type = "unknown")]
+        living: serde_json::Value,
     },
     /// `plan_descent`: `{body, label, source, at_s?, lander, entry, site
     /// (level, spacing, height, slope, local slope, roughness, relief,

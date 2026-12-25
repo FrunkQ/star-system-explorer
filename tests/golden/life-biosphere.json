@@ -78,7 +78,7 @@
         "producer.oxygenic.ocean-sunlit",
         0.4779992105406739,
         0.0,
-        "seaweeds and green scums of the sunlit sea"
+        "seaweeds and scums of the sunlit sea"
       ],
       [
         "symbiont.land-surface",
@@ -93,25 +93,74 @@
         "symbiotic partners in the sunlit sea"
       ]
     ],
-    "hash": "c1eea37a2c15d71052d85896b11c33d74597945c81f6c4e7da5194e8126d4ff2",
+    "hash": "08d42425a7e9a2003a918c3850de9fe647bae18499ea2ed1bd556c833033e3c2",
     "relations": 32,
     "traits": {
       "colour_options": [
+        "orange",
+        "olive",
         "green",
-        "yellow-green",
-        "red-brown"
+        "pink",
+        "purple",
+        "blue",
+        "black"
       ],
       "day_strategies": [
         "day and night rhythms"
       ],
       "flight": "feasible",
       "handedness": "left-handed amino acids",
+      "lineage_colours": [
+        {
+          "label": "Carotenes",
+          "lineage": "mat",
+          "pigment": "carotenes",
+          "rgb": [
+            0.1275166673798721,
+            0.08748940474530618,
+            0.028808196450636495
+          ],
+          "word": "orange"
+        },
+        {
+          "label": "Carotenes",
+          "lineage": "flora",
+          "pigment": "carotenes",
+          "rgb": [
+            0.1275166673798721,
+            0.08748940474530618,
+            0.028808196450636495
+          ],
+          "word": "orange"
+        },
+        {
+          "label": "Pheophytin",
+          "lineage": "second",
+          "pigment": "pheophytin",
+          "rgb": [
+            0.03481277805955915,
+            0.04343766069318949,
+            0.030717342436283504
+          ],
+          "word": "olive"
+        },
+        {
+          "label": "Rotters",
+          "lineage": "fungal",
+          "rgb": [
+            0.027,
+            0.023,
+            0.021
+          ],
+          "word": "black"
+        }
+      ],
       "max_flyer_kg": 250.0,
       "max_land_animal_kg": 70000.0,
       "origin": "its own origin (no transfer between worlds is modelled yet)",
       "pace": 1.5587918659165705,
-      "photon_peak_nm": 635.8281358281358,
-      "producer_colour": "red-brown",
+      "photon_peak_nm": 640.0,
+      "producer_colour": "orange",
       "senses": [
         "chemical sensing",
         "vision",
@@ -167,7 +216,7 @@
         "producer.anoxygenic-iron.ocean-sunlit",
         0.9999640012959533,
         0.0,
-        "rusty purple mats"
+        "rusty mats"
       ],
       [
         "producer.methanogen.ocean-interior",
@@ -188,25 +237,42 @@
         "gas-making microbes"
       ]
     ],
-    "hash": "2de8c334375641314cfb40391a37b98b0c548fde0051064d4f1ec3f4f9a2a43b",
+    "hash": "e52c4e1d86d56a750b85eeeb58afe26ed6390f309361772a23098d7e1e2d9842",
     "relations": 21,
     "traits": {
       "colour_options": [
+        "orange",
+        "olive",
+        "green",
+        "pink",
         "purple",
-        "brown",
-        "olive green"
+        "blue",
+        "black"
       ],
       "day_strategies": [
         "day and night rhythms"
       ],
       "flight": "not_evolved",
       "handedness": "left-handed amino acids",
+      "lineage_colours": [
+        {
+          "label": "Carotenes",
+          "lineage": "mat",
+          "pigment": "carotenes",
+          "rgb": [
+            0.1275166673798721,
+            0.08748940474530618,
+            0.028808196450636495
+          ],
+          "word": "orange"
+        }
+      ],
       "max_flyer_kg": null,
       "max_land_animal_kg": null,
       "origin": "its own origin (no transfer between worlds is modelled yet)",
       "pace": 1.0955505045779725,
-      "photon_peak_nm": 635.8281358281358,
-      "producer_colour": "olive green",
+      "photon_peak_nm": 640.0,
+      "producer_colour": "orange",
       "senses": [
         "chemical sensing"
       ],

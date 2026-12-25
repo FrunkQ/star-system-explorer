@@ -21,6 +21,8 @@ import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
+import type { PlantsDrawn } from "./gpu-plants.ts";
+import type { PlantReach } from "./ground-plants.ts";
 import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
@@ -206,11 +208,11 @@ export interface SurfaceGpu {
    * The baked ground below the fact floor (GU2, ground-clipmap.ts), drawn in True and Wireframe round the eye;
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
-  setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
+  setGround(c: GroundClipmap | null, march?: { sun: number; sky: number; rocks?: number; plants?: PlantReach }): void;
   /** The standing rock to draw in the ground's own material (gpu-standing.ts), after `setGround`; null: none. */
   setStanding(m: StandingMesh | null): void;
   /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes and whether rocks are still being placed (for the HUD and measuring). */
-  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number; busy: boolean } | null;
+  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number; plants: PlantsDrawn; busy: boolean } | null;
   /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   /**
    * Draw a frame. True's shaders are built in the background (stage/builds.ts), so no tab waits on them: "held" leaves
@@ -765,7 +767,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     groundStats() {
       if (!groundMap || !groundLast || groundLast.finest < 0) return null;
-      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, busy: groundLast.busy };
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy };
     },
     draw(f) {
       camera.aspect = f.width / Math.max(1, f.height);
@@ -928,7 +930,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
         castShadows(lander.group);
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${landerKey}`);
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}`);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).

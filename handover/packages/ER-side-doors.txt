@@ -35,7 +35,6 @@ sheet crates/sse-kernel/src/atmos.rs 6
 sheet crates/sse-kernel/src/descent.rs 1
 sheet crates/sse-kernel/src/ice_ages.rs 3
 sheet crates/sse-kernel/src/lib.rs 2
-sheet crates/sse-kernel/src/life.rs 1
 sheet crates/sse-kernel/src/orbits.rs 1
 sheet crates/sse-kernel/src/sea.rs 6
 sheet crates/sse-kernel/src/tech.rs 1
@@ -126,7 +125,7 @@ built-in crates/sse-kernel/src/radiation.rs 2
 built-in crates/sse-kernel/src/sea.rs 1
 built-in crates/sse-kernel/src/sky.rs 1
 built-in crates/sse-kernel/src/small.rs 1
-built-in crates/sse-kernel/src/systems.rs 14
+built-in crates/sse-kernel/src/systems.rs 7
 built-in crates/sse-life/src/cover.rs 1
 built-in crates/sse-life/src/disequilibrium.rs 1
 built-in crates/sse-life/src/feedback.rs 3

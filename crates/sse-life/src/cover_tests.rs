@@ -11,6 +11,8 @@
 //! from the shared climate's own Fu curve, so these are the same α the
 //! climate would give.
 
+const YR: f64 = sse_core::sheet::YR_JULIAN;
+
 use crate::cover::*;
 use sse_climate::water::fu_evaporation;
 
@@ -123,10 +125,10 @@ fn input(s: &Site) -> CoverInput {
         t_k: s.t + k,
         t_cold_k: s.cold + k,
         t_warm_k: s.warm + k,
-        pet_m_yr: s.pet,
-        evap_m_yr: fu_evaporation(s.p, s.pet, 2.6),
-        ice_balance_m_yr: if s.ice { s.p } else { -0.1 },
-        par_mj_m2_yr: s.par,
+        pet_m_s: s.pet / YR,
+        evap_m_s: fu_evaporation(s.p, s.pet, 2.6) / YR,
+        ice_balance_m_s: (if s.ice { s.p } else { -0.1 }) / YR,
+        par_w_m2: s.par * 1.0e6 / YR,
         gravity_m_s2: 9.81,
         ignition_rel: 1.0,
     }

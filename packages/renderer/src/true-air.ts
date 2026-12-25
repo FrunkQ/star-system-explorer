@@ -11,6 +11,7 @@ import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
 import { liquidOf, withLiquid } from "./liquid-optics.ts";
+import { grown, type LivingReader } from "./living-look.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES, type Air, type AirFacts } from "./atmosphere.ts";
 import { readGiantDetail } from "./giant-detail.ts";
@@ -897,7 +898,7 @@ export async function readAirTiles(k: AirReader, system: string, body: string, o
 // ------------------------------------------------------------------ one reader for every True view
 
 /** The kernel doors a True face needs (a ViewSession has them all). */
-export interface FaceReader extends AirReader {
+export interface FaceReader extends AirReader, LivingReader {
   surfaceTiles(system: string, body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: unknown[]; record?: unknown; kind?: string } | { ok: false; message: string }>;
   campaignNow(): Promise<{ ok: true; at_s: bigint; set?: boolean } | { ok: false; message: string }>;
   /** For the air's rim (VP-A3); a reader without them draws no air shell. */
@@ -1080,7 +1081,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body)), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(await grown(k, system, body, withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body))), 128, 64, stains) : null;
   // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);

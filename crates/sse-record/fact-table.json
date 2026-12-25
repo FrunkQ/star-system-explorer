@@ -118,6 +118,7 @@
     {"id": "life.obvious.colour", "shape": "text", "on": ["body"], "stability": "settling", "describes": "colour life gives the world"},
     {"id": "life.obvious.seasonal", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "life shows seasons"},
     {"id": "life.past.traces", "shape": "list", "on": ["body"], "stability": "settling", "describes": "traces of past life"},
+    {"id": "life.pigment.*", "shape": "text", "on": ["body"], "stability": "settling", "describes": "the pigment a lineage of light-feeding life (mat, flora, second) is seen to use; outranks the draw"},
     {"id": "life.present", "shape": "flag", "on": ["body"], "stability": "settled", "describes": "has life now"},
     {"id": "life.signature.candidate", "shape": "flag", "on": ["body"], "stability": "settling", "describes": "a biosignature candidate"},
     {"id": "life.signature.ch4", "shape": "number", "unit": "1", "on": ["body"], "stability": "settling", "describes": "methane mole fraction behind the signature"},

@@ -233,6 +233,39 @@ impl Kernel {
         Ok(Response::GroundRead { ground })
     }
 
+    pub(crate) fn read_living_cover(
+        &mut self,
+        args::ReadLivingCover {
+            system,
+            body,
+            fixture,
+            at_s,
+            tiles,
+            packed,
+            points,
+            suppose,
+        }: args::ReadLivingCover,
+    ) -> Result<Response, Response> {
+        let tiles = tiles.unwrap_or_default();
+        let points = points.unwrap_or_default();
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        // The world's own life first: most worlds have none on their land,
+        // and are answered before anything is surveyed.
+        let life = match &w {
+            WorldAsk::System { body, .. } => Some(self.kept_life(body)?),
+            WorldAsk::Fixture(_) => None,
+        };
+        let living = living::read(living::Ask {
+            from: self.world_from(&w),
+            life: life.as_deref(),
+            tiles: &tiles,
+            packed: packed.unwrap_or(true),
+            points: &points,
+            suppose: suppose.unwrap_or(false),
+        })?;
+        Ok(Response::LivingRead { living })
+    }
+
     pub(crate) fn surface_frames(
         &mut self,
         args::SurfaceFrames {
