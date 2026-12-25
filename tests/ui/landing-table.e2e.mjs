@@ -78,6 +78,16 @@ try {
   await pl.waitForFunction((b) => document.querySelector("[data-surface]")?.getAttribute("data-walk") !== b, before, { timeout: 15000 });
   await shot(pl, "landing-player-down");
 
+  // The GM sets the world's plants to a jungle (VG7): the player's own kernel reads the ground as one, and Undo goes too.
+  const both = (want) => Promise.all([gm, pl].map((p) => p.waitForFunction((w) => (document.querySelector("[data-surface]")?.getAttribute("data-growth") ?? "") === w, want, { timeout: 60000 })));
+  await both("");
+  await gm.locator("[data-plant-growth='jungle']").click({ timeout: 60000 });
+  await both("jungle");
+  assert.equal(await pl.locator("[data-plants]").count(), 0, "plants are the game master's to set");
+  await desk(gm, "Edit");
+  await gm.getByRole("button", { name: "Undo" }).first().click();
+  await both("");
+
   // Hold all on the Switchboard ends it.
   await gm.locator("[data-on-air]").click();
   await gm.locator("[data-hold-all]").click();
