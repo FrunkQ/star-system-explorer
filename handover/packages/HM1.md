@@ -19,4 +19,23 @@ Design: "Jungle drop and golden shot", sections 10.8 and 10.9 (project files), c
 
 - Fuel for the book's times comes from the relativistic rocket: 41,487 t and 798,328 t.
 - The book's figures came from published summaries, not the book. Astrophage's grain mass is from memory. Both are marked authored in the pack.
-- Not here, by plan: the ships extended and turning together, the meeting, the dip, the dated flights. They wait for ship states on screen.
+- Not here, by plan: the meeting, the dip and the dated flights.
+
+## Second pass, 25 Dec 2026: the film's ships, and the Liberator
+
+Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of the Hail Mary sliding out on its cables, the two ships turning together when docked with the tether out, and the Liberator in a Blake's 7 pack. All are built from Shipyard parts. What the Shipyard lacked was added as settings and general parts, never as a drawing for one ship.
+
+**Settings any part now has.** Narrow either end (`scale.taper`; mass, room and skin follow it). Move the stern or nose end toward the ship (`lean_m`, `lean_nose_m`) and stand it off the hull (`out_m`), each following the hull it is clipped to. Slide along the hull (`at`). Clip on up to six copies. One point is offered on each part's hull instead of a grid of them, and the part is slid from there.
+
+**Parts.** Hull sections (plain, fluted, eight-sided, six-sided), a round tank, a swing joint, a strut plate, a petal shroud, a six-spar frame, a rack of rods and a lattice plate. The shell's area figure (27.4 kg/m2) is from the Apollo 13 press kit's interstage and has not been checked against a second source.
+
+**The ships.** Hail Mary: 47 m, four states (together, slid out on its cables, swung across them, turning). Blip-A: rods about 300 m long, the film's look; the book says 139 m. Docked pair: a design of its own, turning at 2.95 rpm. Liberator: `store-packs/blakes-7`, 203 m, our figures throughout.
+
+**The tether is the general one.** The Hail Mary's cables are the let-out mount (`Mount` state `let-out`) that any design can use. The line let out into air (LN1) builds on this same mount, with reel speed, hang, drag and pull added to it, and the sampler as a part on its end. There is to be no second tether.
+
+**Faults found and put right.**
+
+- A ship told to change state drew one frame and stopped on a slow GPU: the stage asked whether anything was moving only before it drew (`tick`, `stage.ts`).
+- A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
+
+**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over.

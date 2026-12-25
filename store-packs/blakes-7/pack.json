@@ -1,0 +1,756 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.blakes-7",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "Unofficial fan pack about the television programme Blake's 7, in our own words, for free use at the table. No text, music, stills or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Blake's 7: the Liberator (unofficial fan pack)",
+    "title": "Blake's 7: the Liberator (unofficial fan pack)",
+    "text": "The Liberator, built from the Shipyard's own parts and ready to open there.",
+    "fictional": true,
+    "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-blakes-7-pack.py."
+   },
+   "notice": {
+    "text": "Unofficial fan content about Blake's 7. Not affiliated with or endorsed by the BBC or any other rights holder."
+   },
+   "credits": [
+    "Blake's 7, created by Terry Nation (BBC, 1978 to 1981).",
+    "The Liberator was designed by Roger Murray-Leach; the filming model was built by Space Models and finished by Martin Bower. The arrangement here follows that model's outline; it is built from the Shipyard's own parts."
+   ],
+   "palette": {
+    "parts": [
+     {
+      "id": "fan.blakes-7.stardrive",
+      "name": "Liberator's main drive",
+      "kind": "engine",
+      "figures": {
+       "thrust_n": {
+        "v": 540000000.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: three g with full tanks, about what a crew can stand; the programme never says"
+       },
+       "exhaust_km_s": {
+        "v": 10000.0,
+        "unit": "km s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: near the most that deuterium fusion can give"
+       },
+       "fuel_j_per_kg": {
+        "v": 88000000000000.0,
+        "unit": "J kg-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "deuterium fusion, 3.65 MeV for each two deuterons"
+       },
+       "plant_w_per_kg": {
+        "v": 3000000000.0,
+        "unit": "W kg-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: what a drive of this mass needs for its push"
+       },
+       "mass_t": {
+        "v": 1000.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "front",
+        "size_m": 6.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         43.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 43.0,
+       "radius_m": 21.5,
+       "profile": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.009607,
+         0.19509
+        ],
+        [
+         0.03806,
+         0.382683
+        ],
+        [
+         0.084265,
+         0.55557
+        ],
+        [
+         0.146447,
+         0.707107
+        ],
+        [
+         0.222215,
+         0.83147
+        ],
+        [
+         0.308658,
+         0.92388
+        ],
+        [
+         0.402455,
+         0.980785
+        ],
+        [
+         0.5,
+         1.0
+        ],
+        [
+         0.597545,
+         0.980785
+        ],
+        [
+         0.691342,
+         0.92388
+        ],
+        [
+         0.777785,
+         0.83147
+        ],
+        [
+         0.853553,
+         0.707107
+        ],
+        [
+         0.915735,
+         0.55557
+        ],
+        [
+         0.96194,
+         0.382683
+        ],
+        [
+         0.990393,
+         0.19509
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "the green ball of the television model"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "thrust_n",
+        "mass_t"
+       ],
+       "src": "a bigger drive pushes in proportion (ours)"
+      },
+      "mix": "deuterium",
+      "energy_from": "fuel",
+      "year": 2800,
+      "year_src": "the programme says only the third century of the second calendar; this is a guess",
+      "rules": [
+       {
+        "kind": "keep_away",
+        "v": 50,
+        "why": "the drive's exhaust",
+        "src": "pack choice"
+       }
+      ],
+      "where": {
+       "light": "a green glow astern",
+       "heat": "most leaves in the exhaust",
+       "momentum": "pushes on its own exhaust",
+       "energy": "deuterium fused in the drive; the programme's self-charging energy banks are not modelled"
+      },
+      "maker": "unknown (fictional)",
+      "credit": "Blake's 7 (BBC, 1978 to 1981); figures ours"
+     }
+    ]
+   },
+   "designs": [
+    {
+     "format": "sse.design/1",
+     "id": "fan.blakes-7.liberator",
+     "name": "Liberator",
+     "class": "ship",
+     "about": "Found adrift with nobody aboard, and quicker than anything the Federation could send after her. Nobody knows who built her, the computer is choosy about which questions it answers, and the crew mostly want to be somewhere else. Every figure is ours: the programme gives none.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Liberator",
+       "fuels": [
+        "deuterium"
+       ],
+       "crew": 6,
+       "looks": {
+        "materials": [
+         {
+          "id": "pod-grey",
+          "name": "Pod grey",
+          "base": "paint-white",
+          "colour": [
+           0.36,
+           0.37,
+           0.38
+          ]
+         },
+         {
+          "id": "drive-green",
+          "name": "Drive green",
+          "colour": [
+           0.02,
+           0.38,
+           0.09
+          ],
+          "roughness": 0.5,
+          "glow": 0.5,
+          "glow_colour": [
+           0.04,
+           0.9,
+           0.2
+          ],
+          "glow_is": "always"
+         },
+         {
+          "id": "drive-pale",
+          "name": "Drive pale",
+          "colour": [
+           0.5,
+           0.72,
+           0.6
+          ],
+          "roughness": 0.5,
+          "glow": 0.12,
+          "glow_colour": [
+           0.3,
+           0.9,
+           0.5
+          ],
+          "glow_is": "always"
+         }
+        ]
+       },
+       "parts": [
+        {
+         "key": "hull",
+         "part": "habitat-10m",
+         "length_m": 36.0,
+         "radius_m": 19.0,
+         "paint": "#A9ACAF"
+        },
+        {
+         "key": "collar",
+         "part": "hull-section",
+         "on": "hull",
+         "place": "behind",
+         "length_m": 5.0,
+         "radius_m": 17.0,
+         "ends": [
+          0.55,
+          1
+         ],
+         "paint": "#C6C8C9"
+        },
+        {
+         "key": "petals",
+         "part": "petal-shroud",
+         "on": "collar",
+         "place": "behind",
+         "length_m": 46.0,
+         "radius_m": 23.0,
+         "paint": "#ECEFF4"
+        },
+        {
+         "key": "drive",
+         "part": "fan.blakes-7.stardrive",
+         "on": "petals",
+         "place": "bay",
+         "paint": "drive-green"
+        },
+        {
+         "key": "gold",
+         "part": "hull-section",
+         "on": "hull",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 19.0,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "ring",
+         "part": "habitat-10m",
+         "on": "gold",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 19.4,
+         "paint": "#C6C8C9"
+        },
+        {
+         "key": "ribs",
+         "part": "hull-section-fluted",
+         "on": "ring",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 19.0,
+         "ends": [
+          1,
+          0.44
+         ],
+         "paint": "#ECEFF4"
+        },
+        {
+         "key": "neck",
+         "part": "habitat-10m",
+         "on": "ribs",
+         "place": "front",
+         "length_m": 34.0,
+         "radius_m": 8.4,
+         "paint": "#C6C8C9"
+        },
+        {
+         "key": "nose",
+         "part": "hull-section",
+         "on": "neck",
+         "place": "front",
+         "length_m": 15.0,
+         "radius_m": 8.4,
+         "ends": [
+          1,
+          0.72
+         ],
+         "paint": "#A9ACAF"
+        },
+        {
+         "key": "beak",
+         "part": "hull-section-flat",
+         "on": "nose",
+         "place": "front",
+         "length_m": 7.0,
+         "radius_m": 6.0,
+         "ends": [
+          1,
+          0.35
+         ],
+         "paint": "#ECEFF4"
+        },
+        {
+         "key": "feeler",
+         "part": "hull-section",
+         "on": "beak",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 0.25,
+         "ends": [
+          1,
+          0.1
+         ],
+         "paint": "#2A2C30"
+        },
+        {
+         "key": "strut-1",
+         "part": "strut-plate",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.72,
+         "length_m": 12.0,
+         "radius_m": 0.863,
+         "paint": "#C6C8C9",
+         "sym": "strut"
+        },
+        {
+         "key": "strut-2",
+         "part": "strut-plate",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 120,
+         "along": 0.72,
+         "length_m": 12.0,
+         "radius_m": 0.863,
+         "paint": "#C6C8C9",
+         "sym": "strut"
+        },
+        {
+         "key": "strut-3",
+         "part": "strut-plate",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 240,
+         "along": 0.72,
+         "length_m": 12.0,
+         "radius_m": 0.863,
+         "paint": "#C6C8C9",
+         "sym": "strut"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-10m",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.86,
+         "out_m": 33.0,
+         "length_m": 38.0,
+         "radius_m": 12.0,
+         "fuel": "deuterium",
+         "paint": "pod-grey",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-10m",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 120,
+         "along": 0.86,
+         "out_m": 33.0,
+         "length_m": 38.0,
+         "radius_m": 12.0,
+         "fuel": "deuterium",
+         "paint": "pod-grey",
+         "sym": "tank"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-10m",
+         "on": "hull",
+         "place": "hull",
+         "clock_deg": 240,
+         "along": 0.86,
+         "out_m": 33.0,
+         "length_m": 38.0,
+         "radius_m": 12.0,
+         "fuel": "deuterium",
+         "paint": "pod-grey",
+         "sym": "tank"
+        },
+        {
+         "key": "tail-1",
+         "part": "hull-section",
+         "on": "tank-1",
+         "place": "behind",
+         "length_m": 9.0,
+         "radius_m": 11.0,
+         "ends": [
+          0.72,
+          1
+         ],
+         "paint": "drive-pale",
+         "sym": "tail"
+        },
+        {
+         "key": "tail-2",
+         "part": "hull-section",
+         "on": "tank-2",
+         "place": "behind",
+         "length_m": 9.0,
+         "radius_m": 11.0,
+         "ends": [
+          0.72,
+          1
+         ],
+         "paint": "drive-pale",
+         "sym": "tail"
+        },
+        {
+         "key": "tail-3",
+         "part": "hull-section",
+         "on": "tank-3",
+         "place": "behind",
+         "length_m": 9.0,
+         "radius_m": 11.0,
+         "ends": [
+          0.72,
+          1
+         ],
+         "paint": "drive-pale",
+         "sym": "tail"
+        },
+        {
+         "key": "waist-1",
+         "part": "hull-section",
+         "on": "tank-1",
+         "place": "front",
+         "length_m": 3.5,
+         "radius_m": 10.0,
+         "paint": "#2A2C30",
+         "sym": "waist"
+        },
+        {
+         "key": "waist-2",
+         "part": "hull-section",
+         "on": "tank-2",
+         "place": "front",
+         "length_m": 3.5,
+         "radius_m": 10.0,
+         "paint": "#2A2C30",
+         "sym": "waist"
+        },
+        {
+         "key": "waist-3",
+         "part": "hull-section",
+         "on": "tank-3",
+         "place": "front",
+         "length_m": 3.5,
+         "radius_m": 10.0,
+         "paint": "#2A2C30",
+         "sym": "waist"
+        },
+        {
+         "key": "flare-1",
+         "part": "hull-section",
+         "on": "waist-1",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 16.4,
+         "ends": [
+          0.64,
+          1
+         ],
+         "paint": "#C6C8C9",
+         "sym": "flare"
+        },
+        {
+         "key": "flare-2",
+         "part": "hull-section",
+         "on": "waist-2",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 16.4,
+         "ends": [
+          0.64,
+          1
+         ],
+         "paint": "#C6C8C9",
+         "sym": "flare"
+        },
+        {
+         "key": "flare-3",
+         "part": "hull-section",
+         "on": "waist-3",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 16.4,
+         "ends": [
+          0.64,
+          1
+         ],
+         "paint": "#C6C8C9",
+         "sym": "flare"
+        },
+        {
+         "key": "block-1",
+         "part": "hull-section-flat",
+         "on": "flare-1",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 17.5,
+         "paint": "#A9ACAF",
+         "sym": "block"
+        },
+        {
+         "key": "block-2",
+         "part": "hull-section-flat",
+         "on": "flare-2",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 17.5,
+         "paint": "#A9ACAF",
+         "sym": "block"
+        },
+        {
+         "key": "block-3",
+         "part": "hull-section-flat",
+         "on": "flare-3",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 17.5,
+         "paint": "#A9ACAF",
+         "sym": "block"
+        },
+        {
+         "key": "cone-1",
+         "part": "hull-section",
+         "on": "block-1",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 16.0,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#ECEFF4",
+         "sym": "cone"
+        },
+        {
+         "key": "cone-2",
+         "part": "hull-section",
+         "on": "block-2",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 16.0,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#ECEFF4",
+         "sym": "cone"
+        },
+        {
+         "key": "cone-3",
+         "part": "hull-section",
+         "on": "block-3",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 16.0,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#ECEFF4",
+         "sym": "cone"
+        },
+        {
+         "key": "cage-1",
+         "part": "frame-six",
+         "on": "cone-1",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 4.6,
+         "paint": "#C6C8C9",
+         "sym": "cage"
+        },
+        {
+         "key": "cage-2",
+         "part": "frame-six",
+         "on": "cone-2",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 4.6,
+         "paint": "#C6C8C9",
+         "sym": "cage"
+        },
+        {
+         "key": "cage-3",
+         "part": "frame-six",
+         "on": "cone-3",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 4.6,
+         "paint": "#C6C8C9",
+         "sym": "cage"
+        },
+        {
+         "key": "mast-1",
+         "part": "truss",
+         "on": "cage-1",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 2.2,
+         "paint": "foil-gold",
+         "sym": "mast"
+        },
+        {
+         "key": "mast-2",
+         "part": "truss",
+         "on": "cage-2",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 2.2,
+         "paint": "foil-gold",
+         "sym": "mast"
+        },
+        {
+         "key": "mast-3",
+         "part": "truss",
+         "on": "cage-3",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 2.2,
+         "paint": "foil-gold",
+         "sym": "mast"
+        },
+        {
+         "key": "spike-1",
+         "part": "hull-section",
+         "on": "mast-1",
+         "place": "front",
+         "length_m": 24.0,
+         "radius_m": 0.6,
+         "ends": [
+          1,
+          0.05
+         ],
+         "paint": "#C6C8C9",
+         "sym": "spike"
+        },
+        {
+         "key": "spike-2",
+         "part": "hull-section",
+         "on": "mast-2",
+         "place": "front",
+         "length_m": 24.0,
+         "radius_m": 0.6,
+         "ends": [
+          1,
+          0.05
+         ],
+         "paint": "#C6C8C9",
+         "sym": "spike"
+        },
+        {
+         "key": "spike-3",
+         "part": "hull-section",
+         "on": "mast-3",
+         "place": "front",
+         "length_m": 24.0,
+         "radius_m": 0.6,
+         "ends": [
+          1,
+          0.05
+         ],
+         "paint": "#C6C8C9",
+         "sym": "spike"
+        }
+       ]
+      }
+     },
+     "year": 2800,
+     "fit_out": {
+      "crew": 6
+     }
+    }
+   ]
+  }
+ }
+}

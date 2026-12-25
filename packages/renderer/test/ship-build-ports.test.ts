@@ -132,8 +132,14 @@ test("a many-sided body draws with its sides, and a wing tapers and sweeps", () 
   const r: BuildRecipe = { format: "sse.build/1", name: "Probe", parts: [{ key: "bus", part: "t-bus" }, { key: "w", part: "t-wing", on: "bus", place: "hull", clock_deg: 90 }] };
   const { placed } = placeBuild(r, PALETTE);
   const bus = partShapes(placed[0]!, 32)[0]!.geometry;
-  // A lathe of 8 sides: 9 columns of points (the seam repeats) per profile point.
-  assert.equal(bus.attributes.position!.count % 9, 0);
+  // Eight sides: every point off the axis stands on one of eight clocks round it.
+  const pos = bus.attributes.position!;
+  const clocks = new Set<number>();
+  for (let i = 0; i < pos.count; i++) {
+    const [y, z] = [pos.getY(i), pos.getZ(i)];
+    if (Math.hypot(y, z) > 1e-3) clocks.add(((Math.round((Math.atan2(z, y) * 1800) / Math.PI) % 3600) + 3600) % 3600);
+  }
+  assert.equal(clocks.size, 8);
   const w = partShapes(placed[1]!, 12)[0]!.geometry;
   w.computeBoundingBox();
   // Reaching out along +y from the bus's side, 6 m.
