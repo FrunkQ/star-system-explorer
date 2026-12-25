@@ -26,6 +26,29 @@ Render engine thread, 24 Dec 2026. The kernel side is `GH6-tidal-tails.md`.
 - Fixed with it: the kernel follows a tail that is still there up to now, and the picture took that for its end and had faded
   it to nothing by today. So the picture at rest never had a tail, against what is said above; now it has.
 
+## How the galaxies look as they meet (25 Dec 2026)
+- **The host's old picture fades into its new one.** At a first pass its arms went in one frame. `dissolve.ts` holds the two
+  newest pictures for 0.6 seconds, their shares adding up to one.
+- **A heavy companion is a disc**, with a bulge and two arms, not a round ball: any with a sheet of its own or over a billion
+  solar masses of stars. It turns as its sheet does, and hands over to the sheet from its rim inwards. It shares the host's
+  exposure, being as bright. The picture at rest has them too (`companions`), chosen there by its light, since that is all it
+  is told: one near a billion solar masses can be round at rest and a disc when played.
+- **Companions have the colour of the date shown**, going smoothly between the dates the galaxy's light was read at (`relight`),
+  200 million years late, so the next date has always been read.
+- **Two faults behind their flicker.** The motion counts a companion's stars as made and its torn ones as still shining,
+  1.7 times apart, and one light was used for both. And the kernel lit each time bin of a companion's births as if all made at
+  its middle, a flare each time a middle went by; they are now spread through the bin (`taken_births`). The scene golden moves.
+- **A companion that merges sinks in** over 60 million years (`settlingAt`), where its body went in one frame. For that long
+  its light counts twice, there and in the galaxy's own picture.
+- Dust that came with the merger all at once, and pictures that came and went for one frame, were steps of the old way of
+  taking over a new disc: measured frame by frame at 600 frames a billion years, none is left round either merger.
+- **The exposure makes room for a companion brighter than the galaxy.** The meter reads the galaxy; the companion of the h2
+  example stood 11 times over white. One over half white now takes the exposure half way back, in stops (`besideHeavy`), from
+  far enough off to see both, eased as time plays. Left out: the camera's words still tell the meter's own reading.
+- Fudges: GE3b-companion-discs, GE3b-stars-still-shining, GE3b-beside-a-companion, GE3b-time-plays.
+- Test: `scripts/trailer/collision.mjs` on `u:h2/cell:-1.1.-1/halo:1`, 12.6 to 13.2 billion years, and
+  `u:a1/cell:-1.0.0/halo:0` round 12.3.
+
 ## Left out
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
 - Tidal dwarfs on far galaxies.

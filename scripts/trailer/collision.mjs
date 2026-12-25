@@ -5,7 +5,7 @@
 //
 //   npm run shell:build (scripts/build-shell.sh), then
 //   node scripts/trailer/collision.mjs --out DIR [--from 8.6] [--to 9.5] [--rate 0.1] [--fps 30] [--scale 1]
-//        [--universe h2] [--halo u:h2/cell:-1.0.0/halo:0] [--seen Tilted] [--gpu --channel chrome] [--every 1] [--height 1353] [--notches 0] [--base https://v4.starsystemx.com]
+//        [--universe h2] [--halo u:h2/cell:-1.0.0/halo:0] [--seen Tilted] [--gpu --channel chrome] [--every 1] [--height 1353] [--notches 0 (below 0 steps back)] [--base https://v4.starsystemx.com]
 //
 // The window is 1353 tall so the picture between the bars is 1920 by 1080; --scale 2 films it at 3840 by 2160.
 // Writes DIR/frames/*.png, DIR/collision.mp4 (needs ffmpeg on PATH; --no-cut leaves the frames) and DIR/report.json.
@@ -49,19 +49,22 @@ try {
     const x = gl?.getExtension("WEBGL_debug_renderer_info");
     return { webgpu: !!navigator.gpu, renderer: x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : null };
   });
-  await view(page, "View style", "True");
-  await page.locator('[data-galaxy-3d][data-look="true"]').waitFor({ timeout: 60000 });
-  if (arg("--seen")) await view(page, "Seen from", arg("--seen"));
-  // Closer in: one wheel press over the galaxy's middle per notch.
-  const near = await mainPictureBox(page);
-  await page.mouse.move(near.x + near.width / 2, near.y + near.height / 2);
-  for (let i = 0; i < Number(arg("--notches", "0")); i++) (await page.mouse.wheel(0, -100), await page.waitForTimeout(150));
   const idle = () => page.waitForFunction(() => !document.querySelector("[data-frame-time][data-busy]"), null, { timeout: 60000, polling: 50 });
+  // The date first, in the chart: True reads the companions' colours once, from the light at the date it opens on.
   const date = page.locator("[data-frame-date]");
   await date.fill(String(from));
   await date.press("Enter");
   await page.waitForTimeout(500);
   await idle();
+  await view(page, "View style", "True");
+  await page.locator('[data-galaxy-3d][data-look="true"]').waitFor({ timeout: 60000 });
+  if (arg("--seen")) await view(page, "Seen from", arg("--seen"));
+  // Out (a wheel press back over the middle per notch below 0) or closer in.
+  const near = await mainPictureBox(page);
+  await page.mouse.move(near.x + near.width / 2, near.y + near.height / 2);
+  const notches = Number(arg("--notches", "0"));
+  for (let i = 0; i < Math.abs(notches); i++) (await page.mouse.wheel(0, notches > 0 ? -100 : 100), await page.waitForTimeout(150));
+  // Run has its paces once the companions' paths are read.
   await page.locator("[data-run-pace]").selectOption(String(rate));
   await page.waitForTimeout(Number(arg("--settle", "8000")));
   await page.screenshot({ path: join(out, "window.png") });
