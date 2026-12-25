@@ -30,3 +30,10 @@ Render engine thread, 24 Dec 2026. The kernel side is `GH6-tidal-tails.md`.
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
 - Tidal dwarfs on far galaxies.
 - The host's thrown stars are taken off its light evenly, not from the outer disc they left.
+
+## In the Grand Zoom (25 Dec 2026)
+- The Grand Zoom drew a galaxy without its tails, so it changed shape between its own level and the zoom. It now reads them
+  as the galaxy level does (`packages/shell/src/journey/pulled.ts`, tested), and draws them where they still show today.
+- Seen in the cloud at `u:h2/cell:-1.1.-1/halo:1`, whose loop holds from a million light years down. Not yet seen on a real GPU.
+- Film scripts for the trailer: `scripts/trailer/out-and-in.mjs` (the web to one galaxy) and `star-ages.mjs` (Look ahead's
+  steps, one picture each). `collision.mjs` sets its date before True opens and can step the camera back.

@@ -6,14 +6,8 @@
   chart and the place are in and the view is drawn properly.
 -->
 <script lang="ts" module>
-  import { PRESENT_S, type GalaxyChart as Chart, type GalaxyMotion, type GalaxyTails, type ViewSession as Session } from "../../../ui-contract/src/index.ts";
-  import { MOTION, TAILS, tailsShow } from "../../../renderer/src/index.ts";
-  /** A collision's tails, where they still show today: drawn as the galaxy's own level draws them at rest. */
-  type Pulled = { motion: GalaxyMotion; tails: GalaxyTails } | null;
-  async function readPulled(s: Session, chart: Chart): Promise<Pulled> {
-    const [tails, motion] = await Promise.all([s.galaxyTails?.(chart, TAILS.over_msun), s.galaxyMotion?.(chart, MOTION.over_msun)]);
-    return tails && motion && tailsShow(tails, Number(PRESENT_S)) ? { motion, tails } : null;
-  }
+  import { PRESENT_S, type GalaxyChart as Chart, type ViewSession as Session } from "../../../ui-contract/src/index.ts";
+  import { readPulled, type Pulled } from "./pulled.ts";
   type Reads = { chart: Chart; pulled: Pulled; place: { address: string; kpc: [number, number, number] } | null; note: string } | string;
   // Kept by the session's node store (UR3): a second journey reads nothing again.
   async function readGalaxy(s: Session, system: string): Promise<Reads> {
