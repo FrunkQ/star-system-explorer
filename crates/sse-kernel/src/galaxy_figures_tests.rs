@@ -1,0 +1,135 @@
+//! SD4: the galaxy figures a pack names (`figures` in base-cosmology) reach
+//! the galaxies. Each one is changed alone, as a campaign pack would, and
+//! some answer about one galaxy must move; taken away again, the first
+//! answers come back to the bit.
+
+use crate::Kernel;
+use serde_json::{json, Value};
+
+/// A galaxy with a near-equal companion, two discs' tails and small ones too.
+const AT: &str = "u:h2/cell:-1.0.0/halo:0";
+
+fn send(k: &mut Kernel, v: Value) -> Value {
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+fn base(pack: &str) -> Value {
+    let at = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../packs/{pack}/pack.json"));
+    serde_json::from_str(&std::fs::read_to_string(at).unwrap()).unwrap()
+}
+
+/// The place a figure's id names in the built-in pack's blocks.
+fn place<'a>(other: &'a mut Value, id: &str) -> &'a mut Value {
+    let (key, path) = id.split_once('/').expect("key/path");
+    let to = format!("/{key}/{}", path.replace('.', "/"));
+    other.pointer_mut(&to).unwrap_or_else(|| panic!("no {id}"))
+}
+
+/// A campaign pack with one figure set.
+fn with(id: &str, to: f64) -> Value {
+    let mut other = base("base-cosmology")["provides"]["other"].clone();
+    let at = place(&mut other, id);
+    assert!(at.is_number() && at.as_f64() != Some(to), "{id}: {at}");
+    *at = json!(to);
+    let key = id.split_once('/').unwrap().0;
+    json!({"format": "sse.pack/2", "id": "test.figure", "version": "0.1.0", "kind": ["physics"],
+        "kernel_range": "^0.1", "licence": "Apache-2.0", "provides": {"other": {key: other[key]}}})
+}
+
+fn load(k: &mut Kernel, more: Option<Value>) {
+    let mut packs = vec![base("base-physics")];
+    packs.extend(more);
+    let r = send(k, json!({"op":"load_stack","packs":packs}));
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+}
+
+fn opened() -> Kernel {
+    let mut k = Kernel::new();
+    load(&mut k, None);
+    send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
+    k
+}
+
+fn chart(k: &mut Kernel) -> Value {
+    let r = send(
+        k,
+        json!({"op": "galaxy_chart", "halo": AT, "cell": [-1, 0, 0]}),
+    );
+    assert_eq!(r["type"], "galaxy_charted", "{r}");
+    r["chart"].clone()
+}
+
+fn tails(k: &mut Kernel) -> Value {
+    let r = send(
+        k,
+        json!({"op": "galaxy_tails", "address": AT, "over_msun": 1e8}),
+    );
+    assert_eq!(r["type"], "galaxy_tails_read", "{r}");
+    r["tails"].clone()
+}
+
+/// Every named figure, at the top of its usual range, moves what a GM sees of
+/// the galaxy; without the pack the first answers return exactly.
+#[test]
+fn every_named_galaxy_figure_reaches_a_galaxy() {
+    let mut k = opened();
+    let first = (chart(&mut k), tails(&mut k));
+    let figures = base("base-cosmology")["provides"]["other"]["figures"].clone();
+    let figures = figures.as_array().unwrap();
+    assert!(figures.len() >= 19);
+    let mut still = vec![];
+    for f in figures {
+        let id = f["id"].as_str().unwrap();
+        load(&mut k, Some(with(id, f["usual"][1].as_f64().unwrap())));
+        let same = if id.starts_with("galaxy_tails/") {
+            tails(&mut k) == first.1
+        } else {
+            chart(&mut k) == first.0
+        };
+        if same {
+            still.push(id);
+        }
+    }
+    assert!(still.is_empty(), "these figures change nothing: {still:?}");
+    load(&mut k, None);
+    assert!((chart(&mut k), tails(&mut k)) == first);
+}
+
+/// The figures mean what their names say, on one galaxy.
+#[test]
+fn galaxy_figures_do_what_their_names_say() {
+    let mut k = opened();
+    let was = chart(&mut k);
+    let mut at = |id: &str, to: f64| {
+        load(&mut k, Some(with(id, to)));
+        chart(&mut k)
+    };
+    let great = |c: &Value| c["mergers"].as_array().unwrap().len();
+    let fell = |c: &Value| c["assembly"]["members"].as_u64().unwrap();
+    assert!(great(&was) > 0);
+    // No collisions of like size, and more of them.
+    assert_eq!(great(&at("cosmology/haloes.major_often", 0.0)), 0);
+    assert!(great(&at("cosmology/haloes.major_often", 4.0)) > great(&was));
+    // Twice as many small galaxies falling in: near twice as many members.
+    let more = fell(&at("cosmology/haloes.assembly.shmf_n0", 0.42)) as f64;
+    let times = more / fell(&was) as f64;
+    assert!((1.5..2.6).contains(&times), "{times}");
+    // The universe's present is the loaded pack's too (12 Gyr here).
+    let now = at("cosmology/params.present_s", 378_691_200_000_000_000.0);
+    assert!((now["now_gyr"].as_f64().unwrap() - 12.0).abs() < 1.0e-6);
+}
+
+/// A cosmology that does not read refuses its pack by name.
+#[test]
+fn a_broken_cosmology_is_refused() {
+    let mut bad = with("cosmology/haloes.major_often", 2.0);
+    bad["provides"]["other"]["cosmology"]["haloes"]["major_often"] = json!("often");
+    let r = send(&mut Kernel::new(), json!({"op":"load_stack","packs":[bad]}));
+    assert_eq!(r["type"], "stack_rejected", "{r}");
+    let why = r["issues"][0].as_str().unwrap();
+    assert!(
+        why.contains("test.figure") && why.contains("cosmology settings"),
+        "{why}"
+    );
+}

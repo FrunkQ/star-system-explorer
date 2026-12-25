@@ -48,6 +48,10 @@ pub struct HaloParams {
     pub spin_sigma_ln: f64,
     /// Smallest ratio counted as a major merger.
     pub major_ratio: f64,
+    /// How often galaxies of like size collide, times the rate the
+    /// simulations give (`major_rate`): 1 is theirs.
+    #[serde(default = "as_simulated")]
+    pub major_often: f64,
     /// Earliest redshift mergers are drawn from.
     pub merger_z_max: f64,
     /// Neighbour search radius, Mpc.
@@ -55,6 +59,10 @@ pub struct HaloParams {
     /// GH1: how each halo's assembly tree is drawn.
     #[serde(default)]
     pub assembly: crate::assembly::AssemblyParams,
+}
+
+fn as_simulated() -> f64 {
+    1.0
 }
 
 impl Default for HaloParams {
@@ -70,6 +78,7 @@ impl Default for HaloParams {
             spin_median: 0.035,
             spin_sigma_ln: 0.5,
             major_ratio: 0.25,
+            major_often: as_simulated(),
             merger_z_max: 6.0,
             neighbour_mpc: 3.0,
             assembly: Default::default(),
@@ -491,7 +500,7 @@ impl Haloes<'_> {
             if mz < p.min_mass * 0.1 {
                 continue;
             }
-            let lambda = major_rate(mz, p.major_ratio, z) * dz;
+            let lambda = p.major_often * major_rate(mz, p.major_ratio, z) * dz;
             let count = poisson(&d, u64::from(s) * 16, lambda);
             for c in 0..count.min(3) {
                 let i = u64::from(s) * 16 + 4 + c * 4;

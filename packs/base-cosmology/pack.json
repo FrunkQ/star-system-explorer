@@ -10,6 +10,27 @@
  "provides": {
   "other": {
    "about": "Cosmology and the cosmic web (G1; galaxy design sections 2 and 3): the universe's parameters, how the web's noise octaves are laid out, and what sets each epoch. A fictional universe pack may change any of them; everything downstream follows.",
+   "figures": [
+    {"id": "cosmology/haloes.major_often", "name": "How often galaxies of like size collide", "unit": "times the usual rate", "usual": [0, 4]},
+    {"id": "cosmology/haloes.assembly.shmf_n0", "name": "How many smaller galaxies fall into each galaxy (0.21 is what simulations give)", "unit": "number per e-fold of mass", "usual": [0.05, 0.6]},
+    {"id": "cosmology/sky.satellites.orbits.speed_range.0", "name": "The slowest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [0.6, 1.2]},
+    {"id": "cosmology/sky.satellites.orbits.speed_range.1", "name": "The fastest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [1.2, 1.8]},
+    {"id": "cosmology/sky.satellites.orbits.radial_range.0", "name": "How head-on the gentlest falls are (1 is straight at the middle)", "unit": "share", "usual": [0.05, 0.95]},
+    {"id": "cosmology/sky.satellites.orbits.drag", "name": "How strongly a falling galaxy is dragged in to the middle", "unit": "times the textbook drag", "usual": [0.8, 1.6]},
+    {"id": "cosmology/sky.satellites.orbits.strip_alpha", "name": "How fast a big galaxy's pull tears a small one apart", "unit": "share per orbit time", "usual": [0.5, 1.5]},
+    {"id": "cosmology/sky.satellites.responses.heat_k", "name": "How much a passing galaxy stirs up and thickens a disc", "unit": "share of disc stars moved, per equal mass", "usual": [0, 0.1]},
+    {"id": "cosmology/sky.satellites.responses.heat_merge_k", "name": "How much a swallowed galaxy stirs up and thickens a disc", "unit": "share of disc stars moved, per equal mass", "usual": [0, 0.5]},
+    {"id": "cosmology/sky.satellites.responses.marks.ring.fades_gyr", "name": "How long a collision ring lasts", "unit": "billion years", "usual": [0.1, 1]},
+    {"id": "cosmology/sky.satellites.responses.marks.warp.fades_gyr", "name": "How long a warped disc stays warped", "unit": "billion years", "usual": [0.3, 4]},
+    {"id": "cosmology/galaxy.burst_fraction", "name": "How big a burst of new stars a collision sets off", "unit": "share of the gas, for equal galaxies", "usual": [0, 1]},
+    {"id": "cosmology/galaxy.black_hole_feed", "name": "How much of that burst feeds the central black hole", "unit": "share of the burst", "usual": [0, 0.05]},
+    {"id": "cosmology/rings.cc_per_mass", "name": "How often massive stars explode, per Sun's mass of stars made", "unit": "supernovae per solar mass", "usual": [0.005, 0.03]},
+    {"id": "cosmology/rings.ia_per_mass", "name": "How often white dwarfs explode, per Sun's mass of stars made", "unit": "supernovae per solar mass", "usual": [0.0005, 0.006]},
+    {"id": "galaxy_tails/heavy", "name": "The lightest companion that can pull out tails", "unit": "share of the galaxy's mass", "usual": [0.03, 0.5]},
+    {"id": "galaxy_tails/thrown", "name": "How far a star must be flung to join a tail", "unit": "times its old distance", "usual": [1.5, 4]},
+    {"id": "galaxy_tails/gas_speed_m_s", "name": "How restless the gas in a tail is", "unit": "m/s", "usual": [5000, 20000]},
+    {"id": "galaxy_tails/dwarf_msun", "name": "The least gas that counts as a new small galaxy in a tail", "unit": "solar masses", "usual": [10000000.0, 1000000000.0]}
+   ],
    "galaxy_tails": {
     "heavy": 0.1,
     "rings": 9,
@@ -62,8 +83,77 @@
      "spin_median": 0.035,
      "spin_sigma_ln": 0.5,
      "major_ratio": 0.25,
+     "major_often": 1.0,
      "merger_z_max": 6.0,
-     "neighbour_mpc": 3.0
+     "neighbour_mpc": 3.0,
+     "assembly": {
+      "shmf_n0": 0.21,
+      "shmf_alpha": 0.8,
+      "shmf_k": 6.283,
+      "bins_per_decade": 8,
+      "chart_psi": 0.001,
+      "survey_psi": 0.00001,
+      "max_per_bin": 400
+     }
+    },
+    "sky": {
+     "satellites": {
+      "orbits": {
+       "speed_range": [0.9, 1.4],
+       "radial_range": [0.3, 1.0],
+       "steps_near_peri": 25.0,
+       "step_range_gyr": [0.0001, 0.01],
+       "slice_gyr": 0.25,
+       "table_points": 96,
+       "table_kpc": [0.05, 2000.0],
+       "strip_alpha": 1.0,
+       "drag": 1.2,
+       "debris_drags": 0.5,
+       "stars_leave_below": 0.1,
+       "disrupt_below": 0.001,
+       "merge_radius_frac": 0.01,
+       "disc_reach": 5.0,
+       "mix_gyr": 5.0,
+       "shell_below": 0.1,
+       "path_gyr": 0.02
+      },
+      "responses": {
+       "heat_k": 0.02,
+       "heat_merge_k": 0.1,
+       "pass_bursts": false,
+       "mark_floor": 0.01,
+       "leading_arm": {
+        "mu_full": 0.01,
+        "mu_wreck": 0.1,
+        "reach_scale_lengths": 0.4,
+        "halo_disc_min": 2.0,
+        "halo_disc_full": 8.0,
+        "seen_share_max": 0.0425,
+        "seen_strength": 0.25
+       },
+       "marks": {
+        "warp": {"half": 0.05, "fades_gyr": 1.0},
+        "ripples": {"half": 0.02, "fades_gyr": 1.0},
+        "tilt": {"half": 0.1, "fades_gyr": 4.0},
+        "thick_disc": {"half": 0.1, "fades_gyr": 0.0},
+        "driven_arms": {"half": 0.05, "fades_gyr": 0.5},
+        "ring": {"half": 0.2, "fades_gyr": 0.3},
+        "burst_knots": {"half": 0.05, "fades_gyr": 0.05},
+        "lopsided": {"half": 0.05, "fades_gyr": 1.0},
+        "gas_trail": {"half": 0.01, "fades_gyr": 0.5},
+        "warm_side": {"half": 0.1, "fades_gyr": 0.1},
+        "fresh_gas": {"half": 0.1, "fades_gyr": 2.0},
+        "leading_arm": {"half": 0.5, "fades_gyr": 0.9}
+       }
+      },
+      "remains": {
+       "edge_share": 0.2,
+       "member_rings": 4,
+       "birth_bins": 40,
+       "min_width_kpc": 0.05,
+       "min_stars_msun": 1000.0
+      }
+     }
     },
     "home": {
      "mass_min": 500000000000.0,

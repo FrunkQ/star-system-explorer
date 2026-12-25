@@ -8,10 +8,11 @@ use crate::err;
 use crate::protocol::Response;
 use sse_core::{math as m, Address, Seed};
 use sse_cosmos::cosmology::Cosmology;
+use sse_cosmos::cosmology::Params;
 use sse_cosmos::envelope::{GalaxyEnvelope, Place};
 use sse_cosmos::haloes::Haloes;
 use sse_cosmos::rings::{self, GROUPS};
-use sse_cosmos::scenario::{base_cosmology_pack, CosmologyPack};
+use sse_cosmos::scenario::CosmologyPack;
 use sse_cosmos::web::{Web, WebParams};
 
 /// The named haloes a GM can chart before a universe has its own galaxy list:
@@ -28,17 +29,20 @@ pub(crate) fn now_gyr() -> Result<f64, Response> {
 }
 
 /// The universe's present, whole seconds from the origin (time design
-/// ruling 12A.1), stated once in base-cosmology. Read once per thread: the
-/// pack is compiled in and its present never changes.
+/// ruling 12A.1): the topmost pack's `cosmology.params.present_s`.
 pub(crate) fn present_s() -> i64 {
-    thread_local! {
-        static PRESENT: i64 = settings().map(|c| c.present_s).expect("base cosmology states present_s");
-    }
-    PRESENT.with(|p| *p)
+    sse_physics::read::<CosmologyPack>().present_s
 }
 
+/// The cosmology settings in force (SD4: through the settings door, so a
+/// loaded pack's reach every galaxy). The measured parameters come fresh from
+/// the constants in force, which a dated call may change under one physics.
 fn settings() -> Result<CosmologyPack, Response> {
-    CosmologyPack::from_packs(&[base_cosmology_pack()]).map_err(|e| err("bad_pack", e))
+    let kept =
+        sse_physics::try_read::<CosmologyPack>().map_err(|e| err("bad_pack", e.to_string()))?;
+    let mut cp = (*kept).clone();
+    cp.params = Params::from_cosmos(&sse_core::constants::cosmos(), cp.params.now_gyr);
+    Ok(cp)
 }
 
 /// The cosmology and its tables (the sigma(M) table is 281 integrals, about

@@ -341,3 +341,14 @@ fn only_a_heavy_companion_splashes_a_ring() {
     assert!(ring(0.33) > 0.45, "{}", ring(0.33));
     assert!(ring(0.01) < 0.05, "{}", ring(0.01));
 }
+
+/// The figures the pack states for falling galaxies, their marks and their
+/// remains are the ones the code falls back on, so a pack that leaves the
+/// block out gets the same galaxies (the pack is the one to edit).
+#[test]
+fn the_pack_states_the_figures_the_code_falls_back_on() {
+    let cp = crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
+        .unwrap();
+    assert_eq!(cp.sky, crate::sky::SkyParams::default());
+    assert_eq!(cp.haloes, crate::haloes::HaloParams::default());
+}
