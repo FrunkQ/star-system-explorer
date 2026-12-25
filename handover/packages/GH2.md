@@ -3,6 +3,8 @@
 Track GH (`design/SSE4-galaxy-histories-design.md`, section 7.3 and the three cuts of section 10), built 23 Nov
 2026 by the kernel thread, after GH1 (assembly tree) and DM4 (halo structure and rotation curve).
 
+**Stripping and shock heating below were corrected on 24 Dec 2026: see `GH2b-dwarfs-lose-mass-as-simulated.md`.**
+
 ## What it does (`crates/sse-cosmos/src/infall.rs`, fudge F46; F39 narrowed)
 - **Host** (`infall::Host`): the host's potential through time, one radial table per stored slice (every 0.25 Gyr
   from the first infall to the time read), each from DM4's `Structure` with the host galaxy's state at that time.

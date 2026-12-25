@@ -139,6 +139,7 @@ crates/sse-cosmos/src/home.rs::disc_kpc_of
 crates/sse-cosmos/src/infall.rs::at
 crates/sse-cosmos/src/infall.rs::concentration_dm14
 crates/sse-cosmos/src/infall.rs::energy
+crates/sse-cosmos/src/infall.rs::follow_with owed RB6 2026-12-24
 crates/sse-cosmos/src/infall.rs::infall
 crates/sse-cosmos/src/infall.rs::new
 crates/sse-cosmos/src/infall.rs::new#2
