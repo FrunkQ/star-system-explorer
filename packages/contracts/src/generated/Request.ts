@@ -444,7 +444,17 @@ design?: string, at_s?: bigint,
 /**
  * What the craft has aboard now: crew, cargo, propellant.
  */
-aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, 
+/**
+ * YD19: named states given beside a `build` that is not kept yet,
+ * each summed as a design's are.
+ */
+states?: unknown[], 
+/**
+ * YD19: the state it is in: the sums are of the build as it stands
+ * there, with what it let go gone.
+ */
+state?: string, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */

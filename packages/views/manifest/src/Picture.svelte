@@ -5,7 +5,7 @@
   // picture is the builder itself and the build is kept with the construct; on Explore and Run the look is fixed
   // (Alex, 24 Nov: play changes what is aboard, never the ship). The old style-and-remix designer is gone (Alex,
   // 28 Nov). Sites with neither take own pictures.
-  import { DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ShipState, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { type BuildRecipe, type DesignRules, type DesignShip, type ShipStyle } from "../../../renderer/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import StationPicture from "../../ship/src/StationPicture.svelte";
@@ -18,6 +18,8 @@
     editing = false,
     name,
     station = null,
+    design = null,
+    standing = null,
   }: {
     ctx: ViewContext;
     construct: PlayerSubject;
@@ -26,6 +28,10 @@
     name: string;
     /** A station: its template's words and tags pick the shape (renderer StationPicture); its recipe is kept by the card. */
     station?: { words: string; tags: string[]; ondesign: (r: unknown) => void } | null;
+    /** The kept design it is built to (`construct.design` names it): drawn from its parts; changed in the Shipyard. */
+    design?: { build: BuildRecipe; states: ShipState[] } | null;
+    /** The state it stands in (YD19). */
+    standing?: { state: string; from?: string; k?: number } | null;
   } = $props();
   const session = $derived(ctx.session);
   const ws = $derived(ctx.workspace);
@@ -57,7 +63,7 @@
       ship = r.ship as unknown as DesignShip;
     });
   });
-  const views = $derived(station ? [{ id: "station", label: "Design" }] : ship && pack ? [{ id: "ship", label: "Ship" }] : []);
+  const views = $derived(station ? [{ id: "station", label: "Design" }] : design || (ship && pack) ? [{ id: "ship", label: "Ship" }] : []);
 
   // The build and its free docking ports in one change: each port `port.<id>.*` with where it is and which way it faces
   // (track HC, 29 Nov 2026), so a docking can aim at it. A port the last keep wrote that the build no longer has is
@@ -81,10 +87,12 @@
   };
 </script>
 
-<Pictures {ctx} subject={construct} {name} {editing} {views} hint={station ? "The shape and remix are kept with it." : views.length ? "Built from parts; the build is kept with the ship." : undefined}>
+<Pictures {ctx} subject={construct} {name} {editing} {views} hint={station ? "The shape and remix are kept with it." : design ? "Built to a design: change it in the Shipyard." : views.length ? "Built from parts; the build is kept with the ship." : undefined}>
   {#snippet view(id)}
     {#if id === "station" && station}
       <StationPicture {construct} {name} sums={(a) => session.stationSums(a)} words={station.words} tags={station.tags} locked={!editing} onchange={(r) => editing && station.ondesign(r)} />
+    {:else if design}
+      {#key design}<ShipBuilder {ctx} saved={design.build} states={design.states} {standing} readonly />{/key}
     {:else if ship && pack}
       <ShipBuilder {ctx} {ship} saved={build} readonly={!editing} {...editing ? { onkeep: keepBuild } : {}} />
     {/if}

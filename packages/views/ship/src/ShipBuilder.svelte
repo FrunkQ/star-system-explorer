@@ -11,9 +11,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
+  import ShipStates from "./ShipStates.svelte";
 
   let {
     ctx,
@@ -28,6 +29,9 @@
     onport,
     about,
     look = "3d",
+    states: savedStates = [],
+    standing = null,
+    still = false,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -36,7 +40,7 @@
     saved?: BuildRecipe | null;
     /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
-    onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
+    onkeep?: (r: BuildRecipe, ports: Record<string, unknown>, states: ShipState[]) => void;
     /** The Keep button's words: "Keep with the ship" on a ship's Edit desk, "Keep as a design" on the Workshop. */
     keepLabel?: string;
     /** The picture alone: a card off its edit desk. */
@@ -52,6 +56,13 @@
     about?: string;
     /** The style it opens in: 3D (True) or Wireframe. A postcard's still opens in the card's own. */
     look?: "3d" | "wire";
+    /** The design's named states (YD19): shown and edited on the States tab, and what `standing` names. */
+    states?: readonly ShipState[];
+    /** Read-only: the state the ship stands in. `from` and `k` (0 to 1) hold it part way through a change the campaign's
+     * clock is timing; a new state without them is changed to in a few seconds, as a look at it. */
+    standing?: { state: string; from?: string; k?: number } | null;
+    /** A picture being taken (a postcard): the end of any change, not turning. */
+    still?: boolean;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -92,6 +103,7 @@
   function openCraft(d: CraftDesign) {
     push();
     recipe = structuredClone($state.snapshot(d.build)) as BuildRecipe;
+    openStates(d.states ?? []);
     notes = [];
     opened = `design:${d.id}`;
     station = null;
@@ -112,6 +124,7 @@
     push();
     const got = rocketRecipe(rk, palette);
     recipe = got.build;
+    openStates([]);
     notes = got.notes;
     opened = `rocket:${rk.id}`;
     station = null;
@@ -152,6 +165,7 @@
     if (!station) return;
     const got = assemblyAt(station.a, stationDay);
     recipe = got.build;
+    openStates([]);
     notes = got.notes;
     opened = `assembly:${station.a.id}`;
     selected = null;
@@ -171,6 +185,7 @@
   function openExample(e: Example) {
     push();
     recipe = structuredClone($state.snapshot(e.build) as BuildRecipe);
+    openStates([]);
     notes = [];
     opened = `example:${e.id}`;
     selected = null;
@@ -181,6 +196,14 @@
   }
   const blank = (name: string): BuildRecipe => ({ format: "sse.build/1", name, parts: [] });
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
+  // YD19: the ship's named states, kept true to the build as parts come and go, and the one the picture stands in.
+  let ownStates = $state.raw<ShipState[]>(untrack(() => [...savedStates]));
+  const states = $derived(statesFor(readonly ? savedStates : ownStates, recipe.parts));
+  let shownState = $state<string | null>(untrack(() => standing?.state ?? savedStates[0]?.id ?? null));
+  function openStates(s: readonly ShipState[]) {
+    ownStates = [...s];
+    shownState = s[0]?.id ?? null;
+  }
   let opened = $state<string | null>(untrack(() => (saved ? "saved" : null)));
   let notes = $state<string[]>([]);
   let reframe = $state(1);
@@ -211,7 +234,7 @@
   let placing = $state<string | null>(null);
   let sym = $state(1);
   let hover = $state<number | null>(null);
-  let tab = $state<"part" | "tree" | "fit" | "paint">("part");
+  let tab = $state<"part" | "tree" | "states" | "fit" | "paint">("part");
   // Chart is the 3D model seen edge-on (a picture of a ship is its model from one angle: Alex 15 Dec 2026), not a style.
   let viewStyle = $state<"3d" | "wire">(untrack(() => look));
   // Wireframe's look (WF1): the viewer's one device choice, shared with every other view; a press on Wireframe while
@@ -248,9 +271,10 @@
   $effect(() => {
     const build = $state.snapshot(recipe);
     const y = year;
+    const st = $state.snapshot(states) as ShipState[];
     const id = ++sumsAsk;
     void ctx.session
-      .shipSums({ build, year: y })
+      .shipSums({ build, year: y, ...(st.length ? { states: st } : {}) })
       .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFor = build as BuildRecipe), (sumsFailed = null)) : (sumsFailed = r.message)))
       .catch((e) => id === sumsAsk && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
@@ -345,13 +369,16 @@
   // --- editing, with undo ---
   let undo: string[] = [];
   const push = () => {
-    undo.push(JSON.stringify($state.snapshot(recipe)));
+    undo.push(JSON.stringify({ recipe: $state.snapshot(recipe), states: ownStates }));
     if (undo.length > 60) undo.shift();
   };
   function doUndo() {
     const u = undo.pop();
     if (!u) return toast("Nothing to undo");
-    recipe = JSON.parse(u) as BuildRecipe;
+    const was = JSON.parse(u) as { recipe: BuildRecipe; states: ShipState[] };
+    recipe = was.recipe;
+    ownStates = was.states;
+    if (!ownStates.some((x) => x.id === shownState)) shownState = ownStates[0]?.id ?? null;
     selected = null;
     report = null;
   }
@@ -573,6 +600,7 @@
       placing = null;
       if (mine) {
         // The same questions, a blank canvas: the drawn-up ship becomes the plan whose needs set the budgets.
+        openStates([]);
         recipe = { format: "sse.build/1", name: named.name, parts: [], fuels: [got.drive.fuel], ...(j.crew > 0 ? { crew: j.crew } : {}), ...(j.cargo_t > 0 ? { cargo_t: j.cargo_t } : {}) };
         planShip = { ...record, name: named.name };
         planId = "broker";
@@ -580,6 +608,7 @@
         pop = null;
         toast(`The budgets are ${named.name}'s, as ${brokerName} would draw her. Fill them part by part.`);
       } else {
+        openStates([]);
         recipe = got.recipe;
         planId = "";
         opened = "broker";
@@ -657,7 +686,18 @@
         },
         fromPose: (p) => {
           const f = buildFrame();
-          return f ? modelOfPose(p, f, CAM_LIMITS) : "the build is not drawn yet";
+          if (!f) return "the build is not drawn yet";
+          // A card of this ship in one of its states (YD19): it is put in that state first, so the camera frames it.
+          const [of, state] = p.about.split("#");
+          if (of !== f.about.split("#")[0]) return modelOfPose(p, f, CAM_LIMITS);
+          if (state && state !== shownState && states.some((x) => x.id === state)) {
+            shownState = state;
+            stand?.go(state, pictureNow(), 0);
+            standFresh = true;
+            standNow();
+          }
+          const g = buildFrame() ?? f;
+          return modelOfPose({ ...p, about: g.about }, g, CAM_LIMITS);
         },
       },
       // Each frame is offered to a postcard's still being taken (photograph-build.ts), in the same task as the draw so
@@ -665,8 +705,10 @@
       ondrawn: (f) => {
         if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
       },
+      animate: () => standMoves,
       drawLayer: (f) => {
         if (!scene) return false;
+        standNow();
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
         return true;
       },
@@ -737,7 +779,49 @@
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
     s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    standFresh = true;
     world?.invalidate();
+  });
+  // --- how the ship stands (YD19): its state, a change between two, and its spin, on the picture's clock ---
+  const calm = () => still || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** A change is shown in a few seconds here, however long it takes on the ship: a look at it, not the deed. */
+  const LOOK_MS = 4000;
+  const stand = $derived.by(() => {
+    if (!states.length || !layout) return null;
+    const about = Object.fromEntries((sums?.states ?? []).map((x) => [x.id, x.spin?.about]));
+    const at = untrack(() => shownState);
+    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), about);
+  });
+  let standMoves = false;
+  let standFrame: ShipFrame | null = null;
+  let standFresh = true;
+  function standNow() {
+    if (!scene || (!standFresh && !standMoves)) return;
+    standFresh = false;
+    // A part being placed is offered on the ship as built, where its points are.
+    const s = placing ? null : stand;
+    const held = readonly && standing?.k !== undefined && standing.k < 1 ? standing : null;
+    standFrame = !s ? null : held ? s.partWay(held.from ?? null, held.state, held.k!) : s.at(pictureNow(), calm());
+    standMoves = standFrame?.moving ?? false;
+    scene.stand(standFrame);
+  }
+  $effect(() => {
+    void [stand, placing, standing?.state, standing?.from, standing?.k, scene];
+    standFresh = true;
+    untrack(() => world?.invalidate());
+  });
+  function showState(id: string | null) {
+    if (id === shownState && stand?.state === id) return;
+    shownState = id;
+    // A state just added is not in the stand yet: the stand made with it opens on it.
+    if (!stand || stand.state === id) return;
+    stand.go(id, pictureNow(), calm() ? 0 : LOOK_MS);
+    standFresh = true;
+    world?.invalidate();
+  }
+  $effect(() => {
+    const to = standing?.state;
+    if (readonly && to !== undefined) untrack(() => showState(to));
   });
   // Turning, sliding or zooming only draws again: the build's scene stays as shown.
   $effect(() => {
@@ -800,9 +884,14 @@
     tween++;
     cam = { yaw: o.yaw / RAD, pitch: o.pitch / RAD, zoom: 1 / o.dist, pan: [o.pan[0], o.pan[1]] };
   }
+  /** What a pose of this camera names: the design, and the state it stands in when it has any (YD19). */
+  const aboutNow = $derived.by(() => {
+    const of = about ?? `design:${recipe.name}`;
+    return !shownState || !states.length || of.includes("#") ? of : `${of}#${shownState}`;
+  });
   function buildFrame() {
     const f = scene?.framing();
-    return f && f.radius_m > 0 ? { about: about ?? `design:${recipe.name}`, ...f } : null;
+    return f && f.radius_m > 0 ? { about: aboutNow, ...f } : null;
   }
   // Hover says what is under the pointer while no button is down; a press that did not move picks or places.
   function stageHover(e: PointerEvent) {
@@ -814,7 +903,7 @@
     const h = pickAt(L.x, L.y);
     if (placing) return void (h.marker !== null && commit(h.marker));
     selected = h.part;
-    if (h.part) tab = "part";
+    if (h.part && tab !== "states") tab = "part";
   }
   // Over the chosen part the wheel stretches it (taken here, before the camera controller sees it); elsewhere the
   // controller zooms.
@@ -912,6 +1001,19 @@
     return out;
   });
 
+  /** The build's parts as the States tab lists them, copies of one part numbered apart. */
+  const stateRows = $derived.by(() => {
+    const seen = new Map<string, number>();
+    const many = new Map<string, number>();
+    for (const b of recipe.parts) many.set(b.part, (many.get(b.part) ?? 0) + 1);
+    return recipe.parts.map((b) => {
+      const p = partOf(b.part);
+      const i = (seen.get(b.part) ?? 0) + 1;
+      seen.set(b.part, i);
+      return { key: b.key, part: p, name: `${p?.name ?? b.part}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
+    });
+  });
+
   // --- words ---
   const t = (v: number) => (v >= 100 ? `${sayNumber(v, 0, { decimals: 0 })} t` : `${sayNumber(v, 0, { decimals: v >= 10 ? 1 : 2 })} t`);
   const m3 = (v: number) => `${sayNumber(v, 0, { decimals: v >= 100 ? 0 : 1 })} m³`;
@@ -935,7 +1037,7 @@
 
 {#snippet stageView()}
   <section class="stage" bind:this={stage} data-builder-stage>
-      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
+      <canvas bind:this={canvas} data-ship-model data-standing={shownState ?? undefined} data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
       {#if noGpu}<p class="nogpu">This device cannot draw 3D, so the build is told in words.</p>{/if}
     <div class="viewbar">
       <div class="vgroup"><span class="lbl">View style</span>
@@ -968,6 +1070,12 @@
       </div>
       <div class="hint" data-hint><Words words={hint} /></div>
     {/if}
+    {#if states.length && !readonly}
+      <div class="states" role="group" aria-label="The ship's states">
+        <span class="lbl">State</span>
+        {#each states as s (s.id)}<button type="button" class="chip" class:on={shownState === s.id} aria-pressed={shownState === s.id} onclick={() => showState(s.id)} data-state={s.id}>{stateName(s)}</button>{/each}
+      </div>
+    {/if}
     {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px" data-builder-tip><Words words={tip.said} /></div>{/if}
     {#if !readonly}
       <div class="phonebar"><button type="button" class="btn" onclick={() => (sheet = "palette")}>Parts</button><button type="button" class="btn" onclick={() => (sheet = "inspector")}>Selected · paint</button></div>
@@ -989,7 +1097,7 @@
       <div class="grow"></div>
       {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
       {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}, $state.snapshot(states) as ShipState[]); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -1026,6 +1134,7 @@
         <div class="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "part"} onclick={() => (tab = "part")} data-tab="part">Selected</button>
           <button type="button" role="tab" aria-selected={tab === "tree"} onclick={() => (tab = "tree")} data-tab="tree">Build tree</button>
+          <button type="button" role="tab" aria-selected={tab === "states"} onclick={() => (tab = "states")} data-tab="states">States</button>
           <button type="button" role="tab" aria-selected={tab === "fit"} onclick={() => (tab = "fit")} data-tab="fit">Fit out</button>
           <button type="button" role="tab" aria-selected={tab === "paint"} onclick={() => (tab = "paint")} data-tab="paint">Paint and name</button>
           <button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button>
@@ -1073,6 +1182,8 @@
               <button type="button" class:sel={groupOf(selected).includes(r.key)} style="padding-left: {4 + r.depth * 12}px" onclick={() => ((selected = r.key), (tab = "part"))}><span>{r.name}</span><span class="pl">{r.where}</span></button>
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
+        {:else if tab === "states"}
+          <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
@@ -1351,6 +1462,7 @@
   .chip { background: color-mix(in srgb, var(--b-ground) 82%, transparent); border: 1px solid var(--b-line); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--b-muted); }
   .chip:disabled { color: var(--b-faint); cursor: not-allowed; }
   .chip.on { color: var(--b-accent); border-color: var(--b-accent); }
+  .states { position: absolute; left: 12px; bottom: 54px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 60%; }
   .hint { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--b-ground) 88%, transparent); border: 1px solid var(--b-line); border-radius: 999px; padding: 6px 14px; font-size: 12px; color: var(--b-muted); white-space: nowrap; max-width: calc(100% - 190px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .hint :global(b), .tip :global(b) { color: var(--b-ink); font-weight: 500; }
   .tip { position: absolute; pointer-events: none; background: var(--b-raised2); border: 1px solid var(--b-line); border-radius: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; transform: translate(12px, -130%); }
@@ -1456,6 +1568,7 @@
     .legend { display: none; }
     .phonebar { display: flex; gap: 8px; position: absolute; left: 12px; bottom: 12px; right: 12px; justify-content: center; }
     .hint { bottom: 58px; }
+    .states { bottom: 100px; max-width: calc(100% - 24px); }
     .viewbar .lbl, .namefield .lbl, .era .lbl, .grow { display: none; }
     .sheetclose { display: inline-block; margin-left: auto; }
     .seg button { padding: 4px 7px; }

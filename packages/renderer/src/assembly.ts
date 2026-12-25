@@ -2,7 +2,7 @@
 // where it sat, and where it moved to; the station on a day is the build of every element there that day, each where
 // its latest placement put it. One mechanism for any construct that grew or was rearranged in orbit (the ISS, Mir,
 // Tiangong), read from pack data, never a special per station.
-import { heldFiles, type Part } from "../../ui-contract/src/index.ts";
+import { heldFiles, type Part, type ShipState } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 import type { Rocket } from "./rockets.ts";
 
@@ -106,6 +106,8 @@ export interface CraftDesign {
   about?: string;
   year?: number;
   build: BuildRecipe;
+  /** Its named states (YD19). */
+  states?: ShipState[];
 }
 
 /** Every design built from parts in the stack's packs, a later pack's design of the same id winning (as the kernel's
@@ -115,10 +117,10 @@ export function packDesigns(packs: readonly unknown[]): CraftDesign[] {
   for (const p of packs) {
     const list = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
     if (!Array.isArray(list)) continue;
-    for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; made?: { build?: unknown } }[]) {
+    for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; states?: unknown; made?: { build?: unknown } }[]) {
       const b = d?.made?.build as BuildRecipe | undefined;
       if (typeof d?.id !== "string" || !b || b.format !== "sse.build/1" || !Array.isArray(b.parts)) continue;
-      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: b });
+      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: b, ...(Array.isArray(d.states) && d.states.length ? { states: d.states as ShipState[] } : {}) });
     }
   }
   return [...out.values()];
