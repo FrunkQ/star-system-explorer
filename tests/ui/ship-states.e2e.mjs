@@ -41,10 +41,10 @@ try {
   await page.locator('[data-catalogue-ship="pack:fan.hail-mary.hail-mary"]').click();
   const canvas = page.locator("[data-builder-screen] canvas[data-ship-model]");
   const stands = (id) => page.waitForFunction((x) => document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.standing === x, id, { timeout: 30000 });
-  await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === 7, null, { timeout: 30000 });
+  await page.waitForFunction(() => Number(document.querySelector("[data-builder-screen] canvas[data-ship-model]")?.dataset.parts) === 44, null, { timeout: 30000 });
   await stands("whole");
   if ((await b.locator("[data-view=wire]").getAttribute("aria-pressed")) !== "true") await b.locator("[data-view=wire]").click();
-  assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Together, under way", "Let out on its cables", "Turning for weight"]);
+  assert.deepEqual(await b.locator(".states [data-state]").allInnerTexts(), ["Together, under way", "Slid out on its cables", "Swung across them", "Turning for weight"]);
   /** What the canvas shows, as a rough hash of its pixels, read in the same task as a draw; "quiet" when none comes in `ms`. */
   const look = (ms) => page.evaluate((ms) => new Promise((ok) => {
     const c = document.querySelector("[data-builder-screen] canvas[data-ship-model]");
@@ -69,6 +69,10 @@ try {
   assert.notEqual(await look(3500), "quiet", "the change is drawn");
   await page.waitForTimeout(4500);
   await shot("yard-let-out");
+  await b.locator('.states [data-state="across"]').click();
+  await stands("across");
+  await page.waitForTimeout(4500);
+  await shot("yard-across");
   await b.locator('.states [data-state="turning"]').click();
   await page.waitForTimeout(4500);
   const one = await look(10000);
@@ -85,12 +89,12 @@ try {
   await b.locator("[data-state-add]").click();
   await b.locator("[data-state-name]").fill("Coasting");
   await b.locator("[data-rpm]").fill("0");
-  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5);
   await b.locator('.states button', { hasText: "Coasting" }).waitFor();
   await shot("yard-states-tab");
   await b.locator("[data-keep-build]").click();
   await page.getByText(/is kept as a design/).waitFor({ timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 4, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5, null, { timeout: 20000 });
   step("a state is added and kept");
 
   // --- a ship's card ---
@@ -127,8 +131,8 @@ try {
   await chooseDesk(page, "Explore");
   await card.locator('[data-craft-way="look"]').waitFor();
   const h0 = await hash();
-  await state.locator('[data-to-state="let-out"]').click();
-  await card.locator('canvas[data-standing="let-out"]').waitFor();
+  await state.locator('[data-to-state="across"]').click();
+  await card.locator('canvas[data-standing="across"]').waitFor();
   assert.equal(await state.getAttribute("data-craft-state"), "turning");
   assert.equal(await hash(), h0, "a look writes nothing");
   if (screens) await page.waitForTimeout(4500); // the look plays out
@@ -138,12 +142,12 @@ try {
 
   await chooseDesk(page, "Play");
   await card.locator('[data-craft-way="begin"]').waitFor();
-  assert.match(await state.locator('[data-to-state="let-out"]').innerText(), /30 min/);
-  await state.locator('[data-to-state="let-out"]').click();
-  await card.locator('[data-craft-state="let-out"] [data-changing]').waitFor({ timeout: 20000 });
+  assert.match(await state.locator('[data-to-state="across"]').innerText(), /30 min/);
+  await state.locator('[data-to-state="across"]').click();
+  await card.locator('[data-craft-state="across"] [data-changing]').waitFor({ timeout: 20000 });
   await shot("card-play");
   await card.locator("[data-log-toggle]").click();
-  await card.locator("[data-log]", { hasText: "State turning → let-out" }).waitFor({ timeout: 20000 });
+  await card.locator("[data-log]", { hasText: "State turning → across" }).waitFor({ timeout: 20000 });
   step("begun on Play, and in its log");
 
   await page.setViewportSize({ width: 390, height: 844 });

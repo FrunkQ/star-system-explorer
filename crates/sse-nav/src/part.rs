@@ -233,6 +233,10 @@ pub struct Scale {
     pub stretch: bool,
     #[serde(default)]
     pub widen: bool,
+    /// Its two ends may be narrowed on their own (a hull section drawn to a
+    /// cone or a shoulder): a build's `ends` then sets its outline.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub taper: bool,
     #[serde(default)]
     pub with_volume: Vec<String>,
     #[serde(default)]

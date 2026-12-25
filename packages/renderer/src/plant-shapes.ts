@@ -4,6 +4,7 @@
 // origin, 1 tall, its crown 1 wide, scaled by the plant's own height and width when drawn.
 import type { PlantKind } from "../../ui-contract/src/index.ts";
 import { crownRadius } from "./ground-plants.ts";
+import { strange } from "./plant-strange.ts";
 import { mix32, unit24 } from "./place-noise.ts";
 
 /** What a vertex is: wood takes no plant colour, a leaf does, a cap is a rotter's own. */
@@ -13,7 +14,7 @@ export interface PlantShape {
   /** x, y, z per vertex (triangles, not indexed). */
   position: Float32Array;
   normal: Float32Array;
-  /** Per vertex: what it is (PART), how much open sky it sees (0..1), and its leaf's own number (0..1). */
+  /** Per vertex: what it is (PART), how much open sky it sees (0..1), and its leaf's own number (0..1; below 0 to -1, a great sheet's dark bands). */
   look: Float32Array;
   /**
    * Per vertex: where on its spray (along it 0..1, across it -1..1) and how many pairs of leaves the spray carries; the
@@ -22,15 +23,15 @@ export interface PlantShape {
   spray: Float32Array;
 }
 
-type V = [number, number, number];
-const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const unit = (a: V): V => {
+export type V = [number, number, number];
+export const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const unit = (a: V): V => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-class Builder {
+export class Builder {
   p: number[] = [];
   n: number[] = [];
   l: number[] = [];
@@ -77,6 +78,38 @@ class Builder {
     this.tri(l, lift, tip, nl, nl, nl, PART.leaf, s, own, [...at.l, ...at.mid, ...at.tip]);
     this.tri(foot, r, lift, nr, nr, nr, PART.leaf, s, own, [...at.foot, ...at.r, ...at.mid]);
     this.tri(r, tip, lift, nr, nr, nr, PART.leaf, s, own, [...at.r, ...at.tip, ...at.mid]);
+  }
+  /**
+   * A curved sheet, `at(u, v)` for u and v 0..1, `nu` by `nv` patches, smooth-shaded. `out` leans its light toward the crown
+   * it is part of; `tone` numbers each patch (a leaf's own shade), so bands and ribs show; `cut` drops a patch.
+   */
+  sheet(at: (u: number, v: number) => V, nu: number, nv: number, sky: (u: number, v: number) => number, tone: (u: number, v: number) => number, cut?: (u: number, v: number) => boolean) {
+    const e = 1e-3;
+    const pt: V[] = [];
+    const nr: V[] = [];
+    for (let j = 0; j <= nv; j++)
+      for (let i = 0; i <= nu; i++) {
+        const [u, v] = [i / nu, j / nv];
+        const [u0, u1] = [Math.max(0, u - e), Math.min(1, u + e)];
+        const [v0, v1] = [Math.max(0, v - e), Math.min(1, v + e)];
+        // A sheet that closes to a point there takes its side from just inside.
+        const du = add(at(u1, Math.min(0.98, Math.max(0.02, v))), at(u0, Math.min(0.98, Math.max(0.02, v))), -1);
+        const dv = add(at(Math.min(0.98, Math.max(0.02, u)), v1), at(Math.min(0.98, Math.max(0.02, u)), v0), -1);
+        const n = cross(du, dv);
+        pt.push(at(u, v));
+        nr.push(unit(n));
+      }
+    const id = (i: number, j: number) => j * (nu + 1) + i;
+    for (let j = 0; j < nv; j++)
+      for (let i = 0; i < nu; i++) {
+        const [u, v] = [(i + 0.5) / nu, (j + 0.5) / nv];
+        if (cut?.(u, v)) continue;
+        const [a, b, c, d] = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
+        const s = [sky(i / nu, j / nv), sky((i + 1) / nu, j / nv), sky((i + 1) / nu, (j + 1) / nv), sky(i / nu, (j + 1) / nv)] as const;
+        const own = 2 * tone(u, v) - 1;
+        this.tri(pt[a]!, pt[b]!, pt[c]!, nr[a]!, nr[b]!, nr[c]!, PART.leaf, [s[0], s[1], s[2]], own);
+        this.tri(pt[a]!, pt[c]!, pt[d]!, nr[a]!, nr[c]!, nr[d]!, PART.leaf, [s[0], s[2], s[3]], own);
+      }
   }
   done(): PlantShape {
     return { position: new Float32Array(this.p), normal: new Float32Array(this.n), look: new Float32Array(this.l), spray: new Float32Array(this.s) };
@@ -235,5 +268,6 @@ function stalkAndCap(k: PlantKind, variant: number): PlantShape {
 
 /** The unit shape of a kind: `variant` tells its shapes apart, `weight` 1 is the lighter one for farther off. */
 export function plantShape(k: PlantKind, variant = 0, weight: 0 | 1 | number = 0): PlantShape {
+  if (k.plan && k.plan !== "branches") return strange(k, variant, weight ? 1 : 0);
   return k.part === "fungal" ? stalkAndCap(k, variant) : k.part === "ground" ? tuft(k, variant) : crowned(k, variant, weight ? 1 : 0);
 }

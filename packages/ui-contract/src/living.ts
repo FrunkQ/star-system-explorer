@@ -40,6 +40,12 @@ export interface PlantKind {
   stem: number;
   clear: number;
   width: number;
+  /** How it is built: `branches` (a tree or a bush), or one of the plans a world unlike Earth grows. */
+  plan: "branches" | "sails" | "fan" | "spiral" | "dishes" | "globes" | "hoops" | "ribbons";
+  /** Times its shape repeats round the stem (2: one flat plane), turns its parts make from foot to top, lobes on a collector's edge. */
+  fold: number;
+  twist: number;
+  lobes: number;
   /** The crown's outline: 0 a spire, 1 a dome, 2 a flat top. */
   crown: number;
   tiers: number;

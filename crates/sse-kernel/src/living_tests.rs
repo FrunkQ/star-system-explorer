@@ -163,3 +163,33 @@ fn neighbours_and_levels_agree() {
     }
     assert!(both > 5, "{both}");
 }
+
+/// VG6, through the kernel's own climate and light: Earth's plants are trees
+/// and bushes, and a small cold world's under a dim sky are not.
+#[test]
+fn earth_keeps_its_trees_and_titan_does_not() {
+    let mut k = Kernel::new();
+    let mut plans = |world: &str| -> Vec<String> {
+        let v = ask(
+            &mut k,
+            json!({"op": "read_living_cover", "fixture": world, "suppose": true, "points": [[0, 0]]}),
+        );
+        v["look"]["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|k| k["part"] != "fungal")
+            .map(|k| k["plan"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let earth = plans("Earth");
+    assert!(
+        !earth.is_empty() && earth.iter().all(|p| p == "branches"),
+        "{earth:?}"
+    );
+    let titan = plans("Titan");
+    assert!(
+        titan.iter().filter(|p| *p != "branches").count() * 2 > titan.len(),
+        "{titan:?}"
+    );
+}

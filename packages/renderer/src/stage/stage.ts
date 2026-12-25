@@ -514,7 +514,7 @@ export function createStage(o: StageOptions): Stage {
   function tick(now: number) {
     raf = null;
     if (disposed || held) return;
-    const moving = running();
+    const was = running();
     // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
     const afterRest = rested > 0;
     const wall = performance.now();
@@ -524,6 +524,9 @@ export function createStage(o: StageOptions): Stage {
     rested = 0;
     lateRest = false;
     const drew = drawOne(now, null);
+    // A view may start moving with the very frame just drawn (a ship told to change its state): it runs on from here.
+    // Left to the rest clock to notice, a slow GPU never drew the second frame (HM1: the Hail Mary's 44 parts).
+    const moving = was || running();
     if (drew) {
       // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
       // GPU's where the device can say (timestamp queries), else the work handed to it; but where frames come far

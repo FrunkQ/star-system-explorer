@@ -23,6 +23,11 @@
 //! - **Rotters.** Where the biosphere has decomposers on land, a few kinds
 //!   are stalk and cap: they feed on what falls, so they do not chase light
 //!   and carry colours of their own.
+//! - **Body plans.** Branches with small leaves are one answer. A world less
+//!   like Earth grows others that hold as much to the light (Alex, 25 Dec
+//!   2026: "crazy sizes/shaped leaves different symmetries"): great sails,
+//!   fans, spirals, dishes, globes, hoops and ribbons. A lineage keeps its
+//!   own symmetry on every kind, as Earth's keep theirs.
 //!
 //! What this gives is statistics: which kinds there are, their proportions
 //! and where each does best. The particular plant is drawn by the renderer
@@ -53,6 +58,13 @@ pub struct PlantParams {
     /// Share of the stand the rarer second colour takes, and the rotters'.
     pub second_share: f64,
     pub fungal_share: f64,
+    /// How unlike Earth a world must be before any kind leaves branches
+    /// behind, and how far strange kinds run in height and width (as a
+    /// natural logarithm, either way).
+    pub strange_from: f64,
+    pub strange_spread: f64,
+    /// How many body plans a world's strange kinds share.
+    pub strange_plans: u32,
     #[serde(default)]
     pub sources: Vec<String>,
 }
@@ -79,6 +91,8 @@ pub struct PlantWorld {
     pub wind_m_s: f64,
     /// Photons reaching the ground at noon, per m² and second.
     pub photons_m2_s: f64,
+    /// Red photons (600 to 700 nm) over blue (400 to 500 nm) there.
+    pub redness: f64,
     /// The tallest canopy the climate feeds anywhere, m.
     pub canopy_m: f64,
     /// The star keeps one place in the sky.
@@ -103,6 +117,14 @@ pub struct PlantKind {
     pub stem: f64,
     /// Height of the lowest collectors over the whole.
     pub clear: f64,
+    /// How it is built: `branches`, or one of `PLANS`.
+    pub plan: String,
+    /// How many times its shape repeats round the stem (2: one flat plane).
+    pub fold: u32,
+    /// Turns its parts make about the stem from foot to top.
+    pub twist: f64,
+    /// Lobes on the edge of each collector (0: a whole edge).
+    pub lobes: u32,
     /// Crown width over height.
     pub width: f64,
     /// 0 a spire, 1 a dome, 2 a flat top.
@@ -122,6 +144,25 @@ pub struct PlantKind {
     pub moist: f64,
     /// Share of its part of the stand where it does best.
     pub share: f64,
+}
+
+/// The body plans besides `branches`.
+pub const PLANS: [&str; 7] = [
+    "sails", "fan", "spiral", "dishes", "globes", "hoops", "ribbons",
+];
+
+/// 0 where a world is to a plant as Earth is, toward 1 where nothing is.
+pub fn unlike_earth(w: &PlantWorld) -> Result<f64, String> {
+    run(
+        "sse.life.unlike_earth",
+        &[
+            w.gravity_m_s2.max(0.0),
+            w.air_kg_m3.max(0.0),
+            w.photons_m2_s.max(0.0),
+            w.redness.max(0.0),
+            f64::from(u8::from(w.locked)),
+        ],
+    )
 }
 
 fn run(id: &str, x: &[f64]) -> Result<f64, String> {
@@ -166,6 +207,19 @@ pub fn kinds(
         ],
     )?;
     let g_rel = w.gravity_m_s2 / sse_physics::constant_or_base("g0").unwrap_or(f64::NAN);
+    // The share of kinds that are strange, and what this world's share: a few
+    // plans, and a symmetry for each lineage.
+    let from = p.strange_from.clamp(0.0, 0.99);
+    let strange = ((unlike_earth(w)? - from) / (1.0 - from)).clamp(0.0, 1.0);
+    let theme = |k: u64| d.unit(7 * 4096 + k);
+    let mut plans = PLANS.to_vec();
+    for k in 0..plans.len() - 1 {
+        let left = plans.len() - k;
+        let j = k + ((theme(k as u64) * left as f64) as usize).min(left - 1);
+        plans.swap(k, j);
+    }
+    plans.truncate(p.strange_plans.clamp(1, PLANS.len() as u32) as usize);
+    let folds = [theme(20), theme(21)].map(|u| 3 + (u * u * 6.0) as u32);
     let mut out = vec![];
     let parts = [
         ("tall", p.tall_kinds, 0u64),
@@ -189,13 +243,17 @@ pub fn kinds(
                 &[moist * near(3, 0.3), p.leaf_dry_m, p.leaf_wet_m],
             )?;
             let second = part != "fungal" && i > 0 && u(4) < 2.0 * p.second_share;
+            // Spread over a part's kinds, so the share is met in each.
+            let turn = theme(30 + base) + f64::from(i) / f64::from(n);
+            let odd = part != "fungal" && turn % 1.0 < strange;
+            let far = |k: u64| m::exp(p.strange_spread * (2.0 * u(k) - 1.0));
             let mut k = match part {
                 "tall" | "bush" => {
                     let height = if part == "tall" {
                         0.75 + 0.5 * u(5)
                     } else {
                         0.05 + 0.1 * u(5)
-                    };
+                    } * if odd { far(20) } else { 1.0 };
                     let height_m = (height * w.canopy_m).max(0.3);
                     let clear = if part == "tall" {
                         // More of the stem is bare where the light comes from above.
@@ -203,7 +261,10 @@ pub fn kinds(
                     } else {
                         0.05
                     };
-                    let width = ((1.0 - clear) / slim.max(0.35)).clamp(0.15, 1.6);
+                    let mut width = ((1.0 - clear) / slim.max(0.35)).clamp(0.15, 1.6);
+                    if odd {
+                        width = (width * far(21)).clamp(0.2, 2.5);
+                    }
                     let t = m::round((tiers * near(7, 0.35)).max(1.0));
                     let crown = if t <= 1.5 {
                         2.0
@@ -274,6 +335,22 @@ pub fn kinds(
                 "fungal" => k.width * k.height_m,
                 _ => leaf.min(0.4 * k.height_m),
             };
+            k.plan = "branches".into();
+            if odd {
+                k.plan = plans[(i as usize + base as usize) % plans.len()].into();
+                k.fold = if k.plan == "fan" {
+                    2
+                } else {
+                    folds[usize::from(second)]
+                };
+                k.twist = 3.0 * u(22) * u(22) * if u(23) < 0.5 { -1.0 } else { 1.0 };
+                k.lobes = [0, 0, 3, 5, 9, 14][((u(24) * 6.0) as usize).min(5)];
+                k.leaf_aspect = 0.15 + 0.85 * u(25);
+                if part != "ground" {
+                    // One collector is a good part of the plant.
+                    k.leaf_m = 0.5 * k.width * k.height_m;
+                }
+            }
             k.droop = if part == "fungal" {
                 0.0
             } else {
@@ -304,6 +381,10 @@ fn blank() -> PlantKind {
         height_m: 0.0,
         stem: 0.0,
         clear: 0.0,
+        plan: String::new(),
+        fold: 0,
+        twist: 0.0,
+        lobes: 0,
         width: 0.0,
         crown: 0.0,
         tiers: 1,
@@ -320,6 +401,16 @@ fn blank() -> PlantKind {
 
 /// A shape's plain name, read off its numbers.
 fn form(k: &PlantKind) -> &'static str {
+    match k.plan.as_str() {
+        "sails" => return "great sails",
+        "fan" => return "standing fan",
+        "spiral" => return "spiral ribbon",
+        "dishes" => return "stacked dishes",
+        "globes" => return "globes on arms",
+        "hoops" => return "nested hoops",
+        "ribbons" => return "tall ribbons",
+        _ => {}
+    }
     match k.part.as_str() {
         "fungal" => "stalk and cap",
         "ground" if k.leaf_aspect < 0.1 => "blades",
