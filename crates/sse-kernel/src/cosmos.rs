@@ -155,6 +155,18 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// A galaxy, what else its remains were shaped with, and the shapes.
+type Kept = (
+    std::rc::Rc<sse_cosmos::galaxy::Galaxy>,
+    sse_core::ContentHash,
+    std::rc::Rc<sse_cosmos::remains::Cache>,
+);
+
+thread_local! {
+    /// The shapes of the last two galaxies' remains (`remains_kept`).
+    static REMAINS: std::cell::RefCell<Vec<Kept>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 thread_local! {
     /// TF2: the nested event draw's space weights for the last galaxy read, so a
     /// map reading window after window pays for them once. They are a pure
@@ -309,6 +321,34 @@ pub(crate) fn fed_galaxy(
         f.truncate(4);
     });
     Ok(g)
+}
+
+/// The shapes of a kept galaxy's remains, kept beside it: every read of its
+/// stars asks for them, and they are made from the galaxy, the physics in
+/// force and the stars' settings alone.
+fn remains_kept(
+    g: &std::rc::Rc<sse_cosmos::galaxy::Galaxy>,
+    stars: &sse_cosmos::stars::StarParams,
+) -> std::rc::Rc<sse_cosmos::remains::Cache> {
+    // The one constant they read is told apart too: a stack may give it a
+    // history.
+    let key = sse_core::ContentHash::of(&(
+        sse_physics::in_force().hash(),
+        sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),
+        stars,
+    ))
+    .expect("the settings hash");
+    REMAINS.with(|r| {
+        let mut r = r.borrow_mut();
+        let same = |k: &Kept| std::rc::Rc::ptr_eq(&k.0, g) && k.1 == key;
+        if let Some(k) = r.iter().find(|k| same(k)) {
+            return k.2.clone();
+        }
+        let c = std::rc::Rc::<sse_cosmos::remains::Cache>::default();
+        r.insert(0, (g.clone(), key, c.clone()));
+        r.truncate(2);
+        c
+    })
 }
 
 /// The sky draw's settings (Y2).
@@ -1699,6 +1739,7 @@ pub(crate) fn reconstruct_origin(
     };
     let h = home_of(&hs, &cp, home.halo())?.halo;
     let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
+    let remains = remains_kept(&g, &cp.stars);
     let g = &*g;
     let addr: Address = h
         .address
@@ -1711,7 +1752,7 @@ pub(crate) fn reconstruct_origin(
         params: cp.envelope.clone(),
         seed: *seed,
         address: addr,
-        remains: Default::default(),
+        remains,
         texture: Default::default(),
         arms: Default::default(),
     };
@@ -1799,6 +1840,8 @@ pub(crate) fn with_world<R>(
     };
     let h = home_of(&hs, &cp, home.halo())?.halo;
     let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
+    let star_params = params.unwrap_or_else(|| cp.stars.clone());
+    let remains = remains_kept(&g, &star_params);
     let g = &*g;
     let addr: Address = h
         .address
@@ -1811,14 +1854,14 @@ pub(crate) fn with_world<R>(
         params: cp.envelope.clone(),
         seed: *seed,
         address: addr.clone(),
-        remains: Default::default(),
+        remains,
         texture: Default::default(),
         arms: Default::default(),
     };
     let st = sse_cosmos::stars::Stars {
         env: &env,
         green: cp.green.clone(),
-        params: params.unwrap_or_else(|| cp.stars.clone()),
+        params: star_params,
         seed: *seed,
         galaxy: addr,
     };

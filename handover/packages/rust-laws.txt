@@ -89,7 +89,6 @@ crates/sse-cosmos/src/envelope.rs::arm
 crates/sse-cosmos/src/envelope.rs::gas_pc3
 crates/sse-cosmos/src/envelope.rs::local
 crates/sse-cosmos/src/envelope.rs::patch_model
-crates/sse-cosmos/src/envelope.rs::remains_at
 crates/sse-cosmos/src/envelope.rs::systems_pc3
 crates/sse-cosmos/src/envelope.rs::texture
 crates/sse-cosmos/src/epochs.rs::epochs
@@ -165,7 +164,6 @@ crates/sse-cosmos/src/patch.rs::pop_density
 crates/sse-cosmos/src/patch.rs::sigma_kms
 crates/sse-cosmos/src/remains.rs::add
 crates/sse-cosmos/src/remains.rs::births_of
-crates/sse-cosmos/src/remains.rs::density
 crates/sse-cosmos/src/rings.rs::abundance
 crates/sse-cosmos/src/rings.rs::dtd_weights
 crates/sse-cosmos/src/rings.rs::evolve_clocked
