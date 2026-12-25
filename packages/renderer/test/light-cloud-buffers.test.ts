@@ -57,3 +57,20 @@ test("each number lands in its own place in the packed buffer, and a live cloud'
   assert.deepEqual(read("cloudOff", 1), [-8, 310, 311]);
   assert.ok(g["cloudAt"]!.data.version > v, "it is sent again");
 });
+
+test("a cloud built in another's place finds its shaders still there: the old one goes a frame later", () => {
+  const made = makeLightClouds();
+  const gone: string[] = [];
+  const one = (key: string) => {
+    const all = made.objects([{ ...full(), key }]).filter((o) => (o as Sprite).isSprite) as Sprite[];
+    all[0]!.material.addEventListener("dispose", () => gone.push(key));
+    return all;
+  };
+  one("first");
+  one("second");
+  assert.deepEqual(gone, [], "the first is still held while the second is first drawn");
+  one("second");
+  assert.deepEqual(gone, ["first"], "and let go on the next frame");
+  made.dispose();
+  assert.ok(gone.includes("second"), "nothing is left behind");
+});

@@ -181,6 +181,7 @@ export interface LightClouds {
 
 export function makeLightClouds(): LightClouds {
   const built = new Map<string, Built>();
+  let leaving: Built[] = [];
   // One texture a tile, however many clouds share it.
   const tiles = new Map<Uint8Array, DataTexture>();
   const tileOf = (t: DustGrain["tile"]) => {
@@ -548,13 +549,19 @@ export function makeLightClouds(): LightClouds {
           out.push(o);
         }
       }
-      // Clouds not drawn this frame are let go (a level left, a new cube read).
-      for (const [k, b] of built) if (!seen.has(k)) (drop(b), built.delete(k));
+      // Clouds not drawn this frame are let go (a level left, a new cube read), one frame late: a cloud built in one's
+      // place wears the same shaders, and let go first they would be built again, with nothing to show meanwhile (the
+      // galaxy went black for a frame each time its disc was grown anew as time played).
+      leaving.forEach(drop);
+      leaving = [];
+      for (const [k, b] of built) if (!seen.has(k)) (leaving.push(b), built.delete(k));
       return out;
     },
     dispose() {
       built.forEach(drop);
       built.clear();
+      leaving.forEach(drop);
+      leaving = [];
       for (const t of tiles.values()) t.dispose();
       tiles.clear();
       for (const t of blocks.values()) t.dispose();
