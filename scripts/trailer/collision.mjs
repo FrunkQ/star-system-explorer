@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Films two galaxies colliding (timescale sequence, shot 1): the galaxy level in True, run by its own time bar at 100
-// million years a second, frame by frame on a clock this script holds, so the film is smooth whatever the machine.
+// million years a second, frame by frame on the held picture time (CLK4), so the film is smooth whatever the machine.
 // A record for people, never a test gate. Films go to project files, never the repo.
 //
 //   npm run shell:build (scripts/build-shell.sh), then
@@ -41,27 +41,6 @@ try {
     // The universe a fresh campaign opens in (campaign-store.ts NEXT_UNIVERSE_KEY), only while nothing is kept.
     if (!localStorage.getItem("sse4.campaign")) localStorage.setItem("sse4.campaign.next-universe", JSON.stringify(u));
   }, { id: seed, seed });
-  // The held clock: once `hold()`, animation frames and performance.now move only by `step(ms)`.
-  await page.addInitScript(() => {
-    const raf = globalThis.requestAnimationFrame.bind(globalThis);
-    const caf = globalThis.cancelAnimationFrame.bind(globalThis);
-    const now = performance.now.bind(performance);
-    let held = null;
-    let n = 1e9;
-    let queue = new Map();
-    performance.now = () => held ?? now();
-    globalThis.requestAnimationFrame = (f) => (held === null ? raf(f) : (queue.set(++n, f), n));
-    globalThis.cancelAnimationFrame = (id) => void (queue.delete(id) || caf(id));
-    globalThis.__film = {
-      hold: () => (held = now()),
-      step: (ms) => {
-        held += ms;
-        const q = queue;
-        queue = new Map();
-        for (const f of q.values()) f(held);
-      },
-    };
-  });
   await page.goto(`${base ?? `http://localhost:${port}`}/#chart/galaxy//${encodeURIComponent(halo)}`);
   await page.locator("[data-frame-time]").waitFor({ timeout: 120000 });
   log("galaxy open");
@@ -90,16 +69,17 @@ try {
   report.tier = await page.locator("[data-galaxy-3d]").getAttribute("data-tier");
   report.box = box;
   log("set", JSON.stringify(box), report.tier, JSON.stringify(report.gpu));
-  await page.evaluate(() => globalThis.__film.hold());
+  await page.evaluate(() => globalThis.ssePictureTime.hold());
   await page.evaluate(() => document.querySelector("[data-run]").click());
   await page.addStyleTag({ content: `html,body{background:#000!important} body *{visibility:hidden!important} [data-galaxy-3d] canvas{visibility:visible!important}` });
+  if (fps < 4) throw new Error("Run moves at most a quarter of a second a frame: --fps 4 or more");
   const n = Math.round(((to - from) / rate) * fps);
   for (let i = 0; i < n; i++) {
-    await page.evaluate((ms) => globalThis.__film.step(ms), 1000 / fps);
+    await page.evaluate((ms) => globalThis.ssePictureTime.step(ms), 1000 / fps);
     await idle();
     if (i % every) continue;
-    // Two real frames, so the picture on screen is the moment just stepped to.
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 0)));
+    // Drawn once more at the same moment, now that the disc for it has come.
+    await page.evaluate(() => globalThis.ssePictureTime.step(0));
     await page.screenshot({ path: join(out, "frames", `${String(report.frames++).padStart(5, "0")}.png`), clip: box });
     if (i % (30 * every) === 0) log(i, n, await page.locator("[data-galaxy-3d]").getAttribute("data-moment"));
   }

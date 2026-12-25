@@ -15,7 +15,8 @@ million to 2 billion).
 
 ## The view
 - `Galaxy3D` takes `motion` and `moment`. While a moment is given, the galaxy's own light is drawn without its companions and
-  two live clouds, rewritten in place each frame, take their place. The disc is grown anew every half billion years.
+  two live clouds, rewritten in place each frame, take their place. The disc is grown anew every 200 million years (half a
+  billion until 25 Dec 2026, when its reddening showed as a jump), and every 20 million while picture time is held (a film).
 - `FrameTime` gained `paces`, `pace`, `again` (Run pressed at today starts 3 billion years back) and `follow` (told every
   frame while time runs or is wound; `go` comes only at rest). Other levels are as they were.
 - Placing about 5,000 lights takes 4 to 9 ms in Node on the cloud machine. Not timed on a real graphics card yet.
@@ -36,6 +37,13 @@ GE3b-time-plays.
 - `galaxy-motion.test.ts`: no light moves further than its orbit's speed takes it, across the end of a lap too; the light is
   kept; today's moment is today's still picture for every strand of a real galaxy.
 - `galaxy3d.e2e.mjs` (True, on the PC): Run, the moment moving, a faster pace, and the galaxy's own picture back at rest.
+
+## Found by filming it (25 Dec 2026)
+- On the RTX 4070 the galaxy went black for one frame each time its disc was grown anew. The old light cloud was let go
+  before the new one was drawn, so the same shaders were built again, in the background since STG6, with nothing to show
+  meanwhile. `gpu-light-cloud.ts` now lets a cloud go one frame late: 3 programs built at a new disc before, 0 after.
+- Run and the shuttle go by the picture time (`pictureFrame`), so `ssePictureTime` films them frame by frame.
+- `scripts/trailer/collision.mjs` films the h2 collision (trailer, timescale sequence).
 
 ## Next
 Shells and torn dwarfs on far galaxies (GE7).
