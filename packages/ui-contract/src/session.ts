@@ -167,6 +167,13 @@ export interface DeviceEdge {
 
 /** What a view or shell may do. Nothing here can reach the kernel another way. */
 /** One atom as the kernel describes it (op `atoms`). */
+/** What `figures` answers: the figures met, or with nothing asked the families they come in. */
+export interface FiguresRead {
+  total: number;
+  rows: import("../../contracts/src/generated/FigureRow.ts").FigureRow[];
+  groups: import("../../contracts/src/generated/FigureGroup.ts").FigureGroup[];
+}
+
 export interface AtomInfo {
   id: string;
   version: string;
@@ -628,6 +635,8 @@ export interface ViewSession {
   derive(ref: DeriveRef): Promise<{ ok: true; values: Record<string, Derived>; held?: Record<string, string> } | { ok: false; message: string }>;
   /** What starts each flow, and when it last ran for a thing (kernel `flow_starts`). Read only. */
   flowStarts?(ask: Omit<Ask<"flow_starts">, "op">): Promise<{ ok: true; result: FlowStartsRead } | { ok: false; message: string }>;
+  /** FG1: the numbers a person can tweak, by plain words, by family or by id (kernel `figures`); with nothing asked, the families. Read only. */
+  figures?(ask: Omit<Ask<"figures">, "op">): Promise<{ ok: true; result: FiguresRead } | { ok: false; message: string }>;
   /** CT2: run the campaign's own chains that start at a point (kernel `own_chains`): what each gave, or why it did not start. */
   ownChains?(ask: Omit<Ask<"own_chains">, "op">): Promise<{ ok: true; rows: import("../../contracts/src/generated/OwnRow.ts").OwnRow[] } | { ok: false; message: string }>;
   /** CT3b: which stars and worlds a chain would start for with other starts (kernel `starts_preview`). Read only. */
@@ -1296,6 +1305,12 @@ export class Session implements ViewSession {
   async flowStarts(ask: Omit<Ask<"flow_starts">, "op">) {
     const r = await this.#call({ op: "flow_starts", ...ask });
     if (r.type === "flow_starts") return { ok: true as const, result: r as unknown as FlowStartsRead };
+    return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async figures(ask: Omit<Ask<"figures">, "op">) {
+    const r = await this.#call({ op: "figures", ...ask });
+    if (r.type === "figures") return { ok: true as const, result: r as unknown as FiguresRead };
     return { ok: false as const, message: String(r.message ?? JSON.stringify(r)) };
   }
 

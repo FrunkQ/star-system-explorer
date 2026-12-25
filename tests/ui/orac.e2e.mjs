@@ -23,11 +23,15 @@ const view = (tiers) => fence({ note: "A view for a ship with only long-range se
 // Scripted by what Orac was last told: a first draft out of range, the fix after the kernel's words come back.
 // The second request (a data view) first shows a GM-only tier, then is fixed after Player data's check answers.
 const plan = fence({ note: "The paper's sodium result can be brought in as data.", make: [{ kind: "plan", title: "Sodium colour", doc: { claims: [{ claim: "Sodium absorption colours cool white dwarfs", numbers: "0.2 nm per unit density" }], exists: [{ key: "guide:data-sheet", use: "sodium rows go on the data sheet" }], adds: [{ kind: "substance", what: "the sodium dimer" }], missing: [{ does: "turn a spectrum into a colour", closest: "the blackbody stub", why_not: "it ignores absorption" }] } }] });
+// FG1: a figure turned up. He searches in plain words, then sets it by its id.
+const STORMS = "weather_formations/tropical.per_year_earth";
+const storms = fence({ note: "Twice as many tropical storms.", make: [{ kind: "setting", title: "Twice the tropical storms", doc: { changes: [{ figure: STORMS, times: 2 }] } }] });
 const provider = await mockProvider({
   context: 32000,
   replies: (messages) => {
     const last = messages.at(-1).content;
     if (/THIS ANSWER IS A PLAN/.test(messages[1].content)) return plan;
+    if (/Storms twice as often/.test(messages[1].content)) return /Nearest figures/.test(last) ? storms : fence({ find: "how often tropical storms" });
     if (/GM-only facts/.test(last)) return view(["obvious"]);
     if (/long-range sensors/.test(messages[1].content)) return view(["obvious", "secret"]);
     return /allowed range/.test(last) ? draft(0.5) : draft(7);
@@ -108,6 +112,23 @@ try {
     await dlg.getByText("Applied to the campaign's player data").waitFor();
     await dlg.evaluate((d) => d.close());
     await gm.waitForFunction(() => /Orbits only/.test(document.querySelector("[role=region][aria-label='Player data']")?.textContent ?? ""), null, { timeout: 10000 });
+
+    // FG1: what most people ask for, a number turned up. Found by the kernel in plain words, its warning shown before
+    // Accept, applied at once, and taken back by the Undo beside it.
+    await gm.getByRole("button", { name: "Ask", exact: true }).click();
+    await dlg.getByRole("tab", { name: "Orac" }).click();
+    await dlg.getByLabel("Ask Orac").fill("Storms twice as often, please.");
+    await dlg.getByRole("button", { name: "Draft" }).click();
+    await dlg.locator("[data-orac-result=ok]").waitFor({ timeout: 30000 });
+    const fcard = dlg.locator("[data-candidate=passed][data-kind=setting]");
+    assert.match(await fcard.innerText(), /80 to 160 per year/);
+    assert.match(await fcard.locator("[data-orac-warn]").innerText(), /^Redraws: Storms already drawn/);
+    await fcard.getByRole("button", { name: "Accept" }).click();
+    await fcard.getByText("Changed, and saved with the campaign").waitFor({ timeout: 30000 });
+    await shot(gm, "fg1-setting");
+    await fcard.getByRole("button", { name: "Undo" }).click();
+    await fcard.getByRole("button", { name: "Accept" }).waitFor({ timeout: 30000 });
+    await dlg.evaluate((d) => d.close());
 
     // Part 3 (ND4): a real PDF, printed by this browser, handed to Orac. Its text is read on the page, sent as
     // labelled data, and Orac answers with a plan in words; nothing is drafted until Draft it.

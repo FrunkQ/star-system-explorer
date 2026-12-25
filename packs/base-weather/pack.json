@@ -9,6 +9,29 @@
  "licence": "Apache-2.0",
  "provides": {
   "other": {
+   "figures": [
+    {"id": "weather_formations/tropical.per_year_earth", "name": "How often tropical storms form, on a world like Earth", "unit": "per year", "usual": [8, 800]},
+    {"id": "weather_formations/tropical.peak_wind_m_s", "name": "Strongest winds in a tropical storm", "unit": "m s-1", "usual": [20, 100]},
+    {"id": "weather_formations/tropical.life_days", "name": "How long a tropical storm lasts", "unit": "day", "usual": [2, 40]},
+    {"id": "weather_formations/tropical.size_km", "name": "How wide a tropical storm is", "unit": "km", "usual": [200, 2000]},
+    {"id": "weather_formations/cyclones.peak_wind_m_s", "name": "Strongest winds in an ordinary storm (a cyclone)", "unit": "m s-1", "usual": [10, 60]},
+    {"id": "weather_formations/cyclones.life_days", "name": "How long an ordinary storm (a cyclone) lasts", "unit": "day", "usual": [2, 15]},
+    {"id": "weather_formations/dust.global_per_year", "name": "How often a dust storm wraps a whole world", "unit": "chance each of its years", "usual": [0, 1]},
+    {"id": "weather_formations/dust.regional_per_year", "name": "How often regional dust storms blow up", "unit": "per world year", "usual": [0, 12]},
+    {"id": "weather_formations/dust.optical_depth", "name": "How thick the dust is in a dust storm", "unit": "optical depth", "usual": [0.5, 10]},
+    {"id": "weather_formations/lightning.storms_per_1e4_km2", "name": "How common thunderstorms are", "unit": "per 10,000 km2", "usual": [0.05, 5]},
+    {"id": "weather_giants/ovals.per_year", "name": "How often a giant planet makes a new great oval storm", "unit": "per year", "usual": [0.002, 1]},
+    {"id": "weather_giants/strings.per_year", "name": "How often a giant planet makes a string of small storms", "unit": "per year", "usual": [0.02, 2]},
+    {"id": "weather_giants/dark_spots.per_year", "name": "How often an ice giant makes a dark spot", "unit": "per year", "usual": [0.02, 2]},
+    {"id": "weather_giants/outbreaks.chance_per_cycle", "name": "Chance of a great storm outbreak each cycle on a giant planet", "unit": "chance", "usual": [0, 1]},
+    {"id": "weather_giants/outbreaks.duration_days", "name": "How long a great storm outbreak lasts on a giant planet", "unit": "day", "usual": [30, 1000]},
+    {"id": "weather_giants/bands.wind_gas_m_s", "name": "Wind speed of a gas giant's bands", "unit": "m s-1", "usual": [30, 600]},
+    {"id": "weather_giants/bands.wind_ice_m_s", "name": "Wind speed of an ice giant's bands", "unit": "m s-1", "usual": [50, 800]},
+    {"id": "weather_aerosols/ash.linger_days", "name": "How long volcanic ash hangs in the air", "unit": "day", "usual": [0.5, 30]},
+    {"id": "weather_aerosols/veil.cooling_k_per_tg_so2", "name": "How much an eruption's sulphur cools a world", "unit": "K per million tonnes of SO2", "usual": [0.002, 0.2]},
+    {"id": "weather_aerosols/impact.winter_k", "name": "How cold the first winter after a great impact is", "unit": "K", "usual": [0.5, 15]},
+    {"id": "weather_aerosols/impact.winter_tau", "name": "How thick the dust is after a great impact", "unit": "optical depth", "usual": [0.5, 20]}
+   ],
    "about": "The rule-based weather block (track W; weather design): circulation regimes, what condenses, climate averages for slow physics, formations by rule and drawn storm systems behind one swappable contract.",
    "weather": {
     "season_samples": 12,
