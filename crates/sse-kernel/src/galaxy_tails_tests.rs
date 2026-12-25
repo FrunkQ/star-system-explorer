@@ -67,3 +67,44 @@ fn a_pair_of_galaxies_tells_its_tails() {
         10
     );
 }
+
+/// A galaxy in universe a1 with a dwarf forming in a tail today.
+#[test]
+fn a_tail_tells_its_dwarf() {
+    let mut k = Kernel::new();
+    let pack: Value =
+        serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
+    send(&mut k, json!({"op":"load_stack","packs":[pack]}));
+    send(&mut k, json!({"op":"open_universe","id":"a1","seed":"a1"}));
+    let r = send(
+        &mut k,
+        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.0.0/halo:2","over_msun":1e8}),
+    );
+    let all = r["tails"]["meetings"].as_array().unwrap().iter();
+    let discs = all.flat_map(|m| m["discs"].as_array().unwrap());
+    let whole = discs
+        .flat_map(|d| {
+            d["dwarfs"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(move |w| (d, w))
+        })
+        .find(|(_, w)| w["torn"] == false);
+    let (disc, dwarf) = whole.expect("a dwarf still whole");
+    let path = dwarf["path"].as_array().unwrap();
+    assert_eq!(path[0][0], dwarf["from_s"]);
+    assert_eq!(path.last().unwrap()[0], dwarf["to_s"]);
+    assert!(n(&dwarf["from_s"]) > n(&disc["from_s"]));
+    let spokes = n(&disc["spokes"]) as usize;
+    let gas: f64 = dwarf["takes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let ring = n(&t[0]) as usize / spokes;
+            n(&t[2]) * n(&disc["each_msun"][ring][1])
+        })
+        .sum();
+    assert!((gas / n(&dwarf["gas_msun"]) - 1.0).abs() < 2.0e-3);
+}

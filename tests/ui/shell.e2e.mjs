@@ -256,6 +256,8 @@ try {
     // RB7: the climate's own flow, every block padlocked, given a world of this system and read as numbers.
     await flowPick.selectOption("sse.base.world-climate");
     await page.waitForFunction(() => /\d K/.test(document.querySelector(".chip.pub[data-kind='climate.world_mean_temperature'] .val")?.textContent ?? ""), null, { timeout: 30000 });
+    // The values and the padlocks are two answers, and either can land first.
+    await editor.locator(".node .padlock").first().waitFor({ timeout: 15000 });
     assert.equal(await editor.locator(".node").count(), await editor.locator(".node .padlock").count(), "every climate block is locked");
     assert.match(await editor.locator(".chip.input").first().innerText(), /from the world/);
     // CT1: the header says what starts a chain, and "Run now" runs it here. CT2: one of the GM's own, made from a block,

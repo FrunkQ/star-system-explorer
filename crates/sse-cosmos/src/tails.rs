@@ -63,6 +63,16 @@ pub struct TailParams {
     pub near_kpc: f64,
     /// The sheet's depth over the disc's scale length.
     pub depth: f64,
+    /// Tidal dwarfs: the cold gas's random speed each way, m/s, the least gas
+    /// that counts, solar masses, seconds between two looks at the sheet, a
+    /// settled clump's size over the size it fell from, and the seconds its
+    /// gas takes to fall to 1/e as stars form (2, 4 and 7 Gyr in three real
+    /// ones, Kovakkuni et al. 2023, doi:10.1093/mnras/stad2790).
+    pub gas_speed_m_s: f64,
+    pub dwarf_msun: f64,
+    pub look_s: f64,
+    pub settles: f64,
+    pub uses_gas_s: f64,
 }
 
 /// GH6 through the settings door (key `galaxy_tails`, floor base-cosmology).
@@ -81,7 +91,7 @@ impl sse_physics::Settings for TailParams {
 }
 
 /// Steps of the orbits between two dates a path may name.
-const EVERY: usize = 2;
+pub(crate) const EVERY: usize = 2;
 
 /// What a heavy member's sheet needs of it beside its orbit.
 #[derive(Clone, Debug)]
@@ -198,17 +208,17 @@ pub struct Meeting {
 }
 
 // plumbing: vectors.
-fn add(a: [f64; 3], b: [f64; 3], k: f64) -> [f64; 3] {
+pub(crate) fn add(a: [f64; 3], b: [f64; 3], k: f64) -> [f64; 3] {
     [0, 1, 2].map(|j| a[j] + k * b[j])
 }
 
 // plumbing: vectors.
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 // plumbing: vectors.
-fn far(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn far(a: [f64; 3], b: [f64; 3]) -> f64 {
     let d = add(a, b, -1.0);
     m::sqrt(dot(d, d))
 }
@@ -220,7 +230,7 @@ fn unit(a: [f64; 3]) -> [f64; 3] {
 }
 
 // plumbing: vectors.
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -235,16 +245,16 @@ fn inside(x: f64) -> f64 {
 }
 
 /// The two galaxies as a corner of a sheet feels them.
-struct Pair<'a> {
-    host: &'a Host,
-    own: &'a Own,
-    fate: &'a Fate,
-    fell_msun: f64,
+pub(crate) struct Pair<'a> {
+    pub host: &'a Host,
+    pub own: &'a Own,
+    pub fate: &'a Fate,
+    pub fell_msun: f64,
 }
 
 impl Pair<'_> {
     // plumbing: the host's own pull table, pointed at its middle.
-    fn to_host(&self, t: f64, x: [f64; 3]) -> [f64; 3] {
+    pub fn to_host(&self, t: f64, x: [f64; 3]) -> [f64; 3] {
         let r = m::sqrt(dot(x, x)).max(1.0e-6);
         let k = self.host.pull_at(t, r).0 / r;
         x.map(|c| -k * c)
@@ -255,20 +265,25 @@ impl Pair<'_> {
     // plumbing: the companion's own pull table, pointed at its middle.
     fn to_own(&self, bound: f64, d: [f64; 3]) -> [f64; 3] {
         let r = m::sqrt(dot(d, d)).max(1.0e-6);
-        let (pull, inside) = self.own.pull.pull_at(0.0, r);
-        let k = pull * (bound / inside.max(1.0)).min(1.0) / r;
+        let k = self.own_pull(bound, r) / r;
         d.map(|c| -k * c)
     }
 
+    // plumbing: its own pull table.
+    pub fn own_pull(&self, bound: f64, r: f64) -> f64 {
+        let (pull, inside) = self.own.pull.pull_at(0.0, r);
+        pull * (bound / inside.max(1.0)).min(1.0)
+    }
+
     /// Where the companion is and what it still holds.
-    fn companion(&self, t: f64) -> Motion {
+    pub fn companion(&self, t: f64) -> Motion {
         // One still whole is followed up to now; a tick may end a little after.
         let (end, how) = self.fate.ended();
         let t = if how == SURVIVES { t.min(end) } else { t };
         self.fate.motion_at(t).unwrap_or(([0.0; 3], [0.0; 3]))
     }
 
-    fn bound(&self, t: f64) -> f64 {
+    pub fn bound(&self, t: f64) -> f64 {
         let (end, how) = self.fate.ended();
         if t >= end && how != SURVIVES {
             0.0
@@ -280,7 +295,13 @@ impl Pair<'_> {
     /// The pull on a corner. The frame is the host's, which itself falls
     /// towards the companion, so the host's own corners feel the difference;
     /// the companion's path is the one `infall` gives it.
-    fn on(&self, t: f64, (at, bound): ([f64; 3], f64), x: [f64; 3], arriving: bool) -> [f64; 3] {
+    pub fn on(
+        &self,
+        t: f64,
+        (at, bound): ([f64; 3], f64),
+        x: [f64; 3],
+        arriving: bool,
+    ) -> [f64; 3] {
         let a = self.to_host(t, x);
         if bound <= 0.0 {
             return a;
@@ -367,7 +388,12 @@ fn run(
 
 /// A path told in as few rows as keep every tick between them within `near`.
 // plumbing: thinning a table.
-fn thin(at: &[Vec<Motion>], corner: usize, tick: f64, near: f64) -> Vec<(usize, Motion)> {
+pub(crate) fn thin(
+    at: &[Vec<Motion>],
+    corner: usize,
+    tick: f64,
+    near: f64,
+) -> Vec<(usize, Motion)> {
     let row = |k: usize| (tick * k as f64, at[k][corner]);
     let good = |i: usize, j: usize| {
         (i + 1..j).all(|k| far(between(row(i), row(j), tick * k as f64).0, at[k][corner].0) <= near)
@@ -691,13 +717,18 @@ impl Sheet {
 
     /// Where a corner is `tick` ticks (whole or not) after the start.
     pub fn corner(&self, c: usize, tick: f64) -> [f64; 3] {
+        self.corner_motion(c, tick).0
+    }
+
+    /// And how fast it goes there, kpc a billion years.
+    pub fn corner_motion(&self, c: usize, tick: f64) -> Motion {
         let p = &self.paths[c];
         let i = p
             .partition_point(|r| r.0 as f64 <= tick)
             .clamp(1, p.len() - 1);
         let h = self.tick_s / GYR;
         let row = |r: &(usize, Motion)| (h * r.0 as f64, r.1);
-        between(row(&p[i - 1]), row(&p[i]), h * tick).0
+        between(row(&p[i - 1]), row(&p[i]), h * tick)
     }
 
     /// Stars thrown out, solar masses.

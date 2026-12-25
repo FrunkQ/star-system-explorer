@@ -332,6 +332,26 @@ export interface TailDisc {
    * count, with between them the part still to draw of each strand in `strands` (as `galaxy_motion` names them). */
   shares?: [number, number, number, number][];
   strands?: number[];
+  /** Small galaxies that formed from its thrown gas, first to form first; left out where there are none. */
+  dwarfs?: TidalDwarf[];
+}
+
+/** GH6: a tidal dwarf, with no dark matter. It forms from the gas of cells of its sheet and goes its own way from
+ * `from_s`, past the sheet's end, until it is pulled apart (`torn`) or to now. */
+export interface TidalDwarf {
+  from_s: number;
+  to_s: number;
+  torn: boolean;
+  /** Gas and the disc's own old stars as it forms. The gas falls to 1/e in `uses_gas_s`, and what goes is new stars. */
+  gas_msun: number;
+  stars_msun: number;
+  uses_gas_s: number;
+  /** How far its gas reaches. */
+  reach_kpc: number;
+  /** Cell, and the shares of its stars and of its gas that are the dwarf's from `from_s` on: take them off the sheet. */
+  takes: [number, number, number][];
+  /** Date, place, speed; a cubic between rows, as for the sheet. */
+  path: [number, number, number, number, number, number, number][];
 }
 
 /** GH6: the tails and bridges of a galaxy's heavy companions, for all its time (kernel `galaxy_tails`): dates in whole
