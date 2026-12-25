@@ -4,7 +4,7 @@ Asked by the coordinator on 25 Nov 2026, from Alex's note that the Moon looks ve
 
 ## What changed
 
-- **Two cited blocks** in `packs/base-physics/formulas/surface.json` (new family `sse.surface`). Generator: `scripts/build-weathering-blocks.py`. Their Rust mirror is `sse-atoms/src/weathering.rs`, and test `weathering_blocks_match_their_sums` holds the two together.
+- **Two cited blocks** in `packs/base-physics/formulas/surface.json` (new family `sse.surface`). (Its generator script was removed in CR9: later blocks were added by hand and it would have wiped them.) Their Rust mirror is `sse-atoms/src/weathering.rs`, and test `weathering_blocks_match_their_sums` holds the two together.
   - `sse.surface.space_weathering`: maturity M = 1 − e^(−t (f_w w o + 1 − f_w)/τ). Here t is the exposure age, w the star's wind flux against 1 AU, o whether the wind reaches the ground, and f_w the wind's share (0.5). τ is about 300 Myr at 1 AU (Grier et al. 2001; Pieters and Noble 2016).
   - `sse.surface.weathered_reflectance`: each band's factor is the mature-over-fresh ratio raised to M. The ratios are 0.62, 0.55 and 0.48 at 650, 550 and 450 nm (Hapke 2001; Lucey and Riner 2011). The factor is exactly 1 on fresh ground.
 - **`sse-surface/src/weathering.rs`**: a world's `Weathering`, with these fields:

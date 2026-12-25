@@ -532,9 +532,10 @@ pub fn jet(
         .collect();
     let why = vec![
         format!(
-            "{:.0}% of the feed comes in through a flow that launches jets (hot {hot:.2}, thick {thick:.2}{}); a tenth of it leaves in two jets at {:.3} of light speed (the escape speed from {:.3e} m), carrying {pj:.2e} W.",
+            "{:.0}% of the feed comes in through a flow that launches jets (hot {hot:.2}, thick {thick:.2}{}); {:.0}% of it leaves in two jets at {:.3} of light speed (the escape speed from {:.3e} m), carrying {pj:.2e} W.",
             100.0 * launching / feed.rate_kg_s.max(1e-300),
             if held_off > 0.0 { ", and a disc held off by its field" } else { "" },
+            100.0 * mj / launching,
             beta,
             feed.disc.inner_m
         ),

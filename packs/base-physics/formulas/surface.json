@@ -46,12 +46,12 @@
       0.0,
       1.0
      ],
-     "description": "share of the weathering done by the star's wind at 1 AU; the rest by micrometeorites, taken as the same at any distance (Pieters and Noble 2016)"
+     "description": "share of the weathering done by the star's wind at 1 AU; the rest by micrometeorites, taken as the same at any distance (an even split is our own estimate: which of the two leads is still argued, Pieters and Noble 2016; fudge register, SW1)"
     }
    ],
    "references": [
     "Grier, J. A., McEwen, A. S., Lucey, P. G., Milazzo, M. and Strom, R. G. 2001, Journal of Geophysical Research 106, 32847: the optical maturity of the ejecta of large rayed lunar craters; bright rays fade as their soil matures, over about a billion years. doi:10.1029/1999JE001160",
-    "Pieters, C. M. and Noble, S. K. 2016, Journal of Geophysical Research: Planets 121, 1865: space weathering on airless bodies; solar wind ions and micrometeorites both make nanophase iron that darkens and reddens soil. doi:10.1002/2016JE005128"
+    "Pieters, C. M. and Noble, S. K. 2016, Journal of Geophysical Research: Planets 121, 1865: space weathering on airless bodies; solar wind ions and micrometeorites both make nanophase iron that darkens and reddens soil; which of them leads is not settled. doi:10.1002/2016JE005128"
    ],
    "shown": "M = 1 − e^(−t (f_w w o + 1 − f_w)/τ)",
    "equation": {

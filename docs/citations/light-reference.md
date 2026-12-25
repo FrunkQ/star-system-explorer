@@ -201,7 +201,7 @@ How rows are counted: Proxima is counted unverified (its radius is verified, but
 |---|---|---|---|---|
 | `sse.outflow.giant_mass_loss` | Schröder, K.-P. and Cuntz, M. 2005, ApJ 630, L73. doi:10.1086/491579 | Ṁ = 8e-14 L R / M (T/4000 K)^3.5 (1 + g☉/(4300 g)) M☉/yr | textbook | Equation 4 as widely quoted; not re-fetched 24 Nov. |
 | `sse.outflow.dust_shell` | Höfner, S. and Olofsson, H. 2018, A&ARv 26, 1. doi:10.1007/s00159-017-0106-5 | R_c = (R/2)(T/T_c)^((4+p)/2), condensation near 1000 to 1500 K, winds 5 to 30 km/s | textbook | Review; values as quoted. |
-| `sse.outflow.young_jet` | Hartigan, P., Edwards, S. and Ghandour, L. 1995, ApJ 452, 736. doi:10.1086/176343; Bally, J. 2016, ARA&A 54, 491. doi:10.1146/annurev-astro-081915-023341 | jets carry about 0.1 of the accretion; speeds near the escape speed at launch, a few hundred km/s; knots from episodic accretion | textbook | As quoted in the reviews. |
+| `sse.outflow.jet` | Nisini, B. et al. 2018, A&A 609, A87. doi:10.1051/0004-6361/201730834; Hartigan, P., Edwards, S. and Ghandour, L. 1995, ApJ 452, 736. doi:10.1086/176344; Bally, J. 2016, ARA&A 54, 491. doi:10.1146/annurev-astro-081915-023341 | both jets carry 0.07 of the accretion on average where seen (Hartigan 1995: about 0.01, with accretion rates since found too high); speeds near the escape speed at launch, a few hundred km/s; knots from episodic accretion | textbook | As quoted in the reviews. |
 
 ## VP-L4: rainbows and halos (added 24 Nov 2026)
 
