@@ -35,6 +35,7 @@
   import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
+  import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
@@ -446,6 +447,8 @@
   let clipTiles: SurfaceTile[] = [];
   /** What this world's plants look like (VG4), where anything lives on its land. */
   let clipLiving: LivingLook | null = null;
+  /** How thick the kernel says they are set to grow, as this screen last read it ("" as grown). */
+  let growthRead = $state("");
   let clip: GroundClipmap | null = null;
   let clipTier: ClipmapTier | null = null;
   let groundSays = $state("");
@@ -562,23 +565,40 @@
     }
     return "the kernel would not give tiles at any level asked";
   }
-  async function land(arrive?: Arrive) {
-    if (!site || !world || !tiles) return;
-    phase = "loading";
-    groundFailed = null;
+  /** The kernel's ground round the site, near, middle and far, or why it could not be read. */
+  async function readAround(): Promise<{ n2: Patch; mid: Patch | null; b: Patch } | string> {
+    if (!site || !world || !tiles) return "no site";
     const spacing0 = tiles[0]!.spacing_m;
     const fine = levelFor(spacing0, 100);
     // The near ground on a grid at the kernel's own spacing; the middle ground two levels coarser and the far ground
     // four.
     const n2 = await readGround(fine, NEAR_HALF, (sp) => Math.min(321, Math.round((2 * NEAR_HALF) / sp) + 1));
-    if (typeof n2 === "string") return void ((groundFailed = n2), (phase = "choose"));
+    if (typeof n2 === "string") return n2;
     const [m2, b] = await Promise.all([readGround(Math.max(0, n2.level - 2), MID_HALF, (sp) => Math.min(257, Math.round((2 * MID_HALF) / sp) + 1)), readGround(Math.max(0, n2.level - 4), FAR_HALF, () => 161)]);
-    if (typeof b === "string") return void ((groundFailed = b), (phase = "choose"));
-    // The baked ground's own tiles: the near level over the largest tier's level 0 and the walk beyond it.
+    if (typeof b === "string") return b;
+    // The middle ground only where it is finer than the far (a world whose floor stops it reads the far's level).
+    return { n2, b, mid: typeof m2 !== "string" && m2.step_m < b.step_m / 2 ? m2 : null };
+  }
+  /** The baked ground's own tiles: the near level over the largest tier's level 0 and the walk beyond it. */
+  async function readClip(n2: Patch): Promise<{ tiles: SurfaceTile[]; look: LivingLook | null }> {
     const clipHalf = ((CLIPMAP_TIERS.ultra.n - 1) / 2) * n2.spacing_m + WALK_HALF + 2 * n2.spacing_m;
+    let got = { tiles: [] as SurfaceTile[], look: null as LivingLook | null };
+    await readGround(n2.level, clipHalf, () => 3, (tiles, look) => (got = { tiles, look }));
+    return got;
+  }
+  async function land(arrive?: Arrive) {
+    if (!site || !world || !tiles) return;
+    phase = "loading";
+    groundFailed = null;
+    const got = await readAround();
+    if (typeof got === "string") return void ((groundFailed = got), (phase = "choose"));
+    const { n2, b } = got;
     clipTiles = [];
     const finish = async () => {
-      await readGround(n2.level, clipHalf, () => 3, (laid, look) => ((clipTiles = laid), (clipLiving = look)));
+      const ground = await readClip(n2);
+      clipTiles = ground.tiles;
+      clipLiving = ground.look;
+      growthRead = ground.look?.growth?.id ?? "";
       const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site!.lat, lon_deg: site!.lon, radius_km: 25 }) : null;
       return { openings: cv && cv.ok ? caveOpenings(cv.caves) : [], survey: cv && cv.ok ? (cv.caves as unknown) : null };
     };
@@ -602,8 +622,7 @@
     }
     near = n2;
     far = b;
-    // The middle ground only where it is finer than the far (a world whose floor stops it reads the far's level).
-    mid = typeof m2 !== "string" && m2.step_m < b.step_m / 2 ? m2 : null;
+    mid = got.mid;
     built = false;
     groundChar = null;
     walk = { x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 };
@@ -618,6 +637,93 @@
       return;
     }
     phase = plan && track.length ? "flying" : "down";
+  }
+  // ── The world's plants, set by hand (VG7) ──────────────────────────────────────────────────
+  /** What the world's record sets its plants to; the kernel draws them so for every screen and from every height. */
+  let plantsSet = $state({ growth: "", shapes: "" });
+  /** Something grows on this world's land, so there is something to set. */
+  const planted = $derived(!!tiles?.some((t) => t.plants_rgba));
+  let plantsBusy = $state(false);
+  /** A press shows at once, while the kernel writes it down and reads the ground again. */
+  let plantsAsked = $state<{ growth: string; shapes: string } | null>(null);
+  const plantsShown = $derived(plantsAsked ?? plantsSet);
+  let plantsFailed = $state<string | null>(null);
+  /** The world and the setting its ground was last read with. */
+  let plantsRead = "";
+  const plantsKey = $derived(watching ? (show?.plants ?? "|") : `${plantsSet.growth}|${plantsSet.shapes}`);
+  // The record is what counts, so an Undo, or a change made on another screen, shows here as a press does.
+  $effect(() => {
+    if (watching || !ctx) return;
+    void ctx.workspace.revision;
+    const sub = subject;
+    const sys = system;
+    if (!tiles || !sub) return;
+    void ctx.session.resolvedSystem(sys).then((rs) => {
+      if (!rs.ok || subject?.address !== sub.address) return;
+      const f = (rs.result.facts as Record<string, Record<string, Json>>)[sub.address] ?? {};
+      const said = (k: string) => (typeof f[k] === "string" ? (f[k] as string) : "");
+      const next = { growth: said(PLANT_FACTS.growth), shapes: said(PLANT_FACTS.shapes) };
+      if (next.growth !== plantsSet.growth || next.shapes !== plantsSet.shapes) plantsSet = next;
+    });
+  });
+  // The ground is laid again with what grows on it now: the globe's tiles, and round the site where anybody stands.
+  $effect(() => {
+    const key = `${subjectKey}\n${plantsKey}`;
+    if (!tiles || !world) return;
+    untrack(() => {
+      const [had, now] = [plantsRead, key];
+      if (had === now) return;
+      plantsRead = now;
+      // A world just opened was read as its record has it.
+      if (had.startsWith(`${subjectKey}\n`)) void replant();
+    });
+  });
+  let plantRun = 0;
+  async function replant() {
+    const sub = subject;
+    if (!sub || !tiles || !reads) return;
+    const run = ++plantRun;
+    const g = gen;
+    plantsBusy = true;
+    const laid = await grown(reads, system, sub.address, tiles);
+    if (g !== gen) return void (plantsBusy = false);
+    if (run !== plantRun) return;
+    tiles = laid;
+    const at = site;
+    if (near && at) {
+      const got = await readAround();
+      const ground = typeof got === "string" ? null : await readClip(got.n2);
+      if (run === plantRun && g === gen && at === site && near && typeof got !== "string" && ground) {
+        near = got.n2;
+        mid = got.mid;
+        far = got.b;
+        clipTiles = ground.tiles;
+        clipLiving = ground.look;
+      growthRead = ground.look?.growth?.id ?? "";
+        built = false;
+        groundStage?.invalidate();
+      }
+    }
+    if (run === plantRun) plantsBusy = false;
+  }
+  /** Why the plants cannot be set just now: a change here goes into the campaign, and the ground is drawn from it alone, never from a what-if. */
+  const plantsHeld = $derived(watching ? null : ctx!.workspace.branch ? "Keep or throw away the what-if to change these." : deskTries(ctx!.workspace.desk) ? "Change these on Edit or Play." : null);
+  async function setPlants(field: keyof typeof PLANT_FACTS, value: string) {
+    if (!ctx || !subject || !mayMark || plantsHeld || plantsShown[field] === value) return;
+    plantsAsked = { ...plantsShown, [field]: value };
+    const asked = plantsAsked;
+    // The one way a view changes something, so the Undo button takes it back.
+    const says = (v: string) => (field === "growth" ? (PLANT_GROWTHS.find((g) => g.id === v)?.label ?? "As grown") : plantShapesOf(v).map((s) => PLANT_SHAPES.find((x) => x.id === s)!.label).join(", ") || "This world's own");
+    const was = plantsSet[field];
+    const r = await commitEdit(ctx.session, ctx.workspace, { address: subject.address, field: PLANT_FACTS[field], value, display: says(value), before: { value: was || null, display: says(was) } });
+    plantsFailed = r.status === "applied" ? null : r.status === "refused" ? r.reason : r.status === "error" ? r.message : "The change waits for the game master's screen.";
+    if (r.status === "applied") plantsSet = { ...plantsSet, [field]: value };
+    // The last press answered: the record speaks again.
+    if (plantsAsked === asked) plantsAsked = null;
+  }
+  function flipShape(id: string) {
+    const on = plantShapesOf(plantsShown.shapes);
+    void setPlants("shapes", PLANT_SHAPES.map((s) => s.id).filter((s) => (s === id ? !on.includes(id) : on.includes(s))).join(","));
   }
   function skip() {
     toGround();
@@ -1450,6 +1556,7 @@
       hour_deg: Math.round(sunHour * 100) / 100,
       decl_deg: Math.round(sunDecl * 100) / 100,
       look,
+      ...(plantsKey !== "|" ? { plants: plantsKey } : {}),
       world: { ...world, air: world.air ? { ...world.air, unknown_gases: [...world.air.unknown_gases] } : null },
       ...(ownModel ? { ship_model: ownModel } : {}),
     };
@@ -1471,7 +1578,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel, siteWeather, weatherAll];
+    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel, siteWeather, weatherAll, plantsKey];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -1974,6 +2081,18 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
+{#snippet plantControls()}
+  <h4>Plants</h4>
+  <span class="time-presets" role="group" aria-label="How thickly plants grow">
+    {#each PLANT_GROWTHS as g (g.id)}<button type="button" aria-pressed={(PLANT_GROWTHS.some((x) => x.id === plantsShown.growth) ? plantsShown.growth : "") === g.id} disabled={!!plantsHeld} onclick={() => setPlants("growth", g.id)} data-plant-growth={g.id || "as-grown"}>{g.label}</button>{/each}
+  </span>
+  <span class="time-presets shapes" role="group" aria-label="What shapes plants take">
+    <button type="button" aria-pressed={!plantShapesOf(plantsShown.shapes).length} disabled={!!plantsHeld} onclick={() => setPlants("shapes", "")} title="The shapes this world's own gravity, air and light give" data-plant-shape="own">This world's own</button>
+    {#each PLANT_SHAPES as s (s.id)}<button type="button" aria-pressed={plantShapesOf(plantsShown.shapes).includes(s.id)} disabled={!!plantsHeld} onclick={() => flipShape(s.id)} data-plant-shape={s.id}>{s.label}</button>{/each}
+  </span>
+  {#if plantsHeld}<p class="quiet" data-plants-held>{plantsHeld}</p>{:else if plantsFailed}<p class="quiet">{plantsFailed}</p>{:else if plantsBusy || plantsAsked}<p class="quiet" data-plants-busy>Growing…</p>{/if}
+{/snippet}
+
 {#snippet siteCard()}
   {#if !framed}<h3>{watching ? `Landing on ${subject?.label}` : `Where to land on ${subject?.label}`}</h3>{/if}
   {#if choosing}
@@ -2034,7 +2153,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
+<section class="surface" class:framed bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -2135,6 +2254,7 @@
         {@render siteCard()}
         {#if grounded}
           {#if !watching}<section class="times" data-times>{@render hourControls()}</section>{/if}
+          {#if mayMark && planted}<section class="times" data-plants>{@render plantControls()}</section>{/if}
           {@render groundNote()}
         {/if}
       </InfoPanel>
@@ -2412,6 +2532,9 @@
   .time-presets {
     display: inline-flex;
     gap: 2px;
+  }
+  .time-presets.shapes {
+    flex-wrap: wrap;
   }
   .time-presets button[aria-pressed="true"] {
     background: var(--sse-ink);

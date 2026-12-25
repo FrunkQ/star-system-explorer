@@ -32,9 +32,13 @@ const STEEP_TALL = 1;
 const STEEP_LOW = 1.7;
 /** Kept clear round the site a lander stands on, m. */
 const CLEAR_M = 9;
-/** The share of the low cover's ground that bushes take, and how often a fungus stands on a tuft-sized patch of good ground (fudge register, VG5-storeys). */
+/** The share of the low cover's ground that bushes take where a world is not set thicker, and how often a fungus stands on a tuft-sized patch of good ground (fudge register, VG5-storeys). */
 const BUSH_SHARE = 0.16;
 const FUNGAL_SHARE = 0.03;
+/** Set to grow thicker, a low plant or a bush is made bigger only up to this width, m, so the eye still stands over the first and among the second (fudge register, VG7-thick-growth). */
+const LEAF_TO_M = { ground: 1.3, bush: 3 } as const;
+/** And those whose crowns would hold the eye part round it, this much clear, m: a jungle is walked through, not worn. */
+const PART_M = 0.8;
 /** How wide the groves of the world's second lineage are, m, and how strongly they gather (fudge register, VG5-storeys). */
 const GROVE_M = 90;
 const GROVE_PULL = 7;
@@ -110,11 +114,14 @@ export class PlantLife {
   readonly storeys: Record<Storey, { k: PlantKind; at: number }[]>;
   /** Cell levels of each storey on this ground's spacing. */
   readonly level: Record<Storey, number>;
+  /** How the low plants are packed: `leaf` times bigger, `apart` times as far apart, bushes on this share of the low cover. */
+  readonly growth: { leaf: number; apart: number; bushes: number };
   /** The tallest tall plant here, m. */
   readonly top_m: number;
 
   constructor(look: LivingLook, spacing_m: number) {
     this.look = look;
+    this.growth = look.growth ?? { leaf: 1, apart: 1, bushes: BUSH_SHARE };
     const of = (s: Storey) => look.kinds.map((k, at) => ({ k, at })).filter((x) => x.k.part === PARTS[s] && kindRgb(look, x.k));
     this.storeys = { tall: of("tall"), bush: of("bush"), ground: of("ground"), fungal: of("fungal") };
     const wide = (s: Storey) => {
@@ -125,11 +132,16 @@ export class PlantLife {
     this.level = {
       // Half a crown apart: a cell a crown and a half of its own area can close all but the last few per cent.
       tall: cellLevel(spacing_m, Math.max(1.5, 0.55 * wide("tall"))),
-      bush: cellLevel(spacing_m, Math.max(1.2, 0.9 * wide("bush"))),
-      ground: cellLevel(spacing_m, 0.42),
+      bush: cellLevel(spacing_m, Math.max(1.2, 0.9 * this.growth.apart * wide("bush"))),
+      ground: cellLevel(spacing_m, 0.42 * this.growth.apart),
       fungal: cellLevel(spacing_m, 1.6),
     };
   }
+}
+
+/** How many times bigger a kind stands in a growth set thicker than its world feeds. */
+function bigger(life: PlantLife, storey: "bush" | "ground", k: PlantKind): number {
+  return Math.min(life.growth.leaf, Math.max(1, LEAF_TO_M[storey] / Math.max(1e-3, k.height_m * k.width)));
 }
 
 /** The kind that takes a cell: drawn by weight at its moisture, the second lineage gathered in groves. */
@@ -177,10 +189,10 @@ export function plantOfCell(life: PlantLife, seed: number, face: number, storey:
     h = g.canopy_m * k.height * (0.55 + 0.6 * Math.sqrt(size));
     share = g.closure;
   } else if (storey === "bush") {
-    h = k.height_m * (0.5 + 0.7 * size);
-    share = BUSH_SHARE * g.low;
+    h = k.height_m * bigger(life, storey, k) * (0.5 + 0.7 * size);
+    share = life.growth.bushes * g.low;
   } else if (storey === "ground") {
-    h = k.height_m * (0.6 + 0.6 * size) * (0.45 + 0.55 * Math.sqrt(g.low));
+    h = k.height_m * bigger(life, storey, k) * (0.6 + 0.6 * size) * (0.45 + 0.55 * Math.sqrt(g.low));
     share = g.low;
   } else {
     // Rotters want something to rot, and damp.
@@ -192,7 +204,8 @@ export function plantOfCell(life: PlantLife, seed: number, face: number, storey:
   const want = storey === "ground" || storey === "fungal" ? share : cellChance(share, (Math.PI / 4) * w * w, cell);
   if (unit24(h0) >= want) return null;
   // A tuft spreads to meet its neighbours: a meadow is closed by many small plants, one of which stands for its patch.
-  if (storey === "ground" && !k.form.includes("rosette")) w = Math.max(w, cell * (0.9 + 0.5 * size));
+  const set = life.look.growth;
+  if (storey === "ground" && (set || !k.form.includes("rosette"))) w = Math.max(w, cell * ((set ? 1.5 : 0.9) + 0.5 * size));
   if (storey === "tall" || storey === "bush") w *= Math.min(1.5, Math.max(1, Math.sqrt(want))) / Math.sqrt(keep);
   const a = unit24(mix32((h0 ^ 6) >>> 0)) * 2 * Math.PI;
   return { kind: got.at, px, py, h, w, cos: Math.cos(a), sin: Math.sin(a), own: unit24(mix32((h0 ^ 8) >>> 0)), rank };
@@ -316,7 +329,10 @@ export class PlantField {
       for (let a = -R; a <= R; a++) {
         if (a * a + b * b > r * r) continue;
         const p = this.stand(plantOfCell(this.life, m.s.seed, m.face, storey, i0 + a, j0 + b, m.s.spacing_m, this.growth), storey);
-        if (p) out.push({ p, d: Math.hypot(p.x - eye_x, p.y - eye_y) });
+        if (!p) continue;
+        const d = Math.hypot(p.x - eye_x, p.y - eye_y);
+        if (this.life.look.growth && storey === "bush" && d < p.w / 2 + PART_M) continue;
+        out.push({ p, d });
       }
     out.sort((a, b) => a.d - b.d);
     return out.slice(0, cap).map((x) => x.p);

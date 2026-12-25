@@ -36,6 +36,7 @@
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
+use std::collections::BTreeMap;
 
 /// Settings (`provides.other.life_plants`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -65,6 +66,9 @@ pub struct PlantParams {
     pub strange_spread: f64,
     /// How many body plans a world's strange kinds share.
     pub strange_plans: u32,
+    /// The thicker growths a world may be set to, by name.
+    #[serde(default)]
+    pub growths: BTreeMap<String, Growth>,
     #[serde(default)]
     pub sources: Vec<String>,
 }
@@ -79,6 +83,62 @@ impl PlantParams {
         serde_json::to_value(v)
             .and_then(serde_json::from_value)
             .map_err(|e| format!("life_plants: {e}"))
+    }
+}
+
+/// How a world set to grow thicker than its climate feeds is packed (VG7;
+/// Alex, 25 Dec 2026: "SUPER dense", "not see the ground", "maybe larger
+/// leaves"). A maker's choice, not physics (fudge VG7-thick-growth).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Growth {
+    /// Stands laid over each other: cover c becomes 1 - (1 - c)^stands, so
+    /// bare ground stays bare and nothing passes a full cover.
+    pub stands: u32,
+    /// How many times bigger the low plants are, and how many times as far
+    /// apart.
+    pub leaf: f64,
+    pub apart: f64,
+    /// Share of the low cover's ground its bushes take.
+    pub bushes: f64,
+    /// Share of their light the plants leave on the ground under them.
+    pub floor: f64,
+    /// What is left of the share of thin blades, which hide little.
+    pub blades: f64,
+}
+
+impl Growth {
+    /// Cover `c` under this many stands.
+    pub fn over(&self, c: f64) -> f64 {
+        1.0 - (0..self.stands).fold(1.0, |open, _| open * (1.0 - c.clamp(0.0, 1.0)))
+    }
+}
+
+/// What a world's record says of its plants, over what its physics would
+/// give (Alex, 25 Dec 2026: "let the player tune the vegetation type there").
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Chosen {
+    /// `life.plants.growth`: one of the settings' `growths`.
+    pub growth: Option<String>,
+    /// `life.plants.shapes`: `branches` and `PLANS`, by commas.
+    pub shapes: Option<String>,
+}
+
+impl Chosen {
+    pub fn growth_in<'a>(&self, p: &'a PlantParams) -> Option<(&str, &'a Growth)> {
+        let id = self.growth.as_deref()?;
+        Some((id, p.growths.get(id)?))
+    }
+
+    /// The body plans named, in the order named, once each; `branches` too.
+    fn plans(&self) -> Vec<&'static str> {
+        let mut out = vec![];
+        for s in self.shapes.as_deref().unwrap_or("").split(',') {
+            let known = PLANS.iter().chain([&"branches"]).find(|p| **p == s.trim());
+            if let Some(p) = known.filter(|p| !out.contains(*p)) {
+                out.push(*p);
+            }
+        }
+        out
     }
 }
 
@@ -189,6 +249,7 @@ pub fn stem_m(w: &PlantWorld, h: f64, width_m: f64, depth_m: f64) -> Result<f64,
 pub fn kinds(
     p: &PlantParams,
     w: &PlantWorld,
+    chosen: &Chosen,
     seed: Seed,
     body: &Address,
 ) -> Result<Vec<PlantKind>, String> {
@@ -210,7 +271,7 @@ pub fn kinds(
     // The share of kinds that are strange, and what this world's share: a few
     // plans, and a symmetry for each lineage.
     let from = p.strange_from.clamp(0.0, 0.99);
-    let strange = ((unlike_earth(w)? - from) / (1.0 - from)).clamp(0.0, 1.0);
+    let mut strange = ((unlike_earth(w)? - from) / (1.0 - from)).clamp(0.0, 1.0);
     let theme = |k: u64| d.unit(7 * 4096 + k);
     let mut plans = PLANS.to_vec();
     for k in 0..plans.len() - 1 {
@@ -219,6 +280,16 @@ pub fn kinds(
         plans.swap(k, j);
     }
     plans.truncate(p.strange_plans.clamp(1, PLANS.len() as u32) as usize);
+    // Shapes named for this world take the place of its own, evenly.
+    let named = chosen.plans();
+    if !named.is_empty() {
+        let odd: Vec<_> = named.iter().copied().filter(|s| *s != "branches").collect();
+        strange = odd.len() as f64 / named.len() as f64;
+        if !odd.is_empty() {
+            plans = odd;
+        }
+    }
+    let blades = chosen.growth_in(p).map_or(1.0, |(_, g)| g.blades);
     let folds = [theme(20), theme(21)].map(|u| 3 + (u * u * 6.0) as u32);
     let mut out = vec![];
     let parts = [
@@ -365,6 +436,9 @@ pub fn kinds(
                 _ => 1.0,
             };
             k.form = form(&k).into();
+            if k.form == "blades" {
+                k.share *= blades;
+            }
             out.push(k);
         }
     }
