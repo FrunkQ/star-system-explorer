@@ -671,7 +671,14 @@ impl<'a> Stars<'a> {
 
     /// GH4: the remains' systems per pc³ at a point of the grid.
     pub(crate) fn remains_density_at(&self, g: [f64; 3], t0: f64) -> f64 {
-        self.remains_weights_at(g, t0).iter().map(|w| w.1).sum()
+        if !self.has_remains() {
+            return 0.0;
+        }
+        let [x, y, z] = self.from_grid(g, t0);
+        let key = [x, y, z, t0, self.env.params.mean_star_msun];
+        self.env.remains.kept(key, || {
+            self.remains_weights_at(g, t0).iter().map(|w| w.1).sum()
+        })
     }
 
     /// GH4: the earliest birth any component holds (every remains history

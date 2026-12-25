@@ -45,6 +45,10 @@ pub struct GlowSettings {
     /// One eighth of the map (0 to 7, default all): that run of the pixels
     /// in RING order, so a long read can be asked in eight short ones.
     pub part: Option<u8>,
+    /// The most of a pixel's light that torn galaxies' thinnest streams may
+    /// be left out for, as a share (0: every one is read). A sight line
+    /// passes thousands of them, nearly all far too faint to see.
+    pub leave_out: f64,
 }
 
 impl Default for GlowSettings {
@@ -56,6 +60,7 @@ impl Default for GlowSettings {
             far_pc: 30_000.0,
             mix_bin_kpc: 0.25,
             part: None,
+            leave_out: 1.0e-2,
         }
     }
 }
@@ -337,13 +342,6 @@ pub fn glow(
             let da = gas * m::pow(10.0, feh) * ds / sky.gas_per_av_msun_pc2;
             let a_mid = a_v + 0.5 * da;
             a_v += da;
-            // GH4: the remains of torn-apart galaxies glow too (with the
-            // disc's light mix at that radius: fudge F49).
-            let dens = st.env.systems_pc3(place)
-                + st.env.remains_pc3(place) / st.env.params.mean_star_msun;
-            if dens <= 0.0 {
-                continue;
-            }
             let bin = m::round(place.r_kpc / set.mix_bin_kpc) as i64;
             let mut cache = mixes.borrow_mut();
             let mix = cache.entry(bin).or_insert_with(|| {
@@ -352,16 +350,39 @@ pub fn glow(
             });
             // Faintest absolute magnitude still drawn at this distance.
             let m_star = limit_mag - 5.0 * m::log10(s / 10.0) - a_mid * lim_ext;
+            // What one star per pc³ along this step adds, per band.
+            let mut each = vec![0.0; bands.len()];
             for (c, cl) in mix.classes.iter().enumerate() {
                 let from = if s > radii[c] {
                     0
                 } else {
                     cl.abs_mag.partition_point(|x| *x <= m_star)
                 };
-                for (b, acc) in sum.iter_mut().enumerate() {
-                    let tau = a_mid * band_ext[b] / MAG_PER_TAU;
-                    *acc += dens * ds * cl.faint[b][from] * m::exp(-tau);
+                for (b, e) in each.iter_mut().enumerate() {
+                    *e += cl.faint[b][from];
                 }
+            }
+            for (b, e) in each.iter_mut().enumerate() {
+                *e *= ds * m::exp(-a_mid * band_ext[b] / MAG_PER_TAU);
+            }
+            let disc = st.env.systems_pc3(place);
+            for (acc, e) in sum.iter_mut().zip(&each) {
+                *acc += disc * e;
+            }
+            // GH4: the remains of torn-apart galaxies glow too (with the
+            // disc's light mix at that radius: fudge F49), short by at most
+            // this step's part of `leave_out` of the light so far.
+            let spare = sum
+                .iter()
+                .zip(&each)
+                .map(|(acc, e)| if *e > 0.0 { acc / e } else { 0.0 })
+                .fold(f64::INFINITY, f64::min)
+                * set.leave_out
+                / n as f64;
+            let star = st.env.params.mean_star_msun;
+            let remains = st.env.remains_pc3_within(place, spare * star) / star;
+            for (acc, e) in sum.iter_mut().zip(&each) {
+                *acc += remains * e;
             }
         }
         for (b, acc) in sum.iter().enumerate() {
