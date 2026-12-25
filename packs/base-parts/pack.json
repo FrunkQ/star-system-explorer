@@ -7069,6 +7069,1562 @@
       }
      },
      {
+      "id": "room-cell",
+      "name": "room module, 1 cell",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 51.84,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 1.8,
+       "span_m": 3.6,
+       "look": "room",
+       "cell_m": 3.6
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-passage-2",
+      "name": "passage module, 2 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 103.68,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 1.8,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-passage-3",
+      "name": "passage module, 3 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 155.52,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 1.8,
+       "span_m": 10.8,
+       "look": "room",
+       "cell_m": 3.6
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-airlock",
+      "name": "airlock passage, 3 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 155.52,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 1.8,
+       "span_m": 10.8,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "door"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-hall-3x3",
+      "name": "hall module, 3 by 3 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 466.56,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         5.4,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -5.4,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 5.4,
+       "span_m": 10.8,
+       "look": "room",
+       "cell_m": 3.6
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-hall-3x4",
+      "name": "hall module, 3 by 4 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 622.08,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         5.4,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -5.4,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 5.4,
+       "span_m": 14.4,
+       "look": "room",
+       "cell_m": 3.6
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-garage",
+      "name": "garage module, 3 by 3 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 466.56,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         5.4,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -5.4,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 5.4,
+       "span_m": 10.8,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "gate"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-bay-end",
+      "name": "round-ended module, 2 by 2 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 185.110082,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 3.6,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 1
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-rotunda",
+      "name": "round module, 3 cells across",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 366.435367,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         5.4,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -5.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -5.4,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 5.4,
+       "span_m": 10.8,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-loft",
+      "name": "raised roof, 2 by 2 cells",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 57.024,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its floor times its height"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         1.1,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0.55,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0.55,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0.55,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0.55,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.1,
+       "radius_m": 3.6,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
       "id": "pad-light",
       "name": "pad edge light",
       "kind": "light",
@@ -7079,7 +8635,7 @@
         "unit": "lm",
         "src": "authored",
         "mark": "authored",
-        "why": "a low all-round marker lamp at a pad's edge, a starting value for play"
+        "why": "a low all-round marker lamp at a pad's edge, flashing once a second, a starting value for play"
        },
        "beam_deg": {
         "v": 180.0,
@@ -7101,7 +8657,8 @@
        "flux_lm": 400.0,
        "beam_deg": 180.0,
        "efficacy_lm_w": 130.0,
-       "colour_k": 2200.0
+       "colour_k": 2200.0,
+       "flash_s": 1.0
       },
       "points": [
        {
@@ -7127,6 +8684,75 @@
        "hint": "lathe",
        "length_m": 0.3,
        "radius_m": 0.12
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its lamp, optics and the power it draws"
+      ]
+     },
+     {
+      "id": "area-light",
+      "name": "area light",
+      "kind": "light",
+      "alone": false,
+      "figures": {
+       "flux_lm": {
+        "v": 400000.0,
+        "unit": "lm",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a site lighting tower's whole head, all round (about 3 kW drawn), a starting value for play"
+       },
+       "beam_deg": {
+        "v": 180.0,
+        "unit": "deg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the beam's half-angle; 180 shines all round"
+       },
+       "efficacy_lm_w": {
+        "v": 130.0,
+        "unit": "lm W-1",
+        "src": "authored",
+        "mark": "authored",
+        "check": "unverified",
+        "why": "a white LED's light per watt drawn, about 2020 (from memory, unverified)"
+       }
+      },
+      "light": {
+       "flux_lm": 400000.0,
+       "beam_deg": 180.0,
+       "efficacy_lm_w": 130.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         -0.4
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.8,
+       "radius_m": 0.4
       },
       "scale": {
        "law": "fixed",
@@ -9279,6 +10905,248 @@
     },
     {
      "format": "sse.design/1",
+     "id": "modular-base",
+     "name": "Modular base",
+     "class": "site",
+     "about": "Prefabricated rooms on legs, joined into one base: an airlock, halls, round-ended modules and a garage",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Modular base",
+       "crew": 24,
+       "parts": [
+        {
+         "key": "hub",
+         "part": "room-hall-3x3",
+         "paint": "#C98A35"
+        },
+        {
+         "key": "airlock",
+         "part": "room-airlock",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 180.0,
+         "out_m": 3.6,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "spine-west",
+         "part": "room-passage-3",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 315.0,
+         "out_m": 2.982337649,
+         "turn_deg": 90,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "spine-middle",
+         "part": "room-cell",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 0.0,
+         "out_m": 0.0,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "spine-east",
+         "part": "room-passage-3",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 45.0,
+         "out_m": 2.982337649,
+         "turn_deg": 90,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "garage",
+         "part": "room-garage",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 323.130102354,
+         "out_m": 7.2,
+         "turn_deg": 90,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "west-end",
+         "part": "room-bay-end",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 288.434948823,
+         "out_m": 8.076299365,
+         "turn_deg": 270,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "quarters-way",
+         "part": "room-passage-2",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 279.462322208,
+         "out_m": 3.748972555,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "quarters",
+         "part": "room-hall-3x4",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 237.994616792,
+         "out_m": 6.181166038,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "rotunda-way",
+         "part": "room-cell",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 18.434948823,
+         "out_m": 4.184199577,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "rotunda",
+         "part": "room-rotunda",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 11.650299438,
+         "out_m": 7.027271244,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "east-hall",
+         "part": "room-hall-3x4",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 63.434948823,
+         "out_m": 9.324611797,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "south-way",
+         "part": "room-cell",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 116.565051177,
+         "out_m": 0.849844719,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "south-end",
+         "part": "room-bay-end",
+         "on": "hub",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 113.198590514,
+         "out_m": 4.708391591,
+         "turn_deg": 90,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "hub-loft",
+         "part": "room-loft",
+         "on": "hub",
+         "place": "front",
+         "paint": "#8E9291"
+        },
+        {
+         "key": "quarters-loft",
+         "part": "room-loft",
+         "on": "quarters",
+         "place": "front",
+         "paint": "#8E9291"
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "on": "hub-loft",
+         "place": "front",
+         "length_m": 7.0,
+         "radius_m": 0.2
+        },
+        {
+         "key": "beacon",
+         "part": "beacon",
+         "on": "mast",
+         "place": "front"
+        },
+        {
+         "key": "dish",
+         "part": "dish",
+         "on": "quarters-loft",
+         "place": "front"
+        },
+        {
+         "key": "door-lamp",
+         "part": "floodlight",
+         "on": "airlock",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.92,
+         "out_m": 3.7
+        },
+        {
+         "key": "gate-lamp",
+         "part": "floodlight",
+         "on": "garage",
+         "place": "hull",
+         "clock_deg": 270,
+         "along": 0.92
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "light-tower",
+     "name": "Light tower",
+     "class": "site",
+     "about": "A tall mast on a small slab with one great lamp that lights the ground all round it",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Light tower",
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 1.5,
+         "paint": "#55585A"
+        },
+        {
+         "key": "mast",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 0.3
+        },
+        {
+         "key": "lamp",
+         "part": "area-light",
+         "on": "mast",
+         "place": "front"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "air-plant",
      "name": "Air plant",
      "class": "site",
@@ -9668,7 +11536,7 @@
     {
      "id": "landing-base",
      "name": "Landing base",
-     "about": "A landing pad, the base it serves and an air plant beyond them",
+     "about": "A lit landing pad, the base it serves, light towers round them and an air plant beyond",
      "things": [
       {
        "design": "landing-pad",
@@ -9677,16 +11545,40 @@
        "north_m": 0
       },
       {
-       "design": "ground-base",
+       "design": "modular-base",
        "name": "base",
-       "east_m": 70,
-       "north_m": 45
+       "east_m": 95,
+       "north_m": 150
       },
       {
        "design": "air-plant",
        "name": "air plant",
        "east_m": -60,
        "north_m": 190
+      },
+      {
+       "design": "light-tower",
+       "name": "north light",
+       "east_m": 6,
+       "north_m": 17
+      },
+      {
+       "design": "light-tower",
+       "name": "track light",
+       "east_m": 52.6,
+       "north_m": 62.2
+      },
+      {
+       "design": "light-tower",
+       "name": "door light",
+       "east_m": 109,
+       "north_m": 124
+      },
+      {
+       "design": "light-tower",
+       "name": "garage light",
+       "east_m": 65,
+       "north_m": 152
       }
      ]
     }

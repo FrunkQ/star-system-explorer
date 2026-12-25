@@ -119,9 +119,9 @@ export function toSI(x: SolValue, what = "a value"): number {
  * Units the kernel holds a fact in as it is, though they are not SI: surface water in Earth oceans, and a gas named by
  * its substance id on the master data sheet (text), a motion model named by its table id (text, RW17), and a world's
  * measured heights named by their id in packs/base-sol/ground/ground.json (text, L7), and the pigment its light-feeders
- * are observed to use, named by its id in packs/base-life (text, VG1).
+ * are observed to use, named by its id in packs/base-life (text, VG1), and how thickly its plants grow (text, VG7).
  */
-const KERNEL_UNITS: ReadonlySet<string> = new Set(["earth_oceans", "substance", "model", "heights", "pigment"]);
+const KERNEL_UNITS: ReadonlySet<string> = new Set(["earth_oceans", "substance", "model", "heights", "pigment", "growth"]);
 function factValue(x: SolValue, what: string): Json {
   return KERNEL_UNITS.has(x.unit) ? x.v : toSI(x, what);
 }

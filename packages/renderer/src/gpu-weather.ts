@@ -75,6 +75,8 @@ export interface WeatherGpu {
   clearAlong(d: Node<"vec3">): Node<"float">;
   /** The reflectance of wetted ground, and the light its film mirrors. */
   wetted(alb: Node<"vec3">): Node<"vec3">;
+  /** How wet the ground lies, 0 to 1. */
+  readonly wet: Node<"float">;
   sheen(n: Node<"vec3">, p: Node<"vec3">): Node<"vec3">;
   set(f: WeatherFrame, ink: Vector3): void;
   dispose(): void;
@@ -340,6 +342,7 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
     through,
     clearAlong,
     wetted,
+    wet: uWet as unknown as Node<"float">,
     sheen,
     set(f, ink) {
       const w = f.weather;

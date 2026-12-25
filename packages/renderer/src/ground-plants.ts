@@ -262,7 +262,8 @@ export class PlantField {
     if (Math.hypot(dx, dy) > e * (storey === "tall" || storey === "bush" ? STEEP_TALL : STEEP_LOW)) return null;
     if (m.s.holes?.some((h) => inHole(h, x, y))) return null;
     if (m.s.cut && m.s.cut.at(x, y) > 0) return null;
-    if (m.cleared(x, y, p.w / 2)) return null;
+    // A crown keeps off what is built; over a yard or a track it closes, its trunk standing at the edge.
+    if (m.cleared(x, y, p.w / 2, storey === "tall" ? FOOT_M : p.w / 2)) return null;
     const { px: _px, py: _py, ...rest } = p;
     return { ...rest, x, y, z };
   }
@@ -339,6 +340,9 @@ export class PlantField {
     return out.slice(0, cap).map((x) => x.p);
   }
 }
+
+/** How far a trunk's middle stands off worn ground, m. */
+const FOOT_M = 1;
 
 /** Feet are read from ground this many levels under the kernel's at the finest: finer bumps are smaller than a root. */
 const FEET_LEVEL = 5;

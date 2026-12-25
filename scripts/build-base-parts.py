@@ -528,10 +528,12 @@ def generic_parts():
     # floodlights. `carried` lights are a walker's own (a hand lamp), not offered in the ship builder.
     led = fig(130.0, "lm W-1", "authored", "authored", check="unverified",
               why="a white LED's light per watt drawn, about 2020 (from memory, unverified)")
-    def light_part(pid, name, lm, beam_deg, why, length_m, radius_m, carried=False, colour_k=None):
+    def light_part(pid, name, lm, beam_deg, why, length_m, radius_m, carried=False, colour_k=None, flash_s=None):
         light = {"flux_lm": lm, "beam_deg": beam_deg, "efficacy_lm_w": led["v"]}
         if colour_k is not None:
             light["colour_k"] = colour_k
+        if flash_s is not None:
+            light["flash_s"] = flash_s
         part = {"id": pid, "name": name, "kind": "light", "alone": False,
                 "figures": {"flux_lm": fig(lm, "lm", "authored", "authored", why=why),
                             "beam_deg": fig(beam_deg, "deg", "authored", "authored", why="the beam's half-angle; 180 shines all round"),
@@ -659,9 +661,37 @@ def generic_parts():
                 "points": [{"id": "face", "place": "behind", "size_m": 4.0, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
                 "shape": {"hint": "lathe", "length_m": 0.01, "radius_m": 10.0, "look": "marking"},
                 "scale": {"law": "area", "stretch": False, "widen": True, "src": "geometry"}})
+    # Prefabricated rooms (JD3; Alex 25 Dec 2026: a base "looking like its modular self using a few new ship parts"):
+    # square cells on legs, joined side by side; the renderer draws them (room-pieces.ts). Across, then along its span.
+    def room(id, name, across, along, **shape):
+        w, d, h = across * ROOM_CELL, along * ROOM_CELL, shape.pop("height", ROOM_HEIGHT)
+        area = w * d - shape.get("round_ends", 0) * (2 - PI / 2) * (w / 2) ** 2
+        out.append({"id": id, "name": name, "kind": "habitat", "alone": True,
+                    "figures": {"volume_m3": fig(round(area * h, 6), "m3", "geometry", "derived", why="its floor times its height")},
+                    "points": axial(2.0, ["air", "people", "power"], h) + hull_ports(1.27, ["air", "people", "power"], h, w / 2, 4),
+                    "shape": {"hint": "box", "length_m": h, "radius_m": w / 2, "span_m": d, "look": "room", "cell_m": ROOM_CELL, **shape},
+                    "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "geometry"},
+                    "to_read": ["its mass, from its walls and what is in it", "the pressure its walls hold"]})
+    room("room-cell", "room module, 1 cell", 1, 1)
+    room("room-passage-2", "passage module, 2 cells", 1, 2)
+    room("room-passage-3", "passage module, 3 cells", 1, 3)
+    room("room-airlock", "airlock passage, 3 cells", 1, 3, opening="door")
+    room("room-hall-3x3", "hall module, 3 by 3 cells", 3, 3)
+    room("room-hall-3x4", "hall module, 3 by 4 cells", 3, 4)
+    room("room-garage", "garage module, 3 by 3 cells", 3, 3, opening="gate")
+    room("room-bay-end", "round-ended module, 2 by 2 cells", 2, 2, round_ends=1)
+    room("room-rotunda", "round module, 3 cells across", 3, 3, round_ends=2, opening="blind")
+    room("room-loft", "raised roof, 2 by 2 cells", 2, 2, opening="blind", height=1.1)
     out.append(light_part("pad-light", "pad edge light", 400.0, 180.0,
-                          "a low all-round marker lamp at a pad's edge, a starting value for play", 0.3, 0.12, colour_k=2200.0))
+                          "a low all-round marker lamp at a pad's edge, flashing once a second, a starting value for play", 0.3, 0.12, colour_k=2200.0, flash_s=1.0))
+    out.append(light_part("area-light", "area light", 400000.0, 180.0,
+                          "a site lighting tower's whole head, all round (about 3 kW drawn), a starting value for play", 0.8, 0.4))
     return out
+
+
+# A prefabricated room's cell and height, m: what goes on a lorry or in a drop ship's hold, authored for play.
+ROOM_CELL = 3.6
+ROOM_HEIGHT = 4.0
 
 
 def lathe_volume(prof, L, R):
@@ -682,6 +712,18 @@ def _sym(n, base, part, on, clock=0, **kw):
     return [dict({"key": f"{base}{i + 1}", "part": part, "on": on, "place": "hull", "clock_deg": (clock + i * 360 / n) % 360}, **({"sym": g} if n > 1 else {}), **kw) for i in range(n)]
 
 
+def _rooms(root, rows):
+    """Rooms laid out on a grid of cells, east then north, each clipped to the first one's side at its own bearing and distance."""
+    key0, part0, e0, n0, turn0, across0, more0 = root
+    out = [{"key": key0, "part": part0, **({"turn_deg": turn0} if turn0 else {}), **more0}]
+    for key, part, e, n, turn, across, more in rows:
+        de, dn = (e - e0) * ROOM_CELL, (n - n0) * ROOM_CELL
+        out.append({"key": key, "part": part, "on": key0, "place": "hull", "along": 0.5, "clock_deg": round(math.degrees(math.atan2(de, dn)) % 360, 9),
+                    "out_m": round(math.hypot(de, dn) - (across0 + across) * ROOM_CELL / 2, 9), **({"turn_deg": turn} if turn else {}), **more})
+    return out
+
+
+ROOM_PALE, ROOM_OCHRE = {"paint": "#C9C5B8"}, {"paint": "#C98A35"}
 # Designs that stand on the ground (GC3), offered wherever a construct is put: each is only parts, like any ship.
 GROUND_DESIGNS = [
     {"id": "landing-pad", "name": "Landing pad", "about": "A marked eight-sided tile, edge lights, two lit masts",
@@ -701,6 +743,32 @@ GROUND_DESIGNS = [
                {"key": "mast", "part": "truss", "on": "slab", "place": "front", "ring_m": 12.0, "clock_deg": 90, "length_m": 12.0, "radius_m": 0.3},
                {"key": "lamp", "part": "floodlight", "on": "mast", "place": "hull", "clock_deg": 270, "along": 0.97},
                {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"}]},
+    {"id": "modular-base", "name": "Modular base", "about": "Prefabricated rooms on legs, joined into one base: an airlock, halls, round-ended modules and a garage", "crew": 24,
+     "parts": [*_rooms(("hub", "room-hall-3x3", 3, -2, 0, 3, ROOM_OCHRE), [
+                   ("airlock", "room-airlock", 3, -5, 0, 1, ROOM_PALE),
+                   ("spine-west", "room-passage-3", 1, 0, 90, 1, ROOM_PALE),
+                   ("spine-middle", "room-cell", 3, 0, 0, 1, ROOM_PALE),
+                   ("spine-east", "room-passage-3", 5, 0, 90, 1, ROOM_PALE),
+                   ("garage", "room-garage", 0, 2, 90, 3, ROOM_OCHRE),
+                   ("west-end", "room-bay-end", -1.5, -0.5, 270, 2, ROOM_PALE),
+                   ("quarters-way", "room-passage-2", 0, -1.5, 0, 1, ROOM_PALE),
+                   ("quarters", "room-hall-3x4", -1, -4.5, 0, 3, ROOM_PALE),
+                   ("rotunda-way", "room-cell", 4, 1, 0, 1, ROOM_PALE),
+                   ("rotunda", "room-rotunda", 4, 2.85, 0, 3, ROOM_OCHRE),
+                   ("east-hall", "room-hall-3x4", 8, 0.5, 0, 3, ROOM_PALE),
+                   ("south-way", "room-cell", 5, -3, 0, 1, ROOM_PALE),
+                   ("south-end", "room-bay-end", 6.5, -3.5, 90, 2, ROOM_OCHRE)]),
+               {"key": "hub-loft", "part": "room-loft", "on": "hub", "place": "front", "paint": "#8E9291"},
+               {"key": "quarters-loft", "part": "room-loft", "on": "quarters", "place": "front", "paint": "#8E9291"},
+               {"key": "mast", "part": "truss", "on": "hub-loft", "place": "front", "length_m": 7.0, "radius_m": 0.2},
+               {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"},
+               {"key": "dish", "part": "dish", "on": "quarters-loft", "place": "front"},
+               {"key": "door-lamp", "part": "floodlight", "on": "airlock", "place": "hull", "clock_deg": 180, "along": 0.92, "out_m": 3.7},
+               {"key": "gate-lamp", "part": "floodlight", "on": "garage", "place": "hull", "clock_deg": 270, "along": 0.92}]},
+    {"id": "light-tower", "name": "Light tower", "about": "A tall mast on a small slab with one great lamp that lights the ground all round it",
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 1.5, "paint": "#55585A"},
+               {"key": "mast", "part": "truss", "on": "slab", "place": "front", "length_m": 14.0, "radius_m": 0.3},
+               {"key": "lamp", "part": "area-light", "on": "mast", "place": "front"}]},
     {"id": "air-plant", "name": "Air plant", "about": "A terraforming plant: three great process towers over their tanks, vents and cooling panels",
      "parts": [{"key": "slab", "part": "slab", "radius_m": 34.0, "length_m": 1.5, "paint": "#4A4C4E"},
                *[x for i, c in enumerate((0, 120, 240)) for x in (
@@ -733,10 +801,14 @@ LANDER_DESIGNS = [
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
 # on the spot itself, so a landing aimed there comes down on it.
 GROUPS = [
-    {"id": "landing-base", "name": "Landing base", "about": "A landing pad, the base it serves and an air plant beyond them",
+    {"id": "landing-base", "name": "Landing base", "about": "A lit landing pad, the base it serves, light towers round them and an air plant beyond",
      "things": [{"design": "landing-pad", "name": "pad", "east_m": 0, "north_m": 0},
-                {"design": "ground-base", "name": "base", "east_m": 70, "north_m": 45},
-                {"design": "air-plant", "name": "air plant", "east_m": -60, "north_m": 190}]},
+                {"design": "modular-base", "name": "base", "east_m": 95, "north_m": 150},
+                {"design": "air-plant", "name": "air plant", "east_m": -60, "north_m": 190},
+                {"design": "light-tower", "name": "north light", "east_m": 6, "north_m": 17},
+                {"design": "light-tower", "name": "track light", "east_m": 52.6, "north_m": 62.2},
+                {"design": "light-tower", "name": "door light", "east_m": 109, "north_m": 124},
+                {"design": "light-tower", "name": "garage light", "east_m": 65, "north_m": 152}]},
 ]
 
 

@@ -21,6 +21,7 @@
 import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { PLANT_REACH } from "./ground-plants.ts";
+import { offStrip, type WornStrip } from "./ground-tracks.ts";
 import { groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
@@ -203,6 +204,8 @@ export interface ClipmapSetup {
   holes?: readonly Hole[];
   /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
   clear?: readonly { x: number; y: number; r: number }[];
+  /** Ground worn bare between and round what is built (ground-tracks.ts): nothing grows there, and rain makes mud of it. */
+  worn?: readonly WornStrip[];
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
 }
@@ -518,10 +521,12 @@ export class GroundClipmap {
       age = t.surface_age_myr[a] ?? 0;
       plants = plantsAt(t, a);
       const lv = t.living;
-      if (this.plants && lv && !(s.clear?.length && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) {
-        canopy = lv.canopy_dm[a]! / 10;
-        this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(canopy * 2))], q * 4);
-        canopy *= lv.closure[a]! / 255;
+      if (this.plants && lv) {
+        const tall = lv.canopy_dm[a]! / 10;
+        this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
+        // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
+        // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
+        if (!((s.clear?.length || s.worn?.length) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
       }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
@@ -751,16 +756,16 @@ export class GroundClipmap {
   rocksIn(x0: number, y0: number, x1: number, y1: number, classes: readonly number[] = this.rockClasses): Rock[] {
     const all = rocksIn(this.s.seed, this.face, classes, this.s.spacing_m, x0, y0, x1, y1, this.cellAt);
     const cut = this.s.cut;
-    if (!cut && !this.s.clear?.length) return all;
+    if (!cut && !this.s.clear?.length && !this.s.worn?.length) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
       return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
     });
   }
 
-  /** Is this spot (and `more` metres round it) on ground cleared for something built? */
-  cleared(x: number, y: number, more = 0): boolean {
-    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more);
+  /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */
+  cleared(x: number, y: number, more = 0, foot = more): boolean {
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */

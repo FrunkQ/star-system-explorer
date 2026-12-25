@@ -221,16 +221,16 @@ def varrow():
     a = "authored"
     word = lambda v, unit, note: {"v": v, "unit": unit, "src": a, "note": note}
     star = {"id": "varrow", "name": "Varrow", "kind": "star", "host": None, "values": {
-        "body.mass": val(0.78 * M_SUN, "kg", a, note="0.78 solar masses: an orange dwarf"),
-        "body.radius": val(0.76 * R_SUN, "m", a, note="0.76 solar radii"),
-        "star.effective_temperature": val(5150.0, "K", a),
-        "star.luminosity": val(0.41 * L_SUN, "W", a, note="0.41 solar luminosities"),
-        "system.age_gyr": val(8.0, "Gyr", a, note="old enough for life to have come ashore"),
+        "body.mass": val(1.1 * M_SUN, "kg", a, note="1.1 solar masses: a little whiter than the Sun, so its daylight leaves green green"),
+        "body.radius": val(1.08 * R_SUN, "m", a, note="1.08 solar radii"),
+        "star.effective_temperature": val(6000.0, "K", a),
+        "star.luminosity": val(1.36 * L_SUN, "W", a, note="1.36 solar luminosities"),
+        "system.age_gyr": val(4.5, "Gyr", a, note="old enough for life to have come ashore"),
     }}
     world = {"id": "ixora", "name": "Ixora", "kind": "planet", "host": "varrow", "values": {
         "body.mass": val(0.9 * 5.9722e24, "kg", a, note="0.9 Earth masses"),
         "body.radius": val(0.965 * 6.371e6, "m", a, note="0.965 Earth radii"),
-        "orbit.semi_major_axis": val(0.612 * AU, "m", a),
+        "orbit.semi_major_axis": val(1.115 * AU, "m", a),
         "orbit.eccentricity": val(0.01, "1", a),
         "body.rotation_period": val(26 * 3600.0, "s", a, note="a 26 hour day"),
         "body.obliquity": val(8.0, "deg", a, note="a small tilt, so the rains stay over the same ground"),
@@ -242,10 +242,11 @@ def varrow():
         "atmosphere.composition.ar": val(0.01, "1", a),
         "atmosphere.composition.co2": val(0.002, "1", a),
         "life.pigment.flora": word("chlorophyll", "pigment", "green plants stand on its land"),
+        "life.plants.growth": word("jungle", "growth", "they grow as thick as they can"),
     }}
     return {
         "title": "Varrow",
-        "about": "Varrow, a made-up orange dwarf, and Ixora, its warm, wet world under forest. Everything typed is the author's; climate, weather, ground and what grows where are worked out from it, and differ in every campaign. Built by scripts/build-base-starters.py.",
+        "about": "Varrow, a made-up yellow-white star, and Ixora, its warm, wet world under forest. Everything typed is the author's; climate, weather, ground and what grows where are worked out from it, and differ in every campaign. Built by scripts/build-base-starters.py.",
         "bodies": [star, world], "regions": [], "sources": [{"id": a, "text": "Made up for Star System Explorer: no real star or world", "status": "authored"}],
     }
 
@@ -272,8 +273,8 @@ def validate(pack):
             assert b["host"] is None or b["host"] in bids, "%s %s: unknown host" % (key, b["id"])
             for f, v in b["values"].items():
                 assert v["src"] in ids, "%s %s %s: unknown source" % (key, b["id"], f)
-                assert v["unit"] in ("1", "m", "kg", "K", "W", "deg", "s", "Pa", "Gyr", "substance", "pigment"), (key, b["id"], f)
-                assert (isinstance(v["v"], str) and v["unit"] in ("substance", "pigment")) or (isinstance(v["v"], float) and v["v"] == v["v"]), (key, b["id"], f)
+                assert v["unit"] in ("1", "m", "kg", "K", "W", "deg", "s", "Pa", "Gyr", "substance", "pigment", "growth"), (key, b["id"], f)
+                assert (isinstance(v["v"], str) and v["unit"] in ("substance", "pigment", "growth")) or (isinstance(v["v"], float) and v["v"] == v["v"]), (key, b["id"], f)
 
 
 def main():

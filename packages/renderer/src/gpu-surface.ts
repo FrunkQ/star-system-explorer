@@ -157,6 +157,8 @@ export interface SurfaceFrame {
    * (seconds, wraps like the sea's); `ground_z` the drawn ground's height, for the splashes. Null or absent: clear and dry.
    */
   weather?: { here: GroundWeather; time_s: number; gravity_m_s2: number; ground_z?: (x: number, y: number) => number; lightning?: WeatherFrame["lightning"]; eye_m_s?: readonly [number, number, number] } | null;
+  /** The lamps' clock, seconds: marker lamps flash by it. Absent (reduced motion): they burn steadily. */
+  lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
   window?: Omit<WindowFrame, "daylight"> | null;
 }
@@ -218,6 +220,8 @@ export interface SurfaceGpu {
   setBuilt: BuiltOnGround["set"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
+  /** The lander's base, where its flame comes out (surface-lander.ts). */
+  landerBase(): { at: [number, number, number]; r_m: number } | null;
   /**
    * The baked ground below the fact floor (GU2, ground-clipmap.ts), drawn in True and Wireframe round the eye;
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
@@ -693,6 +697,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c, p).add(lamps.glowAlong(p)).mul(uExp),
     sunVis: (p: Node<"vec3">, n: Node<"vec3">) => shadow.sunVis(p, n),
     bounce,
+    wet: weather.wet,
     // The near ground's Wireframe lines are drawn only in Wireframe: in the look's ink (wire-look.ts).
     ink: vec3(uWireInk),
   };
@@ -788,6 +793,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       builtHere.set(things, lamp);
       castShadows(builtHere.group);
       builtN++;
+    },
+    landerBase() {
+      return lander.base();
     },
     landerLamps() {
       return lander.lamps();
@@ -1003,7 +1011,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
       }
       lander.place(asked.eye, f.look);
-      builtHere.place(asked.eye, f.look);
+      builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";

@@ -134,6 +134,11 @@ export interface Piece {
   /** A body drawn with this many flat sides round (a box bus is 4, an octagonal bus 8) in place of a smooth round;
    * its radius is to the middle of a flat, so a 2 m box is 2 m across its faces. Missing is round. */
   sides?: number;
+  /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
+   * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
+  prism?: { foot: [number, number][]; head: [number, number][] };
+  /** Drawn in a colour of its own, not the part's paint: glass and openings, or frames and legs. */
+  tone?: "dark" | "trim";
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */

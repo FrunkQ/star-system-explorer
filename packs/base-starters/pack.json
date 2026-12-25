@@ -566,7 +566,7 @@
     },
     "varrow": {
      "title": "Varrow",
-     "about": "Varrow, a made-up orange dwarf, and Ixora, its warm, wet world under forest. Everything typed is the author's; climate, weather, ground and what grows where are worked out from it, and differ in every campaign. Built by scripts/build-base-starters.py.",
+     "about": "Varrow, a made-up yellow-white star, and Ixora, its warm, wet world under forest. Everything typed is the author's; climate, weather, ground and what grows where are worked out from it, and differ in every campaign. Built by scripts/build-base-starters.py.",
      "bodies": [
       {
        "id": "varrow",
@@ -575,30 +575,30 @@
        "host": null,
        "values": {
         "body.mass": {
-         "v": 1.550952e+30,
+         "v": 2.18724e+30,
          "unit": "kg",
          "src": "authored",
-         "note": "0.78 solar masses: an orange dwarf"
+         "note": "1.1 solar masses: a little whiter than the Sun, so its daylight leaves green green"
         },
         "body.radius": {
-         "v": 528732000.0,
+         "v": 751356000.0,
          "unit": "m",
          "src": "authored",
-         "note": "0.76 solar radii"
+         "note": "1.08 solar radii"
         },
         "star.effective_temperature": {
-         "v": 5150.0,
+         "v": 6000.0,
          "unit": "K",
          "src": "authored"
         },
         "star.luminosity": {
-         "v": 1.56948e+26,
+         "v": 5.20608e+26,
          "unit": "W",
          "src": "authored",
-         "note": "0.41 solar luminosities"
+         "note": "1.36 solar luminosities"
         },
         "system.age_gyr": {
-         "v": 8.0,
+         "v": 4.5,
          "unit": "Gyr",
          "src": "authored",
          "note": "old enough for life to have come ashore"
@@ -624,7 +624,7 @@
          "note": "0.965 Earth radii"
         },
         "orbit.semi_major_axis": {
-         "v": 91553896870.0,
+         "v": 166801625800.0,
          "unit": "m",
          "src": "authored"
         },
@@ -687,6 +687,12 @@
          "unit": "pigment",
          "src": "authored",
          "note": "green plants stand on its land"
+        },
+        "life.plants.growth": {
+         "v": "jungle",
+         "unit": "growth",
+         "src": "authored",
+         "note": "they grow as thick as they can"
         }
        }
       }

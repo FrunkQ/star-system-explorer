@@ -19,3 +19,5 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | TV11 to TV13: the film, its cameras, green screen, gates and horizon | done; the same look owed; plays on watching time, not the campaign's clock | same |
 | FC7: a camera record | not started | |
 | GS1 the scene: world, drop ship, base, guided walk | done; the same look owed | `packages/GS1-the-jungle-drop.md` |
+| JD2 dense jungle, mud, lamps, the flame's light | done; the same look owed | `packages/JD2-JD3-jungle-and-modular-base.md` |
+| JD3 modular rooms and base | done; the same look owed | same |

@@ -31,7 +31,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, standBuilt, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { FLAME_K, FLAME_SIZE, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { packDesigns, PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -944,6 +944,8 @@
   let builtShown = $state(0);
   let builtLitShown = $state(0);
   const clearList: { x: number; y: number; r: number }[] = [];
+  /** The yards and tracks worn round what stands here (ground-tracks.ts). */
+  const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map(([y, z]): [number, number] => [t.at_m[0] + y, t.at_m[1] + z]) }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
   function slabTop(x: number, y: number): number {
     for (const { thing: t, stand } of stands) {
@@ -983,7 +985,9 @@
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
     downAt = performance.now();
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x: at[0] - back, y: at[1], yaw: 0, pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    // Beside a base, on the track that leaves the pad: the one open line to it where a wood grows close.
+    const [x, y] = standOnTrack(wornHere, at, back) ?? [at[0] - back, at[1]];
+    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x, y, yaw: Math.atan2(at[1] - y, at[0] - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
     walkFrom = pose ? null : [walk.x, walk.y];
     phase = "down";
   }
@@ -1282,6 +1286,26 @@
   }
   /** The lamps on what is built here come on when the sun is near the horizon, as the lander's may. */
   let builtLit = false;
+  /** So dull a day that the picture is exposed this many times longer: the lamps come on. */
+  const GLOOM = 2.5;
+  /** How much a look at the cloud counts to the camera's meter beside a look at the land, from under it. */
+  const DECK_METER = 0.15;
+  /** The flame as the camera's meter sees it: its light and its share of the picture. */
+  function flameLook(eye: readonly number[], fwd: readonly number[], aspect: number): { L: number; share: number } | null {
+    const base = phase === "flying" && tel && tel.thrust > 0 ? gpu?.landerBase() : null;
+    if (!base) return null;
+    const v = base.at.map((x, k) => x - eye[k]!);
+    const d = Math.hypot(...v);
+    const z = (v[0]! * fwd[0]! + v[1]! * fwd[1]! + v[2]! * fwd[2]!) / Math.hypot(...fwd);
+    // Within the picture's corners, near enough.
+    if (!(d > 1 && z > d * 0.7)) return null;
+    const f = craftGlow().flame;
+    const tall = 2 * Math.tan(Math.PI / 6);
+    const area = 2 * FLAME_SIZE.r * FLAME_SIZE.length * base.r_m ** 2;
+    return { L: FLAME_SIZE.share * (0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]), share: Math.min(1, area / (z * z) / (tall * tall * aspect)) };
+  }
+  /** The lamps' clock, s, for the ones that flash; null where motion is reduced: they burn steadily. */
+  let lampClock: number | null = null;
   /** The scene's lamps this frame, in the site's frame. */
   function lampsNow(eye: [number, number, number], fwd: [number, number, number], landerLit: boolean): LampLight[] {
     const out: LampLight[] = [];
@@ -1304,9 +1328,17 @@
         out.push(lampOf(`lander/flood-${i}`, flood, p, [(ox / h) * across, (oy / h) * across, -down]));
       }
     }
+    // The engines' flame lights what it comes down to, as any lamp does.
+    const flame = phase === "flying" && craft && tel && tel.thrust > 0 ? craftGlow().flame : null;
+    const base = flame ? gpu?.landerBase() : null;
+    if (flame && base && craft) {
+      const below = (FLAME_SIZE.length / 3) * base.r_m;
+      const at: [number, number, number] = [base.at[0] - craft.up[0] * below, base.at[1] - craft.up[1] * below, base.at[2] - craft.up[2] * below];
+      out.push(lampOf("lander/flame", { flux_lm: flameLumens(flame, luxPerUnit(), base.r_m), beam_deg: 180, colour_k: FLAME_K }, [at[0], at[1], Math.max(at[2], groundAt(at[0], at[1]).z + base.r_m)]));
+    }
     if (builtLit)
       for (const { thing: t, stand } of stands)
-        if (!t.wrecked) for (const [i, l] of t.model.lamps.entries()) out.push(lampOf(`${t.id}/lamp-${i}`, l, builtPoint(stand, l.at), builtWay(stand, l.aim)));
+        if (!t.wrecked) for (const [i, l] of t.model.lamps.entries()) out.push(lampOf(`${t.id}/lamp-${i}`, l.flash_s ? { ...l, flux_lm: l.flux_lm * Math.max(1e-4, flashAt(l.flash_s, lampClock)) } : l, builtPoint(stand, l.at), builtWay(stand, l.aim)));
     for (const l of placed) {
       const lamp = placedLamp(l);
       if (lamp) out.push(lamp);
@@ -1433,6 +1465,7 @@
           reach_m: WALK_HALF,
           holes: holeList,
           clear: clearList,
+          worn: wornHere,
           ...(clipLiving ? { living: clipLiving } : {}),
         })
       : null;
@@ -1688,6 +1721,9 @@
       const g = patchPoint(p, cl(x), cl(y));
       return { albedo: g.albedo, wet: wetCover(g.cover, g.depth), kind: clip?.recipeAt(x, y) ?? -1 };
     });
+    // By day under a cloud deck the sky is one bright sheet several stops over the land it lights: metered as it lies it leaves
+    // the land near black, so whoever holds the camera there exposes for the land (fudge register, JD2-worn-ground).
+    if (skyHere?.deck && sun[2]! > 0 && eye[2]! < skyHere.deck.base_m) for (const l of looks) if (!l.hit) l.w = (l.w ?? 1) * DECK_METER;
     // The lamps' light where each look meets the ground, in the drawing's units (lux over the unit's lux), so the meter
     // reads a lamp's pool as the picture draws it.
     const lampAt = lamps.length && luxUnit > 0 ? (l: ViewSample) => {
@@ -1700,6 +1736,9 @@
     const lux = sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0);
     const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
     const airEye = airHere(ga.shape, ga.radius_m, eye[2]!);
+    // The flame itself, when it is in the picture: far too small for the grid of looks, and the brightest thing there.
+    const seenFlame = flameLook(eye, fwd, aspect);
+    if (seenFlame) pools.push(seenFlame);
     const glowAt = lamps.length && luxUnit > 0 && airEye.gas[1] + airEye.haze[1] > 0 ? (l: ViewSample) => {
       let g = 0;
       for (const lp of lamps) g += lampGlow(lp, eye as [number, number, number], l.d as [number, number, number], l.hit ? l.hit.dist_m : 1e4, airEye)[1];
@@ -1852,7 +1891,7 @@
    * that changes the picture draws it once (`groundStage.invalidate()`, below) and it rests and sharpens.
    */
   function moving(): boolean {
-    const on = phase === "flying" || (phase === "down" && (WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || (phase === "down" && (WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (builtLit && !calm && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -1870,6 +1909,7 @@
     untrack(() => groundStage)?.invalidate();
   });
   /** The sea's clock and the weather's at this moment (render() says why they are as they are). */
+  const flashTimeAt = (now: number) => timesAt(now)[1];
   function timesAt(now: number): [number, number] {
     const clk = watching ? null : (ctx?.workspace.clock ?? null);
     const seaT = clk ? clockAt(clk, now) : now / 1000;
@@ -1907,8 +1947,9 @@
   /** Where the ground's own camera stands beside the landing place, at eye height: well back, to see it come down. */
   function standBy(): [number, number, number] {
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    const x = at[0] - Math.max(45, 12 * landerH);
-    return [x, at[1], groundAt(x, at[1]).z + eyeM];
+    const back = Math.max(45, 12 * landerH);
+    const [x, y] = standOnTrack(wornHere, [at[0], at[1]], back) ?? [at[0] - back, at[1]];
+    return [x, y, groundAt(x, y).z + eyeM];
   }
   /** A way of looking turned a little to its right and up, radians. */
   function turned(f: [number, number, number], up: readonly [number, number, number], right: number, raise: number): [number, number, number] {
@@ -2069,7 +2110,8 @@
     const t = f.quality?.tier ?? "gpu-basic";
     tierNow = t !== "still" ? clipmapTier(t) : (clipTier ?? clipmapTier(movingTier ?? t));
     buildMeshes();
-    builtLit = sun[2] < 0.1;
+    // Lit at dusk, under a cloud that makes a dusk of its own, and for whoever is coming down.
+    builtLit = sun[2] < 0.1 || phase === "flying" || deckExposed(eye[2], 1) > GLOOM;
     placeThings(builtLit);
     // The lander where it touched down (LR6), on the ground there; its lamps lit once the sun is near the horizon.
     const lights = lamps && sun[2] < 0.1;
@@ -2112,6 +2154,7 @@
     // The lamps (one light system): the star's lux at the top of the air over the drawing's unit there (the drawn
     // star colour's luminance), so a lamp's lumens come out as bright against this sky as they really are.
     const luxUnit = luxPerUnit();
+    lampClock = calm ? null : flashTimeAt(now);
     const lampList = look === "true" ? lampsToDraw(lampsNow(eye, fwd, lights), eye) : [];
     const airEye = airNow ? airHere(airNow.shape, airNow.radius_m, eyeL[2]) : undefined;
     // The eye settles on the lamp-lit ground when it outshines the sky: what the lamp lights shows its own colours.
@@ -2133,6 +2176,7 @@
       ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
       look: lookNow,
       wire: wireNow,
+      ...(lampClock !== null ? { lamp_time_s: lampClock } : {}),
       eye,
       forward: fwd,
       up: lens?.up ?? [0, 0, 1],

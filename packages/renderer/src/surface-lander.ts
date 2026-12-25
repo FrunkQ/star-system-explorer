@@ -78,6 +78,8 @@ export interface LanderOnGround {
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe"): void;
   /** The lamps' places in the site's frame, for tests and marks. */
   lamps(): [number, number, number][];
+  /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
+  base(): { at: [number, number, number]; r_m: number } | null;
   dispose(): void;
 }
 
@@ -364,6 +366,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     lamps() {
       if (!pose) return [];
       return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
+    },
+    base() {
+      return pose ? { at: new Vector3(0, 0, base.z).applyMatrix4(frame).toArray() as [number, number, number], r_m: base.r * pose.height_m } : null;
     },
     dispose() {
       dropOwn();

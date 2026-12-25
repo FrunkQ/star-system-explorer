@@ -393,5 +393,18 @@ export const SHEATH_SHARE = 0.03;
 export const FLAME_K = 1800;
 export const FLAME_SHARE = 0.25;
 
+/** The flame's own size in the base's radius, from the base down, and its mean light over that as a share of `flame`
+ * (surface-lander.ts draws it: fading with length, its shell brighter edge on, both walls seen). */
+export const FLAME_SIZE = { r: 0.5, length: 4.4, share: 0.28 } as const;
+/**
+ * The engine's flame as a lamp in the one light system: what the drawn flame gives out, as lumens. Its wall shines
+ * evenly every way, so it sends out π times its radiance from each square metre. `lux_unit`: lux in one drawing unit.
+ */
+export function flameLumens(flame: V3, lux_unit: number, base_r_m: number): number {
+  const y = 0.2126 * flame[0] + 0.7152 * flame[1] + 0.0722 * flame[2];
+  const area = 2 * Math.PI * FLAME_SIZE.r * FLAME_SIZE.length * base_r_m * base_r_m;
+  return Math.PI * y * FLAME_SIZE.share * lux_unit * area;
+}
+
 /** The laid-out radius a parachute fills to, metres: about 0.7 of the flat circle of its area (fudge register, FILM-craft). */
 export const chuteRadius = (area_m2: number): number => 0.7 * Math.sqrt(Math.max(0, area_m2) / Math.PI);

@@ -12,8 +12,10 @@ import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, uniform, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
-import { buildPieces, frameOf, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
+import { doorOf, isRoom } from "./room-pieces.ts";
+import { buildPieces, frameOf, placeBuild, roomAt, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
+import type { Piece } from "./ship-design.ts";
 import { linear255 } from "./srgb.ts";
 import type { LanderPaint } from "./surface-lander.ts";
 
@@ -36,6 +38,8 @@ export interface BuiltLamp {
   flux_lm: number;
   beam_deg: number;
   colour_k?: number;
+  /** A marker that flashes: once in this many seconds, lit for half of it. Absent: steady. */
+  flash_s?: number;
 }
 
 /** A design ready to stand on the ground: one mesh with a colour at each corner, and what the ground needs of it. */
@@ -49,12 +53,19 @@ export interface BuiltModel {
   mesh: ShipMesh;
   /** Its slab, when it has one: what is founded on the ground. */
   slab?: { radius_m: number; sides: number; top_m: number };
+  /** With no slab but rooms on legs (room-pieces.ts): where the legs stand, (y, z), and how far out the rooms reach.
+   * It is founded as a slab is, level over the highest ground, each leg carried down. */
+  legs?: { at: [number, number][]; radius_m: number };
+  /** Its ways in, (y, z), a little outside each: where a track worn to it ends. */
+  doors: [number, number][];
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
 }
 
 const HULL: V3 = [0.6, 0.58, 0.54];
+/** Glass and openings, and frames and legs, whatever the part is painted: authored for the picture (fudge register, JD3-rooms). */
+const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145] };
 
 /** A part's paint as a linear albedo; a named finish (or none) leaves the style's own colour. */
 function paintOf(p: string | undefined): V3 | null {
@@ -65,6 +76,16 @@ function paintOf(p: string | undefined): V3 | null {
 /** Floodlights on the ground look out and down, as the lander's do (fudge register, "The lander on the ground"). */
 const FLOOD_DOWN = (40 * Math.PI) / 180;
 
+/** No lamp flashes faster than twice a second: inside the three a second anything here may show (WCAG 2.2, 2.3.1). */
+const FLASH_MIN_S = 0.5;
+/** How brightly a flashing lamp burns at a moment, 0 to 1: on for half its beat, with a filament's soft edges. Null time: steady. */
+export function flashAt(flash_s: number | undefined, t_s: number | null): number {
+  if (!flash_s || t_s === null) return 1;
+  const x = t_s / flash_s - Math.floor(t_s / flash_s);
+  const edge = 0.08;
+  return x < edge ? x / edge : x < 0.5 ? 1 : x < 0.5 + edge ? 1 - (x - 0.5) / edge : 0;
+}
+
 function lampsOf(placed: readonly PlacedPart[]): BuiltLamp[] {
   const out: BuiltLamp[] = [];
   for (const q of placed) {
@@ -73,7 +94,7 @@ function lampsOf(placed: readonly PlacedPart[]): BuiltLamp[] {
     const { c } = frameOf(q);
     const a = (q.roll_deg * Math.PI) / 180;
     const k = Math.cos(FLOOD_DOWN);
-    out.push({ at: [c[0], c[1], c[2]], aim: [-Math.sin(FLOOD_DOWN), k * Math.sin(a), k * Math.cos(a)], flux_lm: l.flux_lm, beam_deg: l.beam_deg, ...(l.colour_k !== undefined ? { colour_k: l.colour_k } : {}) });
+    out.push({ at: [c[0], c[1], c[2]], aim: [-Math.sin(FLOOD_DOWN), k * Math.sin(a), k * Math.cos(a)], flux_lm: l.flux_lm, beam_deg: l.beam_deg, ...(l.colour_k !== undefined ? { colour_k: l.colour_k } : {}), ...(l.flash_s ? { flash_s: Math.max(FLASH_MIN_S, l.flash_s) } : {}) });
   }
   return out;
 }
@@ -102,7 +123,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const paint = new Map(placed.map((q) => [q.key, paintOf(q.built.paint)]));
   const byColour = new Map<string, typeof pieces>();
   for (const p of pieces) {
-    const k = p.part ? (paint.get(p.part)?.join() ?? "") : "";
+    const k = p.tone ? TONES[p.tone].join() : p.part ? (paint.get(p.part)?.join() ?? "") : "";
     (byColour.get(k) ?? (byColour.set(k, []), byColour.get(k)!)).push(p);
   }
   const pos: number[] = [];
@@ -122,6 +143,9 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   }
   const slab = placed.filter((q) => q.part.kind === "deck").sort((a, b) => a.x0 - b.x0 || b.part.shape.radius_m - a.part.shape.radius_m)[0];
   const deck = deckOf(placed);
+  const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
+  // A leg is a room's post that starts at the ground.
+  const legs = slab ? [] : pieces.filter((p) => rooms.some((r) => r.key === p.part && !r.upper) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 1 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p): [number, number] => [p.y, p.z]);
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -130,7 +154,9 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     bounds: mesh.bounds,
     mesh,
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
+    ...(legs.length ? { legs: { at: legs, radius_m: Math.max(...legs.map((p) => Math.hypot(...p))) } } : {}),
     ...(deck ? { deck } : {}),
+    doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: lampsOf(placed),
   };
 }
@@ -164,6 +190,7 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 /** How far out from its spot a thing covers, metres: plants and rocks keep off this disc. */
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
+  if (t.model.legs) return t.model.legs.radius_m + 2;
   if (t.wrecked && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
 }
@@ -191,7 +218,7 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   const len = Math.max(1e-3, hi[0] - lo[0]);
   // A wreck's way of lying is its own, the same on every screen and every visit. What had a slab under it is still on
   // it, subsided to one side; anything else lies along the ground.
-  if (t.wrecked && !t.model.slab) {
+  if (t.wrecked && !t.model.slab && !t.model.legs) {
     const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
     const roll = 2 * Math.PI * keyedShare(`${t.id}/roll`);
     const r = Math.max(0.1, Math.min(Math.max(hi[1], -lo[1]), Math.max(hi[2], -lo[2])));
@@ -215,15 +242,17 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
   }
   // Standing: x up, y east, z north (a turn of the axes, so faces keep their winding).
-  if (t.model.slab) {
-    const g = overDisc(ground, t.at_m, t.model.slab.radius_m);
+  if (t.model.slab || t.model.legs) {
+    const reach = t.model.slab?.radius_m ?? t.model.legs!.radius_m;
+    const zs = t.model.legs?.at.map(([y, z]) => ground(t.at_m[0] + y, t.at_m[1] + z));
+    const g = zs ? { hi: Math.max(...zs), lo: Math.min(...zs) } : overDisc(ground, t.at_m, reach);
     if (t.wrecked) {
       const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
       const lean = SUBSIDED[0] + (SUBSIDED[1] - SUBSIDED[0]) * keyedShare(`${t.id}/lean`);
       const x = norm([Math.sin(h) * Math.sin(lean), Math.cos(h) * Math.sin(lean), Math.cos(lean)]);
       const z = norm(cross(x, [1, 0, 0]));
       const at = g.hi - x[2] * lo[0];
-      return { origin: [t.at_m[0] - x[0] * lo[0], t.at_m[1] - x[1] * lo[0], at], axes: [x, cross(z, x), z], foundation_m: g.hi - g.lo + 0.3 + t.model.slab.radius_m * Math.tan(lean) };
+      return { origin: [t.at_m[0] - x[0] * lo[0], t.at_m[1] - x[1] * lo[0], at], axes: [x, cross(z, x), z], foundation_m: g.hi - g.lo + 0.3 + reach * Math.tan(lean) };
     }
     return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: g.hi - g.lo + 0.3 };
   }
@@ -261,6 +290,22 @@ function foundation(slab: { radius_m: number; sides: number }, stern: number): {
   return { positions, normals, indices };
 }
 
+/** Legs carried down from a design's stern, one metre long here and stretched when placed, four-sided. */
+function legsDown(at: readonly [number, number][], stern: number): { positions: number[]; normals: number[]; indices: number[] } {
+  const out = { positions: [] as number[], normals: [] as number[], indices: [] as number[] };
+  const r = 0.09;
+  for (const [y, z] of at)
+    for (const [ny, nz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const base = out.positions.length / 3;
+      for (const [x, s] of [[stern, -1], [stern, 1], [stern - 1, 1], [stern - 1, -1]] as const) {
+        out.positions.push(x, y + r * (ny - s * nz), z + r * (nz + s * ny));
+        out.normals.push(0, ny, nz);
+      }
+      out.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  return out;
+}
+
 /** Bare concrete's reflectance and a wreck's scorched share of its own: authored for the picture (fudge register, "Built things on the ground"). */
 const CONCRETE: V3 = [0.3, 0.29, 0.27];
 const SCORCHED = 0.45;
@@ -269,7 +314,8 @@ export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }): void;
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe"): void;
+  /** `t_s` is the lamps' clock, for those that flash; null: steady. */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   dispose(): void;
 }
 
@@ -287,6 +333,18 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   footing.colorNode = paint.lit(vec3(...CONCRETE));
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
+  // One more material for each beat a marker flashes at.
+  const beats = new Map<number, { mat: MeshBasicNodeMaterial; on: { value: number } }>();
+  const beatOf = (s: number) => {
+    const had = beats.get(s);
+    if (had) return had;
+    const on = uniform(1);
+    const mat = new MeshBasicNodeMaterial();
+    mat.colorNode = paint.glow(uLamp.mul(on) as Node<"vec3">);
+    const b = { mat, on };
+    beats.set(s, b);
+    return b;
+  };
   const ink = new MeshBasicNodeMaterial();
   ink.colorNode = paint.ink;
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
@@ -303,8 +361,8 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setAttribute("albedo", new BufferAttribute(m.colours, 3));
     body.setIndex(new BufferAttribute(m.indices, 1));
     let foot: BufferGeometry | null = null;
-    if (m.slab) {
-      const f = foundation(m.slab, m.bounds[0][0]);
+    if (m.slab || m.legs) {
+      const f = m.slab ? foundation(m.slab, m.bounds[0][0]) : legsDown(m.legs!.at, m.bounds[0][0]);
       foot = new BufferGeometry();
       foot.setAttribute("position", new BufferAttribute(new Float32Array(f.positions), 3));
       foot.setAttribute("normal", new BufferAttribute(new Float32Array(f.normals), 3));
@@ -347,7 +405,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         // Lamps shrink to nothing rather than hide, so the first lit frame builds nothing new (as the lander's do).
         if (!thing.wrecked)
           for (const l of thing.model.lamps) {
-            const b = put(root, ball, lampMat);
+            const b = put(root, ball, l.flash_s ? beatOf(l.flash_s).mat : lampMat);
             b.position.set(...l.at);
             b.scale.setScalar(lamp.lit ? lamp.r_m(l.flux_lm) : 0);
           }
@@ -357,7 +415,8 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       const used = new Set(things.map((t) => t.thing.model));
       for (const [m, g] of geoms) if (!used.has(m)) (g.body.dispose(), g.foot?.dispose(), geoms.delete(m));
     },
-    place(eye, l) {
+    place(eye, l, t_s = null) {
+      for (const [s, b] of beats) b.on.value = flashAt(s, t_s);
       for (const { root, origin } of at) root.position.set(origin[0] - eye[0], origin[1] - eye[1], origin[2] - eye[2]);
       if (l !== look) {
         look = l;
@@ -366,7 +425,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     },
     dispose() {
       for (const g of geoms.values()) (g.body.dispose(), g.foot?.dispose());
-      for (const m of [whole, burnt, footing, lampMat, ink, inkWire]) m.dispose();
+      for (const m of [whole, burnt, footing, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
     },
   };

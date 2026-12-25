@@ -150,7 +150,6 @@ fn look(
     seed: &Seed,
     life: Option<&sse_life::world_life::WorldLife>,
     light: GroundLight,
-    lived: bool,
     recorded: &BTreeMap<String, String>,
     canopy_max_m: f64,
     chosen: &Chosen,
@@ -160,7 +159,7 @@ fn look(
     let cl = &layers.climate.world.climate;
     let c = &cl.conditions;
     let body = &sv.envelope.address;
-    let colours = match life.and_then(|l| l.biosphere.as_ref()).filter(|_| lived) {
+    let colours = match life.and_then(|l| l.biosphere.as_ref()) {
         Some(b) => b.traits.lineage_colours.clone(),
         None => {
             let pp = PigmentParams::from_packs(&packs)?;
@@ -456,9 +455,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     let look = look(
         &sv,
         &sv.seed,
-        life,
+        life.filter(|_| lived),
         light,
-        lived,
         a.recorded,
         canopy_max_m,
         &a.chosen,

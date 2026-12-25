@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
@@ -424,8 +425,12 @@ function padMarking(x: number, R: number, y: number, z: number, system: SystemKi
   return out;
 }
 
+/** A placed room as its pieces are laid out; one standing on another part has no legs. */
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front" });
+
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
+  const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   for (const q of placed) {
     const s = q.part.shape;
     const system = SYSTEM_OF[q.part.kind];
@@ -448,6 +453,10 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
         continue;
       }
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
+      continue;
+    }
+    if (isRoom(s)) {
+      out.push(...roomPieces(roomAt(q), rooms, system, label));
       continue;
     }
     if (s.look === "marking") {

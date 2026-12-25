@@ -91,9 +91,15 @@ export interface PartShape {
    * it, as four-wing arrays that face the Sun together do; a fluted section has raised ribs running along it; petals close round what
    * sits inside and leave gaps; a panel may be a
    * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
-   * `marking` is a landing pad's ring and H painted on the face it is clipped to.
+   * `marking` is a landing pad's ring and H painted on the face it is clipped to; `room` is a prefabricated room of
+   * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts).
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking";
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room";
+  /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
+   * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
+  cell_m?: number;
+  round_ends?: 0 | 1 | 2;
+  opening?: "door" | "gate" | "blind";
   /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round; a
    * truss, with this many spars. */
   sides?: number;
@@ -207,6 +213,8 @@ export interface PartLight {
   flux_lm: number;
   beam_deg: number;
   colour_k?: number;
+  /** A marker that flashes once in this many seconds. Absent: steady. */
+  flash_s?: number;
   efficacy_lm_w: number;
 }
 
@@ -355,6 +363,7 @@ export function shapeVolume(s: PartShape): number {
     }
     return v;
   }
+  if (s.look === "room") return s.length_m * (2 * s.radius_m * (s.span_m ?? 2 * s.radius_m) - (s.round_ends ?? 0) * (2 - Math.PI / 2) * s.radius_m ** 2);
   if (s.hint === "box" || s.hint === "panel") return s.length_m * (s.span_m ?? 2 * s.radius_m) * 2 * s.radius_m;
   return 0;
 }
