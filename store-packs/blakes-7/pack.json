@@ -76,7 +76,7 @@
          "power"
         ],
         "at": [
-         43.0,
+         52.0,
          0,
          0
         ],
@@ -89,8 +89,8 @@
       ],
       "shape": {
        "hint": "lathe",
-       "length_m": 43.0,
-       "radius_m": 21.5,
+       "length_m": 52.0,
+       "radius_m": 26.0,
        "profile": [
         [
          0.0,
@@ -162,7 +162,7 @@
         ]
        ],
        "look": "outline",
-       "shape_src": "the green ball of the television model"
+       "shape_src": "the ball of the television model"
       },
       "scale": {
        "law": "volume",
@@ -225,21 +225,31 @@
           ]
          },
          {
-          "id": "drive-green",
-          "name": "Drive green",
+          "id": "drive-black",
+          "name": "Rippled black",
           "colour": [
-           0.02,
-           0.38,
-           0.09
-          ],
-          "roughness": 0.5,
-          "glow": 0.5,
-          "glow_colour": [
+           0.035,
            0.04,
-           0.9,
-           0.2
+           0.04
           ],
-          "glow_is": "always"
+          "roughness": 0.32,
+          "clearcoat": 0.5,
+          "layers": [
+           {
+            "texture": "drive-ripples",
+            "strength": 0.9,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "tint": [
+             0.16,
+             0.18,
+             0.18
+            ],
+            "relief_m": 0.35
+           }
+          ]
          },
          {
           "id": "drive-pale",
@@ -257,6 +267,31 @@
            0.5
           ],
           "glow_is": "always"
+         }
+        ],
+        "textures": [
+         {
+          "id": "drive-ripples",
+          "name": "Drive ripples",
+          "why": "soft bands two metres apart that wander, as on the ball of the television model",
+          "steps": [
+           {
+            "op": "noise",
+            "size_m": 9.0,
+            "octaves": 2,
+            "seed": 7
+           },
+           {
+            "op": "bend",
+            "by": 0,
+            "amount_m": 1.6
+           },
+           {
+            "op": "stripes",
+            "period_m": 2.2,
+            "out": "ramp"
+           }
+          ]
          }
         ]
        },
@@ -286,8 +321,8 @@
          "part": "petal-shroud",
          "on": "collar",
          "place": "behind",
-         "length_m": 46.0,
-         "radius_m": 23.0,
+         "length_m": 55.0,
+         "radius_m": 27.6,
          "paint": "#ECEFF4"
         },
         {
@@ -295,7 +330,7 @@
          "part": "fan.blakes-7.stardrive",
          "on": "petals",
          "place": "bay",
-         "paint": "drive-green"
+         "paint": "drive-black"
         },
         {
          "key": "gold",

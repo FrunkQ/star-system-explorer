@@ -2,7 +2,7 @@
 """The Blake's 7 fan pack (`store-packs/blakes-7/pack.json`): the Liberator, built from the Shipyard's own parts.
 
 Unofficial and free. The programme gives no figures for the ship, so her size, weight, push and fuel are ours and each
-says so. Her outline follows the television model as a picture shows it: a green ball in white petals at the stern, a
+says so. Her outline follows the television model as a picture shows it: a big black rippled ball in white petals at the stern, a
 gold band, a ribbed cone and long nose, and three pods held off on struts, each ending in a spike.
 
 Usage: python3 -I scripts/build-blakes-7-pack.py [--check]
@@ -18,8 +18,8 @@ NS = "fan.blakes-7"
 VERSION = "0.1.0"
 CREDIT = "Blake's 7 (BBC, 1978 to 1981); figures ours"
 
-GREY, PALE, WHITE, DARK, DRIVE_GREEN = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30", "drive-green"
-DRIVE_R = 21.5
+GREY, PALE, WHITE, DARK, DRIVE_BLACK = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30", "drive-black"
+DRIVE_R = 26.0
 POD_OUT = 33.0  # clear space between the hull and a pod
 
 
@@ -42,7 +42,7 @@ DRIVE = {
         "mass_t": fig(1000.0, "t", "ours"),
     },
     "points": [{"id": "mount", "place": "front", "size_m": 6.0, "lines": ["propellant", "power"], "at": [2 * DRIVE_R, 0, 0], "facing": [1, 0, 0]}],
-    "shape": {"hint": "lathe", "length_m": 2 * DRIVE_R, "radius_m": DRIVE_R, "profile": ball(), "look": "outline", "shape_src": "the green ball of the television model"},
+    "shape": {"hint": "lathe", "length_m": 2 * DRIVE_R, "radius_m": DRIVE_R, "profile": ball(), "look": "outline", "shape_src": "the ball of the television model"},
     "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": ["thrust_n", "mass_t"], "src": "a bigger drive pushes in proportion (ours)"},
     "mix": "deuterium", "energy_from": "fuel", "year": 2800,
     "year_src": "the programme says only the third century of the second calendar; this is a guess",
@@ -67,8 +67,8 @@ def liberator():
     # The main hull, stern to nose.
     put("hull", "habitat-10m", length_m=36.0, radius_m=19.0, paint=GREY)
     put("collar", "hull-section", "hull", "behind", length_m=5.0, radius_m=17.0, ends=[0.55, 1], paint=PALE)
-    put("petals", "petal-shroud", "collar", "behind", length_m=46.0, radius_m=23.0, paint=WHITE)
-    put("drive", f"{NS}.stardrive", "petals", "bay", paint=DRIVE_GREEN)
+    put("petals", "petal-shroud", "collar", "behind", length_m=55.0, radius_m=27.6, paint=WHITE)
+    put("drive", f"{NS}.stardrive", "petals", "bay", paint=DRIVE_BLACK)
     put("gold", "hull-section", "hull", "front", length_m=14.0, radius_m=19.0, paint="foil-gold")
     put("ring", "habitat-10m", "gold", "front", length_m=12.0, radius_m=19.4, paint=PALE)
     put("ribs", "hull-section-fluted", "ring", "front", length_m=14.0, radius_m=19.0, ends=[1, 0.44], paint=WHITE)
@@ -90,8 +90,12 @@ def liberator():
     pods("spike", "hull-section", "mast", "front", length_m=24.0, radius_m=0.6, ends=[1, 0.05], paint=PALE)
     looks = {"materials": [
         {"id": "pod-grey", "name": "Pod grey", "base": "paint-white", "colour": [0.36, 0.37, 0.38]},
-        {"id": DRIVE_GREEN, "name": "Drive green", "colour": [0.02, 0.38, 0.09], "roughness": 0.5, "glow": 0.5, "glow_colour": [0.04, 0.9, 0.2], "glow_is": "always"},
+        {"id": DRIVE_BLACK, "name": "Rippled black", "colour": [0.035, 0.04, 0.04], "roughness": 0.32, "clearcoat": 0.5,
+         "layers": [{"texture": "drive-ripples", "strength": 0.9, "drives": ["colour", "relief"], "tint": [0.16, 0.18, 0.18], "relief_m": 0.35}]},
         {"id": "drive-pale", "name": "Drive pale", "colour": [0.5, 0.72, 0.6], "roughness": 0.5, "glow": 0.12, "glow_colour": [0.3, 0.9, 0.5], "glow_is": "always"},
+    ], "textures": [
+        {"id": "drive-ripples", "name": "Drive ripples", "why": "soft bands two metres apart that wander, as on the ball of the television model",
+         "steps": [{"op": "noise", "size_m": 9.0, "octaves": 2, "seed": 7}, {"op": "bend", "by": 0, "amount_m": 1.6}, {"op": "stripes", "period_m": 2.2, "out": "ramp"}]},
     ]}
     return {
         "format": "sse.design/1", "id": f"{NS}.liberator", "name": "Liberator", "class": "ship",
