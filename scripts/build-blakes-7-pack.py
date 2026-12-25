@@ -2,7 +2,7 @@
 """The Blake's 7 fan pack (`store-packs/blakes-7/pack.json`): the Liberator, built from the Shipyard's own parts.
 
 Unofficial and free. The programme gives no figures for the ship, so her size, weight, push and fuel are ours and each
-says so. Her outline follows the television model as a picture shows it: a big black rippled ball in white petals at the stern, a
+says so. Her outline follows the television model as a picture shows it: a big green ball at the stern, behind petals and dark ribs, a
 gold band, a ribbed cone and long nose, and three pods held off on struts, each ending in a spike.
 
 Usage: python3 -I scripts/build-blakes-7-pack.py [--check]
@@ -18,9 +18,10 @@ NS = "fan.blakes-7"
 VERSION = "0.1.0"
 CREDIT = "Blake's 7 (BBC, 1978 to 1981); figures ours"
 
-GREY, PALE, WHITE, DARK, DRIVE_BLACK = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30", "drive-black"
-DRIVE_R = 26.0
-POD_OUT = 33.0  # clear space between the hull and a pod
+GREY, PALE, WHITE, DARK, DRIVE_GREEN = "#A9ACAF", "#C6C8C9", "#ECEFF4", "#2A2C30", "drive-green"
+BALL_R = 80.0
+DRIVE_R = 76.0
+POD_OUT = 116.7  # clear space between the hull and a pod
 
 
 def fig(v, unit, why):
@@ -35,11 +36,11 @@ def ball():
 DRIVE = {
     "id": f"{NS}.stardrive", "name": "Liberator's main drive", "kind": "engine",
     "figures": {
-        "thrust_n": fig(5.4e8, "N", "ours: three g with full tanks, about what a crew can stand; the programme never says"),
+        "thrust_n": fig(1.08e10, "N", "ours: three g with full tanks, about what a crew can stand; the programme never says"),
         "exhaust_km_s": fig(10000.0, "km s-1", "ours: near the most that deuterium fusion can give"),
         "fuel_j_per_kg": fig(8.8e13, "J kg-1", "deuterium fusion, 3.65 MeV for each two deuterons"),
         "plant_w_per_kg": fig(3.0e9, "W kg-1", "ours: what a drive of this mass needs for its push"),
-        "mass_t": fig(1000.0, "t", "ours"),
+        "mass_t": fig(20000.0, "t", "ours"),
     },
     "points": [{"id": "mount", "place": "front", "size_m": 6.0, "lines": ["propellant", "power"], "at": [2 * DRIVE_R, 0, 0], "facing": [1, 0, 0]}],
     "shape": {"hint": "lathe", "length_m": 2 * DRIVE_R, "radius_m": DRIVE_R, "profile": ball(), "look": "outline", "shape_src": "the ball of the television model"},
@@ -64,38 +65,37 @@ def liberator():
             at = {"clock_deg": 120 * i} if place == "hull" else {}
             put(f"{name}-{i + 1}", part, on if place == "hull" else f"{on}-{i + 1}", place, **at, **k, sym=name)
 
-    # The main hull, stern to nose.
-    put("hull", "habitat-10m", length_m=36.0, radius_m=19.0, paint=GREY)
-    put("collar", "hull-section", "hull", "behind", length_m=5.0, radius_m=17.0, ends=[0.55, 1], paint=PALE)
-    put("petals", "petal-shroud", "collar", "behind", length_m=55.0, radius_m=27.6, paint=WHITE)
-    put("drive", f"{NS}.stardrive", "petals", "bay", paint=DRIVE_BLACK)
-    put("gold", "hull-section", "hull", "front", length_m=14.0, radius_m=19.0, paint="foil-gold")
-    put("ring", "habitat-10m", "gold", "front", length_m=12.0, radius_m=19.4, paint=PALE)
-    put("ribs", "hull-section-fluted", "ring", "front", length_m=14.0, radius_m=19.0, ends=[1, 0.44], paint=WHITE)
-    put("neck", "habitat-10m", "ribs", "front", length_m=34.0, radius_m=8.4, paint=PALE)
-    put("nose", "hull-section", "neck", "front", length_m=15.0, radius_m=8.4, ends=[1, 0.72], paint=GREY)
-    put("beak", "hull-section-flat", "nose", "front", length_m=7.0, radius_m=6.0, ends=[1, 0.35], paint=WHITE)
-    put("feeler", "hull-section", "beak", "front", length_m=20.0, radius_m=0.25, ends=[1, 0.1], paint=DARK)
+    # Read off a side view, 780 m from the tail to the tip of the feeler. The main hull, stern to nose.
+    put("hull", "habitat-10m", length_m=130.0, radius_m=50.0, paint=GREY)
+    put("collar", "hull-section", "hull", "behind", length_m=14.0, radius_m=50.0, ends=[1, 0.95], paint=GREY)
+    put("petals", "petal-shroud", "collar", "behind", length_m=2 * BALL_R, radius_m=BALL_R, paint=GREY)
+    put("drive", f"{NS}.stardrive", "petals", "bay", paint=DRIVE_GREEN)
+    put("tail-tip", "hull-section", "petals", "behind", length_m=13.0, radius_m=10.0, ends=[0, 1], paint=GREY)
+    put("gold", "hull-section", "hull", "front", length_m=61.0, radius_m=53.0, paint="foil-gold")
+    put("ring", "habitat-10m", "gold", "front", length_m=51.0, radius_m=58.0, paint=GREY)
+    put("ribs", "hull-section-fluted", "ring", "front", length_m=31.0, radius_m=56.0, ends=[1, 0.49], paint=GREY)
+    put("neck", "hull-section", "ribs", "front", length_m=132.0, radius_m=27.5, ends=[1, 0.78], paint=GREY)
+    put("nose", "hull-section", "neck", "front", length_m=45.0, radius_m=21.4, ends=[1, 0.82], paint=GREY)
+    put("beak", "hull-section-flat", "nose", "front", length_m=49.0, radius_m=20.0, ends=[1, 0.12], paint=PALE)
+    put("feeler", "hull-section", "beak", "front", length_m=94.0, radius_m=0.7, ends=[1, 0.4], paint=DARK)
 
-    # Three pods, alike, held off the hull on struts.
-    pods("strut", "strut-plate", "hull", "hull", along=0.72, length_m=12.0, radius_m=round(0.2 * (POD_OUT + 1.5) / 8, 3), paint=PALE)
-    pods("tank", "tank-10m", "hull", "hull", along=0.86, out_m=POD_OUT, length_m=38.0, radius_m=12.0, fuel="deuterium", paint="pod-grey")
-    pods("tail", "hull-section", "tank", "behind", length_m=9.0, radius_m=11.0, ends=[0.72, 1], paint="drive-pale")
-    pods("waist", "hull-section", "tank", "front", length_m=3.5, radius_m=10.0, paint=DARK)
-    pods("flare", "hull-section", "waist", "front", length_m=14.0, radius_m=16.4, ends=[0.64, 1], paint=PALE)
-    pods("block", "hull-section-flat", "flare", "front", length_m=20.0, radius_m=17.5, paint=GREY)
-    pods("cone", "hull-section", "block", "front", length_m=12.0, radius_m=16.0, ends=[1, 0.4], paint=WHITE)
-    pods("cage", "frame-six", "cone", "front", length_m=10.0, radius_m=4.6, paint=PALE)
-    pods("mast", "truss", "cage", "front", length_m=18.0, radius_m=2.2, paint="foil-gold")
-    pods("spike", "hull-section", "mast", "front", length_m=24.0, radius_m=0.6, ends=[1, 0.05], paint=PALE)
+    # Three pods, alike, held off the hull on struts that slant forward.
+    pods("strut", "strut-plate", "hull", "hull", along=0.3, length_m=60.0, radius_m=round(0.2 * (POD_OUT + 6.0) / 8, 3), tip_m=88.0, paint=GREY)
+    pods("tank", "tank-10m", "hull", "hull", along=0.6, out_m=POD_OUT, length_m=65.0, radius_m=38.0, fuel="deuterium", paint="pod-grey")
+    # A sleeve round each tank, so the pod's side runs straight over its domed ends.
+    pods("sleeve", "hull-section", "hull", "hull", along=0.6, out_m=POD_OUT - 0.4, length_m=65.0, radius_m=38.4, paint=GREY)
+    pods("tail", "hull-section", "tank", "behind", length_m=40.0, radius_m=38.0, ends=[0.63, 1], paint=PALE)
+    pods("drum", "hull-section", "tank", "front", length_m=66.0, radius_m=42.0, paint=GREY)
+    pods("waist", "hull-section", "drum", "front", length_m=14.0, radius_m=35.0, paint=DARK)
+    pods("flare", "hull-section", "waist", "front", length_m=56.0, radius_m=55.0, ends=[0.65, 1], paint=GREY)
+    pods("block", "hull-section-flat", "flare", "front", length_m=79.0, radius_m=58.0, paint="pod-grey")
+    pods("cone", "hull-section", "block", "front", length_m=50.0, radius_m=55.0, ends=[1, 0.32], paint=PALE)
+    pods("fins", "hull-section-six", "cone", "front", length_m=43.0, radius_m=22.0, ends=[1, 0.6], paint=GREY)
+    pods("rods", "frame-six", "fins", "front", length_m=88.0, radius_m=7.0, paint=PALE)
+    pods("spike", "hull-section", "rods", "front", length_m=50.0, radius_m=1.2, ends=[1, 0.4], paint=PALE)
     looks = {"materials": [
         {"id": "pod-grey", "name": "Pod grey", "base": "paint-white", "colour": [0.36, 0.37, 0.38]},
-        {"id": DRIVE_BLACK, "name": "Rippled black", "colour": [0.035, 0.04, 0.04], "roughness": 0.32, "clearcoat": 0.5,
-         "layers": [{"texture": "drive-ripples", "strength": 0.9, "drives": ["colour", "relief"], "tint": [0.16, 0.18, 0.18], "relief_m": 0.35}]},
-        {"id": "drive-pale", "name": "Drive pale", "colour": [0.5, 0.72, 0.6], "roughness": 0.5, "glow": 0.12, "glow_colour": [0.3, 0.9, 0.5], "glow_is": "always"},
-    ], "textures": [
-        {"id": "drive-ripples", "name": "Drive ripples", "why": "soft bands two metres apart that wander, as on the ball of the television model",
-         "steps": [{"op": "noise", "size_m": 9.0, "octaves": 2, "seed": 7}, {"op": "bend", "by": 0, "amount_m": 1.6}, {"op": "stripes", "period_m": 2.2, "out": "ramp"}]},
+        {"id": DRIVE_GREEN, "name": "Drive green", "colour": [0.02, 0.38, 0.05], "roughness": 0.5, "glow": 0.5, "glow_colour": [0.05, 0.9, 0.12], "glow_is": "always"},
     ]}
     return {
         "format": "sse.design/1", "id": f"{NS}.liberator", "name": "Liberator", "class": "ship",
@@ -125,6 +125,7 @@ def build():
                 "Blake's 7, created by Terry Nation (BBC, 1978 to 1981).",
                 "The Liberator was designed by Roger Murray-Leach; the filming model was built by Space Models and finished by Martin "
                 "Bower. The arrangement here follows that model's outline; it is built from the Shipyard's own parts.",
+                "Proportions and the length of 780 m were read off a side view of Gerard Duffy's model of the ship. No part of the model is copied.",
             ],
             "palette": {"parts": [DRIVE]},
             "designs": [liberator()],

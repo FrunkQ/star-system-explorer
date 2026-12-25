@@ -25,11 +25,11 @@ Design: "Jungle drop and golden shot", sections 10.8 and 10.9 (project files), c
 
 Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of the Hail Mary sliding out on its cables, the two ships turning together when docked with the tether out, and the Liberator in a Blake's 7 pack. All are built from Shipyard parts. What the Shipyard lacked was added as settings and general parts, never as a drawing for one ship.
 
-**Settings any part now has.** Narrow either end (`scale.taper`; mass, room and skin follow it). Move the stern or nose end toward the ship (`lean_m`, `lean_nose_m`) and stand it off the hull (`out_m`), each following the hull it is clipped to. Slide along the hull (`at`). Clip on up to six copies. One point is offered on each part's hull instead of a grid of them, and the part is slid from there.
+**Settings any part now has.** Narrow either end (`scale.taper`; mass, room and skin follow it). Move the stern or nose end toward the ship (`lean_m`, `lean_nose_m`) and stand it off the hull (`out_m`), each following the hull it is clipped to. Slide along the hull (`along`). Carry a strut's tip forward or aft (`tip_m`). Clip on up to six copies. One point is offered on each part's hull instead of a grid of them, and the part is slid from there.
 
 **Parts.** Hull sections (plain, fluted, eight-sided, six-sided), a round tank, a swing joint, a strut plate, a petal shroud, a six-spar frame, a rack of rods and a lattice plate. The shell's area figure (27.4 kg/m2) is from the Apollo 13 press kit's interstage and has not been checked against a second source.
 
-**The ships.** Hail Mary: 47 m, four states (together, slid out on its cables, swung across them, turning). Blip-A: rods about 300 m long, the film's look; the book says 139 m. Docked pair: a design of its own, turning at 2.95 rpm. Liberator: `store-packs/blakes-7`, 212 m, its stern ball black and rippled as Alex asked, our figures throughout.
+**The ships.** Hail Mary: 47 m, four states (together, slid out on its cables, swung across them, turning). Blip-A: rods about 300 m long, the film's look; the book says 139 m. Docked pair: a design of its own, turning at 2.95 rpm. Liberator: `store-packs/blakes-7`, 780 m, read off a side view Alex supplied; weight, fuel and thrust are ours.
 
 **The tether is the general one.** The Hail Mary's cables are the let-out mount (`Mount` state `let-out`) that any design can use. The line let out into air (LN1) builds on this same mount, with reel speed, hang, drag and pull added to it, and the sampler as a part on its end. There is to be no second tether.
 

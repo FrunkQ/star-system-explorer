@@ -168,7 +168,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     // the gaps between them open out.
     const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [1, 1]] as [number, number][]);
     const [n, across] = [3, 10];
-    const share = (a: number) => (a > 0.78 ? 1 : 0.16 + 0.5 * (a / 0.78) ** 1.5);
+    // A narrow band over the stern half, then flaring to meet its neighbours.
+    const share = (a: number) => 0.16 + 0.84 * Math.min(1, Math.max(0, (a - 0.48) / 0.3)) ** 1.6;
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -197,6 +198,47 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       return g;
     });
     add(merge(faces), "hull");
+    // Dark ribs across the gaps: rings about the middle of each petal, meeting halfway to the next, a little under the
+    // petals so that they show only between them.
+    const rAt = (x: number) => {
+      const a = Math.min(1, Math.max(0, x / L + 0.5));
+      const i = Math.max(1, prof.findIndex(([b]) => b >= a));
+      const [[a0, r0], [a1, r1]] = [prof[i - 1]!, prof[i]!];
+      return (r0 + ((r1 - r0) * (a - a0)) / Math.max(1e-9, a1 - a0)) * R;
+    };
+    const [rings, steps, wide] = [11, 72, 0.02];
+    const ribs = new BufferGeometry();
+    const rp: number[] = [];
+    const ri: number[] = [];
+    for (let k = 0; k < n; k++)
+      for (let j = 0; j < rings; j++) {
+        const rho = 0.2 + (j * 1.35) / (rings - 1);
+        let joined = false;
+        for (let i = 0; i <= steps; i++) {
+          const w = (i * 2 * Math.PI) / steps;
+          const at = [rho - wide, rho + wide].map((d) => {
+            const x = Math.sin(d) * Math.cos(w);
+            const t = Math.atan2(Math.sin(d) * Math.sin(w), Math.cos(d));
+            return { x: (x * L) / 2, t };
+          });
+          // Past the halfway line the next petal's rings take over; ahead of the gap the petals are closed.
+          const here = at.every((p) => Math.abs(p.t) <= Math.PI / n && p.x < 0.3 * L);
+          if (here)
+            for (const p of at) {
+              const t = p.t + ((k + 0.5) * 2 * Math.PI) / n;
+              const r = 0.975 * rAt(p.x);
+              rp.push(p.x, r * Math.sin(t), r * Math.cos(t));
+            }
+          const v = rp.length / 3;
+          if (here && joined) ri.push(v - 4, v - 2, v - 3, v - 3, v - 2, v - 1, v - 4, v - 3, v - 2, v - 3, v - 1, v - 2);
+          joined = here;
+        }
+      }
+    ribs.setAttribute("position", new BufferAttribute(new Float32Array(rp), 3));
+    ribs.setIndex(ri);
+    // Out from the middle, so both faces are lit as the ball under them is.
+    ribs.setAttribute("normal", new BufferAttribute(new Float32Array(rp.map((c, i) => c / Math.hypot(...rp.slice(i - (i % 3), i - (i % 3) + 3)))), 3));
+    add(ribs, "dark");
     return out;
   }
   if (s.look === "outline") {

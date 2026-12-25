@@ -45,6 +45,9 @@ export interface BuiltPart {
   clock_deg?: number;
   /** On the hull: held this far off it, metres (a pod on struts, a drive out on pylons); missing rests on it. */
   out_m?: number;
+  /** A plate standing out from a hull (a strut, a wing): its tip is carried this far towards the nose, metres (astern when
+   * negative). A picture value: a slanted plate keeps its area. */
+  tip_m?: number;
   /** The builder's turn about the joint (a recipe value, never a kernel fact). */
   turn_deg?: number;
   /** At a port: which of the carrier's port points (its id, `port1`...); missing is its first port not yet taken. */
@@ -167,8 +170,10 @@ const FLAT: readonly string[] = ["panel", "dish"];
 export function partAsBuilt(b: BuiltPart, palette: PartsPalette): { part: Part; note?: string } | null {
   const p = palette.parts.find((x) => x.id === b.part);
   if (!p) return null;
-  if (b.length_m === undefined && b.radius_m === undefined && b.ends === undefined) return { part: p };
-  return stretchPart(p, { ...(b.length_m !== undefined ? { length_m: b.length_m } : {}), ...(b.radius_m !== undefined ? { radius_m: b.radius_m } : {}), ...(b.ends ? { ends: b.ends } : {}) });
+  const slant = <T extends { part: Part }>(r: T): T =>
+    b.tip_m && r.part.shape.hint === "panel" ? { ...r, part: { ...r.part, shape: { ...r.part.shape, sweep_m: (r.part.shape.sweep_m ?? 0) - b.tip_m } } } : r;
+  if (b.length_m === undefined && b.radius_m === undefined && b.ends === undefined) return slant({ part: p });
+  return slant(stretchPart(p, { ...(b.length_m !== undefined ? { length_m: b.length_m } : {}), ...(b.radius_m !== undefined ? { radius_m: b.radius_m } : {}), ...(b.ends ? { ends: b.ends } : {}) }));
 }
 
 /** How far a leaning part's stern and nose ends sit from its own line, in the build's (y, z): none on the axis, or on a

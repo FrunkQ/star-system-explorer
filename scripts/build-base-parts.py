@@ -582,7 +582,7 @@ def generic_parts():
     out.append({"id": "petal-shroud", "name": "petal shroud", "kind": "shell", "alone": False,
                 "figures": {"area_m2": fig(round(0.6 * 4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="three fifths of the ball it closes round; the rest is gaps")},
                 "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0),
-                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "petals"},
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": [[a, r if a < 0.5 else max(r, 0.62)] for a, r in ball], "look": "petals"},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     tank = next(x for x in out if x["id"] == "tank-4m")
     out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,

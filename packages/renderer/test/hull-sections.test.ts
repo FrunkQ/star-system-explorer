@@ -132,3 +132,17 @@ test("the Blip-A, the docked pair and the Liberator lay out whole", () => {
     for (const q of placed) assert.ok(partShapes(q, 12).length > 0, `${id} ${q.key} draws`);
   }
 });
+
+test("a strut's tip is carried towards the nose, and its area stays", () => {
+  const box = (tip_m?: number) => {
+    const [, strut] = build([{ key: "h", part: "tank-4m" }, { key: "s", part: "strut-plate", on: "h", place: "hull", clock_deg: 90, ...(tip_m ? { tip_m } : {}) }]);
+    const g = partShapes(strut!, 16)[0]!.geometry;
+    const pos = g.getAttribute("position");
+    const far = Math.max(...Array.from({ length: pos.count }, (_, i) => pos.getY(i)));
+    const tip = Array.from({ length: pos.count }, (_, i) => i).filter((i) => pos.getY(i) > far - 1e-3).map((i) => pos.getX(i));
+    return [Math.min(...tip), Math.max(...tip)] as const;
+  };
+  const [a0, a1] = box();
+  const [b0, b1] = box(5);
+  assert.ok(Math.abs(b0 - a0 - 5) < 1e-4 && Math.abs(b1 - a1 - 5) < 1e-4, `${a0} ${a1} ${b0} ${b1}`);
+});

@@ -459,6 +459,9 @@
   function setLean(keys: string[], m: number, end: "lean_m" | "lean_nose_m" = "lean_m") {
     edit(keys, ({ [end]: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, [end]: m }) as BuiltPart);
   }
+  function setTip(keys: string[], m: number) {
+    edit(keys, ({ tip_m: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, tip_m: m }));
+  }
   function setOut(keys: string[], m: number) {
     edit(keys, ({ out_m: _, ...own }) => (m < 0.01 ? own : { ...own, out_m: m }));
   }
@@ -1191,6 +1194,10 @@
                 {#if chosen.built.place === "hull"}
                   <div class="row"><label for="b-a">Along</label><input id="b-a" type="range" min="0" max="1" step="0.01" value={chosen.built.along ?? 0.5} onpointerdown={push} oninput={(e) => setAlong(grp, +e.currentTarget.value)} data-along /><output>{Math.round(100 * (chosen.built.along ?? 0.5))}%</output></div>
                   <div class="row"><label for="b-o" title="Held this far off the hull; put a strut plate in the gap to carry it">Stand off</label><input id="b-o" type="range" min="0" max="7" step="0.01" value={Math.log1p(chosen.built.out_m ?? 0)} onpointerdown={push} oninput={(e) => setOut(grp, Math.expm1(+e.currentTarget.value))} data-stand-off /><output>{sayNumber(chosen.built.out_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                {/if}
+                {#if base.shape.hint === "panel" && chosen.built.place === "hull"}
+                  {@const reach = chosen.part.shape.span_m ?? s.L}
+                  <div class="row"><label for="b-t" title="How far its tip is carried towards the nose: a slanted strut">Tip ahead</label><input id="b-t" type="range" min={-1.5 * reach} max={1.5 * reach} step="0.01" value={chosen.built.tip_m ?? 0} onpointerdown={push} oninput={(e) => setTip(grp, +e.currentTarget.value)} data-tip /><output>{sayNumber(chosen.built.tip_m ?? 0, 0, { decimals: 1 })} m</output></div>
                 {/if}
                 {#if base.scale.taper}
                   {@const [es, en] = endsOf(chosen.built)}
