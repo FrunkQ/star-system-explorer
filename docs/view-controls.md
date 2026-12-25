@@ -27,7 +27,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Names, Grid and scale rings, Paths of motion, Unsurveyed, Tracks, Flight, Why? | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Sky from a world | Window | —16 | —16 | ✓ | —14 | Above, Tilted, Edge-on, Free | Readable | as one piece | ✓ | ✓ | —3 | —4 | —5 | —6 | —17 |
 | World | Body (globe) | ✓ | —1 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Grid and scale rings | ✓ | —18 | —18 | —18 | —18 | ✓ | ✓ |
-| On the ground | Land (surface) | ✓ | —1 | ✓ | ✓ | Free | Real | Names, Grid and scale rings, Landing, Outside, Depth | ✓ | —19 | —19 | —19 | —19 | —20 | —7 |
+| On the ground | Land (surface) | ✓ | —1 | ✓ | ✓ | Free | Real | Names, Grid and scale rings, Trajectory, Horizon, Landing, Outside, Depth | ✓ | —19 | —19 | —19 | —19 | —20 | —7 |
 | Inside a world | Cutaway | ✓ | —21 | —13 | —14 | Above | Readable, Real | as one piece | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Down a lava tube | Caves | not built yet: the kernel's lava tubes (survey_caves) drawn underground come after the walk |

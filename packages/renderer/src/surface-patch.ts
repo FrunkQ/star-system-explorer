@@ -169,6 +169,36 @@ export function heightAt(p: Patch, x: number, y: number): number {
 /** How far the ground has fallen below the site's level plane at a distance d on a world of radius R (the curve). */
 export const curveDrop = (d_m: number, radius_m: number): number => radius_m - Math.sqrt(Math.max(0, radius_m * radius_m - d_m * d_m));
 
+/**
+ * How an eye far from the site stands over the ground under it: its height, and the turn that takes the site's axes to
+ * its own, up being straight away from the world's middle there. Near the site (within `LEVEL_M`) the site's level is the
+ * eye's own, and this is null. The sky, the air and the cloud are drawn about the eye's own up, so a craft still a
+ * thousand kilometres out is over its own horizon and not twelve kilometres under the site's.
+ */
+export function eyeLevel(eye: readonly [number, number, number], radius_m: number): { height_m: number; turn: (v: readonly [number, number, number]) => [number, number, number]; axis: [number, number, number]; angle: number } | null {
+  const d = Math.hypot(eye[0], eye[1]);
+  if (d < LEVEL_M) return null;
+  const r = Math.hypot(d, eye[2] + radius_m);
+  const angle = Math.atan2(d, eye[2] + radius_m);
+  // Turned about the level line square to the way it lies, by its angle round the world.
+  const [ux, uy] = [eye[0] / d, eye[1] / d];
+  const axis: [number, number, number] = [uy, -ux, 0];
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return {
+    height_m: r - radius_m,
+    axis,
+    angle,
+    turn: (v) => {
+      const out = v[0] * ux + v[1] * uy;
+      const side = v[1] * ux - v[0] * uy;
+      const o = out * c - v[2] * s;
+      const z = out * s + v[2] * c;
+      return [o * ux - side * uy, o * uy + side * ux, z];
+    },
+  };
+}
+const LEVEL_M = 5000;
+
 /** The true distance to the horizon from an eye h metres above smooth ground on a world of radius R. */
 export const horizonDistance = (h_m: number, radius_m: number): number => Math.sqrt(Math.max(0, 2 * radius_m * h_m + h_m * h_m));
 

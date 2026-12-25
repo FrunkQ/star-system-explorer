@@ -1,7 +1,8 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cloudLetsThrough, deckExposure, deckPattern, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
+import { cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
+import { groundAir } from "../src/ground-air.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
 
 const rain: FallsHere = { kind: "rain", of: "water", rate_mm_h: 5, width_m: 0.0016, largest_m: 0.0067, fall_m_s: 5.7, count_m3: 110, extinction_m: 4.6e-4, splash: 3, splash_height_m: 0.03, density_kg_m3: 998, viscosity_pa_s: 1e-3 };
@@ -28,6 +29,17 @@ test("cloud on cloud is one deck over the site's own ground; a thin veil above i
   assert.equal(w.falls, rain);
   const thin = groundWeather(place({ cloud_cover: 0.6, clouds: [{ kind: "cirrus", of: "ice", cover: 0.6, base_m: 7000, top_m: 15000, optical_depth: 0.8 }] }), 0)!;
   assert.equal(thin.deck!.optical_depth, 0.8);
+});
+
+test("the meter sees the cloud's tops from above, its underside from below, and neither the wrong way", () => {
+  const w = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "nimbus", of: "water", cover: 1, base_m: 600, top_m: 9000, optical_depth: 40 }] }), 0)!;
+  const air = groundAir({ beta: [37, 86, 211], scale_height: 8e3 / 6.371e6 }, 6.371e6);
+  assert.equal(deckSeen(air, null, 0.5, 10, 0), null);
+  const above = deckSeen(air, w, 0.5, 30000, 0)!;
+  assert.ok(above([0, 0, -1]).hides > 0.99 && above([0, 0, 1]).hides === 0);
+  const under = deckSeen(air, w, 0.5, 2, 0)!;
+  assert.ok(under([0, 0, 1]).hides > 0.99 && under([0, 0, -1]).hides === 0);
+  assert.ok(Math.abs(under([0, 0, 1]).L / under([0, 0, 1e-9]).L - 3) < 1e-6, "three times as bright overhead");
 });
 
 test("a thick cloud lets through about a fifth of the light, a thin one nearly all", () => {

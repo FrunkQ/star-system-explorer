@@ -16,6 +16,11 @@ import { cloudLetsThrough, DECK_N, deckPattern, FILM_INDEX_UNKNOWN, landing, she
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
+/** The heads of a deck seen from above are this many times finer than its gaps. A whole number, so its drift still wraps. */
+const TOPS_FINER = 3;
+/** The broad pattern of the tops: this share of the gaps' repeats a metre, turned by this cosine and sine. */
+const TOPS_BROADER = 0.27;
+const ASKEW = [Math.cos(0.65), Math.sin(0.65)] as const;
 /** The pattern repeats over this many deck thicknesses (fudge register, WX1-deck). */
 const DECK_REPEATS = 14;
 /** The most light a flash throws on the ground, in the picture's own white times π (fudge register, WX2-flash). */
@@ -40,6 +45,8 @@ export interface WeatherFrame {
   weather: GroundWeather | null;
   look: "true" | "3d" | "wireframe";
   eye: readonly [number, number, number];
+  /** How fast the eye itself moves, m/s; absent: at rest. */
+  eye_m_s?: readonly [number, number, number];
   gravity_m_s2: number;
   time_s: number;
   /** One pixel's angle, radians. */
@@ -101,6 +108,7 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
   const uPer = uniform(1e-4); // pattern repeats a metre
   const uDrift = uniform(new Vector2(0, 0));
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
+  const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
   const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
   const uRain = uniform(0); // extinction by drops, per m
   const uMurk = uniform(new Vector3(0, 0, 0)); // the light the drops scatter to the eye
@@ -159,7 +167,15 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
     // made of; from above, the deck returns what it does not let through.
     const thick: N = texture(deckTex, xy.mul(uFine.x).add(vec2(uFine.y, uFine.z))).x;
     const below = uDay.mul(uSoaks).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
-    const above = uDay.mul(float(1).sub(uSoaks)).div(Math.PI);
+    // Tops stand to different heights: the tall ones bright, the gaps between them in shade (fudge register, WX1-deck).
+    // A broad pattern laid across the fine one at an angle, so no repeat shows from orbit; lost toward the horizon.
+    const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
+    const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
+    const broad: N = texture(deckTex, askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z))).x;
+    const heads = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
+    const near = smoothstep(float(0.02), float(0.25), abs(d.z)).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));
+    const tops = mix(float(1), mix(float(0.65), float(1.25), heads), near);
+    const above = uDay.mul(float(1).sub(uSoaks)).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
     return { hides, light: mix(below, above, smoothstep(uBase, uTop, uEyeZ)).add(lit) };
   };
@@ -339,6 +355,9 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
         uPer.value = per;
         const w1 = (v: number, k: number) => -v * f.time_s * k - Math.floor(-v * f.time_s * k);
         uDrift.value.set(w1(w!.wind[0], per), w1(w!.wind[1], per));
+        const wide = per * TOPS_BROADER;
+        const [wx, wy] = w!.wind;
+        uBroad.value.set(wide, w1(wx * ASKEW[0] - wy * ASKEW[1], wide), w1(wx * ASKEW[1] + wy * ASKEW[0], wide));
         // Seen from under a low base only a few kilometres of the deck are overhead: its lumps there are a few of its height across.
         const fine = 1 / (UNDERSIDE_REPEATS * Math.max(200, d.lift_m));
         uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
@@ -359,7 +378,8 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
       const held = 1 / (1 + near / DAZZLE);
       uFlashPower.value.set(...((lit?.power.map((x) => x * held) ?? [0, 0, 0]) as [number, number, number]));
       if (lit) uFlashAt.value.set(...lit.at);
-      group.visible = !!drops && (!d || f.eye[2] < d.base_m);
+      // Nothing falls above the cloud it falls from, in any look.
+      group.visible = !!drops && (!w?.deck || f.eye[2] < w.deck.base_m);
       if (!drops || !group.visible) return;
       uExp.value = f.exposure;
       uInk.value.copy(ink);
@@ -368,7 +388,9 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
       uFlake.value = drops.kind === "snow" ? 1 : 0;
       uClock.value = f.time_s % 4096;
       uWidth.value = drops.width_m;
-      uVel.value.set(w!.wind[0], w!.wind[1], -drops.fall_m_s);
+      // As a moving eye sees them pass (a craft under its parachute can overtake its own rain).
+      const [ex, ey, ez] = f.eye_m_s ?? [0, 0, 0];
+      uVel.value.set(w!.wind[0] - ex, w!.wind[1] - ey, -drops.fall_m_s - ez);
       uSpeed.value = uVel.value.length();
       // No more streaks than there are drops: a drizzle of a few to the cubic metre is drawn drop for drop.
       const shells = shellsAt(drops, w!.wind, f.eye, f.time_s, DROPS_DRAWN.streaks);

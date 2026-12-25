@@ -225,6 +225,8 @@ export interface LandingShow {
   /** How long the flown descent takes to play, and how far into it the GM is (0..1). */
   flight_s: number;
   fly_u?: number;
+  /** TV13: the camera the game master has on the way down (the film's own cuts, or one held) and the Play speed, 0 still to 1 the film's own. */
+  film?: { camera: string; pace: number };
   pose?: LandingPose;
   /**
    * Where the lander set down, metres east and north of the site (LR7: off the aim when the aimed spot was too steep

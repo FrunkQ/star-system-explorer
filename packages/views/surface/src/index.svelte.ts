@@ -22,7 +22,7 @@ export const surface: ViewModule = {
   inputs: [{ event_kinds: ["authored.set", "adopt.v3", "adopt.formation", "time.aged"] }],
   params: [
     { name: "tier", type: "enum", default: "auto", options: ["auto", "gpu-basic", "canvas"], meaning: "Where the ground is drawn: auto lets this device choose; gpu-basic uses WebGPU or WebGL2; canvas draws the ground as lines of its profile.", cost_options: { "gpu-basic": "medium", canvas: "light" }, group: "behaviour" },
-    { name: "flight_s", type: "number", default: 24, range: [6, 120], unit: "s", meaning: "How long the flown descent takes to play (the kernel's own clock runs beside it).", group: "behaviour" },
+    { name: "flight_s", type: "number", default: 60, range: [6, 120], unit: "s", meaning: "How long the film of the descent takes to play at its own pace (the flight's own clock runs beside it, and never slower than it happened).", group: "behaviour" },
     { name: "eye_m", type: "number", default: 1.7, range: [0.3, 3], unit: "m", meaning: "Eye height when walking.", group: "look" },
   ],
   intents: [],

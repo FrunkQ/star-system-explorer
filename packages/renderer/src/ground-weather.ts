@@ -107,6 +107,31 @@ export function topOverClear(ga: GroundAir, w: GroundWeather | null, sun_z: numb
   return clear > 0 ? (lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) / clear : 1;
 }
 
+/** Cloud is white: metered as grey it comes out grey, so it is given the stop a photographer gives snow (fudge register, WX1-deck). */
+const WHITE_GIVEN = 2;
+
+/**
+ * The deck as the meter sees it: how much of a look it hides, and its brightness as gpu-weather.ts draws it, in green.
+ * From above, its tops. From under it, its underside over the share of light that comes through, since `deckExposure`
+ * opens the whole picture by that share afterwards. Null where there is no deck.
+ */
+export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number): ((d: readonly number[]) => { hides: number; L: number }) | null {
+  const deck = w?.deck;
+  if (!deck) return null;
+  const risen = Math.min(1, Math.max(0, (eye_z - deck.base_m) / Math.max(1, deck.top_m - deck.base_m)));
+  const day = lightAt(ga, sun_z, Math.max(0, eye_z, deck.top_m))[1] + stars;
+  const soaks = cloudLetsThrough(deck.optical_depth);
+  const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars);
+  const top = (day * (1 - soaks)) / Math.PI;
+  const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
+  return (d) => {
+    const dz = d[2]!;
+    if (dz < 0) return { hides: hides(risen, dz), L: top / WHITE_GIVEN };
+    // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
+    return { hides: hides(1 - risen, dz), L: (day * soaks * 9 * (2 * dz + 1)) / (21 * Math.PI * share * WHITE_GIVEN) };
+  };
+}
+
 /** How much longer (or, at dusk, shorter) the picture is exposed under the deck, so a dull day reads as a dull day and not as night (fudge register, WX1-deck). */
 export function deckExposure(w: GroundWeather | null, top_over_clear = 1): number {
   const d = w?.deck;

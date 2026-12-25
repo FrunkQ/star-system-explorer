@@ -13,7 +13,8 @@ const AIDS_LATER = "The Aids are drawn in the scene's own light: they come with 
  * HUD, one tick over every style: Names (landmarks near enough, with their range and bearing), Grid and scale rings (the
  * compass, the range from the site and to the horizon), Landing (the descent's clock, height, speed and log, and the
  * touchdown's verdict), Outside (the air's pressure and temperature, the wind and sea), Depth (height above the ground,
- * or how far down a cave; in the Depths, below the one bar level). Every other element of 19.3's Ground column says
+ * or how far down a cave; in the Depths, below the one bar level), and on the way down Trajectory (gates along the path
+ * ahead) and Horizon. Every other element of 19.3's Ground column says
  * where it is or what it waits for.
  */
 export const SURFACE_CONTROLS: ViewControlsSpec = {
@@ -22,7 +23,7 @@ export const SURFACE_CONTROLS: ViewControlsSpec = {
   seen: { free: true, above: "On the ground the view is your own: drag to look about", tilted: "On the ground the view is your own: drag to look about", edge: "On the ground the view is your own: drag to look about" },
   scale: { real: true, readable: "The ground is always drawn at its true size" },
   hud: true,
-  hudDraws: ["names", "scale", "landing", "outside", "depth"],
+  hudDraws: ["names", "scale", "trajectory", "horizon", "landing", "outside", "depth"],
   hudWhy: {
     places: "Your places here are marked on the map on the ground (Map)",
     unsurveyed: "Unsurveyed ground is not marked on the ground yet",
