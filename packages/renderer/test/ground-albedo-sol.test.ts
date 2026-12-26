@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
+import { enterSol, readSol } from "../../ui-contract/src/sol.ts";
 import { sampleColour, SURFACE_COVERS } from "../../ui-contract/src/index.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { forgetGroundOptics, readGroundOptics, withGround } from "../src/ground-optics.ts";
@@ -22,14 +22,9 @@ test("PQ3: each Solar System world's drawn ground is as bright as the kernel's a
     const packs = ["base-physics", "base-time", "base-reference"].map((p) => JSON.parse(text(`packs/${p}/pack.json`)));
     const s = await Session.open(k.client, gmSeat(), { id: "pq3", seed: "pq3" }, packs);
     const sys = "u:pq3/sys:sol";
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) {
-      const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-      assert.equal(r.status, "applied", `${b.source}: ${JSON.stringify(r)}`);
-    }
+    const addresses = await enterSol(s, sys);
     const measured = new Map<string, number>();
-    for (const e of batches.flatMap((b) => b.edits)) if (e.field === "body.albedo_geometric") measured.set(e.address, e.value as number);
+    for (const b of readSol(JSON.parse(text("packs/base-sol/pack.json")))!.bodies) if (b.values["body.albedo_geometric"]) measured.set(addresses[b.id]!, b.values["body.albedo_geometric"].v as number);
     const o = await readGroundOptics(s);
     const rows: string[] = ["| World | Kernel mean albedo | Drawn mean at 550 nm | Measured geometric albedo |", "|---|---|---|---|"];
     const drawn = new Map<string, { kernel: number; drawn: number }>();

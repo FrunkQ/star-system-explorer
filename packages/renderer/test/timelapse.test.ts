@@ -236,19 +236,14 @@ test("the kernel's Earth: surface_frames read whole, every layer drawable, event
 });
 
 test("the Solar System's Earth: the kernel's ice ages read into their own window, and each frame's climate reads its own land", async () => {
-  const { readSol, solBatches, solSourceText } = await import("../../ui-contract/src/sol.ts");
+  const { enterSol } = await import("../../ui-contract/src/sol.ts");
   const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
   const k = nodeKernel();
   try {
     const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
     const s = await Session.open(k.client, gmSeat(), { id: "lapse", seed: "lapse" }, packs);
     const sys = "u:lapse/sys:sol";
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) {
-      const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-      assert.equal(r.status, "applied", `${b.source}: ${JSON.stringify(r)}`);
-    }
+    const addresses = await enterSol(s, sys);
     const r = await s.surfaceFrames({ system: sys, body: addresses.earth!, detail: "orbit" });
     assert.ok(r.ok, JSON.stringify(r));
     const tl = readFrames(r.frames as unknown as RawFrames);

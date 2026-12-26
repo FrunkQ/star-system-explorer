@@ -118,6 +118,7 @@ export interface ScreenSeat {
   campaign(pick: boolean): void;
   fresh(): void;
   sol(then?: "ahead"): Promise<void>;
+  solNews(what: "bring" | "keep"): unknown;
   starter(id: StarterId): Promise<void>;
   packSystem(id: string): Promise<void>;
   walk(id: string): void;
@@ -412,6 +413,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "fresh", words: "Open Start fresh (reset settings, or clear everything), which asks before it forgets anything.", args: [], run: (s) => s.fresh() },
   { id: "sol", words: "Open the Solar System as measured, entering it from its catalogue the first time.", args: [pick("then", ["ahead"], "Then look ahead on it.", { optional: true })], run: (s, a) => s.sol(a.then as "ahead" | undefined) },
+  { id: "sol_news", words: "Answer the note that the Solar System's catalogue has newer values than the campaign holds: bring them in, or keep what it has.", args: [pick("do", ["bring", "keep"], "Bring the new values in, or keep the campaign's.")], run: (s, a) => s.solNews(a.do as "bring" | "keep") },
   { id: "starter", words: "Open a system the app brings: a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16), or Varrow, a made-up one with a jungle world.", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
   { id: "pack_system", words: "Open a star system that one of the campaign's own packs carries, entering it the first time.", args: [text("id", "The system's id in its pack.")], run: (s, a) => s.packSystem(str(a, "id")) },
   { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },

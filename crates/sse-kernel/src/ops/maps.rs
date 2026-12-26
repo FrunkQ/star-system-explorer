@@ -319,7 +319,10 @@ impl Kernel {
             .universe
             .as_mut()
             .ok_or_else(|| err("no_universe", "open a universe first"))?;
-        let imp = sse_codes::import::import(codes, sheet, &file, &u.root)
+        let now = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let systems = now.facts.iter().filter(|(a, _)| a.last().kind() == "sys");
+        let held = sse_codes::import::held(&file, systems);
+        let imp = sse_codes::import::import(codes, sheet, &file, &u.root, &held)
             .map_err(|e| err("bad_import", e))?;
         let mut events = Vec::new();
         let mut imp = imp;

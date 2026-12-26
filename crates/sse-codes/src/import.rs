@@ -9,10 +9,10 @@ use crate::plan::{plan, Edit, Plan};
 use crate::{CodeSheet, Codes};
 use serde::{Deserialize, Serialize};
 use sse_core::cbor::Value;
-use sse_core::Address;
+use sse_core::{slug, Address};
 use sse_sector_io::{SectorFile, WorldLine};
 use sse_sift::Subject;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How a sheet reads sector files (pack data, `CodeSheet.import`).
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -168,40 +168,66 @@ const SLAB_PC: f64 = 0.25;
 /// part 3): one hex is one parsec, even columns half a hex lower, and a
 /// small deterministic offset across the map plane so the sky and 3D views
 /// have depth. Authored, like the hex itself.
-fn map_position(universe: &Address, w: &WorldLine) -> Option<(f64, f64, f64)> {
+fn map_position(universe: &Address, sys: &Address, w: &WorldLine) -> Option<(f64, f64, f64)> {
     let (c, r) = w.xy()?;
     let x = c as f64 * COLUMN_STEP;
     let y = r as f64 + if c % 2 == 0 { 0.5 } else { 0.0 };
     let u = sse_core::draw::draw(
         &sse_core::draw::Seed::from_text(&universe.to_string()),
-        universe,
+        sys,
         &sse_core::draw::Stream::new("codes.map_depth.v1").expect("a fixed stream"),
-        u64::from(c) * 1000 + u64::from(r),
+        0,
     ) as f64
         / 18_446_744_073_709_551_616.0;
     Some((x, y, (u * 2.0 - 1.0) * SLAB_PC))
 }
 
-/// A system address for a hex: `<universe>/sys:<hex>`, or the line number
-/// when the line had no hex.
-fn system_address(universe: &Address, hex: &str, n: usize) -> Result<Address, String> {
-    let key = if hex.is_empty() {
-        format!("line{n}")
-    } else {
-        hex.to_string()
-    };
-    universe
-        .child_key("sys", &key)
-        .map_err(|e| format!("no address for {key}: {e}"))
+/// A system's key: `@<sector>-<hex>`, as the V3 importer writes one, so two
+/// sectors share a universe, and one sector read from either is the same
+/// place. The world's name, or the line's number, when the line had no hex.
+fn system_key(
+    sector: Option<&str>,
+    w: &WorldLine,
+    n: usize,
+    taken: &mut BTreeSet<String>,
+) -> String {
+    let line = format!("line {n}");
+    let place = [&w.hex, &w.name, &line]
+        .into_iter()
+        .find(|t| !t.is_empty())
+        .expect("a line has a number");
+    let key = slug::slug(&format!("{} {place}", sector.unwrap_or_default()));
+    format!("@{}", slug::unique(&key, taken))
+}
+
+/// The systems of this file's sector the universe holds already, hex to key:
+/// a sector read again from a file that gives only its name, or only its
+/// abbreviation, finds the same places.
+pub fn held<'a>(
+    file: &SectorFile,
+    systems: impl IntoIterator<Item = (&'a Address, &'a BTreeMap<String, Value>)>,
+) -> BTreeMap<String, String> {
+    let is = |f: &BTreeMap<String, Value>, field: &str, want: &Option<String>| matches!((f.get(field), want), (Some(Value::Text(t)), Some(w)) if t == w);
+    systems
+        .into_iter()
+        .filter(|(_, f)| {
+            is(f, "map.sector", &file.name) || is(f, "map.sector_abbr", &file.abbreviation)
+        })
+        .filter_map(|(a, f)| match f.get("map.hex") {
+            Some(Value::Text(h)) => Some((h.clone(), a.last().key().to_owned())),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Map a parsed sector file through `sheet` into a preview. `universe` is
-/// the root the systems go under; seeds are `<universe>:<hex>`.
+/// the root the systems go under, `held` the ones it has ([`held`]); seeds are `<universe>:<key>`.
 pub fn import(
     codes: &Codes,
     sheet: &CodeSheet,
     file: &SectorFile,
     universe: &Address,
+    held: &BTreeMap<String, String>,
 ) -> Result<Import, String> {
     let hints = sheet
         .import
@@ -209,9 +235,17 @@ pub fn import(
         .ok_or_else(|| format!("code sheet {} says nothing about sector files", sheet.id))?;
     let mut worlds = Vec::new();
     let mut summary = Summary::default();
+    let mut taken = BTreeSet::new();
+    let sector = file.name.as_deref().or(file.abbreviation.as_deref());
     for (n, w) in file.worlds.iter().enumerate() {
         summary.lines += 1;
-        let sys = system_address(universe, &w.hex, n + 1)?;
+        let key = match held.get(&w.hex) {
+            Some(k) => k.clone(),
+            None => system_key(sector, w, n + 1, &mut taken),
+        };
+        let sys = universe
+            .child_key("sys", &key)
+            .map_err(|e| format!("no address for {key}: {e}"))?;
         let main = sys.authored_child("body", 1).map_err(|e| format!("{e}"))?;
         let mut out = ImportedWorld {
             hex: w.hex.clone(),
@@ -231,7 +265,7 @@ pub fn import(
             out.system_edits
                 .push(edit("map.hex", Value::Text(w.hex.clone())));
         }
-        if let Some((x, y, z)) = map_position(universe, w) {
+        if let Some((x, y, z)) = map_position(universe, &sys, w) {
             // Placed in parsecs; written in metres (the fact table's SI).
             let pc = sse_core::sheet::PC;
             out.system_edits.push(edit("map.x", Value::Float(x * pc)));
@@ -327,10 +361,7 @@ pub fn import(
             worlds.push(out);
             continue;
         }
-        let seed = format!(
-            "{universe}:{}",
-            if w.hex.is_empty() { &w.name } else { &w.hex }
-        );
+        let seed = format!("{universe}:{}", sys.last().key());
         match plan(codes, sheet, &refs, &stars, &extra, &seed) {
             Err(e) => {
                 out.refused = Some(e);

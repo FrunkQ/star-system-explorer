@@ -3,6 +3,7 @@
 // and the pure steps a construct desk needs. Nothing names a game: the
 // templates, their kinds, facts and words come from whichever packs are
 // stacked.
+import { kindOf } from "./address.ts";
 import type { PlayerScene, PlayerSubject } from "./player-scene.ts";
 import type { HistoryEvent } from "./session.ts";
 import type { Json } from "./json.ts";
@@ -42,12 +43,6 @@ export function byKind(templates: readonly ConstructTemplate[]): { kind: string;
   const out = new Map<string, ConstructTemplate[]>();
   for (const t of templates) (out.get(t.kind) ?? out.set(t.kind, []).get(t.kind)!).push(t);
   return [...out].map(([kind, ts]) => ({ kind, words: kindWords(kind), templates: [...ts].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)) }));
-}
-
-/** The kind an address names last ("u:k/sys:1/body:3/ship:2" is "ship"). */
-export function kindOf(address: string): string {
-  const last = address.split("/").pop() ?? "";
-  return last.includes(":") ? last.slice(0, last.indexOf(":")) : "";
 }
 
 /**

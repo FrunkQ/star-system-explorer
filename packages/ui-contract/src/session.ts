@@ -388,6 +388,8 @@ export interface ViewSession {
   campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }>;
   /** Move the campaign's now (kernel `set_campaign_now`); GM only. */
   setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }>;
+  /** Enter a pack's star system sheet, or bring one entered before up to date (kernel `enter_sheet`); without `apply` it only counts. GM only. */
+  enterSheet(ask: { system: string; title: string; pack: string; id: string; sheet?: import("./sol.ts").SolSheet; evidence?: "catalogued" | "authored"; apply?: boolean }): Promise<{ ok: true; entered: import("./sol.ts").SheetEntered } | { ok: false; code: string; message: string }>;
   /** The calendar shown (kernel `calendar`): the campaign's own, else the top pack's, if any. */
   calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }>;
   /** Write the campaign's own calendars and the one shown (kernel `set_calendars`); an empty list clears them. GM only. */
@@ -2579,6 +2581,13 @@ export class Session implements ViewSession {
     // A write intent, so players replaying the game master's log move their now too.
     const w = await this.#write("set_campaign_now", { at_s: at_s.toString() });
     return w.ok ? { ok: true, state_hash: String(w.reply.state_hash ?? (await this.stateHash())) } : w;
+  }
+
+  async enterSheet(ask: Parameters<ViewSession["enterSheet"]>[0]): ReturnType<ViewSession["enterSheet"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master enters a star system" };
+    const r = await this.#readOrWrite({ op: "enter_sheet", ...ask });
+    if (r.type !== "sheet_entered") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return { ok: true, entered: r as unknown as import("./sol.ts").SheetEntered };
   }
 
   async calendar(): Promise<CalendarRead | { ok: false; code: string; message: string }> {

@@ -246,9 +246,10 @@ export function placeClip(
   const kindOf = new Map(c.nodes.map((n) => [n.id, n.kind]));
   const next = (under: string, kind: string) => {
     const seg = kind === "belt" ? "belt" : kind === "station" ? "craft" : "body";
-    let i = 0;
-    while (taken.has(`${under}/${seg}:${i}`)) i++;
-    const a = `${under}/${seg}:${i}`;
+    // The table's own keys (`@`): the universe never uses them, so a world nobody has looked at yet is not overlaid.
+    let i = 1;
+    while (taken.has(`${under}/${seg}:@${i}`)) i++;
+    const a = `${under}/${seg}:@${i}`;
     taken.add(a);
     return a;
   };

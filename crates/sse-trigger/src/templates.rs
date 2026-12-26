@@ -216,7 +216,8 @@ pub struct Created {
 }
 
 /// The address a new object would take: `<under>/<kind>:<key>`, the key
-/// given or the next free number among that kind under `under`.
+/// given or the next free number among that kind under `under`. Where the
+/// universe makes things of that kind too, the key is the table's own (`@`).
 pub fn next_address(
     universe: &Chronicle,
     t: &Template,
@@ -225,10 +226,14 @@ pub fn next_address(
 ) -> Result<Address, String> {
     let st = universe.state_at(UniverseTime::seconds(i64::MAX));
     let taken = |a: &Address| st.facts.contains_key(a);
+    let own = |k: &str| {
+        let at = !k.starts_with('@') && sse_core::kinds::is_drawn(&t.doc.kind);
+        format!("{}{k}", if at { "@" } else { "" })
+    };
     match key {
         Some(k) => {
             let a = under
-                .child_key(&t.doc.kind, k)
+                .child_key(&t.doc.kind, &own(k))
                 .map_err(|e| format!("{k:?}: {e}"))?;
             if taken(&a) {
                 return Err(format!("{a} already exists"));
@@ -238,7 +243,7 @@ pub fn next_address(
         None => {
             for n in 1..=100_000u32 {
                 let a = under
-                    .child_key(&t.doc.kind, &n.to_string())
+                    .child_key(&t.doc.kind, &own(&n.to_string()))
                     .map_err(|e| e.to_string())?;
                 if !taken(&a) {
                     return Ok(a);

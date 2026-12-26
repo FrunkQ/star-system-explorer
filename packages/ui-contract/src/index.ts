@@ -180,7 +180,7 @@ export type { Terms } from "./words.ts";
 export { fetchMetadata, fetchSector, metadataPath, sectorPath } from "./sector-fetch.ts";
 export type { SectorText } from "./sector-fetch.ts";
 export { SECTOR_FORMATS, mapFields, stackProvides } from "./sector.ts";
-export { BOOKKEEPING, byKind, constructsIn, factOf, kindOf, kindWords, templateOf } from "./constructs.ts";
+export { BOOKKEEPING, byKind, constructsIn, factOf, kindWords, templateOf } from "./constructs.ts";
 export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
 export { navShipOf, partyLander, voyageStart, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
@@ -226,7 +226,7 @@ export { copyClip, readClip, placeClip, clipWords, missingPacks, subtree, CLIP_V
 export type { Clip, ClipNode, ClipEvent, ClipSource, ClipRead, Copied, PlacedBody } from "./clip.ts";
 export { pickLine, shownLines, opensKey, checkStartLines, startSteps } from "./start.ts";
 export type { StartLine, StartLinesDoc, StartOpens, StartStep } from "./start.ts";
-export { packSystems, readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "./sol.ts";
+export { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "./sol.ts";
 // The performance readout and its reports (PF1).
 export * from "./perf.ts";
 // The master data sheet's constants (MP22): one door to a constant's value for every package.
@@ -241,7 +241,7 @@ export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
-export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
 export type { MapLayoutFrame, StarStart, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
@@ -352,3 +352,4 @@ export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, 
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";
 export { PARTS_PACK, readPartsFile, type DesignGroup, type PartsFile } from "./built-in-designs.ts";
 export type { BuiltFrom, LandingBuilt, LandingDeck } from "./landing.ts";
+export { addressSlug, isAuthored, isWithin, keyOf, kindOf, lastOf, parentAddress, readAddress, rootOf, systemOf } from "./address.ts";

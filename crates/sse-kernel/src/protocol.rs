@@ -5861,6 +5861,42 @@ pub enum Request {
         body: String,
         site: GroundSite,
     },
+    /// Enter a catalogued system's sheet (a pack's `provides.other.systems`,
+    /// such as the Solar System) as facts, every row at its own id
+    /// (`<system>/body:earth/body:moon`), in one event. Entering it again
+    /// brings the system up to date: only what the sheet has changed is
+    /// written, and what the table has changed since stays as it is. Without
+    /// `apply` it only counts what would be written.
+    #[op(
+        light,
+        writes,
+        door = "shared",
+        writes_when = "apply",
+        touches = "system record",
+        answers = "sheet_entered",
+        edge = "writes one event; nothing is drawn"
+    )]
+    EnterSheet {
+        system: String,
+        /// What the system is called on the chart's list.
+        title: String,
+        /// The pack the sheet came from, by id.
+        pack: String,
+        /// The sheet's own id in that pack.
+        id: String,
+        /// The sheet itself (`sse.pack/2`, a system). Left out, the Solar
+        /// System as built in.
+        #[serde(default)]
+        #[ts(optional, type = "Record<string, unknown>")]
+        sheet: Option<serde_json::Value>,
+        /// `catalogued` (the default: measured) or `authored` (made up).
+        #[serde(default)]
+        #[ts(optional)]
+        evidence: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        apply: Option<bool>,
+    },
     /// Make a thing by hand on an authored level (R0b): one engine record,
     /// how `authored`, kept by the edit that makes it. `address` ends in an
     /// authored key (`<body>/feature:@<slug>`: lower-case letters, digits
@@ -8303,6 +8339,21 @@ pub enum Response {
         found: u32,
         new: u32,
         addresses: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
+        state_hash: String,
+    },
+    /// `enter_sheet`: where each row of the sheet stands (row id to address),
+    /// how many values were written (or would be, without `apply`), how many
+    /// the sheet no longer has were taken away, and how many differ but were
+    /// left because the table changed them.
+    SheetEntered {
+        system: String,
+        addresses: BTreeMap<String, String>,
+        written: u32,
+        removed: u32,
+        left: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         event_id: Option<String>,

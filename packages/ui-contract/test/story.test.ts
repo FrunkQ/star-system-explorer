@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { gmSeat } from "../src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../src/sol.ts";
+import { enterSol, readSol } from "../src/sol.ts";
 import { evidenceWords, storyBrief, type SifterDoc } from "../src/story.ts";
 import type { FieldWords } from "../src/player-scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -17,14 +17,13 @@ const starters = json("packages/views/story-finder/src/starters.json") as { sift
 
 test("the Solar System's stories come from its own facts", async () => {
   const facts = json("packages/shell/src/documents/kestrel.player-facts.json") as AuthoredFacts;
-  const sheet = readSol(json("packs/base-sol/pack.json"))!;
   const k = nodeKernel();
   try {
     const s = await Session.open(k.client, gmSeat(), facts.universe, [json("packs/base-physics/pack.json"), json("packs/base-time/pack.json")], k.scratch);
     assert.equal(await enterFacts(s, facts), null);
     const sol = `u:${facts.universe.id}/sys:sol`;
-    const { batches, names } = solBatches(sheet, sol);
-    for (const b of batches) assert.equal((await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) })).status, "applied");
+    const addresses = await enterSol(s, sol);
+    const names = Object.fromEntries(readSol(json("packs/base-sol/pack.json"))!.bodies.map((b) => [addresses[b.id]!, b.name]));
 
     const r = await s.sift({ scope: sol, sifters: starters.sifters });
     assert.ok(r.ok, JSON.stringify(r));

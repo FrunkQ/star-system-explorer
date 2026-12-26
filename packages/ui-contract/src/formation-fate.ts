@@ -7,6 +7,7 @@
  * Nothing here simulates: `fatePlan` builds the ageing model's system from the run's own record, and `chartFate` and
  * `withFate` read the look-ahead's answer onto the chart. Pure.
  */
+import { lastOf } from "./address.ts";
 import type { FormationRan } from "./make.ts";
 import type { ChartEvent, ChartTrack, FormationChart, TrackSeg } from "./formation-chart.ts";
 import { chartTime } from "./formation-chart.ts";
@@ -139,7 +140,7 @@ export function chartFate(c: FormationChart, plan: Extract<FatePlan, { kind: "ah
     if (gone !== undefined) pts.push({ t: gone, a: pts[pts.length - 1]?.a ?? p.a_au });
     worlds.push({ id: t.id, label: t.label, m: t.m_end, pts, ...(gone !== undefined ? { engulfed: gone } : {}) });
   }
-  const label = (a: string) => byAddr.get(a)?.label ?? a.split("/").pop()!;
+  const label = (a: string) => byAddr.get(a)?.label ?? lastOf(a);
   const marks: FateMark[] = [];
   for (const e of la.events) {
     const f = MARK[e.kind];

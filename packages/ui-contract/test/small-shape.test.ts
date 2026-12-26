@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../src/sol.ts";
+import { enterSol } from "../src/sol.ts";
 import { sceneFromResolved } from "../src/make.ts";
 import { readShapes, shapeAsk } from "../src/small-shape.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -14,16 +14,12 @@ import { nodeKernel } from "./node-kernel.ts";
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
-const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
 
 async function solScene() {
   const k = nodeKernel();
   const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
   const sys = "u:kestrel/sys:sol";
-  for (const b of solBatches(sheet, sys).batches) {
-    const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-    assert.equal(r.status, "applied");
-  }
+  await enterSol(s, sys);
   const r = await s.resolvedSystem(sys);
   assert.ok(r.ok);
   return { k, s, sys, scene: sceneFromResolved(r.result, "The Solar System") };

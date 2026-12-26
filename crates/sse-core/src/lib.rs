@@ -11,10 +11,12 @@ pub mod epoch;
 pub mod harness;
 pub mod hash;
 pub mod json;
+pub mod kinds;
 pub mod math;
 pub mod predicate;
 pub mod quantity;
 pub mod sheet;
+pub mod slug;
 pub mod time;
 
 pub use address::Address;

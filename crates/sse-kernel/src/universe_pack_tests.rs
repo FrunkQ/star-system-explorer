@@ -325,17 +325,17 @@ fn traveller_ports_and_bases_are_dressing_candidates_from_the_codes() {
     };
     // Ashgrove A867975-9, bases N S: highport, downport, naval and scout bases.
     assert_eq!(
-        placed("u:kestrel/sys:0912/body:@1"),
+        placed("u:kestrel/sys:@kstr-0912/body:@1"),
         ["downport", "highport_a", "naval_base", "scout_base"]
     );
     // Brannock's Hold B, S. Cinder Gate E, no bases. Dunmere C, N W.
     assert_eq!(
-        placed("u:kestrel/sys:1013/body:@1"),
+        placed("u:kestrel/sys:@kstr-1013/body:@1"),
         ["downport", "highport_b", "scout_base"]
     );
-    assert_eq!(placed("u:kestrel/sys:1114/body:@1"), ["beacon_e"]);
+    assert_eq!(placed("u:kestrel/sys:@kstr-1114/body:@1"), ["beacon_e"]);
     assert_eq!(
-        placed("u:kestrel/sys:1215/body:@1"),
+        placed("u:kestrel/sys:@kstr-1215/body:@1"),
         ["downport", "naval_base", "way_station"]
     );
     // Each reads the column it came from.
@@ -390,8 +390,8 @@ fn sector_routes_become_links_known_to_the_gm() {
     assert_eq!(r["type"], "sector_import", "{r}");
     let routes = r["routes"].as_array().unwrap();
     assert_eq!(routes.len(), 4, "{r}");
-    assert_eq!(routes[0]["a"], "u:kestrel/sys:0912");
-    assert_eq!(routes[0]["b"], "u:kestrel/sys:1013");
+    assert_eq!(routes[0]["a"], "u:kestrel/sys:@kestrel-reach-0912");
+    assert_eq!(routes[0]["b"], "u:kestrel/sys:@kestrel-reach-1013");
     assert!(routes[0].get("link").is_none(), "a preview writes nothing");
     assert!(routes[2]["left_out"]
         .as_str()

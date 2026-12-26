@@ -10,7 +10,6 @@
 #![forbid(unsafe_code)]
 
 mod classify;
-pub mod keys;
 #[cfg(feature = "reconstruct")]
 pub mod reconstruct;
 pub mod tags;
@@ -23,6 +22,7 @@ use sse_chronicle::{
 };
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G};
+use sse_core::slug;
 use sse_core::{Address, ContentHash};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -679,7 +679,7 @@ impl Importer {
             };
             let id = r.get("id").and_then(Json::as_str).unwrap_or("route");
             self.record.routes.push(Route {
-                key: keys::unique(&keys::slug(id), &mut keys),
+                key: slug::unique(&slug::slug(id), &mut keys),
                 a,
                 b,
                 name: r
@@ -747,10 +747,10 @@ impl Importer {
             .flatten()
             .find_map(|n| n.get("traveller")?.get("hex")?.as_str());
         let base = match (sector, hex) {
-            (Some(sec), Some(h)) => keys::slug(&format!("{sec} {h}")),
-            _ => keys::slug(id),
+            (Some(sec), Some(h)) => slug::slug(&format!("{sec} {h}")),
+            _ => slug::slug(id),
         };
-        keys::unique(&base, &mut self.taken)
+        slug::unique(&base, &mut self.taken)
     }
 
     /// One V3 system. `node` is the StarSystemNode wrapper when inside a starmap.
@@ -967,8 +967,8 @@ impl Importer {
                     "body"
                 }
             };
-            let base = keys::slug(n.get("id").and_then(Json::as_str).unwrap_or(seg));
-            let k = keys::unique(&base, used.entry(seg).or_default());
+            let base = slug::slug(n.get("id").and_then(Json::as_str).unwrap_or(seg));
+            let k = slug::unique(&base, used.entry(seg).or_default());
             let a = sa
                 .child_key(seg, &format!("@{k}"))
                 .map_err(|e| ImportError(e.to_string()))?;

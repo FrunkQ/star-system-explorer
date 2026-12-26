@@ -40,7 +40,7 @@ try {
     await gm.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 60000 });
     await drive(gm, "desk", { desk: "build" });
     const root = (await gm.evaluate(() => JSON.stringify(globalThis.sse.where()))).match(/u:[^"/]+\/sys:sol/)[0];
-    const EARTH = `${root}/body:2`;
+    const EARTH = `${root}/body:earth`;
     await drive(gm, "select", { address: EARTH });
     const earth = gm.locator("section[aria-label='Earth']");
     await earth.waitFor({ timeout: 60000 });

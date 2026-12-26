@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../src/sol.ts";
+import { enterSol } from "../src/sol.ts";
 import { HANDLES } from "../src/handles.ts";
 import { classNamesIn, sweepAsk, sweepMarks } from "../src/sweep.ts";
 import { constant } from "../src/sheet.ts";
@@ -14,7 +14,6 @@ import { nodeKernel } from "./node-kernel.ts";
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
-const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
 const AU = constant("au");
 
 test("the sweep behind Mars's orbit strip: where it stops lasting and where its day locks, nothing written", async () => {
@@ -22,8 +21,7 @@ test("the sweep behind Mars's orbit strip: where it stops lasting and where its 
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const sys = "u:kestrel/sys:sol";
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const addresses = await enterSol(s, sys);
     const mars = addresses.mars!;
     const orbit = HANDLES.find((h) => h.id === "orbit")!;
     const h0 = await s.stateHash();
@@ -49,8 +47,7 @@ test("the sweep behind a world's mass strip marks where its class changes, in th
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const sys = "u:kestrel/sys:sol";
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const addresses = await enterSol(s, sys);
     const mars = addresses.mars!;
     // The class regions read all five parts of the makeup (the Makeup box writes all five).
     const mk = { metal: 0.22, rock: 0.78, carbon: 0, ice: 0, gas: 0 };

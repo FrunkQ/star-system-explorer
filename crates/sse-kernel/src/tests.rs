@@ -2964,7 +2964,7 @@ fn sector_import_previews_then_applies_as_authored_events() {
     assert_eq!(applied["events"].as_array().unwrap().len(), 2);
     assert!(applied["state_hash"].is_string());
     let c = l.iter().rfind(|r| r["type"] == "codes").unwrap();
-    assert_eq!(c["readings"][0]["address"], "u:toy/sys:0101/body:@1");
+    assert_eq!(c["readings"][0]["address"], "u:toy/sys:@0101/body:@1");
     assert_eq!(
         &c["readings"][0]["reading"]["lines"]["code"]
             .as_str()
@@ -3197,7 +3197,7 @@ fn a_sector_imports_as_grown_systems() {
         );
     }
     let h = send(serde_json::json!({"op": "systems"}));
-    assert!(h.to_string().contains("u:kestrel/sys:0912"), "{h}");
+    assert!(h.to_string().contains("u:kestrel/sys:@kstr-0912"), "{h}");
     // And back out: every grown system writes the line it came in on.
     let e = send(
         serde_json::json!({"op": "export_sector", "scope": "u:kestrel", "format": "t5_tab", "at_s": 0}),

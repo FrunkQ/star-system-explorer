@@ -280,7 +280,11 @@ impl WorldStack {
                 issue(k, "key used twice".into());
             }
             if sse_core::address::Segment::new("shell", &format!("@{k}")).is_err() {
-                issue(k, "key may hold only letters, digits and . _ : -".into());
+                issue(
+                    k,
+                    "key may hold only lower-case letters, digits and inner dashes, 48 at most"
+                        .into(),
+                );
             }
         }
         for s in &self.shells {

@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Session } from "../packages/ui-contract/src/session.ts";
 import { gmSeat } from "../packages/ui-contract/src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../packages/ui-contract/src/sol.ts";
+import { enterSol } from "../packages/ui-contract/src/sol.ts";
 import { nodeKernel } from "../packages/ui-contract/test/node-kernel.ts";
 import { nearStack, resetNear } from "../packages/views/body/src/finer-tiles.ts";
 import { stackPlan, levelSpacing } from "../packages/renderer/src/ground-stack.ts";
@@ -50,9 +50,7 @@ try {
   const packs = ["base-physics", "base-time", "base-reference"].map((p) => JSON.parse(text(`packs/${p}/pack.json`)));
   const s = await Session.open(k.client, gmSeat(), { id: "dn1", seed: "dn1" }, packs);
   const sys = "u:dn1/sys:sol";
-  const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-  const { batches, addresses } = solBatches(sheet, sys);
-  for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+  const addresses = await enterSol(s, sys);
   for (const world of WORLDS) {
     const body = addresses[world];
     if (!body) {

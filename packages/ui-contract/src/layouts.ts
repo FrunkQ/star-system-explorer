@@ -3,6 +3,7 @@
 // makes (`workspace.layouts`, with the save); the shipped ones are files beside the shell. One editor makes and edits
 // them: an arrangement, the boxes on it (each a part showing whatever is sent, with its own controls on or off, AT13),
 // a look and a name. A new layout is the editor on a blank copy.
+import { systemOf } from "./address.ts";
 import type { ScreenDoc, ScreenItem } from "./screen.ts";
 import type { Shown } from "./seat.ts";
 import type { Situation } from "./atlas/kit.ts";
@@ -131,7 +132,7 @@ export function situationOf(shown: Shown | null | undefined): Situation | null {
   if ("off" in shown) return "holding";
   if (shown.landing) return "landing";
   if (shown.selected && shown.selected !== shown.scope) return "world";
-  return /\/sys:[^/]+$/.test(shown.scope) ? "system" : /\/sys:/.test(shown.scope) ? "world" : "sector";
+  return systemOf(shown.scope) === null ? "sector" : systemOf(shown.scope) === shown.scope ? "system" : "world";
 }
 
 /**

@@ -3,6 +3,7 @@
 // base manifest pack (`sse.base-manifest`). Moving someone is one dated change; the history keeps where they were.
 // Nothing here names a game: roles, kinds of being and goods are words, and the life support rates are pack data
 // per kind of being, so a kind with no rates says so rather than borrowing a human's.
+import { keyOf } from "./address.ts";
 import type { Json } from "./json.ts";
 import { writerWords, type KeptChange, type RecordRead, type ShipLogEntry } from "./constructs.ts";
 import { YEAR_S } from "./intent.ts";
@@ -264,7 +265,7 @@ export function lifeSupport(people: readonly AboardEntry[], cargo: readonly Aboa
 /** A record id for a new entry from its name, unique among `taken` addresses ("Ada Moss" is `ada-moss`, then `ada-moss-2`). */
 export function entryId(name: string, taken: readonly string[]): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "entry";
-  const ids = new Set(taken.map((a) => a.split("/").pop()?.replace(/^actor:/, "") ?? ""));
+  const ids = new Set(taken.map((a) => keyOf(a)));
   if (!ids.has(base)) return base;
   let n = 2;
   while (ids.has(`${base}-${n}`)) n++;

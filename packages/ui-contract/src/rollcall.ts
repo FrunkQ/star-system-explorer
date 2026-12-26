@@ -10,6 +10,7 @@
 // Rules of restraint (design 8.1, standing): names are shown as the record gives them, nothing is invented, and the
 // words are plain. Every row keeps its source's mark (recorded or estimated) and why, so an estimated row is drawn in
 // pencil and says so.
+import { keyOf, kindOf } from "./address.ts";
 import type { Json } from "./json.ts";
 import type { AboardEntry } from "./manifest.ts";
 import { PERSON } from "./manifest.ts";
@@ -232,13 +233,12 @@ function overlap(s: RollStay, from: number, to: number, at: number): number | nu
 // ---- Places and their words ----
 
 const lastPart = (address: string) => {
-  const seg = address.split("/").pop() ?? address;
-  const w = seg.includes(":") ? seg.slice(seg.indexOf(":") + 1) : seg;
+  const w = keyOf(address).replace(/^@/, "");
   return w ? w[0]!.toUpperCase() + w.slice(1).replace(/[-_]/g, " ") : address;
 };
 /** "the Moon", "the Sun": a body whose name is a common noun takes the article in English. */
 const withArticle = (n: string) => (/^(Moon|Sun)$/.test(n) ? `the ${n}` : n);
-const isStar = (address: string) => !address.split("/").pop()?.startsWith("body:");
+const isStar = (address: string) => kindOf(address) !== "body";
 
 interface Placed {
   key: string;

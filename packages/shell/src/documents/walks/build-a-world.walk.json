@@ -26,7 +26,7 @@
       "id": "pick",
       "caption": "Pick a world on the chart. Mars will do.",
       "target": {
-        "css": "[data-address$=\"sys:sol/body:3\"]"
+        "css": "[data-address$=\"sys:sol/body:mars\"]"
       },
       "turn": "Your turn: press Mars.",
       "done": {

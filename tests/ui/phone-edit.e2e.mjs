@@ -23,7 +23,7 @@ const { screens } = cli();
 const server = await serve();
 const base = server.base;
 const shot = shooter(screens);
-const MARS = '[data-address$="sys:sol/body:3"]';
+const MARS = '[data-address$="sys:sol/body:mars"]';
 
 try {
   // The Solar System opens on the device's date; pin it, so the worlds sit where this script expects (on some real
@@ -87,7 +87,7 @@ try {
   await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   // Crowded pins on a short phone (390 x 720, Readable): Mars's button overlaps Jupiter's. A tap at a world's
   // own centre picks that world, whichever button is on top; a tap on a world's name picks the world named.
-  for (const [n, name] of [["3", "Mars"], ["4", "Jupiter"], ["1", "Venus"]]) {
+  for (const [n, name] of [["mars", "Mars"], ["jupiter", "Jupiter"], ["venus", "Venus"]]) {
     const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
     const sp = await small.newPage();
     collectErrors(sp, errors);

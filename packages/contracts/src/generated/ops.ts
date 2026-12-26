@@ -210,6 +210,7 @@ export const OPS = {
   promote_star: { cost: "medium", reads: false, needs: "gm", door: "shared", touches: ["sky", "system", "record"], stability: "settling", answers: ["star_promoted"], args: [{ name: "address" }] },
   keep_thing: { cost: "medium", reads: false, needs: "gm", door: "shared", touches: ["sky", "system", "record"], stability: "settling", answers: ["thing_kept"], args: [{ name: "address" }, { name: "reason" }] },
   keep_scan: { cost: "heavy", reads: false, needs: "gm", door: "shared", touches: ["system", "record"], stability: "settling", answers: ["scan_kept"], args: [{ name: "system" }, { name: "body" }, { name: "site" }] },
+  enter_sheet: { cost: "light", reads: false, needs: "gm", door: "shared", writesWhen: "apply", touches: ["system", "record"], stability: "settling", answers: ["sheet_entered"], args: [{ name: "system" }, { name: "title" }, { name: "pack" }, { name: "id" }, { name: "sheet", optional: true }, { name: "evidence", optional: true }, { name: "apply", optional: true }] },
   make_thing: { cost: "light", reads: false, needs: "gm", door: "shared", touches: ["system", "record"], stability: "settling", answers: ["thing_kept"], args: [{ name: "address" }, { name: "level" }, { name: "facts" }] },
   campaign_tags: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["campaign_tags_listed"], args: [] },
   read_matter: { cost: "light", reads: true, needs: "seat", stability: "settling", answers: ["matter"], args: [{ name: "table", optional: true }, { name: "id", optional: true }] },

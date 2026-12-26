@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../src/sol.ts";
+import { enterSol } from "../src/sol.ts";
 import { reachIt, resultFrom, surfaceKelvin } from "../src/reach.ts";
 import { constant } from "../src/sheet.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -13,7 +13,6 @@ import { nodeKernel } from "./node-kernel.ts";
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
 const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
-const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
 const AU = constant("au");
 
 test("Reach it: move Mars until its surface is 260 K, on a scratch branch; the main line does not move", async () => {
@@ -21,8 +20,7 @@ test("Reach it: move Mars until its surface is 260 K, on a scratch branch; the m
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const sys = "u:kestrel/sys:sol";
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const addresses = await enterSol(s, sys);
     const mars = addresses.mars!;
     const h0 = await s.stateHash();
     const r = await reachIt(s, { system: sys, address: mars, field: "orbit.semi_major_axis", at_yr: 4.5673e9, lo: 0.3 * AU, hi: 3 * AU, log: true, target: 260, read: surfaceKelvin(mars), within: 2e-3 });

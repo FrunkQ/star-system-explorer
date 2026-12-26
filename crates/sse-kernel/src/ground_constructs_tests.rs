@@ -81,7 +81,8 @@ fn a_design_can_be_placed_with_no_template() {
         json!({"design":{"id":"landing-pad","kind":"site","label":"Landing pad"},"name":"Pad 2"}),
     );
     let a = c["address"].as_str().unwrap_or_else(|| panic!("{c}"));
-    assert_eq!(a, "u:kestrel/sys:0/site:1");
+    // The universe has sites of its own, so the table's stand under `@`.
+    assert_eq!(a, "u:kestrel/sys:0/site:@1");
     let a = a.parse::<sse_core::Address>().unwrap();
     let u = k.universe().ok().unwrap();
     let st = u.chronicle.state_at(crate::UniverseTime::seconds(1));

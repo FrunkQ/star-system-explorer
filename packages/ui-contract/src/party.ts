@@ -4,6 +4,7 @@
 // as the lander, flown on its own numbers (plan_descent `{ship}`). Kept with
 // the campaign save. Where it is will move to the construct's flight log in
 // the record; until then `at` is the table's own note of it.
+import { systemOf } from "./address.ts";
 import type { Json } from "./json.ts";
 import { FUEL_FIELDS, KG_PER_T, fuelNow, shipRecordOf, tonnesWords, type FuelShip } from "./manifest.ts";
 import type { NavShip, ShipChoice } from "./route.ts";
@@ -53,8 +54,7 @@ export function voyageStart(places: readonly string[], party: PartyShip | null |
 
 /** The system a place is in: its address up to the `sys:` part (a system's own address is its own). */
 export function systemOfPlace(address: string): string | null {
-  const m = /^(.*\/sys:[^/]+)/.exec(address);
-  return m ? m[1]! : null;
+  return systemOf(address);
 }
 
 /** The ship-picker rows with the party's ship first, when the campaign has one (Voyages, in a system and between stars). */

@@ -9,6 +9,7 @@
 use crate::{EnergyChannels, LifeRequirementProfile, Range};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::slug::slug;
 use sse_core::{Address, ContentHash};
 use sse_pack::PackManifest;
 use sse_world::{Extent, WorldStack};
@@ -536,10 +537,10 @@ impl HabitatGraph {
                             && x.provides.iter().any(|p| r.chemical_from_below.contains(p))
                     });
                 matched = true;
-                let Some(addr) = w
-                    .address_of(o.key)
-                    .and_then(|a| a.child_key("habitat", &format!("@{}", r.habitat)).ok())
-                else {
+                let Some(addr) = w.address_of(o.key).and_then(|a| {
+                    a.child_key("habitat", &format!("@{}", slug(&r.habitat)))
+                        .ok()
+                }) else {
                     errs.push(format!(
                         "{}: habitat kind {:?} cannot be an address",
                         o.key, r.habitat
@@ -582,10 +583,10 @@ impl HabitatGraph {
                     about: "marked as a habitat by its author; no pack rule covers this kind"
                         .into(),
                 };
-                if let Some(addr) = w
-                    .address_of(o.key)
-                    .and_then(|a| a.child_key("habitat", &format!("@{}", r.habitat)).ok())
-                {
+                if let Some(addr) = w.address_of(o.key).and_then(|a| {
+                    a.child_key("habitat", &format!("@{}", slug(&r.habitat)))
+                        .ok()
+                }) {
                     habitats.push(Habitat {
                         profile: profile(&addr, &r, o, (w.radius_m, o.top, o.bottom), false),
                         address: addr,
