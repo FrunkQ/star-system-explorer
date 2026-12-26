@@ -94,6 +94,19 @@ The big galaxy looked washed out at both ends of the film of h2 -1.1.-1/1.
   nearly smooth disc at the start, spiral and blue stars at the end, no one-frame steps. Not on a graphics card.
 - Between about 13.15 and 13.72 this galaxy has no arms at all, by the kernel's own reading.
 
+### Seen in the 4K films on a graphics card (26 Dec 2026)
+
+No one-frame jumps in either collision. What the films showed, and what it is:
+
+- **Beads on a heavy companion** (g3 0.1.-1/0, 12.80 to 12.93): its grains were 3 per cent of its half-light radius wide and
+  held 15 per cent of its light. Now no wider than any other grain (0.05 kpc), with 2 per cent of the light.
+- **A dark patch round the centre of h2 -1.1.-1/1 at 12.8** is the kernel's own disc: 40 million suns a square kpc at 0.75 kpc,
+  15 million at 4 and 24 million at 9, with a bulge of 0.06 billion that the merger makes 8.3 billion. Whether a disc
+  that old should be thinner inside than at 9 kpc is a question for the galaxy's growth laws; not looked into.
+- **The corner of its long tail** is where the sheet folds back on itself.
+- **Arms do not answer a pass.** g3's companion has 5.7 billion suns of stars to the host's 26 billion and passes at 26 and 11
+  kpc. Such a pass should raise or bend the arms; the kernel's arms come from the disc alone. Needs a law, not drawing.
+
 ## Left out
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
 - Tidal dwarfs on far galaxies.

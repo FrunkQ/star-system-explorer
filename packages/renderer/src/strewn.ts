@@ -201,10 +201,11 @@ export const DISC = {
   over_w: 1.9e34,
   /** Its small bulge: widths and shares of its light. */
   bulge: [[0.15, 0.05], [0.3, 0.09]],
-  /** Its lights, the share of them that are smooth ones, not grains, and of its light in the grains. */
+  /** Its lights, the share of them that are smooth ones, not grains, and of its light in the grains: far less than a
+   * dwarf's, or each of so many stars' grains would be a small galaxy of its own. */
   lights: 1000,
   smooth: 0.8,
-  in_grains: 0.15,
+  in_grains: 0.02,
   /** A smooth light's width at the middle, and how much wider for each half-light radius out. */
   wide: 0.08,
   wider: 0.14,
@@ -234,12 +235,14 @@ export function keyedSpin(seed: number): V3 {
   return [Math.sqrt(1 - z * z) * Math.cos(a), Math.sqrt(1 - z * z) * Math.sin(a), z];
 }
 
-/** A disc companion's lights: places in the disc's own axes (`discAxes`), its pattern trailing as it turns. Half its light lies inside 1. */
-export function discLights(seed: number): { at: [number, number, number]; size: number; share: number; grain: boolean }[] {
+/** A disc companion's lights: places in the disc's own axes (`discAxes`), its pattern trailing as it turns. Half its light lies inside 1,
+ * which is `half_kpc`: its grains are no wider than any other's (`STREWN.grain_most`), or they would show as beads. */
+export function discLights(seed: number, half_kpc = 1): { at: [number, number, number]; size: number; share: number; grain: boolean }[] {
   const out = DISC.bulge.map(([size, share]) => ({ at: [0, 0, 0] as [number, number, number], size: size as number, share: share as number, grain: false }));
   const n = DISC.lights - out.length;
   const smooth = Math.round(n * DISC.smooth);
   const disc = 1 - out.reduce((a, l) => a + l.share, 0);
+  const fine = Math.min(DWARF_GRAIN, STREWN.grain_most / half_kpc);
   const w = Array.from({ length: n - smooth }, (_, q) => 1 / (1 - (1 - 1 / STREWN.range) * keyed01(seed, q, 4)));
   const sum = w.reduce((a, v) => a + v, 0);
   for (let q = 0; q < n; q++) {
@@ -258,7 +261,7 @@ export function discLights(seed: number): { at: [number, number, number]; size: 
     const crest = -Math.log(Math.max(0.15, r)) / Math.tan((DISC.pitch_deg * Math.PI) / 180);
     const a = even + (DISC.arms / 2) * Math.min(1, r / 0.4) * Math.sin(2 * (crest - even));
     const h = Math.sqrt(-2 * Math.log(1 - 0.999 * keyed01(seed, q, 3))) * Math.cos(2 * Math.PI * keyed01(seed, q, 5));
-    out.push({ at: [r * Math.cos(a), r * Math.sin(a), DISC.deep * h], size: wash ? DISC.wide + DISC.wider * r : DWARF_GRAIN, share: disc * (wash ? (1 - DISC.in_grains) / smooth : (DISC.in_grains * w[q - smooth]!) / sum), grain: true });
+    out.push({ at: [r * Math.cos(a), r * Math.sin(a), DISC.deep * h], size: wash ? DISC.wide + DISC.wider * r : fine, share: disc * (wash ? (1 - DISC.in_grains) / smooth : (DISC.in_grains * w[q - smooth]!) / sum), grain: true });
   }
   return out;
 }
