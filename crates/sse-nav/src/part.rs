@@ -233,6 +233,10 @@ pub struct Shape {
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roof: Option<String>,
+    /// How much of its block a room that is no plain block fills, 0 to 1 (a ball, a dome, a tower that steps in);
+    /// all of it when missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fills: Option<f64>,
     /// Flat-sided bodies in place of the hint's own: a wedge, an armoured
     /// hull, a leg with its foot. Its volume and area follow them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -673,6 +677,12 @@ impl Part {
         size("shape radius_m", self.shape.radius_m)?;
         if let Some(s) = self.shape.span_m {
             size("shape span_m", s)?;
+        }
+        if let Some(f) = self.shape.fills {
+            finite("shape fills", f)?;
+            if !(f > 0.0 && f <= 1.0) {
+                return Err(format!("shape fills must be above 0 and up to 1, got {f}"));
+            }
         }
         if let Some(t) = self.shape.taper {
             finite("shape taper", t)?;

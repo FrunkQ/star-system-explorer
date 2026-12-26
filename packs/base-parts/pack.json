@@ -11137,7 +11137,7 @@
       "alone": true,
       "figures": {
        "volume_m3": {
-        "v": 188.989903,
+        "v": 188.989847,
         "unit": "m3",
         "src": "geometry",
         "mark": "derived",
@@ -11275,7 +11275,8 @@
        "cell_m": 3.6,
        "round_ends": 2,
        "opening": "blind",
-       "roof": "ball"
+       "roof": "ball",
+       "fills": 0.573058
       },
       "scale": {
        "law": "volume",
@@ -12695,7 +12696,8 @@
        "look": "room",
        "cell_m": 3.6,
        "opening": "blind",
-       "roof": "tower"
+       "roof": "tower",
+       "fills": 0.55
       },
       "scale": {
        "law": "volume",
@@ -12855,7 +12857,8 @@
        "look": "room",
        "cell_m": 3.6,
        "opening": "blind",
-       "roof": "terrace"
+       "roof": "terrace",
+       "fills": 0.55
       },
       "scale": {
        "law": "volume",
@@ -12878,7 +12881,7 @@
       "alone": true,
       "figures": {
        "volume_m3": {
-        "v": 34716.693217,
+        "v": 34716.705549,
         "unit": "m3",
         "src": "geometry",
         "mark": "derived",
@@ -13016,7 +13019,8 @@
        "cell_m": 3.6,
        "round_ends": 2,
        "opening": "blind",
-       "roof": "dome"
+       "roof": "dome",
+       "fills": 0.532922
       },
       "scale": {
        "law": "volume",
@@ -13185,7 +13189,8 @@
        "cell_m": 3.6,
        "round_ends": 2,
        "opening": "blind",
-       "roof": "rock"
+       "roof": "rock",
+       "fills": 0.6
       },
       "scale": {
        "law": "volume",

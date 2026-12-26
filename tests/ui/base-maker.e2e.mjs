@@ -77,6 +77,7 @@ try {
   await gm.waitForFunction(() => /wrapped round a rock/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   await shot(gm, "1d-round-a-rock");
   await maker.locator("[data-base-ground]").click();
+  await gm.waitForFunction(() => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) > 0, undefined, { timeout: 60000 });
   await maker.locator("[data-base-purpose]").selectOption("outpost");
   await maker.locator("[data-base-people]").fill("20");
   await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) < n, await rooms(), { timeout: 30000 });
