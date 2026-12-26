@@ -220,3 +220,11 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     await k.close();
   }
 });
+
+test("a pack's own sets of designs are read by id, a later pack's winning, and an empty one is left out", async () => {
+  const { packGroups } = await import("../src/ship-design.ts");
+  const p = (id: string, groups: unknown) => ({ id, provides: { other: { groups } } });
+  const thing = { design: "landing-pad", name: "pad", east_m: 0, north_m: 0 };
+  const got = packGroups([p("a", [{ id: "x", name: "old", things: [thing] }, { id: "none", name: "none", things: [] }]), { id: "bare" }, p("b", [{ id: "x", name: "new", things: [thing] }])]);
+  assert.deepEqual(got.map((g) => [g.pack, g.group.name]), [["b", "new"]]);
+});

@@ -224,7 +224,7 @@ export function kindOfDesign(cls: string | undefined): string {
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom; name: string; at: ConstructPlace }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom; name: string; at: ConstructPlace; wrecked?: string }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -241,14 +241,14 @@ export async function putConstructs(
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
-  const things = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
-  for (const { from, at, name } of things) {
+  const things: { from: MadeFrom; name: string; at: ConstructPlace; wrecked?: string }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  for (const { from, at, name, wrecked = ask.wrecked } of things) {
     let here = at;
     if (at.around === "world" && at.ground && !at.ground.place) {
       const key = placeKey(name, taken);
       taken.add(key);
       const place = `${at.world}/feature:@${key}`;
-      const kind = ask.wrecked !== undefined ? "wreck" : "site";
+      const kind = wrecked !== undefined ? "wreck" : "site";
       const p = await session.send({ kind: "write", op: "make_thing", ask: { address: place, level: "place", facts: { "feature.kind": kind, "place.lat": (at.ground.lat_deg * Math.PI) / 180, "place.lon": (at.ground.lon_deg * Math.PI) / 180 } } });
       if (p.status !== "applied") return stop(p.status === "refused" ? p.reason : p.status === "error" ? p.message : "the place waits for the game master's screen");
       places.push(place);
@@ -261,7 +261,7 @@ export async function putConstructs(
     if (!c.ok) return stop(c.message);
     made.push(c.result.address);
     event_id = c.result.event_id;
-    const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, ask.wrecked) });
+    const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, wrecked) });
     if (!logged.ok) return stop(logged.message);
     // Its log carries its name, so the chart and its card say it rather than its address.
     await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, name });

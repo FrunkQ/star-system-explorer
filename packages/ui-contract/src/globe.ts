@@ -26,6 +26,8 @@ export interface SurfaceTile {
   surface_age_myr: Channel;
   pending: string[];
   hash: string;
+  /** How much water gathers here (kernel wear's drainage), 0 none to 255; absent on worlds never worn. */
+  flow?: Channel;
   /** Space weathering of bare ground (kernel SW1), 0 fresh to 255 fully mature; absent where nothing from space reaches the ground. */
   maturity?: Channel;
   /** Share of the ground hidden by lying snow or an air's frost (kernel PQ15c), 0 to 255; absent where none lies. */
