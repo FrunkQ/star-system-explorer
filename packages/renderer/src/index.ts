@@ -191,10 +191,11 @@ export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, 
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
-export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetPiece } from "./base-maker.ts";
+export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { drawHung, standOff, type Hung } from "./afloat-picture.ts";
+export { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";

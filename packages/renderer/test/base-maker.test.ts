@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, fits, groundReach, joinsOf, loadsOf, makeBase, makeFloating, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, digReach, fits, groundReach, joinsOf, loadsOf, makeBase, makeFloating, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
 import { rockShare } from "../src/works-pieces.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette, StationSums } from "../../ui-contract/src/index.ts";
 
@@ -449,4 +449,12 @@ test("afloat, in any look a base on the ground can have: modular rooms on decks,
       const bag = placed.find((q) => q.part.id === "envelope")!;
       assert.ok(bag.x0 > top && placed.find((q) => q.key === "yoke")!.x0 > top, `${said}: roof and envelope over it all`);
     }
+
+test("a mine's pit and tip lie clear of everything that stands there and of each other", async () => {
+  const m = await make({ people: 60, purpose: "mining" }, { ...MOON, stores: [won("ore", "silo", 1500, 10)], pit_m3: 1.6e6, spoil_m3: 1.56e6 });
+  const [pit, tip] = m.digs!;
+  assert.deepEqual([pit!.id, tip!.id], ["pit", "tip"]);
+  assert.ok(Math.hypot(pit!.east_m - tip!.east_m, pit!.north_m - tip!.north_m) > digReach(pit!.digs) + digReach(tip!.digs));
+  for (const d of [pit!, tip!]) for (const p of m.pieces) assert.ok(Math.hypot(p.east_m - d.east_m, p.north_m - d.north_m) > digReach(d.digs) + groundReach(p.recipe, palette), `${p.id} by the ${d.id}`);
+  assert.equal((await make({ people: 60, purpose: "refinery" }, MOON)).digs, undefined);
 });

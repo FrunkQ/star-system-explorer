@@ -6,6 +6,7 @@
 // panels, a reactor over the way) and the roads between. The same seed gives the same base everywhere. Pure numbers.
 import { say, sayNumber, type BaseDesignRules, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
+import { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
 import { routeWays, type Blocked } from "./base-ways.ts";
 import { placeBuild, type BuildRecipe, type BuiltPart, type BuiltWay } from "./ship-build.ts";
 
@@ -43,9 +44,21 @@ export interface SetPiece {
   north_m: number;
 }
 
+/** Ground its people have worked: a pit dug out or rock heaped up, metres from the spot chosen. */
+export interface SetDig {
+  id: "pit" | "tip";
+  name: string;
+  east_m: number;
+  north_m: number;
+  /** In the order they are made. */
+  digs: Dig[];
+}
+
 export interface MadeBase {
   /** The base itself first. */
   pieces: SetPiece[];
+  /** What its mine has dug out and tipped; none for one that digs nothing. */
+  digs?: SetDig[];
   plan: BasePlan;
   style: RoomStyle | null;
   /** Rooms by kind, as the programme counted them. */
@@ -370,7 +383,8 @@ function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: 
   };
   for (const p of pieces) took(p, groundReach(p.recipe, palette));
   const clear = (x: number, y: number, r: number) => stood.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r + 6);
-  const stand = (piece: Omit<SetPiece, "east_m" | "north_m">, r: number, off: number, toward: number): SetPiece => {
+  /** The nearest clear ground for something `r` in reach, from `off` out, looking `toward` first. */
+  const spot = (r: number, off: number, toward: number): { east_m: number; north_m: number } => {
     let got = { x: 0, y: 0 };
     search: for (let far = Math.max(off, reach + r + 8); ; far += 12)
       for (let k = 0; k < 24; k++) {
@@ -378,7 +392,10 @@ function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: 
         got = { x: far * Math.sin(a), y: far * Math.cos(a) };
         if (clear(got.x, got.y, r)) break search;
       }
-    const p = { ...piece, east_m: Math.round(got.x * 10) / 10, north_m: Math.round(got.y * 10) / 10 };
+    return { east_m: Math.round(got.x * 10) / 10, north_m: Math.round(got.y * 10) / 10 };
+  };
+  const stand = (piece: Omit<SetPiece, "east_m" | "north_m">, r: number, off: number, toward: number): SetPiece => {
+    const p = { ...piece, ...spot(r, off, toward) };
     took(p, r);
     pieces.push(p);
     return p;
@@ -395,7 +412,7 @@ function yardOf(plan: BasePlan, pieces: SetPiece[], palette: PartsPalette, rnd: 
   const main = gates[0] ?? doors[0];
   const hall: [number, number] = main ? [main.x, main.y] : [0, -reach];
   const links: { from: [number, number]; to: [number, number]; kind: BuiltWay["kind"] }[] = [];
-  return { doors, gates, main, hall, links, reach, blocked, clear, took, stand, pieces };
+  return { doors, gates, main, hall, links, reach, blocked, clear, took, spot, stand, pieces };
 }
 
 /** Its panels, its reactor or both, as the kernel sized them. `was`: where they stood before, kept while there is room. */
@@ -590,6 +607,28 @@ function putWares(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
     }
   });
 }
+/** Its mine: the pit out past the works and the tip by it, as big as the kernel says, with a haul road from each. */
+function putMine(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums): SetDig[] {
+  if (!s.pit_m3) return [];
+  const out: SetDig[] = [];
+  const toward = (yard.main?.a ?? 0) + WORKS_SIDE;
+  const put = (id: SetDig["id"], digs: Dig[], way: number, from: [number, number]): [number, number] => {
+    const r = digReach(digs);
+    const at = yard.spot(r, yard.reach + r + MINE_OFF_M, way);
+    yard.took({ id, name: "", recipe: { format: "sse.build/1", name: "", parts: [] }, ...at }, r);
+    out.push({ id, name: `${name} ${id === "pit" ? "mine pit" : "spoil tip"}`.trim(), ...at, digs });
+    // The road stops at its edge, on the side it is come to from.
+    const d = Math.hypot(at.east_m - from[0], at.north_m - from[1]) || 1;
+    const edge: [number, number] = [at.east_m + ((from[0] - at.east_m) / d) * (r + 5), at.north_m + ((from[1] - at.north_m) / d) * (r + 5)];
+    yard.links.push({ from, to: edge, kind: "road" });
+    return edge;
+  };
+  const lip = put("pit", pitOf(s.pit_m3), toward, yard.hall);
+  if (s.spoil_m3) put("tip", [tipOf(s.spoil_m3)], toward + 0.9, lip);
+  return out;
+}
+/** How far past the base's own ground its mine is dug at the least, m (fudge register, BM3-digs). */
+const MINE_OFF_M = 40;
 /** Which way from its front door a base's works lie, radians: to the side, out of the way of the pads. */
 const WORKS_SIDE = 1.9;
 
@@ -703,6 +742,7 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
   for (let i = 0; i < watch; i++) stand({ id: `light-${i + 1}`, design: "light-tower", name: `${o.name} light ${i + 1}`, recipe: tower("Light tower") }, 2, 0, ahead + 0.5 + (2 * Math.PI * i) / watch);
   // Its power last, once everything that draws on it is there.
   const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: purpose?.wares ?? [] });
+  const digs = putMine(yard, o.name, s);
   putPower(yard, o.name, s, palette, style, latitude_deg);
   putStores(yard, o.name, s, palette, style);
   // A path between every way in that a person uses and the nearest other, so the base is walked round.
@@ -714,13 +754,14 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
   const beds = (town ? Math.round(o.people) - hub : 0) + laid.filter((r) => r.id === "quarters").length * (rules.rooms.find((r) => r.id === "quarters")?.people_each ?? 0);
   return {
     pieces: [{ id: "base", name: o.name, recipe: buildOfPlan(plan, palette), east_m: 0, north_m: 0 }, ...pieces],
+    ...(digs.length ? { digs } : {}),
     plan,
     style,
     rooms: counted,
     beds,
     volume_m3,
     shell_m2,
-    why: [...(town ? [`Its middle has rooms for ${sayNumber(hub)}; the rest live in ${sayNumber(town.homes)} buildings on the streets round it.`] : []), ...(asked.dome ? ["A clear dome holds the air in over all of it, so people walk about outdoors; the pads, the fuel and the reactor stand outside."] : []), ...whyWords(o, s, style)],
+    why: [...(town ? [`Its middle has rooms for ${sayNumber(hub)}; the rest live in ${sayNumber(town.homes)} buildings on the streets round it.`] : []), ...(asked.dome ? ["A clear dome holds the air in over all of it, so people walk about outdoors; the pads, the fuel and the reactor stand outside."] : []), ...(digs.length ? [`Its people have dug ${rock(s.pit_m3!)} of rock out of a pit ${say(2 * digReach(digs[0]!.digs), "length", undefined, { sig: 2 }).text} across${s.spoil_m3 ? ", and most of it is heaped on the tip beside it" : ""}.`] : []), ...whyWords(o, s, style)],
   };
 }
 
@@ -756,6 +797,7 @@ export function powerWords(s: BaseSums): string[] {
   return [because + kind + away];
 }
 
+const rock = (m3: number) => (m3 >= 1e6 ? `${sayNumber(m3 / 1e6, 2)} million m³` : `${sayNumber(m3, 2)} m³`);
 const tonnes = (kg: number) => `${sayNumber(kg / 1000, 2)} t`;
 /** What it keeps in store, where that comes from and how it is shared out. */
 export function storeWords(s: Pick<BaseSums, "stores">, held: "round" | "racks" = "round"): string[] {
