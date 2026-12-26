@@ -142,14 +142,14 @@ test("the mark's name: the galaxy's stays past its circle, then the star's, then
   assert.deepEqual([at(1e21).ring, at(1e21).label], [0, 1], "bigger than its circle, still named");
   // One goes before the next comes: at the change neither shows.
   for (const w of [3e19, 1.5e13]) assert.ok(at(w * 1.001).label < 0.01 && at(w * 0.999).label < 0.01);
-  assert.equal(at(2e7).label, 0, "the last goes with its circle");
+  assert.deepEqual([at(2e7).ring, at(2e7).label], [0, 1], "the last loses its circle too, and is still pointed at");
   assert.equal(markGoalAt([], 1, 800), null);
 });
 
-test("the mark is whole while the destination is a speck, and gone once it fills the circle", () => {
+test("the mark is whole while the destination is a speck, and gone as it fills the circle", () => {
   assert.equal(markShows(1.3e7, 1e13, 800), 1);
   assert.equal(markShows(MARK_PX, 800, 800), 0);
   assert.equal(markShows(MARK_PX * 3, 800, 800), 0);
-  const half = markShows(MARK_PX * 0.85, 800, 800);
+  const half = markShows(MARK_PX * 0.5, 800, 800);
   assert.ok(half > 0.4 && half < 0.6);
 });

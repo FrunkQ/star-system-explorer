@@ -13,19 +13,29 @@ nothing is stored, so when the field changes this follows it.
 - **The stars are the kernel's own** (`renderer/src/way-stars.ts`): `sky_from_here` asked from four places on the way (25, 80,
   300 and 1,200 pc out, to V 5.5) and from the system, with `local_stars` for every star within 20 pc. Joined by address, each
   at its own place, so they pass the camera with true parallax. About 14,000 to 16,000 of them.
-- **The target** brightens as the inverse square from a speck to a sun, on a soft spot of fixed size in pixels (one pixel's
-  glare beat as it crossed from pixel to pixel).
+- **The target** brightens as the inverse square from a speck to a sun, on a soft spot of fixed size in pixels. Its glare is
+  drawn as the finish's own ladder of widths (`finish-glare.ts`), not left to the finish, whose small copies of the picture
+  made so small a light swell and shrink by a sixth as it crossed their pixels: the Sun pulsed. Now steady to about 2%.
 - **The place** is the system's own star (`star_slot`), not its star cell. `sky_from_here` does not know a slotted system by its
   own address, so System True still shows it the Sun's sky, laid square; the flight goes to its real place, laid square too. A system with no slot uses the Sun's place, where its sky is
   already seen from (it used to stop at the whole galaxy).
 - **No turn at the system.** A system lies at a slant in its galaxy. The turn between the two frames is spread over the zoom
   (`slantSeam` in `journey.ts`), and a cinematic path swings about a pole both share at the seam.
 - **The square opens** into the page's whole room between 15,000 and 1,000 pc, and the middle moves to the system screen's.
-- **The names** (`markGoalAt`): galaxy, then star, then world. The circle goes when the place outgrows it; the name stays until
-  the next takes over.
-- At a readable scale the system screen's widest is a few AU, so the stars stop at 200 AU and the rest is one fade.
+- **The names** (`markGoalAt`): galaxy, then star, then world, each until the next takes over.
 
-The exposure, the clips and the soft spot are drawing choices: fudge row GZ7-local-stars.
+- **One exposure, set by the light.** First built as a blend by distance from the galaxy's exposure to the stars'; Alex saw the gas
+  go out between 490 and 150 light years: "is it a lens change?", then "should be real physics... more starlight closer = shorter
+  exposure = we don't see the nebulae". The galaxy's meter now adds the stars and the target it sees (`wayMeter`). Gas and starlight
+  hold steady down to about half a light year; then the target's inverse square shortens the exposure and the gas fades. The
+  picture says which of the two sets it. (LT6's `meteredAt` still gets the one reading, so the camera's own numbers follow.)
+- **Pointers.** The circle goes as its object fills a third to two thirds of it, by size or by glare; the line and the name stay.
+  Up to four of the brightest stars in the picture get a line and what they are (made stars have no names), and the planets
+  keep their names on the system's screen while the marks are on.
+- **It ends at Real scale** ("a realistic dive means the bottom level should probably be real scale"): a zoom from a Readable
+  system view arrives at Real, on the level's own framing from the same side, and stays there. A camera about a world is kept.
+
+The exposure's floor, the clips and the soft spot are drawing choices: fudge row GZ7-local-stars.
 
 ## Seen on the way, not changed
 `sky_from_here` gives `dir` along the galactocentric axes, while the kernel's text says x runs toward the galaxy's centre;

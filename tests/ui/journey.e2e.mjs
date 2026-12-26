@@ -217,7 +217,7 @@ try {
     // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
     // marked roomy.)
     await p3.evaluate(() => {
-      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0 });
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: 0 });
       const note = () => {
         const p = document.querySelector("[data-journey-player]");
         if (!p) return;
@@ -228,6 +228,10 @@ try {
         // Among the stars, no other level drawn: from how wide to how close (GZ7), and how many of them.
         if (Number.isFinite(w) && alone === "stars") (seen.starsLeast = Math.min(seen.starsLeast, w)), (seen.starsMost = Math.max(seen.starsMost, w));
         seen.stars = Math.max(seen.stars, Number(p.querySelector("[data-journey-stars]")?.getAttribute("data-journey-stars") ?? 0));
+        // What it says sets the exposure, in order (Alex, 26 Dec 2026: "say so ... in a few words"), and the stars pointed at.
+        const light = p.querySelector("[data-journey-light]")?.getAttribute("data-journey-light");
+        if (light && seen.light.at(-1) !== light) seen.light.push(light);
+        seen.pointed = Math.max(seen.pointed, p.querySelectorAll("[data-journey-star]").length);
         const goal = p.querySelector("[data-journey-mark]")?.getAttribute("data-journey-mark");
         if (goal && seen.goals.at(-1) !== goal) seen.goals.push(goal);
         // Our galaxy wholly drawn as itself among its neighbours: how wide the picture then was (Alex, 26 Dec 2026).
@@ -262,12 +266,15 @@ try {
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
-    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without } = await p3.evaluate(() => window.__zoom);
+    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without, light, pointed } = await p3.evaluate(() => window.__zoom);
     // The galaxy closes in until its stars take over, between its stop (about 2e21 m) and theirs (6e17 m), and they go on from
     // there down to the system's edge with nothing else drawn (GZ7): no width between is without a picture.
     assert.ok(galaxyLeast <= 20 && galaxyLeast >= 18, `closed in to 1e${galaxyLeast} m`);
     assert.ok(stars > 1000, `${stars} real stars on the way`);
     assert.ok(starsMost - starsLeast >= 3, `among the stars from 1e${starsMost} to 1e${starsLeast} m`);
+    // The gas sets the exposure until the star flown to is the brighter, once; and stars passed are pointed at.
+    assert.deepEqual(light, ["gas", "stars"]);
+    assert.ok(pointed > 0 && pointed <= 4, `${pointed} stars pointed at`);
     // The mark is on the galaxy, then on the system (Alex, 26 Dec 2026).
     assert.equal(goals.length, 2, `the mark's names: ${goals.join(", ")}`);
     // It was there among its neighbours while still a point of light, on a picture over ten million light years across (1e23 m),
@@ -279,6 +286,8 @@ try {
     if (slotted) assert.ok(names > 0 && without > 0, `names under the galaxy to hide: ${names}, ${without} in sight without the rule`);
     assert.equal(shown, 0, "the system's names wait until the galaxy has faded");
     assert.ok(least <= 14, `ended on the system (1e${least} m)`);
+    // A realistic dive ends at Real scale, though the view it began from was Readable (Alex, 26 Dec 2026), framed there.
+    assert.equal(await p3.locator("[data-motion][data-scale], [data-scale][data-hud]").first().getAttribute("data-scale"), "real");
     // Arrived: the player is gone and the chart room is on the system it was opened on.
     assert.ok(decodeURIComponent(await p3.evaluate(() => location.hash)).includes(sys), "the chart room is on the system");
     assert.ok(await p3.locator("[data-motion]").first().isVisible(), "the system's own screen, already drawn behind");

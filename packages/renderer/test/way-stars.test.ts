@@ -2,7 +2,8 @@
 // lists' axes agree, the target brightens as it nears without beating, and the exposure ends as System True's does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayPlace, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
+import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayMeter, wayPlace, wayPointers, wayStars, wayStarWords, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
+import { glareLadder, glareTotal } from "../src/finish-glare.ts";
 import { luxOfStar } from "../src/lights.ts";
 import { LONG_STARS } from "../src/stars-behind.ts";
 import { constant, type LocalStar } from "../../ui-contract/src/index.ts";
@@ -31,6 +32,38 @@ test("a star seen from two places on the way is one star, at its own place from 
   for (let i = 0; i < 3; i++) near(Math.max(w.lux_1pc[3 * i]!, w.lux_1pc[3 * i + 1]!, w.lux_1pc[3 * i + 2]!), sun1, 0.35, "light");
 });
 
+test("the meter reads the stars in the frame, and near the target its light alone, by the inverse square of the way left", () => {
+  const w = wayStars("k", [0, 8000, 0], [], [local("sun", [0, 0, 0], { centre: true }), local("in", [7, 0, 0]), local("behind", [-40, 0, 0])], [{ luminosity_lsun: 1, teff_k: 5772 }]);
+  // From 20 pc on the far side of the centre's direction, looking back at the target: "in" is ahead of it, "behind" beyond.
+  const view = { forward: [0, 1, 0] as Vec3, up: [0, 0, 1] as Vec3, fovY: Math.PI / 4, aspect: 1 };
+  const at = (d: number) => wayMeter(w, [0, -d, 0], view);
+  const omega = 4 * Math.asin(Math.sin(Math.PI / 8) ** 2);
+  const sun1 = luxOfStar() / (PC_AU * PC_AU);
+  // Absolute: the Sun from 0.01 pc over the frame's solid angle.
+  near(at(0.01) * omega, sun1 / 1e-4, 0.1, "the target's light");
+  near(at(0.001) / at(0.01), 100, 0.01, "inverse square");
+  // Looking away from everything there is nothing to read.
+  assert.equal(wayMeter(w, [0, -20, 0], { ...view, forward: [0, -1, 0] }), 0);
+});
+
+test("pointers: the brightest few that show, apart from each other and from the target, and steady", () => {
+  const w = wayStars("k", [0, 8000, 0], [], [
+    local("sun", [0, 0, 0], { centre: true }),
+    local("bright", [-10, 5, 0], { luminosity_lsun: 500, teff_k: 12000 }),
+    local("beside", [-10, 5.2, 0], { luminosity_lsun: 100 }),
+    local("on it", [-10, 0.1, 0], { luminosity_lsun: 900 }),
+    local("giant", [-10, -5, 0], { luminosity_lsun: 60, teff_k: 4000 }),
+    local("dim", [-10, 0, 5], { luminosity_lsun: 0.001, teff_k: 3000 }),
+  ]);
+  const view = { forward: [0, 1, 0] as Vec3, up: [0, 0, 1] as Vec3, fovY: Math.PI / 4, aspect: 1.5 };
+  const names = (kept: string[] = [], seen = 0) => wayPointers(w, [0, -10, 0], view, new Set(kept), seen).map((p) => p.address);
+  assert.deepEqual(names(), ["bright", "giant", "dim"]);
+  assert.deepEqual(names([], luxOfStar() / (PC_AU * PC_AU) / 400), ["bright", "giant"], "one too faint to show is not pointed at");
+  assert.deepEqual(names(["giant"]).slice(0, 2), ["bright", "giant"]);
+  assert.equal(names(["beside"])[0], "beside", "one pointed at keeps its place from one not much brighter");
+  assert.deepEqual(["bright", "giant", "dim"].map((a) => wayStarWords(w, w.address.indexOf(a))), ["Blue star", "Orange giant", "Red star"]);
+});
+
 test("the list of nearby stars is laid with its x toward the galaxy's centre, and names the target's own star once", () => {
   // The galaxy's centre is along -y from here, so a star 7 pc centreward is at -7 in y.
   const w = wayStars("k", [0, 8000, 0], [], [local("sun", [0, 0, 0], { centre: true }), local("in", [7, 0, 0]), local("up", [0, 0, 3])]);
@@ -49,8 +82,16 @@ test("the target brightens as the inverse square until its clip, on a spot that 
   const [far, close] = [spot(2, 1e-9), spot(1, 1e-9)];
   near(close.scale / far.scale, 4, 1e-9, "twice as near, four times the light");
   near(far.size! / 2, close.size!, 1e-9, "as many pixels");
-  assert.equal(spot(1e-9, 1e9).scale, spot(1e-6, 1e9).scale);
-  near(spot(1e-9, 1e9).scale * 2 * Math.PI * 0.64, TARGET_CLIP, 1e-9, "no more than the clip");
+  // Close in its light, the spot's and its glare's together, comes up to the clip; what the glare spreads is the glare's own
+  // share (finish-glare.ts), and the spot is too dim for the finish to glare it again.
+  const all = (d_kpc: number) => wayClouds(w, [d_kpc, 0, 0], 1e9, sr).slice(1);
+  const lightOf = (c: { scale: number; size?: number }, d_kpc: number) => c.scale * 2 * Math.PI * (c.size! / (d_kpc * Math.sqrt(sr))) ** 2;
+  const [core, ...glare] = all(1e-9);
+  assert.ok(lightOf(core!, 1e-9) <= 30.001, "the spot stays dim");
+  const share = glareTotal(glareLadder((Math.sqrt(sr) * 180) / Math.PI));
+  const spread = glare.reduce((a, c) => a + lightOf(c, 1e-9), 0);
+  assert.ok(spread > 0.99 * share * TARGET_CLIP && spread < 2 * share * TARGET_CLIP, `${spread} of ${share * TARGET_CLIP}`);
+  assert.ok(all(1e-6).every((c, k) => Math.abs(c.scale / all(1e-9)[k]!.scale - 1) < 1e-3), "and grows no more");
   assert.equal(wayClouds(w, [0, 0, 0], 1, sr).length, 1, "none where the eye is on it");
 });
 

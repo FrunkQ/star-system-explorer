@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayMeter, wayPointers, targetLight, type WayFrame, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -42,6 +42,7 @@
     moment = null,
     hidden = [],
     onmetered,
+    onway,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -96,6 +97,8 @@
     moment?: number | null;
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
+    /** Told, each picture of a journey in among the stars, what sets its exposure and which stars are worth pointing at. */
+    onway?: (f: WayFrame) => void;
   } = $props();
   const sunOn = $derived(sunPath ?? hud);
   const edgeOn = $derived(edges ?? hud);
@@ -535,12 +538,9 @@
     }
     return g.on.length ? { light: g.light, dark: g.dark, now: [g.on[0]!.now, g.on[1]?.now ?? 0, moving!.of.thinned] as [number, number, number] } : null;
   }
-  /** From how far off its place, kpc, a journey's exposure starts to go over to the stars about it, and where it has. */
-  const AMONG_KPC = [3, 0.03] as const;
-  const amongStars = (d: number) => {
-    const k = Math.max(0, Math.min(1, Math.log(AMONG_KPC[0] / Math.max(d, 1e-12)) / Math.log(AMONG_KPC[0] / AMONG_KPC[1])));
-    return k * k * (3 - 2 * k);
-  };
+  /** From how far off its place a journey points at the stars passed, kpc. */
+  const POINTED_KPC = 1.5;
+  let pointed: ReadonlySet<string> = new Set();
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
@@ -558,7 +558,12 @@
     const nearOf = (x: typeof c) => x.near?.cloud(its.eye, { forward: its.fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
     const near = nearOf(c);
     const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(its.fw) : broughtIn(its.eye), forward: its.fw, up: its.u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
-    const read = eased(metered);
+    // On a journey in among its stars, theirs too: the last of the way in it is the star flown to that shortens the exposure.
+    const among: Vec3 | null = stars && place ? [eye[0] - place.kpc[0], eye[1] - place.kpc[1], eye[2] - place.kpc[2]] : null;
+    const among_pc: Vec3 | null = among && [among[0] * 1e3, among[1] * 1e3, among[2] * 1e3];
+    const wayView = { forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
+    const starlight = among_pc ? wayMeter(stars!, among_pc, wayView) : 0;
+    const read = eased(metered + starlight);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
@@ -578,11 +583,15 @@
     // The meter reads the galaxy, not one as heavy beside it, which is shown at the same exposure and must not burn out.
     const metered_scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
-    // In among its stars the picture is exposed for them, as the system's own sky below is: the glow of the ones too faint
-    // to tell apart is thousands of times dimmer, and sinks into the dark between them as it does overhead.
-    const among: Vec3 | null = stars && place ? [eye[0] - place.kpc[0], eye[1] - place.kpc[1], eye[2] - place.kpc[2]] : null;
-    const theirs = among ? wayExposure(stars!, [among[0] * 1e3, among[1] * 1e3, among[2] * 1e3], pixel_sr) : 0;
-    const scale = theirs > 0 ? metered_scale * (theirs / metered_scale) ** amongStars(toPlace()) : metered_scale;
+    // Once the star flown to sets it, no shorter than the stars behind it are given on the system's own screen, which the
+    // journey hands over to (`wayExposure`).
+    const scale = Math.max(metered_scale, among_pc ? wayExposure(stars!, among_pc, pixel_sr) * Math.min(1, starlight / Math.max(1e-30, metered)) ** 2 : 0);
+    if (among_pc && onway) {
+      // From out over the disc they are a haze, not stars to point at.
+      const pointers = toPlace() < POINTED_KPC ? wayPointers(stars!, among_pc, wayView, pointed, pixel_sr / scale, centre) : [];
+      pointed = new Set(pointers.map((p) => p.address));
+      untrack(() => onway({ starlight: starlight / Math.max(1e-30, metered + starlight), target: targetLight(stars!, among_pc, scale, pixel_sr), pointers }));
+    }
     const lifted: (((typeof apart)[number] | NonNullable<typeof played>[number]) & { times: number })[] = (composed ? (played ?? apart) : []).map((g) => ({ ...g, times: longerFor(g.kind, g.cd, scale) })).filter((g) => g.times > 0);
     const more = lifted.map((g) => ({ id: g.kind, what: g.what, times: g.times, cd: g.cd }));
     untrack(() => {

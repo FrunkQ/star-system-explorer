@@ -412,11 +412,11 @@ export function roomRungsFor(to: LadderRung, can: readonly LadderRung[]): Ladder
 /** The mark's circle, across, in page pixels: the same at every width (Alex, 23 Dec 2026: "a fixed circle and label"). */
 export const MARK_PX = 44;
 
-/** How much of the mark shows, 1 to 0: all of it while the destination is well inside the circle, gone once it is as
- * big as the circle. `picture_px` is how much of the page the picture's width covers. */
+/** How much of the mark shows, 1 to 0: all of it while the destination is a third of the circle or less, gone once it
+ * fills two thirds: the pointer and the name stay (Alex, 26 Dec 2026). `picture_px` is how much of the page the picture's width covers. */
 export function markShows(size_m: number, width_m: number, picture_px: number): number {
   const across = (size_m / width_m) * picture_px;
-  return Math.max(0, Math.min(1, (1 - across / MARK_PX) / 0.3));
+  return Math.max(0, Math.min(1, 2 - (3 * across) / MARK_PX));
 }
 
 /** One of the places the mark names on the way in: the galaxy, then the star, then the world (Alex, 26 Dec 2026: "the galaxy
@@ -443,5 +443,5 @@ export function markGoalAt(goals: readonly MarkGoal[], width_m: number, picture_
   const off = (at: number | undefined) => (at && at > 0 ? Math.min(1, Math.abs(Math.log10(width_m / at)) / MARK_SWAP_DECADES) : 1);
   const swap = Math.min(off(goals[i - 1]?.until_m), off(goal.until_m));
   const ring = markShows(goal.size_m, width_m, picture_px);
-  return { goal, ring: ring * swap, label: (i === goals.length - 1 ? ring : 1) * swap };
+  return { goal, ring: ring * swap, label: swap };
 }

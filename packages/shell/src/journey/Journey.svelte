@@ -41,7 +41,7 @@
   import JourneyMark from "./JourneyMark.svelte";
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
-  import { SPACE_CSS, type WayPlace } from "../../../renderer/src/index.ts";
+  import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
   import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, slantSeam, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -52,7 +52,7 @@
     approach = ZOOM_IN_FROM,
     film = false,
     room = null,
-    end = undefined,
+    end: ends = undefined,
     play = undefined,
     onready = undefined,
     goes = null,
@@ -69,7 +69,7 @@
     /** The chart room's own screens for the levels below the galaxy (GZ3): the journey travels on down through them. */
     room?: JourneyRoom | null;
     /** Where it ends: the card's camera as a width and a line of sight. */
-    end?: { width_m: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
     /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
     play?: number;
     /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
@@ -101,11 +101,12 @@
   const ROOM_WIDEST_M = 1e3 * constant("au");
   /** Where the stars hand over to the system's own screen: as wide as that can show, and wide enough to zoom on from there
    * to where the journey ends. */
-  const edge_m = $derived(Math.max(roomWidest ?? ROOM_WIDEST_M, ROOM.length === 1 && end ? 2 * end.width_m : 0));
+  const edge_m = $derived(Math.max(roomWidest ?? ROOM_WIDEST_M, ROOM.length === 1 && ends?.width_m ? 2 * ends.width_m : 0));
   /** How close the stars are flown to first. A system drawn at a readable scale shows all of itself at a width far under its
    * real one: the real widths between are crossed in the one fade (GZB1), not zoomed through with the system standing still. */
   const starsEnd_m = $derived(Math.max(edge_m, 2 * RUNG_INFO.system.stop_m));
   const systemStop_m = $derived(Math.min(RUNG_INFO.system.stop_m, edge_m / 2));
+  const end = $derived(ends && { ...ends, width_m: ends.width_m ?? systemStop_m });
   // What each view can draw truthfully (GZB1): the galaxy no closer than half its stop where the system has no place in it,
   // the room's first screen no wider than its camera reaches. Among the stars there is no gap: they are drawn from the whole
   // galaxy down to the room's widest, and the turn from the galaxy's axes to the system's own is spread over the way.
@@ -424,6 +425,17 @@
   const shutter = $derived(`inset(${((boxH - side) / 2) * (1 - open)}px ${((box - side) / 2) * (1 - open)}px)`);
   /** The field of view that lays the journey's width over `laid.px` of the room's height. */
   const discFov = $derived(((2 * Math.atan((Math.tan((FOV_DEG * Math.PI) / 360) * Math.max(1, boxH)) / Math.max(1, laid.px))) * 180) / Math.PI);
+  /** What the last picture among the stars said of its light. */
+  let way = $state.raw<WayFrame | null>(null);
+  /** The star flown to fills its circle by its glare long before by its size: from so many pixels of light, and to. */
+  const GLARE = [150, 600] as const;
+  const glare = $derived(way && layerShown(discAt) && !roomShows ? 1 - eased(Math.log(way.target / GLARE[0]) / Math.log(GLARE[1] / GLARE[0])) : 1);
+  /** Why the picture's exposure is what it is, among the gas and the stars: the camera's own meter says which (GZ7). */
+  const lightLine = $derived.by(() => {
+    if (!way || !frame || !layerShown(discAt) || (shown(galaxyAt) && galaxyAt > 0 && shown(galaxyAt - 1)) || roomShows) return null;
+    if (way.starlight <= 0.5) return "Telescope view: a long exposure, to show the faint gas and dust";
+    return `${goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
+  });
   const markAt = $derived.by(() => {
     if (!frame || !marked || dipping) return null;
     const { x: midX, y: midY, px } = laid;
@@ -434,7 +446,7 @@
     const x = midX + at[0] * px;
     const on = markGoalAt(goals, frame.width_m, px);
     if (!on) return null;
-    return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring, label: on.label, flip: x > box * 0.62 };
+    return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring * glare, label: on.label, flip: x > box * 0.62 };
   });
 
   // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
@@ -490,7 +502,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" class:leaving class:roomy={roomShows} class:through={through} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-turn={sayNumber(turn, 4, { decimals: 3 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving class:roomy={roomShows} class:through={through} class:marks={marked} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-turn={sayNumber(turn, 4, { decimals: 3 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button
@@ -510,7 +522,7 @@
     {#if !onready}
       <!-- Reduced motion never swings the camera, so it is not offered there. -->
       {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
-      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle, and the names of the galaxies passed on the way that have been given one" data-journey-mark-toggle>Mark destination</button>
+      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle on the destination until it starts to fill it, then a pointer, with its name, and pointers to other things passed, and the names of the galaxies passed on the way that have been given one" data-journey-mark-toggle>Mark destination</button>
     {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
@@ -551,7 +563,7 @@
         {/if}
         {#if waiting !== null && t > 0}<p class="reading" data-journey-reading>{readingWords(waiting)}{waitLine ? ` ${waitLine}` : ""}</p>{/if}
         {#if width && (frame?.width_line || atStop || done)}
-          <p class="width" data-journey-width={width.exp}>{width.words} · {width.power}</p>
+          <p class="width" data-journey-width={width.exp}>{#if lightLine}<span data-journey-light={way!.starlight > 0.5 ? "stars" : "gas"}>{lightLine}</span>{/if}{width.words} · {width.power}</p>
         {/if}
       </div>
     {/if}
@@ -562,7 +574,7 @@
       <div class="space" style:background={SPACE_CSS} class:hidden={!layerShown(discAt) || roomShows} style:clip-path={shutter}></div>
       <div class="layer" class:hidden={!layerShown(discAt)} style:opacity={layerOpacity(discAt)} style:z-index={layerZ(discAt)} style:clip-path={shutter} data-journey-layer={shown(starsAt) && !shown(galaxyAt) ? "stars" : e.rung} data-ready={proper(discAt) ? "" : undefined} data-picture={pic ?? undefined}>
         {#if mayRead(discAt)}
-          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
+          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
         {/if}
       </div>
     {/if}
@@ -710,6 +722,10 @@
     mask-image: linear-gradient(to right, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent), linear-gradient(to bottom, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent);
     mask-composite: intersect;
   }
+  /* The marks on: the other worlds in the picture keep their names too (Alex, 26 Dec 2026), as a view's HUD shows them. */
+  :global(body:has(.journey.roomy.marks:not(.through)) [data-body] .name.hover) {
+    visibility: visible;
+  }
   :global(body:has(.journey.through) [data-body] .name) {
     visibility: hidden;
   }
@@ -732,6 +748,10 @@
     background: color-mix(in srgb, var(--sse-ground) 88%, transparent);
     border: 1px solid var(--sse-rule);
     z-index: 10;
+  }
+  .width span {
+    display: block;
+    font-size: 14px;
   }
   .width,
   .reading {

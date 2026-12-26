@@ -11,6 +11,7 @@ import { constant, mergeParts, SKY_BLUE, SKY_EYE, SKY_PARTS, shareOfSun, skyStor
 import type { LightCloud } from "./gpu-light-cloud.ts";
 import type { Vec3 } from "./frames.ts";
 import { luxOfStar, starLuxAtTop } from "./lights.ts";
+import { glareLadder, glareTotal } from "./finish-glare.ts";
 import { LONG_CLIP, LONG_STARS, starTint } from "./stars-behind.ts";
 
 /** How far from the system the eye stands for each read on the way, pc: nearest first, each about four times the one before, so a star
@@ -31,6 +32,7 @@ export interface WayStars {
   address: string[];
   at_pc: Float32Array;
   lux_1pc: Float32Array;
+  teff_k: Float32Array;
   /** The target's own light at a parsec. */
   target_lux: Vec3;
 }
@@ -69,11 +71,13 @@ export function wayStars(key: string, target_pc: Vec3, seen: readonly SeenFromPl
   const address: string[] = [];
   const at: number[] = [];
   const lux: number[] = [];
+  const temp: number[] = [];
   const add = (a: string, x: number, y: number, z: number, lum: number, teff: number) => {
     if (have.has(a) || !(lum > 0)) return;
     have.add(a);
     address.push(a);
     at.push(x, y, z);
+    temp.push(teff);
     const c = starTint(teff);
     lux.push(lum * c[0], lum * c[1], lum * c[2]);
   };
@@ -102,7 +106,7 @@ export function wayStars(key: string, target_pc: Vec3, seen: readonly SeenFromPl
     const [x, y, z] = s.xyz_pc;
     add(s.address, x * cx - y * cy, x * cy + y * cx, z, luxAtPc(s), s.teff_k);
   }
-  return { key, n: address.length, target_lux, address, at_pc: Float32Array.from(at), lux_1pc: Float32Array.from(lux) };
+  return { key, n: address.length, target_lux, address, at_pc: Float32Array.from(at), lux_1pc: Float32Array.from(lux), teff_k: Float32Array.from(temp) };
 }
 
 export type WayReader = Pick<ViewSession, "universe" | "skyFromHere" | "skyAt" | "localStars" | "starSlot">;
@@ -180,12 +184,21 @@ export function wayClouds(w: WayStars, eye_kpc: Vec3, scale: number, pixel_sr: n
   // The target as a soft spot a pixel or so across, not one pixel: that one's glare beats as it passes from pixel to pixel.
   const d2 = eye_kpc[0] ** 2 + eye_kpc[1] ** 2 + eye_kpc[2] ** 2;
   if (!(d2 > 0)) return [all];
-  const light = Math.min(TARGET_CLIP, ((g.lux / d2) * scale) / pixel_sr);
-  const size = Math.sqrt(d2 * pixel_sr) * SPOT_PX;
-  return [all, { key: `${w.key}:target`, at: MIDDLE, sigma: ONE, rgb: g.tint, size, origin: eye_kpc, scale: light / (2 * Math.PI * SPOT_PX ** 2), pixel_sr }];
+  const full = ((g.lux / d2) * scale) / pixel_sr;
+  const light = (full * TARGET_CLIP) / (full + TARGET_CLIP);
+  const px = Math.sqrt(d2 * pixel_sr);
+  const spot = (name: string, sigma_px: number, of: number): LightCloud => ({ key: `${w.key}:target${name}`, at: MIDDLE, sigma: ONE, rgb: g!.tint, size: px * sigma_px, origin: eye_kpc, scale: of / (2 * Math.PI * sigma_px ** 2), pixel_sr });
+  // Its glare is drawn here, in the finish's own steps, and the spot is kept too dim for the finish to glare it again: the
+  // finish reads its glare from small copies of the picture, where so small a light swells and shrinks as it crosses their
+  // pixels (measured by a sixth, several times a second: the Sun pulsed on the way in).
+  const glare = glareLadder((Math.sqrt(pixel_sr) * 180) / Math.PI);
+  return [all, spot("", SPOT_PX, Math.min(light * (1 - glareTotal(glare)), SPOT_MOST)), ...glare.map((r, k) => spot(`:glare${k}`, Math.hypot(r.sigma_px, SPOT_PX), light * r.weight))];
 }
-/** The most light the target may have, in pixels filled to white, as `LONG_CLIP` is for the rest: a drawing's choice. */
-export const TARGET_CLIP = 1500;
+/** The most light the target may have, in pixels filled to white, as `LONG_CLIP` is for the rest: a drawing's choice, at
+ * which its glare is as wide as the system's own screen draws its star's where the journey hands over to it. */
+export const TARGET_CLIP = 30000;
+/** The most of it in the spot itself. */
+const SPOT_MOST = 30;
 /** The soft spot's width (sigma), pixels. */
 const SPOT_PX = 0.8;
 const NONE = new Float32Array(0);
@@ -219,4 +232,84 @@ export function wayExposure(w: WayStars, eye_pc: Vec3, pixel_sr: number): number
   let left = Math.min(most, w.n);
   for (let b = bins.length - 1; b >= 0; b--) if ((left -= bins[b]!) <= 0) return pixel_sr / 2 ** ((b - mid) / PER);
   return 0;
+}
+
+/**
+ * What the camera's meter reads of these stars and the target, cd/m²: the light of those in the frame, spread over it, as
+ * the meter reads a far cloud of the galaxy. The thinly strewn stars hold it steady; the target's own light grows as the
+ * inverse square of the way left, and close in it is what shortens the exposure.
+ */
+export function wayMeter(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: Vec3; fovY: number; aspect: number }): number {
+  const { forward: f, up: u } = view;
+  const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+  const ty = Math.tan(view.fovY / 2);
+  const tx = ty * view.aspect;
+  let lux = 0;
+  const add = (x: number, y: number, z: number, of: ArrayLike<number>, k: number) => {
+    const ahead = x * f[0] + y * f[1] + z * f[2];
+    if (!(ahead > 0) || Math.abs(x * r[0] + y * r[1] + z * r[2]) > ahead * tx || Math.abs(x * u[0] + y * u[1] + z * u[2]) > ahead * ty) return;
+    lux += (0.2126 * of[k]! + 0.7152 * of[k + 1]! + 0.0722 * of[k + 2]!) / (x * x + y * y + z * z);
+  };
+  for (let i = 0; i < w.n; i++) add(w.at_pc[3 * i]! - eye_pc[0], w.at_pc[3 * i + 1]! - eye_pc[1], w.at_pc[3 * i + 2]! - eye_pc[2], w.lux_1pc, 3 * i);
+  add(-eye_pc[0], -eye_pc[1], -eye_pc[2], w.target_lux, 0);
+  return lux / (4 * Math.asin(Math.sin(Math.atan(tx)) * Math.sin(Math.atan(ty))));
+}
+
+/** How bright the target is on the picture, in pixels filled to white (`wayClouds` stops it at `TARGET_CLIP`). */
+export const targetLight = (w: WayStars, eye_pc: Vec3, scale: number, pixel_sr: number): number => ((Math.max(...w.target_lux) / Math.max(1e-30, eye_pc[0] ** 2 + eye_pc[1] ** 2 + eye_pc[2] ** 2)) * scale) / pixel_sr;
+
+/** One of the stars passed that is worth pointing at: where it is, in picture heights right of and above the middle. */
+export interface WayPointer {
+  i: number;
+  address: string;
+  at: [number, number];
+}
+/** The most pointed at in one picture, and how far apart they and the target must be, picture heights. */
+const POINTERS = 4;
+const POINTERS_APART = 0.2;
+/** One already pointed at keeps its place until another is this many times brighter, so they do not swap to and fro. */
+const POINTERS_KEEP = 4;
+/** The brightest few stars in the picture from an eye `eye_pc` from the target, well apart. `kept`: those pointed at now;
+ * `seen_lux`: the least light that shows; `middle`: where the camera's axis lies in the picture, shares of its width and height. */
+export function wayPointers(w: WayStars, eye_pc: Vec3, view: { forward: Vec3; up: Vec3; fovY: number; aspect: number }, kept: ReadonlySet<string>, seen_lux = 0, middle: readonly [number, number] = [0.5, 0.5]): WayPointer[] {
+  const { forward: f, up: u } = view;
+  const r: Vec3 = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+  const ty = 2 * Math.tan(view.fovY / 2);
+  const inside: (WayPointer & { light: number })[] = [];
+  for (let i = 0; i < w.n; i++) {
+    const [x, y, z] = [w.at_pc[3 * i]! - eye_pc[0], w.at_pc[3 * i + 1]! - eye_pc[1], w.at_pc[3 * i + 2]! - eye_pc[2]];
+    const ahead = x * f[0] + y * f[1] + z * f[2];
+    if (!(ahead > 0)) continue;
+    const at: [number, number] = [(x * r[0] + y * r[1] + z * r[2]) / ahead / ty, (x * u[0] + y * u[1] + z * u[2]) / ahead / ty];
+    if (Math.abs(at[0] + (middle[0] - 0.5) * view.aspect) > 0.42 * view.aspect || Math.abs(at[1] + 0.5 - middle[1]) > 0.4) continue;
+    const light = (w.lux_1pc[3 * i]! + w.lux_1pc[3 * i + 1]! + w.lux_1pc[3 * i + 2]!) / (x * x + y * y + z * z);
+    if (light < 3 * seen_lux) continue;
+    inside.push({ i, address: w.address[i]!, at, light: kept.has(w.address[i]!) ? light * POINTERS_KEEP : light });
+  }
+  inside.sort((a, b) => b.light - a.light || (a.address < b.address ? -1 : 1));
+  const t = -(eye_pc[0] * f[0] + eye_pc[1] * f[1] + eye_pc[2] * f[2]);
+  const target: [number, number] = t > 0 ? [-(eye_pc[0] * r[0] + eye_pc[1] * r[1] + eye_pc[2] * r[2]) / t / ty, -(eye_pc[0] * u[0] + eye_pc[1] * u[1] + eye_pc[2] * u[2]) / t / ty] : [0, 0];
+  const out: WayPointer[] = [];
+  for (const { i, address, at } of inside) {
+    if ([target, ...out.map((p) => p.at)].some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) < POINTERS_APART)) continue;
+    if (out.push({ i, address, at }) >= POINTERS) break;
+  }
+  return out;
+}
+
+/** A star by its colour and size, for one with no name: "Blue star", "Red giant". Colours by the Harvard classes' own temperatures. */
+export function wayStarWords(w: WayStars, i: number): string {
+  const T = w.teff_k[i]!;
+  const colour = T >= 10000 ? "Blue" : T >= 7500 ? "Blue-white" : T >= 6000 ? "White" : T >= 5200 ? "Yellow" : T >= 3700 ? "Orange" : "Red";
+  const suns = (w.lux_1pc[3 * i]! + w.lux_1pc[3 * i + 1]! + w.lux_1pc[3 * i + 2]!) / 3 / sunAtPc();
+  return `${colour} ${T < 5200 && suns > 20 ? "giant" : "star"}`;
+}
+
+/** What a journey in among the stars is told of each picture. */
+export interface WayFrame {
+  /** The stars' and the target's share of the light the camera's meter reads: over a half, they set the exposure. */
+  starlight: number;
+  /** `targetLight` at this exposure. */
+  target: number;
+  pointers: WayPointer[];
 }
