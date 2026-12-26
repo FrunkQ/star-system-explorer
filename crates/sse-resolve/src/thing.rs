@@ -116,11 +116,12 @@ impl Keep {
     }
 }
 
-/// A whole life line, seconds from the universe origin.
+/// A life line, seconds from the universe origin. `ends_s` is none for a
+/// thing nothing in its rules ends (a crater, a landform).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Life {
     pub born_s: i64,
-    pub ends_s: i64,
+    pub ends_s: Option<i64>,
 }
 
 /// One resolved thing, at any level.
@@ -175,7 +176,9 @@ impl Thing {
         }
         if let Some(l) = self.life {
             f.insert(fact::BORN.into(), Value::Int(l.born_s as i128));
-            f.insert(fact::ENDS.into(), Value::Int(l.ends_s as i128));
+            if let Some(e) = l.ends_s {
+                f.insert(fact::ENDS.into(), Value::Int(e as i128));
+            }
         }
         if !self.causes.is_empty() {
             f.insert(
@@ -219,13 +222,10 @@ impl Thing {
                 _ => None,
             })
             .collect();
-        let life = match (int(fact::BORN), int(fact::ENDS)) {
-            (Some(b), Some(e)) => Some(Life {
-                born_s: b as i64,
-                ends_s: e as i64,
-            }),
-            _ => None,
-        };
+        let life = int(fact::BORN).map(|b| Life {
+            born_s: b as i64,
+            ends_s: int(fact::ENDS).map(|e| e as i64),
+        });
         let causes = match f.get(fact::CAUSES) {
             Some(Value::Array(a)) => a
                 .iter()
@@ -296,47 +296,90 @@ pub fn keep_event(
     reason: Keep,
     publisher: Publisher,
 ) -> Result<Option<Event>, EventError> {
-    let before = kept(state, &thing.address);
-    let facts = match &before {
-        Some(old) if !(thing.how.claims_first() && reason == Keep::Pin) => {
-            if old.kept_by.contains(&reason) {
-                return Ok(None);
-            }
-            let mut by = old.kept_by.clone();
-            by.push(reason);
-            by.sort();
-            let mut f = BTreeMap::new();
-            f.insert(fact::KEPT_BY.to_string(), kept_value(&by));
-            f
-        }
-        _ => {
-            let mut t = thing.clone();
-            let mut by = before.map(|o| o.kept_by).unwrap_or_default();
-            by.extend(t.kept_by.iter().copied());
-            by.push(reason);
-            by.sort();
-            by.dedup();
-            t.kept_by = by;
-            t.to_facts()
-        }
-    };
+    keep_all_event(
+        chronicle,
+        state,
+        std::slice::from_ref(thing),
+        reason,
+        publisher,
+    )
+}
+
+/// One event that keeps many things for one reason, each by the same rule as
+/// [`keep_event`]: a scan's finds are one deed, so they are one event. Things
+/// already kept for that reason are left out; `None` when that is all of
+/// them. The event's evidence is its least drawn thing's.
+pub fn keep_all_event(
+    chronicle: &Chronicle,
+    state: &State,
+    things: &[Thing],
+    reason: Keep,
+    publisher: Publisher,
+) -> Result<Option<Event>, EventError> {
     let mut set = BTreeMap::new();
-    set.insert(thing.address.clone(), facts);
+    let mut causes: Vec<ContentHash> = vec![];
+    let mut how = How::Drawn;
+    for thing in things {
+        let Some(facts) = keep_facts(kept(state, &thing.address), thing, reason) else {
+            continue;
+        };
+        set.insert(thing.address.clone(), facts);
+        how = how.max(thing.how);
+        for c in &thing.causes {
+            if !causes.contains(c) {
+                causes.push(*c);
+            }
+        }
+    }
+    if set.is_empty() {
+        return Ok(None);
+    }
     Event::new(EventBody {
         kind: KEEP_KIND.into(),
-        subject: vec![thing.address.clone()],
+        subject: set.keys().cloned().collect(),
         occurred_at: UniverseTime::ORIGIN,
         activated_at: UniverseTime::ORIGIN,
         recognised_at: chronicle.next_stamp(),
-        causes: thing.causes.clone(),
+        causes,
         payload: Payload {
             set,
             ..Default::default()
         },
-        evidence: thing.how.evidence(),
+        evidence: how.evidence(),
         publisher,
     })
     .map(Some)
+}
+
+/// What keeping `thing` for `reason` writes at its address, over what is kept
+/// there `before`; none when it is already kept for that reason.
+fn keep_facts(
+    before: Option<Thing>,
+    thing: &Thing,
+    reason: Keep,
+) -> Option<BTreeMap<String, Value>> {
+    if let Some(old) = &before {
+        if !(thing.how.claims_first() && reason == Keep::Pin) {
+            if old.kept_by.contains(&reason) {
+                return None;
+            }
+            let mut by = old.kept_by.clone();
+            by.push(reason);
+            by.sort();
+            return Some(BTreeMap::from([(
+                fact::KEPT_BY.to_string(),
+                kept_value(&by),
+            )]));
+        }
+    }
+    let mut t = thing.clone();
+    let mut by = before.map(|o| o.kept_by).unwrap_or_default();
+    by.extend(t.kept_by.iter().copied());
+    by.push(reason);
+    by.sort();
+    by.dedup();
+    t.kept_by = by;
+    Some(t.to_facts())
 }
 
 /// The event that releases a kept Thing back to its stub: every fact it

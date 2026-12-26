@@ -32,7 +32,7 @@ const key = (seed: number, i: number, salt: number): number => placeHash(seed, l
 
 /**
  * The bed at stratigraphic height `s_m` (measured along the bedding: z up plus a·tan(dip) for a metres along the dip
- * heading) of a world seeded `seed` (FNV-1a of its body address, place-noise.ts seedOf).
+ * heading) of a world seeded `seed` (the kernel's place seed, `place_seed` of its ground read).
  */
 export function bedAt(seed: number, s_m: number, bed_m: number, contrast: number, hard_share: number, soluble_share: number): Bed {
   const edge = (i: number): number => (i + 0.35 * (unit24(key(seed, i, 1)) - 0.5)) * bed_m;

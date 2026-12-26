@@ -224,6 +224,8 @@ export interface GroundCharacterAsk {
 export interface GroundCharacterRead {
   floor_m: number;
   airless: boolean;
+  /** The seed of everything placed on this world by its cell (rocks, beds, landforms): the renderer draws from the same one. */
+  place_seed: number;
   /** Each channel base64 text, or on the binary lane (OT2) its typed array. */
   tiles: { key: { face: number; level: number; x: number; y: number }; samples: number; spacing_m: number; packed: Record<string, string | LaneArray> }[];
   landforms?: { floor_m: number; landforms: { row: string; shape: string; lat_deg: number; lon_deg: number; size_m: number; height_m: number; facing_rad: number }[]; counts: Record<string, number>; stamped?: { row: string; shape: string; lat_deg: number; lon_deg: number; size_m: number; height_m: number; facing_rad: number }[] };

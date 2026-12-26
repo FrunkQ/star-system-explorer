@@ -31,28 +31,15 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
     if !(radius.is_finite() && radius > 0.0) {
         return Err(err("bad_request", "radius_km must be above 0"));
     }
-    let (source, body, at_s, sv, _, _) = surveyed(a.from, a.options, a.quick)?;
+    let (source, body, at_s, sv, _, record) = surveyed(a.from, a.options, a.quick)?;
     if sv.atlas.layers().is_none() {
         return Err(err(
             "no_ground",
             format!("{} has no ground to hold caves", body.label),
         ));
     }
-    let settings = sse_surface::settings();
-    let ground = sse_surface::ground::settings();
     let table = sse_surface::landforms::table();
-    // KR2: the passages round a site, kept in the store (stage
-    // `surface.caves`): Land asks again on every return to a landing.
-    let caves = sse_kept::get::<Caves>(&CavesAsk {
-        from: sv.keyed().key(),
-        survey: &sv,
-        settings: &settings.caves,
-        ground: &ground,
-        table: &table,
-        lat_deg: a.lat_deg,
-        lon_deg: a.lon_deg,
-        radius_km: radius,
-    });
+    let caves = passages_at(&sv, a.lat_deg, a.lon_deg, radius);
     let caves = &caves.0;
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
@@ -62,35 +49,43 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
     });
     // Each passage's label (GU3d's scheme): one identity for maps, discovery
     // and naming, keyed by the passage's own id; a GM's name wins.
-    let lab = sse_surface::named::Labeller::new(
-        &sv.settings.features,
-        &sv.seed,
-        &sv.envelope.address,
-        &table,
-    );
     let register = sv.register();
     let register = match register.as_ref() {
         Some(Ok(r)) => Some(r),
         _ => None,
     };
+    let names = crate::ground::Names::new(&sv, &table, register, &record);
     for (k, p) in caves.passages.iter().enumerate() {
-        let key = p.id.split_once('@').map_or(p.id.as_str(), |(_, k)| k);
-        let group = (p.kind != "lava-tube").then_some(sse_surface::landforms::PASSAGE);
-        let mut l = lab.label(&p.kind, group, key, |f| match f {
-            "length_m" => Some(p.length_km * 1000.0),
-            "width_m" => Some(p.width_m),
-            "depth_m" => Some(p.depth_m),
-            _ => None,
-        });
-        if let Some(reg) = register {
-            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
-        }
-        o["caves"]["passages"][k]["label"] = serde_json::to_value(&l).expect("plain data");
+        o["caves"]["passages"][k]["label"] =
+            serde_json::to_value(names.passage(p)).expect("plain data");
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }
     Ok(o)
+}
+
+/// The passages round a site, kept in the store (KR2, stage
+/// `surface.caves`): Land asks again on every return to a landing.
+pub(crate) fn passages_at(
+    sv: &crate::survey::Kept,
+    lat_deg: f64,
+    lon_deg: f64,
+    radius_km: f64,
+) -> std::sync::Arc<Passages> {
+    let settings = sse_surface::settings();
+    let ground = sse_surface::ground::settings();
+    let table = sse_surface::landforms::table();
+    sse_kept::get::<Caves>(&CavesAsk {
+        from: sv.keyed().key(),
+        survey: sv,
+        settings: &settings.caves,
+        ground: &ground,
+        table: &table,
+        lat_deg,
+        lon_deg,
+        radius_km,
+    })
 }
 
 /// The record of the passages round a site: the survey they are placed in,
@@ -111,7 +106,7 @@ struct CavesAsk<'a> {
 }
 
 /// The passages found.
-struct Passages(sse_surface::caves::CaveSurvey);
+pub(crate) struct Passages(pub sse_surface::caves::CaveSurvey);
 sse_kept::weigh_by_serde!(Passages);
 
 impl serde::Serialize for Passages {

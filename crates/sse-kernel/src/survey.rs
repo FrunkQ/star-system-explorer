@@ -69,6 +69,10 @@ pub(crate) struct Record {
     pub charted_m: Option<f64>,
     /// Typed common names by feature id.
     pub typed: BTreeMap<String, String>,
+    /// The generated features the engine keeps here, by id. Read over a
+    /// stage's answer, never by a stage, so keeping one re-works nothing.
+    #[serde(skip)]
+    pub kept: BTreeMap<String, sse_resolve::Thing>,
 }
 
 impl Record {
@@ -77,12 +81,24 @@ impl Record {
             .get(body)
             .and_then(|r| r.get("surface.charted"))
             .and_then(crate::adopt::as_f64);
-        let typed = facts
-            .iter()
-            .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
-            .filter_map(|(a, r)| Some((a.last().key().to_string(), crate::names::typed_common(r)?)))
+        let features = || {
+            facts
+                .iter()
+                .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
+        };
+        let id = |a: &Address| a.last().key().to_string();
+        let typed = features()
+            .filter_map(|(a, r)| Some((id(a), crate::names::typed_common(r)?)))
             .collect();
-        Record { charted_m, typed }
+        let kept = features()
+            .filter(|(a, _)| !a.last().is_authored())
+            .filter_map(|(a, r)| Some((id(a), sse_resolve::Thing::from_facts(a, r)?)))
+            .collect();
+        Record {
+            charted_m,
+            typed,
+            kept,
+        }
     }
 
     /// The name shown for a feature: a typed one wins over every other.

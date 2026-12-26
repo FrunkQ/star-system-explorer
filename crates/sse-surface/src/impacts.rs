@@ -1022,7 +1022,7 @@ impl CraterField {
             let v = crate::atlas::direction(face, 2.0 * du - 1.0, 2.0 * dv - 1.0);
             let dk = self.size(lo, hi, self.d.unit(key(c, 2)));
             let t = self.date(dk, self.d.unit(key(c, 3)));
-            let id = format!("crater:{k}.{face}.{i}.{j}.{c}");
+            let id = format!("crater@{k}.{face}.{i}.{j}.{c}");
             if let Ok(cr) =
                 self.crater(id, dk, t, v, self.d.unit(key(c, 4)), self.d.unit(key(c, 5)))
             {
@@ -1093,6 +1093,11 @@ impl CraterField {
     /// Production of craters at least `d_km` across between two dates, per km².
     pub fn production(&self, d_km: f64, t0_myr: f64, t1_myr: f64) -> f64 {
         self.n_prod(d_km, t0_myr, t1_myr)
+    }
+
+    /// How long before the survey's date a crater was made, s.
+    pub fn age_s(&self, c: &Crater) -> f64 {
+        (self.epoch - c.formed_myr).max(0.0) * crate::creep::MYR_S
     }
 
     pub fn epoch_myr(&self) -> f64 {
@@ -1297,11 +1302,12 @@ pub fn impacts(
             })
             .collect();
         let mut order: Vec<usize> = (0..f.plains.len()).collect();
-        order.sort_by(|a, b| f.plains[*a].formed_myr.total_cmp(&f.plains[*b].formed_myr));
+        let laid: Vec<f64> = f.plains.iter().map(|p| p.formed_myr).collect();
+        order.sort_by(|a, b| laid[*a].total_cmp(&laid[*b]));
         let reach_max = is.volcanism.flood_reach_max.max(1.0);
         let tries = is.volcanism.vent_tries.clamp(1, 16) as u64;
         for i in order {
-            let (r, when) = (f.plains[i].radius_km, f.plains[i].formed_myr);
+            let (r, when) = (f.plains[i].radius_km, laid[i]);
             // L5: the melt surfaces at the lowest of its possible places, the
             // ground read at the unit's own breadth (a basin, not a pit).
             if tries > 1 {
@@ -1367,7 +1373,7 @@ pub fn impacts(
         .collect();
     for j in 0..n {
         let (dk, t, v, ua, ur) = draw(&field, j);
-        match field.crater(format!("crater:{j}"), dk, t, v, ua, ur) {
+        match field.crater(format!("crater@{j}"), dk, t, v, ua, ur) {
             Ok(c) => f.craters.push(c),
             Err(why) => *f.erased.entry(why.into()).or_insert(0) += 1,
         }
@@ -1406,7 +1412,8 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                 let when = t + (t1 - t) * field.d.unit(kk(1));
                 let dir = unit_dir(&field.d, kk(2));
                 f.plains.push(Plains {
-                    id: format!("plains:{}", f.plains.len()),
+                    // Its own draw (time step, unit), never its place in the list.
+                    id: format!("plains@{step}.{u}"),
                     dir,
                     reach_km: vec![],
                     radius_km: r,
@@ -1446,7 +1453,7 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                 let grow = 1.0 - m::exp(-(end - born) / v.shield_growth_myr.max(1e-9));
                 let h = v.shield_height_m * (sse_core::sheet::G0 / field.g) * grow.max(0.05);
                 f.shields.push(Shield {
-                    id: format!("shield:{}", f.shields.len()),
+                    id: format!("shield@{step}.{u}"),
                     dir: unit_dir(&field.d, kk(2)),
                     height_m: h,
                     radius_km: v.shield_aspect * h / 1000.0,

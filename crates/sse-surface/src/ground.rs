@@ -296,6 +296,12 @@ pub struct LayerSettings {
     pub materials: BTreeMap<String, Layering>,
 }
 
+/// How fast the share of ground under rocks falls with their width, 1/m, for
+/// a share `k` in all: F(D) = k e^(-q D) (Golombek and Rapp 1997).
+pub(crate) fn rock_fall(k: f64) -> f64 {
+    1.79 + 0.152 / k
+}
+
 impl GroundSettings {
     pub fn from_json(text: &str) -> Result<Self, String> {
         let s: GroundSettings = sse_core::json::from_text(text).map_err(|e| e.to_string())?;
@@ -696,7 +702,7 @@ impl<'a> GroundWorld<'a> {
         let share = share.clamp(0.0, rk.max_share);
         c.rock_share = share;
         c.rock_max_m = if share > rk.top_share {
-            let q = 1.79 + 0.152 / share;
+            let q = rock_fall(share);
             m::ln(share / rk.top_share) / q
         } else {
             0.0
@@ -839,7 +845,7 @@ impl<'a> GroundWorld<'a> {
         let band = self.band(lat);
         let mut out = GroundTile::new(t, n, self.gs.crater_d_m);
         let measured = self.atlas.measured().is_some();
-        let seed = crate::place_hash::fnv1a32(&self.atlas.address.to_string());
+        let seed = self.atlas.place_seed();
         let lattice = self.gs.layers.dir_lattice;
         for k in 0..n {
             let s = Sample::of(t, k);

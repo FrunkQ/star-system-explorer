@@ -866,6 +866,75 @@ pub(crate) fn decide(
     })
 }
 
+/// The size classes below the fact floor: class, smallest and largest size
+/// (m) and cell level. They double from the table's smallest size up to
+/// `top`, the smallest feature the floor tiles carry. The last is cut at
+/// `top`; where that leaves it the cells of the class before, the two are one
+/// class, so a cell level names one class and a feature's key one feature.
+// plumbing: the grid of size classes; no law of its own.
+fn ladder(t: &LandformTable, r_world: f64, top: f64) -> Vec<(u32, f64, f64, u32)> {
+    let mut out: Vec<(u32, f64, f64, u32)> = vec![];
+    let mut k = 0u32;
+    while t.classes.min_size_m * ((1u64 << k) as f64) < top && k < 24 {
+        let lo = t.classes.min_size_m * (1u64 << k) as f64;
+        let hi = (2.0 * lo).min(top);
+        let cell_m = t.classes.cell_sizes * hi;
+        let edge0 = m::PI / 2.0 * r_world;
+        let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
+        match out.last_mut() {
+            Some(last) if last.3 == level && level > 0 => last.2 = hi,
+            _ => out.push((k, lo, hi, level)),
+        }
+        k += 1;
+    }
+    out
+}
+
+/// The feature below the fact floor one cell holds (face, cell level, i, j),
+/// if any: the feature a key names, placed as any window holding it places it.
+/// Its facing is from its own east, not the window's ([`east_turn`]).
+// plumbing: finds one cell of `place`'s grid; no law of its own.
+pub fn placed_at(world: &GroundWorld, t: &LandformTable, cell: [u32; 4]) -> Option<Placed> {
+    let [f, level, i, j] = cell;
+    let r = world.atlas.radius_m;
+    let top = carried_min_m(world.atlas, world.floor_level);
+    let &(_, lo, _, _) = ladder(t, r, top).iter().find(|c| c.3 == level)?;
+    let n = (1u64 << level) as f64;
+    if f >= 6 || f64::from(i.max(j)) >= n {
+        return None;
+    }
+    let mid = direction(
+        f as u8,
+        2.0 * (i as f64 + 0.5) / n - 1.0,
+        2.0 * (j as f64 + 0.5) / n - 1.0,
+    );
+    let (lat, lon) = (
+        m::asin(mid[2].clamp(-1.0, 1.0)).to_degrees(),
+        m::atan2(mid[1], mid[0]).to_degrees(),
+    );
+    // A cell's own half-diagonal, with room for the face warp.
+    let radius = 1.2 * m::PI / 2.0 * r / n;
+    place(world, t, lat, lon, radius, lo)
+        .ok()?
+        .landforms
+        .into_iter()
+        .find(|p| p.cell == cell && world.atlas.fills(p.size_m / 1000.0))
+        .map(|mut p| {
+            p.facing_rad -= east_turn([lat, lon], [p.lat_deg, p.lon_deg]);
+            p
+        })
+}
+
+/// How far a place's own east is turned from a site's, radians
+/// anticlockwise: headings in a window are from its middle's east, which is
+/// another way at a place in it, the more so near a pole.
+// plumbing: two frames on the sphere; no law of its own.
+pub fn east_turn(site: [f64; 2], at: [f64; 2]) -> f64 {
+    let (east, north) = frame(site[0], site[1]);
+    let own = frame(at[0], at[1]).0;
+    m::atan2(dot(own, north), dot(own, east))
+}
+
 /// Place the table's features between `min_size_m` and the fact floor
 /// within `radius_m` of a site.
 pub fn place(
@@ -886,26 +955,29 @@ pub fn place(
     // same world): classes double from the table's smallest size up to the
     // smallest feature the floor tiles carry, where GU3b's stamps take over.
     let top = carried_min_m(atlas, world.floor_level);
-    let mut classes = vec![];
-    let mut k = 0u32;
-    while t.classes.min_size_m * ((1u64 << k) as f64) < top && k < 24 {
-        let lo = t.classes.min_size_m * (1u64 << k) as f64;
-        let hi = (2.0 * lo).min(top);
-        if hi > min_size_m {
-            let cell_m = t.classes.cell_sizes * hi;
-            let edge0 = m::PI / 2.0 * r_world;
-            let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
-            classes.push((k, lo, hi, level));
-        }
-        k += 1;
+    let mut classes = ladder(t, r_world, top);
+    classes.retain(|c| c.2 > min_size_m);
+    // A feature reads the larger ones round it (their slope, and the rows
+    // they switch on), so each class is placed out to where the classes below
+    // it look: the same features then stand in every window that holds them.
+    let look = t
+        .rows
+        .iter()
+        .flat_map(|r| &r.then)
+        .map(|th| th.within)
+        .fold(1.5, f64::max);
+    let mut reaches = vec![radius_m; classes.len()];
+    for c in 1..classes.len() {
+        reaches[c] = reaches[c - 1] + look * classes[c].2;
     }
+    let widest = reaches.last().copied().unwrap_or(radius_m);
     // Cells per class, gathered by walking the window on a grid finer than a cell.
     let mut cells_by_class = vec![];
     let mut total = 0usize;
-    for &(_, _, _, level) in &classes {
+    for (c, &(_, _, _, level)) in classes.iter().enumerate() {
         let edge = m::PI / 2.0 * r_world / (1u64 << level) as f64;
         let step = 0.5 * edge;
-        let reach = radius_m + edge;
+        let reach = reaches[c] + edge;
         let steps = m::ceil(reach / step) as i64;
         if ((2 * steps + 1) * (2 * steps + 1)) as usize > 8 * t.classes.max_cells {
             return Err("ask a smaller window or a larger smallest size".into());
@@ -934,9 +1006,11 @@ pub fn place(
     // The kernel's stamps round the window: what they switch on reaches
     // the drawn rows (their slope is already in the floor tiles).
     let stamped = atlas.stamps_near(site, radius_m, world.floor_level);
-    let near_facts = atlas.stamps_near(site, radius_m + 3.0 * top, world.floor_level);
+    let near_facts = atlas.stamps_near(site, widest + 3.0 * top, world.floor_level);
     let mut reader = Reader::new(world);
     let mut placed: Vec<Placed> = vec![];
+    // Where each stands, and its heading from its own east.
+    let mut own: Vec<([f64; 3], f64)> = vec![];
     let mut info = vec![];
     let row_index: BTreeMap<&str, usize> = t
         .rows
@@ -944,22 +1018,25 @@ pub fn place(
         .enumerate()
         .map(|(i, r)| (r.id.as_str(), i))
         .collect();
-    for (ci, &(k, lo, hi, level)) in classes.iter().enumerate() {
-        let n = (1u64 << level) as f64;
-        let cells = &cells_by_class[ci];
+    for (&(class, lo, hi, level), cells) in classes.iter().zip(&cells_by_class) {
         info.push(ClassInfo {
-            class: k,
+            class,
             size_m: [lo, hi],
             level,
             cells: cells.len(),
         });
+    }
+    // The largest first: a feature reads the ones it stands on.
+    for (ci, &(k, lo, hi, level)) in classes.iter().enumerate().rev() {
+        let n = (1u64 << level) as f64;
+        let cells = &cells_by_class[ci];
         let parents_end = placed.len();
         for &(f, i, j) in cells {
             let key = |field: u32| fold(seed, &[TAG, k, f as u32, level, i, j, field]);
             let du = (i as f64 + unit(key(1))) / n;
             let dv = (j as f64 + unit(key(2))) / n;
             let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
-            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > radius_m {
+            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > reaches[ci] {
                 continue;
             }
             let Some((s, b, c)) = reader.at(d) else {
@@ -971,18 +1048,31 @@ pub fn place(
             }
             let (x, y) = (r_world * dot(d, east), r_world * dot(d, north));
             // Larger features already placed: the slope they made here, and
-            // the rows they switch on.
+            // the rows they switch on. All in the feature's own frame, never
+            // the window's, so every window works out the same numbers; its
+            // heading is turned into this window's once, at the end.
+            let (lat, lon) = (
+                m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
+                m::atan2(d[1], d[0]).to_degrees(),
+            );
+            let (own_east, own_north) = frame(lat, lon);
             let (mut gx, mut gy) = (0.0, 0.0);
             let mut boost = vec![1.0; t.rows.len()];
-            for p in &placed[..parents_end] {
-                let (dx, dy) = (x - p.x_m, y - p.y_m);
+            for (p, (pd, p_facing)) in placed.iter().zip(&own).take(parents_end) {
+                let (dx, dy) = (
+                    -r_world * dot(*pd, own_east),
+                    -r_world * dot(*pd, own_north),
+                );
                 let dist = m::sqrt(dx * dx + dy * dy);
-                if dist > 1.5 * p.size_m {
+                if dist > look * p.size_m || dot(*pd, d) <= 0.0 {
                     continue;
                 }
-                let (g0, g1) = gradient(p, dx, dy);
-                gx += g0;
-                gy += g1;
+                if dist <= 1.5 * p.size_m {
+                    let turned = p_facing + east_turn([lat, lon], [p.lat_deg, p.lon_deg]);
+                    let (g0, g1) = gradient(p, turned, dx, dy);
+                    gx += g0;
+                    gy += g1;
+                }
                 if let Some(&pr) = row_index.get(p.row.as_str()) {
                     for th in &t.rows[pr].then {
                         if dist <= th.within * p.size_m {
@@ -1025,7 +1115,7 @@ pub fn place(
                 [lo, hi],
                 area_km2,
                 key,
-                |u| downslope(world, d, east, north, gx, gy, u),
+                |u| downslope(world, d, own_east, own_north, gx, gy, u),
             ) else {
                 continue;
             };
@@ -1033,10 +1123,6 @@ pub fn place(
                 continue;
             }
             let r = &t.rows[dc.row];
-            let (lat, lon) = (
-                m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
-                m::atan2(d[1], d[0]).to_degrees(),
-            );
             let height_m = r.aspect * dc.size_m * dc.softness;
             // The place's rock layers (GU3e) at the foot's own height. Only the
             // feature's own column is read, so the dip, which tilts beds
@@ -1071,6 +1157,7 @@ pub fn place(
                 ),
                 _ => None,
             };
+            own.push((d, dc.facing_rad));
             placed.push(Placed {
                 row: r.id.clone(),
                 shape: r.shape.clone(),
@@ -1081,7 +1168,7 @@ pub fn place(
                 size_m: dc.size_m,
                 // A caprock form stands to its cap's top.
                 height_m: solid.as_ref().map_or(height_m, |s| s.height_m),
-                facing_rad: dc.facing_rad,
+                facing_rad: dc.facing_rad + east_turn([lat_deg, lon_deg], [lat, lon]),
                 softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
@@ -1090,6 +1177,9 @@ pub fn place(
             });
         }
     }
+    placed.retain(|p| {
+        m::acos(dot(to_dir(p.lat_deg, p.lon_deg), site).clamp(-1.0, 1.0)) * r_world <= radius_m
+    });
     let mut counts = BTreeMap::new();
     for p in &placed {
         *counts.entry(p.row.clone()).or_insert(0u32) += 1;
@@ -1142,10 +1232,11 @@ pub(crate) fn offset(
     [d[0] / l, d[1] / l, d[2] / l]
 }
 
-/// The height gradient a placed feature makes at (dx, dy) m from its centre.
-fn gradient(p: &Placed, dx: f64, dy: f64) -> (f64, f64) {
+/// The height gradient a placed feature makes at (dx, dy) m from its centre,
+/// `facing_rad` its heading in the frame of dx and dy.
+fn gradient(p: &Placed, facing_rad: f64, dx: f64, dy: f64) -> (f64, f64) {
     let half = 0.5 * p.size_m.max(1e-9);
-    let (c, s) = (m::cos(p.facing_rad), m::sin(p.facing_rad));
+    let (c, s) = (m::cos(facing_rad), m::sin(facing_rad));
     let h = |ex: f64, ey: f64| {
         let (qx, qy) = (dx + ex, dy + ey);
         let along = (qx * c + qy * s) / half;

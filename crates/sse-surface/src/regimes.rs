@@ -359,7 +359,7 @@ fn grow(
     radius_km: f64,
     area_mkm2: f64,
     base_hi: u64,
-    id_prefix: &str,
+    key_prefix: &str,
     fossil: bool,
     out: &mut Vec<Landform>,
 ) {
@@ -459,7 +459,7 @@ fn grow(
                 regime.replace('-', " ")
             );
             out.push(Landform {
-                id: format!("{}{}:{}", id_prefix, rule.kind, j),
+                id: format!("{}@{}{}", rule.kind, key_prefix, j),
                 kind: rule.kind.clone(),
                 dir,
                 axis,
@@ -596,7 +596,8 @@ pub fn regime_surface(
         };
         c.tabulate();
         let mut fossils = vec![];
-        let tag = format!("{r}@{a:.0}:");
+        // A fossil's key opens with the date its regime began, Myr.
+        let tag = format!("{a:.0}.");
         grow(
             s,
             &d,
@@ -648,7 +649,7 @@ pub fn regime_surface(
                 let length = (0.6 * radius_km * (0.8 + 0.4 * d.unit(7_000))).min(4000.0);
                 let (lat, lon) = lat_lon(c);
                 out.landforms.push(Landform {
-                    id: "rift:0".into(),
+                    id: "rift@0".into(),
                     kind: "rift".into(),
                     dir: c,
                     axis: Some(norm(cross(c, cross(east, c)))),
@@ -744,7 +745,7 @@ fn cloud_deck(
             let bi = (d.unit(9_001 + 4 * j) * nb as f64) as usize % nb as usize;
             let lat = edges[bi] + (edges[bi + 1] - edges[bi]) * (0.3 + 0.4 * d.unit(9_002 + 4 * j));
             Storm {
-                id: format!("storm:{j}"),
+                id: format!("storm@{j}"),
                 lat_deg: lat,
                 lon_deg: 360.0 * d.unit(9_003 + 4 * j) - 180.0,
                 size_km: band_km(bi) * (0.3 + 0.6 * d.unit(9_004 + 4 * j)),

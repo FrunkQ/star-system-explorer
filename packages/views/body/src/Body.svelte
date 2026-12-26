@@ -41,7 +41,7 @@
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import PlanetMap from "./PlanetMap.svelte";
-  import { poisFromPlaces, type MapOverlay } from "../../../ui-contract/src/index.ts";
+  import { poisFromRecord, type MapOverlay } from "../../../ui-contract/src/index.ts";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
@@ -273,7 +273,7 @@
     if (!r.ok) return void (mapFailed = r.message);
     const facts = (rs?.ok ? rs.result.facts : {}) as Record<string, Record<string, Json>>;
     const f = facts[sub.address] ?? {};
-    const p = { list: r.places ?? [], made: poisFromPlaces(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
+    const p = { list: r.places ?? [], made: poisFromRecord(facts, sub.address), measured: f["surface.heights"] !== undefined && f["surface.heights"] !== null };
     climates.set(key, r.climate);
     climate = r.climate;
     mapPlaces.set(key, p);

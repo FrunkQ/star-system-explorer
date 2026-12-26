@@ -56,7 +56,6 @@ years crates/sse-formation/src/spectral.rs 2
 years crates/sse-formation/src/violent.rs 72
 years crates/sse-import-v3/src/reconstruct.rs 5
 years crates/sse-kernel/src/adopt.rs 97
-years crates/sse-kernel/src/caves.rs 1
 years crates/sse-kernel/src/clock.rs 8
 years crates/sse-kernel/src/composition.rs 3
 years crates/sse-kernel/src/cosmos.rs 3
@@ -65,7 +64,7 @@ years crates/sse-kernel/src/fields.rs 2
 years crates/sse-kernel/src/frames.rs 1
 years crates/sse-kernel/src/galaxies.rs 75
 years crates/sse-kernel/src/glow.rs 8
-years crates/sse-kernel/src/ground.rs 5
+years crates/sse-kernel/src/ground.rs 3
 years crates/sse-kernel/src/ice_ages.rs 8
 years crates/sse-kernel/src/lab_giant.rs 8
 years crates/sse-kernel/src/levels.rs 2
@@ -77,7 +76,6 @@ years crates/sse-kernel/src/ops/ground.rs 3
 years crates/sse-kernel/src/ops/maps.rs 31
 years crates/sse-kernel/src/ops/stars.rs 12
 years crates/sse-kernel/src/ops/systems.rs 10
-years crates/sse-kernel/src/ops/things.rs 2
 years crates/sse-kernel/src/place_chain.rs 8
 years crates/sse-kernel/src/protocol.rs 33
 years crates/sse-kernel/src/reference.rs 1
@@ -128,12 +126,12 @@ years crates/sse-surface/src/frames.rs 57
 years crates/sse-surface/src/giant_field.rs 12
 years crates/sse-surface/src/ground.rs 20
 years crates/sse-surface/src/ice_ground.rs 1
-years crates/sse-surface/src/impacts.rs 70
+years crates/sse-surface/src/impacts.rs 69
 years crates/sse-surface/src/kept.rs 19
 years crates/sse-surface/src/landforms.rs 9
 years crates/sse-surface/src/lib.rs 81
 years crates/sse-surface/src/measured.rs 2
-years crates/sse-surface/src/named.rs 32
+years crates/sse-surface/src/named.rs 31
 years crates/sse-surface/src/plates.rs 111
 years crates/sse-surface/src/rays.rs 3
 years crates/sse-surface/src/regimes.rs 21

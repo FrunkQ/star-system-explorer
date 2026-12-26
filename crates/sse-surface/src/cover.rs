@@ -1373,7 +1373,7 @@ pub fn layers(
         for c in f.craters.iter().filter(|c| !c.ghost) {
             if c.d_km >= cs.impact_ore_km {
                 deposits.push(Deposit {
-                    id: format!("deposit:nickel-impact-{}", c.id),
+                    id: format!("nickel-impact@{}", crate::named::key_part(&c.id)),
                     kind: "nickel-impact".into(),
                     dir: c.dir,
                     lat_deg: c.lat_deg,
@@ -1392,7 +1392,7 @@ pub fn layers(
                     let r = 0.5 * c.d_km * (1.0 - m::tan(sun) / m::tan(wall));
                     if r > 0.0 {
                         deposits.push(Deposit {
-                            id: format!("deposit:ice-shadowed-{}", c.id),
+                            id: format!("ice-shadowed@{}", crate::named::key_part(&c.id)),
                             kind: "ice-shadowed".into(),
                             dir: c.dir,
                             lat_deg: c.lat_deg,
@@ -1577,7 +1577,6 @@ fn place_by_rule(
                 continue;
             }
             placed.push(dir);
-            let n = placed.len();
             let mut w = vec![format!(
                 "placed by the {} rule, score {:.2}",
                 bk.kind, score
@@ -1587,7 +1586,8 @@ fn place_by_rule(
                 w.push(bk.source.clone());
             }
             ly.built.push(Built {
-                id: format!("built:{}-{n}", bk.kind),
+                // The cell the rule chose, not its rank.
+                id: format!("{}@{nlon}.{c}", bk.kind),
                 kind: bk.kind.clone(),
                 dir,
                 lat_deg: la,

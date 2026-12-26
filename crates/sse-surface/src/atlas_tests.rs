@@ -173,6 +173,26 @@ fn level_zero_agrees_with_the_sketch() {
     assert!(t.material.iter().all(|m| MATERIALS[*m as usize] == "cloud"));
 }
 
+/// What stands at a place stands there at every date: the place lane's seed is
+/// the world's own, not its survey's at one epoch (R3).
+#[test]
+fn a_worlds_places_keep_their_seed_as_it_ages() {
+    let s = small();
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Earth")
+        .unwrap()
+        .body;
+    let e = envelope(&s, &b);
+    let seed = Seed::from_text("sse4-atlas-tests");
+    let at = |seed: &Seed, gyr: f64| Atlas::new(&s, &e, seed, gyr, vec![]);
+    let (now, then) = (at(&seed, b.age_gyr), at(&seed, 0.5 * b.age_gyr));
+    assert_ne!(now.address, then.address, "two epochs");
+    assert_eq!(now.place_seed(), then.place_seed());
+    let other = at(&Seed::from_text("another universe"), b.age_gyr);
+    assert_ne!(now.place_seed(), other.place_seed());
+}
+
 #[test]
 fn epochs_have_their_own_atlas() {
     let s = small();

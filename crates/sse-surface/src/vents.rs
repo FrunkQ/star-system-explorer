@@ -37,7 +37,7 @@
 //! a fudge register row.
 
 use crate::atlas::{direction, face_of};
-use crate::place_hash::{fnv1a32, fold, unit};
+use crate::place_hash::{fold, unit};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
@@ -193,6 +193,13 @@ pub struct Vent {
     pub kept: bool,
 }
 
+impl Vent {
+    /// How long it has been active and how long it will be in all, s.
+    pub fn span_s(&self) -> [f64; 2] {
+        [self.age_yr, self.life_yr].map(|y| y * crate::creep::YR_S)
+    }
+}
+
 /// A kept vent's record, as the kernel reads it back (`vent.*` facts).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct KeptVent {
@@ -239,8 +246,8 @@ fn draw(body: u32, key: [u32; 3], n: u32) -> f64 {
 }
 
 /// The vent's place: inside its cell, where its own hash puts it.
-pub fn place(s: &VentSettings, body: &str, key: [u32; 3]) -> [f64; 3] {
-    let b = fnv1a32(body);
+/// (`b`: the world's place seed).
+pub fn place(s: &VentSettings, b: u32, key: [u32; 3]) -> [f64; 3] {
     let g = s.grid.max(1) as f64;
     let u = -1.0 + 2.0 * (key[1] as f64 + draw(b, key, 0)) / g;
     let v = -1.0 + 2.0 * (key[2] as f64 + draw(b, key, 1)) / g;
@@ -316,8 +323,7 @@ fn behave(
 }
 
 /// One vent from its key, the world and the upper end of its power law.
-fn vent_at(s: &VentSettings, i: &VentInputs, body: &str, key: [u32; 3], hi: f64) -> Vent {
-    let b = fnv1a32(body);
+fn vent_at(s: &VentSettings, i: &VentInputs, b: u32, key: [u32; 3], hi: f64) -> Vent {
     let (lo, a) = (s.power_w[0], s.power_slope.max(1e-6));
     // RB5: each law is a block; one that refuses gives the least of its kind.
     let run = |id: &str, x: &[f64], or: f64| sse_physics::run(id, x).map_or(or, |v| v[0]);
@@ -333,7 +339,7 @@ fn vent_at(s: &VentSettings, i: &VentInputs, body: &str, key: [u32; 3], hi: f64)
         &[s.life_median_yr[k], s.life_sigma, z],
         0.0,
     );
-    let dir = place(s, body, key);
+    let dir = place(s, b, key);
     let (lat_deg, lon_deg) = lat_lon(dir);
     Vent {
         id: id_of(key),
@@ -381,7 +387,8 @@ pub fn vents(
     i: &VentInputs,
     kept: &[KeptVent],
 ) -> Vents {
-    let body = address.to_string();
+    // The place lane follows the universe's seed, never its label.
+    let body = sse_core::draw::lane32::place_seed(seed, address);
     let r = i.radius_m;
     let budget_w = 4.0 * m::PI * r * r * i.erupted_w_m2.max(0.0);
     let (lo, top) = (s.power_w[0], s.power_w[1]);
@@ -400,7 +407,7 @@ pub fn vents(
         let tries = s.max_vents as u64 * s.tries_per_vent.max(1) as u64;
         let mut sum = 0.0;
         for t in 0..tries {
-            if budget_w - sum < 0.5 * lo || out.vents.len() >= s.max_vents as usize {
+            if budget_w - sum < lo || out.vents.len() >= s.max_vents as usize {
                 break;
             }
             let v = [d.normal(3 * t), d.normal(3 * t + 1), d.normal(3 * t + 2)];
@@ -409,20 +416,20 @@ pub fn vents(
             if !seen.insert(key) {
                 continue;
             }
-            let vent = vent_at(s, i, &body, key, hi);
-            // Taken while it brings the sum nearer the budget.
-            if (sum + vent.power_w - budget_w).abs() < (sum - budget_w).abs() {
+            let vent = vent_at(s, i, body, key, hi);
+            // Taken while the heat left can feed it: never more than is
+            // erupted, and the smaller vents fill what the large ones leave.
+            if sum + vent.power_w <= budget_w {
                 sum += vent.power_w;
                 out.vents.push(vent);
             }
         }
     }
     for k in kept {
-        let dir = place(s, &body, k.key);
+        let dir = place(s, body, k.key);
         let (lat_deg, lon_deg) = lat_lon(dir);
         let at = out.vents.iter().position(|v| v.key == k.key);
-        let (life_yr, age_yr) =
-            at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
+        let ran = at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
         let v = Vent {
             id: id_of(k.key),
             key: k.key,
@@ -434,8 +441,8 @@ pub fn vents(
             plume_height_m: k.plume_height_m,
             ring_radius_m: k.ring_radius_m,
             patera_radius_m: k.patera_radius_m,
-            life_yr,
-            age_yr,
+            life_yr: ran.0,
+            age_yr: ran.1,
             kept: true,
         };
         match at {

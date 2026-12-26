@@ -125,8 +125,8 @@ impl Kernel {
     }
 
     /// `keep_thing` (R0): make a stub permanent through the one engine, for one
-    /// reason. Only the star level is built in so far; landforms, caves and
-    /// rocks join with their rows (R2, R3).
+    /// reason. The address says the level: a system's star, or a feature of a
+    /// world by the kind in its key.
     pub(crate) fn keep_thing(
         &mut self,
         args::KeepThing { address, reason }: args::KeepThing,
@@ -140,13 +140,13 @@ impl Kernel {
             ));
         }
         let a = in_universe(&self.universe()?.root, address)?;
-        if a.last().kind() == "feature" && a.last().key().starts_with("vent@") {
-            return self.keep_vent(&a, why);
+        if let Some(level) = features::generated(&a) {
+            return self.keep_feature(&a, level, why);
         }
         if !a.to_string().contains("/sys:") || a.last().kind() != "sys" {
             return Err(err(
                 "no_level",
-                format!("{a}: no level row keeps this kind of address yet (stars only, R0)"),
+                format!("{a}: no level row keeps this kind of thing"),
             ));
         }
         let (address, already, event_id, _, state_hash) = self.keep_star(address, why, false)?;

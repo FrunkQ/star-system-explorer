@@ -786,7 +786,9 @@ impl crate::Kernel {
         })
     }
 
-    /// `rename` (NM2).
+    /// `rename` (NM2). A generated feature someone names is kept (R2, R3): the
+    /// name is on a thing that stays. A name on a feature the world does not
+    /// draw is still a name, as it always was.
     pub(crate) fn rename(
         &mut self,
         args::Rename {
@@ -821,6 +823,12 @@ impl crate::Kernel {
                 unset.insert(a.clone(), f);
             }
         }
+        if text.is_some() {
+            if let Some(level) = crate::features::generated(&a) {
+                let _ = self.keep_feature(&a, level, sse_resolve::Keep::Name);
+            }
+        }
+        let u = self.universe()?;
         let e = event(
             u,
             set,

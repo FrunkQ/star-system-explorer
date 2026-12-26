@@ -16,6 +16,10 @@
 // authored `place` level, at `<body>/feature:@<slug>` (kernel `make_thing`, packs/base-surface/levels.json), named with
 // the same one `rename`. The world's system read (`resolved_system`) carries them like every other thing's facts, so
 // they come back with the campaign file and nothing here keeps them.
+//
+// Kept features (R3, one collapse engine): what a scan finds, and any feature someone visits, names or edits, is a thing
+// on record in the same way, at `<body>/feature:<kind>@<key>` (kernel `keep_scan`, `keep_thing`). They come back by the
+// same read, and a kept point stands in place of the drawn one with its id.
 
 import type { Landmark } from "./landing.ts";
 import { say } from "./figures.ts";
@@ -38,34 +42,49 @@ export interface PointOfInterest {
   notable: boolean;
   /** Which read found it. */
   from: "register" | "landform" | "river" | "cave" | "place";
+  /** It is on the world's record: found by a scan, visited, named or edited, and never redrawn. */
+  kept?: boolean;
 }
 
 /** What a hand-made place may be (its `feature.kind`); the first is the default. Free text is accepted too. */
 export const PLACE_KINDS = ["site", "city", "settlement", "base", "landing", "ruin", "wreck", "anomaly"] as const;
 
+type FactsByAddress = Readonly<Record<string, Readonly<Record<string, Json>>>>;
+
 /** A world's hand-made places, from its system read's facts (`resolved_system` facts by address). */
-export function poisFromPlaces(facts: Readonly<Record<string, Readonly<Record<string, Json>>>>, body: string): PointOfInterest[] {
-  const prefix = `${body}/feature:@`;
+export function poisFromPlaces(facts: FactsByAddress, body: string): PointOfInterest[] {
+  return poisFromRecord(facts, body).filter((p) => p.from === "place");
+}
+
+/** Everything on record on a world's ground: hand-made places, and the generated features kept (see the header). */
+export function poisFromRecord(facts: FactsByAddress, body: string): PointOfInterest[] {
+  const prefix = `${body}/feature:`;
   const out: PointOfInterest[] = [];
   for (const [address, f] of Object.entries(facts)) {
-    if (!address.startsWith(prefix) || address.indexOf("/", prefix.length) >= 0 || f["thing.level"] !== "place") continue;
+    if (!address.startsWith(prefix) || address.indexOf("/", prefix.length) >= 0 || f["thing.level"] === undefined) continue;
+    const id = address.slice(prefix.length);
+    // Made by hand has an authored key and the one hand-made level; a generated feature's key says its kind.
+    const place = id.startsWith("@");
+    if (place !== (f["thing.level"] === "place")) continue;
     const lat = f["place.lat"];
     const lon = f["place.lon"];
     if (typeof lat !== "number" || typeof lon !== "number") continue;
     const size = f["place.size"];
-    const name = f["name.common"];
+    // A typed name (the one `rename`) goes over the one the world gave it.
+    const name = f["name.common"] || f["feature.name"];
     const kind = f["feature.kind"];
     out.push({
-      id: address.slice(address.lastIndexOf("/feature:") + "/feature:".length),
+      id,
       address,
-      kind: typeof kind === "string" && kind ? kind : PLACE_KINDS[0],
+      kind: typeof kind === "string" && kind ? kind : place ? PLACE_KINDS[0] : id.slice(0, id.indexOf("@")),
       name: typeof name === "string" && name ? name : null,
       // Kept in radians (fact table, FR1); the map counts degrees.
       lat_deg: (lat * 180) / Math.PI,
       lon_deg: (lon * 180) / Math.PI,
       size_m: typeof size === "number" && size > 0 ? size : 0,
       notable: true,
-      from: "place",
+      from: place ? "place" : f["thing.level"] === "cave" ? "cave" : "landform",
+      kept: true,
     });
   }
   return out;
@@ -139,15 +158,15 @@ export function poisFromGroundRead(g: LabelledGroundRead, measured = false): Poi
   return out;
 }
 
-/** Cave openings (the cave survey's fallen roofs) as points: the middle of each run of open roof. */
-export function poisFromCaves(openings: readonly { passage: string; kind: string; lat_deg: number; lon_deg: number; width_m: number }[]): PointOfInterest[] {
+/** Cave openings (the cave survey's fallen roofs) as points: one a passage, by the passage's own id on its `body`. */
+export function poisFromCaves(body: string, openings: readonly { passage: string; kind: string; lat_deg: number; lon_deg: number; width_m: number }[]): PointOfInterest[] {
   const seen = new Set<string>();
   const out: PointOfInterest[] = [];
   for (const o of openings) {
-    const id = `cave@${o.passage}`;
+    const id = o.passage;
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, kind: o.kind, name: null, lat_deg: o.lat_deg, lon_deg: o.lon_deg, size_m: o.width_m, notable: true, from: "cave" });
+    out.push({ id, address: `${body}/feature:${id}`, kind: o.kind, name: null, lat_deg: o.lat_deg, lon_deg: o.lon_deg, size_m: o.width_m, notable: true, from: "cave" });
   }
   return out;
 }
@@ -180,11 +199,12 @@ export function surfaceDistance(lat1: number, lon1: number, lat2: number, lon2: 
 /**
  * A world's points as far as they have been read this page's life: the register once, and each region scanned. A
  * scan already covering a place is not run again. Kept in memory only: the kernel keeps its own reads (the survey and
- * the ground read are kept stages), and saving what a party found belongs to the collapse engine's keep op.
+ * the ground read are kept stages), and what a scan finds is saved by the collapse engine's keep (`keep_scan`).
  */
 export class WorldPois {
   readonly scans: { lat_deg: number; lon_deg: number; radius_m: number }[] = [];
   #byId = new Map<string, PointOfInterest>();
+  #record = new Map<string, PointOfInterest>();
   readonly radius_m: number;
   constructor(radius_m: number) {
     this.radius_m = radius_m;
@@ -193,18 +213,17 @@ export class WorldPois {
     for (const p of list) if (!this.#byId.has(p.id)) this.#byId.set(p.id, p);
     if (scan) this.scans.push(scan);
   }
-  /** The world's hand-made places as its latest system read has them: replaces every earlier place (a rename or a new
-   * one shows at once). */
-  setPlaces(list: readonly PointOfInterest[]): void {
-    for (const [id, p] of this.#byId) if (p.from === "place") this.#byId.delete(id);
-    for (const p of list) this.#byId.set(p.id, p);
+  /** What is on the world's record as its latest system read has it (`poisFromRecord`): replaces the record read before
+   * (a rename or a new place shows at once), and stands over the drawn point of the same id. */
+  setRecord(list: readonly PointOfInterest[]): void {
+    this.#record = new Map(list.map((p) => [p.id, p]));
   }
   /** Is a place already inside a scan, at least `margin_m` from its edge? */
   covered(lat_deg: number, lon_deg: number, margin_m = 0): boolean {
     return this.scans.some((s) => surfaceDistance(s.lat_deg, s.lon_deg, lat_deg, lon_deg, this.radius_m) <= s.radius_m - margin_m);
   }
   get all(): PointOfInterest[] {
-    return poiOrder([...this.#byId.values()]);
+    return poiOrder([...new Map([...this.#byId, ...this.#record]).values()]);
   }
   /** Points within `within_m` of a place, nearest first. */
   near(lat_deg: number, lon_deg: number, within_m: number): (PointOfInterest & { distance_m: number })[] {

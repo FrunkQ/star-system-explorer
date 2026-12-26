@@ -3074,7 +3074,7 @@ Make a fill star permanent: its whole drawn description (address, cell, frame an
 
 ## `keep_thing`
 
-Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing. Stars only so far.
+Keep a stub through the one collapse engine (R0): it is written to the record once, as one record shape at every level, and read back from then on, never redrawn. The address says the level: a system's star, or a world's feature by the kind in its key (`feature:crater@12`, a landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping again for a reason already held writes nothing.
 
 - medium, writes (shared); touches sky, system, record; needs gm; settling
 - Answers: `thing_kept`
@@ -3084,6 +3084,20 @@ Keep a stub through the one collapse engine (R0): it is written to the record on
 |---|---|---|---|
 | `address` | address | required |  |
 | `reason` | text | required |  |
+
+## `keep_scan`
+
+Keep what a region scan of a world finds (R3), for the reason `scan`: the landforms, craters and caves round `site` that stand out and are not already on the world's charts, each one engine record, all in one event (the biggest 64). The same window as `read_ground_character`'s region scan, so a map that has just read it pays little. Scanning a place again writes only what is new.
+
+- heavy, writes (shared); touches system, record; needs gm; settling
+- Answers: `scan_kept`
+- Edge: a region scan and a cave survey (both kept for the same place), then one event
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `body` | text | required |  |
+| `site` | GroundSite | required |  |
 
 ## `make_thing`
 

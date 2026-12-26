@@ -7,8 +7,15 @@
  {"op": "keep_thing", "address": "u:engine/cell:0.-2.2/halo:5/cell:731_0_0/sys:f137979k21", "reason": "visit"},
  {"op": "keep_thing", "address": "u:engine/cell:0.-2.2/halo:5/cell:731_0_0/sys:f137979k21", "reason": "stare"},
  {"op": "keep_thing", "address": "u:engine/cell:0.-2.2/halo:5/cell:731_0_0/sys:f137979k21", "reason": "pin"},
- {"op": "keep_thing", "address": "u:engine/sys:0/body:1/feature:rock@1.2.3.4", "reason": "scan"},
+ {"op": "keep_thing", "address": "u:engine/sys:0/body:1/feature:ocean@4.9", "reason": "scan"},
  {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby", "level": "place", "facts": {"feature.kind": "city", "place.lat": 12.5, "place.lon": -40.0}},
  {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@port-ashby", "level": "place", "facts": {"place.lat": 1.0}},
- {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@Port", "level": "place", "facts": {"place.lat": 1.0}}
+ {"op": "make_thing", "address": "u:engine/sys:@kestrel/body:@kestrel-b/feature:@Port", "level": "place", "facts": {"place.lat": 1.0}},
+ {"op": "set_authored_batch", "occurred_at_s": 0, "edits": [{"address": "u:engine/sys:7", "field": "system.age", "value": 1.42e+17}, {"address": "u:engine/sys:7/star:0", "field": "body.kind", "value": "star"}, {"address": "u:engine/sys:7/star:0", "field": "body.mass", "value": 1.98841e+30}, {"address": "u:engine/sys:7/star:0", "field": "star.luminosity", "value": 3.828e+26}, {"address": "u:engine/sys:7/star:0", "field": "star.effective_temperature", "value": 5772.0}, {"address": "u:engine/sys:7/body:0", "field": "body.kind", "value": "planet"}, {"address": "u:engine/sys:7/body:0", "field": "body.mass", "value": 7.346e+22}, {"address": "u:engine/sys:7/body:0", "field": "body.radius", "value": 1737400.0}, {"address": "u:engine/sys:7/body:0", "field": "body.rotation_period", "value": 2360000.0}, {"address": "u:engine/sys:7/body:0", "field": "orbit.host", "value": "u:engine/sys:7/star:0"}, {"address": "u:engine/sys:7/body:0", "field": "orbit.semi_major_axis", "value": 149600000000.0}, {"address": "u:engine/sys:7/body:0", "field": "orbit.eccentricity", "value": 0.0}]},
+ {"op": "keep_scan", "system": "u:engine/sys:7", "body": "u:engine/sys:7/body:0", "site": {"lat_deg": 0.0, "lon_deg": -100.0, "radius_m": 60000.0, "min_size_m": 400.0}},
+ {"op": "keep_scan", "system": "u:engine/sys:7", "body": "u:engine/sys:7/body:0", "site": {"lat_deg": 0.0, "lon_deg": -100.0, "radius_m": 60000.0, "min_size_m": 400.0}},
+ {"op": "keep_thing", "address": "u:engine/sys:7/body:0/feature:crater@0", "reason": "name"},
+ {"op": "keep_thing", "address": "u:engine/sys:7/body:0/feature:crater@0", "reason": "look"},
+ {"op": "keep_thing", "address": "u:engine/sys:7/body:0/feature:crater@99999", "reason": "name"},
+ {"op": "keep_scan", "system": "u:engine/sys:7", "body": "u:engine/sys:7/body:0", "site": {"lat_deg": 100.0, "lon_deg": 20.0}}
 ]

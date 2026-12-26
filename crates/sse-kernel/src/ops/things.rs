@@ -31,7 +31,12 @@ impl Kernel {
                 format!("{a}: a {level} is a {}: segment", row.child_kind),
             ));
         }
-        if a.parent().map(|p| p.last().kind().to_string()) != Some(row.parent.clone()) {
+        // A world is a `body:`, or a `moon:` of one.
+        let under = a.parent().is_some_and(|p| {
+            let k = p.last().kind();
+            k == row.parent || (levels::is_world(&row.parent) && levels::is_world(k))
+        });
+        if !under {
             return Err(err(
                 "bad_request",
                 format!("{a}: a {level} sits under a {}:", row.parent),
@@ -105,102 +110,138 @@ impl Kernel {
         })
     }
 
-    /// `keep_thing` on a vent (L5, level `vent`): the vent drawn at that key
-    /// on the world now (plug-in `surface.vents.heat`, through the world's
-    /// Orbit atlas), written once as one engine record; a kept vent is read
-    /// back from then on and drawn in place of the draw.
-    pub(crate) fn keep_vent(
+    /// `keep_thing` on a generated feature (R2, R3): the one feature its key
+    /// names, found by its level's plug-in on the world now and written once
+    /// as one engine record; one already kept is never drawn again.
+    pub(crate) fn keep_feature(
         &mut self,
         a: &Address,
+        level: &'static sse_resolve::Level,
         why: sse_resolve::Keep,
     ) -> Result<Response, Response> {
-        let row = levels::levels()
-            .get(levels::VENT)
-            .expect("the vent level is built in");
-        if !row.keeps(why) {
-            return Err(err(
-                "bad_request",
-                format!(
-                    "a vent is kept by {:?}, never by {}",
-                    row.keep_on.iter().map(|k| k.name()).collect::<Vec<_>>(),
-                    why.name()
-                ),
-            ));
-        }
-        let key = sse_surface::vents::key_of(a.last().key())
-            .ok_or_else(|| err("bad_address", format!("{a}: a vent is vent@<face>.<i>.<j>")))?;
-        let body = a
-            .parent()
-            .filter(|b| b.last().kind() == "body")
-            .ok_or_else(|| err("bad_address", format!("{a}: a vent sits under a body:")))?;
-        let mut sys = body.parent();
-        while let Some(s) = sys.as_ref().filter(|s| s.last().kind() != "sys") {
-            sys = s.parent();
-        }
-        let sys = sys.ok_or_else(|| err("bad_address", format!("{a}: no sys: above the body")))?;
-        let state = self
-            .universe()?
-            .chronicle
-            .state_at(UniverseTime::seconds(i64::MAX));
+        features::may_keep(level, why)?;
+        let (sys, body) = world_of(a)?;
+        let state = self.latest()?;
         let thing = match sse_resolve::kept(&state, a) {
             Some(t) => t,
-            None => {
-                let w =
-                    self.world_ask(None, Some(sys.to_string()), Some(body.to_string()), None)?;
-                let (_, _, at_s, sv, _, _) =
-                    crate::survey::surveyed(self.world_from(&w), None, true)?;
-                let v = sv
-                    .atlas
-                    .vents()
-                    .and_then(|vs| vs.vents.iter().find(|v| v.key == key))
-                    .cloned()
-                    .ok_or_else(|| {
-                        err(
-                            "no_thing",
-                            format!("{a}: no active vent is drawn at that place now"),
-                        )
-                    })?;
-                let mut t = sse_resolve::Thing::stub(a.clone(), levels::VENT, row.key.version);
-                let f = sse_core::cbor::Value::Float;
-                t.facts.insert(
-                    "feature.kind".into(),
-                    sse_core::cbor::Value::Text("vent".into()),
-                );
-                t.facts.insert("vent.power".into(), f(v.power_w));
-                t.facts
-                    .insert("vent.plume_height".into(), f(v.plume_height_m));
-                t.facts
-                    .insert("vent.ring_radius".into(), f(v.ring_radius_m));
-                t.facts
-                    .insert("vent.patera_radius".into(), f(v.patera_radius_m));
-                t.facts.insert(
-                    "vent.kind".into(),
-                    sse_core::cbor::Value::Text(v.kind.clone()),
-                );
-                t.claims.insert("heat".into(), m_round(v.power_w / 1.0e6));
-                // Its life line, where the read has a date: begun its age ago.
-                if let Some(now) = at_s {
-                    let yr = sse_physics::constant_or_base("yr_julian").expect("the sheet's year");
-                    let born = now - (v.age_yr * yr) as i64;
-                    t.life = Some(sse_resolve::Life {
-                        born_s: born,
-                        ends_s: born + (v.life_yr * yr) as i64,
-                    });
-                }
-                t
-            }
+            None => self
+                .on_world(&sys, &body, |w| Ok(w.find(level, a.last().key())))?
+                .ok_or_else(|| {
+                    err(
+                        "no_thing",
+                        format!("{a}: no {} is drawn at that key now", level.id),
+                    )
+                })?,
         };
+        let (event_id, state) = self.keep_all(&state, std::slice::from_ref(&thing), why)?;
+        let t = sse_resolve::kept(&state, a)
+            .ok_or_else(|| err("bad_record", format!("{a}: kept but not readable")))?;
+        Ok(Response::ThingKept {
+            address: a.to_string(),
+            level: t.level,
+            how: t.how.name().to_string(),
+            kept_by: t.kept_by.iter().map(|k| k.name().to_string()).collect(),
+            new: event_id.is_some(),
+            event_id,
+            state_hash: state.hash().hex(),
+        })
+    }
+
+    /// `keep_scan` (R3): what a region scan finds, kept in one event.
+    pub(crate) fn keep_scan(
+        &mut self,
+        args::KeepScan { system, body, site }: args::KeepScan,
+    ) -> Result<Response, Response> {
+        let root = self.universe()?.root.clone();
+        let (sys, body) = (in_universe(&root, &system)?, in_universe(&root, &body)?);
+        let found = self.on_world(&sys, &body, |w| {
+            let floor = w.sv.atlas.level_for(w.sv.settings.atlas.fact_floor_m);
+            let stamped = sse_surface::landforms::carried_min_m(&w.sv.atlas, floor);
+            let most = w.table.classes.max_scan_radius_m;
+            let radius = site.radius_m.unwrap_or(ground::DEFAULT_RADIUS_M);
+            let min = site.min_size_m.unwrap_or(stamped);
+            if !(-90.0..=90.0).contains(&site.lat_deg) || !site.lon_deg.is_finite() {
+                return Err(err(
+                    "bad_request",
+                    "site: lat_deg in -90..90 and a finite lon_deg",
+                ));
+            }
+            if !(radius > 0.0 && radius <= most) || min.is_nan() || min < stamped {
+                return Err(err(
+                    "bad_request",
+                    format!("a scan reaches at most {most} m and sees features of {stamped:.0} m or more"),
+                ));
+            }
+            Ok(w.scan(site.lat_deg, site.lon_deg, radius, min))
+        })?;
+        let keep = &found[..found.len().min(features::SCAN_KEEPS)];
+        let before = self.latest()?;
+        let new = keep
+            .iter()
+            .filter(|t| sse_resolve::kept(&before, &t.address).is_none())
+            .count();
+        let (event_id, state) = self.keep_all(&before, keep, sse_resolve::Keep::Scan)?;
+        Ok(Response::ScanKept {
+            body: body.to_string(),
+            found: found.len() as u32,
+            new: new as u32,
+            addresses: keep.iter().map(|t| t.address.to_string()).collect(),
+            event_id,
+            state_hash: state.hash().hex(),
+        })
+    }
+
+    /// Everything the record holds, whatever its date.
+    fn latest(&mut self) -> Result<sse_chronicle::State, Response> {
+        Ok(self
+            .universe()?
+            .chronicle
+            .state_at(UniverseTime::seconds(i64::MAX)))
+    }
+
+    /// Survey a world and look at its features through the engine's finders.
+    pub(crate) fn on_world<T>(
+        &mut self,
+        sys: &Address,
+        body: &Address,
+        look: impl FnOnce(&features::World) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        let w = self.world_ask(None, Some(sys.to_string()), Some(body.to_string()), None)?;
+        let (_, _, at_s, sv, _, record) = crate::survey::surveyed(self.world_from(&w), None, true)?;
+        let register = sv.register();
+        let register = match register.as_ref() {
+            Some(Err(e)) => return Err(err("survey_refused", e.clone())),
+            Some(Ok(r)) => Some(r),
+            None => None,
+        };
+        let table = sse_surface::landforms::table();
+        look(&features::World {
+            sv: &sv,
+            body,
+            at_s,
+            names: ground::Names::new(&sv, &table, register, &record),
+            table: &table,
+        })
+    }
+
+    /// Keep things in one event; the event written, if anything was new, and
+    /// the record after it.
+    fn keep_all(
+        &mut self,
+        state: &sse_chronicle::State,
+        things: &[sse_resolve::Thing],
+        why: sse_resolve::Keep,
+    ) -> Result<(Option<String>, sse_chronicle::State), Response> {
         let u = self.universe()?;
-        let e = sse_resolve::keep_event(
+        let e = sse_resolve::keep_all_event(
             &u.chronicle,
-            &state,
-            &thing,
+            state,
+            things,
             why,
-            Publisher::new("sse.base-surface", "vents", "1"),
+            Publisher::new("sse.base-surface", "features", "1"),
         )
         .map_err(|e| err("bad_event", format!("{e}")))?;
-        let new = e.is_some();
-        let event_id = match e {
+        let id = match e {
             Some(e) => Some(
                 u.chronicle
                     .append(e)
@@ -209,22 +250,20 @@ impl Kernel {
             ),
             None => None,
         };
-        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
-        let t = sse_resolve::kept(&state, a)
-            .ok_or_else(|| err("bad_record", format!("{a}: kept but not readable")))?;
-        Ok(Response::ThingKept {
-            address: a.to_string(),
-            level: t.level,
-            how: t.how.name().to_string(),
-            kept_by: t.kept_by.iter().map(|k| k.name().to_string()).collect(),
-            new,
-            event_id,
-            state_hash: state.hash().hex(),
-        })
+        Ok((id, self.latest()?))
     }
 }
 
-/// A whole number of units, rounded, never below zero.
-fn m_round(x: f64) -> u64 {
-    sse_core::math::round(x.max(0.0)) as u64
+/// The system and the world a feature sits on.
+fn world_of(a: &Address) -> Result<(Address, Address), Response> {
+    let body = a
+        .parent()
+        .filter(|b| levels::is_world(b.last().kind()))
+        .ok_or_else(|| err("bad_address", format!("{a}: a feature sits on a world")))?;
+    let mut sys = body.parent();
+    while let Some(s) = sys.as_ref().filter(|s| s.last().kind() != "sys") {
+        sys = s.parent();
+    }
+    let sys = sys.ok_or_else(|| err("bad_address", format!("{a}: no sys: above the world")))?;
+    Ok((sys, body))
 }

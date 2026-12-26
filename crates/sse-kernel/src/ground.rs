@@ -95,6 +95,8 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         "version": ground::GROUND_VERSION,
         "floor_m": world.floor_m,
         "airless": world.airless,
+        // What everything drawn below the floor folds its keys from.
+        "place_seed": sv.atlas.place_seed(),
         "tiles": tiles,
         "points": points,
     });
@@ -158,6 +160,23 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         for (k, v) in found {
             o[k.as_str()] = v.clone();
         }
+        if !record.kept.is_empty() {
+            let register = sv.register();
+            let names = Names::new(
+                &sv,
+                &table,
+                register.as_ref().as_ref().and_then(|r| r.as_ref().ok()),
+                &record,
+            );
+            crate::features::overlay(
+                &mut o["landforms"],
+                &names,
+                &record.kept,
+                dir(site.lat_deg, site.lon_deg),
+                sv.atlas.radius_m,
+                [radius, min],
+            );
+        }
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
@@ -213,6 +232,103 @@ impl sse_kept::Stage for Site {
     const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| Found(site_of(a));
 }
 
+/// The labels a world's generated features carry: one identity and one name
+/// for the ground read, the cave survey and what the engine keeps. A name
+/// typed over a feature wins, then the register's, then the drawn one.
+pub(crate) struct Names<'a> {
+    lab: Labeller<'a>,
+    pub register: Option<&'a sse_surface::named::Register>,
+    record: &'a crate::survey::Record,
+}
+
+impl<'a> Names<'a> {
+    pub fn new(
+        sv: &'a sse_surface::survey::Survey,
+        table: &'a landforms::LandformTable,
+        register: Option<&'a sse_surface::named::Register>,
+        record: &'a crate::survey::Record,
+    ) -> Self {
+        Names {
+            lab: Labeller::new(&sv.settings.features, &sv.seed, &sv.envelope.address, table)
+                .charted(record.charted_m),
+            register,
+            record,
+        }
+    }
+
+    fn over(&self, mut l: Label) -> Label {
+        if let Some(reg) = self.register {
+            l.name = reg.name_over(&l.id, None, 0.0, &l.name);
+        }
+        l.name = self.record.name(&l.id, l.name);
+        l
+    }
+
+    fn landform(
+        &self,
+        row: &str,
+        shape: &str,
+        cell: &[u32; 4],
+        [size_m, height_m, relief_m]: [f64; 3],
+    ) -> Label {
+        let [f, level, i, j] = cell;
+        self.over(self.lab.label(
+            row,
+            Some(shape),
+            &format!("{f}.{level}.{i}.{j}"),
+            |f| match f {
+                "size_m" => Some(size_m),
+                "height_m" => Some(height_m),
+                "relief_m" => Some(relief_m),
+                "prominence" => landforms::prominence(height_m, relief_m),
+                _ => None,
+            },
+        ))
+    }
+
+    pub fn stamp(&self, p: &sse_surface::atlas::stamps::Stamp) -> Label {
+        self.landform(
+            &p.row,
+            &p.shape,
+            &p.cell,
+            [p.size_m, p.height_m, p.relief_m],
+        )
+    }
+
+    pub fn placed(&self, p: &landforms::Placed) -> Label {
+        self.landform(
+            &p.row,
+            &p.shape,
+            &p.cell,
+            [p.size_m, p.height_m, p.relief_m],
+        )
+    }
+
+    pub fn passage(&self, p: &sse_surface::caves::Passage) -> Label {
+        let group = (p.kind != "lava-tube").then_some(landforms::PASSAGE);
+        let key = sse_surface::named::key_part(&p.id);
+        self.over(self.lab.label(&p.kind, group, key, |f| match f {
+            "length_m" => Some(p.length_km * 1000.0),
+            "width_m" => Some(p.width_m),
+            "depth_m" => Some(p.depth_m),
+            _ => None,
+        }))
+    }
+
+    /// Any other feature, by its size: the register's (whose name it takes),
+    /// a small crater, a vent, a rock.
+    pub fn sized(&self, kind: &str, key: &str, size_m: f64) -> Label {
+        let mut l = self
+            .lab
+            .label(kind, None, key, |f| (f == "size_m").then_some(size_m));
+        if let Some(n) = self.register.and_then(|reg| reg.name_of(&l.id, None, 0.0)) {
+            l.name = self.record.name(&l.id, n);
+            return l;
+        }
+        self.over(l)
+    }
+}
+
 fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
     let (sv, world, table, radius, min, scan, stamped_from) = (
         a.survey,
@@ -233,28 +349,9 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         None => None,
     };
     let record = a.record;
-    let lab = Labeller::new(&sv.settings.features, &sv.seed, &sv.envelope.address, table)
-        .charted(record.charted_m);
-    let named = |l: Label| -> serde_json::Value {
-        let mut l = l;
-        if let Some(reg) = register {
-            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
-        }
-        l.name = record.name(&l.id, l.name);
-        serde_json::to_value(&l).expect("plain data")
-    };
-    let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
-    let stamp_label = |p: &sse_surface::atlas::stamps::Stamp| {
-        named(
-            lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
-                "size_m" => Some(p.size_m),
-                "height_m" => Some(p.height_m),
-                "relief_m" => Some(p.relief_m),
-                "prominence" => landforms::prominence(p.height_m, p.relief_m),
-                _ => None,
-            }),
-        )
-    };
+    let names = Names::new(sv, table, register, record);
+    let json = |l: Label| serde_json::to_value(&l).expect("plain data");
+    let stamp_label = |p: &sse_surface::atlas::stamps::Stamp| json(names.stamp(p));
     if scan {
         let centre = dir(a.lat_deg, a.lon_deg);
         let (stamps, region_cells, world_cells) = sv.atlas.stamps_in(centre, radius, min);
@@ -281,7 +378,7 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
                 let fd = dir(f.lat_deg, f.lon_deg);
                 let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
                 if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
-                    let name = reg.name_of(&f.id, None, reg.epoch_myr).unwrap_or_default();
+                    let name = reg.name_of(&f.id, None, 0.0).unwrap_or_default();
                     feats.push(serde_json::json!({
                         "id": f.id, "address": f.address, "kind": f.kind,
                         "name": record.name(&f.id, name),
@@ -302,14 +399,7 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         placed.stamped.retain(|p| sv.atlas.fills(p.size_m / 1000.0));
         o["landforms"] = serde_json::to_value(&placed).expect("plain data");
         for (k, p) in placed.landforms.iter().enumerate() {
-            let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
-                "size_m" => Some(p.size_m),
-                "height_m" => Some(p.height_m),
-                "relief_m" => Some(p.relief_m),
-                "prominence" => landforms::prominence(p.height_m, p.relief_m),
-                _ => None,
-            });
-            o["landforms"]["landforms"][k]["label"] = named(l);
+            o["landforms"]["landforms"][k]["label"] = json(names.placed(p));
         }
         for (k, p) in placed.stamped.iter().enumerate() {
             o["landforms"]["stamped"][k]["label"] = stamp_label(p);
@@ -322,13 +412,13 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
         let most = |g: fn(&sse_surface::atlas::rivers::Vertex) -> f64| {
             r.vertices.iter().map(g).fold(0.0, f64::max)
         };
-        let l = lab.label("river", None, &r.key, |f| match f {
+        let l = names.lab.label("river", None, &r.key, |f| match f {
             "channel_width_m" => Some(most(|v| v.channel_width_m)),
             "channel_discharge_m3_s" => Some(most(|v| v.channel_discharge_m3_s)),
             "width_m" => Some(most(|v| v.width_m)),
             _ => None,
         });
-        o["rivers"][k]["label"] = named(l);
+        o["rivers"][k]["label"] = json(names.over(l));
     }
     match o {
         serde_json::Value::Object(m) => Ok(m),
