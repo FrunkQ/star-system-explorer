@@ -8,6 +8,7 @@
 //! timeless `thing.keep` event that fixes the record, so a later rule change
 //! never moves it.
 
+use crate::books::Amounts;
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{
     Chronicle, Event, EventBody, EventError, Evidence, Payload, Publisher, State, UniverseTime,
@@ -135,8 +136,9 @@ pub struct Thing {
     pub key_version: u32,
     /// Why it is kept; empty for a stub.
     pub kept_by: Vec<Keep>,
-    /// Its share of the parent's stock, by stock id, in whole units.
-    pub claims: BTreeMap<String, u64>,
+    /// Its share of the parent's stock, by stock id, in whole units (below
+    /// zero only for a stock that can point either way).
+    pub claims: Amounts,
     pub life: Option<Life>,
     /// The events that made or changed it.
     pub causes: Vec<ContentHash>,
@@ -218,7 +220,7 @@ impl Thing {
         let claims = f
             .iter()
             .filter_map(|(k, v)| match (k.strip_prefix(fact::CLAIM), v) {
-                (Some(id), Value::Int(n)) => Some((id.to_string(), *n as u64)),
+                (Some(id), Value::Int(n)) => Some((id.to_string(), *n as i64)),
                 _ => None,
             })
             .collect();
