@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { besideHeavy, heavyLight } from "../src/multi-exposure.ts";
-import { DISC, discAxes, discLights, keyedSpin } from "../src/strewn.ts";
+import { DISC, discAxes, discLights, keyedSpin, STREWN } from "../src/strewn.ts";
 
 test("a heavy companion is a disc: all its light, half of it inside its half-light radius, flat, with two arms", () => {
   const l = discLights(7);
@@ -23,6 +23,16 @@ test("a heavy companion is a disc: all its light, half of it inside its half-lig
   const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
   for (const [a, b, want] of [[e, f, 0], [e, n, 0], [f, n, 0], [e, e, 1], [f, f, 1], [n, spin, 1]] as const) assert.ok(Math.abs(dot(a, b) - want) < 1e-12);
   assert.ok(dot([e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], n) > 0.999);
+});
+
+test("however wide a companion is, its grains are as fine as any and never outshine the disc under them", () => {
+  for (const half of [1, 3, 8]) {
+    const l = discLights(7, half);
+    const [smooth, grains] = [l.slice(0, 2 + Math.round((DISC.lights - 2) * DISC.smooth)), l.slice(2 + Math.round((DISC.lights - 2) * DISC.smooth))];
+    assert.ok(grains.every((x) => x.size * half <= STREWN.grain_most + 1e-9), `${half} kpc`);
+    assert.ok(grains.reduce((a, x) => a + x.share, 0) < 0.03);
+    assert.ok(smooth.every((x) => x.size > grains[0]!.size));
+  }
 });
 
 test("a companion that would burn out beside its host shortens the exposure half way, and nothing else does", () => {
