@@ -29,6 +29,7 @@ use crate::rules::Prepared;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere;
 
 const KM: f64 = 1000.0;
 
@@ -410,16 +411,10 @@ fn front_field(
         let hemi = if sl >= 0.0 { 1.0 } else { -1.0 };
         let (la, lo) = (sl * m::PI / 180.0, so * m::PI / 180.0);
         let q = crate::formations::dir(lat, lon);
-        let east = [-m::sin(lo), m::cos(lo), 0.0];
-        let north = [
-            -m::sin(la) * m::cos(lo),
-            -m::sin(la) * m::sin(lo),
-            m::cos(la),
-        ];
+        let (east, north) = sphere::east_north_rad(la, lo);
         let centre = crate::formations::dir(sl, so);
-        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-        let (pe, pn) = (dot(q, east), dot(q, north));
-        let ang = m::acos(dot(q, centre).clamp(-1.0, 1.0));
+        let (pe, pn) = (sphere::dot(q, east), sphere::dot(q, north));
+        let ang = sphere::angle(q, centre);
         let across = m::hypot(pe, pn).max(1e-12);
         let dist = ang * c.radius_m / KM / r_km;
         let x = dist * pe / across;

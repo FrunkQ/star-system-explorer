@@ -28,11 +28,13 @@ use crate::contract::Date;
 use crate::contract::WeatherSystem;
 use crate::eddies::{bands, eddies_between, renewal_s, Eddy};
 use crate::giants::{
-    band_rho_km, band_wind_at, draws, giant_systems, polygon_hold, spin_sense, spin_sign,
-    storm_r_at, wrap, zonal_vorticity, zonal_wind, GiantLayout, GiantSettings, Vortex, DEG,
+    band_rho_km, band_wind_at, draws, frame, giant_systems, polygon_hold, spin_sense, spin_sign,
+    storm_r_at, stretch, unit, wrap, zonal_vorticity, zonal_wind, GiantLayout, GiantSettings,
+    Vortex, DEG,
 };
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere::{angle, dot, lat_lon, unit as on_sphere};
 
 const DAY_S: f64 = sse_core::sheet::DAY;
 /// How far a round eddy's winds reach, in its radii.
@@ -179,38 +181,8 @@ pub struct Carrier<'a> {
     holds: Vec<Vec<EddyHold>>,
 }
 
-fn unit(lat: f64, lon: f64) -> [f64; 3] {
-    let (p, l) = (lat / DEG, lon / DEG);
-    [m::cos(p) * m::cos(l), m::cos(p) * m::sin(l), m::sin(p)]
-}
-
-fn lat_lon(p: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(p[2].clamp(-1.0, 1.0)) * DEG,
-        m::atan2(p[1], p[0]) * DEG,
-    )
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(p: [f64; 3]) -> [f64; 3] {
-    let r = m::sqrt(dot(p, p));
-    [p[0] / r, p[1] / r, p[2] / r]
-}
-
 fn axpy(p: [f64; 3], h: f64, v: [f64; 3]) -> [f64; 3] {
     [p[0] + h * v[0], p[1] + h * v[1], p[2] + h * v[2]]
-}
-
-/// East and north at a place.
-fn frame(lat: f64, lon: f64) -> ([f64; 3], [f64; 3]) {
-    let (p, l) = (lat / DEG, lon / DEG);
-    (
-        [-m::sin(l), m::cos(l), 0.0],
-        [-m::sin(p) * m::cos(l), -m::sin(p) * m::sin(l), m::cos(p)],
-    )
 }
 
 /// Which band a latitude is in, as [`bands`] lists them.
@@ -345,11 +317,7 @@ impl<'a> Carrier<'a> {
         let cores = jet_cores(gs, c, l);
         let holds = eddies.iter().map(|e| eddy_holds(&cores, e, a)).collect();
         for s in storms.iter_mut() {
-            let k = if s.v.aspect > 0.0 {
-                m::sqrt(s.v.aspect)
-            } else {
-                1.0
-            };
+            let k = stretch(s.v.aspect);
             let edge_deg = 0.5 * s.v.size_km * 1000.0 / k / a * DEG;
             let reach_deg = STORM_REACH_R * edge_deg;
             s.holds = storm_holds(
@@ -555,7 +523,7 @@ impl<'a> Carrier<'a> {
                 }
                 let r = 0.5 * ed.size_km * 1000.0;
                 let c = unit(ed.lat_deg, ed.lon_at(a, day));
-                let sigma = m::acos(dot(p, c).clamp(-1.0, 1.0));
+                let sigma = angle(p, c);
                 let d = sigma * a;
                 let x2 = (d / r) * (d / r);
                 if x2 > REACH_R * REACH_R {
@@ -615,11 +583,11 @@ impl<'a> Carrier<'a> {
         let a = self.a;
         let hd = h / DAY_S;
         let k1 = self.wind(p, day);
-        let k2 = self.wind(norm(axpy(p, 0.5 * h / a, k1)), day + 0.5 * hd);
-        let k3 = self.wind(norm(axpy(p, 0.5 * h / a, k2)), day + 0.5 * hd);
-        let k4 = self.wind(norm(axpy(p, h / a, k3)), day + hd);
+        let k2 = self.wind(on_sphere(axpy(p, 0.5 * h / a, k1)), day + 0.5 * hd);
+        let k3 = self.wind(on_sphere(axpy(p, 0.5 * h / a, k2)), day + 0.5 * hd);
+        let k4 = self.wind(on_sphere(axpy(p, h / a, k3)), day + hd);
         let v = [0, 1, 2].map(|i| (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]) / 6.0);
-        norm(axpy(p, h / a, v))
+        on_sphere(axpy(p, h / a, v))
     }
 
     /// Follow the wind backwards from `p` on `day` for `days`.
@@ -645,8 +613,8 @@ impl<'a> Carrier<'a> {
         let (la, lo) = lat_lon(p);
         let (e, nn) = frame(la, lo);
         let p1 = self.step(p, t, -h);
-        let pe = self.step(norm(axpy(p, d, e)), t, -h);
-        let pn = self.step(norm(axpy(p, d, nn)), t, -h);
+        let pe = self.step(on_sphere(axpy(p, d, e)), t, -h);
+        let pn = self.step(on_sphere(axpy(p, d, nn)), t, -h);
         (
             p1,
             tangent(p1, pe, a).map(|v| v / STEP_NUDGE_M),
@@ -913,8 +881,8 @@ pub fn stirred_patch(
                 let (bl, bo) = lat_lon(path.p);
                 let (e, nn) = frame(bl, bo);
                 let d = NUDGE_M / a;
-                let re = carrier.read_place(norm(axpy(path.p, d, e)), day, age);
-                let rn = carrier.read_place(norm(axpy(path.p, d, nn)), day, age);
+                let re = carrier.read_place(on_sphere(axpy(path.p, d, e)), day, age);
+                let rn = carrier.read_place(on_sphere(axpy(path.p, d, nn)), day, age);
                 let de = tangent(r, re, a).map(|v| v / NUDGE_M);
                 let dn = tangent(r, rn, a).map(|v| v / NUDGE_M);
                 let j = path.j;

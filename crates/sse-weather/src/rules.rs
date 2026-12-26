@@ -11,6 +11,7 @@ use crate::formations::{self, FormationSettings, Terrain};
 use crate::giants::{self, GiantSettings};
 use crate::settings::WeatherSettings;
 use sse_core::math as m;
+use sse_core::sphere;
 use sse_surface::atlas::{direction, TileKey};
 
 pub const BLOCK_ID: &str = "sse.weather.rules";
@@ -46,10 +47,8 @@ pub struct RuleBlock {
 }
 
 pub fn lat_lon(d: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)) * 180.0 / m::PI,
-        m::atan2(d[1], d[0]) * 180.0 / m::PI,
-    )
+    let (la, lo) = sphere::lat_lon_rad(d);
+    (la * 180.0 / m::PI, lo * 180.0 / m::PI)
 }
 
 /// Centre directions of an `n` × `n` grid over a tile, row order.
@@ -66,6 +65,7 @@ pub fn cell_dirs(key: TileKey, n: u32) -> Vec<[f64; 3]> {
     out
 }
 
+// plumbing: geometry, a point of a flat picture put back on the sphere.
 /// The direction `x_km` east and `y_km` north of a centre on a sphere of
 /// radius `a_m`, on the azimuthal equidistant plane round it: the point the
 /// great circle reaches after √(x² + y²) along the bearing atan2(x, y). Its
@@ -73,9 +73,8 @@ pub fn cell_dirs(key: TileKey, n: u32) -> Vec<[f64; 3]> {
 /// longitude `lon_deg` + 180° (so east is longitude `lon_deg` + 90°).
 pub fn patch_dir(a_m: f64, lat_deg: f64, lon_deg: f64, x_km: f64, y_km: f64) -> [f64; 3] {
     let (p, l) = (lat_deg * m::PI / 180.0, lon_deg * m::PI / 180.0);
-    let c = [m::cos(p) * m::cos(l), m::cos(p) * m::sin(l), m::sin(p)];
-    let e = [-m::sin(l), m::cos(l), 0.0];
-    let nn = [-m::sin(p) * m::cos(l), -m::sin(p) * m::sin(l), m::cos(p)];
+    let c = sphere::from_lat_lon_rad(p, l);
+    let (e, nn) = sphere::east_north_rad(p, l);
     let d = m::hypot(x_km, y_km) * 1000.0 / a_m;
     if d <= 0.0 {
         return c;

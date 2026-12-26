@@ -17,8 +17,8 @@
 
 use crate::conditions::Conditions;
 use crate::giants::{
-    deformation_m, draws, spin_sign, wrap, zonal_vorticity, zonal_wind, GiantLayout, GiantSettings,
-    DEG,
+    deformation_m, draws, drift_lon, spin_sign, zonal_vorticity, zonal_wind, GiantLayout,
+    GiantSettings, DEG,
 };
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -100,6 +100,7 @@ impl Band {
     pub fn width_m(&self, a_m: f64) -> f64 {
         (self.lat_hi_deg - self.lat_lo_deg).abs() / DEG * a_m
     }
+    // plumbing: geometry, the area between two latitudes.
     /// Its area, m²: 2π a² (sin φ_hi − sin φ_lo).
     pub fn area_m2(&self, a_m: f64) -> f64 {
         2.0 * m::PI
@@ -107,6 +108,7 @@ impl Band {
             * a_m
             * (m::sin(self.lat_hi_deg / DEG) - m::sin(self.lat_lo_deg / DEG)).abs()
     }
+    // plumbing: geometry, the latitude that halves a band's area.
     /// The latitude at its middle (by area), degrees, signed.
     pub fn mid_deg(&self) -> f64 {
         let s = (m::sin(self.lat_lo_deg / DEG) + m::sin(self.lat_hi_deg / DEG)) / 2.0;
@@ -180,10 +182,14 @@ pub struct Eddy {
 impl Eddy {
     /// Where its centre is on a day, degrees longitude.
     pub fn lon_at(&self, a_m: f64, day: f64) -> f64 {
-        let dl = self.drift_m_s * (day - self.born) * DAY_S
-            / (a_m * m::cos(self.lat_deg / DEG).max(1e-6))
-            * DEG;
-        wrap(self.lon_deg + dl)
+        drift_lon(
+            self.drift_m_s,
+            a_m,
+            self.lat_deg,
+            self.lon_deg,
+            self.born,
+            day,
+        )
     }
     /// Its strength on a day: rising and falling as sin² over its life, so nothing pops.
     pub fn strength_at(&self, day: f64) -> f64 {
@@ -309,10 +315,14 @@ pub struct Plume {
 
 impl Plume {
     pub fn lon_at(&self, a_m: f64, day: f64) -> f64 {
-        let dl = self.drift_m_s * (day - self.born) * DAY_S
-            / (a_m * m::cos(self.lat_deg / DEG).max(1e-6))
-            * DEG;
-        wrap(self.lon_deg + dl)
+        drift_lon(
+            self.drift_m_s,
+            a_m,
+            self.lat_deg,
+            self.lon_deg,
+            self.born,
+            day,
+        )
     }
     /// 0 to 1 over its life, rising and falling as sin².
     pub fn fade_at(&self, day: f64) -> f64 {

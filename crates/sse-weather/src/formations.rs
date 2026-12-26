@@ -14,6 +14,7 @@ use crate::settings::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere;
 
 const KM: f64 = 1000.0;
 
@@ -192,18 +193,15 @@ fn rad(x: f64) -> f64 {
 }
 
 pub fn dir(lat: f64, lon: f64) -> [f64; 3] {
-    let (la, lo) = (rad(lat), rad(lon));
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
+    sphere::from_lat_lon_rad(rad(lat), rad(lon))
 }
 
 /// Great-circle distance, km.
 pub fn distance_km(c: &Conditions, a: (f64, f64), b: (f64, f64)) -> f64 {
-    let (p, q) = (dir(a.0, a.1), dir(b.0, b.1));
-    let dot = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]).clamp(-1.0, 1.0);
-    m::acos(dot) * c.radius_m / KM
+    sphere::angle(dir(a.0, a.1), dir(b.0, b.1)) * c.radius_m / KM
 }
 
-fn wrap(lon: f64) -> f64 {
+pub(crate) fn wrap(lon: f64) -> f64 {
     let x = m::fmod(lon + 180.0, 360.0);
     if x < 0.0 {
         x + 180.0

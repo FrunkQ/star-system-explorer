@@ -29,6 +29,7 @@ use crate::settings::Reference;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere;
 use sse_surface::atlas::TileKey;
 use std::collections::BTreeMap;
 
@@ -1722,6 +1723,7 @@ pub fn set_heights(gs: &GiantSettings, c: &Conditions, l: &GiantLayout, cell: &m
     }
 }
 
+// plumbing: geometry, how far round its latitude circle a thing drifting at a given wind has gone.
 /// Longitude at `day` of something at `lat` that was at `lon0` on `born`,
 /// drifting with the local wind: Δλ = u Δt / (a cos φ).
 pub fn drift_lon(u: f64, a_m: f64, lat: f64, lon0: f64, born: f64, day: f64) -> f64 {
@@ -1740,18 +1742,6 @@ pub(crate) fn wrap(lon: f64) -> f64 {
 fn ctr(fam: u64, window: i64, slot: u64) -> u64 {
     let w = (window.wrapping_add(1 << 40) as u64) & ((1u64 << 44) - 1);
     (fam << 56) | (w << 12) | (slot & 0xfff)
-}
-
-fn poisson(u: f64, lam: f64) -> u32 {
-    let mut p = m::exp(-lam);
-    let mut cdf = p;
-    let mut k = 0u32;
-    while u > cdf && k < 15 {
-        k += 1;
-        p *= lam / k as f64;
-        cdf += p;
-    }
-    k
 }
 
 fn track(u: f64, a: f64, lat: f64, lon0: f64, born: f64, ends: f64) -> Vec<[f64; 3]> {
@@ -1811,8 +1801,8 @@ fn family(
     // Every vortex whose life can touch today's, or a neighbour's that merges with it (`merge_vortices`): drawn from
     // two lives back to one ahead; the draws are keyed by window, so drawing more changes none of them.
     for i in (now - 2 * back)..=(now + back) {
-        let n = poisson(d.unit(ctr(fam, i, 0)), lam);
-        for j in 0..n as u64 {
+        let n = sse_core::draw::poisson(lam, d.unit(ctr(fam, i, 0)), 15);
+        for j in 0..n {
             let u = |k: u64| d.unit(ctr(fam, i, 1 + 32 * j + k));
             let born = (i as f64 + u(0)) * w;
             let life = f.life_years[0] * m::exp(u(1) * m::ln(f.life_years[1] / f.life_years[0]));
@@ -1906,11 +1896,7 @@ impl Drawn {
     }
     /// Its half extents along and across its zone, km (the ellipse `storm_r_at` reads).
     fn half_km(&self) -> (f64, f64) {
-        let k = if self.s.aspect > 0.0 {
-            m::sqrt(self.s.aspect)
-        } else {
-            1.0
-        };
+        let k = stretch(self.s.aspect);
         (0.5 * self.s.size_km * k, 0.5 * self.s.size_km / k)
     }
 }
@@ -2283,20 +2269,22 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
     }
 }
 
-fn unit(lat: f64, lon: f64) -> [f64; 3] {
-    let (p, l) = (lat / DEG, lon / DEG);
-    [m::cos(p) * m::cos(l), m::cos(p) * m::sin(l), m::sin(p)]
+/// The place at a latitude and longitude, degrees.
+pub(crate) fn unit(lat: f64, lon: f64) -> [f64; 3] {
+    sphere::from_lat_lon_rad(lat / DEG, lon / DEG)
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+/// East and north at a latitude and longitude, degrees.
+pub(crate) fn frame(lat: f64, lon: f64) -> ([f64; 3], [f64; 3]) {
+    sphere::east_north_rad(lat / DEG, lon / DEG)
 }
 
 /// Distance between two places on the giant, km.
 pub fn distance_km(a_m: f64, lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
-    m::acos(dot(unit(lat1, lon1), unit(lat2, lon2)).clamp(-1.0, 1.0)) * a_m / 1000.0
+    sphere::angle(unit(lat1, lon1), unit(lat2, lon2)) * a_m / 1000.0
 }
 
+// plumbing: geometry, the straight side of a regular polygon seen from its middle.
 /// Distance from the pole to the polygon's edge along longitude `lon`, km.
 /// Vertices sit on the jet circle (azimuthal equidistant).
 pub fn polygon_edge_km(r_jet_km: f64, n: u32, orient_deg: f64, lon: f64) -> f64 {
@@ -2305,6 +2293,7 @@ pub fn polygon_edge_km(r_jet_km: f64, n: u32, orient_deg: f64, lon: f64) -> f64 
     r_jet_km * m::cos(m::PI / n as f64) / m::cos(t - m::PI / n as f64)
 }
 
+// plumbing: geometry, the slope of that side.
 /// How fast the polygon's edge moves outward with longitude, km per radian:
 /// d(polygon_edge_km)/d(lon).
 pub fn polygon_edge_slope_km(r_jet_km: f64, n: u32, orient_deg: f64, lon: f64) -> f64 {
@@ -2361,24 +2350,19 @@ fn banded_wind(
     ]
 }
 
+// plumbing: geometry, a flat map round a storm's centre.
 /// A place in a storm's own frame, km east and north of its centre along the great circle (azimuthal
 /// equidistant about the storm), so the frame is one function of place and its axes are the storm's.
 pub(crate) fn storm_xy(a_m: f64, lat: f64, lon: f64, lat_s: f64, lon_s: f64) -> (f64, f64) {
     let p = unit(lat, lon);
     let c = unit(lat_s, lon_s);
-    let (fl, ll) = (lat_s / DEG, lon_s / DEG);
-    let e = [-m::sin(ll), m::cos(ll), 0.0];
-    let n = [
-        -m::sin(fl) * m::cos(ll),
-        -m::sin(fl) * m::sin(ll),
-        m::cos(fl),
-    ];
-    let (pe, pn) = (dot(p, e), dot(p, n));
+    let (e, n) = frame(lat_s, lon_s);
+    let (pe, pn) = (sphere::dot(p, e), sphere::dot(p, n));
     let len = m::sqrt(pe * pe + pn * pn);
     if len < 1e-15 {
         return (0.0, 0.0);
     }
-    let d = m::acos(dot(p, c).clamp(-1.0, 1.0)) * a_m / 1000.0;
+    let d = sphere::angle(p, c) * a_m / 1000.0;
     (d * pe / len, d * pn / len)
 }
 
@@ -2410,14 +2394,22 @@ impl Vortex {
     }
 }
 
+// plumbing: geometry, the axes of an ellipse of a given area.
+/// How much longer than a round storm's radius an ellipse of the same area is along its zone, from its length over
+/// its width (0: round); its width is as much shorter.
+pub(crate) fn stretch(aspect: f64) -> f64 {
+    if aspect > 0.0 {
+        m::sqrt(aspect)
+    } else {
+        1.0
+    }
+}
+
+// plumbing: geometry, a distance measured in an ellipse's own radii.
 /// [`storm_r`] for a storm at any place.
 pub(crate) fn storm_r_at(a_m: f64, s: &Vortex, lat: f64, lon: f64) -> f64 {
     let rr = 0.5 * s.size_km.max(1.0);
-    let k = if s.aspect > 0.0 {
-        m::sqrt(s.aspect)
-    } else {
-        1.0
-    };
+    let k = stretch(s.aspect);
     let (x, y) = storm_xy(a_m, lat, lon, s.lat_deg, s.lon_deg);
     m::sqrt((x / k) * (x / k) + (y * k) * (y * k)) / rr
 }

@@ -19,8 +19,10 @@
 //! Every number is the kernel's; this file only sums them. Deterministic: `sse_core::math`, no fused multiply-add.
 
 use crate::contract::WeatherSystem;
+use crate::formations::wrap;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere;
 
 const DEG: f64 = 180.0 / m::PI;
 const DAY_S: f64 = sse_core::sheet::DAY;
@@ -114,35 +116,15 @@ pub fn turn_rate(v: f64, r_m: f64, x: f64) -> f64 {
 }
 
 fn dir(lat: f64, lon: f64) -> [f64; 3] {
-    let (p, l) = (lat / DEG, lon / DEG);
-    [m::cos(p) * m::cos(l), m::cos(p) * m::sin(l), m::sin(p)]
+    sphere::from_lat_lon_rad(lat / DEG, lon / DEG)
 }
 
-fn lat_lon(d: [f64; 3]) -> (f64, f64) {
-    (
-        m::asin(d[2].clamp(-1.0, 1.0)) * DEG,
-        m::atan2(d[1], d[0]) * DEG,
-    )
-}
-
-fn wrap(lon: f64) -> f64 {
-    let x = m::fmod(lon + 180.0, 360.0);
-    if x < 0.0 {
-        x + 180.0
-    } else {
-        x - 180.0
-    }
-}
-
+// plumbing: geometry, a point turned about an axis.
 /// `p` turned about the unit axis `c` by `ang` radians, right-handed about the outward axis (anticlockwise from above).
 fn turn_about(p: [f64; 3], c: [f64; 3], ang: f64) -> [f64; 3] {
     let (co, si) = (m::cos(ang), m::sin(ang));
-    let d = p[0] * c[0] + p[1] * c[1] + p[2] * c[2];
-    let x = [
-        c[1] * p[2] - c[2] * p[1],
-        c[2] * p[0] - c[0] * p[2],
-        c[0] * p[1] - c[1] * p[0],
-    ];
+    let d = sphere::dot(p, c);
+    let x = sphere::cross(c, p);
     [0, 1, 2].map(|k| p[k] * co + x[k] * si + c[k] * d * (1.0 - co))
 }
 
@@ -243,14 +225,13 @@ pub fn place_back_by(
         }
         let p = dir(pla, lon_act);
         let c = v.centre;
-        let dot = (p[0] * c[0] + p[1] * c[1] + p[2] * c[2]).clamp(-1.0, 1.0);
-        let x = m::acos(dot) * a / r;
+        let x = sphere::angle(p, c) * a / r;
         if x >= REACH_R {
             continue;
         }
         // Back in time: the opposite of the turn the vortex makes going forward.
         let q = turn_about(p, c, -turn_rate(v.v_m_s, r, x) * v.acted_s);
-        let (qla, qlo) = lat_lon(q);
+        let (qla, qlo) = sphere::lat_lon(q);
         pla = qla;
         rate = row(qla);
         plo = wrap(qlo - rate * v.s);
