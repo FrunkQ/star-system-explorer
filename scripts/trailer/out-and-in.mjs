@@ -7,6 +7,9 @@
 //   node scripts/trailer/out-and-in.mjs --out DIR [--universe h2] [--halo u:h2/cell:-1.1.-1/halo:1] [--grow seed]
 //        [--fps 30] [--every 1] [--width 1920] [--height 1080] [--scale 1] [--rest 0] [--gpu --channel chrome] [--base URL]
 //
+// --web N films only the start, N seconds of its slow turn, twice over the same angles from straight on: by light
+// (DIR/light) and through the Dark matter and gas lens (DIR/matter), so an edit can go from one to the other and back.
+//
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
 // DIR/frames.json (each frame's journey time, level and width) and DIR/report.json.
 import { spawn } from "node:child_process";
@@ -24,7 +27,7 @@ const out = resolve(arg("--out", "/tmp/out-and-in"));
 const seed = arg("--universe", "h2");
 const halo = arg("--halo", `u:${seed}/cell:-1.1.-1/halo:1`);
 const grow = arg("--grow", "intro-1");
-const [fps, every, width, height, scale, rest] = [["--fps", 30], ["--every", 1], ["--width", 1920], ["--height", 1080], ["--scale", 1], ["--rest", 0]].map(([k, d]) => Number(arg(k, d)));
+const [fps, every, width, height, scale, rest, web] = [["--fps", 30], ["--every", 1], ["--width", 1920], ["--height", 1080], ["--scale", 1], ["--rest", 0], ["--web", 0]].map(([k, d]) => Number(arg(k, d)));
 mkdirSync(join(out, "frames"), { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);
@@ -87,9 +90,33 @@ try {
       [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}`,
   });
   await page.evaluate(() => globalThis.ssePictureTime.hold());
-  await page.evaluate(() => document.querySelector("[data-journey-go]").click());
+  const press = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+  const wind = (ms) => page.evaluate((by) => globalThis.ssePictureTime.step(by), ms);
+  if (web > 0) {
+    // On its way a moment and back up: that undoes the turn the start has taken, so it turns again from none.
+    const straight = async () => {
+      await press("[data-journey-go]");
+      for (let i = 0; i < 12; i++) await wind(90);
+      await press("[data-journey-back]");
+    };
+    const film = async (name) => {
+      await straight();
+      // Drawn afresh at the start, its light or matter in, before the first picture.
+      for (let i = 0; i < 10; i++) (await wind(0), await page.waitForTimeout(150));
+      mkdirSync(join(out, name), { recursive: true });
+      for (let i = 0; i < web * fps; i++) {
+        if (i) await wind(1000 / fps);
+        await page.screenshot({ path: join(out, name, `${String(i).padStart(5, "0")}.png`) });
+      }
+    };
+    await film("light");
+    await press("[data-journey-web-lens] label:last-of-type, [data-journey-web-lens] button:last-of-type");
+    await page.waitForSelector("[data-journey-web-lens='ready']", { timeout: 300000, state: "attached" });
+    await page.waitForSelector("[data-journey-player] [data-web-3d][data-lens='dark-matter']", { timeout: 60000, state: "attached" });
+    await film("matter");
+  } else await press("[data-journey-go]");
   let still = 0;
-  for (let step = 0; step < 90 * fps; step++) {
+  for (let step = 0; !web && step < 90 * fps; step++) {
     await page.evaluate((ms) => globalThis.ssePictureTime.step(ms), 1000 / fps);
     const s = await page
       .evaluate(() => {

@@ -298,6 +298,10 @@
     showed[i] = p === "hold" ? (showed[i] ?? null) : p;
     return p;
   };
+  /** At the web's stop the picture may be of the matter that shaped it instead of its light (Alex, 26 Dec 2026: "show the
+   * other lenses as it says shaped by dark matter"). Travelling on goes by the light. */
+  let webLens = $state<"light" | "matter">("light");
+  let matterIs = $state<"reading" | "ready" | "none" | null>(null);
   const atStop = $derived(!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1));
   const done = $derived(!!frame?.done);
   // The hand-over: at the end, the journey fades away onto the chart room behind it (the destination's own screen,
@@ -435,6 +439,9 @@
       {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
       <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle" data-journey-mark-toggle>Mark destination</button>
     {/if}
+    {#if atStop && frame?.rung === "web" && !gettingReady && !route && session.webStrands && matterIs !== "none"}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-web-lens={webLens === "matter" ? (matterIs ?? "reading") : "light"} onclick={giveBack}><Segmented label="Lens" slide options={[{ value: "light", label: "Light", hint: "The web by the light of its galaxies" }, { value: "matter", label: "Dark matter and gas", hint: "The dark matter that pulled the web together, in blue, and its gas in red to white by how hot it is" }]} value={webLens} onchange={(v) => (webLens = v as typeof webLens)} /></span>
+    {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
       >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
@@ -454,7 +461,7 @@
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
-              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
+              <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} matter={webLens === "matter" && atStop} onmatter={(is) => (matterIs = is)} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
             {:else if e.rung === "galaxy"}
               <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={camFor(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
