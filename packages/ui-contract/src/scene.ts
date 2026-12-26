@@ -157,6 +157,9 @@ export interface StarThen {
   mass_sun: number;
   radius_sun: number;
   teff_k: number;
+  /** While a look ahead runs, how long the one picture shown of this age stands for, seconds: half the way to the ages
+   * either side. Absent on an age rested on, which is that moment itself. */
+  stands_s?: number;
 }
 
 /** Kilometres in one astronomical unit (IAU 2012 exact definition). */

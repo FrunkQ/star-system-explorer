@@ -37,7 +37,7 @@
     coarse = false,
     oncoarse,
     picture = "proper",
-    handed = false,
+    handed = 0,
     names,
     lines,
     paths,
@@ -76,10 +76,10 @@
     /** Which picture to draw once both are in: the journey keeps the coarse one until it rests (design 6). */
     picture?: "proper" | "coarse";
     /**
-     * On a journey, our own galaxy has been handed to the level below (grand zoom blends, GZB1): that level draws it
-     * now, at its own size and light, so it is left out here and never drawn twice. One thing, one drawing, by address.
+     * On a journey, how far our own galaxy has been handed to the level below (grand zoom blends, GZB1), 0 to 1: that
+     * level draws it at its own size and light, so here it goes as it comes there. One thing, one drawing, by address.
      */
-    handed?: boolean;
+    handed?: number;
     /** The HUD's elements one by one (hud.ts): Names; Grid and scale rings (the disc's plane and stalks, the dark haloes,
      * the group's edge, the web's threads, the scale bar); Paths of motion (our satellites' orbits and streams, the bound
      * pairs). Each left out: with `hud`. */
@@ -180,14 +180,15 @@
     const kept: { address: string; x: number; y: number }[] = [];
     for (const g of [...inReach.filter((g) => g.address === picked), ...inReach]) {
       const m = at.get(g.address);
-      if (!m || kept.some((k) => k.address === g.address)) continue;
+      // On a journey only the galaxies someone has named: a catalogue's numbers say nothing on the way past.
+      if (!m || (aim && !given[g.address]) || kept.some((k) => k.address === g.address)) continue;
       const x = m.x + m.r + 4;
       const y = m.y + 3;
       // Our galaxy's own name keeps its place among its satellites'.
       if (g.address !== picked && Math.abs(y - (centre.y - 6)) < 12 && Math.abs(x - (centre.x + 6)) < 90) continue;
       if (g.address !== picked && kept.some((k) => Math.abs(k.y - y) < 12 && Math.abs(k.x - x) < 90)) continue;
       kept.push({ address: g.address, x, y });
-      if (kept.length >= 12) break;
+      if (kept.length >= (aim ? 6 : 12)) break;
     }
     return kept;
   });
@@ -563,13 +564,13 @@
             {#if (!isTrue || L) && turn.tilt_deg > 0.5 && stalked(m.g) && Math.abs(m.y - m.fy) > 1}<line class="stalk" x1={m.fx} y1={m.fy} x2={m.x} y2={m.y} />{/if}
           {/each}
           <!-- Our own galaxy at the middle: a disc in our own plane. -->
-          {#if handed}
+          {#if handed >= 1}
             <!-- Our galaxy is drawn by the level below (the journey's galaxy level). -->
           {:else if isTrue && homeFace && homeW > 4}
-            <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" style="mix-blend-mode: screen" data-home-galaxy data-home-face />
+            <image href={homeFace.url} x={-homeW / 2} y={-homeW / 2} width={homeW} height={homeW} transform="translate({centre.x} {centre.y}) scale(1 {Math.max(0.06, cosTilt)}) rotate({-turn.yaw_deg})" opacity={1 - handed} style="mix-blend-mode: screen" data-home-galaxy data-home-face />
             
           {:else}
-            <ellipse class="us" class:glow={isTrue} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
+            <ellipse class="us" class:glow={isTrue} opacity={1 - handed} cx={centre.x} cy={centre.y} rx={Math.max(2.5, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1))} ry={Math.max(1.2, 0.015 * pxPerMpc * (scale === "readable" ? factor : 1) * Math.max(0.12, cosTilt))} data-home-galaxy />
           {/if}
           {#each marks as m (m.g.address)}
             <g
@@ -606,8 +607,9 @@
             </g>
           {/each}
           {#if N}
-            {#each labels as l (l.address)}<text class="lbl" x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
-            <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>
+            {#each labels as l (l.address)}<text class="lbl" class:passed={!!aim} x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
+            <!-- A journey marks its own destination by name. -->
+            {#if !aim}<text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>{/if}
           {/if}
           {#if L}
             {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
@@ -867,6 +869,12 @@
     fill: color-mix(in srgb, var(--sse-ground) 85%, transparent);
     font-size: 10px;
     pointer-events: none;
+  }
+  /* On a journey, over black space whatever the page's own ground: the player says in what (Journey.svelte). */
+  .lbl.passed {
+    fill: var(--sse-on-space, var(--sse-ground));
+    font-size: 9px;
+    opacity: 0.85;
   }
   .us-lbl {
     fill: var(--sse-accent);

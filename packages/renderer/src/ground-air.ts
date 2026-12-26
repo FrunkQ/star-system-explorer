@@ -231,6 +231,12 @@ export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, 
   return Math.max(0, -r0 * mu + Math.sqrt(Math.max(0, discT)));
 }
 
+/** The zenith cosine at which an eye at height z0 (m) sees smooth ground end: 0 on the ground, below 0 above it. */
+export function horizonCosine(radius_m: number, z0: number): number {
+  const z = Math.max(0, z0);
+  return -Math.sqrt(z * (2 * radius_m + z)) / (radius_m + z);
+}
+
 /**
  * Light scattered toward an eye at height z0 (m) from the air along unit direction d (site frame, z up) over a
  * length L (m), per unit sunlight arriving along `sun`, and what the air on the way lets through (`trans`): single
@@ -404,10 +410,16 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
   const clear = () => {
     for (let c = 0; c < 3; c++) gas[c] = grain[c] = multi[c] = tau[c] = 0;
   };
+  // The sky block's rows below the horizon hold the horizon's own ray. They are only looked up where no ground was
+  // drawn (it drops away into a canyon or a basin, below the smooth world these rays would have stopped on), and air is
+  // there, not nothing: ended at the smooth world they were black, a band with a ruler-straight top along the horizon.
+  const muEnd = horizonCosine(R, z0) * (1 - 1e-6); // just clear of it, so rounding never ends the ray there
   for (let i = 0; i < VT_EL; i++) {
     const x = (2 * i) / (VT_EL - 1) - 1;
     const mu = x * Math.abs(x);
     const sinM = Math.sqrt(Math.max(0, 1 - mu * mu));
+    const muSky = Math.max(mu, muEnd);
+    const sinSky = Math.sqrt(Math.max(0, 1 - muSky * muSky));
     for (let j = 0; j < VT_AZ; j++) {
       const nu = mu * sun_z + sinM * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
       // Block 0: the rate at the eye (a step of 1 m, per km).
@@ -422,11 +434,12 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
         put(i, k, j, 1 / (b * rate), false);
       }
       clear();
-      const L = rayLength(ga, z0, mu);
+      const L = rayLength(ga, z0, muSky);
+      const nuSky = muSky * sun_z + sinSky * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
       for (let m = 0; m < VT_SKY_STEPS; m++) {
         const a = m / VT_SKY_STEPS;
         const b = (m + 1) / VT_SKY_STEPS;
-        step(mu, nu, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
+        step(muSky, nuSky, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
       }
       put(i, VT_SL + 1, j, 1 / (rate * H), true);
     }

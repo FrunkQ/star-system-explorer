@@ -2,7 +2,7 @@
 // ground under cloud, measured at points the threshold was not read from, and the processor's pattern is the GPU's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverAbove, coverDetail, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS } from "../src/cloud-cover.ts";
+import { cloudBody, coverAbove, coverDetail, coverSpread, coverFrequency, coverOffsets, coverPattern, coverShare, coverThreshold, COVER_LAYERS } from "../src/cloud-cover.ts";
 import { deckHeights } from "../src/true-air.ts";
 import { NUM } from "../src/ladder-noise.ts";
 
@@ -70,7 +70,46 @@ test("cloud drawn no finer than a pixel keeps the kernel's cover at every size",
   const far = coverDetail(NUM, [51, 62, 73], 0.01);
   assert.equal(near.spread, 0);
   assert.ok(Math.abs(near.value - coverPattern(NUM, [51, 62, 73])) < 1e-12, "near: the full pattern");
-  assert.ok(Math.abs(far.value - 0.5) < 1e-12 && far.spread > 0.1 && far.steepLost > 0.999, "far: the mean, all its spread lost");
+  assert.ok(Math.abs(far.value - 0.5) < 1e-12 && Math.abs(far.spread - coverSpread()) < 1e-9 && far.steepLost > 0.999, "far: the mean, all its spread lost");
+});
+
+// FE2: an even cover gathers into fields and gaps several cells across. Absolute bounds: over an even 30%, patches two
+// cells wide differ in their share by more than 0.13 (one speck a cell, the old pattern, gives 0.07), while the whole
+// keeps the 30%.
+test("an even cover gathers into cloud fields larger than a cell, and keeps its share", () => {
+  const t = coverThreshold(0.3);
+  const shares: number[] = [];
+  for (let a = 0; a < 24; a++)
+    for (let b = 0; b < 24; b++) {
+      let n = 0;
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) if (coverPattern(NUM, [50 + 2 * a + i / 6, 60 + 2 * b + j / 6, 70.5]) > t) n++;
+      shares.push(n / 144);
+    }
+  const mean = shares.reduce((x, y) => x + y, 0) / shares.length;
+  const sd = Math.sqrt(shares.reduce((x, y) => x + (y - mean) ** 2, 0) / shares.length);
+  assert.ok(Math.abs(mean - 0.3) < 0.04, `mean ${mean.toFixed(3)}`);
+  assert.ok(sd > 0.13, `patches differ by ${sd.toFixed(3)}`);
+});
+
+// FE2: a cloud is thin at its edge and thick in its core, and its cell still reflects what the kernel says.
+test("a cloud's brightness averages the kernel's, at every cover, brightness and size on screen", () => {
+  for (const cover of [0.1, 0.4, 0.8, 1])
+    for (const r of [0.05, 0.4, 0.8])
+      for (const px of [100, 3, 1.2, 0.05]) {
+        const t = coverThreshold(cover);
+        let s = 0;
+        const N = 4000;
+        for (let i = 0; i < N; i++) {
+          const d = coverDetail(NUM, [50 + ((i * 0.6180339) % 137), 60 + ((i * 0.4142135) % 129), 70 + ((i * 0.7320508) % 131)], px);
+          s += coverShare(NUM, d.value, d.spread, t, 1e-4, coverAbove) * r * cloudBody(NUM, r, d.value, d.spread, t, coverAbove);
+        }
+        assert.ok(Math.abs(s / N - cover * r) < 0.01 + 0.06 * cover * r, `cover ${cover}, reflectance ${r}, ${px} pixels a cell: ${(s / N).toFixed(3)} for ${(cover * r).toFixed(3)}`);
+      }
+  // Broken cloud's edge is nearly clear and its core brighter than the mean; never brighter than all the light.
+  const t = coverThreshold(0.2);
+  const at = (v: number, r: number) => r * cloudBody(NUM, r, v, 0, t, coverAbove);
+  assert.ok(at(t + 1e-6, 0.5) < 0.2, `edge ${at(t + 1e-6, 0.5)}`);
+  assert.ok(at(0.95, 0.5) > 0.65 && at(0.95, 0.9) <= 1, `core ${at(0.95, 0.5)}`);
 });
 
 test("each deck's heights are the kernel's, cover-weighted", () => {

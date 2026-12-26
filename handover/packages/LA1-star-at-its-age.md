@@ -23,3 +23,11 @@ same size at every age; Real shows its true size.
 **Checks.** `live-star.test.ts`, `fate.test.ts` (through the kernel, Kestrel to 40 Gyr) and a True part in
 `lookahead.e2e.mjs` (now on the PC's list), which fails with the fix taken out. Drawn in the cloud's software True; the PC's look at it on a
 real GPU is owed ("PC GPU" on main).
+
+## A running look ahead shows the average surface (26 Dec 2026)
+Two blind critics of the opening film called the swelling giant a football and a cheese puff. Each picture of a running
+look ahead stands for thousands to millions of years, but the star wore the sharp cells of one moment, with a lumpy edge.
+By the cells' own rule (`granuleBlur`) a picture of that length shows their average. Now `StarThen.stands_s` (fate.ts
+`standsFor`) carries how long the picture stands for while Run is on, and the cells, the large cells and the uneven limb
+all average by it, reduced motion or not. An age rested on is still that moment, cells and all.
+Tests: `star-big-cells.test.ts` "an age of a running look ahead", `fate.test.ts`. Film: `star-ages.mjs --run`.
