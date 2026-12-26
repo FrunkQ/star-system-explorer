@@ -439,9 +439,6 @@
       {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
       <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle" data-journey-mark-toggle>Mark destination</button>
     {/if}
-    {#if atStop && frame?.rung === "web" && !gettingReady && !route && session.webStrands && matterIs !== "none"}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-web-lens={webLens === "matter" ? (matterIs ?? "reading") : "light"} onclick={giveBack}><Segmented label="Lens" slide options={[{ value: "light", label: "Light", hint: "The web by the light of its galaxies" }, { value: "matter", label: "Dark matter and gas", hint: "The dark matter that pulled the web together, in blue, and its gas in red to white by how hot it is" }]} value={webLens} onchange={(v) => (webLens = v as typeof webLens)} /></span>
-    {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
       >{onready && play === undefined ? (allReady ? "Waiting for the game master" : "Getting ready…") : done ? "Again" : gettingReady ? "Getting ready…" : atStop ? (t === 0 ? "Zoom in" : "Go on") : playing ? "Zooming…" : "Go on"}</button
@@ -475,6 +472,9 @@
           <div class="caption" data-journey-caption>
             <b>{RUNG_WORDS[frame.rung]}</b>
             <span>{t === 0 ? (gettingReady ? (film ? "Filming starts once every level is ready." : "The way down is getting ready, and the journey goes smoothly once it is. Press Space to go now on whatever is ready.") : `Press Zoom in, or Space, to ${goesWords}.`) : "Press Go on to travel on."}</span>
+            {#if frame.rung === "web" && !gettingReady && !route && session.webStrands && matterIs !== "none"}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="lens" data-journey-web-lens={webLens === "matter" ? (matterIs ?? "reading") : "light"} onclick={giveBack}><Segmented label="Lens" slide options={[{ value: "light", label: "Light", hint: "The web by the light of its galaxies" }, { value: "matter", label: "Dark matter", hint: "The dark matter that pulled the web together, in blue, and its gas in red to white by how hot it is" }]} value={webLens} onchange={(v) => (webLens = v as typeof webLens)} /></span>
+            {/if}
             {#if waitLine && t === 0}<span class="wait" data-journey-wait>{waitLine}</span>{/if}
           </div>
         {/if}
@@ -624,6 +624,10 @@
   }
   .layer.hidden {
     visibility: hidden;
+  }
+  .lens {
+    align-self: flex-start;
+    margin-top: 4px;
   }
   .caption {
     position: absolute;

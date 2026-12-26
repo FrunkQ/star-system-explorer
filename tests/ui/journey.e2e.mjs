@@ -52,7 +52,7 @@ try {
   // The web's stop offers the matter that shaped it, and goes back to its light.
   const webLens = page.locator("[data-journey-web-lens]");
   assert.equal(await webLens.getAttribute("data-journey-web-lens"), "light");
-  await webLens.getByText("Dark matter and gas").click();
+  await webLens.getByText("Dark matter").click();
   await page.waitForSelector("[data-journey-web-lens=ready]", { timeout: 120000 });
   if ((await page.locator("[data-journey-layer=web] [data-web-3d]").getAttribute("data-tier")) === "gpu") await page.waitForSelector("[data-journey-layer=web] [data-lens=dark-matter]");
   await shot(page, "1-web-dark-matter");
