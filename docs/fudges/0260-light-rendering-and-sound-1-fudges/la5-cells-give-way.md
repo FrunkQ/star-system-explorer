@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/star-churn.ts` `cameIn`, `GONE_BACK` (LA5), a star's cells as their count changes | The last few cells on the list hold part of their ground, so that together they hold the kernel's count: each comes in over a span of counts (0.15 of its place in the list either way, half a cell at least, a dozen at most) | The kernel gives how many cells a star has at an age, not which; a whole cell dropping out between two ages redrew a giant's face in one step | None needed: over millions of years every cell is new many times. A drawing's choice of which to show | kept |

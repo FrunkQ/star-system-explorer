@@ -1436,7 +1436,7 @@
     const lon = onStep(seen.lon_deg, step);
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
     if (!kept && (drawn !== slot.drawn || slot.face.width !== width)) {
-      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
+      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, seen_px: px * FACE_DISC, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
       slot.drawn = drawn;
       slot.who = who;
       ++slot.version;

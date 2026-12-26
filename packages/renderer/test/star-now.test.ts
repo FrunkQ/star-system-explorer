@@ -80,7 +80,7 @@ test("cells churn: the same moment gives the same cells; a moment later most hav
   const life = 600;
   const a = churningGranules("sys/star", 20, 1e6, life);
   assert.deepEqual(churningGranules("sys/star", 20, 1e6, life).pts, a.pts);
-  assert.equal(a.n, granuleCount(20));
+  assert.ok(a.n >= granuleCount(20) && a.n <= granuleCount(20) + 12, "the star's count, and the few part way in");
   const dt = life / 20;
   const b = churningGranules("sys/star", 20, 1e6 + dt, life);
   let jumped = 0;

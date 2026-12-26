@@ -12,7 +12,7 @@
 import { turnedBy } from "./turned.ts";
 import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
-import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sin, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import { GIVEN, LEVEL } from "./soft-volumes.ts";
 
@@ -82,6 +82,9 @@ export interface GivesWay {
   ease: number;
 }
 
+/** The turns of the slow waves a volume's detail is bent by, radians to a tile: none a share of another, so they never line up.
+ * With them a `bend` under 0.06 never folds the detail over itself. A drawing's choice. */
+const BEND_TURNS = [7.3, 4.1, 12.9, 6.7] as const;
 /** Detail inside soft volumes: one small block that repeats in every direction, shared by every volume at every level.
  * It multiplies a volume's light or depth dot by dot; its mean is 1, so it only moves what is there. */
 export interface VolumeDetail {
@@ -89,6 +92,12 @@ export interface VolumeDetail {
   /** Each finer laying is this many times smaller, and how many there are. */
   finer: number;
   layings: number;
+  /**
+   * How far the detail is bent out of the tile's square rows before it is read, in tiles (0 or left out: not at all).
+   * The noise is laid on flat planes; an eye among them sees those it nearly stands in edge on, as straight streaks
+   * running to a point. Bent, a plane is a rolling sheet and no line of sight lies along it.
+   */
+  bend?: number;
 }
 
 export interface LightCloud {
@@ -375,6 +384,11 @@ export function makeLightClouds(): LightClouds {
       rows.add("cloudWithin", g.within, 1);
       return float(1).sub(smoothstep(float(1), float(GIVEN), attribute("cloudWithin", "float").div(ease).div(max(length(at.sub(uEye)), float(1e-9)))));
     };
+    /** Which way, and how much of `bend`, a place in the tile is moved: two slow waves along each axis, set by the others. */
+    const bent = (p: Node<"vec3">): Node<"vec3"> => {
+      const wave = (a: Node<"float">, b: Node<"float">, k: number) => sin(a.mul(BEND_TURNS[0]).add(b.mul(BEND_TURNS[1])).add(k)).add(sin(b.mul(BEND_TURNS[2]).sub(a.mul(BEND_TURNS[3])).add(2.1 * k)).mul(0.5));
+      return vec3(wave(p.y, p.z, 1), wave(p.z, p.x, 2.7), wave(p.x, p.y, 4.4));
+    };
     /** The detail inside a volume at this dot: the tile, fixed in the volume's own space, laid finer and finer. */
     const detailed = (rows: Packer, phase: Float32Array | undefined, at: Node<"vec3">): Node<"float"> => {
       const d = c.detail;
@@ -384,7 +398,8 @@ export function makeLightClouds(): LightClouds {
       const mv = modelViewMatrix as unknown as { [i: number]: { xyz: Node<"vec3"> } };
       const ray = vec3(dot(mv[0]!.xyz, positionView), dot(mv[1]!.xyz, positionView), dot(mv[2]!.xyz, positionView)).div(uSize.mul(uSize));
       // From its middle to where this line of sight crosses the plane through it.
-      const p = ph.xyz.add(ray.sub(varying(at.sub(uEye))).mul(ph.w)).toVar();
+      const flat = ph.xyz.add(ray.sub(varying(at.sub(uEye))).mul(ph.w)).toVar();
+      const p = (d.bend ? flat.add(bent(flat).mul(d.bend)) : flat).toVar();
       const block = blockOf(d.tile);
       let out: Node<"float"> = float(1);
       // Each laying is turned from the last, so the tile's own rows never lie along each other: they made a weave.
