@@ -50,10 +50,27 @@ try {
       await page.waitForTimeout(60);
     }
     await page.waitForTimeout(700);
-    const sharp = await land.locator("xpath=self::*[@data-ground-still]").waitFor({ state: "attached", timeout: gpu ? 30000 : 8000 }).then(() => "sharp", () => "still sharpening");
+    // Done when the finer ground is all in and the picture itself has finished sharpening at rest (its quality reads
+    // "...|sharp|32"), for a whole second: late ground starts the sharpening again. Asked in the page, since the interface
+    // is hidden here and a locator would wait for it to be visible.
+    const done = () => page.waitForFunction(() => {
+      const s = [...document.querySelectorAll("[data-surface]")].at(-1);
+      const done = s?.hasAttribute("data-ground-still") && /\|sharp\|/.test(s.querySelector("canvas")?.dataset.quality ?? "");
+      globalThis.__sharpSince = done ? (globalThis.__sharpSince ?? performance.now()) : undefined;
+      return done && performance.now() - globalThis.__sharpSince > 1000;
+    }, null, { timeout: gpu ? 60000 : 8000 }).then(() => "sharp", () => "still sharpening");
     const file = `${out}/${String(i + 1).padStart(2, "0")}.png`;
-    await page.screenshot({ path: file, clip: box });
-    console.log(`${file}: ${await height()} m up, ${sharp}, ${await land.locator("canvas").first().getAttribute("data-quality")}`);
+    const quality = () => land.locator("canvas").first().getAttribute("data-quality");
+    // Taking the picture can itself start the sharpening again, and then it holds the rough frame: take it again.
+    let sharp = "";
+    for (let k = 0; k < 4; k++) {
+      await page.evaluate(() => delete globalThis.__sharpSince);
+      sharp = await done();
+      await page.screenshot({ path: file, clip: box });
+      if (sharp !== "sharp" || /\|sharp\|/.test((await quality()) ?? "")) break;
+      sharp = "taken while sharpening";
+    }
+    console.log(`${file}: ${await height()} m up, ${sharp}, ${await quality()}`);
   }
 } finally {
   await browser.close();
