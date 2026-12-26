@@ -26,13 +26,13 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
+  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
   import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, STAR_SETTLE_MS, starGiven, starKey, withoutSea, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
-  import { builtFrom, builtRound } from "./built-here.ts";
+  import { builtFrom, builtRound, craftOverhead } from "./built-here.ts";
   import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { lookAtSecond, packDesigns, packGroups, seenSecond, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -254,6 +254,8 @@
         ...(orbitA > 0 ? { orbit_m: orbitA } : {}),
       };
       landerPick = untrack(() => partyHere) ? "party" : suggestLander(worldNow.pressure_bar, worldNow.t_k);
+      landerChosen = false;
+      setFound = [];
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
       auroraPlan = null;
       void loadAurora(ctx!.session, sys, sub, { radius_m: radius, scale_height_m: air?.scale_height_m, composition: af?.composition }).then((v) => {
@@ -281,7 +283,7 @@
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: near ? (near.name ?? near.original_name) : "" };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
-      if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) landerPick = asked.lander!;
+      if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) (landerPick = asked.lander!), (landerChosen = true);
       askedTime = asked.time ?? null;
       ctx!.workspace.landing_site = null;
       if (asked.arrive) void land(asked.arrive);
@@ -341,6 +343,30 @@
       const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => d.lander && "build" in d.made);
       flown = all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
     });
+  });
+  // A drop ship waiting in orbit flies the drop, or the one in the set the place was found for, until the GM picks a
+  // lander by hand; the party's own ship comes before either.
+  let landerChosen = $state(false);
+  let setFound = $state.raw<DesignGroup["things"]>([]);
+  let overhead = $state.raw<{ design?: string; build?: unknown }[]>([]);
+  let ogen = 0;
+  $effect(() => {
+    void subjectKey;
+    if (watching || !ctx) return;
+    void ctx.workspace.revision;
+    const g = ++ogen;
+    const b = untrack(() => subject);
+    overhead = [];
+    if (!b) return;
+    const since_present_s = sincePresent(untrack(() => ctx!.workspace.time?.view_s) ?? PRESENT_S);
+    void craftOverhead(ctx.session, { system: untrack(() => system), body: b.address, since_present_s, ...(partyHere ? { skip: partyHere.ship } : {}) }).then((r) => {
+      if (g === ogen) overhead = r;
+    });
+  });
+  $effect(() => {
+    if (watching || !world || partyHere || landerChosen) return;
+    const d = landerOverhead(flown, overhead, setFound);
+    if (d) landerPick = `design:${d.id}`;
   });
   const flownPick = $derived(flown.find((d) => `design:${d.id}` === landerPick) ?? null);
   const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify(landerPick.startsWith("design:") ? "capsule" : landerPick === "party" ? "capsule" : landerPick));
@@ -517,6 +543,7 @@
       ...(lacks.length ? [`nowhere looked at has all it wants on this date (no ${lacks.join(", no ")} here)`] : []),
     ].join("; ") + ".";
     site = { lat: Math.round(a.lat_deg * 1e5) / 1e5, lon: Math.round(a.lon_deg * 1e5) / 1e5, label: group.name };
+    setFound = group.things;
     cardOpen = true;
   }
   const worst = $derived(plan ? (plan.hazards.some((h) => h.level === "danger") ? "danger" : plan.hazards.some((h) => h.level === "caution") ? "caution" : "ok") : "");
@@ -2868,7 +2895,7 @@
           <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : typeof show?.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
         {:else}
         <label class="lander">Lander
-          <select bind:value={landerPick} data-lander>
+          <select bind:value={landerPick} onchange={() => (landerChosen = true)} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
             {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
             {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}

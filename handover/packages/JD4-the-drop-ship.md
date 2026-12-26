@@ -47,3 +47,10 @@ one". 22:40: "can you make the scince work with teh hardware we have?"
 - The hot face shows its tiles as it glows; the glowing air was already round every craft.
 - Every ship style's heat shield wears `armour-tiles` in the Shipyard and the plans, in place of `ablator`.
 - Not done: the stripe, number and soot are drawn on the way down and on the ground, not in the Shipyard. Not seen on a real graphics card.
+
+## The drop ship flies the drop by itself (Alex, 26 Dec 2026: "get that to do teh drop")
+
+- Land used to suggest only a stock lander from the world's air, so the drop on Samsa VI opened on the capsule.
+- Rule (`landerOverhead`, ui-contract `landing.ts`): the first craft in orbit of the world whose design has `lander` figures is suggested; else the first such design in orbit in the set a place was found for. The party's own ship comes before it, and a lander picked by hand or carried by a link is never changed. No ship is named in the code.
+- The walk "Drop into the jungle" has nothing in orbit, so it still asks for the Kittiwake by hand.
+- `tests/ui/bug-hunt.e2e.mjs` checks it when the place is found, after the set goes down, and on coming back to the world.

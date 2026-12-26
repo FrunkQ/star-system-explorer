@@ -106,6 +106,27 @@ export function suggestLander(pressure_bar: number, t_surface_k: number): StockL
   return "capsule";
 }
 
+/** A value written the same way whatever order its keys came in. */
+const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+
+/**
+ * The craft waiting overhead that can fly the drop, suggested before any stock lander: the first in orbit here that
+ * names a design with `lander` figures or is built as one, else the first such design in the set the place was found
+ * for. Null where neither has one. Only a suggestion, as `suggestLander` is.
+ */
+export function landerOverhead<D extends { id: string; made: object }>(flown: readonly D[], above: readonly { design?: string; build?: unknown }[], set: readonly { design: string; height_km?: number }[]): D | null {
+  for (const a of above) {
+    const w = a.build ? written(a.build) : null;
+    const d = flown.find((x) => x.id === a.design || (w !== null && "build" in x.made && written(x.made.build) === w));
+    if (d) return d;
+  }
+  for (const t of set) {
+    const d = (t.height_km ?? 0) > 0 ? flown.find((x) => x.id === t.design) : undefined;
+    if (d) return d;
+  }
+  return null;
+}
+
 /** How a verdict reads. */
 export const DESCENT_VERDICT_WORDS: Record<string, string> = {
   landed: "Lands safely",
