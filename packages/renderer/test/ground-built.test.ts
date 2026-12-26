@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { builtModel, builtPoint, footprint, standBuilt, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { buildOfPlan, builtModel, builtPoint, faceShare, footprint, lampPoint, levellest, lifted, standBuilt, type BuildRecipe, type Patch, type BuiltModel, type BuiltThing } from "../src/index.ts";
+import { liftOf, RAMP_MOST } from "../src/ground-levels.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const palette = pack.provides.other.palette;
@@ -55,4 +56,89 @@ test("a wreck lies the same way every time, another lies another way, and a buil
     assert.ok(Math.abs(det - 1) < 1e-9, "a turn, never a mirror");
   }
   assert.ok(footprint(thing(m)) > 5);
+});
+
+test("on a slope the ground is made up to the floor: a bank at 45 degrees that ends in the land, never a sheer wall", () => {
+  const m = model("landing-pad");
+  const steep = (x: number) => 0.4 * x;
+  const s = standBuilt(thing(m), steep);
+  assert.ok(s.bank, "it has a bank");
+  const pts = Array.from({ length: s.bank.positions.length / 3 }, (_, i) => builtPoint(s, s.bank!.positions.slice(3 * i, 3 * i + 3)));
+  const floor = builtPoint(s, [m.bounds[0][0], 0, 0])[2];
+  const r = (m.slab!.radius_m * 1.02) / Math.cos(Math.PI / m.slab!.sides);
+  let low = 0;
+  for (const p of pts) {
+    const out = Math.hypot(p[0] - 30, p[1] + 10) - r;
+    if (p[2] < floor - 0.6) {
+      low = Math.max(low, floor - p[2]);
+      assert.ok(p[2] <= steep(p[0]), "its foot is in the ground");
+      assert.ok(floor - p[2] < out + 0.5 + 0.3 + 1, `${floor - p[2]} m down, ${out} m out`);
+    }
+  }
+  assert.ok(low > 10, "a deep one here");
+  assert.equal(standBuilt(thing(m), () => 0).bank, undefined, "and none on the level");
+});
+
+test("a floodlight's face is bright in its beam alone; a lamp that shines all round is bright from everywhere", () => {
+  const flood = { beam_deg: 30 };
+  assert.equal(faceShare(flood, [0, 0, -1], [0, 0, -1]), 1);
+  assert.ok(faceShare(flood, [0, 0, -1], [0, 0, 1]) < 0.01);
+  assert.equal(faceShare({ beam_deg: 180 }, [0, 0, -1], [0, 0, 1]), 1);
+});
+
+test("a base looks for level ground near: a shelf on a hillside, not the slope, clear of who stands there and of water", () => {
+  const n = 81;
+  const half_m = 900;
+  const step_m = (2 * half_m) / (n - 1);
+  const patch = (h: (x: number, y: number) => number, sea = (_x: number) => false): Patch => {
+    const at = (k: number): [number, number] => [-half_m + (k % n) * step_m, -half_m + Math.floor(k / n) * step_m];
+    const height_m = Float32Array.from({ length: n * n }, (_, k) => h(...at(k)));
+    return { n, half_m, step_m, height_m, floor_m: height_m, cover: Uint8Array.from({ length: n * n }, (_, k) => (sea(at(k)[0]) ? 1 : 0)) } as unknown as Patch;
+  };
+  // A hillside that levels off from 300 m to the east.
+  const hillside = (x: number) => 0.5 * Math.min(x, 300);
+  const b = levellest(patch(hillside), 800, 60);
+  assert.ok(b.was > 0.4 && b.slope < 0.08, `${b.was} to ${b.slope}`);
+  assert.ok(b.x > 300 && b.x < 460, `${b.x} m`);
+  assert.deepEqual(levellest(patch(() => 5), 800, 60), { x: 0, y: 0, slope: 0, was: 0 });
+  assert.ok(Math.hypot(...((q) => [q.x - 360, q.y])(levellest(patch(hillside), 800, 60, { x: 360, y: 0, r_m: 100 }))) >= 100);
+  assert.ok(levellest(patch(hillside, (x) => x > 250), 800, 60).x <= 250);
+});
+
+const cells = (list: [string, number, number, string, number?][], rest: BuildRecipe["parts"] = []): BuildRecipe =>
+  buildOfPlan({ name: "b", cell_m: 3.6, rooms: list.map(([key, e, n, part, turn = 0]) => ({ key, e, n, part, turn, style: "dome" })), rest, ways: [] }, palette);
+
+test("rooms that touch are one level chunk; a passage from chunk to chunk slopes between them, and one with a room at its side does not", () => {
+  // Two halls joined by a passage of three cells, a store against the far one, a shed on its own.
+  const m = builtModel(cells([["a", 0.5, 0.5, "room-hall-3x3"], ["way", 3.5, 0.5, "room-passage-3", 90], ["b", 6.5, 0.5, "room-hall-3x3"], ["s", 9, 0.5, "room-stores"], ["shed", 0.5, 20.5, "room-hall-3x3"]], [{ key: "lamp", part: "floodlight", on: "b", place: "front" }]), palette)!;
+  const { plan } = m.floors!;
+  assert.equal(plan.chunks, 3);
+  assert.deepEqual(plan.ramps.map((r) => r.key), ["way"]);
+  assert.equal(plan.of.get("b"), plan.of.get("s"));
+  const slope = (x: number) => 0.12 * x;
+  const t = thing(m, { at_m: [0, 0] });
+  const s = standBuilt(t, slope);
+  const [a, b] = [s.levels![plan.of.get("a")!]!, s.levels![plan.of.get("b")!]!];
+  // Each is on the highest ground under it: the second stands higher, by no more than a person walks up.
+  assert.ok(b - a > 1.5 && b - a <= RAMP_MOST * 10.8 + 1e-6, `${b - a}`);
+  // The shed, joined to nothing, is on its own ground however the ramp lifts the hall.
+  assert.ok(Math.abs(builtPoint(s, [s.levels![plan.of.get("shed")!]!, 0, 0])[2] - slope(5.65)) < 0.05);
+  // Nothing is under the land, and the lamp went up with its hall.
+  const { positions } = lifted(m, s.levels!);
+  for (let i = 0; i < positions.length; i += 3) {
+    const p = builtPoint(s, [positions[i]!, positions[i + 1]!, positions[i + 2]!]);
+    assert.ok(p[2] > slope(p[0]) - 0.05, `${p}`);
+  }
+  assert.ok(Math.abs(lampPoint(t, s, m.lamps[0]!)[2] - builtPoint(s, m.lamps[0]!.at)[2] - b) < 1e-9);
+  // The ramp meets each hall's floor.
+  const r = plan.ramps[0]!;
+  const ends = [0, 1].map((k) => liftOf(plan, s.levels!, plan.chunks, r.from[0] + k * r.length_m * r.along[0], r.from[1] + k * r.length_m * r.along[1]).up);
+  assert.deepEqual(ends.map((x) => x.toFixed(6)), [a, b].map((x) => x.toFixed(6)));
+  // On a cliff no ramp is steeper than it may be: the low chunk is raised to it.
+  const cliff = standBuilt(t, (x) => (x > 10 ? 12 : 0));
+  assert.ok(Math.abs(cliff.levels![plan.of.get("b")!]! - cliff.levels![plan.of.get("a")!]! - RAMP_MOST * 10.8) < 1e-6);
+  // Land that humps up under the passage lifts both ends clear of it.
+  const hump = standBuilt(t, (x) => 3 * Math.exp(-(((x - 10.8) / 3) ** 2)));
+  assert.ok(hump.origin[2] > 2);
+  assert.ok(standBuilt(t, () => 5).levels!.every((x) => x === 0));
 });

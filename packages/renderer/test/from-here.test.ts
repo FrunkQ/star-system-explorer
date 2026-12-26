@@ -1,6 +1,7 @@
 // "From here" inside a giant (FH8, FH9): the kernel's column read between its levels, and the view drawn from it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { drawHung, standOff } from "../src/afloat-picture.ts";
 import { deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable, type FromHere, type FromHereLevel, type Rgb } from "../src/from-here.ts";
 
 const grey = (v: number): Rgb => [v, v, v];
@@ -83,4 +84,35 @@ test("the deck's sunlit top brightens the view down, and the sky up stays dim", 
   // The levels are coarser than the deck: it must still be drawn (slices cut at deck faces).
   assert.ok(shot(clouded, down) > shot(clear, down) + 5, `${shot(clouded, down)} vs ${shot(clear, down)}`);
   assert.ok(shot(clouded, down) > shot(clouded, Math.PI / 2 - 0.05));
+});
+
+test("what floats there is drawn over the air behind it, lit from the sun's side, and lost in the haze far off", () => {
+  const fh = column();
+  // A sheet standing up, 40 m square, white, facing the eye to its south.
+  const sheet = {
+    positions: new Float32Array([0, -20, 0, 40, -20, 0, 40, 20, 0, 0, 20, 0]),
+    normals: new Float32Array([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1]),
+    colours: new Float32Array(12).fill(1),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    bounds: [[0, -20, 0], [40, 20, 0]] as [[number, number, number], [number, number, number]],
+  };
+  const [w, h] = [60, 40];
+  const look = (sun: [number, number, number], far: number) => {
+    const out = new Uint8ClampedArray(w * h * 4).fill(255);
+    for (let i = 0; i < w * h; i++) out.set([10, 10, 10], 4 * i);
+    const took = drawHung(fh, 1, 0.7, { yaw: 0, pitch: 0, fov: 1, sun, sun_radius: 0.001, exposure: "as-lit" }, [{ model: sheet as never, at: [0, far, -20] }], w, h, out);
+    return { took, mid: out[4 * (20 * w + 30)]!, corner: out[0]! };
+  };
+  const front = look([0, -0.7, 0.7], 60);
+  assert.ok(front.took > 100 && front.took < w * h, String(front.took));
+  assert.equal(front.corner, 10, "the air round it is left alone");
+  assert.ok(front.mid > look([0, 0.7, 0.7], 60).mid, "lit from the front it is brighter than from behind");
+  assert.ok(look([0, -0.7, 0.7], -60).took === 0, "what is behind the eye is not drawn");
+  const [, away, down] = standOff(sheet);
+  assert.ok(away > 40 && down < 0);
+  // The deck at 0.7 bar takes light out at 0.006 a metre: 3 km off, nothing of it is left.
+  const huge = { ...sheet, positions: sheet.positions.map((x) => x * 40) };
+  const out = new Uint8ClampedArray(w * h * 4).fill(10);
+  drawHung(fh, 0.7, 0.7, { yaw: 0, pitch: 0, fov: 1, sun: [0, -0.7, 0.7], sun_radius: 0.001, exposure: "as-lit" }, [{ model: huge as never, at: [0, 3000, -800] }], w, h, out);
+  assert.ok(Math.abs(out[4 * (20 * w + 30)]! - 10) <= 1);
 });

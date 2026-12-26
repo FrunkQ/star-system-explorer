@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { airLuts, hazeExt, readMultiple, readTransmittance, type AirShape } from "../src/air-luts.ts";
-import { gasInFront, hazeOf, lagWords, readTrueFace, sheetColours, withAir } from "../src/true-air.ts";
+import { dryAirAbove, gasInFront, hazeOf, lagWords, readTrueFace, sheetColours, withAir } from "../src/true-air.ts";
 import type { WeatherCell, WeatherTile } from "../src/weather.ts";
 import { SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -73,6 +73,20 @@ test("a layer at a height of its own: left to the picture, and only the gas abov
   const patchy = tiles([]);
   patchy[0]!.cells[0]!.aerosols = [{ ...sheet, optical_depth: 7 }];
   assert.ok(gasInFront(patchy, 8) > 0.99);
+});
+
+test("HZ1: gas under decks that close over the whole world is not drawn in front of them; one gap keeps it all", () => {
+  const over = tiles([]);
+  for (const c of over[0]!.cells) c.layers = [{ ...c.layers[0]!, cloud_cover: 1, optical_depth: 30, base_m: 44e3, top_m: 60e3 }];
+  assert.ok(Math.abs(gasInFront(over, 92, { scale_height_m: 15e3 }) - Math.exp(-4)) < 1e-6);
+  // Venus's carbon dioxide cooling on the way up: a tenth of a bar at 60 km of her 92. The probes read 0.24
+  // (Seiff et al. 1985), her air being a little stiller than fully stirred; one temperature all the way says 2.
+  const co2 = { id: "co2", thermal: { cp_ideal_gas: { rows: [[200, 32.359], [298.15, 37.129], [400, 41.325], [500, 44.627], [700, 49.564], [800, 51.434]] } } };
+  const above = dryAirAbove({ pressure_pa: 9.2e6, temperature_k: 737, gravity_m_s2: 8.87, radius_m: 6.05e6, composition: { CO2: 1 } }, 15.7e3, [co2] as never)!;
+  const bar = 92 * gasInFront(over, 92, { scale_height_m: 15.7e3, above });
+  assert.ok(bar > 0.08 && bar < 0.4, `${bar} bar over the clouds`);
+  over[0]!.cells[5]!.layers = [];
+  assert.equal(gasInFront(over, 92, { scale_height_m: 15e3 }), 1);
 });
 
 test("no haze leaves the shell as it was", () => {

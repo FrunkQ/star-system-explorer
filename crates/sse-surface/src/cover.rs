@@ -654,7 +654,15 @@ pub struct Layers {
     pub applied: Vec<Applied>,
     /// Colours by material and cover name.
     pub colours: BTreeMap<String, [u8; 3]>,
+    /// Clean ice's own albedo: sea ice, fallen snow, and any frost whose own
+    /// is not measured.
     pub ice_albedo: f64,
+    /// IC4: the albedo of the air's frost lying here, and of the ice the
+    /// climate keeps all year: the ones the climate's own energy balance
+    /// used (`exchange.frost_albedo`, IC1), so the picture and the climate
+    /// reflect alike.
+    pub frost_albedo: f64,
+    pub lasting_albedo: f64,
     pub land_ice_k: f64,
     /// Where the sea freezes, K (the substance door; 0 with no sea).
     pub sea_ice_k: f64,
@@ -1418,6 +1426,17 @@ pub fn layers(
     // PQ15c: the share of ground hidden by lying snow or frost, the table
     // the climate's frost reads too (IC1).
     let (cover_top_m, cover_share) = sse_climate::water::cover_share_table(COVER_STEPS);
+    // IC4: one albedo for a frost, the climate's.
+    let ice_of = |gas: Option<&str>| {
+        gas.and_then(|g| s.climate.exchange.frost_albedo.get(g).copied())
+            .unwrap_or(cs.ice_albedo)
+    };
+    let lasting_albedo = ice_of(
+        kc.lasting_ice
+            .iter()
+            .find(|l| l.lasts.iter().any(|x| *x))
+            .map(|l| l.gas.as_str()),
+    );
     let mut ly = Layers {
         address: env.address.to_string(),
         epoch_myr: epoch,
@@ -1437,6 +1456,8 @@ pub fn layers(
         applied: vec![],
         colours: cs.colours.clone(),
         ice_albedo: cs.ice_albedo,
+        frost_albedo: ice_of(kc.exchange.as_ref().map(|e| e.gas.as_str())),
+        lasting_albedo,
         land_ice_k: cs.land_ice_k,
         sea_ice_k: inp.climate.sea.as_ref().map_or(0.0, |x| x.freeze_k),
         sea_ice_full_k: s.climate.ice.width_k.max(0.0),
@@ -1939,6 +1960,8 @@ pub(crate) struct SampleLayer {
     /// The share of the ground the lying snow or frost hides, as mixed (0
     /// where none lies); its albedo is `frost_over`'s.
     pub frost_share: f64,
+    /// The albedo of the ice, snow or frost lying here (IC4).
+    pub ice_albedo: f64,
     pub colour: u32,
 }
 
@@ -2225,6 +2248,7 @@ impl Layers {
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
+        let mut ice_albedo = self.ice_albedo;
         // GA2: the place's latitude and longitude once, for every grid read.
         let (lat, ll) = {
             let lat = m::asin(v[2].clamp(-1.0, 1.0));
@@ -2263,6 +2287,9 @@ impl Layers {
                     };
                     if white {
                         cov = 4;
+                        if !water {
+                            ice_albedo = self.lasting_albedo;
+                        }
                     }
                 }
                 _ => {}
@@ -2273,6 +2300,9 @@ impl Layers {
         if self.solid && COVERS[cov as usize] == "none" {
             let f = self.cover_share_at(self.frost_depth_at(lat, year_phase));
             snow = snow.max(f);
+            if f > 0.0 {
+                ice_albedo = self.frost_albedo;
+            }
             if f >= 0.5 {
                 cov = 4;
             }
@@ -2369,12 +2399,7 @@ impl Layers {
         // (areal mixing), at the share the tile carries: the albedo runs
         // smoothly through the edge rather than jumping at half cover.
         let shown = m::round(snow.clamp(0.0, 1.0) * 255.0) / 255.0;
-        let al = frost_over(
-            albedo,
-            shown,
-            self.ice_albedo,
-            COVERS[cov as usize] == "ice",
-        );
+        let al = frost_over(albedo, shown, ice_albedo, COVERS[cov as usize] == "ice");
         let base = if COVERS[cov as usize] == "none" {
             t.material_rgb[material as usize]
         } else {
@@ -2398,6 +2423,7 @@ impl Layers {
             albedo: al,
             ground_albedo: albedo,
             frost_share: shown,
+            ice_albedo,
             colour,
         }
     }

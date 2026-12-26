@@ -18,6 +18,8 @@ export interface AirShape {
   scale_height: number;
   /** LT3: the gas's absorption at the ground per radius, red, green, blue (methane's red bands): extinction only. */
   absorb?: [number, number, number];
+  /** HZ1: that absorption wavelength by wavelength within each colour (their means are `absorb`), for light that has diffused a long way. */
+  absorb_bands?: [number[], number[], number[]];
   /**
    * PQ4: the weather's haze, spread up with the same scale height. `tau` its vertical optical depth from the ground
    * (grey: the same at every colour), `albedo` each colour's single-scattering albedo (read back from the haze's
@@ -53,6 +55,17 @@ export interface AirLuts {
   transmittance: Float32Array;
   /** RGBA float rows, MS_N × MS_N: u the cosine of the sun's zenith angle from -1 to 1, v the height. ψ_ms per unit sun. */
   multiple: Float32Array;
+  /**
+   * As `transmittance`, but of the light that scatters: the beam with what a thick haze has only nudged forward, still
+   * travelling with it and scattering as it does (`deepLight`). The same as `transmittance` in clear air.
+   */
+  beam: Float32Array;
+  /**
+   * As `multiple`: how much more of the many-times-scattered light a look straight up meets than a level one (less,
+   * looking down), because it streams one way and grains throw it on forward. Times the look's own zenith cosine at
+   * the point, it is added to ψ_ms. Next to nothing in clear air.
+   */
+  stream: Float32Array;
 }
 
 const topOf = (a: AirShape) => 1 + TOP_H * a.scale_height;
@@ -149,6 +162,86 @@ export function opaqueEnd<S>(n: Ops<S>, b: S, oo: S, tIn: S, tEnd: S, ext0: S, H
   return n.min(tEnd, n.add(n.mul(ok, n.add(tIn, t)), n.mul(n.sub(n.k(1), ok), n.k(1e9))));
 }
 
+/** The haze's mean asymmetry in one colour: its two lobes' where its grains have a size, else the grey lobe's. */
+const hazeG = (a: AirShape, c: number): number => {
+  const p = a.haze?.phase;
+  return p ? p.fd[c]! * p.gd[c]! + (1 - p.fd[c]!) * p.gb : (a.haze?.g ?? 0);
+};
+
+/**
+ * How far one colour's light is diffuse light, 0 to 1: the chance that light sent straight down through the whole air
+ * would meet it twice or more, 1 - (1 + τ) e^-τ. The local series of `airLuts` (Hillaire 2020) is right in thin air
+ * and `deepLight` in thick, and this weighs one against the other. Earth's clear air gives 0.02 in green, Titan's
+ * haze 0.999.
+ */
+export function deepShare(a: AirShape, c: number): number {
+  const tau = extinction(a, c, 1) * a.scale_height;
+  return 1 - (1 + tau) * Math.exp(-tau);
+}
+
+/** Layers of `deepLight` to each row of the multiple-scattering table. */
+const DEEP_SUB = 4;
+
+/**
+ * Light that has diffused down through a thick air. The local series takes the light round a point to be the light at
+ * that point, and starts from the light straight from the star; under a haze several optical depths thick none of that
+ * is left, so the ground came out black (Titan at midday, 26 Dec 2026), where a haze that absorbs little passes on a
+ * good part of the light. Here the flow of light between the layers is solved: the two-stream (Eddington) equation
+ *   (1/3) d²J/dτ² = (1 - ω) J - ω B / 4π,
+ * J the scattered light's mean radiance and B the star's beam, down the vertical column, with nothing coming in at the
+ * top and a black ground. Grains that throw light forward hardly turn it, so the share g of what they scatter is
+ * counted as not scattered at all, as Joseph, Wiscombe and Weinman (1976) do with g²: the depth is τ (1 - ωg), the
+ * share scattered on ω (1 - g) / (1 - ωg), and the beam keeps what was only nudged. The beam's own path is the round world's (`column`), so the light fades through dusk.
+ * Gives J and its stream (`AirLuts.stream`) on the table's rows, one colour and one sun height, the gas absorbing
+ * `absorb` per radius at the ground.
+ */
+function deepLight(a: AirShape, c: number, absorb: number, cols: readonly number[], J: Float64Array, stream: Float64Array): void {
+  const n = cols.length;
+  const ext = a.beta[c]! + absorb + hazeExt(a);
+  const sca = scattering(a, c, 1);
+  const forward = (hazeExt(a) * (a.haze?.albedo[c] ?? 1) * hazeG(a, c)) / ext; // ω g
+  const like = 1 - forward;
+  const w = (sca / ext - forward) / like;
+  const depth = (i: number) => ext * like * a.scale_height * Math.exp((-TOP_H * i) / (n - 1));
+  const beam = (i: number) => Math.exp(-like * ext * cols[i]!);
+  const lo = new Float64Array(n); // coupling of node i to i - 1 (the matrix is symmetric)
+  const mid = new Float64Array(n);
+  const rhs = new Float64Array(n);
+  for (let i = 0; i < n - 1; i++) {
+    const d = depth(i) - depth(i + 1);
+    const k = 1 / (3 * d);
+    // The beam's mean over the layer, exact for a layer it dies out in.
+    const [b0, b1] = [beam(i), beam(i + 1)];
+    const l = like * ext * (cols[i]! - cols[i + 1]!);
+    const mean = Math.abs(l) > 1e-6 ? (b1 - b0) / l : b0;
+    const src = (w * mean * d) / (8 * Math.PI);
+    const loss = ((1 - w) * d) / 2;
+    mid[i]! += k + loss;
+    mid[i + 1]! += k + loss;
+    lo[i + 1] = -k;
+    rhs[i]! += src;
+    rhs[i + 1]! += src;
+  }
+  // No scattered light comes in from space, or back from the ground (Marshak's condition: the stream out is J / 2).
+  mid[0]! += 0.5;
+  mid[n - 1]! += 0.5;
+  for (let i = 1; i < n; i++) {
+    const q = lo[i]! / mid[i - 1]!;
+    mid[i]! -= q * lo[i]!;
+    rhs[i]! -= q * rhs[i - 1]!;
+  }
+  const all = new Float64Array(n);
+  for (let i = n - 1; i >= 0; i--) all[i] = (rhs[i]! - (i < n - 1 ? lo[i + 1]! * all[i + 1]! : 0)) / mid[i]!;
+  const g = forward / (sca / ext);
+  for (let j = 0; j < J.length; j++) {
+    const i = j * DEEP_SUB;
+    J[j] = all[i]!;
+    // Looking up meets the light coming down: J less its rise with depth (the boundaries' own slope at the ends).
+    const slope = i === 0 ? -1.5 * all[0]! : i === n - 1 ? 1.5 * all[i]! : (all[i - 1]! - all[i + 1]!) / (depth(i - 1) - depth(i + 1));
+    stream[j] = -g * slope;
+  }
+}
+
 /** Distance along a ray from radius r with zenith cosine mu to a sphere of radius R (outward), or -1 if it misses. */
 function toSphere(r: number, mu: number, R: number, near: boolean): number {
   const disc = r * r * (mu * mu - 1) + R * R;
@@ -180,6 +273,11 @@ export function readTransmittance(l: AirLuts, h: number, mu: number, out: number
   read(l.transmittance, TRANS_W, TRANS_H, (mu + 1) / 2, h / (l.top - 1), out);
 }
 
+/** The light that scatters at a height, sun at zenith cosine mu, by the table (`AirLuts.beam`). */
+export function readBeam(l: AirLuts, h: number, mu: number, out: number[]): void {
+  read(l.beam, TRANS_W, TRANS_H, (mu + 1) / 2, h / (l.top - 1), out);
+}
+
 function read(tab: Float32Array, w: number, hgt: number, u: number, v: number, out: number[]): void {
   const x = Math.min(w - 1, Math.max(0, u * (w - 1)));
   const y = Math.min(hgt - 1, Math.max(0, v * (hgt - 1)));
@@ -197,21 +295,31 @@ function read(tab: Float32Array, w: number, hgt: number, u: number, v: number, o
 /**
  * The two tables for a world's air. Multiple scattering after Hillaire (2020) section 5.5: from each point, the
  * second-order light L2 and the share f_ms the air sends on again, gathered over the sphere of directions with an
- * isotropic phase; the infinite series of further orders is L2 / (1 - f_ms).
+ * isotropic phase; the infinite series of further orders is L2 / (1 - f_ms). In thick air `deepLight` takes over, by
+ * `deepShare`.
  */
 export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
   const top = topOf(a);
   const transmittance = new Float32Array(TRANS_W * TRANS_H * 4);
+  const beam = new Float32Array(TRANS_W * TRANS_H * 4);
+  const deep = [0, 1, 2].map((c) => deepShare(a, c));
+  // The share of the extinction that is light thrown on forward (ω g): it stays with the beam.
+  const nudged = [0, 1, 2].map((c) => hazeExt(a) * (a.haze?.albedo[c] ?? 1) * hazeG(a, c));
   for (let j = 0; j < TRANS_H; j++) {
     const r = 1 + (j / (TRANS_H - 1)) * (top - 1);
     for (let i = 0; i < TRANS_W; i++) {
       const mu = (i / (TRANS_W - 1)) * 2 - 1;
       const col = column(a, r, mu, top);
-      for (let c = 0; c < 3; c++) transmittance[(j * TRANS_W + i) * 4 + c] = Number.isFinite(col) ? Math.exp(-extinction(a, c, col)) : 0;
-      transmittance[(j * TRANS_W + i) * 4 + 3] = 1;
+      const o = (j * TRANS_W + i) * 4;
+      for (let c = 0; c < 3; c++) {
+        const t = Number.isFinite(col) ? Math.exp(-extinction(a, c, col)) : 0;
+        transmittance[o + c] = t;
+        beam[o + c] = Number.isFinite(col) ? t + deep[c]! * (Math.exp((nudged[c]! - extinction(a, c, 1)) * col) - t) : 0;
+      }
+      transmittance[o + 3] = beam[o + 3] = 1;
     }
   }
-  const luts: AirLuts = { top, transmittance, multiple: new Float32Array(MS_N * MS_N * 4) };
+  const luts: AirLuts = { top, transmittance, multiple: new Float32Array(MS_N * MS_N * 4), beam, stream: new Float32Array(MS_N * MS_N * 4) };
   // Directions spread evenly over the sphere (a Fibonacci lattice), each with the same solid angle 4π / dirs.
   const golden = Math.PI * (3 - Math.sqrt(5));
   const D: [number, number, number][] = [];
@@ -273,6 +381,28 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
       luts.multiple[o + 3] = 1;
     }
   }
+  const rows = (MS_N - 1) * DEEP_SUB + 1;
+  const J = new Float64Array(MS_N);
+  const stream = new Float64Array(MS_N);
+  for (let i = 0; i < MS_N; i++) {
+    const muS = (i / (MS_N - 1)) * 2 - 1;
+    const cols = Array.from({ length: rows }, (_, k) => column(a, 1 + (k / (rows - 1)) * (top - 1), muS, top));
+    for (let c = 0; c < 3; c++) {
+      if (!(deep[c]! > 0)) continue;
+      // Each wavelength on its own, then the colour's mean: diffusing light goes many times round, so a gas's band is
+      // soon black while the gaps beside it still pass (methane on Titan, whose mean over the red took all the red).
+      const bands = a.absorb_bands?.[c] ?? [a.absorb?.[c] ?? 0];
+      for (let j = 0; j < MS_N; j++) luts.multiple[(j * MS_N + i) * 4 + c]! *= 1 - deep[c]!;
+      for (const absorb of bands) {
+        deepLight(a, c, absorb, cols, J, stream);
+        for (let j = 0; j < MS_N; j++) {
+          const o = (j * MS_N + i) * 4 + c;
+          luts.multiple[o]! += (deep[c]! * J[j]!) / bands.length;
+          luts.stream[o]! += (deep[c]! * stream[j]!) / bands.length;
+        }
+      }
+    }
+  }
   return luts;
 }
 
@@ -281,11 +411,20 @@ export function readMultiple(l: AirLuts, h: number, muS: number, out: number[]):
   read(l.multiple, MS_N, MS_N, (muS + 1) / 2, h / (l.top - 1), out);
 }
 
+/** The stream of the many-times-scattered light (`AirLuts.stream`) at a height and sun zenith cosine, by the table. */
+export function readStream(l: AirLuts, h: number, muS: number, out: number[]): void {
+  read(l.stream, MS_N, MS_N, (muS + 1) / 2, h / (l.top - 1), out);
+}
+
 /** A world's air shape in its own radius from the kernel's optics (atmosphere.ts `Air`) and its radius in metres. */
-export function airShapeOf(air: { rayleigh_m: [number, number, number]; scale_height_m: number; absorb_m?: [number, number, number] }, radius_m: number): AirShape {
+export function airShapeOf(air: { rayleigh_m: [number, number, number]; scale_height_m: number; absorb_m?: [number, number, number]; absorb_bands_m?: [number[], number[], number[]] }, radius_m: number): AirShape {
   const shape: AirShape = { beta: air.rayleigh_m.map((b) => b * radius_m) as [number, number, number], scale_height: air.scale_height_m / radius_m };
   if (air.absorb_m && air.absorb_m.some((x) => x > 0)) shape.absorb = air.absorb_m.map((x) => x * radius_m) as [number, number, number];
+  if (shape.absorb && air.absorb_bands_m) shape.absorb_bands = air.absorb_bands_m.map((b) => b.map((x) => x * radius_m)) as [number[], number[], number[]];
   return shape;
 }
 
-export const AIR_LUT_REFS = [{ what: "Transmittance and multiple-scattering look-up tables for sky and aerial perspective", cite: "Hillaire 2020, Computer Graphics Forum 39(4), 13-22", url: "https://doi.org/10.1111/cgf.14050" }];
+export const AIR_LUT_REFS = [
+  { what: "Transmittance and multiple-scattering look-up tables for sky and aerial perspective", cite: "Hillaire 2020, Computer Graphics Forum 39(4), 13-22", url: "https://doi.org/10.1111/cgf.14050" },
+  { what: "Two-stream light through a thick, forward-scattering air, with the forward peak counted as not scattered", cite: "Joseph, Wiscombe and Weinman 1976, Journal of the Atmospheric Sciences 33(12), 2452-2459", url: "https://doi.org/10.1175/1520-0469(1976)033<2452:TDEAFR>2.0.CO;2" },
+];

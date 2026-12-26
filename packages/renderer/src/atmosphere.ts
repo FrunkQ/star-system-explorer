@@ -47,6 +47,16 @@ export interface Air {
    * (true-air.ts `readGasAbsorb`). Extinction only: absorbed light is not scattered on. Absent: none read.
    */
   absorb_m?: [number, number, number];
+  /**
+   * HZ1: the same absorption wavelength by wavelength within each colour (true-air.ts CHANNEL_NM), whose means are
+   * `absorb_m`. A band that takes all its light leaves the clear gaps beside it alone, which a mean over a long path hides.
+   */
+  absorb_bands_m?: [number[], number[], number[]];
+  /**
+   * HZ1: the share of the gas above each height, one entry every ABOVE_STEP_M from the ground, cooling as dry air does
+   * on the way up (true-air.ts `dryAirAbove`). Absent, one temperature all the way (`gasInFront`).
+   */
+  above?: number[];
   /** Gases in the mix the kernel's table lacks (left out, and said). */
   unknown_gases: string[];
   /** The share of the mix left out because it is unknown. */

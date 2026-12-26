@@ -42,3 +42,4 @@ crates/sse-time/src/white_dwarf.rs::default sse.remnant.from_core Koester 2009's
 crates/sse-cosmos/src/remains.rs::shells sse.galaxy.stream_crossings only turns a spread into the width holding the middle 80 percent; the crossings are the block's, run in `strand`
 crates/sse-cosmos/src/remains.rs::strand sse.galaxy.stream_crossings turns the block's 80 percent width into a spread; the crossings come from the block, run through its held laws
 crates/sse-cosmos/src/remains.rs::threads sse.galaxy.stream_crossings turns the block's 80 percent width into a spread, as `strand` does; the crossings come from the block, run through its held laws
+crates/sse-nav/src/lib.rs::reserve sse.base.reserve the default share of propellant a craft holds back, a number; nothing kept in tanks
