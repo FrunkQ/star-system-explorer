@@ -148,6 +148,7 @@ export type { SoundLabel, SoundLayer, SoundTier, SoundSource, ScoreNote, SoundSc
 // AS2: how a world's own air carries a clip and bends a voice.
 export { NEAR_M, airPath, bandAt, airWords } from "./sound-air.ts";
 export type { SoundAir, SoundBand, SoundMaker, AirPath, PathBand } from "./sound-air.ts";
+export * from "./listen.ts";
 export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
 export type { BandRecipe, Honesty, LightDescription, LitBody } from "./light.ts";
 export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./table.ts";

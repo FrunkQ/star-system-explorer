@@ -60,6 +60,7 @@ SOURCES = {
     "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
     "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
     "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
+    "wiki-timberwind": "Wikipedia, Project Timberwind, the Timberwind 45 table, read 25 Dec 2026: a particle-bed nuclear rocket heating hydrogen, vacuum thrust 441.3 kN, sea-level thrust 392.8 kN, specific impulse 1000 s in vacuum and 890 s at sea level, engine mass 1,500 kg. A design; the programme ended in 1994 before an engine flew. https://en.wikipedia.org/wiki/Project_Timberwind (unverified).",
     "wiki-rl10": "Wikipedia, RL10, the versions table, read 29 Nov 2026: RL10A-3C dry mass '131 kg (289 lb)', RL10A-3S '134 kg (296 lb)'. https://en.wikipedia.org/wiki/RL10 (unverified).",
     "wiki-lr87": "Wikipedia, Aerojet LR87, the engine table, read 29 Nov 2026: Mass row 'LR87-11 758 kg' for the two-chamber engine (Aerojet model AJ23-139). https://en.wikipedia.org/wiki/Aerojet_LR87 (unverified).",
     "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
@@ -703,6 +704,116 @@ def lathe_volume(prof, L, R):
     return v
 
 
+# Flat-sided parts (JD4): an armoured hull's sections, its tiles, its engine pods and its folding feet. Each body is a
+# row of outlines along the part, here in metres; the format holds them in the part's radius. Shapes are authored for
+# the picture; volumes and areas are worked out from them.
+def solid(radius, rows, tone=None):
+    return {**({"tone": tone} if tone else {}),
+            "stations": [{"at": at, "corners": [[round(y / radius, 6), round(z / radius, 6)] for y, z in corners]} for at, corners in rows]}
+
+
+def solid_size(b, length, radius):
+    """Its volume and outer area, as the kernel works them (crates/sse-nav/src/build.rs)."""
+    pts = [(st["at"] * length, [(y * radius, z * radius) for y, z in st["corners"]]) for st in b["stations"]]
+    area = lambda c: 0.5 * sum(c[i][0] * c[(i + 1) % len(c)][1] - c[(i + 1) % len(c)][0] * c[i][1] for i in range(len(c)))
+    v, a = 0.0, area(pts[0][1]) + area(pts[-1][1])
+    for (x0, f), (x1, g) in zip(pts, pts[1:]):
+        h = x1 - x0
+        v += h / 6 * (area(f) + 4 * area([((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(f, g)]) + area(g))
+        for i in range(len(f)):
+            j = (i + 1) % len(f)
+            d = (h, g[j][0] - f[i][0], g[j][1] - f[i][1])
+            e = (h, g[i][0] - f[j][0], g[i][1] - f[j][1])
+            a += 0.5 * math.sqrt((d[1] * e[2] - d[2] * e[1]) ** 2 + (d[2] * e[0] - d[0] * e[2]) ** 2 + (d[0] * e[1] - d[1] * e[0]) ** 2)
+    return v, a
+
+
+def _hull(belly, z_belly, chine, z_chine, shoulder, z_shoulder, roof, z_roof):
+    """An armoured hull's outline: flat belly, chine, shoulder, flat roof; half-widths and heights, m."""
+    right = [(belly, z_belly), (chine, z_chine), (shoulder, z_shoulder), (roof, z_roof)]
+    return [(-belly, z_belly)] + right + [(-y, z) for y, z in reversed(right)][:-1]
+
+
+HULL_FULL = _hull(4.6, -2.4, 6.2, -1.2, 4.6, 2.0, 2.8, 3.2)
+HULL_TAIL = _hull(3.4, -1.0, 4.6, -0.3, 3.7, 2.1, 2.3, 2.9)
+HULL_BROW = _hull(4.5, -2.4, 6.0, -1.2, 4.4, 1.9, 2.6, 3.1)
+HULL_FACE = _hull(3.4, -2.1, 4.5, -1.15, 3.2, 0.5, 2.0, 1.0)
+HULL_NOSE = _hull(1.1, -1.35, 1.5, -1.0, 1.0, -0.5, 0.6, -0.3)
+
+
+def _tiles(corners, thick=0.25):
+    """The tiled skin under a hull outline: from chine to chine round the belly, standing proud of it."""
+    (_, zb), (b, _), (w, zc) = corners[:3]
+    return [(-b, zb - thick), (b, zb - thick), (w + 0.2, zc - 0.1), (w + 0.2, zc + 0.15), (-w - 0.2, zc + 0.15), (-w - 0.2, zc - 0.1)]
+
+
+def _box(y0, y1, z0, z1):
+    return [(y0, z0), (y1, z0), (y1, z1), (y0, z1)]
+
+
+def _ring(r, n=8, squash=1.0):
+    return [(r * math.cos((2 * i + 1) * math.pi / n), squash * r * math.sin((2 * i + 1) * math.pi / n)) for i in range(n)]
+
+
+def armour_parts():
+    R = 6.2
+    out = []
+
+    def part(pid, name, kind, length, radius, solids, figures=None, volume=False, points=None, **more):
+        v, a = map(sum, zip(*(solid_size(b, length, radius) for b in solids)))
+        f = {("volume_m3" if volume else "area_m2"): fig(round(v if volume else a, 6), "m3" if volume else "m2", "geometry", "derived", why="worked out from its outlines")}
+        out.append({"id": pid, "name": name, "kind": kind, "alone": False, "figures": {**f, **(figures or {})},
+                    "points": points or axial(4.0, ["air", "people", "power", "propellant"], length),
+                    "shape": {"hint": "box", "length_m": length, "radius_m": radius, "span_m": 2 * radius, "solids": solids},
+                    "scale": {"law": "volume" if volume else "area", "stretch": True, "widen": True, ("with_volume" if volume else "with_area"): ["volume_m3" if volume else "area_m2"], "src": "geometry"}, **more})
+
+    tank = {"figures": tank_wall_figures(), "volume": True, "wall_material": TANK_WALL}
+    part("armour-tail", "armoured hull, tail tank", "tank", 9.0, R, [solid(R, [(0, HULL_TAIL), (1, HULL_FULL)])], **tank)
+    part("armour-tank", "armoured hull, tank section", "tank", 14.0, R, [solid(R, [(0, HULL_FULL), (1, HULL_FULL)])], **tank)
+    door = [solid(R, [(0.12, _box(min(a, b), max(a, b), -0.95, 0.9)), (0.88, _box(min(a, b), max(a, b), -0.95, 0.9))], "trim") for a, b in ((5.0, 6.1), (-5.0, -6.1))]
+    part("armour-hold", "armoured hull, cargo hold", "bay", 4.0, R, [solid(R, [(0, HULL_FULL), (1, HULL_FULL)]), *door], volume=True)
+    glass = solid(R, [(0.5, _box(-2.2, 2.2, 2.6, 3.0)), (0.94, _box(-1.85, 1.85, 0.9, 1.33))], "dark")
+    part("armour-cabin", "armoured hull, cabin", "habitat", 5.0, R, [solid(R, [(0, HULL_FULL), (0.4, HULL_BROW), (1, HULL_FACE)]), glass], volume=True)
+    part("armour-nose", "armoured hull, nose", "shell", 5.0, R, [solid(R, [(0, HULL_FACE), (1, HULL_NOSE)])])
+    # The tiles run the whole length of the hull they are made for, stern to nose.
+    L = 37.0
+    rows = [(0, HULL_TAIL), (9, HULL_FULL), (29, HULL_BROW), (32, HULL_FACE), (37, HULL_NOSE)]
+    part("belly-tiles", "belly heat shield, carbon-capped tiles", "shield", L, R, [solid(R, [(round(x / L, 6), _tiles(c)) for x, c in rows])],
+         to_read=["thickness and mass from the entry heating it must take"])
+    part("pod-tiles", "heat shield plate for an engine pod", "shield", 5.4, 0.15, [solid(0.15, [(0, _box(-1.35, 1.35, -0.12, 0.12)), (0.8, _box(-1.35, 1.35, -0.12, 0.12)), (1, _box(-0.7, 0.7, 0.2, 0.44))])],
+         points=[{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [2.7, 0, 0.15], "facing": [0, 0, 1]}],
+         to_read=["thickness and mass from the entry heating it must take"])
+    wing = lambda s: solid(R, [(0, _box(*sorted((s * 4.4, s * 8.4)), 0.2, 0.75)), (1, _box(*sorted((s * 5.4, s * 7.0)), 0.3, 0.65))])
+    part("stub-wings", "stub wings, a pair", "shell", 5.0, R, [wing(1), wing(-1)])
+    fin = lambda s: solid(R, [(0, [(s * y, z) for y, z in ((3.1, 2.0), (3.4, 2.0), (5.3, 6.4), (5.1, 6.4))][::s]), (0.55, [(s * y, z) for y, z in ((3.1, 2.0), (3.4, 2.0), (5.3, 6.4), (5.1, 6.4))][::s]), (1, [(s * y, z) for y, z in ((3.1, 2.0), (3.3, 2.0), (3.5, 2.6), (3.4, 2.6))][::s])])
+    part("tail-fins", "canted tail fins, a pair", "shell", 6.5, R, [fin(1), fin(-1)])
+    # The engine: a particle-bed nuclear rocket in a pod that swings from astern to straight down.
+    r, L = 1.25, 6.2
+    pod = [solid(r, [(0.3, _ring(0.95)), (0.42, _ring(1.3)), (0.8, _ring(1.3)), (1, _ring(0.6))]),
+           solid(r, [(0, _ring(1.05)), (0.12, _ring(0.86)), (0.3, _ring(0.4))], "trim")]
+    out.append({"id": "engine-particle-bed", "name": "particle-bed nuclear rocket in a swinging pod", "kind": "engine", "alone": False,
+                "figures": {"exhaust_km_s": fig(9.8, "km s-1", "wiki-timberwind", "derived", check="unverified", why="its specific impulse in vacuum times standard gravity, to two figures"),
+                            "isp_s": fig(1000, "s", "wiki-timberwind", check="unverified"),
+                            "thrust_n": fig(441300.0, "N", "wiki-timberwind", check="unverified"),
+                            "dry_t": fig(1.5, "t", "wiki-timberwind", check="unverified", why="the engine alone: no shielding, no pod")},
+                "points": [{"id": "mount", "place": "front", "size_m": 2 * r, "lines": ["propellant", "power"], "at": [L, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "box", "length_m": L, "radius_m": r, "span_m": 2 * r, "solids": pod, "shape_src": "estimated: a pod drawn round an engine of this thrust; the real size is to be read"},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "one engine, one size"},
+                "motion": {"kind": "hinge", "axis": [0, 1, 0], "at": [round(0.6 * L, 6), 0, 0], "poses": {"astern": 0, "down": -90}},
+                "mix": "uranium-235", "carries": ["hydrogen"], "energy_from": "fuel", "level": 4, "era": "inner-system", "era_src": "authored: designed about 1990, never flown; the first future era",
+                "to_read": ["the shielding its crew needs", "how it stops and starts again between landing and lift-off"]})
+    r = 0.5
+    foot = [solid(r, [(0.38, _box(-0.16, 0.16, -2.0, 0.1)), (0.62, _box(-0.16, 0.16, -2.0, 0.1))], "trim"), solid(r, [(0, _box(-0.6, 0.6, -2.2, -1.95)), (1, _box(-0.6, 0.6, -2.2, -1.95))], "trim")]
+    out.append({"id": "folding-foot", "name": "landing foot, folds into the belly", "kind": "legs", "alone": False,
+                "figures": {"reach_m": fig(2.2, "m", "geometry", "derived", why="how far it stands below where it is fixed")},
+                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [0.9, 0, 0], "facing": [0, 0, 1]}],
+                "shape": {"hint": "box", "length_m": 1.8, "radius_m": r, "span_m": 2 * r, "solids": foot},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "motion": {"kind": "slide", "axis": [0, 0, 1], "poses": {"down": 0, "up": 2.0}},
+                "to_read": ["its size and mass from the landed weight at the world's gravity"]})
+    return out
+
+
 # Example ships (CM14c part 2), assembled from the palette's parts as the mock-up's are (Alex accepted the mock-up,
 # sse4/handover-screens/CM-builder-mockup/): each is only a build recipe, so it can be pulled apart, resized and
 # repainted. Shapes and arrangements are authored for pictures; every figure is the parts' own, and a part without a
@@ -730,7 +841,7 @@ GROUND_DESIGNS = [
      "parts": [{"key": "tile", "part": "pad-tile", "paint": "#3C3F42"},
                {"key": "mark", "part": "pad-marking", "on": "tile", "place": "front", "paint": "#E8E4D8"},
                *_sym(8, "edge", "pad-light", "tile", 22.5, along=1.0),
-               *[x for i, c in enumerate((112.5, 292.5)) for x in (
+               *[x for i, c in enumerate((0, 180)) for x in (
                    {"key": f"mast{i + 1}", "part": "truss", "on": "tile", "place": "front", "ring_m": 12.0, "clock_deg": c, "length_m": 9.0, "radius_m": 0.25},
                    {"key": f"lamp{i + 1}", "part": "floodlight", "on": f"mast{i + 1}", "place": "hull", "clock_deg": (c + 180) % 360, "along": 0.97})]]},
     {"id": "ground-base", "name": "Ground base", "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast", "crew": 12,
@@ -784,18 +895,32 @@ GROUND_DESIGNS = [
 # screen offers it beside the stock ones and draws its own shape. Its figures are the kind of craft it is, authored for
 # play (fudge register, FILM-dropship); how the way down goes is worked out from them, never said here.
 LANDER_DESIGNS = [
-    {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "Blunt, armoured and heavy on engines: cargo hold, crew on top, four legs. It flies itself down",
-     "lander": {"name": "Kittiwake drop ship", "mass_kg": 32000.0, "area_m2": 78.0, "cd": 1.3, "nose_radius_m": 4.2, "engine": {"thrust_n": 960000.0, "isp_s": 320.0, "propellant_kg": 9000.0},
-                "heat_limit_w_cm2": 250.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.3},
+    {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
+     "lander": {"name": "Kittiwake drop ship", "mass_kg": 111000.0, "area_m2": 300.0, "cd": 1.3, "nose_radius_m": 4.0,
+                "engine": {"thrust_n": 1571200.0, "isp_s": 890.0, "propellant_kg": 74000.0, "vacuum_thrust_n": 1765200.0, "vacuum_isp_s": 1000.0},
+                "heat_limit_w_cm2": 66.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.5, "belly_down": True},
+     "look": {"plate": "armour-plate", "tiles": "armour-tiles", "frames": "#5A5B58", "soot_m": 2.2,
+              "bands": [{"x": [29.4, 30.0], "colour": "#B98A2E"}, {"z": [5.4, 6.0], "colour": "#B98A2E"}, {"x": [24.55, 25.05], "colour": "#C9A02C", "stripes": True}],
+              "number": {"digits": "07", "at": [13.4, 1.2], "high_m": 2.1, "colour": "#C9C7BC"}},
      "crew": 4,
-     "parts": [{"key": "cabin", "part": "crew-capsule", "length_m": 3.2, "radius_m": 2.0, "paint": "#5C6468"},
-               {"key": "hold", "part": "habitat-4m", "on": "cabin", "place": "behind", "length_m": 7.5, "radius_m": 3.4, "paint": "#6B7276"},
-               {"key": "shield", "part": "heat-shield", "on": "hold", "place": "behind", "radius_m": 3.8},
-               *_sym(4, "tank", "tank-2m", "hold", 0, along=0.45, length_m=5.5, radius_m=1.1, paint="#4A5054"),
-               *[{"key": f"engine{i + 1}", "part": "engine-rl10a-3", "on": f"tank{i + 1}", "place": "behind"} for i in range(4)],
-               *_sym(4, "leg", "landing-leg", "hold", 45, along=0.2, length_m=6.0),
-               *_sym(2, "lamp", "floodlight", "hold", 45, along=0.9),
-               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "front"}]},
+     "fuels": ["hydrogen"],
+     "parts": [{"key": "tail", "part": "armour-tail", "paint": "#4C5350"},
+               {"key": "tank", "part": "armour-tank", "on": "tail", "place": "front", "paint": "#545B57"},
+               {"key": "hold", "part": "armour-hold", "on": "tank", "place": "front", "paint": "#4C5350"},
+               {"key": "cabin", "part": "armour-cabin", "on": "hold", "place": "front", "paint": "#545B57"},
+               {"key": "nose", "part": "armour-nose", "on": "cabin", "place": "front", "paint": "#4C5350"},
+               {"key": "tiles", "part": "belly-tiles", "on": "tank", "place": "hull", "clock_deg": 180, "along": round((18.5 - 9) / 14, 9), "out_m": -12.4, "paint": "#303234"},
+               {"key": "fins", "part": "tail-fins", "on": "tank", "place": "behind", "paint": "#454B49"},
+               {"key": "wings-aft", "part": "stub-wings", "on": "tank", "place": "behind", "paint": "#454B49"},
+               {"key": "wings-fore", "part": "stub-wings", "on": "hold", "place": "behind", "paint": "#454B49"},
+               *[x for k, on in (("aft", "tank"), ("fore", "hold")) for side, c in (("right", 90), ("left", 270)) for x in (
+                   {"key": f"engine-{k}-{side}", "part": "engine-particle-bed", "on": on, "place": "behind", "ring_m": 9.4, "clock_deg": c, "paint": "#5D6460"},
+                   {"key": f"plate-{k}-{side}", "part": "pod-tiles", "on": f"engine-{k}-{side}", "place": "hull", "clock_deg": 180, "along": 0.565, "paint": "#303234"})],
+               *[{"key": f"foot-{k}-{side}", "part": "folding-foot", "on": on, "place": "behind", "ring_m": 4.02, "clock_deg": c} for k, on in (("aft", "tank"), ("fore", "cabin")) for side, c in (("right", 124.9), ("left", 235.1))],
+               {"key": "beacon", "part": "beacon", "on": "hold", "place": "hull", "clock_deg": 0, "along": 0.5, "out_m": -2.95},
+               *[{"key": f"lamp-{side}", "part": "floodlight", "on": "nose", "place": "behind", "ring_m": 2.9, "clock_deg": c} for side, c in (("right", 125), ("left", 235))]],
+     "states": [{"id": "landed", "name": "Landing", "poses": {f"engine-{k}-{s}": "down" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "entry", "s": 12}]},
+                {"id": "entry", "name": "Entry and climb", "poses": {f"foot-{k}-{s}": "up" for k in ("aft", "fore") for s in ("right", "left")}, "to": [{"state": "landed", "s": 12}]}]},
 ]
 
 # Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
@@ -820,7 +945,8 @@ def ground_designs():
 
 def lander_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], "lander": d["lander"],
-             "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], "parts": d["parts"]}}}
+             "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], **({"fuels": d["fuels"]} if "fuels" in d else {}), "parts": d["parts"]}},
+             **({"look": d["look"]} if "look" in d else {}), **({"states": d["states"]} if "states" in d else {})}
             for d in LANDER_DESIGNS]
 
 
@@ -986,7 +1112,7 @@ def sensor_parts(kinds):
 
 def build():
     kinds = sensor_kinds()
-    parts = real_parts() + generic_parts() + tech_parts() + sensor_parts(kinds)
+    parts = real_parts() + generic_parts() + armour_parts() + tech_parts() + sensor_parts(kinds)
     for p in parts:
         if (fold := fold_of(p)) is not None:
             p["motion"] = fold

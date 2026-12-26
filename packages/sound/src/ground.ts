@@ -1,6 +1,6 @@
 // The ground's mixer (AS3, AS4): wind, falling rain, thunder, and the hull round the listener, from what `here.ts` says.
 // The samples are made in a worker; this only starts, pans and fades them.
-import { fallingName, flashesBetween, keyedStream, type Falls } from "../../ui-contract/src/index.ts";
+import { fallingName, flashesBetween, keyedStream, WALL, type Falls } from "../../ui-contract/src/index.ts";
 import { makeGround, type GroundAnswer, type GroundMade, type GroundWork } from "./ground-worker.ts";
 import type { HeardHere } from "./here.ts";
 import { hullSpeaks, newHull, type HullMemory } from "./hull.ts";
@@ -13,8 +13,6 @@ const SMALL_SPEAKER_HZ = 180;
 const TICK_MS = 100;
 /** Thunder is made this long before it is due, so it is ready in time, s. */
 const AHEAD_S = 1.5;
-/** Inside a hull the outside comes through its walls: this much of it, and nothing above this pitch (fudge register, AS4-heard). */
-const WALL = { share: 0.45, hz: 1400 };
 
 let worker: Worker | null | undefined;
 let asked = 0;

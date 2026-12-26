@@ -4,8 +4,66 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3, type Mesh, type CylinderGeometry } from "three";
 import { vec4 } from "three/tsl";
+import { readFileSync } from "node:fs";
 import { createLander } from "../src/surface-lander.ts";
+import { standardLivery } from "../src/livery.ts";
+import { Library, readLooks } from "../src/materials/library.ts";
 import { settle, STOCK_FOOTING, STOCK_LEG } from "../src/lander-rest.ts";
+
+/** A plain hull 20 m tall and 6 m wide on its tail, as triangles. */
+const drum = () => {
+  const [positions, normals, indices]: [number[], number[], number[]] = [[], [], []];
+  for (let k = 0; k <= 24; k++) {
+    const [y, z] = [Math.cos((k * Math.PI) / 12), Math.sin((k * Math.PI) / 12)];
+    for (const x of [0, 20]) positions.push(x, 3 * y, 3 * z), normals.push(0, y, z);
+    if (k) indices.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k, 2 * k - 1, 2 * k + 1);
+  }
+  return { positions, normals, indices };
+};
+
+test("any craft that comes down through air wears armour, tiles, soot, a stripe and a number that fit it", () => {
+  const l = standardLivery("Kestrel", drum(), "tail");
+  assert.equal(l.plate, "armour-plate");
+  assert.equal(l.tiles, "armour-tiles");
+  assert.ok(Math.abs(l.soot_m! - 6) < 1e-9, "30% of 20 m");
+  assert.match(l.number!.digits, /^[0-9]{2}$/);
+  const [x, high] = [l.number!.at[0], l.number!.high_m];
+  assert.ok(x - high / 2 > 0 && x + high / 2 < 20 && high <= 0.75 * 3, "on its side");
+  for (const b of l.bands!) assert.ok(b.x![0] > x + high / 2 && b.x![1] <= 20, "the bands clear the number");
+  assert.deepEqual(standardLivery("Kestrel", drum(), "tail"), l, "it keeps its number");
+  assert.notDeepEqual(standardLivery("Merlin", drum(), "tail").number, l.number);
+});
+
+test("a design's own look wins over the standard one, field by field", () => {
+  const own = standardLivery("Kestrel", drum(), "tail", { soot_m: 0, bands: [] });
+  assert.equal(own.soot_m, 0);
+  assert.deepEqual(own.bands, []);
+  assert.equal(own.plate, "armour-plate");
+  assert.ok(own.number);
+});
+
+test("the stock lander puts the livery on after coming through air, and takes it off again", () => {
+  const pack = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8"));
+  const library = new Library(readLooks(pack.provides.other));
+  const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1) });
+  const wearing = () => {
+    let n = 0;
+    lander.group.traverse((o) => void (n += (o as Mesh).geometry?.attributes["facing"] && (o as Mesh).material !== plain ? 1 : 0));
+    return n;
+  };
+  const pose = { at_m: [0, 0] as [number, number], ground_m: 0, heading_deg: 0, height_m: 4, lights: false };
+  lander.set(pose);
+  lander.place([0, 0, 0], "true");
+  const plain = ((lander.group.children[0] as { children: unknown[] }).children[0] as Mesh).material;
+  assert.equal(wearing(), 0);
+  lander.set({ ...pose, dress: { library, name: "Crew capsule" } });
+  lander.place([0, 0, 0], "true");
+  assert.equal(wearing(), 2);
+  lander.set(pose);
+  lander.place([0, 0, 0], "true");
+  assert.equal(wearing(), 0);
+  lander.dispose();
+});
 
 test("the drawn lander's pads sit on the ground it settled on, at any heading", () => {
   const lander = createLander({ lit: (a) => vec4(a, 1), glow: (r) => vec4(r, 1), ink: vec4(0, 0, 0, 1) });
