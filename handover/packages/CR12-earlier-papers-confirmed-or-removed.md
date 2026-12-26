@@ -60,3 +60,9 @@ Arctic land, so its check had passed on next to nothing.
 
 The two ice shell blocks now read ice's figure from the master sheet (`sheet/h2o/conductivity_solid`) instead of holding a copy. The copy
 check had taken 612 for water's triple-point pressure (611.7 Pa).
+
+## A slow read it brought to light
+
+The bug hunt walk-through lands by another river on the changed world, among more caves, and `survey_caves` held the kernel for 34 s there
+(12 s at the old place), so the ship's postcard gave up waiting. The cave rows worked out a downslope heading that nothing read, and every
+cave gathered the same land's tiles afresh. The heading is gone and one reader serves the whole survey (`caves.rs`): 2.3 s, same caves.
