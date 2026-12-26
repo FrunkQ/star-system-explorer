@@ -381,7 +381,18 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       const span = s.span_m ?? Math.max(4 * R, L);
       const t = Math.max(0.04, Math.min(0.12, L * 0.02));
       const boom = Math.min(0.3, span * 0.03);
-      add(new BoxGeometry(L, span - boom, t).translate(0, (span + boom) / 2, 0), q.part.kind === "solar" ? "cells" : "radiators");
+      const wing = new BoxGeometry(L, span - boom, t).translate(0, (span + boom) / 2, 0);
+      if (s.taper !== undefined || s.sweep_m) {
+        // One that narrows to its tip (the same taper and sweep a strut plate has).
+        const pos = wing.attributes.position!;
+        const [tip, back] = [s.taper ?? 1, s.sweep_m ?? 0];
+        for (let i = 0; i < pos.count; i++) {
+          const out = (pos.getY(i) - boom) / (span - boom);
+          pos.setX(i, pos.getX(i) > 0 ? L / 2 - out * back : -L / 2 + out * (L - back - tip * L));
+        }
+        wing.computeVertexNormals();
+      }
+      add(wing, q.part.kind === "solar" ? "cells" : "radiators");
       add(cylX(t, t, boom * 1.2, 8).rotateZ(Math.PI / 2).translate(0, boom / 2, 0), "spine");
       break;
     }

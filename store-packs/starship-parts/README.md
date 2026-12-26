@@ -1,0 +1,13 @@
+# Starship parts
+
+General parts for working ships of the fusion age, for anybody's setting. Not tied to any book or game. Written for the Mothership ships fan pack, which names it in its `requires`; it stays a pack of its own so other sets can build from it (Alex, 15 Dec 2026: packs stay separate and composable).
+
+- `pack.json` is written by `python3 -I scripts/build-starship-parts.py` (`--check` fails when stale, and runs in `scripts/check.sh`). Never edit it by hand.
+- **Drives**: the fusion drive takes its exhaust speed, power for its mass, waste heat and radiator temperature from base-tech's `fusion-torch`, so it follows that sheet. 100 t of drive pushes with about 5 kN: long ships manage milligees, for weeks. Two methane and oxygen engines for small craft.
+- **Heat and power**: tapered radiator vanes and sails, shielded and bare power plants, a flask of fusion fuel.
+- **Rooms**: command modules, crew decks (round, six, eight and four sides, a sphere), ring hub, spokes and ring sections, sleeper bay, medical bay, laboratory, machine shop, life support, airlock, tunnels.
+- **Cargo and craft**: containers, holds, hangars, armoured hull, and carried craft (dropship, fighter, skiff, work pod, escape pod, drop pod, one-way lander) that ride as cargo, so their engines do not count in the ship's.
+- **Weapons and eyes**: autocannon, two lasers, two missile launchers, particle beam, railgun, jammer, targeting and deep-space sensors. Every reach comes from the weapon sums.
+- **Fiction, and it says so**: jump drives rated 1 to 4 with the core each jump uses up, and a gravity deck. Each answers where its light, heat, momentum and energy go.
+- Weights and sizes are ours unless a figure names a source. A room's weight comes from its kind's row in base-parts.
+- Check: `cargo test -p sse-kernel --test starship_packs`, `node --test packages/renderer/test/starship-packs.test.ts` and `node scripts/pack.mjs check store-packs/starship-parts`.
